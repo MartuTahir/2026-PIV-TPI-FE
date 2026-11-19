@@ -56,7 +56,6 @@ import type {
   ProfessorCreditSummary,
 } from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { marketCredits } from '../../../../shared/ai-credits/data-access/credit-distribution';
 import {
@@ -97,7 +96,6 @@ import {
   type CoursePoolFigures,
   CourseCreditPoolHeaderComponent,
 } from '../../ui/course-credit-pool-header/course-credit-pool-header.component';
-import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 
 type CreditField = 'allocated' | 'consumed' | 'available';
@@ -166,7 +164,6 @@ interface CreditStudent {
     CourseAiSectionNavComponent,
     CourseAiHeaderComponent,
     CourseCreditPoolHeaderComponent,
-    HelpHintComponent,
     CourseCreditAdministrationComponent,
     CreditMarketPoolsComponent,
     CourseBudgetManagerComponent,
@@ -178,8 +175,6 @@ interface CreditStudent {
 })
 export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   readonly i18n = inject(I18nPort);
-  /** Approved help beside the credit concepts. */
-  protected readonly help = COURSES_HELP_TOPICS;
   readonly context = createCourseCreditContext();
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);

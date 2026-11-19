@@ -360,12 +360,12 @@ describe('CourseCreditAdministrationComponent', () => {
     await create();
     const host = fixture.nativeElement as HTMLElement;
     const text = (): string => host.textContent ?? '';
-    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Todavía no podés dar créditos');
     expect(host.querySelector('form')).not.toBeNull();
     fixture.componentRef.setInput('poolReady', false);
     fixture.componentRef.setInput('poolUnconfigured', true);
     fixture.detectChanges();
-    expect(text()).toContain('Todavía no podés distribuir créditos');
+    expect(text()).toContain('Todavía no podés dar créditos');
     expect(text()).toContain('El curso todavía no tiene créditos.');
     expect(host.querySelector('form')).toBeNull();
     expect(text()).not.toContain('Destinatarios');
@@ -384,7 +384,7 @@ describe('CourseCreditAdministrationComponent', () => {
       granularity: 'week',
     });
     fixture.detectChanges();
-    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Todavía no podés dar créditos');
     expect(host.querySelector('form')).not.toBeNull();
   });
   it('tells an empty cohort apart from a search without matches', async () => {

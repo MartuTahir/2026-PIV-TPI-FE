@@ -15000,12 +15000,12 @@
         }
       },
       "credits": {
-        "title": "Credits of the course students",
-        "lead": "Set the budget that teachers can distribute among the students in this course.",
+        "title": "AI credits of the courses",
+        "lead": "Assign credits to each course. The teaching team gives them out to students or sells them in Market.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
-          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
+          "emptyDescription": "You will see the course credits and whether they can be sold in Market; the per-student detail is for the teaching team.",
           "balanceTitle": "Student Credits summary",
           "accounts": "Credit accounts included: {{ count }}",
           "noAccountsTitle": "No Credit accounts yet",
@@ -15092,9 +15092,6 @@
         },
         "budget": {
           "title": "Course credits",
-          "total": "Authorized budget",
-          "credits": "{{ amount }} Credits",
-          "distributable": "Credits available to allocate",
           "configure": "Assign credits",
           "modify": "Change credits",
           "newTotal": "New course credit total",
@@ -15102,7 +15099,6 @@
           "course": "Course",
           "reason": "Reason for the change",
           "review": "Review change",
-          "checking": "Checking…",
           "confirm": "Save credits",
           "loading": "Loading the course credits…",
           "notConfigured": "The course has no credits yet",
@@ -15110,20 +15106,6 @@
           "notConfiguredNote": "This course has no credits yet.",
           "totalHint": "It replaces the current total; it is not added. 1 US$ = 100,000 credits.",
           "amountPlaceholder": "E.g.: 200000",
-          "zero": "The budget is 0: there are no credits to distribute.",
-          "pool": {
-            "title": "View budget details",
-            "allocated": "Credits allocated to students",
-            "committed": "Adjustments and pending commitments",
-            "available": "Pool accounting balance",
-            "version": "Budget version",
-            "asOf": "Data retrieved on",
-            "exact": "{{ value }} (exact: {{ exact }})",
-            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
-            "auditTitle": "Audit details",
-            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
-          },
-          "negative": "The course budget balance is negative.",
           "courseUnavailable": "Wait for the course name to load before changing its credits.",
           "saved": "Course credits updated.",
           "readError": "We could not show the course credits",
@@ -15158,10 +15140,7 @@
             "belowMinimum": "The course already has {{ allocated }} given out and {{ market }} in Market: the minimum is {{ minimum }}.",
             "belowAllocated": "The course already has {{ allocated }} given out: the minimum is {{ minimum }}."
           },
-          "distributableHint": "What teachers can distribute among students now.",
-          "revision": "Version {{ version }} · updated: {{ date }}",
           "managedByContributions": "The total of this course cannot be changed here. Ask the LLM team for help.",
-          "managedHint": "In managed mode, raising the total creates an institutional backing and lowering it withdraws only uncommitted capacity.",
           "lead": "This course has {{ credits }} credits. The teaching team gives them out to students or sells them in Market.",
           "figures": {
             "total": "Course credits",
@@ -39466,7 +39445,7 @@
   },
   "courseAiCredits": {
     "title": "Credits",
-    "description": "View balances and manage your students’ credit allocations.",
+    "description": "The AI credits of the course: how many there are, who you gave them to and the packages in Market.",
     "studentTitle": "Student credits",
     "studentDescription": "Current balance, availability and student history in this course.",
     "readOnly": "You can view this information, but cannot change it.",
@@ -39562,8 +39541,6 @@
       "updated": "Updated: {{ date }}"
     },
     "balance": {
-      "title": "Course credits",
-      "hint": "Current balance of every student account.",
       "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
@@ -39598,7 +39575,7 @@
       "reasonRequired": "Write a comment for a top-up.",
       "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
-      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} are still available; review the amount or the students.",
       "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
       "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
       "retryAfter": "Try again in {{ seconds }} seconds.",
@@ -39615,14 +39592,14 @@
       "searchPlaceholder": "Type a name",
       "noMatches": "No active student matches the search.",
       "noStudents": "There are no active students in the course yet. Students whose enrollment is pending do not receive credits.",
-      "unconfiguredTitle": "You cannot distribute credits yet",
+      "unconfiguredTitle": "You cannot give credits yet",
       "unconfigured": "The course has no credits yet. Ask an administrator to assign them.",
       "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
       "allChosen": "All active students selected ({{ count }})",
       "moreSelected": "and {{ count }} more",
       "remove": "Remove {{ name }}",
       "incrementHint": "The same amount is added to what each chosen student already has. Choosing everyone includes the whole course, regardless of the search or the page.",
-      "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
+      "confirmIncrement": "{{ count }} student(s) × {{ credits }} credits = {{ total }} credits. Reason: {{ reason }}",
       "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
       "retryOperation": "Review and retry the same top-up",
       "unit": "credits",
@@ -39647,7 +39624,7 @@
     },
     "discard": {
       "title": "Leave without sending what you typed?",
-      "message": "There are credit amounts, comments or references not sent yet. If you leave, they are lost.",
+      "message": "There are amounts or comments not sent. If you leave, they are lost.",
       "confirm": "Leave and discard",
       "keepEditing": "Keep editing"
     },
@@ -39663,45 +39640,15 @@
     "description": "The credits you have to use the Tutor and the Code agent in this course.",
     "balanceTitle": "Your credits",
     "available": "You have",
-    "availableHint": "Credits you can still use.",
     "allocated": "You received",
     "consumed": "You used",
-    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
-    "blocked": {
-      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
-      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
-    },
     "updated": "Updated: {{ date }}",
-    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
-      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
       "empty": "There are no movements yet.",
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "unit": "credits",
       "filters": "Filter movements by date",
-      "emptyRange": "There are no movements in those dates.",
-      "kinds": {
-        "allocation": "Course allocation",
-        "topUp": "Top-up",
-        "usage": "Assistance use",
-        "refund": "Credits refunded",
-        "extraCharge": "Extra charge",
-        "confirmed": "Cost confirmed",
-        "reservation": "Reservation",
-        "other": "Recorded movement"
-      },
-      "notes": {
-        "refund": "The use cost less than estimated",
-        "extraCharge": "The use cost more than estimated",
-        "confirmed": "No change to your credits"
-      }
+      "emptyRange": "There are no movements in those dates."
     },
-    "spendableHint": "Credits you can use now with the AI assistance.",
-    "accountingHint": "Includes frozen or restricted credits you cannot use yet.",
-    "checking": "Checking…",
-    "availableUnverifiedHint": "We could not confirm the course mode: this balance may include restricted credits.",
     "usage": {
       "title": "What you used your credits on",
       "caption": "Credits used per feature",

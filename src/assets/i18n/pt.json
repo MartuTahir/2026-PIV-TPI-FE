@@ -14377,12 +14377,12 @@
     },
     "aiConsumption": {
       "credits": {
-        "title": "Créditos dos alunos do curso",
-        "lead": "Defina o orçamento que os professores podem distribuir entre os estudantes do curso.",
+        "title": "Créditos de IA dos cursos",
+        "lead": "Atribua créditos a cada curso. A equipe docente os distribui entre os alunos ou os vende no Mercado.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Escolha um curso",
-          "emptyDescription": "Os créditos do curso são mostrados somados; o detalhe de cada aluno é visto pela equipe docente.",
+          "emptyDescription": "Você verá os créditos do curso e se podem ser vendidos no Mercado; o detalhe por aluno fica com a equipe docente.",
           "balanceTitle": "Resumo de Créditos dos alunos",
           "accounts": "Contas de Créditos incluídas: {{ count }}",
           "noAccountsTitle": "Ainda não há contas de Créditos",
@@ -14469,9 +14469,6 @@
         },
         "budget": {
           "title": "Créditos do curso",
-          "total": "Orçamento autorizado",
-          "credits": "{{ amount }} Créditos",
-          "distributable": "Créditos disponíveis para atribuir",
           "configure": "Atribuir créditos",
           "modify": "Alterar créditos",
           "newTotal": "Novo total de créditos do curso",
@@ -14479,7 +14476,6 @@
           "course": "Curso",
           "reason": "Motivo da alteração",
           "review": "Revisar alteração",
-          "checking": "Consultando…",
           "confirm": "Salvar créditos",
           "loading": "Consultando os créditos do curso…",
           "notConfigured": "O curso ainda não tem créditos",
@@ -14487,20 +14483,6 @@
           "notConfiguredNote": "Este curso ainda não tem créditos.",
           "totalHint": "Substitui o total atual, não soma. 1 US$ = 100.000 créditos.",
           "amountPlaceholder": "Ex.: 200000",
-          "zero": "O orçamento é 0: não há créditos para distribuir.",
-          "pool": {
-            "title": "Ver detalhes do orçamento",
-            "allocated": "Créditos atribuídos aos alunos",
-            "committed": "Ajustes e compromissos pendentes",
-            "available": "Saldo contábil da bolsa",
-            "version": "Versão do orçamento",
-            "asOf": "Dados consultados em",
-            "exact": "{{ value }} (exato: {{ exact }})",
-            "availableHint": "É o que resta após as atribuições e os compromissos. Pode incluir frações ou ser negativo; para distribuir, use os Créditos disponíveis para atribuir.",
-            "auditTitle": "Dados de auditoria",
-            "auditHint": "A versão é um número de controle que permite identificar as alterações do orçamento. A data indica quando esses dados foram consultados, não quando o orçamento foi criado."
-          },
-          "negative": "O saldo do orçamento é negativo.",
           "courseUnavailable": "Aguarde o nome do curso carregar para alterar seus créditos.",
           "saved": "Créditos do curso atualizados.",
           "readError": "Não conseguimos mostrar os créditos do curso",
@@ -14535,10 +14517,7 @@
             "belowMinimum": "O curso já tem {{ allocated }} distribuídos e {{ market }} no Mercado: o mínimo é {{ minimum }}.",
             "belowAllocated": "O curso já tem {{ allocated }} distribuídos: o mínimo é {{ minimum }}."
           },
-          "distributableHint": "O que os professores podem distribuir entre os estudantes agora.",
-          "revision": "Versão {{ version }} · atualizada: {{ date }}",
           "managedByContributions": "O total deste curso não pode ser alterado aqui. Peça ajuda à equipe de LLM.",
-          "managedHint": "No modo gerenciado, aumentar o total cria um respaldo institucional e reduzi-lo retira apenas capacidade não comprometida.",
           "lead": "Este curso tem {{ credits }} créditos. A equipe docente os distribui entre os alunos ou os vende no Mercado.",
           "figures": {
             "total": "Créditos do curso",
@@ -39603,7 +39582,7 @@
   },
   "courseAiCredits": {
     "title": "Créditos",
-    "description": "Consulte os saldos e administre as atribuições de créditos dos seus alunos.",
+    "description": "Os créditos de IA do curso: quantos há, a quem você os deu e os pacotes no Mercado.",
     "studentTitle": "Créditos do aluno",
     "studentDescription": "Saldo atual, disponibilidade e histórico do aluno neste curso.",
     "readOnly": "Você pode consultar estes dados, mas não modificá-los.",
@@ -39699,8 +39678,6 @@
       "updated": "Atualizado: {{ date }}"
     },
     "balance": {
-      "title": "Créditos do curso",
-      "hint": "Saldo atual de todas as contas de alunos.",
       "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos."
     },
     "administration": {
@@ -39735,7 +39712,7 @@
       "reasonRequired": "Em uma recarga, escreva um comentário.",
       "reasonTooLong": "Os comentários podem ter até {{ max }} caracteres.",
       "tooManyRecipients": "Você selecionou {{ count }} alunos e uma operação permite até {{ max }}. Escolha menos destinatários.",
-      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Ainda podem ser atribuídos {{ available }} créditos; revise a quantidade ou os destinatários.",
+      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Restam {{ available }} disponíveis; confira a quantidade ou os alunos.",
       "belowMinimum": "O total não pode ficar abaixo de {{ minimum }} créditos para este aluno: ele já os consumiu ou reservou.",
       "idempotencyConflict": "Esta operação ainda está sendo processada ou já foi registrada com outros dados. Aguarde alguns segundos e revise os saldos antes de tentar novamente.",
       "retryAfter": "Tente novamente em {{ seconds }} segundos.",
@@ -39752,14 +39729,14 @@
       "searchPlaceholder": "Digite um nome",
       "noMatches": "Nenhum aluno ativo corresponde à busca.",
       "noStudents": "Ainda não há alunos ativos no curso. Alunos com a inscrição pendente não recebem créditos.",
-      "unconfiguredTitle": "Você ainda não pode distribuir créditos",
+      "unconfiguredTitle": "Você ainda não pode dar créditos",
       "unconfigured": "O curso ainda não tem créditos. Peça a um administrador que os atribua.",
       "moreMatches": "Há mais {{ count }}. Continue digitando para restringir.",
       "allChosen": "Todos os alunos ativos selecionados ({{ count }})",
       "moreSelected": "e mais {{ count }}",
       "remove": "Remover {{ name }}",
       "incrementHint": "A mesma quantidade é somada ao que cada aluno escolhido já tem. Escolher todos inclui o curso inteiro, independentemente da busca ou da página.",
-      "confirmIncrement": "{{ count }} destinatário(s) × {{ credits }} Créditos por aluno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "confirmIncrement": "{{ count }} aluno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
       "uncertain": "Uma operação aguarda confirmação e pode já ter sido aplicada. Tente novamente a mesma operação para recuperar o resultado. Destinatários, quantidade e motivo ficam protegidos.",
       "retryOperation": "Revisar e tentar novamente a mesma recarga",
       "unit": "créditos",
@@ -39784,7 +39761,7 @@
     },
     "discard": {
       "title": "Sair sem enviar o que você escreveu?",
-      "message": "Há valores, comentários ou referências de Créditos não enviados. Se sair, eles se perdem.",
+      "message": "Há quantidades ou comentários não enviados. Se sair, eles serão perdidos.",
       "confirm": "Sair e descartar",
       "keepEditing": "Continuar editando"
     },
@@ -39800,45 +39777,15 @@
     "description": "Os créditos que você tem para usar o Tutor e o Agente de código neste curso.",
     "balanceTitle": "Seus créditos",
     "available": "Você tem",
-    "availableHint": "Créditos que você ainda pode usar.",
     "allocated": "Você recebeu",
     "consumed": "Você usou",
-    "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
-    "blocked": {
-      "INSUFFICIENT_BUDGET": "Enquanto você não tiver créditos, a assistência com IA não vai responder às suas perguntas. Peça à sua equipe docente que atribua mais créditos. Você pode continuar resolvendo e entregar normalmente.",
-      "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
-    },
     "updated": "Atualizado: {{ date }}",
-    "settling": "Alguns usos da assistência com IA ainda estão sendo confirmados: seu saldo pode mudar.",
     "history": {
       "title": "Seus movimentos",
-      "reserved": "Você tem {{ amount }} créditos reservados enquanto suas solicitações de IA são respondidas. Não são um consumo: ao terminar cada solicitação, é descontado só o que foi usado.",
       "empty": "Ainda não há movimentos.",
-      "today": "Hoje",
-      "yesterday": "Ontem",
-      "unit": "créditos",
       "filters": "Filtrar movimentos por data",
-      "emptyRange": "Não há movimentos nessas datas.",
-      "kinds": {
-        "allocation": "Atribuição do curso",
-        "topUp": "Recarga",
-        "usage": "Uso da assistência",
-        "refund": "Reembolso de créditos",
-        "extraCharge": "Cobrança adicional",
-        "confirmed": "Custo confirmado",
-        "reservation": "Reserva",
-        "other": "Movimento registrado"
-      },
-      "notes": {
-        "refund": "O uso custou menos do que o estimado",
-        "extraCharge": "O uso custou mais do que o estimado",
-        "confirmed": "Sem mudanças nos seus créditos"
-      }
+      "emptyRange": "Não há movimentos nessas datas."
     },
-    "spendableHint": "Créditos que você pode usar agora com a assistência de IA.",
-    "accountingHint": "Inclui créditos congelados ou restritos que você ainda não pode usar.",
-    "checking": "Consultando…",
-    "availableUnverifiedHint": "Não conseguimos confirmar o modo do curso: este saldo pode incluir créditos restritos.",
     "usage": {
       "title": "Em que você usou seus créditos",
       "caption": "Créditos usados por função",
