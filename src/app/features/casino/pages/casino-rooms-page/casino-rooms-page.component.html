@@ -5,8 +5,6 @@
       courseName() ??
       ((staff() ? 'casino.rooms.subtitleStaff' : 'casino.rooms.subtitleStudent') | t)
     "
-    backLink="/game-rooms"
-    [backLabel]="'casino.rooms.back' | t"
   >
     @if (staff() && !denied()) {
       <a actions genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">

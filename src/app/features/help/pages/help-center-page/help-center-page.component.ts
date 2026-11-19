@@ -31,6 +31,7 @@ import {
 
 import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,
@@ -344,6 +345,16 @@ export class HelpCenterPageComponent {
   });
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const id = this.articleId();
+      if (!id) return [];
+      const title = this.manualMode
+        ? this.manualDetail.value()?.title
+        : this.article()
+          ? this.i18n.t(`helpCenter.guides.${id}.title`)
+          : null;
+      return title ? [{ label: title }] : [];
+    });
     afterRenderEffect(() => {
       const article = this.articleId();
       const heading = this.heading();

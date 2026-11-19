@@ -31,7 +31,6 @@
 
 .crumb:hover {
   color: var(--tpi-text);
-  text-decoration: underline;
 }
 
 .current {

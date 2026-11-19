@@ -15,7 +15,14 @@ import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-int
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import {
+  AccentService,
+  GenericButton,
+  GenericCallout,
+  GenericCourseHeader,
+  GenericNavTabItem,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
@@ -59,7 +66,10 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
-import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import {
+  CohortProfessorNavComponent,
+  studentCourseTabs,
+} from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
@@ -116,6 +126,7 @@ function staffMarketSection(url: string): string {
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
+    GenericCourseHeader,
     GenericPageLoading,
     ErrorStateComponent,
     CourseAgentChatComponent,
@@ -164,37 +175,46 @@ function staffMarketSection(url: string): string {
       } @else if (cohort(); as currentCohort) {
         <!-- A global section shown for one course (Tienda) brings its own course switcher. -->
         @if (!outsideCourse()) {
-          <app-cohort-professor-header
-            [cohort]="currentCohort"
-            [currentUser]="currentUser()"
-            [studentStats]="studentStats()"
-            [canWrite]="canWrite()"
-            [isStudent]="isStudent()"
-            [isGestor]="canAssignProfessors()"
-            [isArchived]="isArchived()"
-            [hasGitOrganization]="hasGitOrganization()"
-            [questionBankOpen]="questionBankOpen()"
-            [canOpenQuestionBank]="canOpenQuestionBank()"
-            [compact]="compactHeader()"
-            (assignProfessors)="openAssignModal()"
-            (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
-            (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
-            (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
-            (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
-            (openRoadmap)="openRoadmap(currentCohort.id)"
-          />
+          @if (isStudent()) {
+            <generic-course-header
+              variant="student"
+              [title]="courseDisplayName()"
+              [accentColor]="studentCourseColor()"
+              [tabs]="studentNavTabs()"
+            />
+          } @else {
+            <app-cohort-professor-header
+              [cohort]="currentCohort"
+              [currentUser]="currentUser()"
+              [studentStats]="studentStats()"
+              [canWrite]="canWrite()"
+              [isStudent]="isStudent()"
+              [isGestor]="canAssignProfessors()"
+              [isArchived]="isArchived()"
+              [hasGitOrganization]="hasGitOrganization()"
+              [questionBankOpen]="questionBankOpen()"
+              [canOpenQuestionBank]="canOpenQuestionBank()"
+              [compact]="compactHeader()"
+              (assignProfessors)="openAssignModal()"
+              (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
+              (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
+              (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+              (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
+              (openRoadmap)="openRoadmap(currentCohort.id)"
+            />
 
-          <app-cohort-professor-nav
-            [cohortId]="currentCohort.id"
-            [canWrite]="canWrite()"
-            [isStudent]="isStudent()"
-            [aiEnabled]="currentCohort.aiEnabled === true"
-            [hiddenTabs]="hiddenTabs()"
-            [isArchived]="isArchived()"
-            [canViewDashboard]="canViewDashboard()"
-            [canViewTeacherPanel]="canViewTeacherPanel()"
-            [canViewAttemptEvidence]="canViewAttemptEvidence()"
-          />
+            <app-cohort-professor-nav
+              [cohortId]="currentCohort.id"
+              [canWrite]="canWrite()"
+              [isStudent]="isStudent()"
+              [aiEnabled]="currentCohort.aiEnabled === true"
+              [hiddenTabs]="hiddenTabs()"
+              [isArchived]="isArchived()"
+              [canViewDashboard]="canViewDashboard()"
+              [canViewTeacherPanel]="canViewTeacherPanel()"
+              [canViewAttemptEvidence]="canViewAttemptEvidence()"
+            />
+          }
         }
 
         <main
@@ -387,6 +407,7 @@ function staffMarketSection(url: string): string {
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly accentService = inject(AccentService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
@@ -553,6 +574,27 @@ export class CohortLayoutPageComponent {
   readonly courseDisplayName = computed(() => {
     const current = this.cohort();
     return current ? cohortDisplayName(current) : '';
+  });
+
+  readonly studentCourseColor = computed(() => {
+    const courseColor = readCohortSettings(this.cohort()?.settings).color;
+    return courseColor || (this.accentService.active() ?? '');
+  });
+
+  readonly studentNavTabs = computed<GenericNavTabItem[]>(() => {
+    const cohort = this.cohort();
+    if (!cohort || !this.isStudent()) return [];
+    const prefix = organizationPathPrefix(this.url());
+    const root = scopeOrganizationPath(prefix, '/courses');
+    return studentCourseTabs(cohort.aiEnabled === true, this.hiddenTabs()).map(tab => {
+      const link = `${root}/${cohort.id}/${tab.path}`;
+      return {
+        id: tab.id,
+        label: this.i18n.t(tab.label),
+        href: link,
+        link,
+      };
+    });
   });
 
   readonly isGestor = computed(() => {

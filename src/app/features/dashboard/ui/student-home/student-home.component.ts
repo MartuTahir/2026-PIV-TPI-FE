@@ -193,7 +193,10 @@ export class StudentHomeComponent {
     if (!el || (direction === -1 ? this.atStart() : this.atEnd())) return;
     const reduce =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    const firstCard = el.querySelector<HTMLElement>(':scope > li');
+    const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 0;
+    const step = firstCard ? firstCard.getBoundingClientRect().width + gap : el.clientWidth;
+    el.scrollBy({ left: direction * step, behavior: reduce ? 'auto' : 'smooth' });
   }
 
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */

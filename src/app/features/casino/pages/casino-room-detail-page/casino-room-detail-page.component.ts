@@ -17,8 +17,11 @@ import {
 
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import { roomDetailGroups } from '../../data-access/casino-room-display';
 import { CasinoService } from '../../data-access/casino.service';
@@ -50,11 +53,7 @@ import { CasinoRoomBadgesComponent } from '../../ui/casino-room-badges/casino-ro
   template: `
     <section class="casino-page">
       @if (room(); as room) {
-        <generic-page-header
-          [title]="room.name"
-          [backLink]="backLink()"
-          [backLabel]="'casino.detail.back' | t"
-        >
+        <generic-page-header [title]="room.name">
           <app-casino-room-badges meta [room]="room" />
           @if (staff() && room.status; as status) {
             <div actions class="actions">
@@ -183,6 +182,18 @@ export class CasinoRoomDetailPageComponent {
   protected readonly backLink = computed(
     () => `/game-rooms/${encodeURIComponent(this.courseId())}`,
   );
+  private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
+      const roomName = this.room()?.name;
+      return [
+        ...(cohort ? [{ label: cohortDisplayName(cohort), path: this.backLink() }] : []),
+        ...(roomName ? [{ label: roomName }] : []),
+      ];
+    });
+  }
 
   protected reload(): void {
     this.roomResource.reload();

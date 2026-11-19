@@ -20,8 +20,11 @@ import {
 
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { casinoErrorText, isVersionConflict } from '../../data-access/casino-errors';
 import { enumKey } from '../../data-access/casino-room-display';
 import {
@@ -58,8 +61,6 @@ import { CasinoRoomFormComponent } from '../../ui/casino-room-form/casino-room-f
       <generic-page-header
         [title]="(editing() ? 'casino.form.editTitle' : 'casino.form.createTitle') | t"
         [subtitle]="(editing() ? 'casino.form.editSubtitle' : 'casino.form.createSubtitle') | t"
-        [backLink]="backLink()"
-        [backLabel]="'casino.detail.back' | t"
       />
 
       @if (!staff()) {
@@ -179,6 +180,27 @@ export class CasinoRoomFormPageComponent {
     const room = this.roomId();
     return room ? `${rooms}/rooms/${encodeURIComponent(room)}` : rooms;
   });
+  private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
+      const actionLabel = this.editing()
+        ? this.i18n.t('casino.form.editTitle')
+        : this.i18n.t('casino.form.createTitle');
+      return [
+        ...(cohort
+          ? [
+              {
+                label: cohortDisplayName(cohort),
+                path: `/game-rooms/${encodeURIComponent(this.courseId())}`,
+              },
+            ]
+          : []),
+        { label: actionLabel },
+      ];
+    });
+  }
 
   protected readonly gameOptions = computed(() => this.options('game', CASINO_GAMES));
   protected readonly templateOptions = computed(() =>

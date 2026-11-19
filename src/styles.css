@@ -28,6 +28,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* The app shell locks to 100dvh and scrolls inside .shell-panel, so the document itself must
+   never reserve a gutter or produce a second outer scrollbar (e.g. from subpixel 100vh rounding). */
+html:has(app-main-layout) {
+  scrollbar-gutter: auto;
+  height: 100%;
+  overflow: hidden;
+}
+
 /* Full-screen pages (the roadmap worlds) never scroll: a kept gutter would be a bare strip there. */
 html:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
   scrollbar-gutter: auto;
@@ -50,6 +58,12 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+body:has(app-main-layout) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 h1,
@@ -819,4 +833,13 @@ app-github-link-page .step-heading .tpi-t-title {
   z-index: 999999999;
   width: 9rem;
   pointer-events: none;
+}
+
+/* Keep the active rail item text/icon aligned with a custom sober accent while staying readable. */
+:root[data-appearance='sober'] generic-app-shell .shell-rail .shell-item[aria-current='page'],
+:root[data-appearance='sober']
+  generic-app-shell
+  .shell-rail.is-expanded
+  .shell-item[aria-current='page'] {
+  color: color-mix(in srgb, var(--accent-primary-fill) 70%, var(--text-primary));
 }

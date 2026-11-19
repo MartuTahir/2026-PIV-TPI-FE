@@ -1,10 +1,5 @@
 @if (isStudent()) {
-  <!-- The way back to the course: the header of the page draws the link, as in every screen. -->
-  <app-page
-    [title]="'badges.mine.title' | t"
-    [backLink]="courseLink()"
-    [backLabel]="backLabelKey() | t"
-  >
+  <app-page [title]="'badges.mine.title' | t" [backHidden]="true">
     <app-help-hint titleAside [topic]="help.studentBadges" />
     <generic-view-toggle
       actions

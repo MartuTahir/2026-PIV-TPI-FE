@@ -1,5 +1,6 @@
 <div class="actions">
   @if (hasOrganizationContext()) {
+    <app-course-pill-menu [routePrefix]="routePrefix()" />
     <!-- Messages and notifications go together: the student tour points at both at once. -->
     <div class="inbox">
       @if (hasChat()) {

@@ -15,6 +15,10 @@
   overflow-wrap: anywhere;
 }
 
+.student-section.is-locked {
+  opacity: 0.85;
+}
+
 .section-heading,
 .section-meta {
   display: flex;
@@ -271,6 +275,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .student-section app-section-resources-container,
+  .student-section .locked-message {
+    animation: student-section-in 180ms var(--ease-out);
+  }
+
+  @keyframes student-section-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
   :root:not([data-appearance='sober']) .section-card {
     transition:
       transform 120ms var(--ease-out),

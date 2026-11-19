@@ -226,12 +226,11 @@ describe('ContentPreviewPageComponent', () => {
     expect(fixture.componentInstance.backLink()).toBe('/courses/cohort-1/general');
   });
 
-  it('draws the way back with the app back link, pointing where backLink says', async () => {
+  it('does not render a duplicate local back link inside the preview page', async () => {
     const host = await open('missing');
-    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
+    expect(host.querySelector('app-back-link')).toBeNull();
     expect(host.querySelector('generic-back-link')).toBeNull();
-    expect(link?.getAttribute('href')).toBe(fixture.componentInstance.backLink());
   });
 
   it('opens the file in a new tab from an inline signed URL', () => {

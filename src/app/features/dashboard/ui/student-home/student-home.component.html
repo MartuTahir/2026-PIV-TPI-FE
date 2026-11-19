@@ -33,6 +33,8 @@
       <ul
         #track
         class="track"
+        [class.fade-start]="!atStart()"
+        [class.fade-end]="!atEnd()"
         [attr.aria-label]="'homeSummary.student.courses.region' | t"
         (scroll)="updateEdges()"
       >

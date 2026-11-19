@@ -5785,7 +5785,7 @@
     },
     "language": "Idioma",
     "items": {
-      "dashboard": "Página inicial",
+      "dashboard": "Início",
       "courses": "Meus cursos",
       "challenges": "Desafios",
       "accounting": "Inventário",
@@ -5859,6 +5859,20 @@
       "PROFESSOR": "Professor",
       "GESTOR": "Gerente",
       "ADMIN": "Administrador"
+    },
+    "backTo": "Voltar para {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Seu estado neste curso",
+      "levelLabel": "Nível {{ level }}",
+      "xpProgress": "{{ current }} / {{ total }} XP",
+      "lives": "Vidas",
+      "coins": "Moedas",
+      "aiCredits": "Créditos de IA",
+      "adventureMode": "Modo Aventura",
+      "myBadges": "Minhas insígnias",
+      "backpack": "Mochila",
+      "showAgent": "Mostrar assistente",
+      "menuAria": "Estado do curso {{ name }}"
     },
     "languages": {
       "es": "Espanhol",
@@ -22017,6 +22031,7 @@
       "retryMembership": "Tentar verificar novamente",
       "retryingMembership": "Tentando novamente...",
       "backToCourses": "Voltar para Meus Cursos",
+      "backToHome": "Voltar ao Início",
       "archivedTitle": "Curso arquivado",
       "archivedBody": "Este curso está arquivado: você pode consultar as informações, mas elas não podem mais ser modificadas.",
       "readOnlyTitle": "Acesso somente leitura",
@@ -25985,7 +26000,7 @@
     },
     "preview": {
       "routeTitle": "Pré-visualização do arquivo",
-      "back": "Voltar ao curso",
+      "back": "Voltar ao Curso",
       "loading": "Carregando visualização...",
       "retry": "Tentar novamente",
       "openInNewTab": "Abrir em nova aba",
@@ -43793,7 +43808,7 @@
     "tasks": "Tarefas para começar",
     "results": "Resultados da busca",
     "clearFilters": "Mostrar todos os guias",
-    "back": "Voltar à central de ajuda",
+    "back": "Voltar à Central de ajuda",
     "goal": "O que você vai conseguir:",
     "tip": "Lembre-se",
     "noResultsTitle": "Nenhum guia corresponde a esses filtros",
@@ -45090,6 +45105,7 @@
       "subtitleStaff": "As salas que você criou neste curso, a banca e o resumo do cassino.",
       "subtitleStudent": "As salas publicadas deste curso e o que você precisa para entrar.",
       "back": "Escolher outro curso",
+      "backToLobby": "Voltar à Sala de Jogos",
       "listTitle": "Salas",
       "region": "Salas do curso",
       "loading": "Carregando as salas",

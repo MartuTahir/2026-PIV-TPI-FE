@@ -58,10 +58,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -338,7 +341,31 @@ export class BadgesCatalogPageComponent {
     () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'loading',
   );
 
+  private readonly accounting = inject(AccountingService, { optional: true });
+
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohortId = this.courseCohortId();
+      if (!cohortId) return [];
+      const userAccounting = this.accounting?.userAccounting;
+      const courseName = userAccounting
+        ? valueOr(userAccounting, undefined)
+            ?.courses.find(c => c.courseId === cohortId)
+            ?.courseName.trim()
+        : undefined;
+      const label = courseName && courseName.length > 0 ? courseName : null;
+      return [
+        { label: this.i18n.t('navbar.items.dashboard'), path: '/dashboard' },
+        ...(label
+          ? [
+              {
+                label,
+                path: `/courses/${cohortId}/general`,
+              },
+            ]
+          : []),
+      ];
+    }, 'before');
     effect(() => {
       this.openRoadmap();
     });

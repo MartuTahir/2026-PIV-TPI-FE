@@ -1,7 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -16,6 +18,7 @@ import { filter, fromEvent, skip } from 'rxjs';
 
 import {
   GenericAppShell,
+  GenericBackLink,
   GenericCallout,
   GenericShellItem,
   GenericShellItemIcon,
@@ -27,7 +30,10 @@ import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { valueOr } from '../../http';
+import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../features/courses/data-access/cohort-settings.models';
 import { AgentChatBubbleService } from '../../../features/courses/ui/course-agent-chat/agent-chat-bubble.service';
 import { HelpAssistantComponent } from '../../../features/help/pages/help-assistant/help-assistant.component';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
@@ -54,6 +60,7 @@ import {
   primaryRole,
 } from '../navigation/navigation';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
+import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -76,6 +83,7 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
     RouterLink,
     RouterOutlet,
     GenericAppShell,
+    GenericBackLink,
     GenericShellItemIcon,
     GenericCallout,
     TPipe,
@@ -95,6 +103,7 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
 
     <div
       class="shell"
+      [class.is-scrolled]="isScrolled()"
       [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
     >
       <generic-app-shell
@@ -150,15 +159,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
              account button out. TODO(ui-kit#499): an input to hide it. -->
         <span shellAccount hidden></span>
 
-        <div class="shell-body">
-          <!-- The student's screens carry no breadcrumb (redesign mock). -->
-          @if (!isStudentShell()) {
-            <app-shell-crumbs
-              [homePath]="homePath()"
-              [routePrefix]="organizationRoutePrefix()"
-              [showHome]="!isPlatform()"
-            />
-          } @else {
+        <div class="shell-body" #shellBody>
+          <app-shell-crumbs
+            [homePath]="homePath()"
+            [routePrefix]="organizationRoutePrefix()"
+            [showHome]="!isPlatform() && !isStudentShell()"
+          />
+          @if (isStudentShell()) {
             <!-- Only the worlds map shows it: the room behind the floating header actions. -->
             <div class="header-band" aria-hidden="true"></div>
           }
@@ -172,6 +179,14 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
             </generic-callout>
           }
           <main id="main" class="content" tabindex="-1" #main>
+            @if (backOrigin(); as origin) {
+              <generic-back-link
+                class="shell-back-link"
+                [link]="origin.path"
+                [label]="origin.fullLabel"
+                (click)="onBackOrigin($event, origin.url)"
+              />
+            }
             <router-outlet />
           </main>
           @if (!isPlatform() && !agentBubbleShown()) {
@@ -247,31 +262,52 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         min-height: 100%;
       }
 
-      /* The kit header (chat, bell, avatar) floats over the top 56px of the panel: every page
-         (breadcrumb included) starts below that band, so nothing lines up with the header actions.
-         Full-bleed screens keep the whole panel. */
-      .shell:not(
-          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
-        )
-        .shell-body {
-        padding-top: var(--shell-header-height);
-      }
-
-      /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
-         corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
-         so the floating kit header keeps painting over it and its buttons stay clickable.
-         TODO(ui-kit#499): read the header height and a header-line slot from the kit. */
+      /* Sticky top header bar over the scroll container: transparent at scroll=0 (clean like Figma),
+         fades in a blurred translucent surface on scroll so actions never collide with content. */
       .shell:not(
           :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         )
         .shell-body
         > app-shell-crumbs {
-        margin-top: calc(-1 * var(--shell-header-height));
-        margin-right: 12rem;
+        position: sticky;
+        top: 0;
+        z-index: 30;
         display: flex;
         align-items: center;
         min-height: var(--shell-header-height);
-        background: none;
+        padding-right: 12rem;
+        background: transparent;
+        border-bottom: var(--border-width) solid transparent;
+        transition:
+          background-color 180ms var(--ease-out),
+          border-color 180ms var(--ease-out),
+          backdrop-filter 180ms var(--ease-out);
+      }
+
+      .shell.is-scrolled:not(
+          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        )
+        .shell-body
+        > app-shell-crumbs {
+        background: color-mix(in srgb, var(--bg-surface) 84%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom-color: var(--border-subtle);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .shell-body > app-shell-crumbs {
+          transition: none;
+        }
+      }
+
+      .shell-back-link {
+        display: block;
+        margin-bottom: var(--space-3);
+      }
+
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        .shell-back-link {
+        display: none;
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
@@ -455,15 +491,20 @@ export class MainLayoutComponent {
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly notifications = inject(NotificationsService);
   private readonly cohortContext = inject(CohortContextFacade);
+  private readonly accounting = inject(AccountingService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly agentBubble = inject(AgentChatBubbleService);
+  private readonly breadcrumb = inject(BreadcrumbService);
 
   /** The course agent's bubble is on screen: the help assistant waits so both never overlap. */
   protected readonly agentBubbleShown = computed(
     () => this.agentBubble.available() && !this.agentBubble.hidden(),
   );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  private readonly shellBody = viewChild<ElementRef<HTMLElement>>('shellBody');
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly isScrolled = signal(false);
   protected readonly panelWidthPercent = signal(36);
   protected readonly marketFixedViewport = signal(false);
   private readonly currentUrl = injectCurrentUrl();
@@ -484,6 +525,160 @@ export class MainLayoutComponent {
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),
   );
+
+  /** Navigation stack of visited routes so Back always returns to the real origin. */
+  private readonly navHistory = signal<readonly { url: string; label: string }[]>([]);
+
+  /**
+   * Top-level sidebar destinations (except Home itself) and their primary tabs all go back one
+   * level to the role's home (`← Volver al inicio`). Deeper detail views return to their origin.
+   */
+  private goesBackToHome(cleanPath: string, trailLength: number): boolean {
+    const homeClean = stripOrganizationRoutePrefix(this.homePath());
+    if (cleanPath === homeClean) return false;
+    if (/^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(cleanPath)) return false;
+    if (/^\/game-rooms\/.+/.test(cleanPath)) return false;
+    if (trailLength <= 1) return true;
+    const marketTab = '(?:store|catalog|showcase|chests|auctions|goals|inventory|movements|course)';
+    return (
+      new RegExp(
+        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|review-queue|ai-consumption(?:/[^/]+)?)/?$`,
+      ).test(cleanPath) ||
+      new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
+      /^\/(accounting|casino)(?:\/[^/]+)?\/?$/.test(cleanPath) ||
+      /^\/help\/?$/.test(cleanPath)
+    );
+  }
+
+  private courseNameFor(courseId: string): string | null {
+    const cohort = this.cohortContext.cohort();
+    if (cohort?.id === courseId) return cohortDisplayName(cohort);
+    const entry = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === courseId,
+    );
+    const name = entry?.courseName.trim();
+    if (!name) return null;
+    return name;
+  }
+
+  /** Previous route (or role home on top-level sidebar sections/tabs), shown across levels. */
+  protected readonly backOrigin = computed(() => {
+    const trail = this.breadcrumb.trail();
+    const rawUrl = this.currentUrl();
+    const [rawPath, rawQuery = ''] = rawUrl.split('?');
+    const currentClean = stripOrganizationRoutePrefix(rawPath.split('#', 1)[0]);
+    const params = new URLSearchParams(rawQuery.split('#', 1)[0]);
+    if (currentClean === '/help' && params.has('article')) {
+      const helpUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/help');
+      return {
+        fullLabel: this.i18n.t('helpCenter.back'),
+        url: helpUrl,
+        path: helpUrl,
+      };
+    }
+    const gameRoomDetailMatch = /^\/game-rooms\/([^/]+)\/rooms(?:\/|$)/.exec(currentClean);
+    if (gameRoomDetailMatch) {
+      const roomsUrl = scopeOrganizationPath(
+        this.organizationRoutePrefix(),
+        `/game-rooms/${gameRoomDetailMatch[1]}`,
+      );
+      return {
+        fullLabel: this.i18n.t('casino.detail.back'),
+        url: roomsUrl,
+        path: roomsUrl,
+      };
+    }
+    if (/^\/game-rooms\/[^/]+\/?$/.test(currentClean)) {
+      const gameRoomsUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/game-rooms');
+      return {
+        fullLabel: this.i18n.t('casino.rooms.backToLobby'),
+        url: gameRoomsUrl,
+        path: gameRoomsUrl,
+      };
+    }
+    if (this.goesBackToHome(currentClean, trail.length)) {
+      const home = this.homePath();
+      return {
+        fullLabel: this.i18n.t('courses.layout.backToHome'),
+        url: home,
+        path: home,
+      };
+    }
+    const isCourseRoadmap = /^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(currentClean);
+    if (trail.length <= 1 && !isCourseRoadmap) return null;
+    const sectionTitle = params.get('sectionTitle')?.trim();
+    const returnUrl = params.get('returnUrl')?.trim();
+    if (sectionTitle && returnUrl) {
+      return {
+        fullLabel: this.i18n.t('navbar.backTo', { target: sectionTitle }),
+        url: returnUrl,
+        path: returnUrl.split(/[?#]/, 1)[0],
+      };
+    }
+    const history = this.navHistory();
+    if (history.length > 0) {
+      const prev = history[history.length - 1];
+      const prevClean = stripOrganizationRoutePrefix(prev.url.split(/[?#]/, 1)[0]);
+      const prevCourseId = /^\/courses\/([^/]+)/.exec(prevClean)?.[1];
+      const courseTarget = prevCourseId ? this.courseNameFor(prevCourseId) : null;
+      let fullLabel = this.i18n.t('navbar.backTo', { target: prev.label });
+      if (/^\/courses\/[^/]+\/general\/?$/.test(prevClean)) {
+        fullLabel = courseTarget
+          ? this.i18n.t('navbar.backTo', { target: courseTarget })
+          : this.i18n.t('courses.preview.back');
+      } else if (isCourseRoadmap && courseTarget) {
+        fullLabel = this.i18n.t('navbar.backTo', { target: courseTarget });
+      }
+      return {
+        fullLabel,
+        url: prev.url,
+        path: prev.url.split(/[?#]/, 1)[0],
+      };
+    }
+    const roadmapCourseId = /^\/roadmap\/(?:badges|play)\/([^/]+)/.exec(currentClean)?.[1];
+    if (roadmapCourseId) {
+      const courseUrl = scopeOrganizationPath(
+        this.organizationRoutePrefix(),
+        `/courses/${roadmapCourseId}`,
+      );
+      const courseTarget = this.courseNameFor(roadmapCourseId);
+      return {
+        fullLabel: courseTarget
+          ? this.i18n.t('navbar.backTo', { target: courseTarget })
+          : this.i18n.t('courses.preview.back'),
+        url: courseUrl,
+        path: courseUrl,
+      };
+    }
+    const prefix = this.organizationRoutePrefix();
+    for (let i = trail.length - 2; i >= 0; i--) {
+      const crumb = trail[i];
+      if (!crumb.path) continue;
+      const scoped = scopeOrganizationPath(prefix, crumb.path);
+      const cleanCrumb = stripOrganizationRoutePrefix(scoped.split(/[?#]/, 1)[0]);
+      if (cleanCrumb !== currentClean) {
+        const fullLabel = /^\/courses\/[^/]+\/general\/?$/.test(cleanCrumb)
+          ? this.i18n.t('courses.preview.back')
+          : this.i18n.t('navbar.backTo', { target: crumb.label });
+        return {
+          fullLabel,
+          url: scoped,
+          path: scoped.split(/[?#]/, 1)[0],
+        };
+      }
+    }
+    return null;
+  });
+
+  protected onBackOrigin(event: Event, url: string): void {
+    const mouse = event as MouseEvent;
+    if (mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.altKey || mouse.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.navHistory.update(list => (list.length > 0 ? list.slice(0, -1) : list));
+    void this.router.navigateByUrl(url);
+  }
   protected readonly showOrganizationSessionNotice = computed(
     () =>
       this.router.parseUrl(this.currentUrl()).queryParams['notice'] ===
@@ -600,6 +795,11 @@ export class MainLayoutComponent {
     return scopeOrganizationPath(this.organizationRoutePrefix(), path);
   });
 
+  private currentRouteLabel(): string {
+    const trail = this.breadcrumb.trail();
+    return trail[trail.length - 1]?.label ?? '';
+  }
+
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();
     if (!current) return null;
@@ -613,6 +813,29 @@ export class MainLayoutComponent {
   });
 
   constructor() {
+    let lastUrl = this.router.url;
+    let lastLabel = this.currentRouteLabel();
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(event => {
+        const nextUrl = event.urlAfterRedirects;
+        const prevClean = stripOrganizationRoutePrefix(lastUrl.split(/[?#]/, 1)[0]);
+        const nextClean = stripOrganizationRoutePrefix(nextUrl.split(/[?#]/, 1)[0]);
+        if (prevClean !== nextClean && lastLabel) {
+          this.navHistory.update(list => {
+            const top = list[list.length - 1];
+            if (top && stripOrganizationRoutePrefix(top.url.split(/[?#]/, 1)[0]) === nextClean) {
+              return list.slice(0, -1);
+            }
+            return [...list.slice(-19), { url: lastUrl, label: lastLabel }];
+          });
+        }
+        lastUrl = nextUrl;
+        lastLabel = this.currentRouteLabel();
+      });
     // An admin scheduling a version must reach people who are already inside, so the dots show up
     // without a reload. No timer: read the flag when the shell starts, when the live notifications
     // stream (re)connects (it may have missed something while it was down) and the moment a terms
@@ -629,6 +852,14 @@ export class MainLayoutComponent {
         .pipe(takeUntilDestroyed())
         .subscribe(event => this.marketFixedViewport.set(event.matches));
     }
+    afterNextRender(() => {
+      const scroller = this.shellBody()?.nativeElement.parentElement;
+      if (!scroller) return;
+      this.isScrolled.set(scroller.scrollTop > 8);
+      fromEvent(scroller, 'scroll', { passive: true })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.isScrolled.set(scroller.scrollTop > 8));
+    });
     // After each in-app navigation, start keyboard and screen reader users at the new content.
     this.router.events
       .pipe(

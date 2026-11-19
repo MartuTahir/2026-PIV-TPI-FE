@@ -38,6 +38,7 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
+import { CoursePillMenuComponent } from '../course-pill-menu/course-pill-menu.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
@@ -71,6 +72,7 @@ export interface TopbarUser {
     GenericPopover,
     AccountPreferencesComponent,
     CharacterModalComponent,
+    CoursePillMenuComponent,
     NotificationBellComponent,
     NoticeDotComponent,
     TPipe,
