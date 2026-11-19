@@ -45243,6 +45243,8 @@
       "region": "Tus cursos",
       "emptyTitle": "No tenés cursos activos",
       "emptyDescription": "Cuando tengas un curso activo vas a ver acá sus salas de juego.",
+      "noneEnabledTitle": "Ningún curso tiene la Sala de Juegos habilitada",
+      "noneEnabledDescription": "El equipo docente puede habilitarla en la configuración del curso.",
       "toCourses": "Ir a mis cursos",
       "enter": "Ver salas",
       "enterAria": "Ver las salas de {{ name }}"
@@ -45288,7 +45290,9 @@
       "genericDescription": "Revisá tu conexión e intentá de nuevo.",
       "retry": "Reintentar",
       "unavailableTitle": "El casino no está disponible en este curso",
-      "unavailableDescription": "Puede que el curso todavía no tenga el casino habilitado. Probá de nuevo más tarde."
+      "unavailableDescription": "Puede que el curso todavía no tenga el casino habilitado. Probá de nuevo más tarde.",
+      "disabledTitle": "Sala de Juegos no habilitada",
+      "disabledDescription": "Este curso no tiene habilitada la Sala de Juegos."
     },
     "bank": {
       "title": "Banca del curso",
@@ -45430,6 +45434,7 @@
       "stateConflict": "La sala no admite esa acción en su estado actual. Recargá la página para ver cómo está.",
       "roomNotFound": "La sala ya no existe. Volvé a la lista de salas.",
       "gameNotAvailable": "Ese juego todavía no está disponible.",
+      "disabledForCourse": "Este curso no tiene habilitada la Sala de Juegos.",
       "invalidField": "Revisá «{{ field }}»: el valor no es válido.",
       "invalid": "Hay valores que no son válidos. Revisá el formulario.",
       "forbidden": "No tenés permiso para hacer esto en este curso.",
