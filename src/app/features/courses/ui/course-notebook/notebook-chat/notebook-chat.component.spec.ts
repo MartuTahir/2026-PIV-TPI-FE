@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -23,6 +24,7 @@ describe('NotebookChatComponent header and limits', () => {
 
   const interactions: NotebookCounter = {
     kind: 'interactions',
+    lane: 'COURSE',
     remaining: 35,
     limit: 40,
     period: 'DAILY',
@@ -38,7 +40,7 @@ describe('NotebookChatComponent header and limits', () => {
 
   it('counts interactions without a coin, and says when they start over', () => {
     render({ counter: interactions, resetsLabel: 'mañana 00:00' });
-    expect(text()).toContain('Interacciones: 35/40');
+    expect(text()).toContain('Interacciones 35/40');
     expect(text()).toContain('Se restablece mañana 00:00');
     expect(query('generic-coin-counter')).toBeNull();
     expect(query('generic-icon[name="coin"]')).toBeNull();
@@ -50,9 +52,10 @@ describe('NotebookChatComponent header and limits', () => {
     expect(query('generic-icon[name="coin"]')).not.toBeNull();
   });
 
-  it('shows the own key with no limit, and neither the count nor the credits', () => {
+  it('shows the own key with no count when there is none, and no credits', () => {
     render({ counter: { kind: 'ownKey' } });
-    expect(text()).toContain('Usando tu propia key · sin límite');
+    expect(text()).toContain('Tu key');
+    expect(text()).not.toContain('sin límite');
     expect(text()).not.toContain('Interacciones');
     expect(query('generic-icon[name="coin"]')).toBeNull();
   });
@@ -65,7 +68,9 @@ describe('NotebookChatComponent header and limits', () => {
   it('offers to add an own key, and says which providers the course needs', () => {
     render({ counter: interactions, keyNotice: 'noKey', keysLink: '/profile/assistant-key' });
     const link = query('.usage a');
-    expect(link?.textContent).toContain('Cargá tu propia key para no tener límite');
+    expect(link?.textContent).toContain('Cargar mi key para no tener límite');
+    // A button of the kit, never an underlined link.
+    expect(link?.getAttribute('variant')).toBe('secondary');
     expect(link?.getAttribute('href')).toBe('/profile/assistant-key');
 
     render({ keyNotice: 'providerMismatch', courseProviders: 'openai, anthropic' });
@@ -92,9 +97,7 @@ describe('NotebookChatComponent header and limits', () => {
       keysLink: '/profile/assistant-key',
       canRetry: false,
     });
-    expect(text()).toContain(
-      'Tu key de OpenAI falló (la key no es válida). Revisala o quitala para seguir con la del curso.',
-    );
+    expect(text()).toContain('Tu key de OpenAI fue rechazada. Revisala o quitala.');
     expect(text()).toContain('Revisar mis keys');
     expect(text()).not.toContain('Reintentar');
 
@@ -103,6 +106,82 @@ describe('NotebookChatComponent header and limits', () => {
       failureInfo: { resetsAt: null, provider: null, reason: 'something_new' },
     });
     expect(text()).toContain('Tu key de tu proveedor falló (error del proveedor).');
+  });
+
+  it('tells each reason of a failed own key in its own words', () => {
+    const failed = (reason: string): void =>
+      render({
+        failure: 'studentKeyFailed',
+        failureInfo: { resetsAt: null, provider: 'OpenAI', reason },
+        keysLink: '/profile/assistant-key',
+      });
+    failed('rate_limited');
+    expect(text()).toContain('Tu key de OpenAI está limitada por el proveedor. Probá en un rato.');
+    failed('quota_exhausted');
+    expect(text()).toContain('Tu key de OpenAI se quedó sin saldo.');
+    expect(query('generic-callout a')?.textContent).toContain('Revisar mis keys');
+  });
+
+  it('shows the daily cap of the own key with its badge, and no credits', () => {
+    render({
+      counter: { ...interactions, lane: 'STUDENT_KEY', remaining: 287, limit: 300 },
+      resetsLabel: 'mañana 00:00',
+    });
+    expect(text()).toContain('Tu key');
+    expect(text()).toContain('Tope diario 287/300');
+    expect(text()).toContain('Se restablece mañana 00:00');
+    expect(text()).not.toContain('Interacciones');
+    expect(text()).not.toContain('sin límite');
+  });
+
+  it('tells the daily cap of the own key ran out, from the lane of the error', () => {
+    render({
+      failure: 'interactionLimit',
+      failureInfo: { resetsAt: null, provider: null, reason: null, lane: 'STUDENT_KEY' },
+      blockedLabel: 'mañana 00:00',
+    });
+    expect(text()).toContain('Llegaste al tope diario con tu key. Se restablece mañana 00:00.');
+
+    render({ failure: 'interactionLimit', lane: 'STUDENT_KEY' });
+    expect(text()).toContain('Llegaste al tope diario con tu key. Volvé a intentar');
+  });
+
+  it('says when the course has no model for the notebook yet', () => {
+    render({ keyNotice: 'noCourseModel' });
+    expect(text()).toContain('El curso todavía no tiene un modelo para el cuaderno.');
+  });
+
+  it('opens Configuración from the header, which says when it is open', () => {
+    render();
+    const settings = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(button => button.textContent?.includes('Configuración')) as HTMLElement | undefined;
+    expect(settings).toBeDefined();
+    expect(settings?.getAttribute('icon')).toBe('sliders');
+    expect(text()).not.toContain('Profesor');
+    let opened = 0;
+    fixture.componentInstance.openSettings.subscribe(() => opened++);
+    settings?.querySelector('button')?.click();
+    expect(opened).toBe(1);
+    fixture.componentRef.setInput('settingsOpen', true);
+    fixture.detectChanges();
+    expect(settings?.querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('puts an icon on every action of the header and on Enviar', () => {
+    render();
+    const icons = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].map(button => button.getAttribute('icon'));
+    expect(icons).toEqual(
+      expect.arrayContaining(['clock', 'plus', 'sliders', 'trash', 'arrow-right']),
+    );
+  });
+
+  it('keeps thinking with no failure while the turn is in progress', () => {
+    render({ sending: true, pendingText: 'Hola' });
+    expect(text()).toContain('Buscando en tus fuentes…');
+    expect(query('generic-callout')).toBeNull();
   });
 
   it('never says agent', () => {

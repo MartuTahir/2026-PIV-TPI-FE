@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, map, of, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -35,6 +35,9 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortIdSignal } from '../../data-access/cohort-route';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { NotebookService } from '../../data-access/notebook.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { SectionsService } from '../../data-access/sections.service';
+import { materialSectionCandidates, sectionHolding } from '../../data-access/notebook-material';
 import {
   NotebookAddFailure,
   NotebookPending,
@@ -53,7 +56,9 @@ import {
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
 import {
   NotebookFailureDetail,
+  isTurnInProgress,
   notebookAddFailure,
+  notebookAddFailureMb,
   notebookFailure,
   notebookFailureDetail,
 } from '../../ui/course-notebook/notebook.state';
@@ -62,6 +67,7 @@ import {
   notebookCounter,
   notebookCredits,
   notebookKeyNotice,
+  notebookLane,
   resetMoment,
 } from '../../data-access/notebook-usage';
 import {
@@ -83,7 +89,8 @@ import {
   NotebookHistoryRequest,
 } from '../../ui/course-notebook/notebook-history/notebook-history.component';
 import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
-import { NotebookProfileFormComponent } from '../../ui/course-notebook/notebook-profile-form/notebook-profile-form.component';
+import { NotebookSettingsDrawerComponent } from '../../ui/course-notebook/notebook-settings-drawer/notebook-settings-drawer.component';
+import { NOTEBOOK_KEY_CHOICE_ENABLED } from '../../data-access/notebook-key-choice.flag';
 import {
   forgetNotebookSelection,
   loadNotebookSelection,
@@ -121,6 +128,19 @@ interface AddAttempt {
   readonly payload: string;
 }
 
+/** How long the page waits for a question already being answered before offering to retry. */
+export const NOTEBOOK_TURN_WAIT_MS = 2 * 60_000;
+
+/**
+ * Until when nothing can be sent after a 429: the reset the backend sends, or else `Retry-After`
+ * counted from now; `null` when it says neither, and the counter of `GET /` decides alone.
+ */
+export function blockedInstant(detail: NotebookFailureDetail, now: Date): string | null {
+  if (detail.resetsAt) return detail.resetsAt;
+  const wait = detail.retryAfterSeconds;
+  return wait ? new Date(now.getTime() + wait * 1000).toISOString() : null;
+}
+
 /** Identifies what an add sends, so only the same file or link reuses a key. */
 export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
   if ('file' in request) {
@@ -152,7 +172,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookChatComponent,
     NotebookHistoryComponent,
     NotebookNoteModalComponent,
-    NotebookProfileFormComponent,
+    NotebookSettingsDrawerComponent,
     NotebookLabelsModalComponent,
     NotebookSourceEditModalComponent,
     NotebookSourcesPanelComponent,
@@ -178,6 +198,8 @@ export class CourseNotebookPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(NotebookService);
+  private readonly sections = inject(SectionsService);
+  private readonly contents = inject(CourseContentService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
@@ -219,12 +241,12 @@ export class CourseNotebookPageComponent {
     () => this.conversationId() || undefined,
   );
 
-  // Tutor profile drawer.
-  protected readonly profileOpen = signal(false);
-  protected readonly profileBusy = signal(false);
-  protected readonly profileError = signal<string | null>(null);
-  protected readonly optionLabel = (field: string, value: string): string =>
-    this.i18n.t(`courses.notebook.profile.${field}.${value}`);
+  // "Configuración": the assistant (tutor profile) and the key it answers with.
+  protected readonly settingsOpen = signal(false);
+  protected readonly settingsBusy = signal(false);
+  protected readonly settingsError = signal<string | null>(null);
+  /** Choosing the key and the model needs a backend that does not exist yet (PUT .../key). */
+  protected readonly keyChoiceEnabled = inject(NOTEBOOK_KEY_CHOICE_ENABLED);
 
   // Clearing the chat and saving summaries.
   protected readonly clearOpen = signal(false);
@@ -257,6 +279,10 @@ export class CourseNotebookPageComponent {
   protected readonly addOpen = signal(false);
   protected readonly adding = signal(false);
   protected readonly addFailure = signal<NotebookAddFailure | null>(null);
+  /** The biggest file the backend said it takes on a 413, in MB. */
+  protected readonly addFailureMb = signal<number | null>(null);
+  /** Links and notes have a limit of their own (4.107.0), apart from the files. */
+  private readonly splitLimits = (): boolean => this.state.limits().maxLinksAndNotes !== undefined;
   protected readonly editing = signal<NotebookSource | null>(null);
   protected readonly editOpen = signal(false);
   protected readonly editBusy = signal(false);
@@ -315,6 +341,8 @@ export class CourseNotebookPageComponent {
   );
   /** What the last failed question carried: when it starts over, which key failed and why. */
   protected readonly failureDetail = signal<NotebookFailureDetail | null>(null);
+  /** When the page started waiting for a question already being answered (409). */
+  private readonly turnWaitStarted = signal(0);
   /** When the interactions ran out until a known time, the timer that lets the student ask again. */
   private unblockTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -326,7 +354,32 @@ export class CourseNotebookPageComponent {
     notebookCounter(this.infoValue(), this.state.remaining()),
   );
   protected readonly credits = computed(() => notebookCredits(this.infoValue()));
+  /** Whose limit counts now: the course interactions, or the daily cap of the own key. */
+  protected readonly lane = computed(() => notebookLane(this.infoValue()));
   protected readonly keyNotice = computed(() => notebookKeyNotice(this.infoValue()?.key));
+  /** Which key answers now, as the settings show it. */
+  protected readonly keySource = computed(() =>
+    this.lane() === 'STUDENT_KEY' ? ('student' as const) : ('course' as const),
+  );
+  protected readonly hasOwnKey = computed(() => this.infoValue()?.key?.hasKey ?? false);
+  /** "Interacciones 34/40 · créditos 12.50": what the course key gives, for the settings. */
+  protected readonly courseKeySummary = computed(() => {
+    const counter = this.counter();
+    const parts: string[] = [];
+    if (counter.kind === 'interactions' && counter.lane === 'COURSE') {
+      parts.push(
+        this.i18n.t('courses.notebook.usage.interactions', {
+          remaining: counter.remaining,
+          limit: counter.limit,
+        }),
+      );
+    }
+    const credits = this.credits();
+    if (credits !== null) {
+      parts.push(this.i18n.t('courses.notebook.settings.key.courseCredits', { amount: credits }));
+    }
+    return parts.join(' · ');
+  });
   protected readonly courseProviders = computed(() =>
     (this.infoValue()?.key?.courseProviders ?? []).join(', '),
   );
@@ -378,6 +431,29 @@ export class CourseNotebookPageComponent {
       if (chat) untracked(() => this.state.load(chat));
     });
 
+    // A question already being answered (409): the history is read again until it has the
+    // answer. Past the wait it becomes a failure whose retry replays the stored turn by its key.
+    effect(onCleanup => {
+      const started = this.turnWaitStarted();
+      if (!this.state.awaitingTurn()) return;
+      const stop = pollEvery(
+        () => {
+          if (Date.now() - started > NOTEBOOK_TURN_WAIT_MS) {
+            stop();
+            this.state.fail('failed');
+          } else {
+            this.history.reload();
+          }
+        },
+        {
+          intervalMs: NOTEBOOK_POLL_MS,
+          isBusy: () => this.history.isLoading(),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
+
     // While a source is being read the list is asked for again; it stops by itself, and starts
     // over when a source is added or retried.
     effect(onCleanup => {
@@ -419,6 +495,7 @@ export class CourseNotebookPageComponent {
           this.deleteOpen.set(false);
           this.deletingConversation.set(false);
           this.historyOpen.set(false);
+          this.settingsOpen.set(false);
           this.renameOpen.set(false);
           this.noteOpen.set(false);
           this.drawerOpen.set(false);
@@ -507,12 +584,37 @@ export class CourseNotebookPageComponent {
 
   /**
    * Opens the real material of a course source in the viewer of Cursos, which checks that the
-   * student can read it and hands a short-lived link; its way back is this notebook.
+   * student can read it and hands a short-lived link; its way back is this notebook. The viewer
+   * only finds a file of a unit when the link says its section (a student cannot list every
+   * section at once), so the section is looked up first, as the course page links it.
    */
   private viewMaterial(source: NotebookSource): void {
-    if (!source.contentId) return;
-    void this.router.navigate(['/courses', this.cohortId(), 'files', source.contentId], {
-      queryParams: { returnUrl: this.router.url },
+    const contentId = source.contentId;
+    if (!contentId) return;
+    const cohortId = this.cohortId();
+    this.sections
+      .getAllActiveSections(cohortId)
+      .pipe(
+        switchMap(sections => {
+          const candidates = materialSectionCandidates(sections, source.unit);
+          return candidates.length === 0
+            ? of(null)
+            : this.contents
+                .readContentsBySection(cohortId, candidates)
+                .pipe(map(bySection => sectionHolding(bySection, contentId)));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: sectionId => this.openMaterial(contentId, sectionId),
+        // Without the section the viewer still opens the material of the course itself.
+        error: () => this.openMaterial(contentId, null),
+      });
+  }
+
+  private openMaterial(contentId: string, sectionId: string | null): void {
+    void this.router.navigate(['/courses', this.cohortId(), 'files', contentId], {
+      queryParams: { ...(sectionId ? { sectionId } : {}), returnUrl: this.router.url },
     });
   }
 
@@ -520,6 +622,7 @@ export class CourseNotebookPageComponent {
 
   protected openAdd(): void {
     this.addFailure.set(null);
+    this.addFailureMb.set(null);
     this.addAttempt = null;
     this.addOpen.set(true);
     this.drawerOpen.set(false);
@@ -572,7 +675,8 @@ export class CourseNotebookPageComponent {
           });
       },
       error: (error: unknown) => {
-        const failure = notebookAddFailure(error);
+        const failure = notebookAddFailure(error, this.splitLimits());
+        this.addFailureMb.set(notebookAddFailureMb(error));
         // Only a network or server failure keeps the key: the same try may then be repeated.
         if (failure !== 'failed') this.addAttempt = null;
         this.addFailure.set(failure);
@@ -721,7 +825,7 @@ export class CourseNotebookPageComponent {
       },
       error: (error: unknown) => {
         this.noteBusy.set(false);
-        this.noteFailure.set(notebookAddFailure(error));
+        this.noteFailure.set(notebookAddFailure(error, this.splitLimits()));
       },
     });
   }
@@ -927,11 +1031,19 @@ export class CourseNotebookPageComponent {
           this.info.reload();
         },
         error: (error: unknown) => {
+          // The same question is still being answered: no error, no second send; the history
+          // brings its answer.
+          if (isTurnInProgress(error)) {
+            this.state.awaitTurn();
+            this.turnWaitStarted.set(Date.now());
+            this.history.reload();
+            return;
+          }
           const failure = notebookFailure(error);
           const detail = notebookFailureDetail(error);
           this.failureDetail.set(detail);
           this.state.fail(failure);
-          if (failure === 'interactionLimit') this.blockUntil(detail.resetsAt);
+          if (failure === 'interactionLimit') this.blockUntil(blockedInstant(detail, new Date()));
           this.info.reload();
           // A chosen source is gone or not ready: the list comes again to pick another.
           if (failure === 'noSources' || failure === 'sourcesNotReady') this.sourcesRef.reload();
@@ -1009,47 +1121,36 @@ export class CourseNotebookPageComponent {
       });
   }
 
-  // ---- Tutor profile ---------------------------------------------------------------------
+  // ---- Settings: the assistant and the key ---------------------------------------------
 
-  protected openProfile(): void {
-    this.profileError.set(null);
-    this.profileOpen.set(true);
+  protected openSettings(): void {
+    this.settingsError.set(null);
+    this.settingsOpen.set(true);
   }
 
-  protected saveProfile(input: NotebookProfileInput): void {
-    this.profileBusy.set(true);
-    this.profileError.set(null);
+  /** Saves the assistant of the conversation on screen (or the default one) and closes. */
+  protected saveSettings(input: NotebookProfileInput): void {
+    this.settingsBusy.set(true);
+    this.settingsError.set(null);
     this.service
       .saveProfile(this.cohortId(), input, this.conversationId() || undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: profile => {
-          this.profileBusy.set(false);
+          this.settingsBusy.set(false);
           this.profileRef.set(profile);
-          this.profileOpen.set(false);
+          this.settingsOpen.set(false);
         },
         error: (error: unknown) => {
-          this.profileBusy.set(false);
-          this.profileError.set(userErrorMessage(error, this.i18n));
+          this.settingsBusy.set(false);
+          this.settingsError.set(userErrorMessage(error, this.i18n));
         },
       });
   }
 
-  protected resetProfile(): void {
-    this.profileBusy.set(true);
-    this.profileError.set(null);
-    this.service
-      .resetProfile(this.cohortId(), this.conversationId() || undefined)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.profileBusy.set(false);
-          this.profileRef.reload();
-        },
-        error: (error: unknown) => {
-          this.profileBusy.set(false);
-          this.profileError.set(userErrorMessage(error, this.i18n));
-        },
-      });
+  /** Leaves for the student's keys in their profile; what was not saved is dropped. */
+  protected manageKeys(): void {
+    this.settingsOpen.set(false);
+    void this.router.navigateByUrl(this.keysLink());
   }
 }

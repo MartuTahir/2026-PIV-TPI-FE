@@ -35,9 +35,9 @@
           <p class="hint">{{ 'courses.notebook.add.hint' | t: { mb: maxMb() } }}</p>
         }
       </div>
-      @if (filesFull()) {
+      @if (filesFull() && !limitReached()) {
         <generic-callout tone="warning" density="compact">
-          {{ 'courses.notebook.add.problem.fileLimitReached' | t: { max: limits().maxFiles ?? 0 } }}
+          {{ 'courses.notebook.add.problem.fileLimitReached' | t: { max: maxFiles() } }}
         </generic-callout>
       } @else if (fileProblem(); as problem) {
         <generic-callout tone="danger" density="compact" [live]="true">
@@ -59,6 +59,11 @@
         (valueChange)="url.set($event)"
         (focusout)="touched.set(true)"
       />
+      @if (linksFull() && !limitReached()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'courses.notebook.add.problem.linksAndNotesLimitReached' | t: { max: maxLinks() } }}
+        </generic-callout>
+      }
     }
 
     <generic-input
@@ -87,7 +92,7 @@
     }
     @if (failure(); as failure) {
       <generic-callout tone="danger" density="compact" [live]="true">
-        {{ 'courses.notebook.add.failure.' + failure | t }}
+        {{ 'courses.notebook.add.failure.' + failure | t: { mb: failureMbShown() } }}
       </generic-callout>
     }
 

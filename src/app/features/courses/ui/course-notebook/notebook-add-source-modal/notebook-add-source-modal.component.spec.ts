@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { DEFAULT_NOTEBOOK_LIMITS } from '../../../data-access/notebook.models';
+import { notebookSourceCounters } from '../../../data-access/notebook-upload';
 import {
   NotebookAddSourceModalComponent,
   NotebookNewFile,
@@ -73,5 +74,60 @@ describe('NotebookAddSourceModalComponent', () => {
     fixture.detectChanges();
     modal.file.set(new File(['hola'], 'apunte.pdf'));
     expect(modal.canSubmit()).toBe(false);
+  });
+
+  const text = (): string =>
+    ((fixture.nativeElement as HTMLElement).ownerDocument.body.textContent ?? '').replace(
+      /\s+/g,
+      ' ',
+    );
+
+  it('closes files and links each by its own limit (4.107.0)', () => {
+    const limits = {
+      ...DEFAULT_NOTEBOOK_LIMITS,
+      maxOwnSources: 20,
+      maxFiles: 2,
+      maxLinksAndNotes: 3,
+    };
+    fixture.componentRef.setInput('limits', limits);
+    fixture.componentRef.setInput(
+      'counters',
+      notebookSourceCounters(limits, { total: 2, files: 2, linksAndNotes: 0 }),
+    );
+    fixture.detectChanges();
+    modal.file.set(new File(['hola'], 'apunte.pdf'));
+    expect(modal.canSubmit()).toBe(false);
+    modal.tab.set('link');
+    modal.url.set('https://example.org');
+    expect(modal.canSubmit()).toBe(true);
+
+    fixture.componentRef.setInput(
+      'counters',
+      notebookSourceCounters(limits, { total: 3, files: 0, linksAndNotes: 3 }),
+    );
+    fixture.detectChanges();
+    expect(modal.canSubmit()).toBe(false);
+    expect(text()).toContain('Llegaste al máximo de links y notas (3)');
+    modal.tab.set('file');
+    expect(modal.canSubmit()).toBe(true);
+  });
+
+  it('tells a 413 with the MB the backend said, or the course limit', () => {
+    fixture.componentRef.setInput('failure', 'tooLarge');
+    fixture.componentRef.setInput('failureMb', 24);
+    fixture.detectChanges();
+    expect(text()).toContain('El archivo pesa más de 24 MB. Probá dividirlo o comprimirlo.');
+    fixture.componentRef.setInput('failureMb', null);
+    fixture.detectChanges();
+    expect(text()).toContain('El archivo pesa más de 20 MB.');
+  });
+
+  it('tells each 409 of the limits in its own words', () => {
+    fixture.componentRef.setInput('failure', 'fileLimitReached');
+    fixture.detectChanges();
+    expect(text()).toContain('Ya tenés todos los archivos que permite el curso.');
+    fixture.componentRef.setInput('failure', 'linksAndNotesLimitReached');
+    fixture.detectChanges();
+    expect(text()).toContain('Llegaste al máximo de links y notas. Borrá alguno para sumar otro.');
   });
 });

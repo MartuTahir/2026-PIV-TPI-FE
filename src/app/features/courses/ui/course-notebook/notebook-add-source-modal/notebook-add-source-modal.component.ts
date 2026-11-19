@@ -25,11 +25,12 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
+  NotebookSourceCounters,
   NotebookUploadProblem,
   checkNotebookFile,
-  fileLimitReached,
   isNotebookUrl,
   notebookAccept,
+  notebookSourceCounters,
 } from '../../../data-access/notebook-upload';
 import { NotebookLabel, NotebookLimits } from '../../../data-access/notebook.models';
 import { NotebookAddFailure } from '../notebook.state';
@@ -83,8 +84,15 @@ export class NotebookAddSourceModalComponent {
   readonly ownFiles = input(0);
   readonly labels = input<readonly NotebookLabel[]>([]);
   readonly busy = input(false);
+  /**
+   * The counters of the page; without them they are worked out from the counts above, with the
+   * links as every own source that is not a file.
+   */
+  readonly counters = input<NotebookSourceCounters | null>(null);
   /** Why the backend refused the last try; cleared by the page when the modal opens again. */
   readonly failure = input<NotebookAddFailure | null>(null);
+  /** Biggest file the backend said it takes on a 413, in MB; the course limit otherwise. */
+  readonly failureMb = input<number | null>(null);
 
   readonly addFile = output<NotebookNewFile>();
   readonly addLink = output<NotebookNewLink>();
@@ -112,20 +120,41 @@ export class NotebookAddSourceModalComponent {
     return file ? checkNotebookFile(file, this.limits(), this.ownCount(), this.ownFiles()) : null;
   });
 
-  /** The course allows no more files: the picker is off, links can still be added. */
-  protected readonly filesFull = computed(() => fileLimitReached(this.limits(), this.ownFiles()));
+  private readonly room = computed(
+    () =>
+      this.counters() ??
+      notebookSourceCounters(this.limits(), {
+        total: this.ownCount(),
+        files: this.ownFiles(),
+        linksAndNotes: Math.max(0, this.ownCount() - this.ownFiles()),
+      }),
+  );
+
+  /** No more files fit: the picker is off, links can still be added if they fit. */
+  protected readonly filesFull = computed(() => !this.room().canAddFile);
+  /** No more links or notes fit: only files can still be added if they fit. */
+  protected readonly linksFull = computed(() => !this.room().canAddLinkOrNote);
+  /** Max of each kind, for the messages that name it. */
+  protected readonly maxFiles = computed(() => this.room().files?.max ?? 0);
+  protected readonly maxLinks = computed(() => this.room().linksAndNotes?.max ?? 0);
+  /** The MB a 413 names: what the backend said, or the course limit. */
+  protected readonly failureMbShown = computed(() => this.failureMb() ?? this.maxMb());
 
   protected readonly linkInvalid = computed(
     () => this.touched() && this.url().trim() !== '' && !isNotebookUrl(this.url()),
   );
 
-  protected readonly limitReached = computed(() => this.ownCount() >= this.limits().maxOwnSources);
+  /** Nothing fits at all and the course limits only the total (before 4.107.0). */
+  protected readonly limitReached = computed(() => {
+    const total = this.room().total;
+    return total !== null && total.used >= total.max;
+  });
 
   protected readonly canSubmit = computed(() => {
-    if (this.busy() || this.limitReached()) return false;
+    if (this.busy()) return false;
     return this.tab() === 'file'
       ? !this.filesFull() && this.file() !== null && this.fileProblem() === null
-      : isNotebookUrl(this.url());
+      : !this.linksFull() && isNotebookUrl(this.url());
   });
 
   constructor() {

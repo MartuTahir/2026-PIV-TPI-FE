@@ -27065,7 +27065,8 @@
         "inUse": "Perguntando sobre {{ used }} de {{ total }} fontes",
         "unitInUse": "{{ used }} de {{ total }} em uso",
         "wholeUnit": "A unidade inteira",
-        "filesCount": "{{ used }}/{{ max }} arquivos · máx. {{ mb }} MB por arquivo"
+        "filesCount": "Arquivos {{ used }}/{{ max }} · máx. {{ mb }} MB por arquivo",
+        "linksAndNotesCount": "Links e notas {{ used }}/{{ max }}"
       },
       "drawer": {
         "open": "Fontes ({{ selected }}/{{ total }})",
@@ -27107,7 +27108,6 @@
         "rename": "Renomear conversa",
         "queued": "Será enviada em alguns segundos.",
         "undo": "Desfazer",
-        "profile": "Professor",
         "clear": "Limpar chat",
         "saveSummary": "Salvar como nota",
         "summarySaved": "Salva nas suas fontes",
@@ -27115,7 +27115,15 @@
         "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota.",
         "interactionLimit": "Você chegou ao limite de interações. Ele é restabelecido {{ when }}.",
         "interactionLimitNoTime": "Você chegou ao limite de interações. Tente de novo quando ele for restabelecido.",
-        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a ou remova-a para continuar com a do curso."
+        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a ou remova-a para continuar com a do curso.",
+        "settings": "Configurações",
+        "dailyCapLimit": "Você chegou ao limite diário com sua key. Ele é restabelecido {{ when }}.",
+        "dailyCapLimitNoTime": "Você chegou ao limite diário com sua key. Tente de novo quando ele for restabelecido.",
+        "keyFailedReason": {
+          "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a ou remova-a.",
+          "rate_limited": "Sua key de {{ provider }} está limitada pelo provedor. Tente daqui a pouco.",
+          "quota_exhausted": "Sua key de {{ provider }} ficou sem saldo."
+        }
       },
       "add": {
         "title": "Adicionar fonte",
@@ -27139,15 +27147,17 @@
           "tooLarge": "O arquivo tem mais de {{ mb }} MB. Tente dividi-lo ou comprimi-lo.",
           "notAccepted": "Este tipo de arquivo não pode ser usado como fonte.",
           "limitReached": "Você atingiu o máximo de fontes próprias.",
-          "fileLimitReached": "Você chegou ao máximo de arquivos do curso ({{ max }}). Exclua um para enviar outro; links continuam permitidos."
+          "fileLimitReached": "Você chegou ao máximo de arquivos do curso ({{ max }}). Exclua um para enviar outro; links continuam permitidos.",
+          "linksAndNotesLimitReached": "Você atingiu o máximo de links e notas ({{ max }}). Apague um para adicionar outro; os arquivos continuam permitidos."
         },
         "failure": {
           "limitReached": "Você atingiu o máximo de fontes próprias. Apague uma para adicionar outra.",
-          "tooLarge": "O arquivo é grande demais.",
+          "tooLarge": "O arquivo tem mais de {{ mb }} MB. Tente dividi-lo ou comprimi-lo.",
           "notAccepted": "Este tipo de fonte não pode ser lido.",
           "unavailable": "O caderno não está disponível agora.",
           "failed": "Não conseguimos enviar a fonte. Verifique sua conexão e tente de novo.",
-          "fileLimitReached": "Você já tem todos os arquivos que o curso permite. Exclua um para enviar outro."
+          "fileLimitReached": "Você já tem todos os arquivos que o curso permite. Exclua um para enviar outro.",
+          "linksAndNotesLimitReached": "Você atingiu o máximo de links e notas. Apague um para adicionar outro."
         },
         "filesCount": "{{ used }}/{{ max }} arquivos · máx. {{ mb }} MB por arquivo"
       },
@@ -27218,7 +27228,8 @@
           "tooLarge": "A nota é longa demais.",
           "notAccepted": "Não conseguimos usar esta nota: confira se tem texto suficiente e não repete outra fonte.",
           "unavailable": "O caderno não está disponível agora.",
-          "failed": "Não conseguimos salvar a nota. Verifique sua conexão e tente de novo."
+          "failed": "Não conseguimos salvar a nota. Verifique sua conexão e tente de novo.",
+          "linksAndNotesLimitReached": "Você atingiu o máximo de links e notas. Apague um para adicionar outro."
         },
         "subtitle": "Arquivo {{ format }} privado: só o seu caderno usa.",
         "placeholder": "# Título\n\nEscreva seu resumo. Você pode usar **negrito**, listas e `código`.",
@@ -27231,19 +27242,8 @@
         "tooLong": "A nota passa de {{ max }} caracteres."
       },
       "profile": {
-        "title": "Como seu caderno explica",
-        "close": "Fechar",
         "loading": "Carregando o perfil…",
         "loadError": "Não foi possível carregar o perfil.",
-        "save": "Salvar",
-        "saving": "Salvando…",
-        "source": {
-          "conversation": "Este perfil é desta conversa.",
-          "default": "Este é seu perfil padrão no curso.",
-          "system": "Você está usando o perfil do sistema."
-        },
-        "displayName": "Nome do professor",
-        "displayNameHint": "Opcional. Letras, números, espaços e . ' -",
         "displayNameInvalid": "Use apenas letras, números, espaços e . ' -",
         "tone": {
           "label": "Tom",
@@ -27271,28 +27271,26 @@
           "normal": "Normais"
         },
         "instructions": "Indicações",
-        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do caderno.",
-        "saveAsDefault": "Usar também como meu perfil padrão",
-        "resetConversation": "Voltar ao padrão",
-        "reset": "Voltar ao perfil do sistema"
+        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do caderno."
       },
       "usage": {
-        "interactions": "Interações: {{ remaining }}/{{ limit }}",
+        "interactions": "Interações {{ remaining }}/{{ limit }}",
         "resets": "Restabelece {{ when }}",
-        "ownKey": "Usando sua própria key · sem limite",
+        "ownKey": "Sua key",
         "reset": {
           "today": "hoje {{ time }}",
           "tomorrow": "amanhã {{ time }}",
           "weekday": "na {{ day }} {{ time }}",
           "date": "em {{ day }}"
-        }
+        },
+        "dailyCap": "Limite diário {{ remaining }}/{{ limit }}"
       },
       "credits": {
         "amount": "{{ amount }} créditos",
         "help": "Os créditos não se renovam sozinhos: seu docente os recarrega."
       },
       "key": {
-        "addOwn": "Cadastre sua própria key para não ter limite",
+        "addOwn": "Cadastrar minha key para não ter limite",
         "providerMismatch": "Sua key não serve para o modelo deste curso. Você precisa de uma key de: {{ providers }}.",
         "manage": "Revisar minhas keys",
         "someProvider": "seu provedor",
@@ -27302,7 +27300,8 @@
           "timeout": "o provedor demorou demais",
           "quota_exhausted": "a cota da sua key acabou",
           "other": "erro do provedor"
-        }
+        },
+        "noCourseModel": "O curso ainda não tem um modelo para o caderno."
       },
       "labels": {
         "manage": "Etiquetas",
@@ -27328,6 +27327,50 @@
           "empty": "Escreva um nome.",
           "tooLong": "Use até {{ max }} caracteres.",
           "duplicate": "Você já tem uma etiqueta com esse nome."
+        }
+      },
+      "settings": {
+        "title": "Configurações",
+        "close": "Fechar configurações",
+        "cancel": "Cancelar",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "tabs": {
+          "assistant": "Assistente",
+          "key": "Key e modelo"
+        },
+        "assistant": {
+          "name": "Nome",
+          "nameHint": "Opcional. Como o assistente se apresenta. Letras, números, espaços e . ' -",
+          "everywhere": "Usar em todas as minhas conversas",
+          "everywhereHint": "Se estiver desligado, vale só para esta conversa.",
+          "everywhereDefault": "Na conversa padrão sempre vale para todas.",
+          "reset": "Redefinir do zero"
+        },
+        "resetConfirm": {
+          "title": "Redefinir do zero?",
+          "message": "O nome, suas indicações e o que você escolheu em tom, forma de explicar, profundidade e tamanho são apagados. Nada é aplicado até você salvar.",
+          "confirm": "Redefinir do zero"
+        },
+        "leaveConfirm": {
+          "title": "Sair das configurações?",
+          "message": "Para gerenciar suas keys você vai para o seu perfil. O que você não salvou aqui se perde.",
+          "confirm": "Ir para minhas keys"
+        },
+        "key": {
+          "label": "Com qual key responde",
+          "course": "Key do curso",
+          "courseCredits": "créditos {{ amount }}",
+          "own": "Minha key",
+          "ownSummary": "Sem interações do curso nem créditos · limite diário {{ cap }}",
+          "ownMissing": "Você ainda não cadastrou uma key no seu perfil.",
+          "periodHint": "Trocar de key não reinicia suas interações do período.",
+          "soon": "Em breve você vai poder escolher com qual key responde.",
+          "model": "Modelo com sua key",
+          "modelHint": "Só os modelos que seu professor habilitou para keys de alunos.",
+          "keysTitle": "Suas keys",
+          "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
+          "manage": "Gerenciar minhas keys"
         }
       }
     }

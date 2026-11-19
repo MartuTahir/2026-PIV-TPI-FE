@@ -1,13 +1,15 @@
-import { NotebookInfo, NotebookKey, NotebookPeriod } from './notebook.models';
+import { NotebookInfo, NotebookKey, NotebookLane, NotebookPeriod } from './notebook.models';
 
 /**
- * What the notebook header counts: the student's own key (no limit), the interactions left in the
- * period, or nothing (no limit, or the server did not say).
+ * What the notebook header counts: the student's own key with no count, the interactions left in
+ * the period (of the course, or the daily cap of the own key), or nothing.
  */
 export type NotebookCounter =
   | { readonly kind: 'ownKey' }
   | {
       readonly kind: 'interactions';
+      /** `COURSE` counts the course interactions; `STUDENT_KEY` the daily cap of the own key. */
+      readonly lane: NotebookLane;
       readonly remaining: number;
       readonly limit: number;
       readonly period: NotebookPeriod;
@@ -16,8 +18,20 @@ export type NotebookCounter =
   | { readonly kind: 'none' };
 
 /**
- * The counter of the header. `usage` wins; a backend without it still sends the daily questions,
- * which are interactions that start over every day.
+ * Whose limit counts. `usage.lane` says it (4.107.0); a backend before it only tells which key
+ * answers.
+ * @param info what `GET /` answered, if it did
+ * @returns the lane, `COURSE` while nothing says otherwise
+ */
+export function notebookLane(info: NotebookInfo | undefined): NotebookLane {
+  const lane = info?.usage?.lane;
+  if (lane) return lane;
+  return info?.key?.source === 'student' ? 'STUDENT_KEY' : 'COURSE';
+}
+
+/**
+ * The counter of the header. `usage` wins, also with the own key (its daily cap); a backend
+ * without it still sends the daily questions, which are interactions that start over every day.
  * @param info what `GET /` answered, if it did
  * @param remaining the interactions left as the page keeps them (it counts the last answer)
  * @returns what the header shows
@@ -27,21 +41,24 @@ export function notebookCounter(
   remaining: number | null,
 ): NotebookCounter {
   if (!info) return { kind: 'none' };
-  if (info.key?.source === 'student') return { kind: 'ownKey' };
+  const lane = notebookLane(info);
   const usage = info.usage;
-  if (usage) {
-    if (usage.unlimited || usage.limit === null) return { kind: 'none' };
+  if (usage && !usage.unlimited && usage.limit !== null) {
     return {
       kind: 'interactions',
+      lane,
       remaining: remaining ?? usage.remaining ?? usage.limit,
       limit: usage.limit,
       period: usage.period,
       resetsAt: usage.resetsAt,
     };
   }
+  if (lane === 'STUDENT_KEY') return { kind: 'ownKey' };
+  if (usage) return { kind: 'none' };
   if (info.dailyQuota === null || info.dailyQuota === undefined) return { kind: 'none' };
   return {
     kind: 'interactions',
+    lane,
     remaining: remaining ?? info.remainingQuestions ?? info.dailyQuota,
     limit: info.dailyQuota,
     period: 'DAILY',
@@ -57,16 +74,18 @@ export function notebookCounter(
  */
 export function notebookCredits(info: NotebookInfo | undefined): string | null {
   const credits = info?.credits;
-  if (!credits || credits.enforcement === 'OFF' || info?.key?.source === 'student') return null;
+  if (!credits || credits.enforcement === 'OFF' || notebookLane(info) === 'STUDENT_KEY') {
+    return null;
+  }
   return credits.availableCredits;
 }
 
 /** What the notebook says about the student's own key. */
-export type NotebookKeyNotice = 'noKey' | 'providerMismatch';
+export type NotebookKeyNotice = 'noKey' | 'providerMismatch' | 'noCourseModel';
 
 /**
- * Only two reasons are worth telling: the course allows an own key and the student has none, or
- * theirs does not serve the course models. Switched off (or no `key`) says nothing.
+ * The course allows an own key and the student has none, theirs does not serve the course
+ * models, or the course has no model for the notebook yet. Switched off (or no `key`) says nothing.
  * @param key the `key` of `GET /`, if any
  * @returns the notice, or null
  */
@@ -74,6 +93,7 @@ export function notebookKeyNotice(key: NotebookKey | undefined): NotebookKeyNoti
   if (!key || key.source === 'student') return null;
   if (key.reason === 'NO_KEY') return 'noKey';
   if (key.reason === 'PROVIDER_MISMATCH') return 'providerMismatch';
+  if (key.reason === 'NO_COURSE_MODEL') return 'noCourseModel';
   return null;
 }
 

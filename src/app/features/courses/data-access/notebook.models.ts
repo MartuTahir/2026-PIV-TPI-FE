@@ -10,6 +10,9 @@ export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
 /** Longest own note, in characters (the default until `GET /` answers). */
 export const NOTEBOOK_MAX_NOTE_CHARS = 100_000;
 
+/** Interactions a day with the student's own key: a fixed cap of the platform (4.107.0). */
+export const NOTEBOOK_STUDENT_KEY_DAILY_CAP = 300;
+
 /** Shortest own note, in characters; the backend answers 422 under it. */
 export const NOTEBOOK_MIN_NOTE_CHARS = 100;
 
@@ -76,7 +79,15 @@ export interface NotebookLimits {
    * count. A backend before the course limits leaves it out: then only `maxOwnSources` applies.
    */
   readonly maxFiles?: number;
+  /**
+   * Most own links and notes together (4.107.0). A backend before it leaves it out: then links and
+   * notes only count against `maxOwnSources`, the total of own sources.
+   */
+  readonly maxLinksAndNotes?: number;
 }
+
+/** Whose key answers and therefore whose limit counts: the course's, or the student's own. */
+export type NotebookLane = 'COURSE' | 'STUDENT_KEY';
 
 /** How often the interactions of the notebook start over. */
 export type NotebookPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
@@ -85,6 +96,11 @@ export type NotebookPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export interface NotebookUsage {
   /** No limit at all (their own key, for one): nothing is counted on screen. */
   readonly unlimited: boolean;
+  /**
+   * Which limit this is: the course interactions, or the fixed daily cap of the platform with the
+   * student's own key (4.107.0). A backend before it leaves it out.
+   */
+  readonly lane?: NotebookLane;
   readonly limit: number | null;
   readonly used: number;
   readonly remaining: number | null;
@@ -103,7 +119,7 @@ export interface NotebookCredits {
 }
 
 /** Why the student's own key does not apply in this course. */
-export type NotebookKeyReason = 'SWITCH_OFF' | 'NO_KEY' | 'PROVIDER_MISMATCH';
+export type NotebookKeyReason = 'SWITCH_OFF' | 'NO_KEY' | 'PROVIDER_MISMATCH' | 'NO_COURSE_MODEL';
 
 /** Which key the notebook answers with: the student's own or the course's. */
 export interface NotebookKey {

@@ -28,10 +28,11 @@
         variant="secondary"
         size="sm"
         icon="sliders"
+        [ariaExpanded]="settingsOpen()"
         [disabled]="conversationBusy()"
-        (click)="openProfile.emit()"
+        (click)="openSettings.emit()"
       >
-        {{ 'courses.notebook.chat.profile' | t }}
+        {{ 'courses.notebook.chat.settings' | t }}
       </generic-button>
       <generic-button
         variant="ghost"
@@ -69,16 +70,21 @@
     @let count = counter();
     @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
       <div class="usage">
-        @if (count.kind === 'ownKey') {
+        @if (
+          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
+        ) {
           <generic-badge tone="success" size="sm">
             <generic-icon name="key" aria-hidden="true" />
             {{ 'courses.notebook.usage.ownKey' | t }}
           </generic-badge>
-        } @else if (count.kind === 'interactions') {
+        }
+        @if (count.kind === 'interactions') {
           <span class="interactions">
             {{
-              'courses.notebook.usage.interactions'
-                | t: { remaining: count.remaining, limit: count.limit }
+              (count.lane === 'STUDENT_KEY'
+                ? 'courses.notebook.usage.dailyCap'
+                : 'courses.notebook.usage.interactions'
+              ) | t: { remaining: count.remaining, limit: count.limit }
             }}
           </span>
           @if (resetsLabel()) {
@@ -99,7 +105,7 @@
           </generic-badge>
         }
         @if (keyNotice() === 'noKey' && keysLink()) {
-          <a genericButton variant="link" size="sm" [routerLink]="keysLink()">
+          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
             {{ 'courses.notebook.key.addOwn' | t }}
           </a>
         }
@@ -110,6 +116,10 @@
   @if (keyNotice() === 'providerMismatch') {
     <generic-callout tone="warning" density="compact">
       {{ 'courses.notebook.key.providerMismatch' | t: { providers: courseProviders() } }}
+    </generic-callout>
+  } @else if (keyNotice() === 'noCourseModel') {
+    <generic-callout tone="info" density="compact">
+      {{ 'courses.notebook.key.noCourseModel' | t }}
     </generic-callout>
   }
 
@@ -218,7 +228,7 @@
       @case ('balanceExhausted') {
         <generic-callout tone="warning" density="compact">
           {{ 'courses.notebook.chat.balanceExhausted' | t }}
-          <a action genericButton variant="link" size="sm" [routerLink]="creditsLink()">
+          <a action genericButton variant="secondary" size="sm" [routerLink]="creditsLink()">
             {{ 'courses.notebook.chat.balanceLink' | t }}
           </a>
         </generic-callout>
@@ -226,9 +236,9 @@
       @case ('interactionLimit') {
         <generic-callout tone="warning" density="compact" [live]="true">
           @if (blockedLabel()) {
-            {{ 'courses.notebook.chat.interactionLimit' | t: { when: blockedLabel() } }}
+            {{ limitKey() | t: { when: blockedLabel() } }}
           } @else {
-            {{ 'courses.notebook.chat.interactionLimitNoTime' | t }}
+            {{ limitKey() + 'NoTime' | t }}
           }
         </generic-callout>
       }
@@ -236,7 +246,7 @@
         <generic-callout tone="danger" density="compact" [live]="true">
           {{ keyFailureText() }}
           @if (keysLink()) {
-            <a action genericButton variant="link" size="sm" [routerLink]="keysLink()">
+            <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
               {{ 'courses.notebook.key.manage' | t }}
             </a>
           }
@@ -288,11 +298,16 @@
       @default {
         @if (blockedLabel()) {
           <generic-callout tone="warning" density="compact">
-            {{ 'courses.notebook.chat.interactionLimit' | t: { when: blockedLabel() } }}
+            {{ limitKey() | t: { when: blockedLabel() } }}
           </generic-callout>
         } @else if (outOfQuestions()) {
           <generic-callout tone="warning" density="compact">
-            {{ 'courses.notebook.chat.quotaExceeded' | t }}
+            {{
+              (lane() === 'STUDENT_KEY'
+                ? 'courses.notebook.chat.dailyCapLimitNoTime'
+                : 'courses.notebook.chat.quotaExceeded'
+              ) | t
+            }}
           </generic-callout>
         } @else if (noSourceSelected()) {
           <generic-callout tone="warning" density="compact">

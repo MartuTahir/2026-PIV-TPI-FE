@@ -26,6 +26,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AgentChatSource } from '../../../data-access/agent-chat.models';
 import { NotebookLabel, NotebookSource, isAskable } from '../../../data-access/notebook.models';
+import { NotebookSourceCounters } from '../../../data-access/notebook-upload';
 import { groupSourcesByUnit } from '../../course-agent-chat/agent-chat-sources';
 import {
   NotebookSourceAction,
@@ -84,13 +85,10 @@ export class NotebookSourcesPanelComponent {
   /** Ids of the sources the student unticked. */
   readonly unselected = input.required<ReadonlySet<string>>();
   readonly labelFilter = input<string | null>(null);
-  readonly maxOwnSources = input.required<number>();
-  /** Own files the course allows (notes and links aside); `null` when it does not limit them. */
-  readonly maxFiles = input<number | null>(null);
-  readonly ownFiles = input(0);
+  /** The counters of own sources (files, links and notes, or the total) and what they allow. */
+  readonly counters = input.required<NotebookSourceCounters>();
   /** Biggest file, in MB, as the course allows it. */
   readonly maxFileMb = input(0);
-  readonly canAdd = input(true);
   readonly loading = input(false);
   /** Own sources that match the label filter; the progress still counts all of them. */
   readonly visibleOwnSources = input<readonly NotebookSource[] | null>(null);
@@ -141,6 +139,10 @@ export class NotebookSourcesPanelComponent {
   });
 
   protected readonly shownOwn = computed(() => this.visibleOwnSources() ?? this.ownSources());
+  /** "Sumar" opens both a file and a link: it only closes when neither fits. */
+  protected readonly canAdd = computed(
+    () => this.counters().canAddFile || this.counters().canAddLinkOrNote,
+  );
 
   /** The "select all" box: ticked when every source that can be asked from is. */
   protected readonly allChecked = computed(() => {

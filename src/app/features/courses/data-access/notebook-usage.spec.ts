@@ -6,6 +6,7 @@ import {
   notebookCounter,
   notebookCredits,
   notebookKeyNotice,
+  notebookLane,
   resetMoment,
 } from './notebook-usage';
 
@@ -32,6 +33,7 @@ describe('notebookCounter', () => {
   it('counts the daily questions of a backend without usage, as interactions of the day', () => {
     expect(notebookCounter(legacy, null)).toEqual({
       kind: 'interactions',
+      lane: 'COURSE',
       remaining: 35,
       limit: 40,
       period: 'DAILY',
@@ -55,6 +57,7 @@ describe('notebookCounter', () => {
     };
     expect(notebookCounter(info, 60)).toEqual({
       kind: 'interactions',
+      lane: 'COURSE',
       remaining: 60,
       limit: 100,
       period: 'WEEKLY',
@@ -84,6 +87,49 @@ describe('notebookCounter', () => {
     expect(notebookCounter({ ...legacy, dailyQuota: null }, null)).toEqual({ kind: 'none' });
     expect(notebookCounter(undefined, null)).toEqual({ kind: 'none' });
   });
+
+  it('counts the daily cap of the own key (lane STUDENT_KEY) with its reset', () => {
+    const info: NotebookInfo = {
+      ...legacy,
+      remainingQuestions: null,
+      dailyQuota: null,
+      key: key({ source: 'student', hasKey: true, applicable: true }),
+      usage: {
+        unlimited: false,
+        lane: 'STUDENT_KEY',
+        limit: 300,
+        used: 13,
+        remaining: 287,
+        period: 'DAILY',
+        resetsAt: '2026-11-20T03:00:00Z',
+      },
+    };
+    expect(notebookCounter(info, 287)).toEqual({
+      kind: 'interactions',
+      lane: 'STUDENT_KEY',
+      remaining: 287,
+      limit: 300,
+      period: 'DAILY',
+      resetsAt: '2026-11-20T03:00:00Z',
+    });
+    expect(notebookLane(info)).toBe('STUDENT_KEY');
+  });
+
+  it('takes the lane of usage, or else the key that answers', () => {
+    expect(notebookLane(undefined)).toBe('COURSE');
+    expect(notebookLane(legacy)).toBe('COURSE');
+    expect(notebookLane({ ...legacy, key: key({ source: 'student' }) })).toBe('STUDENT_KEY');
+    const usage = {
+      unlimited: false,
+      lane: 'COURSE' as const,
+      limit: 40,
+      used: 6,
+      remaining: 34,
+      period: 'DAILY' as const,
+      resetsAt: null,
+    };
+    expect(notebookLane({ ...legacy, usage, key: key({ source: 'student' }) })).toBe('COURSE');
+  });
 });
 
 describe('notebookCredits', () => {
@@ -103,6 +149,19 @@ describe('notebookCredits', () => {
     expect(notebookCredits(legacy)).toBeNull();
     expect(notebookCredits(undefined)).toBeNull();
   });
+
+  it('hides them on the lane of the own key even when the backend sends them', () => {
+    const usage = {
+      unlimited: false,
+      lane: 'STUDENT_KEY' as const,
+      limit: 300,
+      used: 0,
+      remaining: 300,
+      period: 'DAILY' as const,
+      resetsAt: null,
+    };
+    expect(notebookCredits({ ...legacy, usage, credits: credits('ENFORCE') })).toBeNull();
+  });
 });
 
 describe('notebookKeyNotice', () => {
@@ -111,6 +170,10 @@ describe('notebookKeyNotice', () => {
     expect(notebookKeyNotice(key({ reason: 'PROVIDER_MISMATCH', hasKey: true }))).toBe(
       'providerMismatch',
     );
+  });
+
+  it('tells a course with no model for the notebook yet', () => {
+    expect(notebookKeyNotice(key({ reason: 'NO_COURSE_MODEL' }))).toBe('noCourseModel');
   });
 
   it('says nothing when switched off, without key, or while using the own key', () => {

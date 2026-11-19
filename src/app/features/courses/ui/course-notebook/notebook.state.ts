@@ -1,5 +1,7 @@
 import { computed, signal } from '@angular/core';
 
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { errorBody, errorCode, errorStatus } from '../../../../core/http/user-error-message';
 import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
 import {
@@ -7,11 +9,13 @@ import {
   NOTEBOOK_MAX_QUESTION_OWN_SOURCES,
   NotebookInfo,
   NotebookLabel,
+  NotebookLane,
   NotebookLimits,
   NotebookSource,
   isAskable,
   isProcessing,
 } from '../../data-access/notebook.models';
+import { notebookSourceCounters } from '../../data-access/notebook-upload';
 import { AgentChatFailure, agentChatFailure } from '../course-agent-chat/course-agent-chat.state';
 
 /** Why a question of the notebook got no answer, as the page tells it. */
@@ -20,7 +24,13 @@ export type NotebookFailure =
 
 /** Why adding a source failed once the backend answered. */
 export type NotebookAddFailure =
-  'limitReached' | 'fileLimitReached' | 'tooLarge' | 'notAccepted' | 'unavailable' | 'failed';
+  | 'limitReached'
+  | 'fileLimitReached'
+  | 'linksAndNotesLimitReached'
+  | 'tooLarge'
+  | 'notAccepted'
+  | 'unavailable'
+  | 'failed';
 
 /** What a failed question carries besides its code, for the page to tell it. */
 export interface NotebookFailureDetail {
@@ -30,6 +40,10 @@ export interface NotebookFailureDetail {
   readonly provider: string | null;
   /** Why it failed: `invalid_key`, `rate_limited`, `timeout` or `quota_exhausted`. */
   readonly reason: string | null;
+  /** Whose limit ran out on a 429: the course interactions or the daily cap of the own key. */
+  readonly lane?: NotebookLane | null;
+  /** Seconds to wait before asking again (`Retry-After`), when the backend says it. */
+  readonly retryAfterSeconds?: number | null;
 }
 
 /**
@@ -70,21 +84,66 @@ export function notebookFailure(error: unknown): NotebookFailure {
   return agentChatFailure(error);
 }
 
+/**
+ * The same question is still being answered (the first send, or a retry with its key): no error
+ * to tell, the answer of the first one is awaited.
+ */
+export function isTurnInProgress(error: unknown): boolean {
+  return errorCode(error) === 'LLM_NOTEBOOK_TURN_IN_PROGRESS';
+}
+
+/** A positive number, from a number or a numeric text. */
+function positiveNumber(value: unknown): number | null {
+  const parsed = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * The wait of a 429: the interceptor keeps `Retry-After` in the problem (`retryAfterSeconds`); a
+ * raw response still has the header.
+ */
+function retryAfter(error: unknown): number | null {
+  const fromBody = positiveNumber(problemValue(error, 'retry_after_seconds', 'retryAfterSeconds'));
+  if (fromBody !== null) return fromBody;
+  return error instanceof HttpErrorResponse
+    ? positiveNumber(error.headers.get('Retry-After'))
+    : null;
+}
+
+function problemLane(error: unknown): NotebookLane | null {
+  const lane = problemText(error, 'lane', 'lane');
+  return lane === 'COURSE' || lane === 'STUDENT_KEY' ? lane : null;
+}
+
 /** What a failed question carries for the page: when it starts over, which key failed and why. */
 export function notebookFailureDetail(error: unknown): NotebookFailureDetail {
   return {
     resetsAt: problemText(error, 'resets_at', 'resetsAt'),
     provider: problemText(error, 'provider', 'provider'),
     reason: problemText(error, 'reason', 'reason'),
+    lane: problemLane(error),
+    retryAfterSeconds: retryAfter(error),
   };
 }
 
-/** Maps a failed upload to what the page tells. */
-export function notebookAddFailure(error: unknown): NotebookAddFailure {
+/**
+ * Biggest file the backend takes, in MB, as a 413 says it (`maxFileMb`); `null` when it does not.
+ */
+export function notebookAddFailureMb(error: unknown): number | null {
+  return positiveNumber(problemValue(error, 'max_file_mb', 'maxFileMb'));
+}
+
+/**
+ * Maps a failed upload to what the page tells. With its own limit for links and notes (4.107.0),
+ * the source limit is that one; before it, it is the total of own sources.
+ */
+export function notebookAddFailure(error: unknown, linksAndNotesLimit = false): NotebookAddFailure {
   const code = errorCode(error);
   const status = errorStatus(error);
   if (code === 'LLM_NOTEBOOK_FILE_LIMIT_REACHED') return 'fileLimitReached';
-  if (code === 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED') return 'limitReached';
+  if (code === 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED') {
+    return linksAndNotesLimit ? 'linksAndNotesLimitReached' : 'limitReached';
+  }
   if (code === 'LLM_NOTEBOOK_FILE_TOO_LARGE' || status === 413) return 'tooLarge';
   if (code === 'LLM_NOTEBOOK_UNSUPPORTED_SOURCE') return 'notAccepted';
   if (code === 'LLM_AGENT_CHAT_UNAVAILABLE') return 'unavailable';
@@ -129,6 +188,11 @@ export class NotebookState {
    */
   readonly blockedUntil = signal<string | null>(null);
   /**
+   * The question was already being answered (409 `TURN_IN_PROGRESS`): nothing is sent again, the
+   * chat keeps "Pensando…" and the page reads the history until the answer shows up there.
+   */
+  readonly awaitingTurn = signal(false);
+  /**
    * The counter comes from `GET /` (`usage`, or an own key): a history, which still sends the
    * daily questions, does not overwrite it.
    */
@@ -146,6 +210,20 @@ export class NotebookState {
   readonly canAddSource = computed(() => this.ownSources().length < this.limits().maxOwnSources);
   /** Own files (notes and links aside): the course limits them on their own (`maxFiles`). */
   readonly ownFileCount = computed(() => this.ownSources().filter(s => s.kind === 'file').length);
+  /** Own links, videos and notes: the course limits them together (`maxLinksAndNotes`). */
+  readonly ownLinkAndNoteCount = computed(
+    () =>
+      this.ownSources().filter(s => s.kind === 'link' || s.kind === 'video' || s.kind === 'note')
+        .length,
+  );
+  /** The counters of own sources and what each one leaves room for. */
+  readonly sourceCounters = computed(() =>
+    notebookSourceCounters(this.limits(), {
+      total: this.ownSources().length,
+      files: this.ownFileCount(),
+      linksAndNotes: this.ownLinkAndNoteCount(),
+    }),
+  );
 
   /** The list is still changing: the page asks for it again until nothing is being read. */
   readonly polling = computed(() => this.ownSources().some(isProcessing));
@@ -206,29 +284,42 @@ export class NotebookState {
     this.failure.set(null);
     this.pending.set(null);
     this.blockedUntil.set(null);
+    this.awaitingTurn.set(false);
     this.remainingFromInfo = false;
   }
 
-  /** Takes the history and, unless `GET /` already counts them, the questions left. */
+  /**
+   * Takes the history and, unless `GET /` already counts them, the questions left. While a turn
+   * in progress is awaited, a history that already has its answer ends the wait.
+   */
   load(chat: AgentChat): void {
     this.messages.set(chat.messages);
     if (!this.remainingFromInfo) this.remaining.set(chat.remainingQuestions);
+    const pending = this.pending();
+    if (this.awaitingTurn() && pending && answered(chat.messages, pending.text)) {
+      this.awaitingTurn.set(false);
+      this.draft.set('');
+      this.pending.set(null);
+      this.sending.set(false);
+    }
   }
 
   /**
-   * Takes the limits and the interactions left. With `usage` (or an own key) `GET /` is the one
-   * that counts, read again after every question; without it, the daily questions count until a
-   * history says otherwise, so a slow or failed one never says they ran out.
+   * Takes the limits and the interactions left. With `usage` (also the daily cap of an own key)
+   * `GET /` is the one that counts, read again after every question; an own key or a usage without
+   * a limit counts nothing (`remaining_questions` comes `null`, which never blocks sending);
+   * without `usage`, the daily questions count until a history says otherwise.
    */
   loadInfo(info: NotebookInfo): void {
     // A backend before 4.87.0 does not send every limit: the missing ones keep their default.
     this.limits.set({ ...DEFAULT_NOTEBOOK_LIMITS, ...info.limits });
-    if (info.key?.source === 'student' || info.usage?.unlimited) {
+    const usage = info.usage;
+    if (usage && !usage.unlimited && usage.limit !== null) {
+      this.remainingFromInfo = true;
+      this.remaining.set(usage.remaining);
+    } else if (usage || info.key?.source === 'student') {
       this.remainingFromInfo = true;
       this.remaining.set(null);
-    } else if (info.usage) {
-      this.remainingFromInfo = true;
-      this.remaining.set(info.usage.remaining);
     } else if (this.remaining() === null) {
       this.remaining.set(info.remainingQuestions);
     }
@@ -244,6 +335,18 @@ export class NotebookState {
     this.sending.set(false);
     this.queued.set(false);
     this.pending.set(null);
+    this.awaitingTurn.set(false);
+  }
+
+  /**
+   * The question sent is already being answered (409 `TURN_IN_PROGRESS`): it stays "Pensando…"
+   * with its key, with no failure to tell and nothing sent again.
+   */
+  awaitTurn(): void {
+    if (!this.pending()) return;
+    this.failure.set(null);
+    this.sending.set(true);
+    this.awaitingTurn.set(true);
   }
 
   /** The checklist of the conversation now on screen, kept apart from the other ones. */
@@ -357,6 +460,7 @@ export class NotebookState {
     this.draft.set('');
     this.pending.set(null);
     this.sending.set(false);
+    this.awaitingTurn.set(false);
   }
 
   /**
@@ -367,6 +471,7 @@ export class NotebookState {
     const pending = this.pending();
     if (!this.sending() || this.queued() || !pending) return null;
     this.sending.set(false);
+    this.awaitingTurn.set(false);
     this.pending.set(null);
     this.failure.set('cancelled');
     return pending;
@@ -375,10 +480,20 @@ export class NotebookState {
   /** Only a server or network failure (`failed`) keeps the key to retry; any other drops it. */
   fail(failure: NotebookFailure): void {
     this.sending.set(false);
+    this.awaitingTurn.set(false);
     this.failure.set(failure);
     if (failure !== 'failed') this.pending.set(null);
     if (failure === 'quotaExceeded' || failure === 'interactionLimit') this.remaining.set(0);
   }
+}
+
+/** Whether the history has the question with an answer after it: the awaited turn is done. */
+function answered(messages: readonly AgentChatMessage[], text: string): boolean {
+  let asked = -1;
+  messages.forEach((message, index) => {
+    if (message.role === 'student' && message.text.trim() === text) asked = index;
+  });
+  return asked >= 0 && messages.slice(asked + 1).some(message => message.role === 'agent');
 }
 
 function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

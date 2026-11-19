@@ -26,11 +26,8 @@
       [labels]="state.labels()"
       [unselected]="state.unselected()"
       [labelFilter]="state.labelFilter()"
-      [maxOwnSources]="state.limits().maxOwnSources"
-      [maxFiles]="state.limits().maxFiles ?? null"
-      [ownFiles]="state.ownFileCount()"
+      [counters]="state.sourceCounters()"
       [maxFileMb]="maxFileMb()"
-      [canAdd]="state.canAddSource()"
       [loading]="firstLoad()"
       (add)="openAdd()"
       (writeNote)="writeNote()"
@@ -80,6 +77,7 @@
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
         [counter]="counter()"
+        [lane]="lane()"
         [resetsLabel]="resetsLabel()"
         [credits]="credits()"
         [keyNotice]="keyNotice()"
@@ -112,7 +110,8 @@
         (cancelQuestion)="cancelQuestion()"
         (clearChat)="clearOpen.set(true)"
         (saveSummary)="saveSummary($event)"
-        (openProfile)="openProfile()"
+        [settingsOpen]="settingsOpen()"
+        (openSettings)="openSettings()"
       />
     </div>
   </div>
@@ -134,43 +133,29 @@
     />
   </generic-drawer>
 
-  <generic-drawer
-    side="right"
-    size="md"
-    [open]="profileOpen()"
-    (openChange)="profileOpen.set($event)"
-    [title]="'courses.notebook.profile.title' | t"
-    [closeLabel]="'courses.notebook.profile.close' | t"
-  >
-    @if (profileRef.value(); as profile) {
-      <app-notebook-profile-form
-        [profile]="profile"
-        [inConversation]="conversationId() !== ''"
-        [saving]="profileBusy()"
-        [error]="profileError()"
-        [optionLabel]="optionLabel"
-        (save)="saveProfile($event)"
-        (resetProfile)="resetProfile()"
-      />
-    } @else if (profileRef.error()) {
-      <generic-callout tone="danger" density="compact" [live]="true">
-        {{ 'courses.notebook.profile.loadError' | t }}
-        <generic-button action variant="secondary" size="sm" (click)="profileRef.reload()">
-          {{ 'courses.notebook.reload' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else {
-      <generic-callout tone="info" density="compact">
-        {{ 'courses.notebook.profile.loading' | t }}
-      </generic-callout>
-    }
-  </generic-drawer>
+  <app-notebook-settings-drawer
+    [(open)]="settingsOpen"
+    [profile]="profileRef.value()"
+    [profileFailed]="profileRef.error() !== undefined"
+    [inConversation]="conversationId() !== ''"
+    [saving]="settingsBusy()"
+    [error]="settingsError()"
+    [keySource]="keySource()"
+    [hasOwnKey]="hasOwnKey()"
+    [courseKeySummary]="courseKeySummary()"
+    [keyChoiceEnabled]="keyChoiceEnabled"
+    (save)="saveSettings($event)"
+    (reloadProfile)="profileRef.reload()"
+    (manageKeys)="manageKeys()"
+  />
 
   <app-notebook-add-source-modal
     [(open)]="addOpen"
     [limits]="state.limits()"
     [ownCount]="state.ownSources().length"
     [ownFiles]="state.ownFileCount()"
+    [counters]="state.sourceCounters()"
+    [failureMb]="addFailureMb()"
     [labels]="state.labels()"
     [busy]="adding()"
     [failure]="addFailure()"

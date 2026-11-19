@@ -1,7 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { AgentChat, AgentChatMessage } from '../../data-access/agent-chat.models';
 import {
   NOTEBOOK_MAX_NOTE_CHARS,
   NotebookLimits,
@@ -9,7 +9,9 @@ import {
 } from '../../data-access/notebook.models';
 import {
   NotebookState,
+  isTurnInProgress,
   notebookAddFailure,
+  notebookAddFailureMb,
   notebookFailure,
   notebookFailureDetail,
 } from './notebook.state';
@@ -338,7 +340,14 @@ describe('notebook failures of the course limits and the own key', () => {
       resetsAt: null,
       provider: 'openai',
       reason: 'invalid_key',
+      lane: null,
+      retryAfterSeconds: null,
     });
+    for (const reason of ['rate_limited', 'quota_exhausted']) {
+      const other = problem(424, { code: 'LLM_STUDENT_KEY_FAILED', params: { reason } });
+      expect(notebookFailure(other)).toBe('studentKeyFailed');
+      expect(notebookFailureDetail(other).reason).toBe(reason);
+    }
     const state = ready();
     state.begin();
     state.fail('studentKeyFailed');
@@ -353,6 +362,122 @@ describe('notebook failures of the course limits and the own key', () => {
     expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED'))).toBe(
       'limitReached',
     );
+  });
+
+  it('reads the source limit as links and notes once they have their own limit', () => {
+    expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED'), true)).toBe(
+      'linksAndNotesLimitReached',
+    );
+    expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_FILE_LIMIT_REACHED'), true)).toBe(
+      'fileLimitReached',
+    );
+  });
+
+  it('tells the 413 with the MB the backend takes, when it says', () => {
+    const large = problem(413, { code: 'LLM_NOTEBOOK_FILE_TOO_LARGE', params: { maxFileMb: 24 } });
+    expect(notebookAddFailure(large)).toBe('tooLarge');
+    expect(notebookAddFailureMb(large)).toBe(24);
+    expect(notebookAddFailureMb(problem(413, {}))).toBeNull();
+  });
+
+  it('tells whose limit ran out, and the wait of Retry-After without a reset', () => {
+    const own = new HttpErrorResponse({
+      status: 429,
+      error: {
+        status: 429,
+        code: 'LLM_NOTEBOOK_INTERACTION_LIMIT_REACHED',
+        params: { limit: 300, period: 'DAILY', lane: 'STUDENT_KEY' },
+      },
+      headers: new HttpHeaders({ 'Retry-After': '120' }),
+    });
+    expect(notebookFailure(own)).toBe('interactionLimit');
+    expect(notebookFailureDetail(own)).toMatchObject({
+      lane: 'STUDENT_KEY',
+      resetsAt: null,
+      retryAfterSeconds: 120,
+    });
+    // The interceptor keeps the header in the problem it hands over.
+    const kept = problem(429, {
+      code: 'LLM_NOTEBOOK_INTERACTION_LIMIT_REACHED',
+      retryAfterSeconds: 30,
+      params: { lane: 'COURSE' },
+    });
+    expect(notebookFailureDetail(kept)).toMatchObject({ lane: 'COURSE', retryAfterSeconds: 30 });
+    expect(notebookFailureDetail(problem(429, { params: { lane: 'OTHER' } })).lane).toBeNull();
+  });
+
+  it('never blames the own key for a 503 or a 504', () => {
+    expect(notebookFailure(problem(503, { code: 'LLM_AGENT_CHAT_UNAVAILABLE' }))).not.toBe(
+      'studentKeyFailed',
+    );
+    expect(notebookFailure(problem(504, {}))).not.toBe('studentKeyFailed');
+  });
+
+  it('knows a turn already being answered', () => {
+    expect(isTurnInProgress(error(409, 'LLM_NOTEBOOK_TURN_IN_PROGRESS'))).toBe(true);
+    expect(isTurnInProgress(error(409, 'LLM_NOTEBOOK_TURN_CANCELLED'))).toBe(false);
+  });
+});
+
+describe('NotebookState awaiting a turn in progress', () => {
+  /** With the own key the backend sends no questions left (4.107.0); `AgentChat` still types a number. */
+  const NO_COUNT = null as unknown as number;
+  const chat = (messages: AgentChatMessage[]): AgentChat => ({
+    available: true,
+    remainingQuestions: NO_COUNT,
+    messages,
+  });
+  const said = (id: string, role: 'student' | 'agent', text: string): AgentChatMessage => ({
+    ...message(id, role),
+    text,
+  });
+
+  it('keeps thinking with no failure, and ends when the history has the answer', () => {
+    const state = ready();
+    const pending = state.begin();
+    state.awaitTurn();
+    expect(state.sending()).toBe(true);
+    expect(state.awaitingTurn()).toBe(true);
+    expect(state.failure()).toBeNull();
+    expect(state.pending()).toEqual(pending);
+
+    // The question is stored but not answered yet: still waiting.
+    state.load(chat([said('q1', 'student', 'Hola')]));
+    expect(state.sending()).toBe(true);
+
+    state.load(chat([said('q1', 'student', 'Hola'), said('a1', 'agent', 'Respuesta')]));
+    expect(state.awaitingTurn()).toBe(false);
+    expect(state.sending()).toBe(false);
+    expect(state.pending()).toBeNull();
+    expect(state.draft()).toBe('');
+    expect(state.messages()).toHaveLength(2);
+  });
+
+  it('stops waiting when it is cancelled, fails or the conversation changes', () => {
+    const state = ready();
+    state.begin();
+    state.awaitTurn();
+    state.fail('failed');
+    expect(state.awaitingTurn()).toBe(false);
+    expect(state.canRetry()).toBe(true);
+
+    state.begin();
+    state.awaitTurn();
+    state.cancel();
+    expect(state.awaitingTurn()).toBe(false);
+
+    state.setDraft('Otra');
+    state.begin();
+    state.awaitTurn();
+    state.leaveConversation();
+    expect(state.awaitingTurn()).toBe(false);
+  });
+
+  it('does nothing without a question on its way', () => {
+    const state = ready();
+    state.awaitTurn();
+    expect(state.awaitingTurn()).toBe(false);
+    expect(state.sending()).toBe(false);
   });
 });
 
@@ -426,5 +551,56 @@ describe('NotebookState with the course limits', () => {
       [],
     );
     expect(state.ownFileCount()).toBe(2);
+    expect(state.ownLinkAndNoteCount()).toBe(2);
+  });
+
+  it('closes files and links-and-notes each by its own limit', () => {
+    const state = new NotebookState();
+    state.loadInfo({
+      available: true,
+      remainingQuestions: null,
+      dailyQuota: null,
+      limits: { ...limits, maxFiles: 2, maxLinksAndNotes: 3 },
+    });
+    state.loadSources([own('f1'), own('f2'), own('n1', { kind: 'note' })], []);
+    expect(state.sourceCounters()).toMatchObject({
+      files: { used: 2, max: 2 },
+      linksAndNotes: { used: 1, max: 3 },
+      canAddFile: false,
+      canAddLinkOrNote: true,
+    });
+  });
+
+  it('counts the daily cap of the own key, and stops at zero; null questions never block', () => {
+    const state = ready();
+    const key = {
+      source: 'student' as const,
+      hasKey: true,
+      applicable: true,
+      reason: null,
+      courseProviders: [],
+    };
+    state.loadInfo({
+      available: true,
+      remainingQuestions: null,
+      dailyQuota: null,
+      limits,
+      key,
+      usage: { ...usage, lane: 'STUDENT_KEY', limit: 300, remaining: 287, period: 'DAILY' },
+    });
+    expect(state.remaining()).toBe(287);
+    expect(state.canSend()).toBe(true);
+    // A history of the own key sends `remaining_questions` null: it never overwrites the cap.
+    state.load({ available: true, remainingQuestions: null as unknown as number, messages: [] });
+    expect(state.remaining()).toBe(287);
+    state.loadInfo({
+      available: true,
+      remainingQuestions: null,
+      dailyQuota: null,
+      limits,
+      key,
+      usage: { ...usage, lane: 'STUDENT_KEY', limit: 300, remaining: 0, period: 'DAILY' },
+    });
+    expect(state.outOfQuestions()).toBe(true);
   });
 });

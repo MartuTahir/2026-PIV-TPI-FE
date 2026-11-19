@@ -5,6 +5,8 @@ import {
   fileLimitReached,
   isNotebookUrl,
   notebookAccept,
+  NotebookOwnCounts,
+  notebookSourceCounters,
 } from './notebook-upload';
 
 const limits = { maxFileBytes: 20 * 1024 * 1024, maxOwnSources: 10 };
@@ -83,5 +85,59 @@ describe('checkNotebookFile with the course file limit', () => {
   it('never limits files when the backend does not send the course limit', () => {
     expect(checkNotebookFile(pdf, { maxFileBytes: 2048, maxOwnSources: 10 }, 5, 50)).toBeNull();
     expect(fileLimitReached({}, 50)).toBe(false);
+  });
+
+  it('with a limit for links and notes, only the file limit closes the files', () => {
+    const split = { ...courseLimits, maxOwnSources: 5, maxLinksAndNotes: 2 };
+    expect(checkNotebookFile(pdf, split, 5, 2)).toBeNull();
+    expect(checkNotebookFile(pdf, split, 5, 3)).toBe('fileLimitReached');
+  });
+});
+
+describe('notebookSourceCounters', () => {
+  const own = (files: number, linksAndNotes: number): NotebookOwnCounts => ({
+    total: files + linksAndNotes,
+    files,
+    linksAndNotes,
+  });
+
+  it('counts files and links-and-notes apart, each closed only by its own limit (4.107.0)', () => {
+    const limits = { maxOwnSources: 20, maxFiles: 10, maxLinksAndNotes: 10 };
+    expect(notebookSourceCounters(limits, own(2, 2))).toEqual({
+      files: { used: 2, max: 10 },
+      linksAndNotes: { used: 2, max: 10 },
+      total: null,
+      canAddFile: true,
+      canAddLinkOrNote: true,
+    });
+    expect(notebookSourceCounters(limits, own(10, 2))).toMatchObject({
+      canAddFile: false,
+      canAddLinkOrNote: true,
+    });
+    expect(notebookSourceCounters(limits, own(2, 10))).toMatchObject({
+      canAddFile: true,
+      canAddLinkOrNote: false,
+    });
+  });
+
+  it('without max_links_and_notes keeps the old rule: the total closes links and notes', () => {
+    const limits = { maxOwnSources: 10, maxFiles: 3 };
+    expect(notebookSourceCounters(limits, own(2, 3))).toEqual({
+      files: { used: 2, max: 3 },
+      linksAndNotes: null,
+      total: { used: 5, max: 10 },
+      canAddFile: true,
+      canAddLinkOrNote: true,
+    });
+    expect(notebookSourceCounters(limits, own(3, 2))).toMatchObject({ canAddFile: false });
+    expect(notebookSourceCounters(limits, own(2, 8))).toMatchObject({
+      canAddFile: false,
+      canAddLinkOrNote: false,
+    });
+    expect(notebookSourceCounters({ maxOwnSources: 10 }, own(0, 4))).toMatchObject({
+      files: null,
+      total: { used: 4, max: 10 },
+      canAddFile: true,
+    });
   });
 });

@@ -29,4 +29,7 @@ export const environment = {
   // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
 };
