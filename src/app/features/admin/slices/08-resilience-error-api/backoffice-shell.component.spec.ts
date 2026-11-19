@@ -190,13 +190,14 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
-    it('keeps one Calibración tab in the AI group, like the teacher, without AI usage', async () => {
+    it('keeps one Calibración tab in the AI group, plus the evaluator base guide, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores LLM',
         'Modelos LLM',
         'Calibración',
+        'Guía base del evaluador',
       ]);
     });
 

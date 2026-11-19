@@ -258,7 +258,8 @@ describe('UsersListPageComponent', () => {
     await load(buildUsers(25));
     const card = rows()[0].querySelector('app-user-mini-profile');
     const link = card?.querySelector<HTMLAnchorElement>('a.user-link');
-    expect(link?.textContent?.trim()).toBe('Nombre24 Apellido');
+    // The email shares the link, below the name.
+    expect(link?.querySelector('.user-name')?.textContent?.trim()).toBe('Nombre24 Apellido');
     expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
     // A link inside the popover's trigger button would be invalid markup.
     expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
