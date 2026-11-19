@@ -21,6 +21,7 @@ import { TOrPipe, TPipe } from '../../../../core/i18n';
 import { TeacherRulesService } from '../../data-access/teacher-rules-api';
 import { teacherRuleProblem, TeacherRuleProblem } from '../../data-access/teacher-rules.problem';
 import { shortId, TeacherRule, TeacherRuleList } from '../../data-access/teacher-rules.models';
+import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component';
 
 /**
  * "Reglas del docente" of a course: the rules the teacher approved for the evaluator (text,
@@ -30,6 +31,7 @@ import { shortId, TeacherRule, TeacherRuleList } from '../../data-access/teacher
 @Component({
   selector: 'app-teacher-rules-panel',
   imports: [
+    GlossaryHintComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,

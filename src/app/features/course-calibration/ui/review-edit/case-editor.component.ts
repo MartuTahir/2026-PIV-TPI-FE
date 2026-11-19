@@ -44,6 +44,7 @@ import { ReviewDimension } from '../review-case-card/review-case-card.component'
 import { AutoGrowDirective } from './auto-grow.directive';
 import { SaveProblem } from './criteria-editor.component';
 import { ReviewSaveBarComponent } from './save-bar.component';
+import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component';
 
 /** One row of the scores: the criterion, the typed score and what it is compared with. */
 interface ScoreRow {
@@ -66,6 +67,7 @@ interface ScoreRow {
 @Component({
   selector: 'app-review-case-editor',
   imports: [
+    GlossaryHintComponent,
     AutoGrowDirective,
     GenericBadge,
     GenericButton,

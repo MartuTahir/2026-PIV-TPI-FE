@@ -49,6 +49,7 @@ import {
   ExistingRubricOption,
   StartSource,
 } from '../../ui/authoring-start-modal/authoring-start-modal.component';
+import { GlossaryHintComponent } from '../../ui/glossary-hint/glossary-hint.component';
 
 /** One of the four ways in, as a card or a row. */
 interface HubOption {
@@ -71,6 +72,7 @@ export type HubStatus =
 @Component({
   selector: 'app-calibration-hub-page',
   imports: [
+    GlossaryHintComponent,
     AuthoringStartModalComponent,
     BundleLoaderComponent,
     CourseAiSectionNavComponent,

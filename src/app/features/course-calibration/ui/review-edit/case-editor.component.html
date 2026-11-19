@@ -26,6 +26,11 @@
     (keydown.control.s)="saveFromKeyboard($event)"
   >
     <p class="muted">{{ 'calibrationFlow.edit.case.help' | t }}</p>
+    <p class="terms">
+      <span class="terms-label">{{ 'calibrationFlow.glossary.inThisPanel' | t }}</span>
+      <app-glossary-hint term="nota_de_referencia" showName />
+      <app-glossary-hint term="nota_propuesta_y_del_docente" showName />
+    </p>
 
     <ul class="scores" [attr.aria-label]="'calibrationFlow.edit.case.scores' | t">
       @for (row of rows(); track row.key) {

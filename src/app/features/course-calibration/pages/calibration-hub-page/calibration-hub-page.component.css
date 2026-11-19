@@ -220,3 +220,10 @@ h3 {
   align-items: center;
   margin: 0;
 }
+
+.option-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}

@@ -1,6 +1,7 @@
 <section class="panel" aria-labelledby="teacher-rules-title" data-testid="teacher-rules-panel">
   <header class="head">
     <h3 id="teacher-rules-title">{{ 'calibrationFlow.teacherRules.title' | t }}</h3>
+    <app-glossary-hint term="pauta" />
     @if (list(); as current) {
       <generic-badge size="sm" tone="neutral">
         {{

@@ -19,7 +19,12 @@
             }
           </span>
           <span class="step-text">
-            <strong>{{ 'calibrationFlow.bundle.step' + n + '.title' | t }}</strong>
+            <span class="step-title">
+              <strong>{{ 'calibrationFlow.bundle.step' + n + '.title' | t }}</strong>
+              @if (stepTerm(n); as term) {
+                <app-glossary-hint [term]="term" />
+              }
+            </span>
             <span class="muted">{{ 'calibrationFlow.bundle.step' + n + '.body' | t }}</span>
             @if (step() > n) {
               <span class="tpi-sr-only">{{ 'calibrationFlow.bundle.stepDone' | t }}</span>
@@ -238,7 +243,10 @@
           <p>{{ 'calibrationFlow.bundle.validBody' | t }}</p>
         </generic-callout>
         <div class="summary">
-          <h5>{{ 'calibrationFlow.bundle.summaryTitle' | t }}</h5>
+          <div class="summary-head">
+            <h5>{{ 'calibrationFlow.bundle.summaryTitle' | t }}</h5>
+            <app-glossary-hint term="borrador" />
+          </div>
           <ul>
             <li>
               <strong>
@@ -246,6 +254,7 @@
                   'calibrationFlow.bundle.summaryCriteria' | t: { count: summary().criteria.length }
                 }}
               </strong>
+              <app-glossary-hint term="criterio" />
               @if (criteriaNames(); as names) {
                 <span class="muted">{{ names }}</span>
               }
@@ -254,12 +263,14 @@
               <strong>
                 {{ 'calibrationFlow.bundle.summaryCases' | t: { count: summary().cases } }}
               </strong>
+              <app-glossary-hint term="caso_de_referencia" />
             </li>
             @if (summary().skills > 0) {
               <li>
                 <strong>
                   {{ 'calibrationFlow.bundle.summarySkills' | t: { count: summary().skills } }}
                 </strong>
+                <app-glossary-hint term="pauta" />
               </li>
             }
           </ul>

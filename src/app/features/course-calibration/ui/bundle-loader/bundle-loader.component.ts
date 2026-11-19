@@ -40,6 +40,7 @@ import {
   BundleValidation,
 } from '../../data-access/calibration-bundle.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
+import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component';
 
 /** One error or warning of the file in the teacher's words, with how to fix it. */
 interface IssueRow {
@@ -76,6 +77,7 @@ function isCoverageIssue(issue: BundleIssue): boolean {
 @Component({
   selector: 'app-bundle-loader',
   imports: [
+    GlossaryHintComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -139,6 +141,11 @@ export class BundleLoaderComponent {
     return this.downloaded() ? 2 : 1;
   });
   readonly steps = [1, 2, 3, 4] as const;
+
+  /** The glossary concept a step explains, when it has one: loading the file and calibrating. */
+  protected stepTerm(step: number): string | null {
+    return step === 3 ? 'cargar' : step === 4 ? 'calibrar' : null;
+  }
   /** The names of the criteria of a valid file, to say what is created; empty when it names none. */
   readonly criteriaNames = computed(() =>
     this.summary()
