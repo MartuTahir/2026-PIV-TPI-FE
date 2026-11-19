@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -77,6 +78,9 @@ import {
 } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { ALERTS_TAB_QUERY, agoOf, buildAttentionItems } from './data-access/attention';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { AdminAiCreditsService } from '../17-ai-consumption/data-access/admin-ai-credits.service';
+import { AiConsumptionService } from '../17-ai-consumption/data-access/ai-consumption.service';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
@@ -250,6 +254,9 @@ export class AdminDashboardHomeComponent {
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
+  private readonly adminUsers = inject(AdminUsersService);
+  private readonly aiCredits = inject(AdminAiCreditsService);
+  private readonly aiConsumption = inject(AiConsumptionService);
   private readonly status = inject(BackofficeStatusService);
   private readonly injector = inject(Injector);
   private readonly session = sessionScope(inject(TokenStoreService));
@@ -837,6 +844,159 @@ export class AdminDashboardHomeComponent {
     return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
+  protected readonly canViewAiConsumption = computed(
+    () => this.permissions.can('viewAiConsumption') && Boolean(this.session()),
+  );
+
+  private readonly whitelistRequests = rxResource({
+    params: () => (this.canManageWhitelist() ? true : undefined),
+    stream: () =>
+      this.adminUsers.listWhitelistRequestsPage({ status: 'PENDING', size: 1, quiet: true }),
+  });
+
+  readonly pendingRequestsCount = computed<number | string>(() => {
+    if (!this.canManageWhitelist()) {
+      return 0;
+    }
+    if (this.whitelistRequests.isLoading() || this.whitelistRequests.error()) {
+      return '—';
+    }
+    return this.whitelistRequests.hasValue() ? this.whitelistRequests.value().totalElements : '—';
+  });
+
+  private readonly selectedCourseBudget = this.aiCredits.budgetResource(() =>
+    this.canViewAiConsumption() ? (this.selectedCourse() ?? '') : '',
+  );
+
+  private readonly aiSummary = this.aiConsumption.summaryResource(() => {
+    if (!this.canViewAiConsumption()) {
+      return undefined;
+    }
+    const now = new Date();
+    const formatLocalDate = (d: Date): string => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    const from = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const to = formatLocalDate(now);
+    return { from, to, includeNonAi: false };
+  });
+
+  readonly alertsKpiHint = computed(() => {
+    const count = this.activeAlertCount();
+    if (count === 0) {
+      return this.i18n.t('admin.backoffice.home.stats.alerts.none');
+    }
+    const alerts = this.status.alerts() ?? [];
+    const courses = new Set(alerts.map(a => a.courseId).filter(Boolean)).size || 1;
+    return this.i18n.t('admin.backoffice.home.stats.alerts.inCourses', { courses });
+  });
+
+  readonly aiCostValue = computed(() => {
+    if (!this.aiSummary.hasValue()) {
+      return '—';
+    }
+    const raw = this.aiSummary.value()?.month?.costUsd;
+    const cost = raw !== undefined ? Number(raw) : 0;
+    if (Number.isNaN(cost)) {
+      return '—';
+    }
+    const lang = this.i18n.lang();
+    const locale = lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-AR';
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cost);
+  });
+
+  readonly aiCostHint = computed(() => {
+    if (this.aiSummary.error()) {
+      return this.i18n.t('homeSummary.loadError');
+    }
+    if (!this.aiSummary.hasValue()) {
+      return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
+    }
+    const month = this.aiSummary.value()?.month;
+    const ceiling = month?.ceilingUsd !== undefined ? Number(month.ceilingUsd) : 0;
+    if (Number.isNaN(ceiling) || ceiling <= 0 || !month?.ceilingUsedPct) {
+      return this.i18n.t('admin.backoffice.home.stats.aiCost.hint');
+    }
+    const pct = String(month.ceilingUsedPct).replace('.', ',');
+    return this.i18n.t('admin.backoffice.home.stats.aiCost.percentOfLimit', { pct });
+  });
+
+  readonly pendingRequestsMeta = computed(() => {
+    if (!this.whitelistRequests.hasValue()) {
+      return this.i18n.t('admin.backoffice.home.attention.subtitles.requests');
+    }
+    const first = this.whitelistRequests.value()?.content?.[0];
+    return first
+      ? this.i18n.t('admin.backoffice.home.attention.subtitles.requestsSummary', {
+          email: first.email,
+        })
+      : this.i18n.t('admin.backoffice.home.attention.subtitles.requests');
+  });
+
+  readonly alertsSummaryMeta = computed(() => {
+    const alerts = this.status.alerts();
+    if (!alerts || alerts.length === 0) {
+      return this.i18n.t('admin.backoffice.home.attention.subtitles.alerts');
+    }
+    const courses = new Set(alerts.map(a => a.courseId).filter(Boolean)).size || 1;
+    const oldestMs = alerts.reduce((min, a) => {
+      const raw =
+        (a as { openedAt?: string; createdAt?: string }).openedAt ??
+        (a as { createdAt?: string }).createdAt;
+      const ts = raw ? Date.parse(raw) : Date.now();
+      return Number.isNaN(ts) ? min : Math.min(min, ts);
+    }, Date.now());
+    const days = Math.max(0, Math.floor((Date.now() - oldestMs) / 86_400_000));
+    return this.i18n.t('admin.backoffice.home.attention.subtitles.alertsSummary', {
+      courses,
+      days,
+    });
+  });
+
+  readonly aiCreditsVerifiedOk = computed(() => {
+    const selected = this.selectedCourse();
+    if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
+      return false;
+    }
+    const val = this.selectedCourseBudget.value();
+    return this.selectedCourseBudget.hasValue() && val !== null && val !== undefined;
+  });
+
+  readonly aiCreditsTitle = computed(() => {
+    const selected = this.selectedCourse();
+    if (!selected) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsSelectCourse');
+    }
+    if (this.selectedCourseBudget.isLoading()) {
+      return this.i18n.t('admin.backoffice.home.attention.loading');
+    }
+    const err = this.selectedCourseBudget.error();
+    if (err) {
+      if ((err as { status?: number }).status === 404) {
+        return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
+          course: this.selectedCourseName(),
+        });
+      }
+      return this.i18n.t('homeSummary.loadError');
+    }
+    if (this.aiCreditsVerifiedOk()) {
+      return this.i18n.t('admin.backoffice.home.attention.rows.aiCreditsCourseOk', {
+        course: this.selectedCourseName(),
+      });
+    }
+    return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
+      course: this.selectedCourseName(),
+    });
+  });
+
   /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */
   protected readonly alertsTab = ALERTS_TAB_QUERY;
 
@@ -853,7 +1013,23 @@ export class AdminDashboardHomeComponent {
 
   readonly lede = computed(() => {
     this.i18n.lang();
-    const total = this.attention().total;
+    const rawRequests = this.pendingRequestsCount();
+    const requests = this.canManageWhitelist() && typeof rawRequests === 'number' ? rawRequests : 0;
+    const alerts = this.alertsState() === 'ready' ? Number(this.activeAlertCount()) : 0;
+    const sources =
+      this.canReadSourcesFreshness() && this.sourcesState() === 'ready'
+        ? Number(this.sourcesNeedingAttention())
+        : 0;
+    const aiBudgetMissing =
+      this.canViewAiConsumption() &&
+      this.selectedCourse() &&
+      !this.selectedCourseBudget.isLoading() &&
+      (!this.selectedCourseBudget.error() ||
+        (this.selectedCourseBudget.error() as { status?: number }).status === 404) &&
+      !this.aiCreditsVerifiedOk()
+        ? 1
+        : 0;
+    const total = requests + alerts + sources + aiBudgetMissing;
     if (total === 0) {
       return this.i18n.t('admin.backoffice.home.lede.none');
     }

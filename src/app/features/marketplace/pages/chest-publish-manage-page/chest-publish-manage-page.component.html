@@ -13,22 +13,11 @@
       <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
         {{ 'marketplace.chests.manage.readOnlyCreate' | t }}
       </generic-callout>
-    } @else if (offersResource.isLoading()) {
-      <div class="loading-state">
-        <generic-skeleton variant="card" />
-      </div>
-    } @else if (offersErrorMessage(); as message) {
-      <app-error-state
-        [title]="'marketplace.chests.prizeOffers.loadFailedTitle' | t"
-        [description]="message"
-        [retryLabel]="'marketplace.manage.retry' | t"
-        (retry)="offersResource.reload()"
-      />
     } @else {
       <app-chest-editor
         [courseId]="courseId()"
         [initialChest]="session.chest()"
-        [catalog]="catalogOffers()"
+        [prizePicker]="prizePicker"
         [createOfferLink]="createOfferLink()"
         [serverErrors]="session.serverErrors()"
         [busy]="session.busy()"

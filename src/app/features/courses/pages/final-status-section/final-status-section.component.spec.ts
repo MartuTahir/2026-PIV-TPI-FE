@@ -101,9 +101,37 @@ describe('FinalStatusSectionComponent', () => {
   });
 
   it('opens the panel on arrival from the archive', () => {
-    render({ openOnArrival: true });
+    const host = render({ openOnArrival: true });
 
     expect(component.panelOpen()).toBe(true);
+    expect(host.querySelector('generic-drawer [footer].final-status-actions')).not.toBeNull();
+    expect(host.querySelector('app-cohort-final-status-card .card-footer-action')).toBeNull();
+  });
+
+  it('keeps cancel and save in the drawer footer and wires both actions', () => {
+    const host = render({ openOnArrival: true });
+    const footer = host.querySelector<HTMLElement>('generic-drawer [footer]')!;
+    const buttons = (): HTMLButtonElement[] => [...footer.querySelectorAll('button')];
+
+    expect(buttons()[1].disabled).toBe(true);
+    const card = fixture.debugElement.query(By.directive(CohortFinalStatusCardComponent));
+    (card.componentInstance as CohortFinalStatusCardComponent).choose('a', 'PROMOTED');
+    fixture.detectChanges();
+
+    expect(footer.textContent).toContain('Cambios sin guardar: 1.');
+    expect(buttons()[1].disabled).toBe(false);
+    service.setFinalAcademicStatuses.mockReturnValueOnce(
+      of([enrollment('a', { finalAcademicStatus: 'PROMOTED' })]),
+    );
+    buttons()[1].click();
+    fixture.detectChanges();
+    expect(service.setFinalAcademicStatuses).toHaveBeenCalledWith('cohort-1', [
+      { enrollmentId: 'a', finalAcademicStatus: 'PROMOTED' },
+    ]);
+
+    buttons()[0].click();
+    fixture.detectChanges();
+    expect(component.panelOpen()).toBe(false);
   });
 
   it('links to the grades page in link mode, with no panel', () => {
@@ -210,11 +238,12 @@ describe('FinalStatusSectionComponent', () => {
     });
 
     it('asks before closing the panel, and keeps everything when the professor keeps editing', () => {
-      render({ openOnArrival: true });
+      const host = render({ openOnArrival: true });
       pickAStatus();
       expect(component.hasUnsaved()).toBe(true);
 
-      component.requestClose();
+      host.querySelector<HTMLButtonElement>('generic-drawer [footer] button')!.click();
+      fixture.detectChanges();
       expect(component.discardOpen()).toBe(true);
       expect(component.panelOpen()).toBe(true);
 
