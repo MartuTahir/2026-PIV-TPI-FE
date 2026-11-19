@@ -20012,7 +20012,7 @@
         }
       },
       "search": "Search",
-      "searchPlaceholder": "Student number or institutional email",
+      "searchPlaceholder": "Name or institutional email",
       "status": {
         "label": "Invitation status",
         "all": "All statuses",

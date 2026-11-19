@@ -20012,7 +20012,7 @@
         }
       },
       "search": "Buscar",
-      "searchPlaceholder": "Legajo o email institucional",
+      "searchPlaceholder": "Nombre o email institucional",
       "status": {
         "label": "Estado de la invitación",
         "all": "Todos los estados",
