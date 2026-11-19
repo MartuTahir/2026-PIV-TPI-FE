@@ -72,8 +72,9 @@ generic-card {
   font-size: var(--fs-small);
 }
 
-/* The same width for Vincular and Desvincular, so the buttons line up down the list. */
+/* The same width for Vincular and Desvincular, wide enough for the longer label (icon included),
+   so the buttons line up down the list and none overflows its row. */
 .rows .provider-row > generic-button {
   flex: none;
-  width: 6rem;
+  width: 8.5rem;
 }
