@@ -155,6 +155,13 @@ describe('SectionSettingsEditorComponent', () => {
     expect(resetColorButton().disabled).toBe(true);
   });
 
+  it('renders the hex color picker in the presentation group', () => {
+    const colorPicker = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-cohort-color-picker',
+    );
+    expect(colorPicker).not.toBeNull();
+  });
+
   it('allows picking MARKDOWN format and emits it in settings', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();

@@ -19,10 +19,8 @@ import {
   GenericDropdown,
   GenericInput,
   GenericMenuItem,
-  GenericPalettePicker,
   GenericSelect,
   GenericSegmented,
-  GenericColorPreset,
   GenericSegmentedOption,
   GenericSelectOption,
   GenericSwitch,
@@ -30,7 +28,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { COHORT_COLOR_OPTIONS } from '../../data-access/cohort-settings.models';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import {
   DEFAULT_SECTION_SETTINGS,
@@ -40,6 +37,7 @@ import {
   SectionResponse,
   SectionSettingsRequest,
 } from '../../data-access/section.models';
+import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
 import { contentActionItems } from '../section-content-actions/section-content-actions';
 import { findTinyMceOverlayHost } from './tinymce-overlay-host';
 
@@ -99,13 +97,13 @@ export interface TinyMceEditorConfig {
     GenericDisclosure,
     GenericDropdown,
     GenericInput,
-    GenericPalettePicker,
     GenericSegmented,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
     FormsModule,
     EditorComponent,
+    CohortColorPickerComponent,
     TPipe,
   ],
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
@@ -255,24 +253,18 @@ export interface TinyMceEditorConfig {
           [summary]="'courses.sectionEditor.presentationHint' | t"
         >
           <div class="group-content">
-            <div class="settings-grid">
-              <generic-select
-                class="design-field"
-                [label]="'courses.sectionEditor.design' | t"
-                [options]="displayOptions()"
-                [value]="displayStyle()"
-                [disabled]="saving()"
-                (valueChange)="setDisplayStyle($event)"
-              />
-              <div class="color-field">
-                <generic-palette-picker
-                  [ariaLabel]="'courses.sectionEditor.accentColor' | t"
-                  [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
-                  [presets]="accentPresets()"
-                  [allowCustom]="false"
-                  [disabled]="saving()"
-                  [(value)]="accentColor"
-                />
+            <generic-select
+              class="design-field"
+              [label]="'courses.sectionEditor.design' | t"
+              [options]="displayOptions()"
+              [value]="displayStyle()"
+              [disabled]="saving()"
+              (valueChange)="setDisplayStyle($event)"
+            />
+
+            <div class="color-field">
+              <div class="color-header">
+                <span class="rich-text-label">{{ 'courses.sectionEditor.accentColor' | t }}</span>
                 <generic-button
                   type="button"
                   variant="ghost"
@@ -283,6 +275,11 @@ export interface TinyMceEditorConfig {
                   {{ 'courses.sectionEditor.accentColorReset' | t }}
                 </generic-button>
               </div>
+              <app-cohort-color-picker
+                [disabled]="saving()"
+                [courseName]="title()"
+                [(color)]="accentColor"
+              />
             </div>
             <div class="switch-grid">
               <generic-switch
@@ -411,21 +408,19 @@ export interface TinyMceEditorConfig {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
     }
-    .settings-grid {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 1rem;
-    }
     .design-field {
-      flex: 1 1 15rem;
-      min-width: 0;
+      width: 100%;
     }
-    /* In px like the kit's swatches: this width fits exactly four of them per row. */
     .color-field {
-      flex: 0 0 208px;
       display: grid;
-      gap: 0.5rem;
+      gap: 0.75rem;
+      width: 100%;
+    }
+    .color-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
     }
     .inherit-row {
       display: grid;
@@ -504,19 +499,11 @@ export class SectionSettingsEditorComponent {
     () => this.section().settings.presentation.displayStyle,
   );
   readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
-  /** The named colors of the course settings; the "no color" option does not apply to an accent. */
-  readonly accentPresets = computed<GenericColorPreset[]>(() => {
-    this.i18n.lang();
-    return COHORT_COLOR_OPTIONS.filter(option => option.value).map(option => ({
-      id: option.value,
-      hex: option.value,
-      label: this.i18n.t(option.label),
-    }));
-  });
   readonly isDefaultAccent = computed(
     () =>
+      !this.accentColor() ||
       this.accentColor().toLowerCase() ===
-      DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase(),
+        DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase(),
   );
 
   /** Puts the accent of the section back to the default color. */
@@ -774,7 +761,7 @@ export class SectionSettingsEditorComponent {
       },
       presentation: {
         displayStyle: this.displayStyle(),
-        accentColor: this.accentColor(),
+        accentColor: this.accentColor() || DEFAULT_SECTION_SETTINGS.presentation.accentColor,
         // Not editable: no screen shows it, but the request still requires it.
         icon: this.section().settings.presentation.icon || 'book',
         collapsedByDefault: this.collapsedByDefault(),
