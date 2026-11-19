@@ -65,6 +65,8 @@ interface RawManageOffer {
   creditsQuantity?: number | null;
   /** AI_CREDITS: packages left in the linked LLM pool; null when LLM could not be asked. */
   packagesAvailable?: number | null;
+  /** AI_CREDITS: id of the linked LLM quota; null until the offer is activated with one. */
+  capacityPoolId?: string | null;
   /** Absent on a tpi-market older than DEC-046. */
   iconShape?: number | null;
   iconVariant?: string | null;
@@ -154,6 +156,7 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
     packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
+    capacityPoolId: raw.capacityPoolId,
     updatedAt: raw.updatedAt,
   };
 }
