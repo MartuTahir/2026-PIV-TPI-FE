@@ -67,13 +67,18 @@
         <p class="note">{{ periodKey() | t: period }}</p>
       }
       @if (hasBeenOpened()) {
-        @if (showFilters() && viewMode() === 'table') {
+        @if (showFilters() && displayPoints().length === 0) {
+          <generic-empty-state
+            [title]="'dashboards.course.summary.xp.noData.title' | t"
+            [description]="'dashboards.course.summary.xp.noData.description' | t"
+          />
+        } @else if (showFilters() && viewMode() === 'table') {
           <div class="xp-figma-table-wrap">
             <!-- ui-kit#2752: GenericTable does not support inline progress bars and delta-colored cells -->
             <table class="xp-figma-table">
               <thead>
                 <tr>
-                  <th scope="col">{{ 'dashboards.course.summary.xp.weekColumn' | t }}</th>
+                  <th scope="col">{{ periodColumnKey() | t }}</th>
                   <th scope="col">{{ 'dashboards.course.summary.xp.xpColumn' | t }}</th>
                   <th scope="col">{{ changeColumnKey() | t }}</th>
                   <th scope="col" class="num">

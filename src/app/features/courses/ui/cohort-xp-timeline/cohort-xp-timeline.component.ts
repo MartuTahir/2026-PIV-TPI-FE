@@ -244,6 +244,17 @@ export class CohortXpTimelineComponent {
     ];
   });
 
+  protected readonly periodColumnKey = computed(() => {
+    const u = this.periodUnit();
+    if (u === 'year') {
+      return `${KEYS}.yearColumn`;
+    }
+    if (u === 'month') {
+      return `${KEYS}.monthColumn`;
+    }
+    return `${KEYS}.weekColumn`;
+  });
+
   protected readonly changeColumnKey = computed(() => {
     const u = this.periodUnit();
     if (u === 'year') {
@@ -255,10 +266,9 @@ export class CohortXpTimelineComponent {
     return `${KEYS}.changeColumn`;
   });
 
-  private readonly displayPoints = computed<GenericChartPoint[]>(() => {
-    const pts = this.chartData();
+  protected readonly displayPoints = computed<GenericChartPoint[]>(() => {
     const limit = Math.max(1, Number(this.selectedTarget()) || 12);
-    return pts.slice(-limit);
+    return this.chartData().slice(-limit);
   });
 
   protected readonly figmaBarChart = computed(() => {

@@ -38834,7 +38834,9 @@
           "xpDeltaUp": "↑ +{{ value }} XP",
           "xpDeltaDown": "↓ -{{ value }} XP",
           "changeColumnMonth": "Variação vs. mês anterior",
-          "changeColumnYear": "Variação vs. ano anterior"
+          "changeColumnYear": "Variação vs. ano anterior",
+          "monthColumn": "Mês",
+          "yearColumn": "Ano"
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",

@@ -246,7 +246,7 @@ export class StudentProgressPageComponent {
 
   /** Dynamic query range determined by the period and range filters. */
   private readonly dynamicRange = signal<XpWeekRange>(
-    getQueryRangeForSelection('week', '1', dayInStudentZone()),
+    getQueryRangeForSelection('week', '12', dayInStudentZone()),
   );
 
   onXpFilterChange(event: { unit: XpPeriodUnit; target: string }): void {
