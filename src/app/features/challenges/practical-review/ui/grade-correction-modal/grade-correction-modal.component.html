@@ -1,0 +1,106 @@
+<generic-modal
+  size="md"
+  [open]="open()"
+  [title]="'practicalReview.outcome.gradeCorrection.modal.title' | t"
+  [closeLabel]="'common.actions.close' | t"
+  [dismissable]="!busy()"
+  (closed)="close()"
+>
+  <div class="body">
+    <!-- prettier-ignore -->
+    <p class="intro">{{ intro().before }}<strong class="num">{{ aiText() }}</strong>{{ intro().after }}</p>
+
+    <div class="boxes">
+      <div class="box box-ai">
+        <span class="box-label">{{ 'practicalReview.outcome.gradeCorrection.aiLabel' | t }}</span>
+        <span class="box-value num">{{ aiText() }}</span>
+      </div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="box box-new">
+        <generic-input
+          inputmode="decimal"
+          autocomplete="off"
+          [label]="'practicalReview.outcome.gradeCorrection.newLabel' | t"
+          [unit]="'practicalReview.outcome.gradeCorrection.outOf' | t"
+          [value]="quality()"
+          [error]="qualityError()"
+          [disabled]="busy()"
+          (valueChange)="quality.set($event)"
+        />
+      </div>
+    </div>
+
+    <generic-textarea
+      [label]="'practicalReview.outcome.gradeCorrection.reasonLabel' | t"
+      [hint]="'practicalReview.outcome.gradeCorrection.reasonHint' | t"
+      [rows]="3"
+      [required]="true"
+      [value]="reason()"
+      [error]="reasonError()"
+      [disabled]="busy()"
+      (valueChange)="reason.set($event)"
+    />
+
+    @if (minimumsFailed()) {
+      <div class="minimums">
+        <generic-callout tone="warning" density="compact">
+          {{ 'practicalReview.code.review.grade.minimums.failedNotice' | t }}
+        </generic-callout>
+        <generic-checkbox
+          [label]="'practicalReview.code.review.grade.minimums.waiveLabel' | t"
+          [checked]="waived()"
+          [disabled]="busy()"
+          (checkedChange)="waived.set($event)"
+        />
+        @if (waived()) {
+          <generic-callout tone="info" density="compact">
+            {{ 'practicalReview.code.review.grade.minimums.waiveNotice' | t }}
+          </generic-callout>
+        }
+      </div>
+    }
+
+    <p class="scope">{{ 'practicalReview.outcome.gradeCorrection.modal.scope' | t }}</p>
+    <generic-button
+      class="criteria-link"
+      variant="link"
+      size="sm"
+      (click)="criteriaRequested.emit()"
+    >
+      {{ 'practicalReview.outcome.gradeCorrection.modal.criteriaLink' | t }}
+    </generic-button>
+
+    @if (errorKey(); as key) {
+      <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+    }
+  </div>
+  <div footer class="actions">
+    <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
+      {{ 'practicalReview.code.review.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" [disabled]="!canSave()" (click)="confirmSave()">
+      {{ 'practicalReview.outcome.gradeCorrection.modal.save' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-confirm-modal
+  destructive
+  [open]="confirming() === 'waiver'"
+  [title]="'practicalReview.code.review.grade.minimums.confirmTitle' | t"
+  [message]="'practicalReview.code.review.grade.minimums.confirmMessage' | t"
+  [confirmLabel]="'practicalReview.code.review.grade.minimums.confirmAction' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  (confirmed)="onConfirmed()"
+  (cancelled)="onConfirmCancelled()"
+/>
+<generic-confirm-modal
+  destructive
+  [open]="confirming() === 'belowThreshold'"
+  [title]="'practicalReview.outcome.gradeCorrection.belowThreshold.title' | t"
+  [message]="'practicalReview.outcome.gradeCorrection.belowThreshold.message' | t"
+  [confirmLabel]="'practicalReview.outcome.gradeCorrection.belowThreshold.confirm' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  (confirmed)="onConfirmed()"
+  (cancelled)="onConfirmCancelled()"
+/>

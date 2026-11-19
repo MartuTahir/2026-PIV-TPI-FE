@@ -733,19 +733,20 @@
         </generic-callout>
       }
       @if (isEditingSession() || hasAnyPublishableEdits()) {
-        <div class="rectification-bar-notice" role="status">
-          <generic-callout tone="info" density="compact">
-            {{ 'practicalReview.resultBreakdown.editor.publishFromBar' | t }}
-            <generic-button
-              action
-              variant="link"
-              size="sm"
-              [disabled]="anyEditorBusy()"
-              (click)="barRequested.emit()"
-            >
-              {{ 'practicalReview.resultBreakdown.editor.goToBar' | t }}
-            </generic-button>
-          </generic-callout>
+        <div class="rectification-publish">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="!canPublishRectification()"
+            (click)="publishOpen.set(true)"
+          >
+            {{ 'practicalReview.code.review.rectification.publishAction' | t }}
+          </generic-button>
+          @if (rectificationDraft()?.invalid) {
+            <p class="hint" role="status">
+              {{ 'practicalReview.code.review.rectification.invalid' | t }}
+            </p>
+          }
         </div>
       }
       <!-- Global session cancel confirmation: drops only unsaved session edits. -->
@@ -759,6 +760,17 @@
         (confirmed)="confirmCancelSession()"
         (cancelled)="cancelOpen.set(false)"
       />
+      @if (isEditingSession() || hasAnyPublishableEdits()) {
+        <app-rectification-publish-modal
+          [open]="publishOpen()"
+          [hasScoreEdits]="(rectificationDraft()?.scores ?? null) !== null"
+          [belowMinimum]="rectificationDraft()?.belowMinimum ?? false"
+          [requiredMinimumsMet]="requiredMinimumsMet()"
+          [waivedBefore]="minimumsWaived()"
+          (published)="publishRectification($event)"
+          (cancelled)="publishOpen.set(false)"
+        />
+      }
     </div>
   }
 </div>

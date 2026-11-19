@@ -25,8 +25,10 @@ import {
 } from '../../../practical-challenges/data-access/problem-json.testing';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
+import { GradeCorrectionModalComponent } from '../../ui/grade-correction-modal/grade-correction-modal.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
+import { GradeRectificationChange, RectificationDraft } from '../../data-access/code-review.models';
 import { ReviewBarComponent } from '../../ui/review-bar/review-bar.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
@@ -378,6 +380,10 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => /\/accounting\/courses\/[^/]+\/accounts\/me$/.test(req.url))
       .forEach(req => req.cancelled || req.flush({ currentLives: 3 }));
+    // The teacher reads the grade revisions with the review tab; tests that do not care get a 404.
+    http
+      .match(req => req.method === 'GET' && req.url.endsWith('/grade-adjustments'))
+      .forEach(req => req.cancelled || req.flush({}, { status: 404, statusText: 'Not Found' }));
     // The student section asks for its feedback once the details open; tests that do not care get a 404.
     http
       .match(req => req.url.endsWith('/ai-usage-feedback'))
@@ -2443,43 +2449,27 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
     });
 
-    it('publishes and then confirms the grade for the round that was just published', async () => {
+    it('publishes only the comments and the summary, never a grade', async () => {
       await openTeacherCode([]);
 
-      fixture.componentInstance.publishReview({
-        summary: 'Listo',
-        adjustment: { quality: 80, reason: 'Compila con el punto y coma.' },
-      });
+      fixture.componentInstance.publishReview({ summary: 'Listo' });
       const publish = http.expectOne(PUBLISH);
       expect(publish.request.body).toEqual({ summary: 'Listo' });
-      expect(http.match(GRADES)).toHaveLength(0);
       publish.flush({ ...round('return total;'), review_id: 'r2' });
       await tick();
 
-      const adjust = http.expectOne(GRADES);
-      expect(adjust.request.method).toBe('POST');
-      expect(adjust.request.body).toEqual({
-        quality: 80,
-        reason: 'Compila con el punto y coma.',
-        code_review_id: 'r2',
-      });
-      adjust.flush(
-        { adjustment_id: 'j1', grade_revision: 2 },
-        { status: 201, statusText: 'Created' },
-      );
-      await tick();
-
       http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      http.expectOne(GRADES).flush(gradesBody(2, 80));
+      const reread = http.expectOne(GRADES);
+      expect(reread.request.method).toBe('GET');
+      reread.flush(gradesBody());
       await tick();
-      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
     });
 
     it('publishes without asking for a grade when the teacher left it empty', async () => {
       await openTeacherCode([]);
 
-      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      fixture.componentInstance.publishReview({ summary: null });
       http.expectOne(PUBLISH).flush(round('return total;'));
       await tick();
 
@@ -2513,7 +2503,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(bar().canPublish()).toBe(false);
       bar().openPublish();
       expect(bar().publishOpen()).toBe(false);
-      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      fixture.componentInstance.publishReview({ summary: null });
       http.expectNone(PUBLISH);
 
       reviews.flush({
@@ -2566,25 +2556,6 @@ describe('PracticalReviewPageComponent', () => {
       reread.flush(gradesBody(2, 72.5));
       await tick();
       expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
-    });
-
-    it('keeps the review published and reports the grade when only the grade fails', async () => {
-      await openTeacherCode([]);
-
-      fixture.componentInstance.publishReview({
-        summary: null,
-        adjustment: { quality: 80, reason: 'Motivo.' },
-      });
-      http.expectOne(PUBLISH).flush({ ...round('return total;'), review_id: 'r2' });
-      await tick();
-      http.expectOne(GRADES).flush(null, { status: 409, statusText: 'Conflict' });
-      await tick();
-
-      expect(fixture.componentInstance.reviewError()?.action).toBe('adjust');
-      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
-      http.expectOne(GRADES).flush(gradesBody());
-      await tick();
-      expect(fixture.componentInstance.lastPublished()?.reviewId).toBe('r1');
     });
 
     it('does not read the grade revisions in student mode', async () => {
@@ -3137,12 +3108,12 @@ describe('PracticalReviewPageComponent', () => {
       ).toBeNull();
       expect(
         (fixture.nativeElement as HTMLElement).querySelectorAll('app-review-bar'),
-      ).toHaveLength(1);
-      const bar = fixture.debugElement.query(By.directive(ReviewBarComponent));
-      expect(bar).not.toBeNull();
-      const barInstance = bar.componentInstance as ReviewBarComponent;
-      expect(barInstance.adjustAvailable()).toBe(true);
-      barInstance.gradeAdjust.emit({
+      ).toHaveLength(0);
+      const card = fixture.debugElement.query(By.directive(ResultOutcomeComponent));
+      expect(card).not.toBeNull();
+      const cardInstance = card.componentInstance as ResultOutcomeComponent;
+      expect(cardInstance.canCorrectGrade()).toBe(true);
+      cardInstance.gradeAdjust.emit({
         quality: 80,
         reason: 'Marcó bien el bug principal.',
       });
@@ -5358,7 +5329,10 @@ describe('PracticalReviewPageComponent', () => {
       flushBackgroundTeacherReads();
       http
         .match(ADJUSTMENTS('a1'))
-        .forEach(req => req.flush({ attempt_id: 'a1', current_revision: 1, adjustments: [] }));
+        .forEach(
+          req =>
+            req.cancelled || req.flush({ attempt_id: 'a1', current_revision: 1, adjustments: [] }),
+        );
       await tick();
 
       page.rectifyGrade({
@@ -6803,53 +6777,36 @@ describe('PracticalReviewPageComponent', () => {
       });
     });
 
-    it('updates rectificationDraft from ResultOutcomeComponent, focuses #review-bar on barRequested, and resets draft on attempt change', async () => {
-      await openTeacherReview();
-      const page = fixture.componentInstance;
-      const host = fixture.nativeElement as HTMLElement;
-      const outcomeDe = fixture.debugElement.query(By.directive(ResultOutcomeComponent));
-      const outcome = outcomeDe.componentInstance as ResultOutcomeComponent;
-
-      expect(page.rectificationDraft()).toBeNull();
-      const draft = {
-        scores: {
-          kind: 'dimensions' as const,
-          dimensions: [{ dimension: 'CORRECTNESS', score: 90 }],
-        },
-        expectedRevision: 1,
-        criterionFeedback: {},
-        estimatedScore: 90,
-        belowMinimum: false,
-        editingOpen: false,
-        invalid: false,
-      };
-      outcome.rectificationDraftChange.emit(draft);
-      fixture.detectChanges();
-      expect(page.rectificationDraft()).toEqual(draft);
-
-      const reviewBar = host.querySelector<HTMLElement>('#review-bar');
-      expect(reviewBar).not.toBeNull();
-      const scrollSpy = vi.fn();
-      const focusSpy = vi.spyOn(reviewBar!, 'focus');
-      reviewBar!.scrollIntoView = scrollSpy;
-      outcome.barRequested.emit();
-      expect(scrollSpy).toHaveBeenCalledTimes(1);
-      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
-
-      // Changing attemptId resets rectificationDraft to null
-      attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
-      fixture.detectChanges();
-      await tick();
-      expect(page.rectificationDraft()).toBeNull();
-      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-    });
-
-    describe('review bar rectification wiring', () => {
+    describe('result card grade and rubric publication wiring', () => {
       const DRAFT = (id = 'a1'): string =>
         `/api/practical-challenge/assessment/attempts/${id}/code-reviews/grading-feedback/draft`;
       const PUBLISH_DRAFT = (id = 'a1'): string => `${DRAFT(id)}/publish`;
       const PUBLISH_REVIEW = (id = 'a1'): string =>
         `/api/practical-challenge/assessment/attempts/${id}/code-reviews/draft/publish`;
+
+      /** What the rubric publishes: the saved edits and the decision of its dialog, as the breakdown builds them. */
+      const publishFromCard = (
+        outcome: ResultOutcomeComponent,
+        draft: RectificationDraft,
+        decision: { reason: string; minimumsWaived: boolean },
+      ): void => {
+        let adjustment: GradeRectificationChange | null = null;
+        if (draft.scores !== null && draft.expectedRevision !== null) {
+          const base = {
+            reason: decision.reason,
+            expectedRevision: draft.expectedRevision,
+            ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+          };
+          adjustment =
+            draft.scores.kind === 'criteria'
+              ? { ...base, criteria: draft.scores.criteria }
+              : { ...base, dimensions: draft.scores.dimensions };
+        }
+        outcome.publicationRequested.emit({
+          adjustment,
+          criterionFeedback: draft.criterionFeedback,
+        });
+      };
 
       const publishedFeedback = (): Record<string, unknown> => ({
         feedback_id: 'fb-1',
@@ -6922,101 +6879,6 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
       };
 
-      it('publishes code-review first, then grade-adjustments with new codeReviewId (no quality), then feedback text in order', async () => {
-        await openCriteriaTeacherReview({
-          draftComments: [
-            {
-              comment_id: 'c1',
-              path: 'src/app.ts',
-              start_line: 1,
-              end_line: 1,
-              body: 'Revisar nombre',
-              suggestion: null,
-            },
-          ],
-        });
-        const page = fixture.componentInstance;
-        const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
-          .componentInstance as ResultOutcomeComponent;
-
-        outcome.rectificationDraftChange.emit({
-          scores: {
-            kind: 'criteria',
-            criteria: [{ criterionId: 'crit-1', score: 85 }],
-          },
-          expectedRevision: 1,
-          criterionFeedback: { 'crit-1': 'Mejorado' },
-          estimatedScore: 79,
-          belowMinimum: false,
-          editingOpen: false,
-          invalid: false,
-        });
-        fixture.detectChanges();
-
-        page.publishReview({
-          summary: 'Buen avance',
-          adjustment: null,
-          rectification: { reason: 'Criterio revisado', minimumsWaived: false },
-        });
-
-        // 1) POST code-review publish happens FIRST; neither grade-adjustments nor feedback draft is sent yet
-        http.expectNone(ADJUSTMENTS('a1'));
-        http.expectNone(DRAFT('a1'));
-        const publishReq = http.expectOne(
-          req => req.method === 'POST' && req.url === PUBLISH_REVIEW('a1'),
-        );
-        expect(publishReq.request.body).toEqual({ summary: 'Buen avance' });
-        publishReq.flush({
-          review_id: 'rev-new-1',
-          submission_sha: 'b'.repeat(40),
-          reviewer_id: 't1',
-          state: 'PUBLISHED',
-          summary: 'Buen avance',
-          created_at: '2026-10-09T12:00:00Z',
-          updated_at: '2026-10-09T12:00:00Z',
-          published_at: '2026-10-09T12:00:00Z',
-          comments: [],
-        });
-
-        // 2) POST grade-adjustments happens NEXT with the newly published codeReviewId (no quality, no minimumsWaived)
-        http.expectNone(DRAFT('a1'));
-        const gradeReq = http.expectOne(
-          req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
-        );
-        expect(gradeReq.request.body).toEqual({
-          reason: 'Criterio revisado',
-          expected_revision: 1,
-          criteria: [{ criterion_id: 'crit-1', score: 85 }],
-          code_review_id: 'rev-new-1',
-        });
-        expect('quality' in (gradeReq.request.body as Record<string, unknown>)).toBe(false);
-        expect('minimums_waived' in (gradeReq.request.body as Record<string, unknown>)).toBe(false);
-        gradeReq.flush({ adjustment_id: 'j1', grade_revision: 2, quality: 79 });
-
-        // 3) Feedback draft open -> PATCH -> publish happens AFTER grade-adjustments
-        const openReq = http.expectOne(req => req.method === 'POST' && req.url === DRAFT('a1'));
-        openReq.flush({
-          feedback_id: 'fb-1',
-          base_revision: 1,
-          content: publishedFeedback()['content'],
-        });
-        const patchReq = http.expectOne(req => req.method === 'PATCH' && req.url === DRAFT('a1'));
-        expect(patchReq.request.body).toEqual({ criterion_feedback: { 'crit-1': 'Mejorado' } });
-        patchReq.flush({
-          feedback_id: 'fb-1',
-          base_revision: 1,
-          content: publishedFeedback()['content'],
-        });
-        const pubFbReq = http.expectOne(
-          req => req.method === 'POST' && req.url === PUBLISH_DRAFT('a1'),
-        );
-        pubFbReq.flush({ ...publishedFeedback(), revision: 2 });
-        await tick();
-
-        expect(page.acknowledgedFeedback()?.feedback).toEqual({ 'crit-1': 'Mejorado' });
-        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-      });
-
       it('publishes rectification alone without code-review POST using lastPublished codeReviewId or null', async () => {
         await openCriteriaTeacherReview({
           publishedRounds: [
@@ -7033,29 +6895,25 @@ describe('PracticalReviewPageComponent', () => {
             },
           ],
         });
-        const page = fixture.componentInstance;
         const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
           .componentInstance as ResultOutcomeComponent;
 
-        outcome.rectificationDraftChange.emit({
-          scores: {
-            kind: 'criteria',
-            criteria: [{ criterionId: 'crit-1', score: 80 }],
+        publishFromCard(
+          outcome,
+          {
+            scores: {
+              kind: 'criteria',
+              criteria: [{ criterionId: 'crit-1', score: 80 }],
+            },
+            expectedRevision: 1,
+            criterionFeedback: { 'crit-1': 'Solo rectificación' },
+            estimatedScore: 76,
+            belowMinimum: false,
+            editingOpen: false,
+            invalid: false,
           },
-          expectedRevision: 1,
-          criterionFeedback: { 'crit-1': 'Solo rectificación' },
-          estimatedScore: 76,
-          belowMinimum: false,
-          editingOpen: false,
-          invalid: false,
-        });
-        fixture.detectChanges();
-
-        page.publishReview({
-          summary: null,
-          adjustment: null,
-          rectification: { reason: 'Sin comentarios', minimumsWaived: false },
-        });
+          { reason: 'Sin comentarios', minimumsWaived: false },
+        );
 
         http.expectNone(PUBLISH_REVIEW('a1'));
         const gradeReq = http.expectOne(
@@ -7097,25 +6955,22 @@ describe('PracticalReviewPageComponent', () => {
         const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
           .componentInstance as ResultOutcomeComponent;
 
-        outcome.rectificationDraftChange.emit({
-          scores: null,
-          expectedRevision: 1,
-          criterionFeedback: { 'crit-1': 'Solo explicación' },
-          estimatedScore: null,
-          belowMinimum: false,
-          editingOpen: false,
-          invalid: false,
-        });
-        fixture.detectChanges();
-
-        page.publishReview({
-          summary: null,
-          adjustment: null,
-          rectification: { reason: '', minimumsWaived: false },
-        });
+        publishFromCard(
+          outcome,
+          {
+            scores: null,
+            expectedRevision: 1,
+            criterionFeedback: { 'crit-1': 'Solo explicación' },
+            estimatedScore: null,
+            belowMinimum: false,
+            editingOpen: false,
+            invalid: false,
+          },
+          { reason: '', minimumsWaived: false },
+        );
 
         http.expectNone(PUBLISH_REVIEW('a1'));
-        http.expectNone(ADJUSTMENTS('a1'));
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
         http
           .expectOne(req => req.method === 'POST' && req.url === DRAFT('a1'))
           .flush({
@@ -7143,29 +6998,25 @@ describe('PracticalReviewPageComponent', () => {
 
       it('sends dimensions (not criteria) and minimums_waived only when waived', async () => {
         await openCriteriaTeacherReview();
-        const page = fixture.componentInstance;
         const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
           .componentInstance as ResultOutcomeComponent;
 
-        outcome.rectificationDraftChange.emit({
-          scores: {
-            kind: 'dimensions',
-            dimensions: [{ dimension: 'CORRECTNESS', score: 92 }],
+        publishFromCard(
+          outcome,
+          {
+            scores: {
+              kind: 'dimensions',
+              dimensions: [{ dimension: 'CORRECTNESS', score: 92 }],
+            },
+            expectedRevision: 1,
+            criterionFeedback: {},
+            estimatedScore: 92,
+            belowMinimum: true,
+            editingOpen: false,
+            invalid: false,
           },
-          expectedRevision: 1,
-          criterionFeedback: {},
-          estimatedScore: 92,
-          belowMinimum: true,
-          editingOpen: false,
-          invalid: false,
-        });
-        fixture.detectChanges();
-
-        page.publishReview({
-          summary: null,
-          adjustment: null,
-          rectification: { reason: 'Dispensado', minimumsWaived: true },
-        });
+          { reason: 'Dispensado', minimumsWaived: true },
+        );
 
         const gradeReq = http.expectOne(
           req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'),
@@ -7184,187 +7035,84 @@ describe('PracticalReviewPageComponent', () => {
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
 
-      it('stops before grade-adjustments and text when code-review POST fails, keeping draft and bar error', async () => {
-        await openCriteriaTeacherReview({
-          draftComments: [
-            {
-              comment_id: 'c1',
-              path: 'src/app.ts',
-              start_line: 1,
-              end_line: 1,
-              body: 'Comentario',
-              suggestion: null,
-            },
-          ],
-        });
-        const page = fixture.componentInstance;
-        const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
-          .componentInstance as ResultOutcomeComponent;
-        const reviewBar = fixture.debugElement.query(By.directive(ReviewBarComponent))
-          .componentInstance as ReviewBarComponent;
-
-        const draft = {
-          scores: {
-            kind: 'criteria' as const,
-            criteria: [{ criterionId: 'crit-1', score: 85 }],
-          },
-          expectedRevision: 1,
-          criterionFeedback: { 'crit-1': 'Pendiente' },
-          estimatedScore: 79,
-          belowMinimum: false,
-          editingOpen: false,
-          invalid: false,
-        };
-        outcome.rectificationDraftChange.emit(draft);
-        fixture.detectChanges();
-
-        page.publishReview({
-          summary: 'Resumen',
-          adjustment: null,
-          rectification: { reason: 'Motivo', minimumsWaived: false },
-        });
-
-        http
-          .expectOne(req => req.method === 'POST' && req.url === PUBLISH_REVIEW('a1'))
-          .flush({ message: 'conflict' }, { status: 409, statusText: 'Conflict' });
-        await tick();
-
-        http.expectNone(ADJUSTMENTS('a1'));
-        http.expectNone(DRAFT('a1'));
-        http.expectNone(PUBLISH_DRAFT('a1'));
-        expect(page.reviewError()?.action).toBe('publish');
-        expect(reviewBar.barNotice()).not.toBeNull();
-        expect(page.rectificationDraft()).toEqual(draft);
-        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-      });
-
-      it('requestRubricEdit switches to review tab and starts editing with a single open row after panel is visible', async () => {
-        await openCriteriaTeacherReview({ tab: 'summary' });
-        const page = fixture.componentInstance;
-        const host = fixture.nativeElement as HTMLElement;
-        const panelReview = host.querySelector<HTMLElement>('#student-review-panel-review')!;
-        expect(page.activeTab()).toBe('summary');
-        expect(panelReview.hidden).toBe(true);
-
-        const visibilityAtScroll: boolean[] = [];
-        const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-        HTMLElement.prototype.scrollIntoView = function (this: HTMLElement): void {
-          visibilityAtScroll.push(panelReview.hasAttribute('hidden'));
-        };
-        try {
-          page.requestRubricEdit();
-          fixture.detectChanges();
-          await tick();
-          fixture.detectChanges();
-
-          expect(page.activeTab()).toBe('review');
-          expect(panelReview.hidden).toBe(false);
-          expect(visibilityAtScroll.length).toBeGreaterThan(0);
-          expect(visibilityAtScroll.every(hidden => hidden === false)).toBe(true);
-          expect(host.querySelector('.editing-banner')).not.toBeNull();
-          expect(
-            host.querySelectorAll('app-result-breakdown .row-toggle[aria-expanded="true"]').length,
-          ).toBe(1);
-        } finally {
-          HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
-          http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-        }
-      });
-
-      it('discardRectification clears saved rubric edits in the editor and resets rectificationDraft', async () => {
+      it('fixes the global grade from the result card, publishes it at once and shows the strip', async () => {
         await openCriteriaTeacherReview();
-        const page = fixture.componentInstance;
-        const outcome = fixture.debugElement.query(By.directive(ResultOutcomeComponent))
-          .componentInstance as ResultOutcomeComponent;
-
-        outcome.onStartGlobalEdit();
-        fixture.detectChanges();
-        expect(page.rectificationDraft()?.editingOpen).toBe(true);
-
-        page.discardRectification();
-        fixture.detectChanges();
-        await tick();
-
-        expect(page.rectificationReset()).toBe(1);
-        expect(page.rectificationDraft()).toBeNull();
-        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-      });
-
-      it('clicking adjust in ReviewBar enters rubric editing without opening total form when rubric is editable', async () => {
-        await openCriteriaTeacherReview({ tab: 'summary', publishedRounds: [] });
-        const page = fixture.componentInstance;
         const host = fixture.nativeElement as HTMLElement;
-        const reviewBar = fixture.debugElement.query(By.directive(ReviewBarComponent))
-          .componentInstance as ReviewBarComponent;
+        const text = (): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+        expect(text()).toContain('practicalReview.outcome.gradeCorrection.prompt');
 
-        expect(page.rubricEditable()).toBe(true);
-        reviewBar.openAdjust();
+        Array.from(host.querySelectorAll('button'))
+          .find(
+            element =>
+              element.textContent?.trim() === 'practicalReview.outcome.gradeCorrection.action',
+          )
+          ?.click();
         fixture.detectChanges();
-        await tick();
+        const modal = fixture.debugElement.query(By.directive(GradeCorrectionModalComponent))
+          .componentInstance as GradeCorrectionModalComponent;
+        expect(modal.open()).toBe(true);
+        expect(modal.aiGrade()).toBe(70);
+
+        modal.quality.set('80');
+        modal.confirmSave();
+        http.expectNone(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        expect(modal.canSave()).toBe(false);
+
+        modal.reason.set('La prueba oculta era injusta.');
+        modal.confirmSave();
         fixture.detectChanges();
-
-        expect(reviewBar.adjustOpen()).toBe(false);
-        expect(page.activeTab()).toBe('review');
-        expect(host.querySelector('.editing-banner')).not.toBeNull();
-        http.match(() => true).forEach(req => req.cancelled || req.flush({}));
-      });
-
-      it('clicking adjust in ReviewBar opens total grade form when attempt has no criteria', async () => {
-        await open(
-          { challengeId: 'c1', cohortId: 'cohort-1', tab: 'review' },
-          { reviewMode: 'teacher' },
-        );
-        http.expectOne(REVIEW('a1')).flush(
-          review(
-            {
-              submitted_at: '2026-10-09T11:55:00Z',
-              result_revision: 1,
-              score: 70,
-              verdict: 'PASSED',
-              criteria: [],
-              dimensions: [],
-            },
-            { correction: null },
-          ),
+        const post = http.expectOne(req => req.method === 'POST' && req.url === ADJUSTMENTS('a1'));
+        expect(post.request.body).toEqual({
+          quality: 80,
+          reason: 'La prueba oculta era injusta.',
+          code_review_id: null,
+        });
+        post.flush(
+          { adjustment_id: 'j1', grade_revision: 2 },
+          { status: 201, statusText: 'Created' },
         );
         await tick();
-        http
-          .match(req => req.url.includes('/attempts?courseId='))
-          .forEach(req => req.cancelled || req.flush([listRow('a1', 1, 70)]));
-        http.match(TEACHER_REVIEWS).forEach(req => {
-          if (req.cancelled) return;
+
+        http.match(ADJUSTMENTS('a1')).forEach(req =>
           req.flush({
-            published: [
+            attempt_id: 'a1',
+            current_revision: 2,
+            current_quality: 80,
+            required_minimums_met: null,
+            adjustments: [
               {
-                review_id: 'rev-pub-1',
-                submission_sha: 'b'.repeat(40),
-                reviewer_id: 't1',
-                state: 'PUBLISHED',
-                summary: 'ok',
-                created_at: '2026-10-09T12:00:00Z',
-                updated_at: '2026-10-09T12:00:00Z',
-                published_at: '2026-10-09T12:00:00Z',
-                comments: [],
+                adjustment_id: 'j1',
+                attempt_id: 'a1',
+                grade_revision: 2,
+                previous_quality: 70,
+                quality: 80,
+                reason: 'La prueba oculta era injusta.',
+                performed_by_user_id: 'teacher-1',
+                confirmed_at: '2026-10-20T10:00:00Z',
+                correction_id: null,
+                code_review_id: 'rev-pub-1',
+                minimums_waived: false,
+                origin: 'MANUAL',
               },
             ],
-            draft: null,
-          });
-        });
-        flushBackgroundTeacherReads('a1');
+          }),
+        );
         await tick();
-        flushBackgroundTeacherReads('a1');
-        await tick();
-
-        const reviewBar = fixture.debugElement.query(By.directive(ReviewBarComponent))
-          .componentInstance as ReviewBarComponent;
-        expect(fixture.componentInstance.rubricEditable()).toBe(false);
-        reviewBar.openAdjust();
         fixture.detectChanges();
-        expect(reviewBar.adjustOpen()).toBe(true);
+
+        expect(modal.open()).toBe(false);
+        expect(host.querySelector('app-grade-correction-strip')).not.toBeNull();
+        expect(text()).toContain('practicalReview.outcome.gradeCorrection.strip.teacherLabel 80');
+        expect(text()).toContain('La prueba oculta era injusta.');
+        expect(text()).toContain('practicalReview.outcome.gradeCorrection.badge');
+        expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe(
+          'practicalReview.outcome.gradeCorrection.was',
+        );
+        expect(text()).not.toContain('practicalReview.outcome.gradeCorrection.prompt');
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
 
-      it('shows rectification pending status in ReviewBar while Motor rectification is PENDING', async () => {
+      it('says in the criteria that Motor is processing a rectification, and keeps the bar out of the page', async () => {
         await openCriteriaTeacherReview({
           motorPatch: {
             rectification: {
@@ -7375,11 +7123,10 @@ describe('PracticalReviewPageComponent', () => {
           },
         });
         const host = fixture.nativeElement as HTMLElement;
-        const reviewBar = fixture.debugElement.query(By.directive(ReviewBarComponent))
-          .componentInstance as ReviewBarComponent;
 
-        expect(reviewBar.rectificationPending()).toBe(true);
-        expect(host.querySelector('app-review-bar .rectification-pending')).not.toBeNull();
+        const line = host.querySelector('app-result-outcome .rectification-pending');
+        expect(line?.getAttribute('aria-live')).toBe('polite');
+        expect(host.querySelectorAll('app-review-bar')).toHaveLength(0);
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
     });

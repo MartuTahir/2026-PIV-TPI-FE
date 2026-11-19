@@ -5,7 +5,10 @@ import { By } from '@angular/platform-browser';
 import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
-import { RectificationDraft } from '../../data-access/code-review.models';
+import {
+  RectificationDraft,
+  RectificationPublicationRequest,
+} from '../../data-access/code-review.models';
 import {
   BreakdownComponent,
   BreakdownRow,
@@ -1139,41 +1142,63 @@ describe('ResultBreakdownComponent', () => {
       });
     });
 
-    it('emits editingOpen=true while editing, removes rubric publish button and reason textarea, and offers barRequested notice', () => {
+    it('keeps the publish button disabled while a row is being edited and enables it once saved', () => {
       expect(component.rectificationDraft()).toBeNull();
       const view = component.views()[0];
       component.startEditingAll();
       component.changeScoreText(view, '90');
       fixture.detectChanges();
 
+      const publishButton = (): GenericButton =>
+        fixture.debugElement.query(By.css('.rectification-publish generic-button'))
+          .componentInstance as GenericButton;
       expect(emitted.at(-1)?.editingOpen).toBe(true);
-      expect(host.querySelector('.rectification-footer')?.textContent).not.toContain(
-        'Publicar rectificación',
-      );
       expect(host.textContent).not.toContain('Motivo de la rectificación');
       expect(host.textContent).toContain('Guardá o cancelá la edición abierta antes de publicar.');
-
-      const barNotice = host.querySelector('.rectification-bar-notice');
-      expect(barNotice?.textContent).toContain('Publicá los cambios desde la barra de revisión.');
-
-      let barClicks = 0;
-      const barSub = component.barRequested.subscribe(() => {
-        barClicks++;
-      });
-      const goToBarBtn = barNotice?.querySelector(
-        'generic-button button',
-      ) as HTMLButtonElement | null;
-      expect(goToBarBtn).not.toBeNull();
-      goToBarBtn?.click();
-      expect(barClicks).toBe(1);
-      barSub.unsubscribe();
+      expect(publishButton().disabled()).toBe(true);
 
       component.saveAllPreviews();
       fixture.detectChanges();
       expect(emitted.at(-1)?.editingOpen).toBe(false);
-      expect(host.querySelector('.rectification-bar-notice')?.textContent).toContain(
-        'Publicá los cambios desde la barra de revisión.',
+      expect(publishButton().disabled()).toBe(false);
+      expect(host.querySelector('.rectification-publish')?.textContent).toMatch(
+        /Publicar rectificación|rectification.publishAction/,
       );
+    });
+
+    it('publishes the saved score edits with the reason, grade first and explanations after', () => {
+      const requests: RectificationPublicationRequest[] = [];
+      component.publicationRequested.subscribe(request => requests.push(request));
+      const [c1] = component.views();
+      component.startEditingAll();
+      component.changeScoreText(c1, '92');
+      component.saveAllPreviews();
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('.rectification-publish button')!.click();
+      fixture.detectChanges();
+      expect(component.publishOpen()).toBe(true);
+
+      component.publishRectification({ reason: 'Faltaba un caso', minimumsWaived: false });
+      expect(component.publishOpen()).toBe(false);
+      expect(requests).toEqual([
+        {
+          adjustment: {
+            reason: 'Faltaba un caso',
+            expectedRevision: 4,
+            criteria: [{ criterionId: 'c1', score: 92 }],
+          },
+          criterionFeedback: {},
+        },
+      ]);
+
+      component.publishRectification({ reason: 'Con dispensa', minimumsWaived: true });
+      expect(requests[1]?.adjustment).toEqual({
+        reason: 'Con dispensa',
+        expectedRevision: 4,
+        minimumsWaived: true,
+        criteria: [{ criterionId: 'c1', score: 92 }],
+      });
     });
 
     it('reports belowMinimum=true in draft when any applicable criterion (even unedited) is below minimum, and false otherwise', () => {
@@ -1358,7 +1383,7 @@ describe('ResultBreakdownComponent', () => {
       expect(component.rectificationDraft()).toBeNull();
     });
 
-    it('disables bar and total-grade actions when rectificationBusy is true', () => {
+    it('disables publish and total-grade actions when rectificationBusy is true', () => {
       const [c1] = component.views();
       component.startEditingAll();
       component.changeScoreText(c1, '92');
@@ -1366,9 +1391,9 @@ describe('ResultBreakdownComponent', () => {
       fixture.componentRef.setInput('rectificationBusy', true);
       fixture.detectChanges();
 
-      const goToBar = fixture.debugElement.query(By.css('.rectification-bar-notice generic-button'))
+      const publish = fixture.debugElement.query(By.css('.rectification-publish generic-button'))
         ?.componentInstance as GenericButton;
-      expect(goToBar.disabled()).toBe(true);
+      expect(publish.disabled()).toBe(true);
 
       component.startEditingAll();
       fixture.detectChanges();
@@ -1944,7 +1969,9 @@ describe('ResultBreakdownComponent', () => {
       const callout = host.querySelector('.editing-banner');
       expect(callout).not.toBeNull();
       expect(callout?.textContent).toContain('Estás editando las notas.');
-      expect(host.querySelector('.rectification-publish')).toBeNull();
+      expect(host.querySelector('.rectification-publish button')?.hasAttribute('disabled')).toBe(
+        true,
+      );
       expect(host.textContent).not.toContain('Motivo de la rectificación');
 
       const buttons = fixture.debugElement.queryAll(By.css('.editing-banner generic-button'));

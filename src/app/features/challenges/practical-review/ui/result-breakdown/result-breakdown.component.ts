@@ -43,12 +43,18 @@ import {
   FeedbackAckSnapshot,
   GradeCriterionScore,
   GradeDimensionScore,
+  GradeRectificationChange,
   RectificationDraft,
+  RectificationPublicationRequest,
   ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
 import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 import { findingLocation, findingText } from '../../data-access/finding-text';
+import {
+  RectificationPublishDecision,
+  RectificationPublishModalComponent,
+} from '../rectification-publish-modal/rectification-publish-modal.component';
 import { RubricWeightSliderComponent } from '../../../practical-challenges/ui/rubric-weight-slider/rubric-weight-slider.component';
 import { breakdownColor } from './breakdown-colors';
 
@@ -260,6 +266,7 @@ interface RowView {
     GenericIcon,
     GenericInput,
     GenericTextarea,
+    RectificationPublishModalComponent,
     RubricWeightSliderComponent,
     TPipe,
   ],
@@ -290,7 +297,13 @@ export class ResultBreakdownComponent {
   readonly acknowledgedScores = input<ScoreAckSnapshot | null>(null);
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
   readonly draftChange = output<RectificationDraft | null>();
-  readonly barRequested = output<void>();
+  /** The teacher published the saved rubric edits, with the reason when scores changed. */
+  readonly publicationRequested = output<RectificationPublicationRequest>();
+  /** Whether the attempt met the required minimums of its plan; only `false` lets the teacher waive them. */
+  readonly requiredMinimumsMet = input<boolean | null>(null);
+  /** The grade in force waived the minimums, so a new rectification starts with the waiver checked. */
+  readonly minimumsWaived = input(false);
+  readonly publishOpen = signal(false);
   readonly totalGradeRequested = output<void>();
   readonly editingSessionChange = output<boolean>();
 
@@ -1436,6 +1449,38 @@ export class ResultBreakdownComponent {
       invalid: hasInvalidSaved || missingRevision,
     };
   });
+
+  /** Saved edits can be published: nothing is being typed, nothing is invalid, nothing in flight. */
+  readonly canPublishRectification = computed(() => {
+    const draft = this.rectificationDraft();
+    return (
+      draft !== null &&
+      (draft.scores !== null || Object.keys(draft.criterionFeedback).length > 0) &&
+      !draft.editingOpen &&
+      !draft.invalid &&
+      !this.anyEditorBusy()
+    );
+  });
+
+  /** Builds the request the page sends, grade first and explanations after, from the saved edits. */
+  publishRectification(decision: RectificationPublishDecision): void {
+    const draft = this.rectificationDraft();
+    this.publishOpen.set(false);
+    if (!draft) return;
+    let adjustment: GradeRectificationChange | null = null;
+    if (draft.scores !== null && draft.expectedRevision !== null) {
+      const base = {
+        reason: decision.reason,
+        expectedRevision: draft.expectedRevision,
+        ...(decision.minimumsWaived ? { minimumsWaived: true as const } : {}),
+      };
+      adjustment =
+        draft.scores.kind === 'criteria'
+          ? { ...base, criteria: draft.scores.criteria }
+          : { ...base, dimensions: draft.scores.dimensions };
+    }
+    this.publicationRequested.emit({ adjustment, criterionFeedback: draft.criterionFeedback });
+  }
 
   readonly isEstimatedTotal = computed(
     () => this.variant() !== 'aiUse' && (this.hasSavedScoreEdits() || this.isEditingSession()),

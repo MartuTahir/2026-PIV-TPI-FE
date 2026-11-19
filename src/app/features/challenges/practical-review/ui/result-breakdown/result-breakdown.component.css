@@ -682,3 +682,10 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
+
+.rectification-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

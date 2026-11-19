@@ -1822,19 +1822,7 @@
           "error": "The re-grade could not finish. Try again."
         },
         "grade": {
-          "title": "Adjust the grade (optional)",
           "current": "Grade in force",
-          "none": "Not graded",
-          "regraded": "Grade with the suggestions",
-          "useRegrade": "Use this grade",
-          "finalLabel": "Solution grade (0 to 100)",
-          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. To publish without changing the grade, leave both the grade and the reason empty.",
-          "reasonLabel": "Reason for the grade (optional)",
-          "line": "Grade in force: {{ quality }} (revision {{ revision }})",
-          "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
-          "adjustAction": "Adjust grade",
-          "adjustTitle": "Adjust the grade",
-          "confirm": "Confirm grade",
           "minimums": {
             "failedNotice": "This attempt did not meet the required minimums of the grading plan. If you only change the grade, the student will still fail.",
             "waiveLabel": "Pass even though it does not meet the required minimums",
@@ -1855,10 +1843,7 @@
           "integrity": {
             "title": "Automatic grade 0 after a capture interruption.",
             "message": "An automatic grade 0 was applied because another extension in the environment saw the extension that records the activity disabled. Review the evidence and, if warranted, correct the grade with “Adjust grade”."
-          },
-          "discardTotalTitle": "Discard the total grade?",
-          "discardTotalMessage": "You have an unpublished total grade typed. If you edit the rubric, it will be discarded.",
-          "discardTotalConfirm": "Discard and edit rubric"
+          }
         },
         "rectification": {
           "discardTitle": "Discard rubric changes?",
@@ -1869,10 +1854,11 @@
           "belowMinimumTitle": "Confirm rectification",
           "belowMinimumMessage": "This rectification fails the attempt. Do you confirm?",
           "belowMinimumConfirm": "Publish rectification",
-          "editingOpen": "Save or cancel the rubric edit before publishing.",
           "invalid": "Some rubric edits have invalid values.",
-          "estimated": "→ {{ score }} estimated",
-          "pending": "Rectification in progress"
+          "pending": "Rectification in progress",
+          "publishTitle": "Publish rectification",
+          "publishBody": "The saved rubric changes are published. The grade is sent first and the explanations after.",
+          "publishAction": "Publish rectification"
         }
       }
     },
@@ -2013,8 +1999,6 @@
         "cappedDimensionHint": "It will not add points until Correctness reaches the threshold.",
         "xpApproximationHint": "Approximate estimate: final XP is computed by the Engine.",
         "totalEstimateLabel": "Estimated total",
-        "publishFromBar": "Publish your changes from the review bar.",
-        "goToBar": "Go to the bar",
         "totalOnly": "Change total grade only",
         "openEditorBlocksPublish": "Save or cancel the open edit before publishing.",
         "staleSavedEdits": "Saved changes for {{ items }} can no longer be applied on the current revision. Review them before publishing.",
@@ -2287,7 +2271,38 @@
       }
     },
     "outcome": {
-      "gradeAdjustment": "Original criteria score: {{ original }}. Overall grade adjustment: {{ adjustment }}. Current grade: {{ final }}.",
+      "gradeCorrection": {
+        "badge": "Corrected by the professor",
+        "was": "was {{ grade }}",
+        "aiLabel": "AI grade",
+        "prompt": "The automatic correction gave {{ score }}. If you disagree, you can change it.",
+        "action": "Fix grade",
+        "criteriaSubtitle": "· as the AI graded them",
+        "newLabel": "New grade",
+        "outOf": "/ 100",
+        "reasonLabel": "Why are you changing it?",
+        "reasonHint": "It is recorded with the correction; the student does not see it.",
+        "reasonRequired": "Write the reason for the change.",
+        "modal": {
+          "title": "Fix the grade",
+          "intro": "The automatic correction gave it {{ grade }}. Type the grade you want it to have.",
+          "scope": "Only the final grade changes. The criteria and the comments stay as they are.",
+          "criteriaLink": "Want to fix one specific criterion? Do it in the Criteria table",
+          "save": "Save grade"
+        },
+        "belowThreshold": {
+          "title": "Leave the attempt failed?",
+          "message": "With this grade the attempt is failed. Do you confirm?",
+          "confirm": "Save anyway"
+        },
+        "strip": {
+          "label": "Grade corrected by the professor",
+          "teacherLabel": "Professor grade",
+          "change": "Change",
+          "reason": "Reason:",
+          "when": "Corrected on {{ date }}"
+        }
+      },
       "eyebrow": "Result of the correction",
       "resultLabel": "Result",
       "rewardLabel": "Reward",

@@ -8,7 +8,14 @@
       />
     </span>
     <div class="head-copy">
-      <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+      <div class="eyebrow-row">
+        <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+        @if (gradeCorrection()) {
+          <generic-badge tone="gold" size="sm">
+            {{ 'practicalReview.outcome.gradeCorrection.badge' | t }}
+          </generic-badge>
+        }
+      </div>
       <h2 class="verdict">{{ verdictLabel() }}</h2>
     </div>
     <dl class="metrics">
@@ -17,6 +24,16 @@
         <dd class="metric-result" [class.is-pass]="passed()" [class.is-fail]="failed()">
           @if (resultText(); as result) {
             <span class="metric-big num">{{ result }}</span>
+            @if (originalText(); as was) {
+              <s
+                class="metric-was num"
+                [attr.aria-label]="
+                  'practicalReview.outcome.gradeCorrection.was' | t: { grade: was }
+                "
+              >
+                {{ was }}
+              </s>
+            }
             <span class="metric-of num">/ {{ maxScoreText() }}</span>
           } @else {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
@@ -63,6 +80,28 @@
     <p class="bar-note" role="status" data-testid="reward-discrepancy">{{ discrepancy }}</p>
   }
 
+  @if (integritySanction()) {
+    <generic-callout class="grade-correction" tone="danger" density="compact">
+      <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
+      {{ 'practicalReview.code.review.grade.integrity.message' | t }}
+    </generic-callout>
+  }
+  @if (gradeCorrection(); as correction) {
+    <app-grade-correction-strip
+      class="grade-correction"
+      [correction]="correction"
+      [canChange]="canCorrectGrade()"
+      (changeRequested)="onCorrectGrade()"
+    />
+  } @else if (correctionPromptVisible()) {
+    <generic-callout class="grade-correction" tone="info" density="compact">
+      {{ 'practicalReview.outcome.gradeCorrection.prompt' | t: { score: resultText() ?? '' } }}
+      <generic-button action variant="primary" size="sm" (click)="onCorrectGrade()">
+        {{ 'practicalReview.outcome.gradeCorrection.action' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   <div class="sections">
     <section #criteriaSection class="outcome-section">
       <div class="section-head">
@@ -86,6 +125,11 @@
               <span>{{ 'practicalReview.outcome.criteria.title' | t }}</span>
             </button>
           </h2>
+          @if (gradeCorrection()) {
+            <span class="section-sub">
+              {{ 'practicalReview.outcome.gradeCorrection.criteriaSubtitle' | t }}
+            </span>
+          }
           <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
           <app-help-hint
             [title]="'practicalReview.outcome.criteria.title' | t"
@@ -93,6 +137,11 @@
           />
         </div>
       </div>
+      @if (rectificationPending()) {
+        <p class="rectification-pending" role="status" aria-live="polite">
+          {{ 'practicalReview.code.review.rectification.pending' | t }}
+        </p>
+      }
       @if (criteriaOpen() && canStartGlobalEdit() && !editingSessionOpen()) {
         <div class="criteria-edit-banner">
           <generic-callout
@@ -127,6 +176,8 @@
               [criteriaEditingDisabled]="criteriaEditingDisabled()"
               [editableFeedbackIds]="editableFeedbackIds()"
               [rectificationReset]="rectificationReset()"
+              [requiredMinimumsMet]="requiredMinimumsMet()"
+              [minimumsWaived]="minimumsWaived()"
               [startEditingRequest]="startEditingRequest()"
               [acknowledgedScores]="acknowledgedScores()"
               [acknowledgedFeedback]="acknowledgedFeedback()"
@@ -137,15 +188,10 @@
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
               (editingSessionChange)="editingSessionOpen.set($event)"
-              (draftChange)="rectificationDraftChange.emit($event)"
-              (barRequested)="barRequested.emit()"
-              (totalGradeRequested)="totalGradeRequested.emit()"
+              (draftChange)="onDraftChange($event)"
+              (totalGradeRequested)="onCorrectGrade()"
+              (publicationRequested)="publicationRequested.emit($event)"
             />
-            @if (gradeAdjustment(); as adjustment) {
-              <generic-callout tone="info">
-                {{ 'practicalReview.outcome.gradeAdjustment' | t: adjustment }}
-              </generic-callout>
-            }
             @if (labelsLoading()) {
               <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
             } @else if (labelsFailed()) {
@@ -340,3 +386,27 @@
     }
   </div>
 </generic-card>
+
+<app-grade-correction-modal
+  [open]="correctionOpen()"
+  [aiGrade]="aiGrade()"
+  [requiredMinimumsMet]="requiredMinimumsMet()"
+  [passingThreshold]="passingThreshold()"
+  [waivedBefore]="minimumsWaived()"
+  [busy]="gradeBusy()"
+  [errorKey]="saveAttempted() ? gradeErrorKey() : null"
+  (save)="onSaveGrade($event)"
+  (cancelled)="correctionOpen.set(false)"
+  (criteriaRequested)="onCriteriaRequested()"
+/>
+
+<generic-confirm-modal
+  destructive
+  [open]="discardConfirmOpen()"
+  [title]="'practicalReview.code.review.rectification.discardTitle' | t"
+  [message]="'practicalReview.code.review.rectification.discardMessage' | t"
+  [confirmLabel]="'practicalReview.code.review.rectification.discardConfirm' | t"
+  [cancelLabel]="'practicalReview.code.review.cancel' | t"
+  (confirmed)="confirmDiscard()"
+  (cancelled)="discardConfirmOpen.set(false)"
+/>

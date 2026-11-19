@@ -1822,19 +1822,7 @@
           "error": "La re-corrección no pudo terminar. Probá de nuevo."
         },
         "grade": {
-          "title": "Ajustar la nota (opcional)",
           "current": "Nota vigente",
-          "none": "Sin nota",
-          "regraded": "Nota con las sugerencias",
-          "useRegrade": "Usar esta nota",
-          "finalLabel": "Nota de la solución (0 a 100)",
-          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Para publicar sin cambiar la nota, dejá vacíos la nota y el motivo.",
-          "reasonLabel": "Motivo de la nota (opcional)",
-          "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
-          "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
-          "adjustAction": "Ajustar nota",
-          "adjustTitle": "Ajustar la nota",
-          "confirm": "Confirmar nota",
           "minimums": {
             "failedNotice": "Este intento no cumplió los mínimos obligatorios del plan de corrección. Si solo cambiás la nota, el alumno va a seguir desaprobado.",
             "waiveLabel": "Aprobar aunque no cumpla los mínimos obligatorios",
@@ -1855,10 +1843,7 @@
           "integrity": {
             "title": "Nota 0 automática por una interrupción de la captura.",
             "message": "Se aplicó una nota 0 automática porque otra extensión del entorno vio deshabilitada la extensión que registra la actividad. Revisá la evidencia y, si corresponde, corregí la nota con «Ajustar nota»."
-          },
-          "discardTotalTitle": "¿Descartar la nota total?",
-          "discardTotalMessage": "Tenés una nota total escrita sin publicar. Si editás la rúbrica, se va a descartar.",
-          "discardTotalConfirm": "Descartar y editar rúbrica"
+          }
         },
         "rectification": {
           "discardTitle": "¿Descartar los cambios de la rúbrica?",
@@ -1869,10 +1854,11 @@
           "belowMinimumTitle": "Confirmar rectificación",
           "belowMinimumMessage": "Esta rectificación desaprueba el intento. ¿Confirmás?",
           "belowMinimumConfirm": "Publicar rectificación",
-          "editingOpen": "Guardá o cancelá la edición de la rúbrica antes de publicar.",
           "invalid": "Hay ediciones de la rúbrica con valores inválidos.",
-          "estimated": "→ {{ score }} estimada",
-          "pending": "Rectificación en proceso"
+          "pending": "Rectificación en proceso",
+          "publishTitle": "Publicar rectificación",
+          "publishBody": "Se publican los cambios guardados de la rúbrica. Primero se envía la nota y después las explicaciones.",
+          "publishAction": "Publicar rectificación"
         }
       }
     },
@@ -2013,8 +1999,6 @@
         "cappedDimensionHint": "No va a sumar hasta que Correctitud llegue al umbral.",
         "xpApproximationHint": "Estimación aproximada: la XP definitiva la calcula el Motor.",
         "totalEstimateLabel": "Total estimado",
-        "publishFromBar": "Publicá los cambios desde la barra de revisión.",
-        "goToBar": "Ir a la barra",
         "totalOnly": "Cambiar solo la nota total",
         "openEditorBlocksPublish": "Guardá o cancelá la edición abierta antes de publicar.",
         "staleSavedEdits": "Los cambios guardados de {{ items }} ya no se pueden aplicar en la revisión vigente. Revisalos antes de publicar.",
@@ -2287,7 +2271,38 @@
       }
     },
     "outcome": {
-      "gradeAdjustment": "Puntaje original de los criterios: {{ original }}. Ajuste global de la nota: {{ adjustment }}. Nota vigente: {{ final }}.",
+      "gradeCorrection": {
+        "badge": "Corregida por el profesor",
+        "was": "antes {{ grade }}",
+        "aiLabel": "Nota de la IA",
+        "prompt": "La nota {{ score }} la puso la corrección automática. Si no estás de acuerdo, podés cambiarla.",
+        "action": "Corregir nota",
+        "criteriaSubtitle": "· así los evaluó la IA",
+        "newLabel": "Nota nueva",
+        "outOf": "/ 100",
+        "reasonLabel": "¿Por qué la cambiás?",
+        "reasonHint": "Queda registrado con la corrección; el alumno no lo ve.",
+        "reasonRequired": "Escribí el motivo del cambio.",
+        "modal": {
+          "title": "Corregir la nota",
+          "intro": "La corrección automática le puso {{ grade }}. Escribí la nota que querés que tenga.",
+          "scope": "Solo cambia la nota final. Los criterios y los comentarios quedan como están.",
+          "criteriaLink": "¿Querés corregir un criterio puntual? Hacelo en la tabla de Criterios",
+          "save": "Guardar nota"
+        },
+        "belowThreshold": {
+          "title": "¿Dejar el intento desaprobado?",
+          "message": "Con esta nota el intento queda desaprobado. ¿Confirmás?",
+          "confirm": "Guardar igualmente"
+        },
+        "strip": {
+          "label": "Nota corregida por el profesor",
+          "teacherLabel": "Nota del profesor",
+          "change": "Cambiar",
+          "reason": "Motivo:",
+          "when": "Corregida el {{ date }}"
+        }
+      },
       "eyebrow": "Resultado de la corrección",
       "resultLabel": "Resultado",
       "rewardLabel": "Recompensa",

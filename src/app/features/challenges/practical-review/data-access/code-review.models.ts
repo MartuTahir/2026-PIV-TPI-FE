@@ -286,12 +286,9 @@ export interface FeedbackAckSnapshot {
   readonly feedback: Readonly<Record<string, string>>;
 }
 
-/** What the teacher asks when publishing: the summary and, optionally, a new grade or rectification. */
+/** What the teacher asks when publishing the comments of the draft: the optional summary. */
 export interface PublishRequest {
   readonly summary: string | null;
-  readonly adjustment: GradeChange | null;
-  /** Rubric rectification published with the review; null when the rubric has no unpublished edits. */
-  readonly rectification?: { readonly reason: string; readonly minimumsWaived: boolean } | null;
 }
 
 /** Criterion or dimension snapshot row stored in a criterion-based grade revision. */
@@ -408,4 +405,16 @@ export interface ReviewError {
   readonly code?: string;
   /** Named parameters from the problem root or matching field error. */
   readonly params?: Readonly<Record<string, unknown>>;
+}
+
+/** The global grade the professor set over the automatic one, as the result card shows it. */
+export interface GradeCorrection {
+  /** The automatic grade before the professor changed it; null when the reader cannot know it. */
+  readonly original: number | null;
+  /** The grade in force. */
+  readonly final: number;
+  /** Why it changed; null when the reader does not see it. */
+  readonly reason: string | null;
+  /** When the grade was confirmed (ISO instant); null when unknown. */
+  readonly confirmedAt: string | null;
 }

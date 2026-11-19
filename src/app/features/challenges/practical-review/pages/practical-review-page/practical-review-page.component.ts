@@ -3,7 +3,6 @@ import {
   Component,
   ElementRef,
   Injector,
-  afterNextRender,
   afterRenderEffect,
   computed,
   effect,
@@ -132,15 +131,16 @@ import {
   CodeReviewView,
   FeedbackAckSnapshot,
   GradeChange,
+  GradeCorrection,
   GradeRectificationChange,
   GradingFeedbackCommentInput,
   PublishRequest,
-  RectificationDraft,
   RectificationPublicationRequest,
   RegradeList,
   ReviewError,
   ScoreAckSnapshot,
 } from '../../data-access/code-review.models';
+import { integritySanction } from '../../data-access/grade-adjustment.rules';
 import { CodeReviewService } from '../../data-access/code-review.service';
 import {
   editHasChanges,
@@ -467,53 +467,19 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
   });
-  readonly rectificationDraft = linkedSignal<string | null, RectificationDraft | null>({
-    source: this.attemptId,
-    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
-  });
   readonly rubricEditable = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : false),
   });
-  readonly rubricEditRequest = signal(0);
-  readonly totalGradeRequest = signal(0);
   readonly activeCriterionId = computed(
     () => this.hoveredBarCriterionId() ?? this.hoveredCriterionId() ?? this.selectedCriterionId(),
   );
-
-  focusReviewBar(): void {
-    const bar = document.getElementById('review-bar');
-    if (!bar) return;
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    bar.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-    bar.focus?.({ preventScroll: true });
-  }
-
-  /** Opens the review tab when needed and requests rubric editing once the panel is visible. */
-  requestRubricEdit(): void {
-    if (!this.panels().some(panel => panel.id === 'review')) return;
-    if (this.activeTab() !== 'review') {
-      this.selectTab('review');
-    }
-    afterNextRender(
-      () => {
-        this.rubricEditRequest.update(n => n + 1);
-      },
-      { injector: this.injector },
-    );
-  }
 
   /** Discards unpublished rubric edits (both open session and saved draft). */
   discardRectification(): void {
     this.rectificationReset.update(n => n + 1);
   }
 
-  /** Relays the rubric editor's request to change only the total grade to the review bar. */
-  onTotalGradeRequested(): void {
-    this.totalGradeRequest.update(n => n + 1);
-  }
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );
@@ -1579,15 +1545,82 @@ export class PracticalReviewPageComponent {
     }, REGRADE_POLL_MS);
     onCleanup(() => clearInterval(timer));
   });
-
+  // ---- teacher only: the grade in force and the revisions the teacher confirmed (read with the code or the review tab) ----
   // ---- teacher only: the grade in force and the revisions the teacher confirmed ----
   /** Not toasted: a failed read just leaves the grade section without the grade in force. */
   readonly gradeAdjustments = this.reviews.gradeAdjustments(() =>
-    this.isTeacher && this.codeOpen() ? this.projectId() : undefined,
+    this.isTeacher && (this.codeOpen() || this.activeTab() === 'review')
+      ? this.projectId()
+      : undefined,
   );
   readonly gradeInfo = computed(() =>
     this.gradeAdjustments.hasValue() ? (this.gradeAdjustments.value() ?? null) : null,
   );
+  /**
+   * The grade can be fixed from the result card and the bar: the round it is attached to exists,
+   * or the answer is inline, or the rubric accepts edits.
+   */
+  readonly gradeAdjustable = computed(
+    () =>
+      this.lastPublished() !== null ||
+      (this.inlineDelivery() && !!this.inlineReview()) ||
+      this.rubricEditable(),
+  );
+  /**
+   * The global grade the professor set over the automatic one, when it is the grade in force. The
+   * teacher reads it from the confirmed revisions, with the original grade and the reason. The
+   * student only gets the rectification of Motor: the grade in force and when it was applied.
+   * A rectification by criterion is not a global grade and shows in the table only.
+   */
+  readonly gradeCorrection = computed<GradeCorrection | null>(() => {
+    const info = this.isTeacher ? this.gradeInfo() : null;
+    if (info) {
+      const adjustments = info.adjustments ?? [];
+      const latest = adjustments[0];
+      const manual = latest?.origin == null || latest.origin === 'MANUAL';
+      if (!latest || !manual || latest.criteriaRevision === true || latest.criteria?.length) {
+        return null;
+      }
+      const final = toNumber(latest.quality);
+      if (final === null) return null;
+      const oldest = adjustments[adjustments.length - 1] ?? latest;
+      return {
+        original: toNumber(oldest.previousQuality ?? latest.previousQuality),
+        final,
+        reason: latest.reason?.trim() ? latest.reason.trim() : null,
+        confirmedAt: latest.confirmedAt ?? null,
+      };
+    }
+    const rectification = this.current()?.rectification;
+    const score = this.attemptScore() ?? toNumber(this.current()?.score);
+    if (
+      !this.hasAppliedRectification() ||
+      (rectification?.criteria?.length ?? 0) > 0 ||
+      !rectification?.rectifiedAt ||
+      score === null
+    ) {
+      return null;
+    }
+    return { original: null, final: score, reason: null, confirmedAt: rectification.rectifiedAt };
+  });
+  /** The grade in force is the automatic 0 of the integrity sanction (teacher only). */
+  readonly integrityGrade = computed(() => {
+    const info = this.gradeInfo();
+    return this.isTeacher && info?.adjustments ? integritySanction(info) !== null : false;
+  });
+  /** Translation of the failure of the global grade request, for the dialog that sent it. */
+  readonly gradeErrorKey = computed<string | null>(() => {
+    const error = this.reviewError();
+    if (error?.action !== 'adjust') return null;
+    return ['validation', 'conflict', 'manualGrading', 'serviceDown'].includes(error.kind)
+      ? `practicalReview.code.review.errors.adjust.${error.kind}`
+      : `practicalReview.code.review.errors.${error.kind}`;
+  });
+  /** The grade in force waived the required minimums, so a new one starts with the waiver checked. */
+  readonly gradeWaivedBefore = computed(
+    () => this.gradeInfo()?.adjustments?.[0]?.minimumsWaived ?? false,
+  );
+
   /** The newest published round, the one a grade is attached to. */
   readonly lastPublished = computed(() =>
     this.codeReviews.hasValue() ? (this.codeReviews.value()?.published[0] ?? null) : null,
@@ -1862,69 +1895,11 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
-  /** Publishes the draft and, when the teacher also set a grade or rubric rectification, sends it in order. */
+  /** Publishes the comments of the draft with their optional summary. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
     if (!attemptId || !this.reviewReady()) return;
-
-    if (!request.rectification) {
-      const { summary, adjustment } = request;
-      const published = this.reviews.publish(attemptId, summary);
-      this.runReview<unknown>(
-        adjustment
-          ? published.pipe(
-              switchMap(review =>
-                this.reviews.adjustGrade(attemptId, {
-                  ...adjustment,
-                  codeReviewId: review.reviewId,
-                }),
-              ),
-            )
-          : published,
-      );
-      return;
-    }
-
-    const draft = this.rectificationDraft();
-    if (!draft) return;
-
-    let adjustment: GradeRectificationChange | null = null;
-    if (draft.scores !== null) {
-      if (
-        draft.expectedRevision === null ||
-        !Number.isInteger(draft.expectedRevision) ||
-        draft.expectedRevision < 1
-      ) {
-        this.rectificationError.set({ action: 'adjust', kind: 'validation', fields: [] });
-        return;
-      }
-      const base = {
-        reason: request.rectification.reason,
-        expectedRevision: draft.expectedRevision,
-        ...(request.rectification.minimumsWaived ? { minimumsWaived: true as const } : {}),
-      };
-      adjustment =
-        draft.scores.kind === 'criteria'
-          ? { ...base, criteria: draft.scores.criteria }
-          : { ...base, dimensions: draft.scores.dimensions };
-    }
-
-    const rectificationRequest: RectificationPublicationRequest = {
-      adjustment,
-      criterionFeedback: draft.criterionFeedback,
-    };
-
-    const hasCommentsOrSummary =
-      (this.reviewList()?.draft?.comments.length ?? 0) > 0 || request.summary !== null;
-
-    if (hasCommentsOrSummary) {
-      this.runReview(this.reviews.publish(attemptId, request.summary), review => {
-        this.publishRectification(rectificationRequest, review.reviewId);
-      });
-      return;
-    }
-
-    this.publishRectification(rectificationRequest, this.lastPublished()?.reviewId ?? null);
+    this.runReview(this.reviews.publish(attemptId, request.summary));
   }
 
   /**

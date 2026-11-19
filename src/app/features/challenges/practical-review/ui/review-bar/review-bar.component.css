@@ -34,57 +34,21 @@
   margin-inline-start: auto;
 }
 
-.status {
+.status,
+.regrade-result,
+.regrade-hint {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.review-action .status {
-  margin: 0;
 }
 
 .regrade-status {
   flex-basis: 100%;
 }
 
-.grade-status {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.grade-line,
-.estimated-score,
-.rectification-pending,
-.regrade-result,
-.regrade-hint {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.rectification-pending,
-.regrade-result,
-.regrade-hint {
-  flex-basis: 100%;
-}
-
-.minimums {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
 .review-notice {
   flex-basis: 100%;
   margin: 0;
-}
-
-.waiver-confirm {
-  display: grid;
 }
 
 .modal-actions {

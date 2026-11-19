@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
-import { RectificationDraft } from '../../data-access/code-review.models';
+import { RectificationPublicationRequest } from '../../data-access/code-review.models';
 import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { ResultOutcomeComponent } from './result-outcome.component';
 
@@ -120,16 +120,12 @@ describe('ResultOutcomeComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('#outcome-boosts-panel generic-card'),
     ).not.toBeNull();
   });
-  it('explains a rectified grade only when the original contributions account for the total', () => {
+  it('no longer explains the grade with the old adjustment callout', () => {
     const fixture = render({ rectified: true, score: 70, breakdown: { ...passed, total: 70 } });
-    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
-      original: '86,5',
-      adjustment: '-16,5',
-      final: '70',
-    });
-    fixture.componentRef.setInput('breakdown', { ...passed, rows: [row({ contribution: null })] });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.gradeAdjustment()).toBeNull();
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(86.5);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Puntaje original de los criterios',
+    );
   });
   it('states the verdict and the reward of a passed attempt', () => {
     const component = render().componentInstance;
@@ -850,7 +846,7 @@ describe('ResultOutcomeComponent', () => {
     expect(item?.textContent).not.toContain('+0 XP');
   });
 
-  it('uses originalContribution with contribution fallback for gradeAdjustment when rows were rectified', () => {
+  it('uses originalContribution with contribution fallback for the original total when rows were rectified', () => {
     const fixture = render({
       rectified: true,
       score: 91.5,
@@ -882,18 +878,13 @@ describe('ResultOutcomeComponent', () => {
 
     expect(fixture.componentInstance.originalCriteriaTotal()).toBe(86.5);
     expect(fixture.componentInstance.breakdownFooterTotal()).toBeNull();
-    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
-      original: '86,5',
-      adjustment: '+5',
-      final: '91,5',
-    });
 
     const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
       .componentInstance as ResultBreakdownComponent;
     expect(child.totalText()).toBe('91,5');
   });
 
-  it('shows original 55 in gradeAdjustment and current 85 in breakdown footer for rectified criterion rows', () => {
+  it('keeps original 55 as the original total and current 85 in breakdown footer for rectified criterion rows', () => {
     const fixture = render({
       rectified: true,
       score: 85,
@@ -923,11 +914,7 @@ describe('ResultOutcomeComponent', () => {
       },
     });
 
-    expect(fixture.componentInstance.gradeAdjustment()).toEqual({
-      original: '55',
-      adjustment: '+30',
-      final: '85',
-    });
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(55);
     const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
       .componentInstance as ResultBreakdownComponent;
     expect(child.totalText()).toBe('85');
@@ -959,36 +946,23 @@ describe('ResultOutcomeComponent', () => {
     expect(child.acknowledgedScores()).toEqual(scoreAck);
     expect(child.acknowledgedFeedback()).toEqual(feedbackAck);
 
-    const emittedDrafts: (RectificationDraft | null)[] = [];
-    const draftSub = component.rectificationDraftChange.subscribe(d => emittedDrafts.push(d));
-    const draftPayload: RectificationDraft = {
-      scores: { kind: 'criteria', criteria: [{ criterionId: 'c1', score: 90 }] },
-      expectedRevision: 3,
+    const published: RectificationPublicationRequest[] = [];
+    const publishSub = component.publicationRequested.subscribe(request => published.push(request));
+    const request: RectificationPublicationRequest = {
+      adjustment: {
+        reason: 'Motivo',
+        expectedRevision: 3,
+        criteria: [{ criterionId: 'c1', score: 90 }],
+      },
       criterionFeedback: { c1: 'Explicación' },
-      estimatedScore: 90,
-      belowMinimum: false,
-      editingOpen: false,
-      invalid: false,
     };
-    child.draftChange.emit(draftPayload);
-    expect(emittedDrafts).toEqual([draftPayload]);
-    draftSub.unsubscribe();
+    child.publicationRequested.emit(request);
+    expect(published).toEqual([request]);
+    publishSub.unsubscribe();
 
-    let barHits = 0;
-    const barSub = component.barRequested.subscribe(() => {
-      barHits++;
-    });
-    child.barRequested.emit();
-    expect(barHits).toBe(1);
-    barSub.unsubscribe();
-
-    let totalHits = 0;
-    const totalSub = component.totalGradeRequested.subscribe(() => {
-      totalHits++;
-    });
+    fixture.componentRef.setInput('canCorrectGrade', true);
     child.totalGradeRequested.emit();
-    expect(totalHits).toBe(1);
-    totalSub.unsubscribe();
+    expect(component.correctionOpen()).toBe(true);
   });
 
   it('shows global edit callout only when Criterios panel is open and not editing, preserves header button focus on toggle, and restores banner on cancel', () => {
@@ -1058,37 +1032,7 @@ describe('ResultOutcomeComponent', () => {
     expect(host.querySelector('.criteria-edit-banner')).toBeNull();
   });
 
-  it('handles editRequest by opening criteria, entering edit mode, scrolling to criteria, and focusing the editing banner', () => {
-    const fixture = render({
-      teacherPreview: true,
-      editableFeedbackIds: ['c1'],
-    });
-    const component = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
-      .componentInstance as ResultBreakdownComponent;
-
-    component.criteriaOpen.set(false);
-    fixture.detectChanges();
-
-    const criteriaSection = host.querySelector<HTMLElement>('section.outcome-section');
-    const scrollSpy = vi.fn();
-    if (criteriaSection) {
-      criteriaSection.scrollIntoView = scrollSpy;
-    }
-
-    fixture.componentRef.setInput('editRequest', 1);
-    fixture.detectChanges();
-
-    expect(component.criteriaOpen()).toBe(true);
-    expect(child.isEditingSession()).toBe(true);
-    expect(scrollSpy).toHaveBeenCalledTimes(1);
-    const editingBanner = host.querySelector<HTMLElement>('app-result-breakdown .editing-banner');
-    expect(editingBanner).not.toBeNull();
-    expect(document.activeElement).toBe(editingBanner);
-  });
-
-  it('ignores editRequest when canStartGlobalEdit is false and emits editableChange', () => {
+  it('emits editableChange with whether the teacher can start editing', () => {
     const fixture = render({
       teacherPreview: false,
     });
@@ -1104,13 +1048,161 @@ describe('ResultOutcomeComponent', () => {
     fixture.detectChanges();
     expect(emitted.at(-1)).toBe(false);
 
-    component.criteriaOpen.set(false);
-    fixture.detectChanges();
-    fixture.componentRef.setInput('editRequest', 1);
-    fixture.detectChanges();
-
-    expect(component.criteriaOpen()).toBe(false);
-    expect(component.editingSessionOpen()).toBe(false);
     sub.unsubscribe();
+  });
+  describe('grade correction', () => {
+    const correction = {
+      original: 70,
+      final: 75,
+      reason: 'La rúbrica era más estricta que el enunciado.',
+      confirmedAt: '2026-10-09T12:00:00Z',
+    };
+    const text = (fixture: ComponentFixture<ResultOutcomeComponent>): string =>
+      (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+    const button = (
+      fixture: ComponentFixture<ResultOutcomeComponent>,
+      label: string,
+    ): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        element => element.textContent?.trim() === label,
+      );
+
+    it('offers to fix the grade to the teacher while the automatic grade is in force', () => {
+      const fixture = render({ canCorrectGrade: true });
+
+      expect(text(fixture)).toContain('La nota 86,5 la puso la corrección automática.');
+      expect(button(fixture, 'Corregir nota')).toBeDefined();
+      expect(fixture.componentInstance.correctionOpen()).toBe(false);
+    });
+
+    it.each([
+      ['the student', { canCorrectGrade: false }],
+      ['a rubric rectification', { canCorrectGrade: true, rectified: true }],
+    ])('does not offer it to %s', (_name, patch) => {
+      const fixture = render(patch);
+      expect(button(fixture, 'Corregir nota')).toBeUndefined();
+    });
+
+    it('does not offer it over a grade the professor already fixed', () => {
+      const fixture = render({ canCorrectGrade: true, gradeCorrection: correction });
+      expect(text(fixture)).not.toContain('la puso la corrección automática');
+      expect(button(fixture, 'Corregir nota')).toBeUndefined();
+    });
+
+    it('opens the dialog with the grade of the automatic correction', () => {
+      const fixture = render({ canCorrectGrade: true });
+
+      button(fixture, 'Corregir nota')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.correctionOpen()).toBe(true);
+      const dialog = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(dialog).toContain('Corregir la nota');
+      expect(dialog).toContain('La corrección automática le puso 86,5.');
+      expect(dialog).toContain('Nota de la IA');
+    });
+
+    it('shows the grade of the professor in the header and the strip, and no old callout', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        rectified: true,
+        score: 75,
+        gradeCorrection: correction,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe('antes 70');
+      expect(text(fixture)).toContain('Corregida por el profesor');
+      expect(host.querySelector('app-grade-correction-strip')).not.toBeNull();
+      expect(text(fixture)).toContain('Nota de la IA');
+      expect(text(fixture)).toContain('Nota del profesor');
+      expect(text(fixture)).toContain(correction.reason);
+      expect(text(fixture)).toContain('así los evaluó la IA');
+      expect(text(fixture)).not.toContain('Puntaje original de los criterios');
+      expect(text(fixture)).not.toContain('la puso la corrección automática');
+    });
+
+    it('lets the teacher change a fixed grade', () => {
+      const teacher = render({ canCorrectGrade: true, score: 75, gradeCorrection: correction });
+      button(teacher, 'Cambiar')?.click();
+      teacher.detectChanges();
+      expect(teacher.componentInstance.correctionOpen()).toBe(true);
+      expect(teacher.componentInstance.aiGrade()).toBe(70);
+    });
+
+    it('shows the fixed grade to the student without the way to change it', () => {
+      const student = render({ canCorrectGrade: false, score: 75, gradeCorrection: correction });
+      expect(button(student, 'Cambiar')).toBeUndefined();
+      expect(text(student)).toContain('Corregida por el profesor');
+    });
+
+    it('asks before discarding unpublished rubric edits and then opens the dialog', () => {
+      const fixture = render({ canCorrectGrade: true });
+      const component = fixture.componentInstance;
+      let discards = 0;
+      component.discardRequested.subscribe(() => discards++);
+      component.onDraftChange({
+        scores: { kind: 'criteria', criteria: [{ criterionId: 'CORRECTNESS', score: 95 }] },
+        expectedRevision: 1,
+        criterionFeedback: {},
+        estimatedScore: 90,
+        belowMinimum: false,
+        editingOpen: false,
+        invalid: false,
+      });
+
+      component.onCorrectGrade();
+      expect(component.discardConfirmOpen()).toBe(true);
+      expect(component.correctionOpen()).toBe(false);
+      expect(discards).toBe(0);
+
+      component.confirmDiscard();
+      expect(discards).toBe(1);
+      expect(component.discardConfirmOpen()).toBe(false);
+      expect(component.correctionOpen()).toBe(true);
+    });
+
+    it('closes the dialog when the request ends without error and keeps it open on failure', () => {
+      const fixture = render({ canCorrectGrade: true });
+      const component = fixture.componentInstance;
+      component.correctionOpen.set(true);
+
+      fixture.componentRef.setInput('gradeBusy', true);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('gradeBusy', false);
+      fixture.componentRef.setInput(
+        'gradeErrorKey',
+        'practicalReview.code.review.errors.adjust.failed',
+      );
+      fixture.detectChanges();
+      expect(component.correctionOpen()).toBe(true);
+
+      fixture.componentRef.setInput('gradeBusy', true);
+      fixture.componentRef.setInput('gradeErrorKey', null);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('gradeBusy', false);
+      fixture.detectChanges();
+      expect(component.correctionOpen()).toBe(false);
+    });
+
+    it('says in the criteria that Motor is processing a rectification', () => {
+      const fixture = render({ rectificationPending: true });
+      const line = (fixture.nativeElement as HTMLElement).querySelector('.rectification-pending');
+      expect(line?.getAttribute('aria-live')).toBe('polite');
+      expect(line?.textContent).toContain('Rectificación en proceso');
+    });
+
+    it('takes the teacher to the criteria table from the dialog', () => {
+      const fixture = render({ canCorrectGrade: true });
+      const component = fixture.componentInstance;
+      component.criteriaOpen.set(false);
+      component.correctionOpen.set(true);
+
+      component.onCriteriaRequested();
+      fixture.detectChanges();
+
+      expect(component.correctionOpen()).toBe(false);
+      expect(component.criteriaOpen()).toBe(true);
+    });
   });
 });

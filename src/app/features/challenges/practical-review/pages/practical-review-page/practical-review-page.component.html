@@ -97,34 +97,6 @@
   }
 
   @if (current()) {
-    @if (isTeacher && view() === 'ready') {
-      <app-review-bar
-        [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
-        [reviewBusy]="reviewBusy()"
-        [reviewReady]="reviewReady()"
-        [reviewError]="reviewError()"
-        [regrade]="latestRegrade()"
-        [regradeAvailable]="regradeOffered()"
-        [regradeHidden]="regradeHidden()"
-        [regradeNeedsSuggestion]="regradeRound() === null"
-        [regradeBusy]="regrades.isLoading()"
-        [gradeAdjustments]="gradeInfo()"
-        [adjustAvailable]="
-          lastPublished() !== null || (inlineDelivery() && !!inlineReview()) || rubricEditable()
-        "
-        [rectificationDraft]="rectificationDraft()"
-        [rubricEditable]="rubricEditable() && !criteriaEditingDisabled()"
-        [rectificationPending]="
-          rectificationBusy() || rectificationFeedbackBusy() || rectificationStatus() === 'PENDING'
-        "
-        [totalGradeRequest]="totalGradeRequest()"
-        (reviewPublish)="publishReview($event)"
-        (gradeAdjust)="adjustGrade($event)"
-        (regradeRequest)="requestRegrade()"
-        (editRubricRequested)="requestRubricEdit()"
-        (discardRectification)="discardRectification()"
-      />
-    }
     <generic-tabs
       idPrefix="student-review"
       [tabs]="tabs()"
@@ -746,6 +718,21 @@
           [description]="'practicalReview.sql.absentBody' | t"
         />
       } @else if (codeOpen()) {
+        @if (isTeacher) {
+          <app-review-bar
+            [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
+            [reviewBusy]="reviewBusy()"
+            [reviewReady]="reviewReady()"
+            [reviewError]="reviewError()"
+            [regrade]="latestRegrade()"
+            [regradeAvailable]="regradeOffered()"
+            [regradeHidden]="regradeHidden()"
+            [regradeNeedsSuggestion]="regradeRound() === null"
+            [regradeBusy]="regrades.isLoading()"
+            (reviewPublish)="publishReview($event)"
+            (regradeRequest)="requestRegrade()"
+          />
+        }
         <app-submission-code-viewer
           [(view)]="codeView"
           [languageCode]="codeLanguage()"
@@ -879,11 +866,20 @@
         [rectificationReset]="rectificationReset()"
         [acknowledgedScores]="acknowledgedScores()"
         [acknowledgedFeedback]="acknowledgedFeedback()"
-        [editRequest]="rubricEditRequest()"
-        (rectificationDraftChange)="rectificationDraft.set($event)"
+        [rectificationPending]="
+          rectificationBusy() || rectificationFeedbackBusy() || rectificationStatus() === 'PENDING'
+        "
+        [gradeCorrection]="gradeCorrection()"
+        [integritySanction]="integrityGrade()"
+        [canCorrectGrade]="isTeacher && gradeAdjustable()"
+        [gradeBusy]="reviewBusy()"
+        [gradeErrorKey]="gradeErrorKey()"
+        [requiredMinimumsMet]="gradeInfo()?.requiredMinimumsMet ?? null"
+        [minimumsWaived]="gradeWaivedBefore()"
         (editableChange)="rubricEditable.set($event)"
-        (barRequested)="focusReviewBar()"
-        (totalGradeRequested)="onTotalGradeRequested()"
+        (publicationRequested)="publishRectification($event)"
+        (gradeAdjust)="adjustGrade($event)"
+        (discardRequested)="discardRectification()"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"
