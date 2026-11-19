@@ -58,6 +58,8 @@ export class RectificationPublishModalComponent {
   readonly open = input(false);
   /** The saved edits change scores, so the reason is mandatory. */
   readonly hasScoreEdits = input(false);
+  /** The published explanations link inline comments that are still drafts. */
+  readonly linksDraftComments = input(false);
   /** Some required minimum stays unmet with the saved edits. */
   readonly belowMinimum = input(false);
   /** Whether the attempt met the required minimums of its plan; only `false` lets the teacher waive them. */

@@ -18,6 +18,12 @@
       </ul>
     }
 
+    @if (linksDraftComments()) {
+      <generic-callout tone="warning" density="compact">
+        {{ 'practicalReview.resultBreakdown.editor.draftCommentLinksWarning' | t }}
+      </generic-callout>
+    }
+
     @if (hasScoreEdits()) {
       <generic-textarea
         [label]="'practicalReview.code.review.rectification.reasonLabel' | t"

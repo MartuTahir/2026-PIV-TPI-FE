@@ -179,6 +179,23 @@ describe('ResultBreakdownComponent', () => {
     );
   });
 
+  it('flags the publication when an explanation links a draft inline comment', () => {
+    const comment = { path: 'src/Main.java', startLine: 12, endLine: 14, body: 'x', draft: true };
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
+    fixture.componentRef.setInput('codeComments', [comment]);
+    fixture.detectChanges();
+    const view = component.views()[0];
+    component.startEditingAll();
+    component.changePreview(view.id, { feedback: '[Ver](code://src/Main.java#L12-L14)' });
+    component.saveAllPreviews();
+    expect(component.publishLinksDraftComments()).toBe(true);
+
+    fixture.componentRef.setInput('codeComments', [{ ...comment, draft: false }]);
+    expect(component.publishLinksDraftComments()).toBe(false);
+  });
+
   it('renders a link in a feedback text as a button that opens the comment, or as text', () => {
     const withLink = {
       ...breakdown,

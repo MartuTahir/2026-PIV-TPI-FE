@@ -1645,6 +1645,26 @@ export class ResultBreakdownComponent {
     return this.rectificationDraft()?.belowMinimum ?? false;
   });
   /** Lines that sum up what the teacher is about to publish. */
+  /** Whether a published explanation links an inline comment that exists only as a draft. */
+  readonly publishLinksDraftComments = computed(() => {
+    const comments = this.codeComments();
+    if (!comments.some(comment => comment.draft)) return false;
+    const sameFile = (a: string, b: string): boolean =>
+      a === b || a.endsWith('/' + b) || b.endsWith('/' + a);
+    return Object.values(this.savedFeedbackEdits()).some(text =>
+      splitCodeCommentLinks(text).some(segment => {
+        if (segment.kind !== 'code') return false;
+        const matches = comments.filter(
+          comment =>
+            sameFile(comment.path, segment.path) &&
+            segment.startLine >= comment.startLine &&
+            segment.startLine <= comment.endLine,
+        );
+        return matches.length > 0 && matches.every(comment => comment.draft);
+      }),
+    );
+  });
+
   readonly publishSummary = computed<readonly string[]>(() => {
     this.i18n.lang();
     const lines: string[] = [];

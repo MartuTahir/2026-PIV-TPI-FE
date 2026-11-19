@@ -1922,6 +1922,7 @@
         "cancelBody": "Los cambios de este criterio no se van a guardar.",
         "cancelConfirm": "Descartar cambios",
         "cancelKeep": "Seguir editando",
+        "draftCommentLinksWarning": "La explicación enlaza comentarios inline que todavía están en borrador. Publicalos con \"Publicar comentarios\" para que el alumno los vea.",
         "unpublished": "Sin publicar",
         "unpublishedHelp": "Guardaste esta rectificación, pero todavía no se publicó: el alumno sigue viendo la nota anterior.",
         "disabledNotice": "La rectificación por criterios y dimensiones está deshabilitada temporalmente.",

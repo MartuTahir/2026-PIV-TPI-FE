@@ -1922,6 +1922,7 @@
         "cancelBody": "The changes to this criterion will not be saved.",
         "cancelConfirm": "Discard changes",
         "cancelKeep": "Keep editing",
+        "draftCommentLinksWarning": "The explanation links inline comments that are still drafts. Publish them with \"Publish comments\" so the student can see them.",
         "unpublished": "Not published",
         "unpublishedHelp": "You saved this rectification but it is not published yet: the student still sees the previous grade.",
         "disabledNotice": "Criterion and dimension rectification is temporarily disabled.",

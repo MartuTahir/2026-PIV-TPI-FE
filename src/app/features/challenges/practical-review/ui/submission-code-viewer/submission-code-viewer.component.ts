@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -246,6 +247,9 @@ export class SubmissionCodeViewerComponent {
   /** The comment just revealed from a link; it is outlined for a moment. */
   readonly revealedId = signal<string | null>(null);
   private revealTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly clearRevealTimerOnDestroy = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.revealTimer),
+  );
 
   readonly selected = output<string>();
   readonly retryChanges = output<void>();

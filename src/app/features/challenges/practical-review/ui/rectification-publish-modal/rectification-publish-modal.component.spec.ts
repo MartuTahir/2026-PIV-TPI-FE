@@ -99,6 +99,15 @@ describe('RectificationPublishModalComponent', () => {
     expect(decisions).toHaveLength(1);
   });
 
+  it('warns when the explanations link draft comments, and not by default', () => {
+    const { fixture } = render({ linksDraftComments: true });
+    expect(document.body.textContent).toContain('todavía están en borrador');
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    render();
+    expect(document.body.textContent).not.toContain('todavía están en borrador');
+  });
+
   it('sums up what is published and says what the automatic correction gave', () => {
     render({ summary: ['Nota final: 80'], aiGrade: 70 });
 

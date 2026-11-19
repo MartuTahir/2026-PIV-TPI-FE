@@ -1922,6 +1922,7 @@
         "cancelBody": "As alterações deste critério não serão salvas.",
         "cancelConfirm": "Descartar alterações",
         "cancelKeep": "Continuar editando",
+        "draftCommentLinksWarning": "A explicação vincula comentários inline que ainda são rascunhos. Publique-os com \"Publicar comentários\" para que o aluno os veja.",
         "unpublished": "Não publicado",
         "unpublishedHelp": "Você salvou esta retificação, mas ela ainda não foi publicada: o aluno continua vendo a nota anterior.",
         "disabledNotice": "A retificação por critérios e dimensões está temporariamente desabilitada.",
