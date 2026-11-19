@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -24,6 +24,7 @@ import {
   type EntryConfirmation,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryItemsService } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
@@ -94,6 +95,7 @@ describe('SectionResourcesContainerComponent', () => {
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   // Like the service, answering clears the question.
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   // Like the service, a screen drops only the question it asked.
   const cancelEntry = vi.fn((command?: OpenAttemptCommand) => {
     if (!command || entryConfirmation()?.command === command) entryConfirmation.set(null);
@@ -119,6 +121,7 @@ describe('SectionResourcesContainerComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
           },
         },
@@ -137,6 +140,7 @@ describe('SectionResourcesContainerComponent', () => {
     attemptOpening.set(false);
     entryConfirmation.set(null);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     vi.restoreAllMocks();
   });
@@ -259,7 +263,24 @@ describe('SectionResourcesContainerComponent', () => {
 
       ask();
       button('Ahora no').click();
-      expect(cancelEntry).toHaveBeenCalled();
+      fixture.detectChanges();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(enterWithoutItems).not.toHaveBeenCalled();
+
+      ask();
+      button('Entrar sin ítems').click();
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the question when the student leaves for the inventory', () => {
+      ask();
+      (
+        fixture.debugElement.query(By.directive(ChallengeEntryConfirmComponent))
+          .componentInstance as ChallengeEntryConfirmComponent
+      ).cancelled.emit();
+
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('drops an unanswered question when the screen goes', () => {
@@ -373,18 +394,21 @@ describe('SectionResourcesContainerComponent', () => {
     ]);
     expect(host.textContent).toContain('Guía.pdf');
 
-    const menu = host.querySelector<HTMLElement>(
-      'app-roadmap-section-nodes generic-dropdown.row-menu',
-    );
-    const trigger = menu?.querySelector<HTMLButtonElement>('button');
-    expect(trigger?.getAttribute('aria-label')).toContain('Acciones del material');
-    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+    // Sin menú ⋮: la fila tiene «Editar», las flechas y ✕, como cualquier otra.
+    expect(host.querySelector('app-roadmap-section-nodes generic-dropdown')).toBeNull();
 
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-    const actions = [...nodes.rowMenus().values()][0].map(item => item.label);
-    expect(actions).toContain('Editar nodo');
-    expect(actions).toContain('Eliminar');
+    // «Editar» es el texto de la fila. Se deshabilita sin unidad en el roadmap (no se edita el nodo).
+    const editButton = [
+      ...host.querySelectorAll<HTMLButtonElement>('app-roadmap-section-nodes button'),
+    ].find(button => button.textContent?.trim() === 'Editar');
+    expect(editButton).toBeDefined();
+    expect(editButton?.getAttribute('aria-label')).toContain('Guía.pdf');
+    expect(editButton?.disabled).toBe(true);
+    expect(
+      host
+        .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .row-remove button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Eliminar recurso Guía.pdf');
   });
 
   it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {
@@ -438,6 +462,69 @@ describe('SectionResourcesContainerComponent', () => {
       // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('with the contents shared by the overview page', () => {
+    const OTHER_CONTENT: CourseContent = { ...FILE_CONTENT, id: 'content-2', title: 'Otra.pdf' };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('contentsBySection', new Map([['section-1', [OTHER_CONTENT]]]));
+      fixture.componentRef.setInput('editNodes', true);
+      fixture.detectChanges();
+    });
+
+    it('lists the shared contents and leaves its own read idle', () => {
+      // An idle read: the stub's resource answers with FILE_CONTENT, the page's with OTHER_CONTENT.
+      expect(service.cohortIdSignal?.()).toBeUndefined();
+      expect(fixture.componentInstance.contents().map(content => content.id)).toEqual([
+        OTHER_CONTENT.id,
+      ]);
+    });
+
+    it('asks the page to read them again after deleting a material', () => {
+      const changed = vi.fn();
+      fixture.componentInstance.contentsChanged.subscribe(changed);
+
+      fixture.componentInstance.removeResource(OTHER_CONTENT.id);
+
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(service.contentsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('asks the page to read them again after publishing a repository', () => {
+      const changed = vi.fn();
+      fixture.componentInstance.contentsChanged.subscribe(changed);
+
+      fixture.componentInstance.onRepositoryFinished();
+
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(service.contentsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('shows the files as loading while the shared read has not answered', () => {
+      fixture.componentRef.setInput('contentsBySection', null);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.contents()).toEqual([]);
+      expect(service.cohortIdSignal?.()).toBeUndefined();
+    });
+
+    it('reads its own files when the page has none to share (its read failed)', () => {
+      fixture.componentRef.setInput('contentsBySection', undefined);
+      fixture.detectChanges();
+
+      expect(service.cohortIdSignal?.()).toBe('cohort-1');
+      expect(fixture.componentInstance.contents().map(content => content.id)).toEqual([
+        FILE_CONTENT.id,
+      ]);
+    });
+
+    it('keeps reading the whole course for a unit of a roadmap of its own', () => {
+      fixture.componentRef.setInput('roadmapOnly', true);
+      fixture.detectChanges();
+
+      expect(service.cohortIdSignal?.()).toBe('cohort-1');
     });
   });
 
@@ -736,12 +823,37 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('does not badge a recovery node as approved: its challenge rotates', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeBadge(node)).toBeNull();
+    });
+
     it('does not mark a challenge that spends lives or one that needs none', () => {
       for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
         const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
 
         expect(details).not.toContain('Recuperación de vida');
       }
+    });
+
+    it('writes the window of the unit with the same notice as the node lists', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const node = challenge({});
+      const closesIn10Hours = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [node],
+        availableUntil: closesIn10Hours,
+      };
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.challengeDetails(node)).toContain('Últimas horas');
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
@@ -942,6 +1054,18 @@ describe('SectionResourcesContainerComponent', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('opens the cohort roadmap for the pages embedding this container', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const ensureOpen = vi.spyOn(store, 'ensureOpen');
+
+    const local = TestBed.createComponent(SectionResourcesContainerComponent);
+    local.componentRef.setInput('courseCohortId', 'cohort-2');
+    local.componentRef.setInput('courseSectionId', 'section-2');
+    local.detectChanges();
+
+    expect(ensureOpen).toHaveBeenCalledWith('cohort-2');
+  });
+
   describe('HTML pages of the section', () => {
     const PAGE = {
       ...FILE_CONTENT,
@@ -963,6 +1087,21 @@ describe('SectionResourcesContainerComponent', () => {
         ['page-1', 'html'],
       ]);
       expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
+      expect(fixture.componentInstance.resources()[1].icon).toBe('book');
+    });
+
+    it('shows a file with the file icon whatever its type, as the assistant does', () => {
+      service.contentsValue.set([
+        { ...FILE_CONTENT, contentType: 'text/csv', fileName: 'datos.csv' },
+      ]);
+
+      expect(fixture.componentInstance.resources()[0].icon).toBe('pdf');
+    });
+
+    it('says the bytes of a small file, not «0 KB»', () => {
+      service.contentsValue.set([{ ...FILE_CONTENT, size: 300 }]);
+
+      expect(fixture.componentInstance.resources()[0].detail).toBe('Archivo · 300 B');
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
@@ -1274,7 +1413,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     http.expectNone(intentos);
   });
 
-  it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
+  it('re-enters the pending attempt of the same node and keeps the others disabled', async () => {
     expect(buttons()).toHaveLength(2);
     // The introduction started the attempt of node a, as its Start button does.
     TestBed.inject(ChallengeAttemptService).open({
@@ -1285,9 +1424,14 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
+    // The preparing screen is reached once that navigation settles, before the student can leave.
+    await new Promise<void>(resolve => setTimeout(resolve));
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);
 
@@ -1305,7 +1449,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
 
     // reattach() ran: back to the preparing screen, with no second Motor POST or gate request.
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
+    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+      expect.objectContaining({ desafioId: 'challenge-a' }),
+    );
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
   });
@@ -1321,7 +1468,9 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se habilita cuando te quedes sin vidas',
+    );
   });
 });
 
@@ -1379,6 +1528,141 @@ describe('SectionResourcesContainerComponent counted attempts', () => {
 
   it('does not ask a professor, who only gets a 403 for it', () => {
     expect(setup(false)).not.toHaveBeenCalled();
+  });
+});
+
+describe('SectionResourcesContainerComponent · audience of the theoretical challenges', () => {
+  const theory = (id: string): Activity =>
+    ({
+      id,
+      name: 'Teórico ' + id,
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-' + id,
+    }) as Activity;
+  const batchUrl = (req: { url: string }): boolean =>
+    req.url.endsWith('/theoretical-challenge/contents/eligibility');
+  const RESTRICTED_TEXT = 'Este desafío está habilitado solo para algunos alumnos del curso';
+
+  function setup(isStudent: boolean): {
+    fixture: ComponentFixture<SectionResourcesContainerComponent>;
+    http: HttpTestingController;
+  } {
+    TestBed.configureTestingModule({
+      imports: [SectionResourcesContainerComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideRoadmapEditorTesting(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        {
+          provide: NodeFeedbackService,
+          useValue: { countedAttempt: (): Observable<null> => of(null) },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { isStudent: signal(isStudent), cohort: signal(null) },
+        },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening: signal(false),
+            isLocked: (): boolean => false,
+            canReattach: (): boolean => false,
+            entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+      id: 'unit-1',
+      name: 'Unidad 1',
+      activities: [theory('a'), theory('b')],
+    } as never);
+    const fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    return { fixture, http: TestBed.inject(HttpTestingController) };
+  }
+
+  /** The native buttons of the challenge list: the ones a student can still press. */
+  function buttons(fixture: ComponentFixture<SectionResourcesContainerComponent>): HTMLElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.challenge-list generic-button button',
+      ),
+    );
+  }
+
+  it('asks one batch for the unit and locks the challenge the audience leaves out', () => {
+    const { fixture, http } = setup(true);
+    const requests = http.match(batchUrl);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].request.method).toBe('POST');
+    expect(requests[0].request.body).toEqual({ challengeIds: ['challenge-a', 'challenge-b'] });
+    requests[0].flush({
+      items: [
+        { challengeId: 'challenge-a', eligible: false, reason: 'NOT_IN_AUDIENCE' },
+        { challengeId: 'challenge-b', eligible: true, reason: null },
+      ],
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const blocked = host.querySelectorAll('.challenge-list .node-blocked');
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0].textContent).toContain('Teórico a');
+    expect(blocked[0].querySelector('.node-state-heading-blocked generic-icon')).not.toBeNull();
+    expect(host.textContent).toContain(RESTRICTED_TEXT);
+    expect(host.textContent).not.toContain('challenge-a');
+    expect(buttons(fixture)).toHaveLength(1);
+  });
+
+  it('keeps a challenge the audience admits open to the student', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush({
+      items: [
+        { challengeId: 'challenge-a', eligible: true, reason: null },
+        { challengeId: 'challenge-b', eligible: true, reason: null },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
+    expect(buttons(fixture)).toHaveLength(2);
+  });
+
+  it('blocks nothing when the batch read fails', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
+    expect(buttons(fixture)).toHaveLength(2);
+  });
+
+  it('asks the batch once for the screen, not again when it renders again', () => {
+    const { fixture, http } = setup(true);
+    http.match(batchUrl)[0].flush({ items: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    http.expectNone(batchUrl);
+  });
+
+  it('does not check a teacher: no batch and no lock', () => {
+    const { fixture, http } = setup(false);
+    TestBed.tick();
+    fixture.detectChanges();
+
+    http.expectNone(batchUrl);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-blocked')).toBeNull();
   });
 });
 
@@ -1507,6 +1791,53 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
     fixture.detectChanges();
 
     expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('asks again once a read finished, so the badge shows a new attempt', () => {
+    mount();
+    countedAttempt.mockClear();
+
+    // The progress read after an attempt brings a new object and re-runs the effect.
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'a', 'challenge-a', { quiet: true });
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'b', 'challenge-b', { quiet: true });
+  });
+
+  it('does not repeat a read that is still in flight', () => {
+    countedAttempt.mockReturnValue(new Subject<typeof counted>());
+    mount();
+    expect(countedAttempt).toHaveBeenCalledTimes(2);
+    countedAttempt.mockClear();
+
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('drops the badges of the previous course and reads the new one', () => {
+    mount();
+    expect(fixture.componentInstance.countedAttempts().size).toBe(2);
+    const pending = new Subject<typeof counted>();
+    countedAttempt.mockReturnValue(pending);
+
+    fixture.componentRef.setInput('courseCohortId', 'cohort-2');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.countedAttempts().size).toBe(0);
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-2', 'a', 'challenge-a', { quiet: true });
   });
 
   it('reads a new challenge linked to a node whose previous challenge was refused', () => {

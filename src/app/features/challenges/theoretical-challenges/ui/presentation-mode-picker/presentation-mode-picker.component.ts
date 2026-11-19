@@ -82,9 +82,9 @@ const MODE_OPTIONS: readonly ModeOption[] = [
                 />
               } @else {
                 <div class="classic-sample">
-                  @for (n of [1, 2, 3]; track n) {
+                  @for (key of sampleQuestionKeys; track key; let i = $index) {
                     <div class="sample-question">
-                      <p>{{ 'presentationMode.sampleQuestion' | t: { n } }}</p>
+                      <p>{{ i + 1 }}. {{ key | t }}</p>
                       <span class="sample-choice">TCP</span>
                       <span class="sample-choice">UDP</span>
                     </div>
@@ -125,6 +125,13 @@ export class PresentationModePickerComponent {
   readonly options = MODE_OPTIONS;
 
   readonly sampleQuestions = SAMPLE_QUESTIONS;
+
+  /** The three sample questions of the classic preview: each one its own text. */
+  readonly sampleQuestionKeys = [
+    'presentationMode.sampleQuestion1',
+    'presentationMode.sampleQuestion2',
+    'presentationMode.sampleQuestion3',
+  ];
 
   /**
    * Whether a card is the current choice.

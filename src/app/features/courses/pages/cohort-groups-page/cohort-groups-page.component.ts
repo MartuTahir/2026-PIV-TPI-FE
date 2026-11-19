@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -83,7 +84,6 @@ interface PendingMembershipMove {
   group: CohortGroup;
   participantIds: readonly string[];
   conflictingParticipantIds: readonly string[];
-  nonConflictingParticipantIds: readonly string[];
   description: string;
 }
 
@@ -122,11 +122,24 @@ const DELETE_GROUP_ACTION = 'delete';
       >
         <app-help-hint titleExtra [topic]="help.groups" />
         @if (canWrite()) {
-          <generic-button actions variant="primary" size="sm" (click)="openCreateModal()">
+          <generic-button
+            actions
+            variant="primary"
+            size="sm"
+            [disabled]="isDraft()"
+            (click)="openCreateModal()"
+          >
             {{ 'courses.groups.create' | t }}
           </generic-button>
         }
       </app-course-tab-header>
+
+      <!-- A draft course has no students yet: groups are created once it is activated. -->
+      @if (canWrite() && isDraft()) {
+        <generic-callout tone="info" [title]="'courses.groups.draft.title' | t">
+          <p>{{ 'courses.groups.draft.body' | t }}</p>
+        </generic-callout>
+      }
 
       <p class="tpi-sr-only" role="status">
         {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
@@ -153,7 +166,13 @@ const DELETE_GROUP_ACTION = 'delete';
             <generic-icon name="user" [size]="20" label="" />
           </span>
           @if (canWrite()) {
-            <generic-button action variant="primary" size="sm" (click)="openCreateModal()">
+            <generic-button
+              action
+              variant="primary"
+              size="sm"
+              [disabled]="isDraft()"
+              (click)="openCreateModal()"
+            >
               {{ 'courses.groups.createFirst' | t }}
             </generic-button>
           }
@@ -192,7 +211,7 @@ const DELETE_GROUP_ACTION = 'delete';
                   [participants]="participants()"
                   [search]="search()"
                   [page]="page()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
                   [totalPages]="totalPages()"
                   [totalElements]="totalElements()"
                   [canWrite]="canWrite()"
@@ -203,6 +222,7 @@ const DELETE_GROUP_ACTION = 'delete';
                   (addParticipants)="addParticipants($event)"
                   (removeParticipants)="removeParticipants($event)"
                   (pageChange)="goToPage($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 >
                   @if (canWrite()) {
                     <div groupActions class="group-actions">
@@ -366,6 +386,8 @@ export class CohortGroupsPageComponent {
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
+  /** A draft course can't have groups yet: the backend only accepts them once it is active. */
+  readonly isDraft = computed(() => this.facade.cohort()?.status === 'DRAFT');
 
   /** Help of the groups, beside the page title. */
   protected readonly help = COURSES_HELP_TOPICS;
@@ -378,7 +400,7 @@ export class CohortGroupsPageComponent {
     clearTimeout(this.searchTimer),
   );
   readonly page = signal(0);
-  readonly pageSize = PARTICIPANTS_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PARTICIPANTS_PAGE_SIZE);
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });
@@ -401,7 +423,7 @@ export class CohortGroupsPageComponent {
     () => (this.selectedGroupId() ? this.activeCohortId() : undefined),
     () => this.page(),
     () => this.appliedSearch(),
-    { quiet: true },
+    { quiet: true, size: () => this.pageSize() },
   );
   readonly participants = computed(() => {
     const overrides = this.participantOverrides();
@@ -504,11 +526,14 @@ export class CohortGroupsPageComponent {
     if (groupId === this.selectedGroupId()) return;
     this.selectedGroupId.set(groupId);
     this.search.set('');
+    // The search of the previous group must not keep filtering this one, nor fire late.
+    clearTimeout(this.searchTimer);
+    this.appliedSearch.set('');
     this.page.set(0);
   }
 
   openCreateModal(): void {
-    if (!this.canWrite()) return;
+    if (!this.canWrite() || this.isDraft()) return;
     this.createError.set('');
     this.nameError.set('');
     this.isCreateModalOpen.set(true);
@@ -675,6 +700,11 @@ export class CohortGroupsPageComponent {
     if (index >= 0 && index < this.totalPages()) this.page.set(index);
   }
 
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   addParticipants(participantIds: readonly string[]): void {
     const group = this.selectedGroup();
     if (!group || this.isMutatingMembership()) return;
@@ -706,14 +736,10 @@ export class CohortGroupsPageComponent {
           ]
         : [];
     });
-    const nonConflictingParticipantIds = participantIds.filter(
-      participantId => !conflictingParticipantIds.includes(participantId),
-    );
     this.pendingMembershipMove.set({
       group,
       participantIds,
       conflictingParticipantIds,
-      nonConflictingParticipantIds,
       description: conflictDetails.join('; '),
     });
     this.moveConfirmOpen.set(true);
@@ -730,12 +756,9 @@ export class CohortGroupsPageComponent {
     );
   }
 
+  /** Cancelling (button or Esc) leaves everything as it was: it adds no one. */
   cancelPendingMove(): void {
-    const pending = this.pendingMembershipMove();
     this.pendingMembershipMove.set(null);
-    if (pending?.nonConflictingParticipantIds.length) {
-      this.changeMemberships(pending.nonConflictingParticipantIds, true);
-    }
   }
 
   removeParticipants(participantIds: readonly string[]): void {

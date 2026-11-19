@@ -27,37 +27,55 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { routeCohortId } from '../../data-access/course-bank';
-import { MAX_CRITERIA, RubricRef } from '../../data-access/open-answer-rubric.models';
+import { criterionKey, RowKind, WeightedRow } from '../../data-access/open-answer-criteria.rules';
+import {
+  MAX_CRITERIA,
+  MAX_PENALTIES,
+  RubricRef,
+} from '../../data-access/open-answer-rubric.models';
 import {
   MAX_SAVED_RUBRIC_DESCRIPTION,
   MAX_SAVED_RUBRIC_NAME,
   SavedCriterion,
   SavedLibraryKind,
+  SavedPenaltySet,
   SavedRubric,
 } from '../../data-access/saved-library.models';
 import {
   libraryCriterionProblems,
+  libraryPenaltyProblems,
   loadCriterion,
+  loadPenalty,
+  loadPenaltySet,
   loadRubric,
+  penaltySetRequest,
   refreshCriterion,
+  refreshPenalty,
   rubricRequest,
   unlinkCriteria,
+  unlinkPenalties,
+  withSavedPenaltyRefs,
   withSavedRefs,
 } from '../../data-access/saved-library.rules';
 import {
   SavedLibraryService,
   isLibraryRouteMissing,
 } from '../../data-access/saved-library.service';
+import { FieldErrors, parseBackendError } from '../../data-access/theory-bank.models';
 import {
-  FieldErrors,
-  OpenAnswerGradingCriterion,
-  parseBackendError,
-} from '../../data-access/theory-bank.models';
-import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
+  EditorRow,
+  OpenAnswerCriteriaEditorComponent,
+} from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { SavedLibraryPickerComponent } from '../saved-library-picker/saved-library-picker.component';
 
-const KEY = 'theoretical.rubric.library';
-const ROW_FIELD = /^criteria\[(\d+)\]\.\w+$/;
+/** The i18n branch of the library texts of each kind of row. */
+const KEYS: Record<RowKind, string> = {
+  criteria: 'theoretical.rubric.library',
+  penalties: 'theoretical.rubric.penaltyLibrary',
+};
+
+/** A saved rubric or a saved penalty set: what replaces every row at once. */
+type SavedSet = SavedRubric | SavedPenaltySet;
 
 /** One problem of a rubric save, with the fix the professor can apply from the dialog. */
 interface RubricProblem {
@@ -72,6 +90,9 @@ interface RubricProblem {
  * The weighted criteria of an open question with the course library (D24 T-R4) around them: load
  * a saved rubric or criterion into the question, save one row as a criterion, or save every row
  * as a rubric, a new one or a new version of the one it came from.
+ *
+ * With `kind="penalties"` the same, for the penalties of the question and the library of saved
+ * penalties and penalty sets: a set has no general instruction, so it only replaces the rows.
  *
  * Loading copies: the question never depends on the library, it only keeps where each copy came
  * from (`savedRubricRef`, `savedCriterionRef`). Saving a rubric again sends the saved id and
@@ -104,13 +125,17 @@ export class OpenAnswerCriteriaLibraryComponent {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly cohortId = routeCohortId();
 
-  /** The weighted criteria of the question. */
-  readonly criteria = model<OpenAnswerGradingCriterion[]>([]);
+  /** The weighted criteria (or the penalties) of the question. */
+  readonly criteria = model<EditorRow[]>([]);
+  /** Whether the rows are the weighted criteria or the penalties of the question. */
+  readonly kind = input<RowKind>('criteria');
+  /** The rows of the other list, for the text total and so a new key does not repeat theirs. */
+  readonly otherRows = input<readonly WeightedRow[]>([]);
   /** The general instruction (`gradingInstructions`): a loaded rubric replaces it. */
   readonly generalInstructions = model('');
   /** The predefined rubric of llm-service the instruction was: a loaded rubric drops it. */
   readonly rubricRef = model<RubricRef | null>(null);
-  /** The saved rubric the criteria were copied from, if any. */
+  /** The saved rubric (or penalty set) the rows were copied from, if any. */
   readonly savedRubricRef = model<RubricRef | null>(null);
   /** The field problems of the question's save, for the editor. */
   readonly errors = input<FieldErrors>({});
@@ -121,18 +146,26 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly maxDescription = MAX_SAVED_RUBRIC_DESCRIPTION;
 
   /** Only a question of a course has a library to use. */
-  protected readonly available = computed(() => this.cohortId() !== undefined);
-  protected readonly full = computed(() => this.criteria().length >= MAX_CRITERIA);
-  /** The saved criteria the question already has, so the same one is not added twice. */
+  readonly available = computed(() => this.cohortId() !== undefined);
+  protected readonly isPenalties = computed(() => this.kind() === 'penalties');
+  /** The i18n branch of the library texts of this kind of row. */
+  protected readonly labels = computed(() => KEYS[this.kind()]);
+  protected readonly full = computed(
+    () => this.criteria().length >= (this.isPenalties() ? MAX_PENALTIES : MAX_CRITERIA),
+  );
+  /** The saved entries the question already has, so the same one is not added twice. */
   protected readonly takenIds = computed(() =>
-    this.criteria().flatMap(each => (each.savedCriterionRef ? [each.savedCriterionRef.id] : [])),
+    this.criteria().flatMap(each => {
+      const ref = this.rowRef(each);
+      return ref ? [ref.id] : [];
+    }),
   );
 
   protected readonly pickerOpen = signal(false);
   protected readonly pickerKind = signal<SavedLibraryKind>('rubric');
 
-  /** The rubric waiting for the professor to confirm it replaces the current criteria. */
-  protected readonly pendingRubric = signal<SavedRubric | null>(null);
+  /** The rubric (or set) waiting for the professor to confirm it replaces the current rows. */
+  protected readonly pendingRubric = signal<SavedSet | null>(null);
   protected readonly replaceOpen = signal(false);
 
   protected readonly savingRow = signal<number | null>(null);
@@ -158,15 +191,33 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly rubricFieldErrors = signal<FieldErrors>({});
   protected readonly rubricProblems = signal<readonly RubricProblem[]>([]);
 
-  /** The professor asked to look in the library for a rubric or a loose criterion. */
-  protected openPicker(kind: SavedLibraryKind): void {
-    this.pickerKind.set(kind);
+  /**
+   * The professor asked to look in the library for a rubric or a loose criterion: "Load a saved
+   * rubric" and "Add a saved criterion", side by side in the criteria actions. For the penalties
+   * the rubric is a penalty set and the criterion a penalty.
+   * @param kind what to look for: `rubric` (the whole set) or `criterion` (one row)
+   */
+  openPicker(kind: 'rubric' | 'criterion'): void {
+    const penalties = this.isPenalties();
+    this.pickerKind.set(
+      kind === 'rubric' ? (penalties ? 'penaltySet' : 'rubric') : penalties ? 'penalty' : kind,
+    );
     this.pickerOpen.set(true);
   }
 
+  /**
+   * The library entry a row was copied from: a saved criterion or a saved penalty.
+   * @param row the row
+   * @returns its reference, if any
+   */
+  private rowRef(row: EditorRow): RubricRef | undefined {
+    return this.isPenalties() ? row.savedPenaltyRef : row.savedCriterionRef;
+  }
+
   /** A rubric was picked: it goes straight in, unless it would replace what the professor wrote. */
-  protected pickRubric(rubric: SavedRubric): void {
-    if (this.criteria().length === 0 && this.generalInstructions().trim() === '') {
+  protected pickRubric(rubric: SavedSet): void {
+    const instructions = this.isPenalties() ? '' : this.generalInstructions().trim();
+    if (this.criteria().length === 0 && instructions === '') {
       this.applyRubric(rubric);
       return;
     }
@@ -182,28 +233,51 @@ export class OpenAnswerCriteriaLibraryComponent {
     }
   }
 
-  private applyRubric(rubric: SavedRubric): void {
+  private applyRubric(rubric: SavedSet): void {
+    if ('penalties' in rubric) {
+      const loaded = loadPenaltySet(rubric);
+      this.criteria.set(loaded.penalties);
+      this.savedRubricRef.set(loaded.savedPenaltySetRef);
+      this.toast.success(this.i18n.t(`${this.labels()}.loadedRubric`, { name: rubric.name }));
+      return;
+    }
     const loaded = loadRubric(rubric);
     this.criteria.set(loaded.criteria);
     this.generalInstructions.set(loaded.gradingInstructions);
     // The instruction is no longer the predefined text of llm-service.
     this.rubricRef.set(null);
     this.savedRubricRef.set(loaded.savedRubricRef);
-    this.toast.success(this.i18n.t(`${KEY}.loadedRubric`, { name: rubric.name }));
+    this.toast.success(this.i18n.t(`${this.labels()}.loadedRubric`, { name: rubric.name }));
   }
 
-  /** A loose criterion was picked: a new row with what is left of the weight. */
+  /**
+   * A loose criterion (or penalty, which has the same shape) was picked: a new row with what is
+   * left of the weight, and a key that repeats no row of either list.
+   */
   protected pickCriterion(saved: SavedCriterion): void {
     if (this.takenIds().includes(saved.id)) {
       return;
     }
-    const row = loadCriterion(saved, this.criteria());
+    const row: EditorRow = this.isPenalties()
+      ? loadPenalty(saved, this.criteria(), this.otherRows())
+      : this.keyApartFromOthers(loadCriterion(saved, this.criteria()));
     const editor = this.editor();
     if (editor) {
       editor.append(row);
     } else if (!this.full()) {
       this.criteria.set([...this.criteria(), row]);
     }
+  }
+
+  /**
+   * Changes the key of a criterion loaded from the library only if a penalty already has it: the
+   * back does not take the same key in both lists.
+   * @param row the criterion as loaded
+   * @returns the same criterion, with a key no other row has
+   */
+  private keyApartFromOthers(row: EditorRow): EditorRow {
+    const taken = [...this.criteria(), ...this.otherRows()].map(each => each.key);
+    return taken.includes(row.key) ? { ...row, key: criterionKey(row.key, taken) } : row;
   }
 
   /**
@@ -218,27 +292,35 @@ export class OpenAnswerCriteriaLibraryComponent {
       return;
     }
     const request = { key: row.key, name: row.name.trim(), description: row.description.trim() };
-    const call: Observable<SavedCriterion> = row.savedCriterionRef
-      ? this.library.updateCriterion(cohortId, row.savedCriterionRef.id, request)
-      : this.library.createCriterion(cohortId, request);
+    const ref = this.rowRef(row);
+    const call: Observable<SavedCriterion> = this.isPenalties()
+      ? ref
+        ? this.library.updatePenalty(cohortId, ref.id, request)
+        : this.library.createPenalty(cohortId, request)
+      : ref
+        ? this.library.updateCriterion(cohortId, ref.id, request)
+        : this.library.createCriterion(cohortId, request);
     this.savingRow.set(index);
     this.rowFailure.set('');
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.savingRow.set(null);
+        const savedRef = { id: saved.id, version: saved.version };
         this.criteria.set(
           this.criteria().map((each, i) =>
-            i === index
-              ? { ...each, savedCriterionRef: { id: saved.id, version: saved.version } }
-              : each,
+            i !== index
+              ? each
+              : this.isPenalties()
+                ? { ...each, savedPenaltyRef: savedRef }
+                : { ...each, savedCriterionRef: savedRef },
           ),
         );
-        this.toast.success(this.i18n.t(`${KEY}.savedCriterion`, { name: saved.name }));
+        this.toast.success(this.i18n.t(`${this.labels()}.savedCriterion`, { name: saved.name }));
       },
       error: (error: unknown) => {
         this.savingRow.set(null);
         this.rowFailure.set(
-          this.i18n.t(`${KEY}.criterionFailed`, {
+          this.i18n.t(`${this.labels()}.criterionFailed`, {
             position: index + 1,
             reason: this.reasonOf(error),
           }),
@@ -258,21 +340,22 @@ export class OpenAnswerCriteriaLibraryComponent {
     const cohortId = this.cohortId();
     const origin = this.savedRubricRef();
     if (cohortId && origin) {
-      this.library
-        .getRubric(cohortId, origin.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: rubric => {
-            this.originName.set(rubric.name.trim());
-            // Only when the professor has not started typing.
-            if (this.rubricName() === '') {
-              this.rubricName.set(rubric.name);
-              this.rubricDescription.set(rubric.description ?? '');
-            }
-          },
-          // A rubric gone from the library is still saved as a new one.
-          error: () => undefined,
-        });
+      // error-toast-exempt: a set gone from the library is still saved as a new one, nothing to tell.
+      const read: Observable<SavedSet> = this.isPenalties()
+        ? this.library.getPenaltySet(cohortId, origin.id) // error-toast-exempt: same quiet read
+        : this.library.getRubric(cohortId, origin.id);
+      read.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: rubric => {
+          this.originName.set(rubric.name.trim());
+          // Only when the professor has not started typing.
+          if (this.rubricName() === '') {
+            this.rubricName.set(rubric.name);
+            this.rubricDescription.set(rubric.description ?? '');
+          }
+        },
+        // A rubric gone from the library is still saved as a new one.
+        error: () => undefined,
+      });
     }
   }
 
@@ -286,26 +369,36 @@ export class OpenAnswerCriteriaLibraryComponent {
     if (!cohortId || this.saving() || (mode === 'update' && !this.canUpdateOrigin())) {
       return;
     }
-    const request = rubricRequest(
-      { name: this.rubricName(), description: this.rubricDescription() },
-      this.criteria(),
-      this.generalInstructions(),
-    );
-    const call =
-      mode === 'update' && origin
-        ? this.library.updateRubric(cohortId, origin.id, request)
+    const draft = { name: this.rubricName(), description: this.rubricDescription() };
+    const update = mode === 'update' && origin ? origin.id : null;
+    let call: Observable<SavedSet>;
+    if (this.isPenalties()) {
+      const request = penaltySetRequest(draft, this.criteria());
+      call = update
+        ? this.library.updatePenaltySet(cohortId, update, request)
+        : this.library.createPenaltySet(cohortId, request);
+    } else {
+      const request = rubricRequest(draft, this.criteria(), this.generalInstructions());
+      call = update
+        ? this.library.updateRubric(cohortId, update, request)
         : this.library.createRubric(cohortId, request);
+    }
     this.saving.set(true);
     this.rubricFieldErrors.set({});
     this.rubricProblems.set([]);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rubric => {
         this.saving.set(false);
-        this.criteria.set(withSavedRefs(this.criteria(), rubric));
+        this.criteria.set(
+          'penalties' in rubric
+            ? withSavedPenaltyRefs(this.criteria(), rubric)
+            : withSavedRefs(this.criteria(), rubric),
+        );
         this.savedRubricRef.set({ id: rubric.id, version: rubric.version });
         this.saveOpen.set(false);
+        const key = this.labels();
         this.toast.success(
-          this.i18n.t(mode === 'update' ? `${KEY}.updatedRubric` : `${KEY}.savedRubric`, {
+          this.i18n.t(mode === 'update' ? `${key}.updatedRubric` : `${key}.savedRubric`, {
             name: rubric.name,
             version: rubric.version,
           }),
@@ -327,22 +420,33 @@ export class OpenAnswerCriteriaLibraryComponent {
     if (index === undefined) {
       return;
     }
+    const penalties = this.isPenalties();
     if (problem.fix === 'unlink') {
-      this.criteria.set(unlinkCriteria(this.criteria(), new Set([index])));
+      const rows = new Set([index]);
+      this.criteria.set(
+        penalties ? unlinkPenalties(this.criteria(), rows) : unlinkCriteria(this.criteria(), rows),
+      );
       this.dropProblem(problem);
       return;
     }
     const cohortId = this.cohortId();
-    const ref = this.criteria()[index]?.savedCriterionRef;
+    const row = this.criteria()[index];
+    const ref = row ? this.rowRef(row) : undefined;
     if (problem.fix !== 'reload' || !cohortId || !ref) {
       return;
     }
-    this.library
-      .getCriterion(cohortId, ref.id)
+    (penalties
+      ? this.library.getPenalty(cohortId, ref.id)
+      : this.library.getCriterion(cohortId, ref.id)
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: saved => {
-          this.criteria.set(refreshCriterion(this.criteria(), index, saved));
+          this.criteria.set(
+            penalties
+              ? refreshPenalty(this.criteria(), index, saved)
+              : refreshCriterion(this.criteria(), index, saved),
+          );
           this.dropProblem(problem);
         },
         error: (error: unknown) =>
@@ -365,12 +469,14 @@ export class OpenAnswerCriteriaLibraryComponent {
       return;
     }
     const parsed = parseBackendError(this.i18n, error);
+    const penalties = this.isPenalties();
+    const rowField = penalties ? /^penalties\[(\d+)\]\.\w+$/ : /^criteria\[(\d+)\]\.\w+$/;
     const fixes = new Map(
-      libraryCriterionProblems(error).map(each => [
+      (penalties ? libraryPenaltyProblems(error) : libraryCriterionProblems(error)).map(each => [
         each.index,
-        each.code === 'library.criterion.version_stale'
+        each.code.endsWith('.version_stale')
           ? ('reload' as const)
-          : each.code === 'library.criterion.version_required'
+          : each.code.endsWith('.version_required')
             ? undefined
             : ('unlink' as const),
       ]),
@@ -378,14 +484,17 @@ export class OpenAnswerCriteriaLibraryComponent {
     const own: FieldErrors = {};
     const problems: RubricProblem[] = [];
     for (const [field, message] of Object.entries(parsed.fieldErrors)) {
-      const row = ROW_FIELD.exec(field);
+      const row = rowField.exec(field);
       if (field === 'name' || field === 'description') {
         own[field] = message;
       } else if (row) {
         const index = Number(row[1]);
         const fix = fixes.get(index);
         problems.push({
-          message: this.i18n.t(`${KEY}.rowProblem`, { position: index + 1, reason: message }),
+          message: this.i18n.t(`${this.labels()}.rowProblem`, {
+            position: index + 1,
+            reason: message,
+          }),
           index,
           ...(fix ? { fix } : {}),
         });
@@ -400,30 +509,32 @@ export class OpenAnswerCriteriaLibraryComponent {
     this.rubricProblems.set(
       problems.length || Object.keys(own).length
         ? problems
-        : [{ message: this.i18n.t(`${KEY}.rubricFailed`) }],
+        : [{ message: this.i18n.t(`${this.labels()}.rubricFailed`) }],
     );
   }
 
   /** A short reason for a failed library call: permissions first, then what the back said. */
   private reasonOf(error: unknown): string {
     const status = httpStatusOf(error);
+    const key = this.labels();
     if (status === 404) {
       return this.i18n.t(
-        isLibraryRouteMissing(error) ? `${KEY}.unavailable` : `${KEY}.notProfessor`,
+        isLibraryRouteMissing(error) ? `${key}.unavailable` : `${key}.notProfessor`,
       );
     }
     if (status === 403) {
-      return this.i18n.t(`${KEY}.noWrite`);
+      return this.i18n.t(`${key}.noWrite`);
     }
     const parsed = parseBackendError(this.i18n, error);
     return (
       [...Object.values(parsed.fieldErrors), parsed.generalError].filter(Boolean).join('; ') ||
-      this.i18n.t(`${KEY}.rubricFailed`)
+      this.i18n.t(`${key}.rubricFailed`)
     );
   }
 
   protected fixLabel(problem: RubricProblem): string {
     const position = (problem.index ?? 0) + 1;
-    return this.i18n.t(problem.fix === 'reload' ? `${KEY}.reload` : `${KEY}.unlink`, { position });
+    const key = this.labels();
+    return this.i18n.t(problem.fix === 'reload' ? `${key}.reload` : `${key}.unlink`, { position });
   }
 }

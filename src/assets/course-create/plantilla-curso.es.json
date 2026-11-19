@@ -22,8 +22,19 @@
     "color": "#1E88E5",
     "etiquetas": ["web", "angular", "spring-boot"],
     "visibilidad": "PRIVADA",
-    "organizacionGit": "tpi-programacion-iv",
     "iaHabilitada": true,
+    "biomas": [
+      "MEADOW",
+      "DESERT",
+      "SNOW",
+      "LAVA",
+      "SPACE",
+      "JAPAN",
+      "ZOMBIE",
+      "CYBERPUNK",
+      "CEMETERY",
+      "PIRATE_ISLAND"
+    ],
     "profesores": ["docente@example.edu"]
   },
   "unidades": [
@@ -63,16 +74,28 @@
                   "ref": "qz1",
                   "texto": "¿Qué decorador define un componente en Angular?",
                   "opciones": [
-                    { "texto": "@Component", "correcta": true },
-                    { "texto": "@Injectable", "correcta": false }
+                    {
+                      "texto": "@Component",
+                      "correcta": true
+                    },
+                    {
+                      "texto": "@Injectable",
+                      "correcta": false
+                    }
                   ]
                 },
                 {
                   "ref": "qz2",
                   "texto": "¿Qué sintaxis de control de flujo usa Angular en las plantillas?",
                   "opciones": [
-                    { "texto": "@if", "correcta": true },
-                    { "texto": "*ngIf", "correcta": false }
+                    {
+                      "texto": "@if",
+                      "correcta": true
+                    },
+                    {
+                      "texto": "*ngIf",
+                      "correcta": false
+                    }
                   ]
                 }
               ]
@@ -99,8 +122,8 @@
             {
               "ref": "m4",
               "tipo": "REPOSITORIO_GITHUB",
-              "titulo": "Proyecto base del curso",
-              "url": "https://github.com/tpi-programacion-iv/proyecto-base"
+              "titulo": "Repositorio de ejemplo: API de productos",
+              "url": "https://github.com/2026-P4-BE/tienda-api"
             }
           ]
         }
@@ -120,8 +143,14 @@
               "tipo": "OPCION_MULTIPLE",
               "enunciado": "¿Cuál es la forma correcta de mostrar un valor en una plantilla?",
               "opciones": [
-                { "texto": "{{ valor }}", "correcta": true },
-                { "texto": "[valor]=\"x\"", "correcta": false }
+                {
+                  "texto": "{{ valor }}",
+                  "correcta": true
+                },
+                {
+                  "texto": "[valor]=\"x\"",
+                  "correcta": false
+                }
               ]
             },
             {
@@ -148,6 +177,30 @@
               "tipo": "RESPUESTA_ABIERTA",
               "enunciado": "Explica cuándo conviene usar un servicio en lugar de pasar datos por @Input.",
               "rubrica": "Debe mencionar estado compartido, reutilización y desacoplamiento de componentes."
+            }
+          ]
+        },
+        {
+          "ref": "dr1",
+          "tipo": "TEORICO",
+          "titulo": "Recuperación de vida: repaso de Angular",
+          "descripcion": "Quien se quedó sin vidas lo resuelve para recuperar una.",
+          "dificultad": "BASICA",
+          "reintentos": 2,
+          "umbralAprobacion": 60,
+          "politicaVidas": "RECUPERACION",
+          "preguntas": [
+            {
+              "ref": "rq11",
+              "tipo": "VERDADERO_FALSO",
+              "enunciado": "Un componente standalone puede importar otros componentes.",
+              "respuesta": true
+            },
+            {
+              "ref": "rq12",
+              "tipo": "VERDADERO_FALSO",
+              "enunciado": "Los servicios no pueden inyectarse en componentes.",
+              "respuesta": false
             }
           ]
         }
@@ -196,6 +249,30 @@
           "stack": "spring-boot-jpa-h2",
           "frontend": "none",
           "persistencia": "h2"
+        },
+        {
+          "ref": "dr2",
+          "tipo": "TEORICO",
+          "titulo": "Recuperación de vida: repaso de la API",
+          "descripcion": "Quien se quedó sin vidas lo resuelve para recuperar una.",
+          "dificultad": "BASICA",
+          "reintentos": 2,
+          "umbralAprobacion": 60,
+          "politicaVidas": "RECUPERACION",
+          "preguntas": [
+            {
+              "ref": "rq21",
+              "tipo": "VERDADERO_FALSO",
+              "enunciado": "Un controlador REST expone endpoints HTTP.",
+              "respuesta": true
+            },
+            {
+              "ref": "rq22",
+              "tipo": "VERDADERO_FALSO",
+              "enunciado": "H2 es una base de datos en memoria.",
+              "respuesta": true
+            }
+          ]
         }
       ]
     }

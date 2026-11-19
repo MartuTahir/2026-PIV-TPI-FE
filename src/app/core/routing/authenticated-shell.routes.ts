@@ -5,7 +5,7 @@ import { Observable, defaultIfEmpty, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
-import { permissionGuard } from '../guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
@@ -13,6 +13,7 @@ import { PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
+import { OnboardingShellComponent } from '../../features/onboarding/ui/onboarding-shell/onboarding-shell.component';
 
 /**
  * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
@@ -26,6 +27,7 @@ const sectionTitle =
       | 'ranking'
       | 'wallet'
       | 'marketplace'
+      | 'gameRooms'
       | 'challenges'
       | 'chat'
       | 'notifications'
@@ -42,7 +44,8 @@ function isSystemSettings(segments: readonly UrlSegment[]): boolean {
 /**
  * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
  * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
- * without the users write code. Any other `/admin` path keeps the original gate.
+ * without the users write code. Any other `/admin` path keeps the original gate. A denial does not
+ * match, so the shell's wildcard answers with the 404 instead of revealing the Backoffice.
  */
 export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const tokenStore = inject(TokenStoreService);
@@ -50,7 +53,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
 
   const permissions = inject(PermissionsService);
   const settingsPath = isSystemSettings(segments);
-  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const result = hiddenPermissionGuard('openBackoffice')(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;
@@ -78,12 +81,43 @@ export const teacherPanelOutsideBackofficeGuard: CanMatchFn = () => {
   return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(outside));
 };
 
+/**
+ * The OAuth return is not a first-login screen: it also serves the links made from the profile,
+ * where a failed link must leave the person with the menu to go on.
+ */
+const outsideOAuthReturn: CanMatchFn = (_route, segments: UrlSegment[]) =>
+  !segments
+    .map(segment => segment.path)
+    .join('/')
+    .startsWith('onboarding/github/callback');
+
+/**
+ * First-login screens, full screen: the side menu and the top bar would only show entries that
+ * cannot be opened yet. Mount it before `AUTHENTICATED_SHELL_ROUTE`; with no match the router
+ * backtracks to it.
+ */
+export const ONBOARDING_SCREEN_ROUTE: Route = {
+  path: '',
+  component: OnboardingShellComponent,
+  canActivate: [authGuard, organizationSessionGuard],
+  children: [
+    {
+      path: 'onboarding',
+      canMatch: [outsideOAuthReturn],
+      canActivate: [onboardingGuard],
+      loadChildren: () =>
+        import('../../features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+    },
+  ],
+};
+
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
   path: '',
   component: MainLayoutComponent,
   canActivate: [authGuard, organizationSessionGuard],
   children: [
+    // Only the OAuth return gets here: `ONBOARDING_SCREEN_ROUTE` takes the rest of onboarding.
     {
       path: 'onboarding',
       canActivate: [onboardingGuard],
@@ -108,13 +142,39 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       canActivate: [gatesGuard],
       children: [
         {
+          path: 'help',
+          loadChildren: () => import('../../features/help/help.routes').then(m => m.HELP_ROUTES),
+        },
+        {
           path: 'profile',
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
         },
         {
+          // "Términos y condiciones" of the sidebar footer: a placeholder page until legal lands.
+          path: 'terms',
+          title: () => inject(I18nPort).t('navbar.sidebar.terms'),
+          data: { preload: true },
+          loadComponent: () =>
+            import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
+        },
+        {
+          // "Preparar mi equipo": outside /onboarding on purpose, so the onboarding guard never
+          // sees it; gatesGuard (parent) keeps it closed until the onboarding is done.
+          path: 'desktop-setup',
+          // Students only (the profile card uses the same capability); others get the 404.
+          canMatch: [hiddenPermissionGuard('viewOwnAttempts')],
+          title: () => inject(I18nPort).t('desktopSetup.title'),
+          loadComponent: () =>
+            import('../../features/desktop-setup/pages/desktop-setup-page/desktop-setup-page.component').then(
+              m => m.DesktopSetupPageComponent,
+            ),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
         },
@@ -137,6 +197,8 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
+          // The sidebar item (Billetera) and the page's own section name the trail.
+          data: { breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
@@ -148,6 +210,12 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },
         {
+          path: 'game-rooms',
+          title: sectionTitle('gameRooms'),
+          loadChildren: () =>
+            import('../../features/casino/casino.routes').then(m => m.CASINO_ROUTES),
+        },
+        {
           path: 'roadmap',
           loadChildren: () =>
             import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
@@ -155,6 +223,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'ranking',
           title: sectionTitle('ranking'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
         },
@@ -182,7 +251,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin/ia-governance',
-          canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+          canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
           loadChildren: () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,
@@ -209,6 +278,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'dashboard',
           title: sectionTitle('dashboard'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
         },

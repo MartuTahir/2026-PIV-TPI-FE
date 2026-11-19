@@ -296,7 +296,7 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
-  it('identifies a locked recovery challenge and explains when it becomes available', () => {
+  it('keeps a recovery waiting for lives out of the blocked group', () => {
     const recovery: UnitNodeEntry = {
       ...locked('recovery', 'lives_available', 'practical-challenge'),
       livesPolicy: 'RECOVERY',
@@ -304,13 +304,64 @@ describe('UnitNodeListComponent', () => {
     };
     const el = render([recovery]);
     const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('freeLives', 2);
+    fixture.detectChanges();
     const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
 
     expect(el.textContent).toContain('Rescate de emergencia');
-    expect(el.textContent).toContain(reasonText('lives_available'));
+    expect(el.textContent).toContain('Solo sin vidas');
+    expect(el.textContent).not.toContain(reasonText('lives_available'));
+    expect(rows[0]?.group).toBe('open');
     expect(rows[0]?.typeIcon).toBe('heart');
     expect(rows[0]?.statusIcon).toBe('heart');
-    expect(rows[0]?.detailMeta).toContain('Recuperación de vida');
+    expect(rows[0]?.meta).toContain('Recuperación de vida');
+  });
+
+  it('uses the fallback recovery title in the accessible action name', () => {
+    const recovery: UnitNodeEntry = {
+      ...locked('recovery-without-title', 'lives_available', 'practical-challenge'),
+      livesPolicy: 'RECOVERY',
+      title: undefined,
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('freeLives', 0);
+    fixture.detectChanges();
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+
+    expect(rows[0]?.action?.ariaLabel).toBe('Ir al desafío: Recuperación de vida');
+  });
+
+  it('never shows a completed recovery node as approved and offers it only without lives', () => {
+    const recovery: UnitNodeEntry = {
+      id: 'recovery-done',
+      type: 'practical-challenge',
+      status: 'completed',
+      title: 'Rescate de emergencia',
+      isMandatory: true,
+      livesPolicy: 'RECOVERY',
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    // Unknown lives (still loading, or a preview without lives) do not claim availability.
+    expect(el.textContent).not.toContain('Recuperar vida');
+    expect(el.textContent).not.toContain('Solo sin vidas');
+    expect(el.textContent).toContain('Recuperación');
+
+    fixture.componentRef.setInput('freeLives', 0);
+    fixture.detectChanges();
+
+    expect(el.textContent).not.toContain('Aprobado');
+    expect(el.textContent).toContain('Recuperar vida');
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+    expect(rows[0]?.group).toBe('open');
+    expect(rows[0]?.statusTone).toBe('gold');
+    expect(rows[0]?.statusIcon).toBe('heart');
+
+    fixture.componentRef.setInput('freeLives', 1);
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Aprobado');
+    expect(el.textContent).toContain('Solo sin vidas');
   });
 
   it('keeps a hidden blocker unnamed when its id is known from the fog', () => {
@@ -559,6 +610,56 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Se habilita el 24/10/2026 a las 14:30');
   });
 
+  it('never prints "Se habilita el" without a date when the window already closed', () => {
+    const expired: UnitNodeEntry = {
+      ...locked('closed', 'date_restricted'),
+      availableUntil: '2020-01-01T00:00:00Z',
+    };
+    const el = render([expired]);
+    expect(el.textContent).toContain('Estuvo disponible hasta');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('says when a node opens only once, in the availability notice', () => {
+    const opens = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const el = render([
+      { ...locked('later', 'date_restricted'), availableFrom: opens, availableAt: opens },
+    ]);
+    expect(el.textContent).toContain('Se habilitará el');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('does not print a past unlock date for a node whose window already closed', () => {
+    const el = render([
+      {
+        ...locked('closed-with-date', 'date_restricted'),
+        availableAt: '24/10/2026',
+        availableUntil: '2020-01-01T00:00:00Z',
+      },
+    ]);
+    expect(el.textContent).toContain('Estuvo disponible hasta');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('falls back to a plain date lock when the backend gives no date at all', () => {
+    const el = render([locked('undated', 'date_restricted')]);
+    expect(el.textContent).toContain('No está disponible por fecha.');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('writes the availability in the compact row itself, on the line of the name and without a tooltip', () => {
+    const soon = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+    const el = render([{ ...pending, availableUntil: soon }]);
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    const row = el.querySelector('.compact-node')!;
+    expect(row.querySelector('.availability-chip')?.textContent).toContain('Últimas horas');
+    expect(row.querySelector('.availability-chip-danger')).not.toBeNull();
+    expect(row.querySelector('.compact-node-name')?.nextElementSibling?.className).toContain(
+      'availability-chip',
+    );
+  });
+
   describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
     const done: UnitNodeEntry = { ...read, id: 'a', title: 'Variables' };
     const open: UnitNodeEntry = { ...pending, id: 'b', title: 'Condicionales' };
@@ -651,7 +752,7 @@ describe('UnitNodeListComponent', () => {
 
       expect(lines(el)).toEqual([
         'Requiere: Variables · cumplido , al menos 500 XP',
-        'Te faltan 180 XP',
+        'Necesitás 180 XP más',
       ]);
     });
 

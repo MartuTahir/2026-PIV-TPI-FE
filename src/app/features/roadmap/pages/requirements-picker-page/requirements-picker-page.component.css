@@ -378,7 +378,9 @@
 
 .access-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
@@ -399,7 +401,9 @@
   color: var(--tpi-text);
 }
 
+/* An error takes its own row above the buttons: beside them the panel left it one word wide. */
 .foot-status.is-error {
+  flex-basis: 100%;
   color: var(--tpi-danger);
   white-space: normal;
 }
@@ -521,4 +525,16 @@
     position: static;
     max-height: none;
   }
+}
+
+.page-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.combine-btn-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }

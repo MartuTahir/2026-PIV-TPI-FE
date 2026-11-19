@@ -1,0 +1,171 @@
+<form class="form" novalidate (submit)="save($event)">
+  <generic-section-card [title]="'casino.groups.general' | t" [headingLevel]="2">
+    <div class="fields">
+      <generic-input
+        class="wide"
+        [label]="'casino.form.name' | t"
+        [maxlength]="nameMaxLength"
+        [error]="errorOf(roomForm.name())"
+        [formField]="roomForm.name"
+      />
+      <generic-time-field
+        [label]="'casino.form.opensAt' | t"
+        [hourLabel]="'casino.form.hour' | t"
+        [minuteLabel]="'casino.form.minute' | t"
+        [hint]="'casino.form.scheduleHint' | t"
+        [(value)]="roomForm.opensAt().value"
+      />
+      <generic-time-field
+        [label]="'casino.form.closesAt' | t"
+        [hourLabel]="'casino.form.hour' | t"
+        [minuteLabel]="'casino.form.minute' | t"
+        [error]="errorOf(roomForm.closesAt())"
+        [(value)]="roomForm.closesAt().value"
+      />
+      <generic-input
+        type="text"
+        inputmode="numeric"
+        [label]="'casino.config.sessionsPerDay' | t"
+        [error]="errorOf(roomForm.sessionsPerDay())"
+        [formField]="roomForm.sessionsPerDay"
+      />
+      <generic-input
+        type="text"
+        inputmode="numeric"
+        [label]="'casino.config.turnTimeout' | t"
+        [unit]="'casino.form.unit.seconds' | t"
+        [error]="errorOf(roomForm.turnTimeoutSeconds())"
+        [formField]="roomForm.turnTimeoutSeconds"
+      />
+      <generic-input
+        type="text"
+        inputmode="numeric"
+        [label]="'casino.config.idleTimeout' | t"
+        [unit]="'casino.form.unit.seconds' | t"
+        [error]="errorOf(roomForm.idleTimeoutSeconds())"
+        [formField]="roomForm.idleTimeoutSeconds"
+      />
+    </div>
+    @if (hasSchedule()) {
+      <generic-button type="button" variant="ghost" size="sm" (click)="clearSchedule()">
+        {{ 'casino.form.clearSchedule' | t }}
+      </generic-button>
+    }
+  </generic-section-card>
+
+  @for (group of groups(); track group.title) {
+    <generic-section-card [title]="'casino.groups.' + group.title | t" [headingLevel]="2">
+      <div class="fields">
+        @if (group.title === 'match') {
+          <generic-segmented
+            [label]="'casino.config.mode' | t"
+            [options]="modeOptions()"
+            [formField]="roomForm.mode"
+          />
+          <generic-segmented
+            [label]="'casino.config.points' | t"
+            [options]="pointsOptions()"
+            [formField]="roomForm.points"
+          />
+          <generic-segmented
+            [label]="'casino.form.flor.label' | t"
+            [options]="florOptions()"
+            [formField]="roomForm.withFlor"
+          />
+        }
+        @if (group.title === 'rules') {
+          <generic-select
+            [label]="'casino.config.blackjackPayout' | t"
+            [options]="payoutOptions()"
+            [formField]="roomForm.blackjackPayout"
+          />
+          <generic-switch
+            [label]="'casino.config.allowDouble' | t"
+            [(checked)]="roomForm.allowDouble().value"
+          />
+          <generic-switch
+            [label]="'casino.config.allowSplit' | t"
+            [(checked)]="roomForm.allowSplit().value"
+          />
+          <generic-switch
+            [label]="'casino.config.allowInsurance' | t"
+            [(checked)]="roomForm.allowInsurance().value"
+          />
+          <generic-switch
+            [label]="'casino.config.dealerHitsSoft17' | t"
+            [(checked)]="roomForm.dealerHitsSoft17().value"
+          />
+        }
+        @for (field of group.fields; track field.key) {
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            [label]="'casino.' + field.label | t"
+            [unit]="field.unit ? ('casino.form.unit.' + field.unit | t) : ''"
+            [hint]="field.hint ? ('casino.form.hint.' + field.hint | t) : ''"
+            [error]="errorOf(roomForm[field.key]())"
+            [formField]="roomForm[field.key]"
+          />
+        }
+      </div>
+    </generic-section-card>
+  }
+
+  @if (game() === 'ROULETTE') {
+    <generic-section-card
+      [title]="'casino.groups.betTypes' | t"
+      [description]="'casino.form.betTypes.hint' | t"
+      [headingLevel]="2"
+    >
+      @if (errorOf(roomForm.betTypes()); as message) {
+        <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+      }
+      <div class="fields">
+        @for (type of betTypes; track type) {
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            [label]="
+              'casino.form.betTypes.payoutOf' | t: { type: 'casino.betType.' + key(type) | t }
+            "
+            [error]="errorOf(roomForm.betTypes[type].payout())"
+            [formField]="roomForm.betTypes[type].payout"
+          />
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            [label]="
+              'casino.form.betTypes.maxBetOf' | t: { type: 'casino.betType.' + key(type) | t }
+            "
+            [unit]="'casino.form.unit.chips' | t"
+            [error]="errorOf(roomForm.betTypes[type].maxBet())"
+            [formField]="roomForm.betTypes[type].maxBet"
+          />
+        }
+      </div>
+    </generic-section-card>
+  }
+
+  @if (error(); as message) {
+    <generic-callout tone="danger" [live]="true">
+      {{ message }}
+      @if (conflict()) {
+        <generic-button action type="button" variant="ghost" size="sm" (click)="reload.emit()">
+          {{ 'casino.form.reload' | t }}
+        </generic-button>
+      }
+    </generic-callout>
+  }
+
+  <div class="actions">
+    <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="cancelled.emit()">
+      {{ 'casino.form.cancel' | t }}
+    </generic-button>
+    <generic-button type="submit" variant="primary" [disabled]="saving()">
+      {{
+        (saving() ? 'casino.form.saving' : editing() ? 'casino.form.save' : 'casino.form.create')
+          | t
+      }}
+    </generic-button>
+  </div>
+</form>

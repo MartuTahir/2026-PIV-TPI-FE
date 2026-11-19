@@ -21,7 +21,6 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
       [allowEmptyOptions]="true"
       [allowAll]="allowPlatform()"
       [extraIds]="extraCourseIds()"
-      [hint]="'admin.teacherPanel.courseForm.pickedHint' | t"
       [value]="courseId() ?? ''"
       (valueChange)="pick($event)"
     />

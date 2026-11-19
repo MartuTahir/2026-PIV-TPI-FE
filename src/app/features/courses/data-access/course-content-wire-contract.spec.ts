@@ -213,4 +213,32 @@ describe('course content wire contract (interceptor conversion)', () => {
 
     expect(await result).toBeNull();
   });
+
+  it('reads the description and the revision of a content', async () => {
+    const result = firstValueFrom(service.getContent('k1'));
+
+    const request = controller.expectOne('/api/course/course-contents/k1');
+    expect(request.request.method).toBe('GET');
+    request.flush({ ...FILE_CONTENT_ON_THE_WIRE, description: 'Leer antes', row_version: 4 });
+
+    const content = await result;
+    expect(content.description).toBe('Leer antes');
+    expect(content.rowVersion).toBe(4);
+  });
+
+  it('edits the title and description with the revision as a quoted If-Match', async () => {
+    const result = firstValueFrom(
+      service.updateContent('k1', { title: 'Informe final', description: 'Nueva nota' }, 4),
+    );
+
+    const request = controller.expectOne('/api/course/course-contents/k1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('If-Match')).toBe('"4"');
+    expect(request.request.body).toEqual({ title: 'Informe final', description: 'Nueva nota' });
+    request.flush({ ...FILE_CONTENT_ON_THE_WIRE, title: 'Informe final', row_version: 5 });
+
+    const content = await result;
+    expect(content.title).toBe('Informe final');
+    expect(content.rowVersion).toBe(5);
+  });
 });

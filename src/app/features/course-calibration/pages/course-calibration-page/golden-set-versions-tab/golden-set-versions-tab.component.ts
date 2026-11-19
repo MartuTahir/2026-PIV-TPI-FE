@@ -25,11 +25,13 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   failureAnswer,
@@ -38,6 +40,7 @@ import {
   MIN_CASES,
   VersionState,
 } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseGoldenSetsService,
   IdempotencyKeys,
@@ -77,6 +80,24 @@ interface PendingDelete {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoldenSetVersionsTabComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'courses.calibration.goldenSets');
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly api = inject(CourseGoldenSetsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -92,8 +113,9 @@ export class GoldenSetVersionsTabComponent {
 
   /** The tab shows a failed read itself, with a retry. */
   readonly goldenSets = this.api.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
-  readonly baseVersions = this.api.baseVersionsResource(() =>
-    this.canWrite() ? this.courseId() : undefined,
+  readonly baseVersions = this.api.baseVersionsResource(
+    () => (this.canWrite() ? this.courseId() : undefined),
+    QUIET_WIRE,
   );
 
   readonly baseOptions = computed<GenericSelectOption[]>(() =>
@@ -177,6 +199,15 @@ export class GoldenSetVersionsTabComponent {
     const name = this.name().trim();
     if (!name) {
       this.error.set(this.i18n.t('courses.calibration.goldenSet.nameRequired'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.goldenSets.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.goldenSet.nameTaken'));
       return;
     }
     const courseId = this.courseId();

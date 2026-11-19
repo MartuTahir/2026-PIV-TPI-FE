@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -12,6 +12,7 @@ import {
   AttendanceClaim,
   AttendanceClass,
   AttendanceClassDetail,
+  AttendanceClassPageResponse,
   AttendanceHistory,
   AttendanceLive,
   AttendanceMyHistory,
@@ -99,10 +100,34 @@ export class AttendanceService {
 
   /** Classes of a cohort on a given day (`YYYY-MM-DD`); used to detect an existing one. */
   classesOfDay(cohortId: string, date: string): Observable<AttendanceClass[]> {
-    return this.http.get<AttendanceClass[]>(
-      `${this.cohortUrl(cohortId)}/classes?date=${encodeURIComponent(date)}`,
-      { context: quiet() },
-    );
+    return this.http
+      .get<AttendanceClassPageResponse | AttendanceClass[]>(
+        `${this.cohortUrl(cohortId)}/classes?date=${encodeURIComponent(date)}&size=100`,
+        { context: quiet() },
+      )
+      .pipe(
+        map(response => {
+          if (Array.isArray(response)) {
+            return response;
+          }
+          return response?.content ?? [];
+        }),
+      );
+  }
+
+  /** Paginated classes of a cohort, optionally filtered by date (`YYYY-MM-DD`). */
+  classes(
+    cohortId: string,
+    options?: { date?: string; page?: number; size?: number },
+  ): Observable<AttendanceClassPageResponse> {
+    const params: Record<string, string | number> = {};
+    if (options?.date) params['date'] = options.date;
+    if (options?.page !== undefined) params['page'] = options.page;
+    if (options?.size !== undefined) params['size'] = options.size;
+    return this.http.get<AttendanceClassPageResponse>(`${this.cohortUrl(cohortId)}/classes`, {
+      params,
+      context: quiet(),
+    });
   }
 
   createClass(
@@ -155,8 +180,18 @@ export class AttendanceService {
   myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
     return this.http.resource<AttendanceMyHistory>(() => {
       const id = cohortId();
-      return id ? { url: `${this.cohortUrl(id)}/me`, context: quiet() } : undefined;
+      return id ? this.myHistoryQuietRequest(id) : undefined;
     });
+  }
+
+  /** Same as {@link myHistory}, for a caller that reads several cohorts at once. */
+  getMyHistory(cohortId: string): Observable<AttendanceMyHistory> {
+    const { url, context } = this.myHistoryQuietRequest(cohortId);
+    return this.http.get<AttendanceMyHistory>(url, { context });
+  }
+
+  private myHistoryQuietRequest(cohortId: string): { url: string; context: HttpContext } {
+    return { url: `${this.cohortUrl(cohortId)}/me`, context: quiet() };
   }
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */

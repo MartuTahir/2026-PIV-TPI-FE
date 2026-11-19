@@ -2,6 +2,7 @@ import { I18nPort } from '../../../../core/i18n';
 import type { RegionalFormatService } from '../../../../core/format';
 import {
   MarketplaceOffer,
+  isAiCreditsPoolEmpty,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
@@ -26,7 +27,14 @@ function stockOf(
   soldOut: boolean,
 ): { text: string; urgent: boolean } {
   if (soldOut) {
-    return { text: i18n.t('marketplace.shop.soldOut'), urgent: true };
+    return {
+      text: i18n.t(
+        isAiCreditsPoolEmpty(offer)
+          ? 'marketplace.shop.aiCreditsSoldOut'
+          : 'marketplace.shop.soldOut',
+      ),
+      urgent: true,
+    };
   }
   if (!offer.limitedStock) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
@@ -56,7 +64,9 @@ export function toShopOffer(
   balance: number | null | undefined,
   format?: Pick<RegionalFormatService, 'date'>,
 ): ShopOffer {
-  const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
+  // An AI credits offer also runs out when LLM has no package left in its pool.
+  const soldOut =
+    (offer.limitedStock && (offer.availableStock ?? 0) <= 0) || isAiCreditsPoolEmpty(offer);
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(i18n, offer, soldOut);
   const expiry = format ? formatPublicationExpiry(i18n, format, offer.publicationExpiresAt) : null;
@@ -82,7 +92,6 @@ export function toShopOffer(
       stock,
       sold: '',
       publicationExpiry: expiry,
-      facts: [stock, ...(expiry ? [expiry] : [])],
     },
   };
 }

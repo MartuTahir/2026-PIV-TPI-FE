@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
@@ -5,6 +6,8 @@ import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { InventoryItemPopupComponent } from './inventory-item-popup.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
 
 const SHIELD: AccountingItem = {
   id: 'i1',
@@ -18,6 +21,7 @@ const THEORY = ITEM_SCOPE_SECTIONS.find(section => section.scope === 'THEORETICA
 describe('InventoryItemPopupComponent', () => {
   let fixture: ComponentFixture<InventoryItemPopupComponent>;
   let host: HTMLElement;
+  const appMascot = signal<MascotKind>('ROBOT');
 
   const open = (inputs: Record<string, unknown>): void => {
     fixture.componentRef.setInput('item', SHIELD);
@@ -34,9 +38,13 @@ describe('InventoryItemPopupComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+      ],
       imports: [InventoryItemPopupComponent],
     }).compileComponents();
+    appMascot.set('ROBOT');
     fixture = TestBed.createComponent(InventoryItemPopupComponent);
     host = fixture.nativeElement as HTMLElement;
   });
@@ -86,6 +94,45 @@ describe('InventoryItemPopupComponent', () => {
 
     expect(host.querySelector('.scope-row .muted')?.textContent).toContain('1 libre');
     expect(host.querySelector('.scope-row .muted')?.textContent).not.toContain('1 libres');
+  });
+
+  it('marks an item that is usable in exams and explains the marker', () => {
+    open({ from: 'pool', free: 2, item: { ...SHIELD, usableInExams: true } });
+    const badges = Array.from(host.querySelectorAll('.scope-row generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+
+    expect(host.querySelector('.exam-mark')?.textContent?.trim()).toBe('E');
+    expect(badges).toContain('Exámenes');
+    expect(host.textContent).toContain('La E indica que también sirve en exámenes.');
+  });
+
+  it('omits the exam marker and badge when the item is not usable in exams', () => {
+    open({ from: 'pool', free: 2, item: { ...SHIELD, usableInExams: false } });
+    const badges = Array.from(host.querySelectorAll('.scope-row generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+
+    expect(host.querySelector('.exam-mark')).toBeNull();
+    expect(badges).not.toContain('Exámenes');
+    expect(host.textContent).toContain(
+      'No se usa en exámenes: en un examen se queda en la mochila.',
+    );
+  });
+
+  it('has the mascot peek over the bottom edge when the organization has one', () => {
+    open({ from: 'pool', free: 2 });
+
+    expect(host.querySelector('.peek app-platform-mascot')).not.toBeNull();
+  });
+
+  it('draws neither the mascot nor the strip it peeks from when the organization has none', () => {
+    appMascot.set('NONE');
+    open({ from: 'pool', free: 2 });
+
+    expect(host.querySelector('.peek')).toBeNull();
+    expect(host.querySelector('app-platform-mascot')).toBeNull();
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Escudo');
   });
 
   it('points its arrow down when it opens above the tile', () => {

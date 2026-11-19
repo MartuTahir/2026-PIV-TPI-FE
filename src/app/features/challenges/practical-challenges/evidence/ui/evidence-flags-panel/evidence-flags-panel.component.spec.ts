@@ -6,7 +6,7 @@ import { EvidenceFlagsPanelComponent } from './evidence-flags-panel.component';
 
 /**
  * The flags panel of DSH-005: it states once that flags prompt review and are
- * never findings, and an unknown code receives a human fallback.
+ * never findings, and an unknown code is shown verbatim.
  */
 describe('EvidenceFlagsPanelComponent', () => {
   let fixture: ComponentFixture<EvidenceFlagsPanelComponent>;
@@ -47,18 +47,31 @@ describe('EvidenceFlagsPanelComponent', () => {
     expect(text()).toContain('La cadena de eventos no cierra');
   });
 
-  it('renders an unknown flag using the safe translated fallback', () => {
+  it('shows CAPTURE_DISABLED with its text and the strongest badge tone', () => {
+    fixture.componentRef.setInput('flags', [
+      { code: 'CAPTURE_DISABLED', severity: 'SERIOUS', evidenceEventIds: ['evt-1'], detail: null },
+      { code: 'CHAIN_BREAK', severity: 'REVIEW', evidenceEventIds: ['evt-2'], detail: null },
+    ] satisfies EvidenceFlag[]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('La extensión que registra la actividad quedó deshabilitada');
+    expect(component.tone('CAPTURE_DISABLED')).toBe('danger');
+    expect(component.tone('CHAIN_BREAK')).toBe('neutral');
+  });
+
+  it('renders an unknown flag code verbatim (CON-501)', () => {
     fixture.componentRef.setInput('flags', [
       { code: 'SOME_FUTURE_FLAG', severity: 'REVIEW', evidenceEventIds: [], detail: null },
     ] satisfies EvidenceFlag[]);
     fixture.detectChanges();
 
-    expect(text()).not.toContain('SOME_FUTURE_FLAG');
-    expect(text()).toContain('Información no clasificada');
+    expect(text()).toContain('SOME_FUTURE_FLAG');
   });
 
-  it('never exposes an unknown flag code as a label', () => {
-    expect(component.label('SOME_FUTURE_FLAG')).toBe('Información no clasificada');
+  it('labels the new AI signals with words and an unknown one with its code', () => {
+    expect(component.label('AGENT_TEST_LOOP')).toBe('Ciclo repetido de pruebas con el agente');
+    expect(component.label('DELEGATED_STATEMENT')).toBe('Consigna delegada al asistente');
+    expect(component.label('SOME_FUTURE_FLAG')).toBe('SOME_FUTURE_FLAG');
   });
 
   it('emits the clicked flag', () => {

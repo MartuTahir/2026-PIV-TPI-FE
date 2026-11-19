@@ -140,15 +140,6 @@ describe('ProvisioningBannersComponent', () => {
     expect(useRepository).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the baseline notice when the snapshot was updated', () => {
-    fixture.componentRef.setInput('baselineNotice', true);
-    render('READY');
-
-    expect(host.querySelector('#baseline-notice')?.textContent).toContain(
-      i18n.t('challengeProvisioning.baselineUpdated'),
-    );
-  });
-
   it('moves focus to the retry only when the creation fails after editing', async () => {
     render('PROVISIONING');
     expect(host.contains(document.activeElement)).toBe(false);

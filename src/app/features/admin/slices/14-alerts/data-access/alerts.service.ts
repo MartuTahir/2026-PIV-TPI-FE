@@ -14,7 +14,6 @@ import {
   AlertPageQuery,
   AlertSummary,
   AlertNotificationRequest,
-  AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
@@ -47,38 +46,6 @@ export class AlertsService {
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
         : ALERT_THRESHOLDS_ENDPOINT;
-    });
-  }
-
-  /**
-   * Reactive resource to list internal alerts, optionally filtered by status and course identifier.
-   * The Backoffice reads it in the background for its counters and the overview block, which shows
-   * a failure itself, so it raises no global toast.
-   *
-   * @param status optional signal providing the alert status filter.
-   * @param courseId optional signal providing the course filter.
-   */
-  alertsResource(
-    status?: Signal<AlertStatus | null>,
-    courseId?: Signal<string | null>,
-  ): HttpResourceRef<Alert[] | undefined> {
-    return this.http.resource<Alert[]>(() => {
-      const params = new URLSearchParams();
-      const currentStatus = status?.();
-      const currentCourse = courseId?.();
-
-      if (currentStatus) {
-        params.set('status', currentStatus);
-      }
-      if (currentCourse) {
-        params.set('courseId', currentCourse);
-      }
-
-      const query = params.toString();
-      return {
-        url: query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT,
-        context: skipErrorToast(),
-      };
     });
   }
 
@@ -129,7 +96,9 @@ export class AlertsService {
       if (value.q) params.set('q', value.q);
       value.indicators?.forEach(indicator => params.append('indicators', indicator));
       value.courses?.forEach(course => params.append('courses', course));
+      if (value.indicator) params.set('indicator', value.indicator);
       if (value.globalMatch) params.set('globalMatch', 'true');
+      if (value.sort) params.set('sort', value.sort);
       const url = `${endpoint}/page?${params}`;
       return explained ? { url, context: skipErrorToast() } : url;
     });
@@ -186,6 +155,20 @@ export class AlertsService {
   }
 
   /**
+   * Logically removes a manual alert. The record stays on the server and the notices already sent
+   * are not withdrawn. The page shows a failure in its callout, so no toast or banner repeats it.
+   *
+   * @param id manual alert unique identifier.
+   */
+  deleteManualAlert(id: string): Observable<void> {
+    return this.http.delete<void>(`${MANUAL_ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      context: new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+    });
+  }
+
+  /**
    * Dispatches manual notification to students affected by an active alert (HU23 / S3-28 / S3-30).
    *
    * @param id alert unique identifier.
@@ -212,11 +195,6 @@ export class AlertsService {
       headers: { 'Idempotency-Key': idempotencyKey },
       context: skipErrorToast(),
     });
-  }
-
-  /** Every manual alert the admin can see, newest first (#11865). */
-  manualAlertsResource(): HttpResourceRef<ManualAlert[] | undefined> {
-    return this.http.resource<ManualAlert[]>(() => MANUAL_ALERTS_ENDPOINT);
   }
 
   /**

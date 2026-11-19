@@ -142,67 +142,25 @@
       />
     </div>
 
-    <!-- Markdown Content Editor with Write / Preview Tabs -->
-    <div class="field-group markdown-editor-group">
-      <generic-tabs
-        #editorTabsRef
-        idPrefix="post-editor"
-        [tabs]="editorTabs()"
-        [activeId]="activeTab()"
-        (activeIdChange)="activeTab.set($event)"
-        [ariaLabel]="'community.postEditor.tabsAriaLabel' | t"
+    <!--
+      Markdown or HTML (the author picks), with a preview tab that renders the draft as the thread
+      will show it and the formatting bar in Markdown mode.
+    -->
+    <div class="field-group">
+      <app-community-content-editor
+        [label]="'community.postEditor.contentLabel' | t"
+        [placeholder]="'community.postEditor.contentPlaceholder' | t"
+        [value]="content()"
+        (valueChange)="edit('contentMarkdown', $event)"
+        [format]="contentFormat()"
+        (formatChange)="onFormatChange($event)"
+        [error]="fieldError('contentMarkdown')"
+        [maxLength]="contentMaxLength"
+        [showCount]="true"
+        [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
+        [required]="true"
+        [disabled]="isBodyDisabled()"
       />
-
-      <div
-        role="tabpanel"
-        [id]="editorTabsRef.panelId(activeTab())"
-        [attr.aria-labelledby]="editorTabsRef.tabId(activeTab())"
-        class="tabpanel-content"
-      >
-        @if (activeTab() === 'write') {
-          <app-markdown-toolbar
-            #markdownToolbar
-            [textareaId]="bodyTextareaId()"
-            [disabled]="isBodyDisabled()"
-          />
-          <generic-textarea
-            (keydown)="markdownToolbar.handleShortcut($event)"
-            [label]="'community.postEditor.contentLabel' | t"
-            [placeholder]="'community.postEditor.contentPlaceholder' | t"
-            [value]="content()"
-            (valueChange)="edit('contentMarkdown', $event)"
-            [error]="fieldError('contentMarkdown')"
-            [maxLength]="contentMaxLength"
-            [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
-            [showCount]="true"
-            [required]="true"
-            [disabled]="isBodyDisabled()"
-          />
-          @if (!isResolution() && !isEditMode() && agentAvailable()) {
-            <div class="agent-mention">
-              <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                [disabled]="isFormDisabled()"
-                (click)="insertAgentMention()"
-              >
-                {{ 'community.agentNote.mention' | t }}
-              </button>
-            </div>
-          }
-        } @else {
-          <div class="markdown-preview">
-            @if (content().trim(); as text) {
-              <app-community-markdown [source]="text" />
-            } @else {
-              <p class="preview-empty">{{ 'community.postEditor.previewEmpty' | t }}</p>
-            }
-          </div>
-        }
-      </div>
     </div>
 
     <!-- The question must exist before the page can request a signed attachment URL. -->
@@ -222,7 +180,6 @@
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
-        [required]="true"
         [disabled]="isFormDisabled()"
         [error]="fieldError('tags')"
         [tags]="tags()"

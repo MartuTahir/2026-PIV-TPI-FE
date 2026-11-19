@@ -57,6 +57,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
 import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
+import { EvidenceAiUsageComponent } from '../../ui/evidence-ai-usage/evidence-ai-usage.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
 import { evidenceDefaultRange } from '../../data-access/evidence-default-range';
 import { EVIDENCE_UUID } from '../../data-access/evidence-telemetry-query';
@@ -124,6 +125,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceTelemetryComponent,
     EvidenceSimilarityComponent,
     EvidenceProvenanceComponent,
+    EvidenceAiUsageComponent,
     EvidenceWorkProfileComponent,
   ],
   template: `
@@ -199,14 +201,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       @case ('ready') {
         <div class="evidence-page">
           @if (summary(); as data) {
-            <app-evidence-summary-header
-              [summary]="data"
-              [embedded]="embedded()"
-              [studentName]="studentName()"
-              [timeRange]="selectedRange()"
-              [attemptLabel]="attemptLabel()"
-              (flagClicked)="onFlagClicked($event)"
-            />
+            @if (!embedded()) {
+              <app-evidence-summary-header
+                [summary]="data"
+                [embedded]="embedded()"
+                [studentName]="studentName()"
+                [timeRange]="selectedRange()"
+                [attemptLabel]="attemptLabel()"
+                (flagClicked)="onFlagClicked($event)"
+              />
+            }
             <generic-tabs idPrefix="professor-review" [tabs]="tabs()" [(activeId)]="activeTab" />
             <section
               class="evidence-tab"
@@ -317,6 +321,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   </div>
                 }
                 <app-evidence-timeline
+                  [attemptId]="data.attemptId"
                   [items]="items()"
                   [gaps]="visibleGaps()"
                   [sessions]="summary()?.sessions ?? []"
@@ -398,6 +403,8 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <app-evidence-similarity
                   [attemptId]="data.attemptId"
                   [cohortId]="courseCohortId()"
+                  [ownerName]="studentName() ?? null"
+                  [attemptNumber]="currentAttemptNumber()"
                 />
               }
             </section>
@@ -411,6 +418,10 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
             >
               @if (activeTab() === 'origin') {
                 <app-evidence-provenance [attemptId]="data.attemptId" />
+                <app-evidence-ai-usage
+                  [attemptId]="data.attemptId"
+                  (eventSelected)="onTelemetryReference($event)"
+                />
                 <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"
@@ -998,6 +1009,15 @@ export class EvidencePanelPageComponent {
   private readonly currentChallenge = computed(() => {
     const breakdown = this.challengeBreakdown.hasValue() ? this.challengeBreakdown.value() : null;
     return breakdown?.challenges.find(item => item.challengeId === this.challengeId());
+  });
+  /**
+   * The number of the attempt being read among the ones of its student, when the panel was opened from
+   * the grades (which name the course, the student and the challenge); null otherwise.
+   */
+  readonly currentAttemptNumber = computed<number | null>(() => {
+    const attemptId = this.summary()?.attemptId;
+    const attempt = this.currentChallenge()?.attempts.find(item => item.attemptId === attemptId);
+    return attempt?.attemptNumber ?? null;
   });
   readonly attemptTabs = computed<EvidenceAttemptTab[]>(() => {
     this.i18n.lang();

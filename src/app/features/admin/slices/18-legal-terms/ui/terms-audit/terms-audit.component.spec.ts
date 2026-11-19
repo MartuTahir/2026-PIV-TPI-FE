@@ -128,7 +128,7 @@ describe('TermsAuditComponent', () => {
     expect(asked()).toEqual({
       filters: { action: '', version: '', user: '', role: '', from: '', to: '' },
       page: 0,
-      size: 10,
+      size: 20,
     });
   });
 
@@ -339,11 +339,11 @@ describe('TermsAuditComponent', () => {
   });
 
   it('shows the pager only once there is more than a page', async () => {
-    const { fixture, value } = await create(pageOf([entry()], 10));
+    const { fixture, value } = await create(pageOf([entry()], 20));
     open(fixture);
     expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
 
-    value.set(pageOf([entry()], 11));
+    value.set(pageOf([entry()], 21));
     fixture.detectChanges();
 
     expect(elementOf(fixture).querySelector('generic-pagination')).toBeTruthy();

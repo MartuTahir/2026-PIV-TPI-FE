@@ -11,7 +11,8 @@
  * Kind of content: a file stored in the object storage, an external address, or a public
  * GitHub repository pinned to one commit.
  */
-export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+export type CourseContentType =
+  'FILE' | 'HTML_INTERACTIVE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
 
 /** The commit a GITHUB_REPO content is pinned to; what students browse is that commit. */
 export interface CourseContentRepository {
@@ -50,6 +51,16 @@ export interface CourseContent {
   size: number | null;
   status: CourseContentStatus;
   createdDatetime: string;
+  /** Optional note the teacher writes about the content. */
+  description?: string | null;
+  /** Revision of the content, sent back as the quoted `If-Match` of an edit. */
+  rowVersion?: number;
+}
+
+/** Payload of PATCH /course-contents/{id}: the title and the description, without replacing anything. */
+export interface UpdateCourseContentRequest {
+  title?: string;
+  description?: string;
 }
 
 /** Payload of POST /course-cohorts/{id}/contents. */
@@ -109,6 +120,29 @@ export interface SectionContentPublishRequest {
   courseSectionId: string;
 }
 
+/**
+ * Body of `POST /course-contents/{id}/replace`: a new version of a published content, under the
+ * same id. A file sends `fileName`, `contentType` and `size`; a link or an external video sends
+ * `externalUrl`. `title` is optional and keeps the current one when omitted.
+ */
+export interface ReplaceCourseContentRequest {
+  title?: string;
+  externalUrl?: string;
+  /** Only for an external video. */
+  transcriptUrl?: string;
+  fileName?: string;
+  contentType?: string;
+  size?: number;
+}
+
+/**
+ * Where a file replacement is: asking for the upload URL, sending the bytes, or confirming them.
+ * The last event carries the content with its new version.
+ */
+export type ContentReplaceProgress =
+  | { readonly stage: 'preparing' | 'uploading' | 'confirming' }
+  | { readonly stage: 'done'; readonly content: CourseContent };
+
 /** Largest file the backend accepts, in bytes. */
 export const MAX_CONTENT_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -117,6 +151,7 @@ export const MAX_CONTENT_FILE_MB = 20;
 
 /** Maximum lengths accepted by the backend. */
 export const CONTENT_TITLE_MAX_LENGTH = 200;
+export const CONTENT_DESCRIPTION_MAX_LENGTH = 2000;
 export const CONTENT_URL_MAX_LENGTH = 2048;
 
 /** Accepted files: the MIME type each extension is sent under. */
@@ -258,6 +293,8 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
       return 'folder';
     case 'FILE':
       return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
+    case 'HTML_INTERACTIVE':
+      return 'folder';
   }
 }
 

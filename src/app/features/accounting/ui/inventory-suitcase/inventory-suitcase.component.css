@@ -138,6 +138,25 @@
   opacity: 0.9;
 }
 
+.locked {
+  position: relative;
+}
+
+/* Only the item fades: the "En uso" mark stays at full contrast. */
+.locked .drag {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.in-use {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--space-1));
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
 .drop.chosen {
   border-radius: var(--radius-control);
@@ -145,7 +164,9 @@
   outline-offset: 2px;
 }
 
-/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
+/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. A longer
+   message (why an item was not equipped) is shown whole: a tooltip would hide it from touch and
+   keyboard users, and the page scrolls anyway inside the course layout. */
 .target {
   min-height: 2lh;
   margin: 0;

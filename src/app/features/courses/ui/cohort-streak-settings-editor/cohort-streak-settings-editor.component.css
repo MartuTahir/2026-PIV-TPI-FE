@@ -26,6 +26,15 @@
   margin: 0;
 }
 
+.group-disabled {
+  opacity: 0.65;
+}
+
+.group-settings {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .help-row {
   margin: 0;
   color: var(--tpi-text);
@@ -36,12 +45,8 @@
 .number-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: var(--space-2);
-}
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  /* A label that wraps to two lines must not push its input below the rest of the row. */
+  align-items: end;
   gap: var(--space-2);
 }

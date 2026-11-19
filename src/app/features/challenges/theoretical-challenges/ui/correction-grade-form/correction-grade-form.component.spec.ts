@@ -21,11 +21,6 @@ describe('CorrectionGradeFormComponent', () => {
     fixture = TestBed.createComponent(CorrectionGradeFormComponent);
     fixture.componentRef.setInput('max', '40,00');
     fixture.componentRef.setInput('maxFeedbackLength', 2000);
-    fixture.componentRef.setInput('presets', [
-      { label: '0', value: '0,00' },
-      { label: 'Mitad', value: '20,00' },
-      { label: 'Máximo', value: '40,00' },
-    ]);
     typed = [];
     settled = 0;
     fixture.componentInstance.gradeChange.subscribe(value => typed.push(value));
@@ -37,13 +32,18 @@ describe('CorrectionGradeFormComponent', () => {
     expect(host().querySelector('.grade-row')?.textContent).toContain('/ 40,00');
   });
 
-  it('fills the grade with a shortcut, named after the value it sets', () => {
-    const half = buttonWith('Mitad')!;
-    expect(half.getAttribute('aria-label')).toBe('Poner 20,00 de nota');
+  it('sends the grade the professor types', () => {
+    const input = host().querySelector<HTMLInputElement>('.grade-field input')!;
+    input.value = '35,50';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
 
-    half.click();
+    expect(typed).toEqual(['35,50']);
+  });
 
-    expect(typed).toEqual(['20,00']);
+  it('offers no grade shortcuts: the professor types the grade', () => {
+    expect(buttonWith('Mitad')).toBeUndefined();
+    expect(buttonWith('Máximo')).toBeUndefined();
+    expect(host().querySelector('.grade-row button')).toBeNull();
   });
 
   it('settles when the grade field is submitted with Enter', () => {
@@ -65,14 +65,20 @@ describe('CorrectionGradeFormComponent', () => {
     expect(settled).toBe(0);
   });
 
-  it('labels the grade field visibly with its range', () => {
+  it('labels the grade field visibly, with its maximum beside the value', () => {
     const label = host().querySelector('.grade-field label')!;
 
     expect(label.textContent).toContain('Nota');
-    expect(label.textContent).toContain('40,00');
+    expect(host().querySelector('.grade-field')?.textContent).toContain('/ 40,00');
   });
 
-  it('puts the grade first, then the shortcuts, the feedback, the reason and the save button', () => {
+  it('titles the card and says the student reads the feedback', () => {
+    expect(host().querySelector('.form-title')?.textContent).toContain('Tu corrección');
+    expect(host().querySelector('.feedback-seen')?.textContent).toContain('La ve el alumno');
+    expect(host().textContent).not.toContain('Ctrl + Enter');
+  });
+
+  it('puts the grade first, then the feedback, the reason and the save button', () => {
     fixture.componentRef.setInput('settled', true);
     fixture.componentRef.setInput('historyAvailable', true);
     fixture.detectChanges();
@@ -82,8 +88,7 @@ describe('CorrectionGradeFormComponent', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       );
 
-    expect(follows('.grade-field input', '.grade-presets')).toBe(true);
-    expect(follows('.grade-presets', '.feedback-row textarea')).toBe(true);
+    expect(follows('.grade-field input', '.feedback-row textarea')).toBe(true);
     expect(follows('.feedback-row textarea', '.reason-row textarea')).toBe(true);
     expect(follows('.reason-row textarea', '.save-button')).toBe(true);
     expect(follows('.save-button', '.history-button')).toBe(true);

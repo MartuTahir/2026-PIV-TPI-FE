@@ -2,8 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  afterRenderEffect,
   computed,
   inject,
   input,
@@ -16,16 +14,28 @@ import {
   GenericButton,
   GenericIcon,
   GenericItemIcon,
-  GenericOfferCard,
+  Tone,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OfferPublicationState } from '../../data-access/offer-publication';
+import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
+import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
+import { ItemArtComponent } from '../item-art/item-art.component';
+
+/** Tone of the status badge. Color is paired with the visible text of the state. */
+const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
+  ACTIVE: { tone: 'success' },
+  INACTIVE: { tone: 'neutral' },
+  EXPIRED: { tone: 'neutral' },
+};
 
 /**
- * One offer of a catalog, drawn as the kit's offer card or, in the `list` view,
+ * One offer of a catalog, drawn as the marketplace item card or, in the `list` view,
  * as a compact row with fixed columns so every row lines up. In `manage` mode
  * (the professor's catalog) it reports the quick toggle and the edit request
  * upward; expired offers can only be edited: pausing or activating them would
@@ -42,9 +52,11 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
     GenericButton,
     GenericIcon,
     GenericItemIcon,
-    GenericOfferCard,
     ItemIcon3dComponent,
+    MarketItemCardComponent,
+    ShopCardComponent,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <ng-template #art>
@@ -54,15 +66,15 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
           [kind]="offer().kind"
           [tier]="offer().tier"
           [variant]="offer().variant"
-          [size]="artSize()"
+          [size]="36"
         />
       } @else {
-        <generic-item-icon
+        <app-item-art
           class="art-icon"
           [kind]="offer().kind"
           [tier]="offer().tier"
-          [variant]="offer().variant"
-          [size]="artSize()"
+          [color]="offer().variant"
+          [size]="36"
         />
       }
     </ng-template>
@@ -159,53 +171,72 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
         </div>
         <dl class="facts">
           <div class="price">
-            <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              {{ offer().price }}
+              {{ priceText() }}
             </dd>
           </div>
           <div>
-            <dt class="visually-hidden">{{ 'marketplace.shop.stockTerm' | t }}</dt>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.stockTerm' | t }}</dt>
             <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
           </div>
           @if (!shop()) {
             <div>
-              <dt class="visually-hidden">{{ 'marketplace.shop.salesTerm' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.salesTerm' | t }}</dt>
               <dd>{{ offer().sold }}</dd>
             </div>
           }
           @if (offer().publicationExpiry; as expiry) {
             <div class="validity">
-              <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.validityTerm' | t }}</dt>
               <dd>{{ expiry }}</dd>
             </div>
           }
         </dl>
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
+    } @else if (!shop()) {
+      <!-- The professor's card is the student's shop card, with the publication facts and the
+           manage actions where the buy button would be. -->
+      <app-shop-card [manage]="true" [shop]="manageCard()">
+        <ng-container actions [ngTemplateOutlet]="actions" />
+      </app-shop-card>
     } @else {
-      <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
-           heading level input; under the page's <h1> the list view uses <h2>. -->
-      <generic-offer-card
-        [dealLabel]="'kit.offer.deal' | t"
-        [wasTerm]="'kit.offer.was' | t"
-        [discountTerm]="'kit.offer.discount' | t"
+      <app-market-item-card
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
-        [effect]="offer().effect"
-        [price]="offer().price"
-        [facts]="offer().facts"
         [tone]="offer().tone"
+        [kind]="offer().kind"
+        [tier]="offer().tier"
+        [variant]="offer().variant"
+        [effect]="offer().effect"
         [paused]="offer().paused"
-        [status]="offer().statusLabel"
-        [priceTerm]="'marketplace.shop.priceTerm' | t"
-        [factTerm]="(shop() ? 'marketplace.shop.stockTerm' : 'marketplace.shop.factTerm') | t"
+        [statusLabel]="shop() ? null : offer().statusLabel"
+        [statusTone]="statusMarker().tone"
+        [art3d]="art3d"
       >
-        <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
-        <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
-        <ng-container actions><ng-container [ngTemplateOutlet]="actions" /></ng-container>
-      </generic-offer-card>
+        <dl facts class="info">
+          <div class="info-price">
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+            <dd>
+              <ng-container [ngTemplateOutlet]="coin" />
+              <span class="tpi-num">{{ priceText() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.stockTerm' | t }}</dt>
+            <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
+          </div>
+          @if (!shop()) {
+            <div>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.salesTerm' | t }}</dt>
+              <dd>{{ offer().sold }}</dd>
+            </div>
+          }
+        </dl>
+        <ng-container actions [ngTemplateOutlet]="actions" />
+      </app-market-item-card>
     }
   `,
   styleUrl: './catalog-offer.component.css',
@@ -213,23 +244,10 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
 })
 export class CatalogOfferComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
-
-  constructor() {
-    // The card cuts the name at two lines; hovering the name shows it whole.
-    // TODO(ui-kit#pending): GenericOfferCard has no input to title its <h3>, so it is set here.
-    afterRenderEffect({
-      write: () => {
-        const name = this.offer().name;
-        // The list row draws its own heading, which needs no tooltip.
-        if (this.view() === 'list') return;
-        this.host.nativeElement.querySelector('.tpi-offer-name')?.setAttribute('title', name);
-      },
-    });
-  }
 
   /** `manage` is the professor's catalog, `shop` the student's vitrina. */
   readonly mode = input<'manage' | 'shop'>('manage');
@@ -283,10 +301,18 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  /** Cards: the stylesheet's `--offer-art-size` (60px, 40px on a narrow card). */
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 60));
+  /** The professor's card: the offer as the student's shop card draws it, with nothing to buy. */
+  protected readonly manageCard = computed(() => ({
+    view: this.offer(),
+    lack: 0,
+    soldOut: false,
+    unavailable: false,
+  }));
+  /** Price grouped by thousands with the system number locale, as the student's shop card does. */
+  protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
+  protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

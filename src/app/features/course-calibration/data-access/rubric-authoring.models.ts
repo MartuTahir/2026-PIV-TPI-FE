@@ -18,7 +18,7 @@ export type LevelHint = 'LOW' | 'MEDIUM' | 'HIGH';
 export const AUTHORING_LIMITS = {
   minCriteria: 1,
   maxCriteria: 10,
-  rubricNameMax: 160,
+  rubricNameMax: 30,
   criterionNameMax: 120,
   descriptionMax: 1000,
   descriptionMin: 15,
@@ -29,7 +29,7 @@ export const AUTHORING_LIMITS = {
   levelTextMax: 1000,
   minMessages: 2,
   maxMessages: 12,
-  messageMax: 2000,
+  messageMax: 300,
   justificationMax: 2000,
   pastedMax: 100_000,
   lockAttempts: 3,
@@ -144,6 +144,35 @@ export interface RubricAssistInput {
   preflight_id?: string;
 }
 
+/**
+ * `DetailedPrompt` (`GET /courses/{id}/rubrics/{versionId}/detailed-prompt`): the prompt saved
+ * with a rubric version, exactly as the teacher sent it. Only courses can read it.
+ */
+export interface DetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  origin: 'GENERATED' | 'EDITED';
+  generator_version?: string | null;
+  approved_by_user_id?: string | null;
+  approved_at?: string | null;
+}
+
+/**
+ * `RubricTemplateDetailedPrompt` (`GET /admin/rubric-templates/{id}/detailed-prompt`, OpenAPI
+ * 4.59.0): the prompt of an institutional template. `APPROVED` is the one the admin approved at
+ * confirmation; `USER_PROMPT` is the text of a template saved before approval existed, with no
+ * origin nor date. It is not the course's `DetailedPrompt`: no `generator_version`, and
+ * `origin` and `approved_at` are optional.
+ */
+export interface RubricTemplateDetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  source: 'APPROVED' | 'USER_PROMPT';
+  origin?: 'GENERATED' | 'EDITED';
+  approved_by_user_id?: string;
+  approved_at?: string;
+}
+
 /** `RubricAuthoringLock`. */
 export interface RubricAuthoringLock {
   blocked: boolean;
@@ -161,6 +190,8 @@ export interface RubricBundleConfirmationInput {
   bundle: RubricBundle;
   /** A published rubric of the course: the confirmation saves its next version. */
   base_rubric_version_id?: string;
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
@@ -196,6 +227,8 @@ export interface GoldenSetConfirmationInput {
   origin: AuthoringOrigin;
   name: string;
   golden_cases: RubricBundle['golden_cases'];
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenSetConfirmation`. */
@@ -225,6 +258,23 @@ export const AUTHORING_ERROR_CODES = [
   'RUBRIC_BUNDLE_SCHEMA_UNSUPPORTED',
   'LLM_RUBRIC_NAME_TAKEN',
   'LLM_RUBRIC_DUPLICATE_CONTENT',
+  'LLM_RUBRIC_VERSION_UNCHANGED',
   'LLM_GOLDEN_SET_NAME_TAKEN',
+  // Per-function policy (ADR-032): the platform AI of the authoring is off or needs the teacher key.
+  'LLM_FUNCTION_OFF',
+  'LLM_FUNCTION_REQUIRES_TEACHER_KEY',
+  'LLM_TEACHER_KEY_UNAVAILABLE',
+  'LLM_FALLBACK_CAP_REACHED',
+  'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];
+
+/** What to tell the teacher, and what to do, for each policy code of the authoring. */
+export const AUTHORING_POLICY_MESSAGE_KEYS: Readonly<Partial<Record<AuthoringErrorCode, string>>> =
+  {
+    LLM_FUNCTION_OFF: 'courses.aiPolicy.teacher.authoring.off',
+    LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.teacherKeyUnavailable',
+    LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.dependencyUnavailable',
+  };

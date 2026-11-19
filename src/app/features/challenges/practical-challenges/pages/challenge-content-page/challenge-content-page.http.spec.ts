@@ -16,6 +16,7 @@ import { TeachingOptionsService } from '../../../data-access/teaching-options.se
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { provideFakeTechnologySelection } from '../../data-access/technology-selection-testing';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('SQL setup HTTP lifecycle', () => {
@@ -81,6 +82,8 @@ describe('SQL setup HTTP lifecycle', () => {
         ],
       },
     });
+    // These specs cover the HTTP flow; the real editor would boot Monaco, which jsdom cannot host.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -299,7 +302,7 @@ describe('SQL setup HTTP lifecycle', () => {
     },
   );
 
-  it.each([400, 503])(
+  it.each([400])(
     'keeps content and leaves loading after HTTP %s, then allows a retry',
     async status => {
       await respondSql();
@@ -346,6 +349,79 @@ describe('SQL setup HTTP lifecycle', () => {
       expect(page.contentSaved()).toBe(true);
     },
   );
+
+  describe('HTTP 503 on the save', () => {
+    const key = {
+      ...emptySqlAnswerKey(),
+      kind: 'DDL' as const,
+      schema: 'CREATE TABLE source (id INT);',
+      reference: 'CREATE TABLE target (id INT);',
+      verifyQuery: "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'target'",
+    };
+    interface Sent {
+      files: { path: string; content: string }[];
+      operation_id: string;
+    }
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('repeats the identical save and ends saved with loading false', async () => {
+      await respondSql();
+      await respondEngine();
+      const page = fixture.componentInstance;
+      page.onSqlKey(key);
+      page.saveSqlSetup();
+      const first = http.expectOne(endpoint(ID) + '/template/sync');
+      const firstBody = first.request.body as Sent;
+      first.flush({}, { status: 503, statusText: 'Unavailable' });
+      await vi.advanceTimersByTimeAsync(1_500);
+      const repeat = http.expectOne(endpoint(ID) + '/template/sync');
+      expect(repeat.request.body).toEqual(firstBody);
+      const sent = repeat.request.body as Sent;
+      repeat.flush({ commit_sha: 'landed', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
+      await vi.advanceTimersByTimeAsync(0);
+      await answerSavedReads(sent.files);
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentSaved()).toBe(true);
+    });
+
+    it('keeps content and leaves loading once the retry budget is spent, then a manual retry works', async () => {
+      await respondSql();
+      await respondEngine();
+      const page = fixture.componentInstance;
+      page.onSqlKey(key);
+      page.saveSqlSetup();
+      const operationIds = new Set<string>();
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const [pending] = http.match(endpoint(ID) + '/template/sync');
+        if (!pending) break;
+        operationIds.add((pending.request.body as Sent).operation_id);
+        pending.flush({}, { status: 503, statusText: 'Unavailable' });
+        await vi.advanceTimersByTimeAsync(16_000);
+      }
+      await tick();
+      // Every attempt of this save carried the same key.
+      expect(operationIds.size).toBe(1);
+      http.expectNone(endpoint(ID) + '/template/sync');
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentSaved()).toBe(false);
+      expect(page.contentError()).toBeTruthy();
+      expect(page.sqlKey()).toEqual(key);
+
+      page.saveSqlSetup();
+      const retry = http.expectOne(endpoint(ID) + '/template/sync');
+      const sent = retry.request.body as Sent;
+      // A manual repeat of the very same save keeps its operation, so the backend replays it
+      // instead of committing twice.
+      expect(sent.operation_id).toBe([...operationIds][0]);
+      retry.flush({ commit_sha: 'retry', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
+      await vi.advanceTimersByTimeAsync(0);
+      await answerSavedReads(sent.files);
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentSaved()).toBe(true);
+    });
+  });
 
   it('does not mark newer edits saved or navigate away when an in-flight save completes', async () => {
     await respondSql();

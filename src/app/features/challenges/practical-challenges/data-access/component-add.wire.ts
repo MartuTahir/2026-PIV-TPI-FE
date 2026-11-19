@@ -6,6 +6,7 @@ import {
   ComponentAddTechnology,
   ComponentFunction,
   ExistingComponentRef,
+  normalizeDisplayName,
 } from './component-add.models';
 import { WebStackOption, readableTechnologyName } from './technology-selection.models';
 
@@ -37,6 +38,8 @@ export interface CompositionCapabilityWire {
 
 export interface CompositionCapabilitiesWire {
   readonly maxComponents: number;
+  /** Most HTTP services a composition may hold; absent on a backend that does not publish it. */
+  readonly maxHttpServices?: number | null;
   readonly capabilities: readonly CompositionCapabilityWire[];
   /** Stacks the platform offers for a backend; the backend omits the key when it has none. */
   readonly webStacks?: readonly WebStackWire[] | null;
@@ -51,6 +54,15 @@ export interface WebStackWire {
   readonly mode?: string | null;
   readonly available: boolean;
   readonly unavailableReason?: string | null;
+  /** Challenge types that cannot author the stack; absent on an older backend. */
+  readonly unsupportedChallengeTypes?: readonly string[] | null;
+}
+
+/** One warning the composition read publishes about what is being published. */
+export interface CompositionWarningWire {
+  readonly code: string;
+  readonly componentId?: string | null;
+  readonly message?: string | null;
 }
 
 /** The part of `GET /challenges/{id}/composition` this screen reads. */
@@ -61,7 +73,15 @@ export interface CompositionReadWire {
     readonly technologyId: string;
     readonly function: string;
     readonly root: string;
+    /** Readable name; an older backend does not return it. */
+    readonly displayName?: string | null;
+    /** `HTTP_SERVICE` or `CONSOLE`; absent on an older backend. */
+    readonly mode?: string | null;
+    /** Web stack of the component; a component with a stack is an HTTP service. */
+    readonly stackId?: string | null;
   }[];
+  /** What the professor should know before publishing; empty or absent when there is nothing. */
+  readonly warnings?: readonly CompositionWarningWire[] | null;
 }
 
 export interface ScaffoldDiagnosticWire {
@@ -78,6 +98,8 @@ export interface ScaffoldPreviewWire {
   readonly proposedFiles?: readonly { readonly path: string; readonly content: string }[];
   readonly proposedDeletedPaths?: readonly string[];
   readonly diagnostics?: readonly ScaffoldDiagnosticWire[];
+  /** What the author should know about a proposal; never blocks it. */
+  readonly warnings?: readonly CompositionWarningWire[] | null;
 }
 
 /** Body of the scaffold preview, in the shape the interceptor serializes to the wire. */
@@ -88,11 +110,15 @@ export interface ScaffoldPreviewRequest {
     readonly function: ComponentFunction;
     readonly name: string;
     readonly rootPath: string;
+    /** `display_name` on the wire; absent unless the author wrote one. */
+    readonly displayName?: string;
   };
   readonly draft: {
     readonly compositionJson?: string;
     readonly evaluationJson?: string;
     readonly paths: readonly string[];
+    /** Current content of every draft file, public and private, so a moved file keeps its edits. */
+    readonly files: readonly { readonly path: string; readonly content: string }[];
   };
   /** Web stack of the new component (`stack_id` on the wire); absent when none was chosen. */
   readonly stackId?: string;
@@ -106,12 +132,17 @@ export interface InitialPreviewRequest {
   readonly draft: {
     readonly compositionJson?: string;
     readonly paths: readonly string[];
+    /** Current content of every draft file, public and private. */
+    readonly files: readonly { readonly path: string; readonly content: string }[];
   };
 }
 
 /** The backend refused to propose the first composition; carries the codes it answered with. */
-export class InitialCompositionRejected extends Error {
-  constructor(readonly codes: readonly string[]) {
+export class InitialCompositionRejected extends Error implements ScaffoldRejection {
+  constructor(
+    readonly codes: readonly string[],
+    readonly repairable: boolean,
+  ) {
     super('Initial composition rejected');
   }
 }
@@ -179,9 +210,23 @@ export function toWebStacks(
         persistence: stack.persistence ?? null,
         available,
         reasonCode: available ? null : (stack.unavailableReason ?? null),
+        ...(Array.isArray(stack.unsupportedChallengeTypes)
+          ? { unsupportedChallengeTypes: stack.unsupportedChallengeTypes }
+          : {}),
       },
     ];
   });
+}
+
+/**
+ * The most HTTP services the composition may hold, as the capability model publishes it.
+ * @param wire the capability model, absent while it was not read
+ * @returns the limit, or null when it is not published (the backend then judges by itself)
+ */
+export function toHttpServicesLimit(wire: CompositionCapabilitiesWire | undefined): number | null {
+  const limit = wire?.maxHttpServices;
+  // Zero is a real limit (the deployment admits no HTTP service); only a non-count means "not published".
+  return typeof limit === 'number' && Number.isInteger(limit) && limit >= 0 ? limit : null;
 }
 
 /**
@@ -197,6 +242,8 @@ export function toExistingComponents(
   const saved = (read?.components ?? []).map(component => ({
     id: component.id,
     rootPath: component.root,
+    ...(component.displayName?.trim() ? { displayName: component.displayName.trim() } : {}),
+    ...(component.mode === 'HTTP_SERVICE' || component.stackId ? { httpService: true } : {}),
   }));
   return [...saved, ...added.filter(item => !saved.some(known => known.id === item.id))];
 }
@@ -229,6 +276,8 @@ export function toScaffoldPreviewRequest(
   const evaluationJson = draftFiles.find(
     file => file.path === COMPOSITION_EVALUATION_PATH,
   )?.content;
+  // Empty or omitted does not travel: a backend that does not know the field yet gets the usual body.
+  const displayName = normalizeDisplayName(intent.displayName ?? '');
   return {
     expectedRefs: toCompositionRefs(refs),
     intent: {
@@ -236,11 +285,13 @@ export function toScaffoldPreviewRequest(
       function: intent.function,
       name: intent.name,
       rootPath: intent.rootPath,
+      ...(displayName ? { displayName } : {}),
     },
     draft: {
       ...(compositionJson !== undefined ? { compositionJson } : {}),
       ...(evaluationJson !== undefined ? { evaluationJson } : {}),
       paths: draftFiles.map(file => file.path),
+      files: toDraftFiles(draftFiles),
     },
     ...(intent.stackId ? { stackId: intent.stackId } : {}),
     ...(intent.includeExamples ? { includeExamples: true } : {}),
@@ -264,13 +315,22 @@ export function toInitialPreviewRequest(
     draft: {
       ...(compositionJson !== undefined ? { compositionJson } : {}),
       paths: draftFiles.map(file => file.path),
+      files: toDraftFiles(draftFiles),
     },
   };
+}
+
+function toDraftFiles(
+  draftFiles: readonly { readonly path: string; readonly content: string }[],
+): { path: string; content: string }[] {
+  return draftFiles.map(file => ({ path: file.path, content: file.content }));
 }
 
 const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
   name: 'name',
   rootPath: 'rootPath',
+  displayName: 'displayName',
+  display_name: 'displayName',
   root_path: 'rootPath',
   technologyId: 'technology',
   technology_id: 'technology',
@@ -279,7 +339,17 @@ const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
 
 /** What the screen does with a scaffold answer. */
 export type ScaffoldOutcome =
-  | { readonly kind: 'proposed'; readonly files: readonly { path: string; content: string }[] }
+  | {
+      readonly kind: 'proposed';
+      readonly files: readonly { path: string; content: string }[];
+      /**
+       * Repository paths the proposal removes (the root project moved to its own folder); the
+       * moved files travel in {@link files}. Empty when the proposal only adds.
+       */
+      readonly deletedPaths: readonly string[];
+      /** Warnings of the proposal by code and component; the backend message is not kept. */
+      readonly warnings: readonly { readonly code: string; readonly componentId: string | null }[];
+    }
   | {
       readonly kind: 'rejected';
       /** Field-level rejections the dialog can show next to its inputs. */
@@ -290,16 +360,45 @@ export type ScaffoldOutcome =
       readonly repairable: boolean;
     };
 
+/** A refusal of a composition preview: what the backend answered and whether the author can fix it. */
+export interface ScaffoldRejection {
+  readonly codes: readonly string[];
+  readonly repairable: boolean;
+}
+
 /**
- * Reads a scaffold answer. A proposal that deletes anything, or that has no file, is refused: the
- * preview must only add, and an empty proposal would be a fake success.
+ * Reads the publish warnings of the composition. The backend message is never shown: the screen
+ * translates each code, so a warning keeps its component and its own copy.
+ * @param wire the composition read, absent while it was not read
+ * @returns one entry per warning, with the component it is about when the backend named one
+ */
+export function toCompositionWarnings(
+  wire: CompositionReadWire | undefined,
+): readonly { readonly code: string; readonly componentId: string | null }[] {
+  return (wire?.warnings ?? []).map(warning => ({
+    code: warning.code,
+    componentId: warning.componentId ?? null,
+  }));
+}
+
+/**
+ * Reads a scaffold answer. A proposal that has no file is refused: an empty proposal would be a
+ * fake success. A proposal may also remove paths (the root project moved to its own folder).
  * @param wire the answer of the preview
  * @returns a proposal to merge into the draft, or the rejections
  */
 export function toScaffoldOutcome(wire: ScaffoldPreviewWire): ScaffoldOutcome {
   const files = wire.proposedFiles ?? [];
-  if (wire.status === 'PROPOSED' && files.length > 0 && !(wire.proposedDeletedPaths ?? []).length) {
-    return { kind: 'proposed', files: files.map(file => ({ ...file })) };
+  if (wire.status === 'PROPOSED' && files.length > 0) {
+    return {
+      kind: 'proposed',
+      files: files.map(file => ({ ...file })),
+      deletedPaths: [...(wire.proposedDeletedPaths ?? [])],
+      warnings: (wire.warnings ?? []).map(warning => ({
+        code: warning.code,
+        componentId: warning.componentId ?? null,
+      })),
+    };
   }
   const diagnostics = wire.diagnostics ?? [];
   const fieldLevel = diagnostics.flatMap((item): ComponentAddDiagnostic[] => {

@@ -47,6 +47,12 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-body);
+  scroll-margin-top: 5.5rem;
+}
+
+.table:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: -2px;
 }
 
 .w-weight {
@@ -61,11 +67,20 @@
   width: 11rem;
 }
 
-.row-xp {
-  display: block;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+.w-xp {
+  width: 6.5rem;
+}
+
+.xp-cell,
+.xp-value {
+  color: var(--tpi-warning);
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.xp-missing {
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
 }
 
 .table th {
@@ -121,6 +136,44 @@
   text-align: right;
 }
 
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+/* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
+.table th[aria-sort] {
+  color: var(--tpi-text);
+}
+
+.table th[aria-sort] .tpi-sort-icon {
+  opacity: 1;
+  color: var(--tpi-primary);
+}
+
+.table th:has(.sort-button):hover {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
+  cursor: pointer;
+}
+
+.table th:has(.sort-button):hover .tpi-sort-icon {
+  opacity: 0.75;
+}
+
 .th-content {
   display: inline-flex;
   align-items: center;
@@ -130,6 +183,7 @@
 /* The whole row can be clicked; the name is the real control for keyboard and screen readers. */
 .row {
   cursor: pointer;
+  scroll-margin-top: 5.5rem;
 }
 
 .row:hover {
@@ -222,16 +276,28 @@
 }
 
 .mini {
+  position: relative;
   height: 4px;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 9999px;
   background: var(--tpi-bg);
 }
 
 .mini i {
   display: block;
+  max-width: 100%;
   height: 100%;
   border-radius: inherit;
+}
+
+.mini-min {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: calc(100% + 4px);
+  background: var(--tpi-text);
+  border-radius: 1px;
+  transform: translateX(-1px);
 }
 
 .score.fail .mini i {
@@ -248,9 +314,21 @@
   font-weight: 500;
 }
 
+.note.next-attempt {
+  display: block;
+}
+
 .contrib {
-  font-size: var(--fs-small);
-  font-weight: 600;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+/* Keep the criterion weight easy to distinguish from supporting values. */
+.cell-weight {
+  color: var(--tpi-text);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .contrib.zero {
@@ -258,13 +336,32 @@
   font-weight: 500;
 }
 
-/* The opened detail takes the colour of its minimum: green when it met it, red when it did not. */
+/*
+ * The opened detail takes the colour of its minimum: green when it met it, red when it did not.
+ * The explanation comes first and the figures right below it as a compact box: no empty column.
+ */
 .eval-detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
-  gap: var(--space-3) var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--tpi-bg);
+}
+
+.criterion-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.criterion-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.criterion-preview p {
+  margin: 0;
 }
 
 .eval-detail.is-pass {
@@ -298,6 +395,55 @@
   list-style: none;
 }
 
+/* Components of a run graded in parts: one row each, its state beside its name and its points. */
+.components {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.component-list {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 78ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.component {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.component-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.component-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.component-points {
+  margin-left: auto;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.component-lines {
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+}
+
 .line {
   display: flex;
   align-items: baseline;
@@ -322,8 +468,9 @@
   overflow-wrap: anywhere;
 }
 
+/* The facts span the whole detail, one column per fact; a lone fact stays a compact box. */
 .facts {
-  align-self: start;
+  width: 100%;
   padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -335,11 +482,36 @@
 }
 
 .total {
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
+  font-weight: 700;
 }
 
-@media (width <= 48rem) {
-  .eval-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.facts.facts-compact {
+  justify-self: start;
+  width: fit-content;
+  min-width: min(18rem, 100%);
+  max-width: 100%;
+}
+
+.guidance {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.points {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.guidance-text {
+  max-width: 78ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.language-note {
+  color: var(--tpi-text-secondary);
 }

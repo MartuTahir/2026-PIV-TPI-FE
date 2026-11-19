@@ -61,6 +61,20 @@ describe('AttemptLaunchBriefComponent', () => {
     expect(statement?.querySelector('strong')?.textContent).toBe('controller');
   });
 
+  it('hides the sections written for the generator from a Markdown statement', () => {
+    fixture.componentRef.setInput(
+      'statement',
+      '# Sum\n\nImplement sum.\n\n## Test boundary for the generator\n\nKeep private tests in tests/hidden.',
+    );
+    fixture.componentRef.setInput('markdown', true);
+    fixture.detectChanges();
+
+    const text = host().querySelector('[data-testid="statement"]')?.textContent ?? '';
+    expect(text).toContain('Implement sum.');
+    expect(text).not.toContain('generator');
+    expect(text).not.toContain('tests/hidden');
+  });
+
   it('shows the Markdown markers untouched when the statement is not Markdown', () => {
     fixture.componentRef.setInput('statement', '# Capas\n\n**controller**');
     fixture.detectChanges();

@@ -1,10 +1,13 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, of, throwError } from 'rxjs';
+
+import { GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -14,6 +17,7 @@ import { UserCapabilitiesService } from '../../../../core/services/user-capabili
 import { PlatformOrganization } from '../../data-access/platform-organizations.models';
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { PlatformOrganizationPeriodReportSectionComponent } from '../platform-organization-period-report-section/platform-organization-period-report-section.component';
 import { PlatformOrganizationDetailPageComponent } from './platform-organization-detail-page.component';
 
 const activeOrganization: PlatformOrganization = {
@@ -41,6 +45,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const suspendPermission = signal(true);
   const domainPermission = signal(false);
   const brandPermission = signal(false);
+  const exportPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
   let updateGitLinkRequired: ReturnType<typeof vi.fn>;
   let uploadLogo: ReturnType<typeof vi.fn>;
@@ -79,6 +84,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     suspendPermission.set(true);
     domainPermission.set(false);
     brandPermission.set(false);
+    exportPermission.set(false);
     updateBranding = vi.fn((): Observable<void> => of(undefined));
     updateGitLinkRequired = vi.fn((): Observable<void> => of(undefined));
     uploadLogo = vi.fn((): Observable<PlatformOrganization> =>
@@ -93,6 +99,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
       imports: [PlatformOrganizationDetailPageComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
         { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
@@ -104,7 +112,9 @@ describe('PlatformOrganizationDetailPageComponent', () => {
                 ? suspendPermission()
                 : capability === 'createPlatformOrganization'
                   ? brandPermission()
-                  : capability === 'managePlatformOrganizationDomains' && domainPermission(),
+                  : capability === 'exportPlatformOrganizationSummary'
+                    ? exportPermission()
+                    : capability === 'managePlatformOrganizationDomains' && domainPermission(),
           },
         },
         {
@@ -176,23 +186,51 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(root().textContent).toContain('Editar');
   });
 
-  it('edits the allowed domains and saves them together', () => {
+  it('shows the allowed domains read-only, even while editing: no entry field, no remove buttons', () => {
     domainPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
-    fixture.componentInstance.allowedDomainDraft.set('Example.edu');
-    internals().addAllowedDomain();
-    internals().removeAllowedDomain('example.com');
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('example.com');
+    expect(section?.querySelector('generic-input')).toBeNull();
+    expect(section?.querySelector('app-allowed-domain-list generic-button')).toBeNull();
+  });
+
+  it('says the domains could not be loaded when the answer carries none, instead of "no restriction"', () => {
+    resource.value.set(
+      Object.fromEntries(
+        Object.entries(activeOrganization).filter(([key]) => key !== 'allowedEmailDomains'),
+      ) as unknown as PlatformOrganization,
+    );
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('No pudimos cargar los dominios permitidos');
+    expect(section?.textContent).not.toContain('Lista vacía');
+  });
+
+  it('still says a real empty list means any domain is accepted', () => {
+    resource.value.set({ ...activeOrganization, allowedEmailDomains: [] });
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('Lista vacía');
+    expect(section?.textContent).not.toContain('No pudimos cargar');
+  });
+
+  it('does not ask Users to replace the domains when the organization is saved', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
     fixture.detectChanges();
     internals().save();
     fixture.detectChanges();
 
     expect(
       TestBed.inject(PlatformOrganizationsService).updateAllowedEmailDomains,
-    ).toHaveBeenCalledWith('org-1', { allowedEmailDomains: ['example.edu'] });
-    expect(toast.success).toHaveBeenCalledOnce();
-    expect(resource.reload).toHaveBeenCalled();
-    expect(fixture.componentInstance.editing()).toBe(false);
+    ).not.toHaveBeenCalled();
   });
 
   it('discards the changes when the edit is cancelled', () => {
@@ -643,13 +681,44 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(resource.set).not.toHaveBeenCalled();
   });
 
-  it('tells the person the logo is saved right away while editing', () => {
+  it('tells the person the logo is saved right away through the help of the logo, not a loose line', () => {
     brandPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
     fixture.detectChanges();
 
-    expect(root().textContent).toContain('El logo se guarda al instante');
+    expect(picker().savedNote()).toBe('organization.platform.brand.logoSavedHint');
+    expect(root().querySelector('.logo-saved-hint')).toBeNull();
+  });
+
+  it('names the brand card "Marca", with its help beside the title', () => {
+    const title = root().querySelector('#brand-title');
+
+    expect(title?.textContent?.trim()).toBe('Marca');
+    expect(title?.closest('.title-row')?.querySelector('app-help-hint')).not.toBeNull();
+  });
+
+  it('keeps the display name field without a visible label while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    const field = fixture.debugElement
+      .queryAll(By.directive(GenericInput))
+      .map(element => element.componentInstance as GenericInput)
+      .find(input => input.name() === 'displayName');
+    expect(field?.labelHidden()).toBe(true);
+    expect(field?.placeholder()).toBe('Nombre para mostrar en el login');
+  });
+
+  it('puts the Git link switch and the colour on one line of the data card', () => {
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+
+    const row = root().querySelector('.settings-row');
+    expect(row?.querySelector('generic-switch')).not.toBeNull();
+    expect(row?.querySelector('.color-chip')).not.toBeNull();
   });
 
   it('removes the logo and shows the organization without it', () => {
@@ -727,5 +796,37 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(picker().error()).toBe('');
+  });
+
+  describe('period report', () => {
+    it('without the platform permission, offers no form to generate it', () => {
+      expect(root().querySelector('app-platform-organization-period-report-section')).toBeNull();
+      expect(root().querySelector('input[type="date"]')).toBeNull();
+      expect(root().textContent).not.toContain('Generar informe');
+    });
+
+    it('with the platform permission, generates it here for the organization of the page', () => {
+      exportPermission.set(true);
+      fixture.detectChanges();
+
+      const section = fixture.debugElement.query(
+        By.css('app-platform-organization-period-report-section'),
+      );
+      expect(section).not.toBeNull();
+      const report = section.componentInstance as PlatformOrganizationPeriodReportSectionComponent;
+      expect(report.organizationId()).toBe('org-1');
+      expect(root().querySelector('a[href*="/o/engineering/login"]')).toBeNull();
+    });
+
+    it('without the platform permission, sends the administrator to the organization sign-in', () => {
+      const link = root().querySelector<HTMLAnchorElement>('a[href*="/o/engineering/login"]');
+
+      expect(link).not.toBeNull();
+      expect(link?.textContent).toContain('Ir a la organización');
+      expect(decodeURIComponent(link?.getAttribute('href') ?? '')).toContain(
+        'returnUrl=/o/engineering/admin/settings',
+      );
+      expect(root().textContent).toContain('iniciá sesión con una cuenta administradora');
+    });
   });
 });

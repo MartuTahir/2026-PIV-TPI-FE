@@ -34,11 +34,16 @@ import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { QuestionOutcome } from './question-outcome';
 import {
+  DialogAction,
+  dialogActionLabelOf,
+  dialogActionsOf,
+  isDialogActionOff,
+} from './question-dialog-actions';
+import {
   clozeBlankResponse,
   responseField,
   withClozeBlank,
 } from '../theory-question-answer/theory-question-answer.models';
-import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-question-answer.component';
 import {
   ClozePayloadView,
   ClozeSegment,
@@ -50,7 +55,7 @@ import {
 import { StudentPet } from '../../data-access/student-pet';
 import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
 import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanics/machine-skin';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
@@ -78,6 +83,9 @@ import {
 
 /** The highest the hint over the player goes, in cqh, so it stays under the question sign. */
 const PROMPT_CEILING = 46;
+
+/** Space before zombie checkpoints, including the latest 15% increase. */
+const ZOMBIE_CHECKPOINT_SPACING = 1.15 * 1.15 * 1.15;
 
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
@@ -110,9 +118,8 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
-import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
-import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { AttemptItemsView } from '../../data-access/attempt-summary';
+import { ArcadeQuestionDialogComponent } from './arcade-question-dialog.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
 import { readingSurface } from './scene-reading';
@@ -122,6 +129,10 @@ import { ArcadeBridgeComponent } from './arcade-bridge.component';
 import { optionLetter } from '../theory-question-view/option-letter';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
+import { ArcadeCyberpunkCheckpointComponent } from './arcade-cyberpunk-checkpoint.component';
+import { ArcadeJapanCheckpointComponent } from './arcade-japan-checkpoint.component';
+import { ArcadeSnowCheckpointComponent } from './arcade-snow-checkpoint.component';
+import { ArcadeLavaCheckpointComponent } from './arcade-lava-checkpoint.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
@@ -321,11 +332,6 @@ const TOUR_PAUSES_MS = 6000;
 /** How long the gold of a chest takes to spill, in ms: the CSS animation lasts the same. */
 const GOLD_MS = 1400;
 
-/** A button under the question board: "Entregar" when asking, these three when reviewing it. */
-type DialogAction = 'deliver' | 'previous' | 'next' | 'close';
-const DELIVER_ACTIONS: readonly DialogAction[] = ['deliver'];
-const REVIEW_ACTIONS: readonly DialogAction[] = ['close', 'previous', 'next'];
-
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
   correct: '✓',
@@ -386,20 +392,21 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     GenericModal,
     GenericRadioGroup,
     OverlayFocusDirective,
-    TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
     ArcadeCoinRainComponent,
     ArcadeDeliverySignComponent,
-    ArcadePirateFrameComponent,
-    ArcadeMeadowFrameComponent,
-    ArcadeSpaceFrameComponent,
+    ArcadeQuestionDialogComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
     ArcadeCarryableComponent,
     ArcadeChoiceDoorComponent,
+    ArcadeCyberpunkCheckpointComponent,
+    ArcadeJapanCheckpointComponent,
+    ArcadeSnowCheckpointComponent,
+    ArcadeLavaCheckpointComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
@@ -435,8 +442,14 @@ export class ArcadeWalkwayComponent {
   private readonly injector = inject(Injector);
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
-  private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
-  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  // `read: ElementRef`: #dialogBox sits on the arcadeQuestionDialog component.
+  private readonly dialogBox = viewChild<unknown, ElementRef<HTMLElement>>('dialogBox', {
+    read: ElementRef,
+  });
+  // `read: ElementRef`: #exitBox sits on the arcadeDeliverySign component, whose instance has no nativeElement.
+  private readonly exitBox = viewChild<unknown, ElementRef<HTMLElement>>('exitBox', {
+    read: ElementRef,
+  });
   private readonly finishSign = viewChild<unknown, ElementRef<HTMLElement>>('finishSign', {
     read: ElementRef,
   });
@@ -461,6 +474,12 @@ export class ArcadeWalkwayComponent {
    * Null until then: nothing is revealed before the grade.
    */
   readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
+
+  /**
+   * Whether the professor shows the correction. When not, the walkway shows no mark of right or
+   * wrong, no score and no way to the answers; the grade and the reward still show.
+   */
+  readonly correctionVisible = input(true);
 
   /**
    * The key of each question by its version, once the attempt is graded in full: the review marks
@@ -523,8 +542,57 @@ export class ArcadeWalkwayComponent {
   /** How each question is answered by walking, or null for the ones answered in the dialog. */
   readonly stations = computed(() => {
     const words = this.booleanWords();
-    return this.questions().map(question => stationOf(question, words));
+    return this.questions().map(question =>
+      this.autopilot() && question.type === 'CLOZE'
+        ? { mechanic: 'CLOZE' as const, spots: [] }
+        : stationOf(question, words),
+    );
   });
+
+  protected hasScenicCheckpoint(): boolean {
+    return [
+      'DESERT',
+      'CEMETERY',
+      'ZOMBIE',
+      'SPACE',
+      'PIRATE_ISLAND',
+      'JAPAN',
+      'CYBERPUNK',
+      'SNOW',
+      'LAVA',
+    ].includes(this.art().key);
+  }
+
+  protected isClozeCheckpoint(index: number): boolean {
+    return this.autopilot() && this.questions()[index]?.type === 'CLOZE';
+  }
+
+  /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
+  protected needsDesertCheckpoint(index: number): boolean {
+    if (this.hasIndependentCheckpoint()) return true;
+    return !(this.stations()[index]?.spots ?? []).some(
+      spot => spot.kind === 'door' || (spot.kind === 'altar' && this.art().key !== 'PIRATE_ISLAND'),
+    );
+  }
+
+  protected hasIndependentCheckpoint(): boolean {
+    return ['JAPAN', 'CYBERPUNK', 'SNOW', 'LAVA'].includes(this.art().key);
+  }
+
+  /** Place the visual checkpoint after the question's last existing object. */
+  protected desertCheckpointX(index: number): number {
+    if (this.art().key === 'JAPAN') {
+      return this.npcX(index) + (this.layout().spotOffsets?.[index]?.at(-1) ?? 0);
+    }
+    const spots = this.stations()[index]?.spots ?? [];
+    const last = spots.length - 1;
+    const clearance = last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1;
+    const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
+    return (
+      (last >= 0 ? this.spotX(index, last) : this.npcX(index)) +
+      this.spotGap() * clearance * extraSpace
+    );
+  }
 
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
@@ -558,12 +626,22 @@ export class ArcadeWalkwayComponent {
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
+  /** The items the attempt consumed, for the sign: what the classic summary says too. */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
+
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
-      ? step.coins
-      : 0;
+    if (!this.tourDone() || step?.kind !== 'settled' || !step.passed) {
+      return 0;
+    }
+    if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+      return 0;
+    }
+    return step.coins !== null && step.coins !== undefined && step.coins > 0 ? step.coins : 0;
   });
 
   /**
@@ -790,6 +868,12 @@ export class ArcadeWalkwayComponent {
   /** Whether the door is asking to confirm the submission. */
   readonly confirmingExit = signal(false);
 
+  /**
+   * The autopilot stopped at the door after "Seguir jugando" with no question left to go back to
+   * (one question, or the rest fixed in `FORWARD_ONLY`): E, Enter or Space ask again.
+   */
+  readonly waitingAtDoor = signal(false);
+
   /** The camera position during the tour back, in px; null when there is no tour. */
   readonly tourX = signal<number | null>(null);
 
@@ -932,9 +1016,45 @@ export class ArcadeWalkwayComponent {
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
-    const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
-    );
+    const spotOffsets = this.stations().map((station, index) => {
+      const spots = station?.spots ?? [];
+      const offsets = spotOffsetsOf(spots.map(spanOfSpot), this.spotGap());
+      if (this.art().key === 'ZOMBIE') {
+        const checkpoint = spots.findIndex(spot => spot.kind === 'door' || spot.kind === 'altar');
+        if (checkpoint >= 0) {
+          for (let i = checkpoint; i < offsets.length; i++) {
+            offsets[i] += this.spotGap() * (ZOMBIE_CHECKPOINT_SPACING - 1);
+          }
+        }
+      }
+      if (
+        (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+        this.needsDesertCheckpoint(index)
+      ) {
+        const last = spots.length - 1;
+        const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
+        offsets.push(
+          (offsets[last] ?? 0) +
+            this.spotGap() * (last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1) * extraSpace,
+        );
+      }
+      return offsets;
+    });
+    if (this.art().key === 'JAPAN') {
+      // The village artwork repeats every 353 × 180 scene pixels. Its building-free gap
+      // is centered at x=166; the 38cqh shrine fits between the pagoda and the house.
+      const height = this.viewportHeight();
+      const period = (height * 353) / 180;
+      const gapCenter = (height * 166) / 180;
+      let npc = START_X + this.spacing();
+      spotOffsets.forEach(offsets => {
+        const last = offsets.length - 1;
+        const minimum = npc + (offsets[last] ?? 0);
+        const cycle = Math.ceil((minimum - gapCenter) / period);
+        offsets[last] = gapCenter + cycle * period - npc;
+        npc += this.spacing() + offsets[last];
+      });
+    }
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
@@ -995,7 +1115,12 @@ export class ArcadeWalkwayComponent {
         const spots = stations[index]?.spots.length ?? 0;
         return {
           npcX: this.npcX(index),
-          lastX: spots > 0 ? this.spotX(index, spots - 1) : this.npcX(index),
+          lastX:
+            this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)
+              ? this.desertCheckpointX(index)
+              : spots > 0
+                ? this.spotX(index, spots - 1)
+                : this.npcX(index),
         };
       }),
       doorX: this.doorX(),
@@ -1317,8 +1442,11 @@ export class ArcadeWalkwayComponent {
   /** Background surfaces stay bounded while their artwork keeps its original world alignment. */
   readonly renderedLayers = computed(() =>
     this.art().layers.map(layer => {
-      const camera = Math.round(this.cameraX() * layer.depth);
-      const fullWidth = this.layerWidth(layer.depth);
+      const villageBuildings =
+        this.art().key === 'JAPAN' && /\/japan\/background\/layer-[56]\.png$/.test(layer.image);
+      const horizontalDepth = villageBuildings ? 1 : layer.depth;
+      const camera = Math.round(this.cameraX() * horizontalDepth);
+      const fullWidth = this.layerWidth(horizontalDepth);
       const window = layerRenderWindow(camera, this.viewportWidth(), fullWidth, REVIEW_LEFT_REACH);
       // CSS glides interpolate the camera between two positions. Keep the whole path covered
       // during review; changing the window's left edge must never animate its texture origin.
@@ -1362,14 +1490,30 @@ export class ArcadeWalkwayComponent {
     return Math.max(0, Math.min(Math.floor(level + 0.001) * step, keepLowest));
   });
 
-  /** What the status line says about the tour, for screen readers; empty before it. */
+  /**
+   * What the status line says about the tour, for screen readers; empty before it. It counts over
+   * the same questions as the sign (`signTotal`), and says what is left for the professor, so the
+   * two never disagree on the score.
+   */
   readonly tourStatus = computed(() => {
     this.i18n.lang();
     if (this.tourDone()) {
-      return this.i18n.t('arcadeWalkway.tourDone', {
-        correct: this.correctCount(),
-        total: this.questions().length,
-      });
+      const correct = this.correctCount();
+      const total = this.signTotal();
+      const pending = this.reviewPendingCount();
+      if (pending > 0) {
+        const left = this.i18n.t(
+          pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
+          { count: pending },
+        );
+        if (!this.correctionVisible()) {
+          return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${left}`;
+        }
+        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
+        return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${score}. ${left}`;
+      }
+      if (!this.correctionVisible()) return this.i18n.t('arcadeWalkway.finishTitle');
+      return this.i18n.t('arcadeWalkway.tourDone', { correct, total });
     }
     return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
   });
@@ -1401,6 +1545,9 @@ export class ArcadeWalkwayComponent {
    */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
+    if (this.autopilot() && this.waitingAtDoor() && !this.submitted() && !this.disabled()) {
+      return this.i18n.t('arcadeWalkway.prompt.submit');
+    }
     if (this.autopilot() || this.submitted()) {
       return null;
     }
@@ -1428,7 +1575,7 @@ export class ArcadeWalkwayComponent {
   /** The question of the open dialog. */
   readonly openQuestion = computed(() => {
     const reviewing = this.reviewIndex();
-    const index = reviewing ?? this.openIndex();
+    const index = reviewing ?? (this.submitted() ? null : this.openIndex());
     if (index === null) {
       return null;
     }
@@ -1449,20 +1596,17 @@ export class ArcadeWalkwayComponent {
 
   /** What the buttons under the question board do: deliver it, or walk the review. */
   dialogActions(review: boolean): readonly DialogAction[] {
-    return review ? REVIEW_ACTIONS : DELIVER_ACTIONS;
+    return dialogActionsOf(review);
   }
 
   /** Whether a button of the board is off: the review stops at its first and last question. */
   dialogActionOff(action: DialogAction, index: number): boolean {
-    return (
-      (action === 'previous' && index === 0) ||
-      (action === 'next' && index === this.questions().length - 1)
-    );
+    return isDialogActionOff(action, index, this.questions().length);
   }
 
   /** The i18n key of the label of a button of the board. */
   dialogActionLabel(action: DialogAction): string {
-    return action === 'deliver' ? 'theoretical.arcade.walkway.deliver' : `common.actions.${action}`;
+    return dialogActionLabelOf(action);
   }
 
   /** Runs a button of the board. */
@@ -1483,6 +1627,9 @@ export class ArcadeWalkwayComponent {
 
   /** Questions still without an answer, for the warning at the door. */
   readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
+
+  /** H-59: nothing is answered yet, so delivering now would go out empty; the door warns about it. */
+  readonly noneAnswered = computed(() => this.questions().length > 0 && this.answeredCount() === 0);
 
   /** The jump button: to the next character still to talk to, or to the door. */
   readonly nextLabel = computed(() =>
@@ -1539,6 +1686,16 @@ export class ArcadeWalkwayComponent {
       if (open !== null && open !== this.stationInReach()) {
         untracked(() => this.signIndex.set(null));
       }
+    });
+    // An automatic submission can arrive while a question is open. Discard the panel without
+    // replaying an answer; the review panel remains available after the result is shown.
+    effect(() => {
+      if (!this.submitted() || this.openIndex() === null) return;
+      untracked(() => {
+        this.openIndex.set(null);
+        this.skipWarning.set(null);
+        this.dialogScene.set(null);
+      });
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
@@ -1701,6 +1858,13 @@ export class ArcadeWalkwayComponent {
     const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
       spot.kind === 'door' ? [`${index}:${k}`] : [],
     );
+    if (
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+      (this.hasIndependentCheckpoint() ||
+        !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
+    ) {
+      keys.push(`${index}:checkpoint`);
+    }
     if (keys.length === 0) {
       return;
     }
@@ -1730,7 +1894,21 @@ export class ArcadeWalkwayComponent {
       return next;
     });
     // The walking player opened a chest: its gold flies out now.
-    this.spillGold(index);
+    if (!this.hasIndependentCheckpoint()) this.spillGold(index);
+  }
+
+  private hasCheckpointAnswer(index: number): boolean {
+    const question = this.questions()[index];
+    if (!this.isClozeCheckpoint(index)) return this.isAnswered(question.itemVersionId);
+    const response = this.answers()[question.itemVersionId];
+    const blanks = responseField(question.payload, 'blanks');
+    return (
+      Array.isArray(blanks) && blanks.some((_, gap) => clozeBlankResponse(response, gap) != null)
+    );
+  }
+
+  protected desertCheckpointAnswered(index: number): boolean {
+    return this.hasCheckpointAnswer(index) && !this.unopenedChests().has(`${index}:checkpoint`);
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -1862,7 +2040,8 @@ export class ArcadeWalkwayComponent {
    * @returns its sprite and portrait
    */
   character(index: number): SceneCharacter {
-    const characters = this.art().characters;
+    const { characters, finalCharacter } = this.art();
+    if (finalCharacter && index === this.questions().length - 1) return finalCharacter;
     return characters[index % characters.length];
   }
 
@@ -1876,7 +2055,7 @@ export class ArcadeWalkwayComponent {
     return {
       'background-image': `url(${sheet.image})`,
       '--frames': String(sheet.frames),
-      '--duration': `${sheet.frames * frameSeconds}s`,
+      '--duration': `${sheet.frames * (sheet.frameSeconds ?? frameSeconds)}s`,
     };
   }
 
@@ -1922,9 +2101,13 @@ export class ArcadeWalkwayComponent {
     }
     const index = this.questions().findIndex(question => question.itemVersionId === itemVersionId);
     const station = this.stations()[index];
-    return station?.mechanic === 'CLOZE'
-      ? clozeComplete(response, blankCountOf(station.spots))
-      : true;
+    if (station?.mechanic !== 'CLOZE') return true;
+    const blanks = responseField(this.questions()[index].payload, 'blanks');
+    const count =
+      this.isClozeCheckpoint(index) && Array.isArray(blanks)
+        ? blanks.length
+        : blankCountOf(station.spots);
+    return count > 0 && clozeComplete(response, count);
   }
 
   /**
@@ -2029,7 +2212,11 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (this.autopilot()) {
-      // The player walks by itself: the arrows and E do nothing, only Escape in a dialog does.
+      // The player walks by itself: the arrows do nothing. Waiting at the door, E asks again.
+      if (TALK_KEYS.has(event.key) && this.waitingAtDoor() && !this.disabled()) {
+        event.preventDefault();
+        this.askToExit();
+      }
       return;
     }
     if (event.key === 'Escape' && this.signIndex() !== null) {
@@ -2612,6 +2799,7 @@ export class ArcadeWalkwayComponent {
 
   /** The door asks whether to submit; the player stops. */
   askToExit(): void {
+    this.waitingAtDoor.set(false);
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
@@ -2815,6 +3003,9 @@ export class ArcadeWalkwayComponent {
       );
       if (unanswered !== -1) {
         this.goToQuestion(unanswered);
+      } else {
+        // Nothing to go back to: the player waits at the door, and the student can ask again.
+        this.waitingAtDoor.set(true);
       }
     }
   }
@@ -2915,7 +3106,7 @@ export class ArcadeWalkwayComponent {
     this.stopWalking();
     this.choiceIndex.set(index);
     // The chest spills its gold as it opens, not when the answer is confirmed.
-    this.spillGold(index);
+    if (this.art().key !== 'CEMETERY' && !this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
@@ -2934,6 +3125,7 @@ export class ArcadeWalkwayComponent {
       return;
     this.setChestsUnopened(index, false);
     this.answerSpot(index, undefined, spot.options[position].response);
+    if (this.art().key === 'CEMETERY') this.spillGold(index);
     this.closeChoiceSelector();
   }
 
@@ -2947,7 +3139,13 @@ export class ArcadeWalkwayComponent {
       return;
     }
     this.goldSpent.add(index);
-    this.sound.coins();
+    if (
+      this.art().key !== 'MEADOW' &&
+      this.art().key !== 'DESERT' &&
+      this.art().key !== 'CEMETERY'
+    ) {
+      this.sound.coins();
+    }
     this.goldPlaying.update(current => new Set(current).add(index));
     this.goldTimers.push(
       setTimeout(() => {
@@ -3247,7 +3445,7 @@ export class ArcadeWalkwayComponent {
   outcomeOf(index: number): QuestionOutcome | null {
     const outcomes = this.outcomes();
     const question = this.questions()[index];
-    if (!outcomes || !question || !this.revealed(index)) {
+    if (!outcomes || !question || !this.revealed(index) || !this.correctionVisible()) {
       return null;
     }
     return outcomes[question.itemVersionId] ?? null;
@@ -3346,6 +3544,7 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
+    if (!this.correctionVisible()) return;
     if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
       this.reviewIndex.set(0);
   }
@@ -3713,11 +3912,20 @@ export class ArcadeWalkwayComponent {
               }));
             }
           }
-          this.openChestsAt(index, this.spotX(index, stopSpots[k]));
+          if (
+            stopSpots[k] === -1 ||
+            (spots[stopSpots[k]]?.kind === 'altar' && !this.hasIndependentCheckpoint())
+          ) {
+            this.setChestsUnopened(index, false);
+            if (this.art().key === 'CEMETERY') this.spillGold(index);
+          } else {
+            this.openChestsAt(index, stops[k]);
+          }
           this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
         },
         undefined,
-        () => this.spotX(index, stopSpots[k]),
+        () =>
+          stopSpots[k] === -1 ? this.desertCheckpointX(index) : this.spotX(index, stopSpots[k]),
       );
     };
     visit(0);
@@ -3744,15 +3952,15 @@ export class ArcadeWalkwayComponent {
   private answerStops(index: number): number[] {
     const station = this.stations()[index];
     const response = this.answers()[this.questions()[index]?.itemVersionId];
-    if (!station || this.submitted() || response === undefined) {
+    if (this.submitted() || response === undefined) {
       return [];
     }
-    const spots = station.spots;
+    const spots = station?.spots ?? [];
     const at = (spot: number): number => this.spotX(index, spot);
     const crossed: number[] = [];
     spots.forEach((spot, k) => {
       if (
-        (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'door' && !this.hasIndependentCheckpoint() && isChosen(spot, response)) ||
         (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
         (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
         (machineMechanic(spot) !== null && this.machineAnswered(spot, response))
@@ -3778,7 +3986,16 @@ export class ArcadeWalkwayComponent {
       }
       delivered.push(at(k));
     });
-    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered];
+    const checkpoint =
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+      this.hasCheckpointAnswer(index)
+        ? this.needsDesertCheckpoint(index)
+          ? [this.desertCheckpointX(index)]
+          : spots.some(spot => spot.kind === 'altar')
+            ? [at(spots.findIndex(spot => spot.kind === 'altar'))]
+            : []
+        : [];
+    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered, ...checkpoint];
   }
 
   private openDialog(index: number): void {

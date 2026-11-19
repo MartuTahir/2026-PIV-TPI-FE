@@ -85,12 +85,38 @@ describe('InlineAuthoringWorkbenchComponent', () => {
   it('starts on the code when there is none, and on the answer once there is', () => {
     render(ChallengeType.BugHunting, '');
     expect(fixture.componentInstance.phase()).toBe('code');
-    expect(textOf(fixture)).toContain('Prepará el código que va a leer el alumno.');
+    expect(textOf(fixture)).toContain('Escribí el código con los bugs.');
 
     // Code that arrives on its own (the repository read) moves the setup on to the answer.
     fixture.componentRef.setInput('source', BUG_SOURCE);
     fixture.detectChanges();
     expect(fixture.componentInstance.phase()).toBe('answer');
+  });
+
+  it('holds a repository notice in place of the code editor while the repository is not ready', () => {
+    fixture.componentRef.setInput('editorWait', 'loading');
+    render(ChallengeType.BugHunting, '');
+    const wait = (): HTMLElement | null =>
+      elementOf(fixture).querySelector('[data-testid="editor-repository-wait"]');
+
+    expect(fixture.componentInstance.phase()).toBe('code');
+    expect(wait()?.textContent).toContain('Cargando repositorio');
+    expect(wait()?.getAttribute('aria-busy')).toBe('true');
+    expect(wait()?.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent).toContain(
+      'Cargando repositorio',
+    );
+    expect(elementOf(fixture).querySelector('.monaco app-monaco-editor')).toBeNull();
+    // The rest of the workbench stays on screen.
+    expect(textOf(fixture)).toContain('Cuando las cuentas no cierran');
+
+    fixture.componentRef.setInput('editorWait', 'unavailable');
+    fixture.detectChanges();
+    expect(wait()?.textContent).toContain('aviso de arriba');
+    expect(wait()?.hasAttribute('aria-busy')).toBe(false);
+
+    fixture.componentRef.setInput('editorWait', null);
+    fixture.detectChanges();
+    expect(wait()).toBeNull();
   });
 
   it('stays on the code while the professor writes the first lines', () => {
@@ -103,32 +129,71 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.phase()).toBe('code');
   });
 
-  it('goes back to marking the bugs from the editor tools after «Editar código»', () => {
+  const stepButton = (label: string): HTMLButtonElement => {
+    const found = elementOf(fixture).querySelector<HTMLButtonElement>(
+      `.head-main generic-stepper button[aria-label="${label}"]`,
+    );
+    if (!found) throw new Error('No step ' + label);
+    return found;
+  };
+
+  it('switches between the code and the bugs from the stepper beside the title', () => {
     render(ChallengeType.BugHunting, BUG_SOURCE);
+
+    stepButton('Código').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('code');
+
+    stepButton('Respuesta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('answer');
+    expect(lineButtons().length).toBeGreaterThan(0);
+  });
+
+  it('switches between the code and the blanks from the stepper beside the title', () => {
+    render(ChallengeType.CodeCompletion, COMPLETION_SOURCE);
+
+    stepButton('Código').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('code');
+
+    stepButton('Respuesta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('answer');
+    expect(fixture.componentInstance.tab()).toBe('answer');
+  });
+
+  it('keeps the stepper beside the title while the editor is expanded', () => {
+    render(ChallengeType.BugHunting, BUG_SOURCE);
+
+    fixture.componentInstance.focusMode.set(true);
+    fixture.detectChanges();
+
+    expect(stepButton('Código')).toBeTruthy();
+  });
+
+  it('toggles between the code and the answer from the editor tools', () => {
+    render(ChallengeType.BugHunting, BUG_SOURCE);
+    expect(() => exactButton('Marcar bugs')).toThrow();
 
     exactButton('Editar código').click();
     fixture.detectChanges();
     expect(fixture.componentInstance.phase()).toBe('code');
+    expect(() => exactButton('Editar código')).toThrow();
 
     exactButton('Marcar bugs').click();
     fixture.detectChanges();
     expect(fixture.componentInstance.phase()).toBe('answer');
-    expect(lineButtons().length).toBeGreaterThan(0);
-    expect(exactButton('Editar código')).toBeTruthy();
   });
 
-  it('goes back to the blanks from the editor tools after «Editar código»', () => {
-    render(ChallengeType.CodeCompletion, COMPLETION_SOURCE);
+  it('leaves moving between the steps out of the bar at the bottom', () => {
+    render(ChallengeType.BugHunting, '');
+    const bar = (): HTMLElement => elementOf(fixture).querySelector<HTMLElement>('.actions-bar')!;
 
-    exactButton('Editar código').click();
+    expect(bar().textContent).not.toContain('Definir respuesta');
+    fixture.componentInstance.goTo('answer');
     fixture.detectChanges();
-    expect(fixture.componentInstance.phase()).toBe('code');
-    expect(() => exactButton('Marcar bugs')).toThrow();
-
-    exactButton('Marcar huecos').click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.phase()).toBe('answer');
-    expect(fixture.componentInstance.tab()).toBe('answer');
+    expect(bar().textContent).not.toContain('Anterior');
   });
 
   it('marks the reference lines of a bug hunting on the code, as blocks', () => {
@@ -198,7 +263,7 @@ describe('InlineAuthoringWorkbenchComponent', () => {
 
     expect(fixture.componentInstance.phase()).toBe('code');
     expect(buttonWithText('Guardar desafío')).toBeTruthy();
-    buttonWithText('Definir respuesta').click();
+    exactButton('Marcar bugs').click();
     fixture.detectChanges();
     expect(fixture.componentInstance.phase()).toBe('answer');
   });
@@ -219,6 +284,20 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
     expect(buttonWithText('Guardando').disabled).toBe(true);
+  });
+
+  it('opens the configuration of a blank just marked when the student writes the answer too', () => {
+    render(ChallengeType.CodeCompletion, COMPLETION_SOURCE, {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      answerMode: 'FREE_TEXT',
+    });
+
+    fixture.componentInstance.markFragment({ start: 12, end: 23 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editingBlank()).toBe('blank-1');
+    expect(textOf(fixture)).toContain('Configurar el hueco 1');
+    expect(textOf(fixture)).toContain('Otras respuestas aceptadas');
   });
 
   it('turns a selected fragment into a blank and opens its configuration', () => {

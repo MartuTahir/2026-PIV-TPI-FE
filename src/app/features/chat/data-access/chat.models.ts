@@ -4,7 +4,7 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
-import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
+import { AgentCitation } from '../../../shared/agent/agent.models';
 
 /** Maximum character length allowed for a chat message payload. */
 export const CHAT_MESSAGE_MAX_LENGTH = 2000;
@@ -420,9 +420,25 @@ export interface TypingEvent {
   readonly expiresAt: string;
 }
 
+/**
+ * Ephemeral soundboard effect sent from the chat panel. Not persisted in history; it is only
+ * meant to be heard live by participants with the chat open.
+ */
+export interface SoundEffectEvent {
+  readonly eventType: 'SOUND_EFFECT';
+  readonly channelId: string;
+  readonly userId: string;
+  readonly soundId: string;
+}
+
 /** Every event of `/topic/channels/{channelId}/events`. */
 export type ChannelEvent =
-  PinnedChangedEvent | PollUpdatedEvent | AudioMessageEvent | ReadStateUpdatedEvent | TypingEvent;
+  | PinnedChangedEvent
+  | PollUpdatedEvent
+  | AudioMessageEvent
+  | ReadStateUpdatedEvent
+  | TypingEvent
+  | SoundEffectEvent;
 
 /** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
 export interface CreateFriendGroupRequest {
@@ -501,6 +517,11 @@ export interface Conversation {
   readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
+  /**
+   * When the newest message every member can read was written, or null while the room has none.
+   * Absent on older payloads. The list puts the most recent room first.
+   */
+  readonly lastMessageAt?: string | null;
 }
 
 /**
@@ -651,34 +672,6 @@ export interface ChatLiveMessage {
   readonly citations?: readonly AgentCitation[];
   /** A teacher broadcast delivered the line; absent on older backends. */
   readonly broadcast?: boolean;
-}
-
-/** The course @agente is preparing an answer to a message of the viewer (private feedback). */
-export interface AgentPendingFeedback {
-  readonly eventType: 'AGENT_PENDING';
-  readonly requestId: string;
-  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
-  readonly channelId?: string;
-  /** Message of the viewer that mentioned the agent. */
-  readonly messageId: string;
-}
-
-/** The course @agente will not answer a message of the viewer (private feedback). */
-export interface AgentUnavailableFeedback {
-  readonly eventType: 'AGENT_UNAVAILABLE';
-  readonly requestId: string;
-  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
-  readonly channelId?: string;
-  readonly messageId?: string;
-  /** BLOCKED, DISCARDED, QUOTA_EXCEEDED, LOOP_SUSPECTED, FAILED or TIMEOUT. */
-  readonly reason: string;
-  readonly retryAfterSeconds?: number | null;
-}
-
-/** Why the agent did not answer, for the notice above the composer. */
-export interface AgentNotice {
-  readonly reason: AgentUnavailableReason;
-  readonly retryAfterSeconds: number | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */

@@ -33,6 +33,11 @@ import {
   toLaunchRequest,
   toAuctionStart,
 } from '../../data-access/auction-form';
+import {
+  AI_CREDITS_MOCK_ENABLED,
+  AI_CREDITS_MOCK_TEMPLATE_ID,
+  withAiCreditsMock,
+} from '../../data-access/ai-credits-mock.flag';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
@@ -47,6 +52,7 @@ import {
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -84,6 +90,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             ) | t
           "
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageAuctions"
           [backLink]="sectionLink()"
           [backLabel]="'marketplace.professor.auctions.backToSection' | t"
         />
@@ -134,14 +141,6 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (ready()) {
-          @if (saveError(); as message) {
-            <generic-callout
-              tone="danger"
-              [title]="'marketplace.professor.auctions.form.saveFailedTitle' | t"
-            >
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
           <app-auction-form
             [templates]="templateOptions()"
             [initial]="initial()"
@@ -181,6 +180,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
@@ -231,7 +231,6 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
    * draft instead of creating another one.
    */
   private readonly created = signal<AuctionResponse | null>(null);
-  readonly saveError = signal<string | null>(null);
 
   protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
 
@@ -244,17 +243,28 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         });
   });
 
-  /** Lives cannot be auctioned (tpi-market rejects them), so they are not offered. */
-  readonly templateOptions = computed((): AuctionTemplateOption[] =>
-    (this.templates.error() ? [] : (this.templates.value() ?? []))
-      .filter(template => template.itemType !== 'LIFE')
-      .map(template => ({
-        templateId: template.templateId,
-        itemType: template.itemType,
-        name: template.name,
-        description: template.description,
-      })),
-  );
+  private readonly aiCreditsMockEnabled = inject(AI_CREDITS_MOCK_ENABLED);
+
+  /**
+   * Lives cannot be auctioned (tpi-market rejects them), so they are not offered. AI credits lots
+   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see;
+   * with the mock on, only the mock template is offered for them.
+   */
+  readonly templateOptions = computed((): AuctionTemplateOption[] => {
+    const listed = (this.templates.error() ? [] : (this.templates.value() ?? [])).filter(
+      template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS',
+    );
+    this.i18n.lang();
+    return withAiCreditsMock(listed, this.aiCreditsMockEnabled, this.i18n).map(template => ({
+      templateId: template.templateId,
+      itemType: template.itemType,
+      name: template.name,
+      description: template.description,
+      defaultApplicableChallenges: template.defaultConfiguration.applicableChallenges,
+      defaultUsableInExams: template.defaultConfiguration.usableInExams,
+      defaultCreditsQuantity: template.defaultConfiguration.creditsQuantity,
+    }));
+  });
 
   private readonly auction = computed((): AuctionResponse | undefined =>
     this.saved.error() ? undefined : this.saved.value(),
@@ -314,8 +324,18 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
+    if (this.aiCreditsMockEnabled && value.templateId === AI_CREDITS_MOCK_TEMPLATE_ID) {
+      // shortcut: the mock AI credits auction is not saved and never shows in the list (tpi-market
+      // would reject the lot); delete the mock when tpi-market turns market.ai-credits.enabled and
+      // market.ai-credits.auctions.enabled on.
+      this.toast.info(
+        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockTitle'),
+        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockDetail'),
+      );
+      this.leave.leaveAfterSave(this.sectionLink());
+      return;
+    }
     this.saving.set(true);
-    this.saveError.set(null);
     this.request(value).subscribe({
       next: () => {
         this.saving.set(false);
@@ -324,7 +344,9 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
+        // A toast, as every other market save: it goes away by itself and leaves the form in place.
+        this.toast.error(
+          this.i18n.t('marketplace.professor.auctions.form.saveFailedTitle'),
           marketErrorMessage(
             this.i18n,
             error,

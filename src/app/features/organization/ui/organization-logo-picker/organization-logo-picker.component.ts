@@ -10,6 +10,7 @@ import {
 import { GenericButton, GenericCallout, GenericImportButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LOGO_ACCEPT } from '../../data-access/organization-logo.models';
 import { OrganizationBrandPreviewComponent } from '../organization-brand-preview/organization-brand-preview.component';
 
@@ -24,6 +25,7 @@ import { OrganizationBrandPreviewComponent } from '../organization-brand-preview
     GenericButton,
     GenericCallout,
     GenericImportButton,
+    HelpHintComponent,
     OrganizationBrandPreviewComponent,
     TPipe,
   ],
@@ -41,6 +43,8 @@ export class OrganizationLogoPickerComponent {
   readonly deferred = input(false);
   /** Translation key of the message to show, or empty. */
   readonly error = input('');
+  /** Translation key of a note shown in the help next to "Logo", e.g. that a change applies at once; empty for none. */
+  readonly savedNote = input('');
 
   readonly fileSelected = output<File>();
   readonly removed = output<void>();

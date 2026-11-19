@@ -6,6 +6,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceFlag } from '../../evidence-panel.models';
 import { evidenceText, evidenceValueText } from '../../evidence-catalog';
+import { evidenceFlagTone } from '../../data-access/evidence-review-signals';
 
 /** Translation key suffixes for known flag codes (CON-501). */
 const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
@@ -16,6 +17,8 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   CLOCK_SKEW: 'clockSkew',
   UNEXPLAINED_DIFF_LINES: 'unexplainedDiffLines',
   IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
+  CAPTURE_DISABLED: 'captureDisabled',
+  CAPTURE_LOST_WHILE_FILES_CHANGED: 'captureLostWhileFilesChanged',
   DEVICE_CHANGED: 'deviceChanged',
   EGRESS_BLOCKED: 'egressBlocked',
   EXTERNAL_PASTE: 'externalPaste',
@@ -30,6 +33,14 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   LINEAR_AUTHORSHIP: 'linearAuthorship',
   FIRST_RUN_SUCCESS: 'firstRunSuccess',
   RETURN_THEN_BURST: 'returnThenBurst',
+  COPILOT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  ASSISTANT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  DELEGATED_STATEMENT: 'delegatedStatement',
+  AI_REQUEST_UNRECOGNIZED_CLIENT: 'aiRequestUnrecognizedClient',
+  AGENT_REVERT_THEN_PASTE: 'agentRevertThenPaste',
+  LATE_AGENT_COMPLETION: 'lateAgentCompletion',
+  AGENT_TEST_LOOP: 'agentTestLoop',
+  SHARED_PROMPT: 'sharedPrompt',
 };
 
 /**
@@ -62,7 +73,9 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
                 (click)="onFlagClick(flag)"
               >
                 <span class="flags__head">
-                  <generic-badge tone="neutral">{{ severity(flag.severity) }}</generic-badge>
+                  <generic-badge [tone]="tone(flag.code)">
+                    {{ severity(flag.severity) }}
+                  </generic-badge>
                 </span>
                 <span class="flags__text">{{ label(flag.code) }}</span>
                 <span class="flags__go">{{ goLabel(flag) }}</span>
@@ -187,8 +200,13 @@ export class EvidenceFlagsPanelComponent {
    * @returns the text to show
    */
   label(code: string): string {
-    const key = Object.hasOwn(FLAG_LABEL_KEYS, code) ? FLAG_LABEL_KEYS[code] : undefined;
-    return evidenceText(this.i18n, `evidencePanel.flags.labels.${key ?? 'unknown'}`);
+    if (!Object.hasOwn(FLAG_LABEL_KEYS, code)) return code;
+    return evidenceText(this.i18n, `evidencePanel.flags.labels.${FLAG_LABEL_KEYS[code]}`);
+  }
+
+  /** The badge tone: the strongest for a grave signal, neutral for the rest. */
+  tone(code: string): 'danger' | 'neutral' {
+    return evidenceFlagTone(code);
   }
 
   severity(code: string): string {

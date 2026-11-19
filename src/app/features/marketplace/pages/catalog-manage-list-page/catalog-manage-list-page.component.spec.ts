@@ -64,6 +64,7 @@ describe('CatalogManageListPageComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     mockValue.set(undefined);
     mockIsLoading.set(false);
     mockError.set(undefined);
@@ -82,7 +83,7 @@ describe('CatalogManageListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
-        { provide: MarketplaceService, useValue: { allOffers: catalog } },
+        { provide: MarketplaceService, useValue: { catalogTotal: catalog } },
         {
           provide: AccountingService,
           useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
@@ -101,6 +102,24 @@ describe('CatalogManageListPageComponent', () => {
 
   it('asks for the cohorts quietly: the page shows its own error state', () => {
     expect(getMyCohortsResource.mock.calls[0]?.[3]).toEqual({ quiet: true });
+  });
+
+  it('asks for the size picked in each view, from the first page', () => {
+    const page = fixture.componentInstance;
+    const sizeNow = (): number => (getMyCohortsResource.mock.calls[0]?.[2] as () => number)();
+    expect(page.pageSizeOptions()).toEqual([12, 24, 48]);
+    expect(sizeNow()).toBe(12);
+    page.page.set(2);
+
+    page.setPageSize(24);
+    expect(sizeNow()).toBe(24);
+    expect(page.page()).toBe(0);
+
+    page.view.set('list');
+    expect(page.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(sizeNow()).toBe(10);
+    page.setPageSize(20);
+    expect(sizeNow()).toBe(20);
   });
 
   it('respects an explicit status input when provided', () => {
@@ -277,9 +296,9 @@ describe('CatalogManageListPageComponent', () => {
       );
 
       mockIsLoading.set(false);
-      mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
+      mockValue.set({ content: [cohort()], totalElements: 13, totalPages: 2 });
       fixture.detectChanges();
-      expect(element().querySelector('generic-pagination')?.textContent).toContain('12 cursos');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('13 cursos');
     });
 
     it('strictly filters out non-active cohorts (drafts, archived) even if returned by the backend', () => {
@@ -354,7 +373,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
-    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(10);
+    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(12);
     expect(element().querySelector('app-shop-course-item')).toBeNull();
   });
 
@@ -453,11 +472,11 @@ describe('CatalogManageListPageComponent', () => {
   it('shows the management heading by default and the one given by the route data', () => {
     expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
 
-    fixture.componentRef.setInput('heading', 'Mercado');
+    fixture.componentRef.setInput('heading', 'Tienda');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Mercado');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
     expect(element().querySelector('.page-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );

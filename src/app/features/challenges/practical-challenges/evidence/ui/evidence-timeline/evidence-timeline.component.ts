@@ -23,6 +23,7 @@ import {
   GenericEmptyState,
   GenericFilterChips,
   GenericIcon,
+  GenericIconButton,
   GenericSearchField,
   GenericSpinner,
   GenericSwitch,
@@ -43,6 +44,10 @@ import {
   EvidenceTrailCategory,
   evidenceEventGroup,
   evidenceEventText,
+  evidenceClassifierStatusText,
+  evidenceCredentialScopeText,
+  evidenceSkippedKeyText,
+  evidenceTokenCapText,
   evidencePreviewDetailText,
   evidenceTrailCategory,
   evidenceValueText,
@@ -56,6 +61,7 @@ import {
   EvidenceGap,
   EvidenceSession,
   TimelineItem,
+  TimelinePreview,
 } from '../../evidence-panel.models';
 import {
   formatEvidenceTick,
@@ -67,11 +73,23 @@ import { EvidenceEventDetailComponent } from '../evidence-event-detail/evidence-
 import { EvidenceDetailActionState } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
+import { EvidenceLinkedEventsComponent } from '../evidence-linked-events/evidence-linked-events.component';
+import {
+  TimelineEntry,
+  TurnSummary,
+  entryEvents,
+  groupTimeline,
+} from './evidence-timeline-grouping';
+import { subfilterTypes, timelineSubfilters } from './evidence-timeline-subfilters';
 
 /** One rendered row of the timeline: an event, or an explicit gap block (DSH-003). */
 type TimelineRow =
-  | { readonly kind: 'item'; readonly item: TimelineItem }
+  | { readonly kind: 'item'; readonly item: TimelineItem; readonly entry?: TimelineEntry }
   | { readonly kind: 'gap'; readonly gap: EvidenceGap };
+type ItemRow = Extract<TimelineRow, { kind: 'item' }>;
+
+/** Paths a row of agent reads names before it counts the rest. */
+const READS_SHOWN = 3;
 
 /** Number of time ticks painted across the chart, from its start to its end. */
 const MAX_CHART_TICKS = 6;
@@ -165,12 +183,14 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     EvidenceEventDetailComponent,
     EvidenceGapBlockComponent,
     EvidenceEventHelpComponent,
+    EvidenceLinkedEventsComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericFilterChips,
     GenericIcon,
+    GenericIconButton,
     GenericSearchField,
     GenericSpinner,
     GenericSwitch,
@@ -371,15 +391,29 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               [value]="[category()]"
               (valueChange)="onCategory($event)"
             />
+            @if (subfilterOptions().length > 0) {
+              <generic-filter-chips
+                [label]="'evidencePanel.timeline.subfilters.label' | t"
+                [options]="subfilterOptions()"
+                [multiple]="true"
+                [value]="subfilter()"
+                (valueChange)="onSubfilter($event)"
+              />
+            }
             <generic-switch
               [label]="'evidencePanel.timeline.technical.label' | t"
               [hint]="technicalHint()"
               [(checked)]="showTechnical"
             />
+            <generic-switch
+              [label]="'evidencePanel.timeline.grouping.label' | t"
+              [hint]="'evidencePanel.timeline.grouping.hint' | t"
+              [(checked)]="groupActions"
+            />
           </div>
           @if (rows().length === 0 && !loading()) {
             <div class="timeline__list-empty">
-              @if (query() || category() !== 'all') {
+              @if (query() || category() !== 'all' || subfilter().length > 0) {
                 <generic-empty-state
                   [title]="'common.states.filtered.title' | t"
                   [description]="'common.states.filtered.description' | t"
@@ -418,7 +452,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               [class.timeline__row--highlighted]="
                 row.kind === 'item' && isRowHighlighted(row.item.eventId)
               "
-              [class.timeline__row--flagged]="row.kind === 'item' && row.item.flagCodes.length > 0"
+              [class.timeline__row--flagged]="row.kind === 'item' && rowFlags(row) > 0"
+              [class.timeline__row--member]="row.kind === 'item' && row.entry?.depth === 1"
+              [class.timeline__row--turn]="row.kind === 'item' && !!row.entry?.turn"
             >
               <button
                 type="button"
@@ -451,26 +487,22 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     <generic-icon [name]="rowIcon(row.item.type)" [size]="16" />
                   </span>
                   <span class="timeline__summary">
-                    <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
-                    @if (
-                      row.item.preview?.subject ||
-                      rowQualifier(row.item) ||
-                      row.item.flagCodes.length > 0
-                    ) {
+                    <span class="timeline__subject">{{ entrySubject(row) }}</span>
+                    @if (entryKind(row) || entryQualifier(row) || rowFlags(row) > 0) {
                       <span class="timeline__qualifier">
-                        @if (row.item.preview?.subject || rowQualifier(row.item)) {
+                        @if (entryKind(row) || entryQualifier(row)) {
                           <span class="timeline__qualifier-text">
-                            @if (row.item.preview?.subject) {
-                              <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                            @if (entryKind(row); as kind) {
+                              <span class="timeline__kind">{{ kind }}</span>
                             }
-                            @if (rowQualifier(row.item); as qualifier) {
+                            @if (entryQualifier(row); as qualifier) {
                               <span>{{ qualifier }}</span>
                             }
                           </span>
                         }
-                        @if (row.item.flagCodes.length > 0) {
+                        @if (rowFlags(row) > 0) {
                           <span class="timeline__flag">
-                            {{ flagCountLabel(row.item.flagCodes.length) }}
+                            {{ flagCountLabel(rowFlags(row)) }}
                           </span>
                         }
                       </span>
@@ -481,6 +513,21 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </time>
                 }
               </button>
+              @if (row.kind === 'item' && row.entry?.turn; as turn) {
+                <button
+                  genericIconButton
+                  size="sm"
+                  type="button"
+                  class="timeline__turn-toggle"
+                  [class.timeline__turn-toggle--open]="turn.expanded"
+                  [attr.aria-expanded]="turn.expanded"
+                  [attr.aria-label]="turnToggleLabel(turn)"
+                  [attr.title]="turnToggleLabel(turn)"
+                  (click)="toggleTurn(turn.turnId)"
+                >
+                  <generic-icon name="chevron" [size]="16" />
+                </button>
+              }
             </div>
           </cdk-virtual-scroll-viewport>
           <p class="timeline__list-foot">
@@ -579,6 +626,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                 @if (selectedItem()?.eventId === item.eventId) {
                   <app-evidence-event-detail
                     [embedded]="true"
+                    [attemptId]="attemptId()"
+                    [timelineItems]="items()"
+                    (eventSelected)="openDetailById($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -600,6 +650,21 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   <p class="timeline__detail-note">
                     {{ 'evidencePanel.timeline.inspector.unavailable' | t }}
                   </p>
+                }
+                @if (inspectedFolded().length > 0) {
+                  <section
+                    class="timeline__folded"
+                    [attr.aria-label]="'evidencePanel.timeline.grouping.foldedTitle' | t"
+                  >
+                    <h5 class="timeline__folded-title">
+                      {{ 'evidencePanel.timeline.grouping.foldedTitle' | t }}
+                    </h5>
+                    <app-evidence-linked-events
+                      [eventIds]="inspectedFolded()"
+                      [metadata]="items()"
+                      (eventSelected)="openDetailById($event)"
+                    />
+                  </section>
                 }
               </div>
             } @else if (inspectedGap(); as gap) {
@@ -981,6 +1046,31 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         /* A guard: miscalculated content clips inside its row, never over the next one. */
         overflow: hidden;
       }
+      /* The rows of an open agent turn hang from its request. */
+      .timeline__row--member .timeline__row-hit {
+        padding-inline-start: calc(var(--space-4) + 1.75rem);
+      }
+      .timeline__turn-toggle {
+        flex: none;
+        align-self: center;
+        margin-inline-end: var(--space-3);
+      }
+      .timeline__turn-toggle generic-icon {
+        transition: transform var(--duration-fast) var(--ease-out);
+      }
+      .timeline__turn-toggle--open generic-icon {
+        transform: rotate(180deg);
+      }
+      .timeline__folded {
+        margin-top: var(--space-3);
+        padding-top: var(--space-3);
+        border-top: 1px solid var(--evidence-line, var(--tpi-border));
+      }
+      .timeline__folded-title {
+        margin: 0 0 var(--space-2);
+        font-size: var(--fs-small);
+        font-weight: 600;
+      }
       /* The whole row is the selection control: it opens the evidence beside the list. */
       .timeline__row-hit {
         display: flex;
@@ -1246,6 +1336,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         .timeline__row-hit {
           transition: none;
         }
+        .timeline__turn-toggle generic-icon {
+          transition: none;
+        }
         .timeline__dot:hover .timeline__dot-mark {
           transform: none;
         }
@@ -1354,6 +1447,54 @@ export class EvidenceTimelineComponent {
     this.categoryOptions().filter(option => option.value !== 'all'),
   );
 
+  /** The finer filters of the active category, such as the requests or the answers of the tutor. */
+  private readonly subfilters = computed(() => {
+    const category = EVIDENCE_TRAIL_CATEGORIES.find(item => item === this.category());
+    return category ? timelineSubfilters(category, this.recordedTypes()) : [];
+  });
+  readonly subfilterOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    return this.subfilters().map(subfilter => ({
+      value: subfilter.key,
+      label: subfilter.byType
+        ? this.eventName(subfilter.key)
+        : this.i18n.t(`evidencePanel.timeline.subfilters.${subfilter.key}`),
+    }));
+  });
+  /** The chosen finer filters; a new category starts with none. */
+  readonly subfilter = linkedSignal<string, string[]>({
+    source: this.category,
+    computation: () => [],
+  });
+
+  /**
+   * Whether one action of the agent is one row and an agent turn hangs from its request. A finer filter
+   * or a search shows the events one by one, so what the professor asked for is never hidden in a group.
+   */
+  readonly groupActions = signal(true);
+  private readonly grouped = computed(
+    () => this.groupActions() && this.subfilter().length === 0 && !this.normalizedQuery(),
+  );
+  /** The agent turns the professor opened. */
+  readonly expandedTurns = signal<ReadonlySet<string>>(new Set());
+
+  toggleTurn(turnId: string): void {
+    this.expandedTurns.update(turns => {
+      const next = new Set(turns);
+      if (next.has(turnId)) next.delete(turnId);
+      else next.add(turnId);
+      return next;
+    });
+  }
+
+  onSubfilter(values: string[]): void {
+    this.subfilter.set(values);
+    const category = EVIDENCE_TRAIL_CATEGORIES.find(item => item === this.category());
+    if (!category) return;
+    const types = subfilterTypes(this.subfilters(), values);
+    this.emitFilters([], types.length ? types : this.categoryTypes(category));
+  }
+
   /** Every type a trail filter selects, recorded or not, so an empty filter shows nothing. */
   categoryTypes(category: EvidenceTrailCategory): readonly string[] {
     return [...new Set([...TIMELINE_TYPE_FILTERS, ...this.recordedTypes()])].filter(
@@ -1362,6 +1503,7 @@ export class EvidenceTimelineComponent {
   }
 
   onCategory(values: readonly string[]): void {
+    this.subfilter.set([]);
     const value = values[0] ?? 'all';
     const category = EVIDENCE_TRAIL_CATEGORIES.find(item => item === value);
     this.category.set(category ?? 'all');
@@ -1371,7 +1513,7 @@ export class EvidenceTimelineComponent {
   /** Drops the search and the trail filter together, from the filtered empty state. */
   clearFilters(): void {
     this.query.set('');
-    if (this.category() !== 'all') this.onCategory(['all']);
+    if (this.category() !== 'all' || this.subfilter().length > 0) this.onCategory(['all']);
   }
 
   trailCategory(type: string): EvidenceTrailCategory {
@@ -1439,6 +1581,22 @@ export class EvidenceTimelineComponent {
       return this.rows().findIndex(row => row.kind === 'item' && row.item.eventId === open.eventId);
     }
     return this.selectedRow() ? (this.selectedTimelineRow() ?? -1) : -1;
+  });
+  /**
+   * The other events of the action the inspected fact belongs to: the proposal, resolution, command or
+   * file change gathered in its row, or the row and its siblings when the fact itself was gathered.
+   */
+  readonly inspectedFolded = computed<readonly string[]>(() => {
+    const item = this.inspectedItem();
+    if (!item) return [];
+    for (const row of this.rows()) {
+      if (row.kind !== 'item' || !row.entry?.folded.length) continue;
+      const events = entryEvents(row.entry);
+      if (events.some(event => event.eventId === item.eventId)) {
+        return events.filter(event => event.eventId !== item.eventId).map(event => event.eventId);
+      }
+    }
+    return [];
   });
   private readonly selectedRow = computed<TimelineRow | null>(() => {
     const index = this.selectedTimelineRow();
@@ -1582,6 +1740,9 @@ export class EvidenceTimelineComponent {
   /** The fact whose detail is open beside the list, or null while none is open. */
   readonly selectedItem = input<TimelineItem | null>(null);
 
+  /** The attempt of the timeline, so the open event can show the conversation of its turn. */
+  readonly attemptId = input<string>();
+
   /** The detail state resolved by the container from the lazy payload read. */
   readonly detailState = input<EvidenceDetailState>('loading');
 
@@ -1611,6 +1772,12 @@ export class EvidenceTimelineComponent {
     );
     if (index >= 0) this.selectedTimelineRow.set(index);
     this.detailRequested.emit(item);
+  }
+
+  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  openDetailById(eventId: string): void {
+    const target = this.items().find(entry => entry.eventId === eventId);
+    if (target) this.openDetail(target);
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */
@@ -1809,15 +1976,23 @@ export class EvidenceTimelineComponent {
         return anchor === null ? [] : [{ anchor, row: { kind: 'gap', gap } as const }];
       })
       .sort((a, b) => a.anchor - b.anchor);
+    // A row that gathers nothing stays a plain row.
+    const itemRows: ItemRow[] = this.grouped()
+      ? groupTimeline(items, this.expandedTurns(), this.highlightEventId()).map(entry =>
+          entry.folded.length || entry.action || entry.turn || entry.depth
+            ? { kind: 'item', item: entry.item, entry }
+            : { kind: 'item', item: entry.item },
+        )
+      : items.map(item => ({ kind: 'item', item }));
     const rows: TimelineRow[] = [];
     let cursor = 0;
-    for (const item of items) {
-      const itemAt = Date.parse(item.serverTs);
+    for (const row of itemRows) {
+      const itemAt = Date.parse(row.item.serverTs);
       while (cursor < anchored.length && anchored[cursor].anchor <= itemAt) {
         rows.push(anchored[cursor].row);
         cursor += 1;
       }
-      rows.push({ kind: 'item', item });
+      rows.push(row);
     }
     for (; cursor < anchored.length; cursor += 1) {
       rows.push(anchored[cursor].row);
@@ -2110,13 +2285,137 @@ export class EvidenceTimelineComponent {
             status: evidenceValueText(this.i18n, 'gap', gap.status),
           });
     }
-    const subject = row.item.preview?.subject;
-    const name = subject
-      ? `${subject} · ${this.eventName(row.item.type)}`
-      : this.eventName(row.item.type);
+    const kind = this.entryKind(row);
+    const qualifier = row.entry?.turn ? this.entryQualifier(row) : '';
+    const name = [this.entrySubject(row), kind, qualifier].filter(part => !!part).join(' · ');
     const label = `${name} · ${this.confidenceName(row.item.confidence)}`;
-    const flags = row.item.flagCodes.length;
+    const flags = this.rowFlags(row);
     return flags > 0 ? `${label} · ${this.flagCountLabel(flags)}` : label;
+  }
+
+  /**
+   * The flags of a row, its gathered events included, so a group never hides a flagged fact.
+   * @param row the row
+   * @returns the number of flags
+   */
+  rowFlags(row: ItemRow): number {
+    return row.entry
+      ? entryEvents(row.entry).reduce((sum, event) => sum + event.flagCodes.length, 0)
+      : row.item.flagCodes.length;
+  }
+
+  /**
+   * The name of a row: the agent turn, the paths an agent read, or the subject of the fact.
+   * @param row the row
+   * @returns the name on the summary line
+   */
+  entrySubject(row: ItemRow): string {
+    const entry = row.entry;
+    if (entry?.turn) {
+      this.i18n.lang();
+      return this.i18n.t('evidencePanel.timeline.turn.subject');
+    }
+    if (entry?.action === 'agentReads') return this.readsSubject(entryEvents(entry));
+    return this.rowSubject(row.item);
+  }
+
+  /**
+   * What kind of row it is, shown before its qualifier: the request of a turn, an action of the agent, or
+   * the event type when the subject is a path or a command.
+   * @param row the row
+   * @returns the kind, empty when the subject already is the event type
+   */
+  entryKind(row: ItemRow): string {
+    const entry = row.entry;
+    if (entry?.turn) return this.eventName(row.item.type);
+    if (entry?.action) {
+      this.i18n.lang();
+      return this.i18n.t(`evidencePanel.timeline.actions.${entry.action}`, {
+        count: entryEvents(entry).length,
+      });
+    }
+    return row.item.preview?.subject ? this.eventName(row.item.type) : '';
+  }
+
+  /**
+   * The qualifier of a row: what an agent turn did, how an agent edit ended, whether an agent command
+   * reached the terminal, or the counts of a single fact.
+   * @param row the row
+   * @returns the qualifier text
+   */
+  entryQualifier(row: ItemRow): string {
+    const entry = row.entry;
+    if (entry?.turn) return this.turnQualifier(entry.turn);
+    if (entry?.action === 'agentEdit') return this.editQualifier(entry);
+    if (entry?.action === 'agentCommand') return this.commandQualifier(entry);
+    if (entry?.action === 'agentReads') return '';
+    return this.rowQualifier(row.item);
+  }
+
+  turnToggleLabel(turn: TurnSummary): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      turn.expanded ? 'evidencePanel.timeline.turn.collapse' : 'evidencePanel.timeline.turn.expand',
+      { count: turn.members },
+    );
+  }
+
+  private countText(key: string, count: number): string {
+    return this.i18n.t(`evidencePanel.timeline.turn.${key}${count === 1 ? 'One' : 'Many'}`, {
+      count,
+    });
+  }
+
+  private turnQualifier(turn: TurnSummary): string {
+    this.i18n.lang();
+    return (
+      [
+        ['steps', turn.steps],
+        ['tools', turn.toolCalls],
+        ['edits', turn.edits],
+        ['commands', turn.commands],
+      ] as const
+    )
+      .filter(([, count]) => count > 0)
+      .map(([key, count]) => this.countText(key, count))
+      .join(' · ');
+  }
+
+  private editQualifier(entry: TimelineEntry): string {
+    this.i18n.lang();
+    const events = entryEvents(entry);
+    const resolution = events.find(event => event.type === 'AGENT_EDIT_RESOLVED')?.preview?.detail;
+    const change =
+      events.find(event => event.type === 'FILE_CHANGED')?.preview ?? entry.item.preview;
+    const parts = [
+      resolution ? evidencePreviewDetailText(this.i18n, resolution) : '',
+      this.changedLines(change?.addedLines, change?.removedLines),
+      events.some(event => event.type === 'AGENT_EDIT_APPLIED')
+        ? this.i18n.t('evidencePanel.timeline.actions.inSubmission')
+        : '',
+    ];
+    return parts.filter(part => !!part).join(' · ');
+  }
+
+  private commandQualifier(entry: TimelineEntry): string {
+    this.i18n.lang();
+    return entry.folded.some(event => event.type === 'PTY_COMMAND')
+      ? this.i18n.t('evidencePanel.timeline.actions.reachedTerminal')
+      : '';
+  }
+
+  private readsSubject(events: readonly TimelineItem[]): string {
+    const paths = [
+      ...new Set(
+        events.map(event => event.preview?.subject).filter((path): path is string => !!path),
+      ),
+    ];
+    const shown = paths.slice(0, READS_SHOWN).join(', ');
+    if (paths.length <= READS_SHOWN) return shown;
+    this.i18n.lang();
+    return `${shown} ${this.i18n.t('evidencePanel.timeline.actions.more', {
+      count: paths.length - READS_SHOWN,
+    })}`;
   }
 
   /**
@@ -2165,7 +2464,34 @@ export class EvidenceTimelineComponent {
     if (preview.applied === true) {
       parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
     }
+    parts.push(...this.aiOrigin(preview));
+    if (preview.launchedBy === 'STUDENT' || preview.launchedBy === 'AGENT') {
+      parts.push(
+        this.i18n.t(
+          `evidencePanel.detail.families.terminalCommand.launchedByBadge.${preview.launchedBy}`,
+        ),
+      );
+    }
     return parts.join(' · ');
+  }
+
+  /**
+   * Provider, model and credential of an AI answer, the skipped keys, the classifier mark and the token cap block, when the preview carries them.
+   * @param preview the bounded identity of the fact
+   * @returns the localized parts, none when the fact is not an AI answer
+   */
+  private aiOrigin(preview: TimelinePreview): string[] {
+    const credential = preview.credentialScope
+      ? evidenceCredentialScopeText(this.i18n, preview.credentialScope)
+      : null;
+    const classifier = preview.classifierStatus
+      ? evidenceClassifierStatusText(this.i18n, preview.classifierStatus)
+      : null;
+    const tokenCap = preview.tokenCap ? evidenceTokenCapText(this.i18n, preview.tokenCap) : null;
+    const skipped = (preview.skippedKeys ?? []).map(key => evidenceSkippedKeyText(this.i18n, key));
+    return [preview.provider, preview.model, credential, classifier, tokenCap, ...skipped].filter(
+      (part): part is string => !!part,
+    );
   }
 
   /**

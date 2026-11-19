@@ -3,7 +3,8 @@ import { ChestRarity, ChestRarityWeights, rarityRank } from './chest.models';
 /** What the grouping reads from a prize: the detail passes `ChestPrizeResponse`, the step editor its own rows. */
 export interface ChestGroupablePrize {
   readonly rarity: ChestRarity;
-  readonly itemValue: number;
+  /** Value in coins; `null` for an XP prize, which counts as 0 like in tpi-market. */
+  readonly itemValue: number | null;
   /** Percentage with 2 decimals, rounded by the backend as a set (DEC-044). */
   readonly probability: number;
   readonly position: number;
@@ -106,7 +107,7 @@ function averageValue<P extends ChestGroupablePrize>(
   }
   const multiple = groups.reduce((m, g) => lcm(m, BigInt(g.prizes.length)), 1n);
   const expected = groups.reduce((sum, g) => {
-    const valueSum = g.prizes.reduce((s, p) => s + BigInt(p.itemValue), 0n);
+    const valueSum = g.prizes.reduce((s, p) => s + BigInt(p.itemValue ?? 0), 0n);
     return sum + BigInt(g.weight) * valueSum * (multiple / BigInt(g.prizes.length));
   }, 0n);
   const denominator = drawWeight * multiple;

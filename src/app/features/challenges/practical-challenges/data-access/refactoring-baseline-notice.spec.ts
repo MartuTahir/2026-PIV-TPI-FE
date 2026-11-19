@@ -93,6 +93,23 @@ describe('refactoringBaselineNotice', () => {
       key: 'baseline-1:INVALID',
       kind: 'warning',
       titleKey: 'practicalAuthoringV2.refactoringBaseline.title.INVALID',
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.body.INVALID',
+    });
+  });
+
+  it('uses the localized message of the stable terminal category', () => {
+    expect(
+      refactoringBaselineNotice(baseline('INVALID', { reasonCategory: 'OMITTED_TESTS' }), false),
+    ).toMatchObject({
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.reason.OMITTED_TESTS',
+    });
+    expect(
+      refactoringBaselineNotice(
+        baseline('FAILED', { reasonCategory: 'COMPILATION_FAILED' }),
+        false,
+      ),
+    ).toMatchObject({
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.reason.COMPILATION_FAILED',
     });
   });
 
@@ -133,14 +150,27 @@ describe('refactoringBaselineNotice', () => {
 });
 
 describe('refactoring baseline helpers', () => {
-  it('compares the saved run with the current refs only when they are known', () => {
+  it('does not accept a run without identity hash when a commit is unknown', () => {
     const run = baseline('READY');
-    expect(refactoringBaselineMatchesCommits(run, null, null)).toBe(true);
+    expect(refactoringBaselineMatchesCommits(run, null, null)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, null)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, null, run.testsCommitSha)).toBe(false);
+  });
+
+  it('keeps the legacy commit fallback when both commits are known', () => {
+    const run = baseline('READY');
     expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, run.testsCommitSha)).toBe(
       true,
     );
-    expect(refactoringBaselineMatchesCommits(run, 'other', null)).toBe(false);
-    expect(refactoringBaselineMatchesCommits(run, null, 'other')).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, 'other', run.testsCommitSha)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, 'other')).toBe(false);
+  });
+
+  it('uses the identity hash even when the commit headers are missing', () => {
+    const run = baseline('READY', { sourceHash: 'source-hash' });
+    expect(refactoringBaselineMatchesCommits(run, null, null, 'source-hash')).toBe(true);
+    expect(refactoringBaselineMatchesCommits(run, null, null, 'other-hash')).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, null, 'other-tests', 'source-hash')).toBe(false);
   });
 
   it('maps run refusals by their stable code instead of a generic message', () => {
@@ -516,19 +546,174 @@ describe('refactoringDraftPreviewProblem', () => {
     content,
   });
   const java = languageDefinition('JAVA');
+  const typescript = languageDefinition('TYPESCRIPT');
+  const csharp = languageDefinition('CSHARP');
 
   it('accepts the complete draft, tests and configuration included', () => {
     expect(
       refactoringDraftPreviewProblem(
         [
+          file('pom.xml'),
           file('src/main/java/A.java'),
           file('src/test/java/ATest.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
           file('tests/grading.yml', 'x'),
           file('tests/refactoring.yml', 'x'),
         ],
         java,
       ),
     ).toBeNull();
+  });
+
+  it('accepts a complete TypeScript draft with its compiler configuration', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('package.json'),
+          file('tsconfig.json'),
+          file('src/index.ts'),
+          file('tests/hidden/index.test.ts'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        typescript,
+      ),
+    ).toBeNull();
+  });
+
+  it('rejects a TypeScript draft without its compiler configuration', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('package.json'),
+          file('src/index.ts'),
+          file('tests/hidden/index.test.ts'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        typescript,
+      )?.params,
+    ).toEqual({ path: 'tsconfig.json' });
+  });
+
+  it('accepts a complete C# draft with its private project and locks', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('src/Exercise/Exercise.csproj'),
+          file('src/Exercise/Solution.cs'),
+          file('global.json'),
+          file('NuGet.Config'),
+          file('src/Exercise/packages.lock.json'),
+          file('visible/VisibleTests.csproj'),
+          file('visible/packages.lock.json'),
+          file('tests/hidden/HiddenTests.csproj'),
+          file('tests/hidden/packages.lock.json'),
+          file('tests/hidden/AdditionTests.cs'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        csharp,
+      ),
+    ).toBeNull();
+  });
+
+  it('rejects a C# draft without its private project', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('src/Exercise/Exercise.csproj'),
+          file('src/Exercise/Solution.cs'),
+          file('global.json'),
+          file('NuGet.Config'),
+          file('src/Exercise/packages.lock.json'),
+          file('visible/VisibleTests.csproj'),
+          file('visible/packages.lock.json'),
+          file('tests/hidden/packages.lock.json'),
+          file('tests/hidden/AdditionTests.cs'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        csharp,
+      )?.params,
+    ).toEqual({ path: 'tests/hidden/HiddenTests.csproj' });
+  });
+
+  it('checks the descriptor under the backend component root', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('components/api/src/main/java/A.java')],
+        java,
+        'components/api',
+      )?.params,
+    ).toEqual({ path: 'components/api/pom.xml' });
+  });
+
+  it('accepts a private test under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+  });
+
+  it('reports a missing private test', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('src/main/java/A.java'), file('tests/grading.yml', 'x')],
+        java,
+      )?.params,
+    ).toEqual({ path: 'tests/src/test/java/ar/edu/utn/hidden/' });
+  });
+
+  it('does not count a private test as the production source', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('pom.xml'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+      )?.key,
+    ).toContain('previewLimits.source');
+  });
+
+  it('requires the production source under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      )?.key,
+    ).toContain('previewLimits.source');
   });
 
   it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
@@ -538,8 +723,8 @@ describe('refactoringDraftPreviewProblem', () => {
     expect(
       refactoringDraftPreviewProblem([file('src/A.java', 'x'.repeat(600 * 1024))], java)?.key,
     ).toContain('previewLimits.size');
-    expect(refactoringDraftPreviewProblem([file('README.md')], java)?.key).toContain(
-      'previewLimits.source',
-    );
+    expect(
+      refactoringDraftPreviewProblem([file('pom.xml'), file('README.md')], java)?.key,
+    ).toContain('previewLimits.source');
   });
 });

@@ -58,6 +58,8 @@ export class ChallengeDefinitionCardComponent {
   readonly type = model<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly practicalType = model('');
+  /** Explanation of the chosen modality the creation flow passes down to the select. */
+  readonly modalityHint = input('');
   readonly programmingLanguage = model('');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
@@ -117,6 +119,10 @@ export class ChallengeDefinitionCardComponent {
       { value: 'ADVANCED', label: this.i18n.t('teacherCatalog.difficulties.ADVANCED') },
     ];
   });
+
+  readonly difficultyLabel = computed(
+    () => this.difficultyOptions().find(option => option.value === this.difficulty())?.label ?? '',
+  );
 
   constructor() {
     // The stack catalog is only paid for by the card that offers a stack: a challenge being

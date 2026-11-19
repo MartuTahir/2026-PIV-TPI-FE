@@ -7,14 +7,20 @@ import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { TemplateRefExpectation } from './challenge-authoring.models';
-import { ComponentAddIntent, ExistingComponentRef } from './component-add.models';
+import {
+  ComponentAddIntent,
+  ExistingComponentRef,
+  countHttpServices,
+} from './component-add.models';
 import {
   CAPABILITIES_ENDPOINT,
   CompositionCapabilitiesWire,
   CompositionReadWire,
   ScaffoldPreviewWire,
   toAddTechnologies,
+  toCompositionWarnings,
   toExistingComponents,
+  toHttpServicesLimit,
   toInitialPreviewRequest,
   toScaffoldPreviewRequest,
   toWebStacks,
@@ -73,12 +79,36 @@ export class ComponentAddStore {
     return toWebStacks(this.capabilities.hasValue() ? this.capabilities.value() : undefined, names);
   });
 
+  /** Components added to the draft and not saved yet. */
+  readonly addedComponents = this.pending.asReadonly();
+
   /** Components of the composition plus those added to the draft and not saved yet. */
   readonly existing = computed(() =>
     toExistingComponents(
       this.composition.hasValue() ? this.composition.value() : undefined,
       this.pending(),
     ),
+  );
+
+  /** Most components a composition may hold, or null while the capability model was not read. */
+  readonly maxComponents = computed(() =>
+    this.capabilities.hasValue() ? this.capabilities.value().maxComponents : null,
+  );
+
+  /** Most HTTP services a composition may hold; null when the backend does not publish a limit. */
+  readonly maxHttpServices = computed(() =>
+    toHttpServicesLimit(this.capabilities.hasValue() ? this.capabilities.value() : undefined),
+  );
+
+  /** HTTP services the composition holds, counting the components added and not saved yet. */
+  readonly httpServiceCount = computed(() => countHttpServices(this.existing()));
+
+  /**
+   * What the composition read warns about before the save that publishes it, with the component
+   * each warning is about. Empty until the read answers, and when it warned about nothing.
+   */
+  readonly warnings = computed(() =>
+    toCompositionWarnings(this.composition.hasValue() ? this.composition.value() : undefined),
   );
 
   /**
@@ -118,6 +148,18 @@ export class ComponentAddStore {
   /** Reads the composition again, after a save or a rebase moved the baseline. */
   refresh(): void {
     if (this.started()) this.composition.reload();
+  }
+
+  /**
+   * Reads the composition status again when the dialog opens, so whether the first composition is
+   * still needed follows the repository instead of the read the page made on arrival. A read that
+   * is still under way (the first one, right after {@link open}) already is that fresh read.
+   */
+  refreshStatus(): void {
+    if (!this.started()) return;
+    untracked(() => {
+      if (!this.composition.isLoading()) this.composition.reload();
+    });
   }
 
   /**
@@ -187,5 +229,13 @@ export class ComponentAddStore {
   /** Forgets the unsaved components: the draft was saved, discarded or replaced. */
   clearAdded(): void {
     this.pending.set([]);
+  }
+
+  /**
+   * Puts back the unsaved components a snapshot held, when an addition is undone.
+   * @param list components that were pending before the addition
+   */
+  restoreAdded(list: readonly ExistingComponentRef[]): void {
+    this.pending.set([...list]);
   }
 }

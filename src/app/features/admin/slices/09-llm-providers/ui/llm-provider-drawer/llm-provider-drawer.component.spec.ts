@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { GROQ_CARD, PROTOCOLS } from '../../data-access/llm-provider.fixture';
-import { NewProvider } from '../../data-access/llm-provider.models';
+import { NewProvider, ProviderProtocol } from '../../data-access/llm-provider.models';
 import {
   LlmProviderDrawerComponent,
   ProviderChanges,
@@ -44,6 +44,7 @@ describe('LlmProviderDrawerComponent', () => {
       'openai-compatible:openrouter',
       'openai-compatible:deepseek',
       'openai-compatible:mistral',
+      'openai-compatible:opencode',
       'openai-compatible:custom',
     ]);
     expect(drawer.protocolOptions()[0].description).toContain('URL fija');
@@ -162,6 +163,82 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.value('displayName')).toBe('');
     // The provider is chosen in step 1, so step 2 has no second bar to switch it.
     expect(document.querySelector('generic-segmented')).toBeNull();
+  });
+
+  function openAiCompatible(withSessionHeader: boolean): ProviderProtocol {
+    return {
+      key: 'openai-compatible',
+      displayName: 'OpenAI compatible',
+      credentialFields: [
+        { key: 'baseUrl', label: 'URL base', secret: false, required: true, hint: null },
+        ...(withSessionHeader
+          ? [
+              {
+                key: 'sessionHeader',
+                label: 'Header de sesión',
+                secret: false,
+                required: false,
+                hint: 'Opcional. Ej.: x-opencode-session',
+              },
+            ]
+          : []),
+        { key: 'apiKey', label: 'API key', secret: true, required: true, hint: null },
+      ],
+    };
+  }
+
+  it('theOpencodePresetFillsTheSessionHeader_andSwitchingToCustomClearsIt', () => {
+    render('add', { protocols: [openAiCompatible(true)] });
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    const added: NewProvider[] = [];
+    drawer.added.subscribe(provider => added.push(provider));
+
+    drawer.applyPreset('opencode');
+    expect(drawer.value('displayName')).toBe('OpenCode Go');
+    expect(drawer.value('baseUrl')).toBe('https://opencode.ai/inference/go/openai/v1');
+    expect(drawer.value('sessionHeader')).toBe('x-opencode-session');
+    drawer.setValue('apiKey', 'sk_secret');
+    drawer.submit();
+    expect(added[0].configuration['sessionHeader']).toBe('x-opencode-session');
+
+    drawer.applyPreset('custom');
+    expect(drawer.value('sessionHeader')).toBe('');
+    drawer.setValue('baseUrl', 'https://example.com/v1');
+    drawer.setValue('displayName', 'Mine');
+    drawer.submit();
+    expect(Object.keys(added[1].configuration)).not.toContain('sessionHeader');
+  });
+
+  it('showsTheSessionFieldOnlyForOpenCodeOrAnExistingValue', () => {
+    render('add', { protocols: [openAiCompatible(true)] });
+    drawer.pickProtocol('openai-compatible:groq');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(false);
+    drawer.setValue('baseUrl', 'https://opencode.ai/inference');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(true);
+    drawer.setValue('baseUrl', 'https://opencode.ai.example.com');
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(false);
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.componentRef.setInput('card', {
+      ...GROQ_CARD,
+      configuration: { baseUrl: 'https://example.com', sessionHeader: 'existing' },
+    });
+    fixture.detectChanges();
+    expect(drawer.configFields().some(field => field.key === 'sessionHeader')).toBe(true);
+  });
+
+  it('theOpencodePresetSendsNoSessionHeader_whenTheProtocolDoesNotDeclareIt', () => {
+    render('add', { protocols: [openAiCompatible(false)] });
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    const added: NewProvider[] = [];
+    drawer.added.subscribe(provider => added.push(provider));
+
+    drawer.applyPreset('opencode');
+    drawer.setValue('apiKey', 'sk_secret');
+    drawer.submit();
+
+    expect(Object.keys(added[0].configuration)).not.toContain('sessionHeader');
   });
 
   it('goingBackLetsYouPickTheSameProviderAgain', () => {
@@ -293,6 +370,35 @@ describe('LlmProviderDrawerComponent', () => {
     expect(edited).toEqual([
       { displayName: 'Groq prod', configuration: { baseUrl: 'https://api.groq.com/openai/v1' } },
     ]);
+  });
+
+  it('refusesASecretLongerThan4096Characters_insteadOfTruncatingIt', () => {
+    // QA F1 GAP-KEYS-PF2-02-L: "Clave nueva" accepted text without end. A cut paste would be a
+    // corrupted key that passes "required", so the field keeps it whole and says why it is refused.
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR'] });
+    const rotated: unknown[] = [];
+    drawer.rotated.subscribe(secrets => rotated.push(secrets));
+    drawer.setValue('apiKey', 'k'.repeat(4097));
+
+    drawer.submit();
+
+    const input = document.body.querySelector<HTMLInputElement>(
+      'generic-input input[type="password"]',
+    )!;
+    expect(input.hasAttribute('maxlength')).toBe(false);
+    expect(rotated).toEqual([]);
+    expect(drawer.fieldError('apiKey')).toBe('La clave admite hasta 4096 caracteres.');
+  });
+
+  it('acceptsASecretOfExactly4096Characters', () => {
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR'] });
+    const rotated: unknown[] = [];
+    drawer.rotated.subscribe(secrets => rotated.push(secrets));
+
+    drawer.setValue('apiKey', 'k'.repeat(4096));
+    drawer.submit();
+
+    expect(rotated).toEqual([{ apiKey: 'k'.repeat(4096) }]);
   });
 
   it('rotateSendsOnlyTheNewKey_andListsWhatStays', () => {

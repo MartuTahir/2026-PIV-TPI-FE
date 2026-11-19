@@ -42,6 +42,8 @@ import type { AvatarOption } from '../../data-access/avatar-options';
               class="hud-item-card"
               [class.is-selected]="selectedValue() === opt.value"
               [attr.aria-pressed]="selectedValue() === opt.value"
+              (mouseenter)="optionHovered.emit(opt.value)"
+              (focus)="optionHovered.emit(opt.value)"
               (click)="optionSelected.emit(opt.value)"
             >
               <span class="hud-item-label">{{ opt.key | t }}</span>
@@ -82,6 +84,9 @@ export class HudOptionCarouselComponent {
 
   /** Emits the picked option value. */
   readonly optionSelected = output<string>();
+
+  /** Emits when an option is hovered or focused for speculative background warmup. */
+  readonly optionHovered = output<string>();
 
   private readonly scroller = viewChild<ElementRef<HTMLDivElement>>('cardsScroller');
 

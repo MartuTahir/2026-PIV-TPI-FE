@@ -30,6 +30,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -54,6 +55,7 @@ import {
   SectionFormModalComponent,
   type SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -91,6 +93,7 @@ function blockContainers(
 @Component({
   selector: 'app-subsection-create-page',
   imports: [
+    StickyActionsDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -120,12 +123,21 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly sectionsService = inject(SectionsService);
   private readonly facade = inject(CohortContextFacade);
+  readonly permissions = inject(PermissionsService);
   readonly store = inject(RoadmapStore);
 
   /** Route `:cohortId`. */
   readonly cohortId = input.required<string>();
   /** Route `:sectionId`: the section the subsection goes into (a roadmap unit in a secondary roadmap). */
-  readonly sectionId = input.required<string>();
+  readonly sectionId = input<string>();
+  readonly nodeUnitId = input<string>();
+  readonly group = input<string>();
+  readonly prerequisiteId = input<string>();
+  readonly prerequisiteKind = input<'node' | 'section'>();
+  readonly roadmapOnly = computed(
+    () => !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
+  );
+  readonly parentId = computed(() => this.nodeUnitId() ?? this.sectionId() ?? '');
   /** Query `roadmapId`: the secondary roadmap the section belongs to; absent in the primary one. */
   readonly roadmapId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
@@ -134,9 +146,17 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   /** The form hosted by the page: it owns the fields, its tabs are this page's steps. */
   protected readonly form = viewChild(SectionFormModalComponent);
 
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = computed(
+    () =>
+      this.facade.canWrite() ||
+      (this.permissions.can('editRoadmap') &&
+        !!this.facade.cohort() &&
+        !this.facade.isLoading() &&
+        !this.facade.error() &&
+        !this.facade.isArchived()),
+  );
   private readonly parentResource = this.sectionsService.getSectionById(() =>
-    this.roadmapId() ? undefined : this.sectionId(),
+    this.roadmapOnly() ? undefined : this.sectionId(),
   );
 
   readonly exitUrl = computed(
@@ -147,14 +167,14 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
 
   /** Name of the section the subsection goes into, for the subtitle. */
   readonly parentName = computed(() =>
-    this.roadmapId()
-      ? (this.store.sectionById(this.sectionId())?.name ?? '')
+    this.roadmapOnly()
+      ? (this.store.sectionById(this.parentId())?.name ?? '')
       : (this.parentResource.value()?.title ?? ''),
   );
   readonly loading = computed(
     () =>
       (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
-      (!this.roadmapId() && this.parentResource.isLoading()),
+      (!this.roadmapOnly() && this.parentResource.isLoading()),
   );
   readonly parentMissing = computed(() => !this.loading() && !this.parentName());
 
@@ -164,8 +184,8 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
    */
   private readonly containerIds = computed(() => {
     const flat = withSubsections(this.store.sections());
-    let id: string | undefined = this.roadmapId()
-      ? this.sectionId()
+    let id: string | undefined = this.roadmapOnly()
+      ? this.parentId()
       : flat.find(unit => unit.courseSectionId === this.sectionId())?.id;
     const ids = new Set<string>();
     while (id && !ids.has(id)) {
@@ -198,8 +218,17 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly errorMessage = signal('');
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
+  private prerequisitePrefilled = false;
 
   constructor() {
+    effect(() => {
+      const form = this.form();
+      const id = this.prerequisiteId();
+      if (form && id && !this.prerequisitePrefilled) {
+        this.prerequisitePrefilled = true;
+        untracked(() => form.prerequisiteIds.set([id]));
+      }
+    });
     // The shell scrolls inside, so a page opened from a long one would keep its scroll: the page
     // starts at its top, and again once it has loaded and grown.
     effect(() => {
@@ -214,9 +243,12 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.roadmapId();
-      untracked(() =>
-        roadmapId ? this.store.open(cohortId, roadmapId) : this.store.ensureOpen(cohortId),
-      );
+      const group = this.group();
+      untracked(() => {
+        if (roadmapId) this.store.open(cohortId, roadmapId);
+        else this.store.ensureOpen(cohortId);
+        if (group) this.store.selectGroup(group);
+      });
     });
   }
 
@@ -231,20 +263,20 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     this.errorMessage.set('');
     const entity = this.i18n.t('courses.general.entity.subsection');
 
-    if (this.roadmapId()) {
+    if (this.roadmapOnly()) {
       // A secondary roadmap owns its units: the store creates it and shows the result itself.
       this.store.addSection(
         {
           name: value.title,
           description: value.description,
           xpThreshold: 0,
-          parentSectionId: this.sectionId(),
+          parentSectionId: this.parentId(),
         },
         '__end',
         created => {
           this.creating.set(false);
           this.savePrerequisites(created.id, value.prerequisiteIds, () =>
-            this.leaveTo(this.exitUrl()),
+            this.leaveAfterCreate(created.id),
           );
         },
         () => this.creating.set(false),
@@ -256,7 +288,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
-      parentSectionId: this.sectionId(),
+      parentSectionId: this.sectionId()!,
     };
     this.sectionsService
       .createSection(cohortId, payload)
@@ -267,7 +299,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
             this.i18n.t('courses.general.created', { entity, title: section.title }),
           );
           const ids = value.prerequisiteIds;
-          if (!ids?.length) {
+          if (!ids?.length && !this.isMapReturn()) {
             this.leaveTo(this.exitUrl());
             return;
           }
@@ -282,7 +314,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
                 this.prerequisitesNotSaved();
                 return;
               }
-              this.savePrerequisites(unit.id, ids, () => this.leaveTo(this.exitUrl()));
+              this.savePrerequisites(unit.id, ids, () => this.leaveAfterCreate(unit.id));
             },
             onError: () => this.prerequisitesNotSaved(),
           });
@@ -292,6 +324,20 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
             requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
       });
+  }
+
+  private isMapReturn(): boolean {
+    return (
+      this.router
+        .parseUrl(this.exitUrl())
+        .root.children['primary']?.segments.some(segment => segment.path === 'map') ?? false
+    );
+  }
+
+  private leaveAfterCreate(unitId: string): void {
+    const tree = this.router.parseUrl(this.exitUrl());
+    if (this.isMapReturn()) tree.queryParams = { ...tree.queryParams, select: unitId };
+    this.leaveTo(this.router.serializeUrl(tree));
   }
 
   /** The subsection exists but its rule could not be attached: say so and go back. */

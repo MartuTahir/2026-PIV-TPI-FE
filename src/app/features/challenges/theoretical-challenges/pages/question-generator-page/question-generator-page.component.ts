@@ -32,7 +32,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../../core/mascot/mascot.models';
+import { PlatformMascotComponent } from '../../../../../core/ui/mascot/platform-mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -52,6 +54,7 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  formatIsoDate,
   httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
@@ -73,6 +76,8 @@ import {
 } from '../../ui/generation-request-list/generation-request-list.component';
 import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 import { bankUrl } from '../../data-access/course-bank';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 /** UI preference: the view of the requests the professor chose last (`list-views` skill). */
 export const REQUESTS_VIEW_KEY = 'tpi.view.challenges.generatorRequests';
@@ -154,7 +159,7 @@ export const followedStatusMessage = (
     GenericTabs,
     GenericViewToggle,
     GenericTitle,
-    MascotComponent,
+    PlatformMascotComponent,
     RouterLink,
   ],
   template: `
@@ -183,7 +188,15 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
-          <app-mascot inline icon class="state-mascot" mood="oops" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="oops"
+            />
+          }
           <generic-button action variant="secondary" (click)="cohorts.reload()">
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
@@ -202,7 +215,15 @@ export const followedStatusMessage = (
             ) | t
           "
         >
-          <app-mascot inline icon class="state-mascot" mood="idle" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="idle"
+            />
+          }
           <a action genericButton variant="secondary" [routerLink]="coursesLink">
             {{ 'theoretical.generator.goToCourses' | t }}
           </a>
@@ -334,7 +355,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialError' | t"
                 [description]="materialErrorMessage()"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="material.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -344,7 +373,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialEmpty' | t"
                 [description]="'theoretical.generator.materialHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
               @if (adjustmentNotice(); as notice) {
@@ -412,7 +449,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyError' | t"
                 [description]="'theoretical.generator.historyRetry' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="requests.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -422,7 +467,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyEmpty' | t"
                 [description]="'theoretical.generator.historyHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
               <div class="view-bar">
@@ -455,12 +508,14 @@ export const followedStatusMessage = (
 })
 export class QuestionGeneratorPageComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
   private readonly t: TheoryTranslate = (key, params) => {
     this.i18n.lang();
     return this.i18n.t(key, params);
   };
 
   private readonly generator = inject(QuestionGeneratorService);
+  private readonly courseContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 
@@ -481,15 +536,21 @@ export class QuestionGeneratorPageComponent {
     const found = generatorCohortsOf(
       this.cohorts.hasValue() ? this.cohorts.value() : undefined,
     ).find(candidate => candidate.id === this.course());
-    return found
-      ? {
-          id: found.id,
-          label: this.t('theoretical.generator.cohortOption', {
-            name: found.courseBaseName,
-            date: found.startDate,
-          }),
-        }
-      : undefined;
+    if (!found) {
+      return undefined;
+    }
+    // The name the rest of the app shows, when the course context of this cohort is loaded.
+    const named = this.courseContext.cohort();
+    return {
+      id: found.id,
+      label:
+        named?.id === found.id
+          ? cohortDisplayName(named)
+          : this.t('theoretical.generator.cohortOption', {
+              name: found.courseBaseName,
+              date: formatIsoDate(found.startDate),
+            }),
+    };
   });
 
   protected readonly cohortId = computed(() => this.cohort()?.id);

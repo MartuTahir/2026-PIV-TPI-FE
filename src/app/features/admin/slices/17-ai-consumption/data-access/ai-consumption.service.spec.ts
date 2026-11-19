@@ -194,7 +194,7 @@ describe('AiConsumptionService', () => {
       );
     });
 
-    it('allDomainDetailsResource_asksT07ForTheTwelveDomainsItRecords', () => {
+    it('allDomainDetailsResource_asksT07ForTheThirteenDomainsItRecords', () => {
       // GIVEN / WHEN
       start(() =>
         service.allDomainDetailsResource(() => ({
@@ -204,7 +204,7 @@ describe('AiConsumptionService', () => {
         })),
       );
 
-      // THEN: authoring and practical_grader calls would be left out of every total otherwise
+      // THEN: authoring, practical_grader and assistant calls would be left out of every total otherwise
       expect(detailRequests().map(request => request.request.url.split('/').at(-1))).toEqual([
         'tutor',
         'agent',
@@ -216,6 +216,7 @@ describe('AiConsumptionService', () => {
         'authoring',
         'open_answer_grader',
         'practical_grader',
+        'assistant',
         'platform',
         'unattributed',
       ]);
@@ -319,10 +320,23 @@ describe('AiConsumptionService', () => {
   });
 
   it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
-    const keys = start(() => service.credentialsResource());
+    const keys = start(() =>
+      service.credentialsResource(() => ({
+        page: 0,
+        size: 10,
+        q: '',
+        sort: 'key-asc',
+        includeNonAi: false,
+      })),
+    );
 
-    expectGet('/credentials').flush({
+    const request = expectGet('/credentials');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('10');
+    expect(request.request.params.get('sort')).toBe('key-asc');
+    request.flush({
       items: [{ credential_id: 'k-1', funded_usd: '20.0000', last_movement: null }],
+      page: { number: 0, size: 10, total_items: 1, total_pages: 1 },
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
@@ -357,20 +371,30 @@ describe('AiConsumptionService', () => {
         from: '2026-10-01',
         to: '2026-10-23',
         includeNonAi: false,
+        page: 2,
+        size: 12,
+        q: 'groq',
+        sort: 'remaining-desc',
       })),
     );
 
     const request = expectGet('/credentials');
     expect(request.request.params.get('from')).toBe('2026-10-01');
     expect(request.request.params.get('to')).toBe('2026-10-23');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('12');
+    expect(request.request.params.get('q')).toBe('groq');
+    expect(request.request.params.get('sort')).toBe('remaining-desc');
     request.flush({
       period: { from: '2026-10-01', to: '2026-10-23' },
       items: [{ credential_id: 'k-1', period_spent_usd: '1.2500' }],
+      page: { number: 2, size: 12, total_items: 1, total_pages: 1 },
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(keys.value()?.period).toEqual({ from: '2026-10-01', to: '2026-10-23' });
     expect(keys.value()?.items[0]?.periodSpentUsd).toBe('1.2500');
+    expect(keys.value()?.page?.totalItems).toBe(1);
   });
 
   it.each<[string, LlmScope, 'SET' | 'TOP_UP', string, string]>([

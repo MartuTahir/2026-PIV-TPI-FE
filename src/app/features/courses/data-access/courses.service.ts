@@ -15,7 +15,14 @@ import {
   throwError,
 } from 'rxjs';
 
-import { HttpGenericService, SafeResource, errorStatus, safeResource } from '../../../core/http';
+import {
+  HttpGenericService,
+  MAX_DIRECTORY_PAGE_SIZE,
+  SafeResource,
+  errorStatus,
+  fetchAllPages,
+  safeResource,
+} from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -37,7 +44,7 @@ import {
   cohortTeachingTeam,
   participantToTutorEntry,
 } from './cohort-tutors.util';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortParametersConfiguration,
@@ -52,11 +59,17 @@ import {
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
-  MembershipRole,
   MyCohortSummary,
   SetInvitationCodeRequest,
 } from './course-cohort.models';
-import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
+import {
+  EnrollmentPageResponse,
+  EnrollmentResponse,
+  EnrollmentStatus,
+  FinalAcademicStatusBatchRequest,
+  FinalAcademicStatusBatchResponse,
+  FinalAcademicStatusItem,
+} from './enrollment.models';
 import {
   CourseCohortProfessorItem,
   CourseCohortProfessorPageResponse,
@@ -83,6 +96,9 @@ function inlineErrorOptions(): { context: HttpContext } {
   return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
 
+/** Page size used to read every enrollment of a cohort (the size other screens already use). */
+const ENROLLMENT_PAGE_SIZE = 100;
+
 /**
  * Options for a call shared with other features: only the screens that show the failure
  * themselves pass `quiet`, the rest keep the global toast.
@@ -98,6 +114,16 @@ function quietOptions(quiet: boolean | undefined): { context?: HttpContext } {
  * placeholder endpoint and add real typed models once the actual API
  * contract for this feature is defined.
  */
+interface ProfessorDirectoryRow {
+  id: string;
+  firstNames?: string;
+  lastNames?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  accountStatus?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
@@ -306,35 +332,32 @@ export class CoursesService {
   getProfessors(
     options: { quiet?: boolean } = {},
   ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return this.httpService
-      .get<
-        {
-          id: string;
-          firstNames?: string;
-          lastNames?: string;
-          name?: string;
-          email?: string;
-          role?: string;
-          accountStatus?: string;
-        }[]
-      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
-      .pipe(
-        map(users =>
-          users
-            .filter(u => u.accountStatus !== 'DEACTIVATED')
-            .map(u => {
-              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
-              const displayName =
-                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
-              return {
-                id: u.id,
-                name: displayName,
-                email: u.email,
-                role: u.role,
-              };
-            }),
-        ),
-      );
+    // The directory answers `{ items, totalPages }` (max 100 per page): the modal slices and
+    // searches the list in memory, so every page is read.
+    const context = options.quiet !== false ? inlineErrorOptions() : undefined;
+    return fetchAllPages<ProfessorDirectoryRow>(page =>
+      this.httpService.get<{ items: ProfessorDirectoryRow[]; totalPages: number }>('/users', {
+        ...context,
+        params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
+      }),
+    ).pipe(
+      map(users =>
+        users
+          // users-service already lists ACTIVE accounts only; kept as a guard.
+          .filter(u => u.accountStatus !== 'DEACTIVATED')
+          .map(u => {
+            const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+            const displayName =
+              u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+            return {
+              id: u.id,
+              name: displayName,
+              email: u.email,
+              role: u.role,
+            };
+          }),
+      ),
+    );
   }
 
   /**
@@ -668,40 +691,6 @@ export class CoursesService {
   }
 
   /**
-   * Resolves the authenticated user's role and membership permissions for a cohort.
-   * Includes fallback deriving permissions from the cohort data when running against
-   * tpi-course which does not expose a dedicated /membership endpoint.
-   */
-  getMembership(id: string): Observable<CohortMembershipResponse> {
-    return this.httpService
-      .get<CohortMembershipResponse>(
-        `/course/course-cohorts/${id}/membership`,
-        inlineErrorOptions(),
-      )
-      .pipe(
-        catchError(() => {
-          return this.getCohortById(id).pipe(
-            map(cohort => {
-              const role = cohort.professorRole ?? MembershipRole.Professor;
-              const isReadOnly = role === MembershipRole.ReadOnlyProfessor;
-              const isManager = role === MembershipRole.Manager;
-              return {
-                courseCohortId: id,
-                role: isManager
-                  ? MembershipRole.Manager
-                  : isReadOnly
-                    ? MembershipRole.ReadOnlyProfessor
-                    : MembershipRole.Professor,
-                canRead: true,
-                canWrite: !isReadOnly,
-              } satisfies CohortMembershipResponse;
-            }),
-          );
-        }),
-      );
-  }
-
-  /**
    * Declarative query resource listing the professors already assigned to a
    * course cohort. The cohort id signal drives automatic re-fetches on navigation.
    * The layout shows the failure in the assignment modal, so no global toast.
@@ -770,6 +759,44 @@ export class CoursesService {
         ...inlineErrorOptions(),
       };
     });
+  }
+
+  /**
+   * Every active VALIDATED enrollment of a cohort, all pages read: the archive needs a final
+   * academic status on each one, so the screen must see them all. The screen shows the failure
+   * itself, so no global toast.
+   * @param cohortId cohort whose enrollments are read
+   */
+  getValidatedEnrollments(cohortId: string): Observable<EnrollmentResponse[]> {
+    const url = `/course/course-cohorts/${encodeURIComponent(cohortId)}/enrollments`;
+    return fetchAllPages<EnrollmentResponse>(page =>
+      this.httpService
+        .get<EnrollmentPageResponse>(url, {
+          ...inlineErrorOptions(),
+          params: { status: 'VALIDATED', page, size: ENROLLMENT_PAGE_SIZE },
+        })
+        .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
+    ).pipe(map(rows => rows.filter(row => row.active && row.status === 'VALIDATED')));
+  }
+
+  /**
+   * Sets the final academic status of validated enrollments of an ACTIVE cohort, so it can be
+   * archived (`PUT /course-cohorts/{id}/final-academic-statuses`). The batch is atomic and can be
+   * sent again to correct a value. The screen shows the failure next to the list.
+   * @param cohortId cohort the enrollments belong to
+   * @param items one status per enrollment
+   */
+  setFinalAcademicStatuses(
+    cohortId: string,
+    items: FinalAcademicStatusItem[],
+  ): Observable<EnrollmentResponse[]> {
+    return this.httpService
+      .put<FinalAcademicStatusBatchResponse, FinalAcademicStatusBatchRequest>(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/final-academic-statuses`,
+        { items },
+        inlineErrorOptions(),
+      )
+      .pipe(map(result => result.items));
   }
 
   /** Approves a pending enrollment by professor exception, with a mandatory reason. */

@@ -52,6 +52,7 @@ import {
       <div class="picker-fields" role="group" [attr.aria-label]="label()">
         <app-category-checklist
           [label]="'theoryBankUi.categories.filterLabel' | t"
+          [showLabel]="!heading()"
           [placeholder]="'theoryBankUi.categories.none' | t"
           [options]="rootChoices()"
           [selected]="selected()"

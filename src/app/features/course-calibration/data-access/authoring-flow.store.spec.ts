@@ -28,6 +28,7 @@ const bundle = (keys: string[]): RubricBundle => ({
     },
   })),
   golden_cases: [0, 1, 2].map(() => ({
+    level_hint: 'MEDIUM' as const,
     transcript: [
       { role: 'STUDENT', content: 'Hola' },
       { role: 'TUTOR', content: '¿Qué probaste?' },
@@ -57,6 +58,20 @@ describe('AuthoringFlowStore', () => {
     expect(store.lockName()).toBe(true);
     expect(store.rubricName()).toBe('Entrega TP2');
     expect(store.block()).toBe('criterionName');
+  });
+
+  it('cuts a new name at 30 characters', () => {
+    store.setName('x'.repeat(45));
+    expect(store.rubricName()).toHaveLength(30);
+    expect(store.lockName()).toBe(true);
+  });
+
+  it('keeps the longer name of an existing rubric when a next version starts', () => {
+    const longName = 'x'.repeat(120);
+    store.start('ai', { ...template, name: longName });
+    expect(store.rubricName()).toBe(longName);
+    expect(store.nameProblem()).toBeNull();
+    expect(store.nameReady()).toBe(true);
   });
 
   it('blocks a template loaded without changes, and lets it go once something changed', () => {
@@ -144,6 +159,65 @@ describe('AuthoringFlowStore', () => {
     store.setCaseCount(9);
     expect(store.caseCount()).toBe(5);
     expect(store.draftReady()).toBe(false);
+  });
+
+  it('keeps the levels and cases when only weights or scores change', () => {
+    store.criteria.set(structuredClone(template.criteria));
+    store.setDraft(bundle(['claridad', 'correccion']), 'prompt');
+    store.updateLevel(0, 0, { score: 15 });
+    store.updateCase(0, { ...store.draft()!.cases[0], scores: [80, 70] });
+
+    store.editCriterion(0, 'weight', 30);
+    store.editCriterion(1, 'weight', 70);
+    expect(store.draftReady()).toBe(true);
+
+    store.startManualDraft();
+    expect(store.draft()!.dimensions[0].levels[0].score).toBe(15);
+    expect(store.draft()!.cases[0].scores).toEqual([80, 70]);
+    expect(store.draft()!.dimensions[0].levels[0].behavior).toBe('b');
+  });
+
+  it('keeps the origin the draft was made with, not the mode or the prompt written after', () => {
+    store.start('external', null);
+    store.setDraft(bundle(['claridad', 'correccion']), 'Texto copiado', 'EXTERNAL_AI');
+    expect(store.origin()).toBe('EXTERNAL_AI');
+    store.start('ai', { ...template, id: 'p1', name: 'TP1' });
+    store.loadBaseDraft(
+      [0, 1].map(() => ({
+        levels: [
+          { behavior: 'b', example: 'e', score: 20 },
+          { behavior: 'b', example: 'e', score: 50 },
+          { behavior: 'b', example: 'e', score: 90 },
+        ],
+      })),
+      null,
+    );
+    store.userPrompt.set('Un prompt regenerado para los criterios');
+    expect(store.origin()).toBe('MANUAL');
+    store.setDraft(bundle(['claridad', 'correccion']), 'Armá una rúbrica', 'AI_ASSISTED');
+    expect(store.origin()).toBe('AI_ASSISTED');
+    store.setDraft(bundle(['claridad', 'correccion']), '', 'EXTERNAL_AI');
+    expect(store.origin()).toBe('MANUAL');
+  });
+
+  it('saves a draft that asked no AI as MANUAL, and one made from a prompt with its mode', () => {
+    store.start('ai', { ...template, id: 'p1', name: 'TP1' });
+    store.loadBaseDraft(
+      [0, 1].map(() => ({
+        levels: [
+          { behavior: 'b', example: 'e', score: 20 },
+          { behavior: 'b', example: 'e', score: 50 },
+          { behavior: 'b', example: 'e', score: 90 },
+        ],
+      })),
+      null,
+    );
+    expect(store.userPrompt()).toBe('');
+    expect(store.origin()).toBe('MANUAL');
+    store.setDraft(bundle(['claridad', 'correccion']), 'Armá una rúbrica');
+    expect(store.origin()).toBe('AI_ASSISTED');
+    store.start('external', null);
+    expect(store.savedPrompt()).toBeUndefined();
   });
 
   it('lists the changes of the next version of a rubric, which is never blocked for being equal', () => {

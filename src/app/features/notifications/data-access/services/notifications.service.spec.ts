@@ -239,6 +239,48 @@ describe('NotificationsService', () => {
     expect(service.notifications().map(item => item.id)).toEqual(['allowed']);
   });
 
+  it('does not filter chat notifications whose type contains BLOCKED as a substring', () => {
+    http.pages.set(
+      0,
+      page(
+        0,
+        [
+          {
+            ...notification('unblocked'),
+            targetUrl: '/chat/room-1',
+            notificationType: 'CHAT_MESSAGE_UNBLOCKED',
+          },
+        ],
+        false,
+      ),
+    );
+
+    service.fetchNotifications(0, 10);
+
+    expect(service.notifications().map(item => item.id)).toEqual(['unblocked']);
+  });
+
+  it('filters chat notifications with a prefixed blocked notification type', () => {
+    http.pages.set(
+      0,
+      page(
+        0,
+        [
+          {
+            ...notification('blocked-type'),
+            targetUrl: '/chat/room-1',
+            notificationType: 'CHAT_MESSAGE_BLOCKED',
+          },
+        ],
+        false,
+      ),
+    );
+
+    service.fetchNotifications(0, 10);
+
+    expect(service.notifications().map(item => item.id)).toEqual([]);
+  });
+
   it('marks one notification read before the server answers and reverts on failure', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
@@ -446,7 +488,7 @@ describe('NotificationsService', () => {
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
-  it('keeps the optimistic read when the server accepts it', () => {
+  it('drops the read notice from the bell when the server accepts it', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
     http.unread = { count: 4 };
@@ -454,8 +496,22 @@ describe('NotificationsService', () => {
 
     service.markAsRead('a');
 
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(3);
+  });
+
+  it('fills the bell again after a read when the server has more unread notices', () => {
+    http.pages.set(0, page(0, [notification('a')], true));
+    service.fetchNotifications(0, 10);
+    const listCalls = (): number =>
+      http.calls.filter(call => call.endpoint === '/api/notifications').length;
+    const before = listCalls();
+    http.pages.set(0, page(0, [notification('b')], false));
+
+    service.markAsRead('a');
+
+    expect(listCalls()).toBe(before + 1);
+    expect(service.notifications().map(item => item.id)).toEqual(['b']);
   });
 
   it('marks every notification read and reverts the whole list on failure', () => {
@@ -473,6 +529,32 @@ describe('NotificationsService', () => {
     expect(post?.endpoint).toBe('/api/notifications/read-all');
     expect(post?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
     expect(post?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('lets the bell load more again after a failed read-all', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], true));
+    service.fetchNotifications(0, 10);
+    http.failPost = true;
+
+    service.markAllAsRead();
+
+    expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    expect(service.hasMore()).toBe(true);
+  });
+
+  it('lets the bell load more again after a failed read, without filling it', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], true));
+    service.fetchNotifications(0, 10);
+    const listCalls = (): number =>
+      http.calls.filter(call => call.endpoint === '/api/notifications').length;
+    const before = listCalls();
+    http.failPatch = true;
+
+    service.markAsRead('a');
+
+    expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    expect(service.hasMore()).toBe(true);
+    expect(listCalls()).toBe(before);
   });
 
   it('opens one credentialed stream and ignores keep-alive comments', () => {
@@ -652,10 +734,34 @@ describe('NotificationsService', () => {
 
     expect(toast.info).not.toHaveBeenCalled();
     expect(service.unreadCount()).toBe(0);
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications().some(item => item.id === 'chat-live')).toBe(false);
     expect(http.calls.some(call => call.endpoint === '/api/notifications/chat-live/read')).toBe(
       true,
     );
+  });
+
+  it('does not silently mark read a chat notification for the active room when the tab is unfocused', () => {
+    router.url = '/chat/channel-101';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-unfocused'),
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(service.notifications()[0]?.isRead).toBe(false);
+    expect(service.unreadCount()).toBe(1);
+    expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
 
   it('shows a toast for chat notifications outside the active focused room', () => {
@@ -746,13 +852,67 @@ describe('NotificationsService', () => {
       remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
 
       await vi.waitFor(() => {
-        expect(service.notifications()[0]?.isRead).toBe(true);
+        expect(service.notifications()).toEqual([]);
         expect(service.unreadCount()).toBe(2);
       });
     } finally {
       remote.close();
     }
   });
+
+  it('marks a notification read when NOTIFICATION_READ arrives on the SSE stream', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    const history = service.createFeed();
+    history.fetch(0, 10);
+    http.unread = { count: 3 };
+    service.fetchUnreadCount();
+    service.connectStream();
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_READ',
+      JSON.stringify({
+        type: 'NOTIFICATION_READ',
+        occurred_at: '2026-09-29T12:00:00.000Z',
+        unread_count: 2,
+        notification: {
+          id: 'a',
+          user_id: 'user-1',
+          title: 'Titulo a',
+          body: 'Cuerpo a',
+          is_read: true,
+          created_at: '2026-09-29T12:00:00.000Z',
+          target_url: '/courses',
+        },
+      }),
+    );
+
+    // The history keeps the notice as read; the bell lists unread notices only, so it drops it.
+    expect(history.items()[0]?.isRead).toBe(true);
+    expect(service.notifications().some(item => item.id === 'a')).toBe(false);
+    expect(service.unreadCount()).toBe(2);
+  });
+
+  it('marks every notification read when ALL_NOTIFICATIONS_READ arrives on the SSE stream', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+    service.fetchNotifications(0, 10);
+    http.unread = { count: 2 };
+    service.fetchUnreadCount();
+    service.connectStream();
+
+    FakeEventSource.last?.emit(
+      'ALL_NOTIFICATIONS_READ',
+      JSON.stringify({
+        type: 'ALL_NOTIFICATIONS_READ',
+        occurred_at: '2026-09-29T12:00:00.000Z',
+        unread_count: 0,
+      }),
+    );
+
+    expect(service.notifications().every(n => n.isRead)).toBe(true);
+    expect(service.unreadCount()).toBe(0);
+  });
+
   describe('filters and categories', () => {
     function lastListParams(): Record<string, unknown> {
       const call = [...http.calls].reverse().find(entry => entry.endpoint === '/api/notifications');
@@ -792,7 +952,13 @@ describe('NotificationsService', () => {
 
       service.fetchNotifications(1, 10);
 
-      expect(lastListParams()).toEqual({ page: 1, size: 10, from: '2026-10-01', to: '2026-10-15' });
+      expect(lastListParams()).toEqual({
+        page: 1,
+        size: 10,
+        from: '2026-10-01',
+        to: '2026-10-15',
+        unreadOnly: true,
+      });
       expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
     });
 
@@ -816,12 +982,34 @@ describe('NotificationsService', () => {
 
       service.markAsRead('a');
       expect(feed.items()[0]?.isRead).toBe(true);
-      expect(service.notifications()[0]?.isRead).toBe(true);
+      expect(service.notifications()).toEqual([]);
 
       service.releaseFeed(feed);
-      feed.restore([notification('a')]);
+      feed.restore({ ...feed.snapshot(), items: [notification('a')] });
       service.markAllAsRead();
       expect(feed.items()[0]?.isRead).toBe(false);
+    });
+
+    it('keeps read notices on the history page while the bell drops them', () => {
+      http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+      service.fetchNotifications(0, 10);
+      const history = service.createFeed();
+      history.fetch(0, 10);
+
+      service.markAsRead('a');
+      expect(history.items().map(item => [item.id, item.isRead])).toEqual([
+        ['a', true],
+        ['b', false],
+      ]);
+      expect(service.notifications().map(item => item.id)).toEqual(['b']);
+
+      service.markAllAsRead();
+      expect(history.items().map(item => item.isRead)).toEqual([true, true]);
+      expect(service.notifications()).toEqual([]);
+      const historyCall = http.calls.filter(call => call.endpoint === '/api/notifications').at(-1);
+      expect(
+        (historyCall?.options?.params as Record<string, unknown>)['unreadOnly'],
+      ).toBeUndefined();
     });
 
     it('loads categories in filter order', () => {
@@ -943,7 +1131,34 @@ describe('NotificationsService', () => {
         }),
       );
 
-      expect(playSpy).toHaveBeenCalledWith('CHALLENGES', 'notif-challenge-1');
+      expect(playSpy).toHaveBeenCalledWith('Desafios', 'notif-challenge-1');
+    });
+
+    it('does not play a sound for a blocked chat notification', () => {
+      const soundEngine = TestBed.inject(NotificationSoundEngineService);
+      const playSpy = vi.spyOn(soundEngine, 'playSound').mockReturnValue(true);
+      service.connectStream();
+
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 7,
+          notification: {
+            id: 'blocked-sound',
+            user_id: 'user-1',
+            title: 'Alumno: Ana Paz te envió un mensaje',
+            body: 'No debería reproducir sonido',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/chat/room-1',
+            delivery_status: 'BLOCKED',
+          },
+        }),
+      );
+
+      expect(playSpy).not.toHaveBeenCalled();
     });
   });
 });

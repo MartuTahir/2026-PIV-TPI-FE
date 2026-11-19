@@ -79,10 +79,10 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, draw, switches, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
-      child.tagName === 'GENERIC-SEGMENTED'
+      child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
         ? 'navigation'
         : child.className.split(' ').find(name => name !== 'ng-star-inserted'),
     );
@@ -90,15 +90,33 @@ describe('QuizScoreFooterComponent', () => {
     expect(order).toEqual([
       'exit-button',
       'navigation',
-      'random-order-field',
+      'draw-field',
+      'switch-group',
       'score-meter',
       'split-tool',
       'save-button',
     ]);
+    // The order and the correction switches wrap together; the order one keeps its own field.
+    const switches = element.querySelector('.switch-group')!;
+    expect(switches.querySelector('.random-order-field')).not.toBeNull();
+    expect(switches.querySelector('.show-correction-field')).not.toBeNull();
     expect(element.querySelector('generic-badge')).toBeNull();
-    expect(element.querySelector('.random-order-field')?.getAttribute('title')).toBe(
-      'Cada intento ve su propio orden',
+    // The hint is read by the switch and by the (i), so no native title repeats it on hover.
+    expect(element.querySelector('.random-order-field')?.hasAttribute('title')).toBe(false);
+  });
+
+  it('shows the correction on by default and emits its change from the switch', () => {
+    const emitted: boolean[] = [];
+    fixture.componentInstance.showCorrectionChange.subscribe(value => emitted.push(value));
+    const toggle = element.querySelector<HTMLInputElement>(
+      '.show-correction-field input[role="switch"]',
     );
+    expect(toggle?.checked).toBe(true);
+
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([false]);
   });
 
   it('shows the message line only while there is a message', () => {
@@ -120,5 +138,32 @@ describe('QuizScoreFooterComponent', () => {
 
     expect(hint?.textContent?.trim()).toBe('Cada intento ve su propio orden');
     expect(hint?.classList.contains('tpi-sr-only')).toBe(true);
+  });
+
+  describe('draw per student', () => {
+    const drawSwitch = (): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>('.draw-field input[role="switch"]');
+
+    it('sits with the other ways the student gets the quiz and emits its new state', () => {
+      const changes: boolean[] = [];
+      fixture.componentInstance.drawModeChange.subscribe(value => changes.push(value));
+
+      drawSwitch()!.click();
+
+      expect(changes).toEqual([true]);
+      expect(element.querySelector('.draw-field button.help-dot')).not.toBeNull();
+    });
+
+    it('is shown but locked while the quiz cannot draw', () => {
+      set('drawDisabled', true);
+
+      expect(drawSwitch()?.disabled).toBe(true);
+    });
+
+    it('is not offered for a quiz that can never draw', () => {
+      set('drawAvailable', false);
+
+      expect(element.querySelector('.draw-field')).toBeNull();
+    });
   });
 });

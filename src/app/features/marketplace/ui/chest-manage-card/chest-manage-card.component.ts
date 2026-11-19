@@ -5,10 +5,11 @@ import {
   CurrentButtonVariant,
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
+  GenericDropdown,
   GenericCard,
   GenericIcon,
   GenericItemIcon,
+  GenericMenuItem,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -24,6 +25,7 @@ import {
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { chestWarningCount, chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   DRAFT: 'neutral',
@@ -50,14 +52,15 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
     RouterLink,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
+    GenericDropdown,
     GenericCard,
     GenericIcon,
     GenericItemIcon,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
-    <generic-card [attr.data-status]="chest().status">
+    <generic-card [attr.data-status]="chest().status" [topAccent]="cardAccent()">
       <article class="chest-card">
         <header class="card-header">
           <div class="badges">
@@ -69,11 +72,24 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
                 {{ warningCountLabel() }}
               </generic-badge>
             }
+            <!-- Seeing and editing the chest: the "more" menu in the top right corner. -->
+            @if (menuItems().length > 0) {
+              <div class="card-menu">
+                <generic-dropdown
+                  iconOnly
+                  align="right"
+                  [disabled]="busy()"
+                  [label]="'marketplace.professor.auctions.moreActions' | t: { name: chest().name }"
+                  [items]="menuItems()"
+                  (itemSelect)="pick($event)"
+                />
+              </div>
+            }
           </div>
 
           <div class="identity">
             <span class="chest-art" aria-hidden="true">
-              <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="40" />
+              <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="40" />
             </span>
             <div class="identity-text">
               <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->
@@ -105,14 +121,16 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             <dd class="prizes-value">
               <!-- The sprites repeat what the count says, with the icon the professor chose. -->
               <span class="prize-icons" aria-hidden="true">
-                @for (prize of prizeIcons().icons; track prize.key) {
-                  <generic-item-icon
-                    [kind]="prize.kind"
-                    [tier]="prize.icon.shape"
-                    [variant]="prize.icon.variant"
-                    [size]="24"
-                  />
-                }
+                <span class="prize-sprites">
+                  @for (prize of prizeIcons().icons; track prize.key) {
+                    <app-item-art
+                      [kind]="prize.kind"
+                      [tier]="prize.icon.shape"
+                      [color]="prize.icon.variant"
+                      [size]="20"
+                    />
+                  }
+                </span>
                 @if (prizeIcons().hidden > 0) {
                   <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
                 }
@@ -128,8 +146,9 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             <span>{{ limitText() }}</span>
           </p>
 
+          <!-- The actions that change the chest stay as buttons. -->
           <div class="card-actions">
-            @for (item of actions(); track item.action) {
+            @for (item of commandActions(); track item.action) {
               @if (item.command; as command) {
                 <generic-button
                   size="sm"
@@ -140,16 +159,6 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
                 >
                   {{ item.text }}
                 </generic-button>
-              } @else {
-                <a
-                  genericButton
-                  size="sm"
-                  [variant]="variants[item.action]"
-                  [attr.aria-label]="item.ariaLabel"
-                  [routerLink]="item.action === 'edit' ? editLink() : detailLink()"
-                >
-                  {{ item.text }}
-                </a>
               }
             }
           </div>
@@ -175,6 +184,8 @@ export class ChestManageCardComponent {
   /** The command in flight on this chest, whose button shows its busy text. */
   readonly running = input<ChestCommand | null>(null);
 
+  readonly viewDetail = output<ChestResponse>();
+  readonly edit = output<ChestResponse>();
   readonly publish = output<ChestResponse>();
   readonly discard = output<ChestResponse>();
   readonly deactivate = output<ChestResponse>();
@@ -184,6 +195,21 @@ export class ChestManageCardComponent {
     this.i18n.lang();
     return chestActionItems(this.i18n, this.chest(), this.readOnly(), this.running());
   });
+
+  /** The buttons that change the chest (publish, discard, deactivate, reactivate). */
+  protected readonly commandActions = computed(() => this.actions().filter(item => item.command));
+
+  /** The links (see the detail, edit), in the "more" menu. */
+  readonly menuItems = computed((): GenericMenuItem[] =>
+    this.actions()
+      .filter(item => !item.command)
+      .map(item => ({ id: item.action, label: item.text })),
+  );
+
+  pick(item: GenericMenuItem): void {
+    if (item.id === 'viewDetail') this.viewDetail.emit(this.chest());
+    else if (item.id === 'edit') this.edit.emit(this.chest());
+  }
 
   protected request(command: ChestCommand): void {
     if (this.busy()) return;
@@ -198,9 +224,15 @@ export class ChestManageCardComponent {
     this.link(this.courseId(), 'chests', this.chest().chestId),
   );
 
-  protected readonly editLink = computed(() =>
-    this.link(this.courseId(), 'chests', this.chest().chestId, 'edit'),
-  );
+  /**
+   * Strip of colour on top of the card: green once on sale, amber for a draft with warnings.
+   * Decorative: the status and warning badges say the same in words.
+   */
+  protected readonly cardAccent = computed((): 'success' | 'gold' | null => {
+    const chest = this.chest();
+    if (chest.status === 'PUBLISHED') return 'success';
+    return chest.status === 'DRAFT' && chest.warnings.length > 0 ? 'gold' : null;
+  });
 
   protected readonly statusTone = computed<Tone>(
     () => STATUS_TONES[this.chest().status] ?? 'neutral',

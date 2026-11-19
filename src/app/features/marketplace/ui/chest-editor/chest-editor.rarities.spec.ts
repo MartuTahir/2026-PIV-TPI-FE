@@ -54,29 +54,32 @@ describe('ChestEditorComponent: rarities step (#14155)', () => {
   it('shows the four columns with the prizes in their suggested rarity', () => {
     toRarities(1, 2, 3);
 
-    const columns = Array.from(host().querySelectorAll<HTMLElement>('.column'));
-    expect(
-      columns.map(column => column.querySelector('.column-title')?.textContent?.trim()),
-    ).toEqual(['Común', 'Rara', 'Épica', 'Legendaria']);
-    expect(columns[0].textContent).toContain('Escudo 1');
-    expect(columns[1].textContent).toContain('Escudo 2');
-    expect(columns[2].textContent).toContain('Soltá un premio acá');
-    expect(columns[3].textContent).toContain('Escudo 3');
+    const heads = Array.from(host().querySelectorAll<HTMLElement>('.column-top'));
+    const lists = Array.from(host().querySelectorAll<HTMLElement>('.column-body'));
+    expect(heads.map(head => head.querySelector('.column-title')?.textContent?.trim())).toEqual([
+      'Común',
+      'Rara',
+      'Épica',
+      'Legendaria',
+    ]);
+    expect(lists[0].textContent).toContain('Escudo 1');
+    expect(lists[1].textContent).toContain('Escudo 2');
+    expect(lists[2].textContent).toContain('Soltá un premio acá');
+    expect(lists[3].textContent).toContain('Escudo 3');
     // 60 + 25 + 3 = 88: Common 68,18 %, Rare 28,41 %, Legendary 3,41 %.
-    expect(columns[0].textContent).toContain('68,18\u00a0%');
-    expect(columns[2].textContent).toContain('Sin premios: este peso no entra en el sorteo');
+    expect(heads[0].textContent).toContain('68,18\u00a0%');
+    expect(heads[2].querySelector('.column-count')?.textContent).toContain('Sin premios');
+    expect(heads[2].querySelector('.column-share')?.textContent).toContain('0\u00a0%');
   });
 
   it('moves a prize with its arrow, keeps it there when the price changes, and goes back', () => {
     toRarities(1, 2);
 
-    host().querySelector<HTMLButtonElement>('[data-prize="1"] [data-move="1"] button')!.click();
+    host().querySelector<HTMLButtonElement>('[data-prize="1"] button[data-move="1"]')!.click();
     fixture.detectChanges();
 
     expect(component.value().prizes[0]).toMatchObject({ rarity: 'RARE', isCustomRarity: true });
-    expect(host().querySelectorAll('.column')[1].textContent).toContain(
-      'Elegida · sugerida: Común',
-    );
+    expect(host().querySelectorAll('.column-body')[1].textContent).toContain('Escudo 1');
 
     component.patch({ coinPrice: '40' });
     expect(component.value().prizes[0]).toMatchObject({
@@ -128,13 +131,13 @@ describe('ChestEditorComponent: rarities step (#14155)', () => {
 
     expect(component.step()).toBe(2);
     expect(text()).toContain('Ninguna rareza con premios tiene peso');
-    expect(text()).toContain('Peso 0 · no sale en el sorteo');
+    expect(host().querySelectorAll('.column-share')[0].textContent).toContain('0\u00a0%');
     expect(component.raritiesView().summary).toBeNull();
   });
 
   it('sets the weights back to 60/25/12/3 without moving the prizes', () => {
     toRarities(1, 2);
-    host().querySelector<HTMLButtonElement>('[data-prize="1"] [data-move="1"] button')!.click();
+    host().querySelector<HTMLButtonElement>('[data-prize="1"] button[data-move="1"]')!.click();
     component.patch({ rarityWeights: { common: '0', rare: '1', epic: '2', legendary: '3' } });
     fixture.detectChanges();
 

@@ -10,7 +10,8 @@ import {
 
 import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
-import { AccountingItem } from '../../data-access/accounting.models';
+import { goesIntoExams } from '../../data-access/accounting.models';
+import type { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
 import { I18nPort } from '../../../../core/i18n';
 
@@ -43,6 +44,8 @@ export class AccountingItemSlotComponent {
   readonly quantity = input(1);
   /** Marks the tile as the item the view is explaining. */
   readonly selected = input(false);
+  /** The unit is in use in a challenge: its accessible name says so. */
+  readonly inUse = input(false);
   /** Emitted when the tile is pressed: at once with a key, after the double-click wait with the mouse. */
   readonly picked = output<void>();
 
@@ -79,6 +82,12 @@ export class AccountingItemSlotComponent {
 
   protected readonly scope = computed(() => tileScope(this.item().scope));
 
+  /** Translated scope name, e.g. "Prácticos": the kit marker has a shape and a colour per scope, the name says it too. */
+  protected readonly scopeLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`accounting.scopes.${this.item().scope}.label`);
+  });
+
   protected readonly unitsLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('accounting.slot.units');
@@ -92,14 +101,32 @@ export class AccountingItemSlotComponent {
       : null;
   });
 
-  /** Name, description and, for multi-use items, the charges left. */
+  /** The item also goes into exams (Accounting `usable_in_exams`); missing means it does. */
+  protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
+
+  /** Letter drawn on the icon of an item that goes into exams. */
+  protected readonly examMark = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.slot.examMark');
+  });
+
+  /**
+   * Name, description, whether it goes into exams, for multi-use items the charges left, and
+   * whether it is in use.
+   */
   readonly label = computed(() => {
     const current = this.item();
     this.i18n.lang();
     const parts = [current.description ? `${current.name}: ${current.description}` : current.name];
+    if (this.usableInExams()) {
+      parts.push(this.i18n.t('accounting.slot.usableInExams'));
+    }
     const left = this.charges();
     if (left) {
       parts.push(this.i18n.t('accounting.slot.uses', { charges: left }));
+    }
+    if (this.inUse()) {
+      parts.push(this.i18n.t('accounting.slot.inUse'));
     }
     return parts.join(' · ');
   });

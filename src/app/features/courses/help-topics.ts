@@ -17,6 +17,7 @@ export type CoursesHelpTopicId =
   | 'enrollment'
   | 'invitations'
   | 'archiveCohort'
+  | 'finalAcademicStatus'
   | 'attendancePercent'
   | 'attendanceStatuses'
   | 'absenceAlert'
@@ -50,6 +51,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.restrictions.step2',
       'courses.help.restrictions.step3',
     ],
+    staffKey: 'courses.help.restrictions.staff',
   },
   conditions: {
     id: 'conditions',
@@ -59,11 +61,13 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.conditions.step2',
       'courses.help.conditions.step3',
     ],
+    staffKey: 'courses.help.conditions.staff',
   },
   importMetrics: {
     id: 'importMetrics',
     titleKey: 'courses.help.importMetrics.title',
     stepKeys: ['courses.help.importMetrics.step1', 'courses.help.importMetrics.step2'],
+    staffKey: 'courses.help.importMetrics.staff',
   },
   skippedRows: {
     id: 'skippedRows',
@@ -73,6 +77,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.skippedRows.step2',
       'courses.help.skippedRows.step3',
     ],
+    staffKey: 'courses.help.skippedRows.staff',
   },
   cohortStatus: {
     id: 'cohortStatus',
@@ -82,6 +87,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.cohortStatus.step2',
       'courses.help.cohortStatus.step3',
     ],
+    staffKey: 'courses.help.cohortStatus.staff',
   },
   studentCohortStatus: {
     id: 'studentCohortStatus',
@@ -96,6 +102,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.sectionVisibility.step2',
       'courses.help.sectionVisibility.step3',
     ],
+    staffKey: 'courses.help.sectionVisibility.staff',
   },
   studentCourseContent: {
     id: 'studentCourseContent',
@@ -123,6 +130,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.participants.step2',
       'courses.help.participants.step3',
     ],
+    staffKey: 'courses.help.participants.staff',
   },
   invitationCode: {
     id: 'invitationCode',
@@ -132,6 +140,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.invitationCode.step2',
       'courses.help.invitationCode.step3',
     ],
+    staffKey: 'courses.help.invitationCode.staff',
   },
   groups: {
     id: 'groups',
@@ -141,6 +150,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.groups.step2',
       'courses.help.groups.step3',
     ],
+    staffKey: 'courses.help.groups.staff',
   },
   enrollment: {
     id: 'enrollment',
@@ -150,11 +160,13 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.enrollment.step2',
       'courses.help.enrollment.step3',
     ],
+    staffKey: 'courses.help.enrollment.staff',
   },
   invitations: {
     id: 'invitations',
     titleKey: 'courses.help.invitations.title',
     stepKeys: ['courses.help.invitations.step1', 'courses.help.invitations.step2'],
+    staffKey: 'courses.help.invitations.staff',
   },
   archiveCohort: {
     id: 'archiveCohort',
@@ -164,6 +176,13 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.archiveCohort.step2',
       'courses.help.archiveCohort.step3',
     ],
+    staffKey: 'courses.help.archiveCohort.staff',
+  },
+  finalAcademicStatus: {
+    id: 'finalAcademicStatus',
+    titleKey: 'courses.help.finalAcademicStatus.title',
+    stepKeys: ['courses.help.finalAcademicStatus.step1'],
+    staffKey: 'courses.help.finalAcademicStatus.staff',
   },
   attendancePercent: {
     id: 'attendancePercent',
@@ -173,6 +192,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.attendancePercent.step2',
       'courses.help.attendancePercent.step3',
     ],
+    staffKey: 'courses.help.attendancePercent.staff',
   },
   attendanceStatuses: {
     id: 'attendanceStatuses',
@@ -182,6 +202,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.attendanceStatuses.step2',
       'courses.help.attendanceStatuses.step3',
     ],
+    staffKey: 'courses.help.attendanceStatuses.staff',
   },
   absenceAlert: {
     id: 'absenceAlert',
@@ -191,6 +212,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.absenceAlert.step2',
       'courses.help.absenceAlert.step3',
     ],
+    staffKey: 'courses.help.absenceAlert.staff',
   },
   studentAttendanceHistory: {
     id: 'studentAttendanceHistory',
@@ -209,6 +231,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.attendanceRanking.step2',
       'courses.help.attendanceRanking.step3',
     ],
+    staffKey: 'courses.help.attendanceRanking.staff',
   },
   qrAttendance: {
     id: 'qrAttendance',
@@ -218,6 +241,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.qrAttendance.step2',
       'courses.help.qrAttendance.step3',
     ],
+    staffKey: 'courses.help.qrAttendance.staff',
   },
   suspicionAlerts: {
     id: 'suspicionAlerts',
@@ -227,6 +251,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.suspicionAlerts.step2',
       'courses.help.suspicionAlerts.step3',
     ],
+    staffKey: 'courses.help.suspicionAlerts.staff',
   },
   studentCourses: {
     id: 'studentCourses',
@@ -245,6 +270,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.studentProgressStaff.step2',
       'courses.help.studentProgressStaff.step3',
     ],
+    staffKey: 'courses.help.studentProgressStaff.staff',
   },
   aiStudentAvailableCredits: {
     id: 'aiStudentAvailableCredits',
@@ -254,6 +280,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.aiStudentAvailableCredits.step2',
       'courses.help.aiStudentAvailableCredits.step3',
     ],
+    staffKey: 'courses.help.aiStudentAvailableCredits.staff',
   },
   aiStudentCreditColumns: {
     id: 'aiStudentCreditColumns',
@@ -263,6 +290,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.aiStudentCreditColumns.step2',
       'courses.help.aiStudentCreditColumns.step3',
     ],
+    staffKey: 'courses.help.aiStudentCreditColumns.staff',
   },
   dashboardSummary: {
     id: 'dashboardSummary',
@@ -272,6 +300,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.dashboardSummary.step2',
       'courses.help.dashboardSummary.step3',
     ],
+    staffKey: 'courses.help.dashboardSummary.staff',
   },
   myAiCredits: {
     id: 'myAiCredits',
@@ -290,6 +319,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakChanges.step2',
       'courses.help.streakChanges.step3',
     ],
+    staffKey: 'courses.help.streakChanges.staff',
   },
   streakDailyGoal: {
     id: 'streakDailyGoal',
@@ -299,6 +329,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakDailyGoal.step2',
       'courses.help.streakDailyGoal.step3',
     ],
+    staffKey: 'courses.help.streakDailyGoal.staff',
   },
   streakDailyStreak: {
     id: 'streakDailyStreak',
@@ -308,6 +339,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakDailyStreak.step2',
       'courses.help.streakDailyStreak.step3',
     ],
+    staffKey: 'courses.help.streakDailyStreak.staff',
   },
   streakChallengeStreak: {
     id: 'streakChallengeStreak',
@@ -317,5 +349,6 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakChallengeStreak.step2',
       'courses.help.streakChallengeStreak.step3',
     ],
+    staffKey: 'courses.help.streakChallengeStreak.staff',
   },
 };

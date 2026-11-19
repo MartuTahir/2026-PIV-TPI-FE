@@ -37,9 +37,11 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
+  readonly description?: string;
   readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
+  readonly availability?: { readonly label: string; readonly tone: 'neutral' | 'gold' | 'danger' };
 }
 
 /**
@@ -141,6 +143,19 @@ export interface ResourceEntry {
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
+                @if (info?.availability; as availability) {
+                  <span
+                    class="resource-availability"
+                    [class.resource-availability-warning]="availability.tone === 'gold'"
+                    [class.resource-availability-danger]="availability.tone === 'danger'"
+                  >
+                    <generic-icon name="clock" [size]="14" aria-hidden="true" />
+                    {{ availability.label }}
+                  </span>
+                }
+                @if (info?.description; as description) {
+                  <p class="resource-description">{{ description }}</p>
+                }
                 @if (info && info.chips.length) {
                   <app-prerequisite-chips
                     [prerequisites]="info.chips"
@@ -339,6 +354,28 @@ export interface ResourceEntry {
       color: var(--tpi-text-secondary);
       font-size: 0.75rem;
     }
+    .resource-availability {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-weight: 600;
+    }
+    /* Semantic gold: --tpi-warning is dark slate in the light theme and would read as plain text. */
+    .resource-availability-warning {
+      color: var(--accent-gold-semantic);
+    }
+    .resource-availability-danger {
+      color: var(--tpi-danger);
+    }
+    .resource-description {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -422,6 +459,7 @@ export class SectionResourceListComponent {
   protected opensInViewer(content: CourseContent): boolean {
     return (
       content.type === 'FILE' ||
+      content.type === 'HTML_INTERACTIVE' ||
       content.type === 'GITHUB_REPO' ||
       contentPreviewKindOf(content) === 'video'
     );
@@ -429,6 +467,7 @@ export class SectionResourceListComponent {
 
   /** Accessible name of the open action: what kind of thing it opens. */
   protected openAriaKey(content: CourseContent): string {
+    if (content.type === 'HTML_INTERACTIVE') return 'courses.resourceList.openInteractiveHtmlAria';
     if (content.type === 'FILE') return 'courses.resourceList.openFileAria';
     if (content.type === 'GITHUB_REPO') return 'courses.resourceList.openRepositoryAria';
     return 'courses.resourceList.openVideoAria';
@@ -471,6 +510,7 @@ export function contentIconName(content: CourseContent): ContentIconName {
 
 /** Second line of a section resource. */
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
+  if (content.type === 'HTML_INTERACTIVE') return i18n.t('courses.interactiveHtml.kind');
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
   if (content.type === 'GITHUB_REPO') {
@@ -487,6 +527,8 @@ export function contentDetails(i18n: I18nPort, content: CourseContent): string {
 
 function fileSize(i18n: I18nPort, size: number | null): string {
   if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
-  if (size < 1024 * 1024) return String(Math.max(1, Math.round(size / 1024)) + ' KB');
+  // Under a kilobyte the bytes say it: a small file must not read as «0 KB» or as a bigger one.
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
   return String((size / (1024 * 1024)).toFixed(1) + ' MB');
 }

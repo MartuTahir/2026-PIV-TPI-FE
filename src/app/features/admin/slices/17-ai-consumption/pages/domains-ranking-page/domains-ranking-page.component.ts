@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   organizationPathPrefix,
@@ -27,6 +28,7 @@ import {
   normalizeConsumptionFilters,
   withAllDomains,
 } from '../../data-access/ai-consumption.models';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -124,6 +126,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
         [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
         (retry)="query.reload()"
       >
+        <!-- "Consumo por curso" counts attempts and this screen counts calls: the figures differ. -->
+        <p class="measure-note">{{ 'admin.aiConsumption.domainsRanking.callsNote' | t }}</p>
         @if (viewMode() === 'list') {
           <app-domains-ranking-table
             [items]="paginatedItems()"
@@ -140,15 +144,17 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           />
         }
 
-        @if (filteredItems().length > pageSize()) {
+        @if (filteredItems().length > pageSizeOptions[0]) {
           <div class="pagination-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.aiConsumption.domainsRanking.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[10, 12, 20]"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.domainsRanking.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.domainsRanking.pagination.previous' | t"
               [nextLabel]="'admin.aiConsumption.domainsRanking.pagination.next' | t"
@@ -183,14 +189,19 @@ export class DomainsRankingPageComponent {
   readonly searchTerm = signal<string>(this.queryParamMap().get('q') ?? '');
   readonly viewMode = computed<ViewMode>(() => {
     const v = this.queryParamMap().get('view');
-    return v === 'cards' ? 'cards' : 'list';
+    if (v === 'cards' || v === 'list') {
+      return v;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {
     return normalizeConsumptionFilters({
       from: this.from(),
       to: this.to(),
-      includeNonAi: false,
+      // Courses without AI still call models (the material search, which is always on, and work
+      // made before the course switched AI off): the ranking counts them so nothing is hidden.
+      includeNonAi: true,
     });
   });
 
@@ -218,7 +229,8 @@ export class DomainsRankingPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Current zero-based page (`page` in the URL), kept inside the pages the search still leaves. */
   readonly page = computed(() => {
@@ -240,6 +252,8 @@ export class DomainsRankingPageComponent {
   /**
    * The detail is its own page, so the browser Back button and the page's back link both work. The
    * query (period, filters, view, search) goes along so the way back restores the ranking as it was.
+   * The period is always written: when the list shows its default week the URL has no dates, and
+   * the detail would fall back to the default of the service (the month so far).
    */
   openDetail(domain: string): void {
     if (isAiDomain(domain)) {
@@ -249,7 +263,7 @@ export class DomainsRankingPageComponent {
         '/admin/ai-consumption/domains',
       );
       void this.router.navigate([base, domain], {
-        queryParams: { q: this.searchTerm().trim() || null },
+        queryParams: { from: this.from(), to: this.to(), q: this.searchTerm().trim() || null },
         queryParamsHandling: 'merge',
       });
     }

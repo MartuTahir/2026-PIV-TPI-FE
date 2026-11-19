@@ -19,14 +19,17 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { AutoDismiss } from '../../data-access/auto-dismiss';
+
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -77,6 +80,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageOffers"
           [backLink]="link(courseId())"
           [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
@@ -86,11 +90,20 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             class="publish-error"
             tone="danger"
             [title]="'marketplace.manage.editFailedTitle' | t"
+            (mouseenter)="errorAutoDismiss.pointerEnter()"
+            (mouseleave)="errorAutoDismiss.pointerLeave()"
+            (focusin)="errorAutoDismiss.focusIn()"
+            (focusout)="errorAutoDismiss.focusOut($event)"
           >
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">
-              {{ 'marketplace.manage.retry' | t }}
-            </generic-button>
+            <div class="publish-error-actions">
+              <generic-button variant="ghost" size="sm" (click)="retry()">
+                {{ 'marketplace.manage.retry' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="closeError()">
+                {{ 'marketplace.manage.dismissError' | t }}
+              </generic-button>
+            </div>
           </generic-callout>
         }
 
@@ -162,6 +175,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditOfferPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -242,6 +256,7 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   });
 
   private readonly form = viewChild(OfferFormComponent);
+  private readonly head = viewChild(OfferEditorHeadComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
   readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
 
@@ -267,6 +282,8 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   readonly isSubmitting = signal(false);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
+  /** Closes the failure above the form after a while; the field errors stay. */
+  protected readonly errorAutoDismiss = new AutoDismiss(this.errorDetail);
 
   /** Last update payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferUpdateRequest | undefined;
@@ -280,9 +297,17 @@ export class EditOfferPageComponent implements LeaveConfirmable {
     this.sendUpdate(request);
   }
 
+  /** Closes the failure notice and keeps the keyboard focus on the page: the button that held it is gone. */
+  closeError(): void {
+    this.errorAutoDismiss.dismiss();
+    this.head()?.focusTitle();
+  }
+
+  /** Sends the last request again; the notice goes away, so the focus moves to the page heading. */
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendUpdate(this.lastPayload);
+      this.head()?.focusTitle();
     }
   }
 

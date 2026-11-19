@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addSelectionAura, SELECTION_GOLD } from './selection-aura';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { buildPortal, type PortalState } from './zone-portal';
+import { buildPortal, type PortalState, type ZonePortal } from './zone-portal';
 
 export type { PortalState } from './zone-portal';
 
@@ -87,8 +87,10 @@ export function zoneIslandSpots(
 /** The zone island built: what the engine adds to the scene, selects and animates. */
 export interface ZoneIsland {
   readonly group: THREE.Group;
-  /** The swirling core of the portal, turned every frame. */
+  /** The surface of the portal. */
   readonly core: THREE.Mesh;
+  /** The portal, moved every frame. */
+  readonly portal: ZonePortal;
   /** Halo shown while the island is selected. */
   readonly selection: THREE.Group;
 }
@@ -124,7 +126,7 @@ export function buildZoneIsland(
   group.add(top);
 
   // The portal looks at the unit: the student sees it from the unit's side of the channel
-  const portal = buildPortal(state);
+  const portal = buildPortal(state, biome);
   portal.group.position.y = 0.49;
   portal.group.rotation.y = Math.atan2(unit.x - spot.x, unit.z - spot.z);
   group.add(portal.group);
@@ -153,7 +155,7 @@ export function buildZoneIsland(
     object.castShadow = object !== halo && object !== core;
     object.receiveShadow = true;
   });
-  return { group, core, selection };
+  return { group, core, portal, selection };
 }
 
 /**

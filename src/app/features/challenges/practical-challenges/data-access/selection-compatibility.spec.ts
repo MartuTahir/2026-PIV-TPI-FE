@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   blockedFunctions,
   stackBlockCode,
+  stackCarriedDatabase,
   stackImpliedIds,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import { TechnologyOption, WebStackOption } from './technology-selection.models';
@@ -57,17 +59,20 @@ function input(
   selection: readonly string[],
   chosenStack: WebStackOption | null = null,
   standaloneFrontends: readonly string[] = [],
+  challengeType: string | null = null,
 ): {
   options: readonly TechnologyOption[];
   selection: readonly string[];
   chosenStack: WebStackOption | null;
   standaloneFrontends: ReadonlySet<string>;
+  challengeType: string | null;
 } {
   return {
     options: OPTIONS,
     selection,
     chosenStack,
     standaloneFrontends: new Set(standaloneFrontends),
+    challengeType,
   };
 }
 
@@ -109,6 +114,46 @@ describe('selection compatibility', () => {
     it('keeps a stack without a database refused while the pick carries one', () => {
       expect(stackBlockCode(SPRING, input(['java', 'h2'], SPRING_H2))).toBe('PERSISTENCE_CONFLICT');
       expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], SPRING_H2))).toBeNull();
+    });
+
+    it('blocks the in-memory Spring stack for refactoring, even when it is already chosen', () => {
+      expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], null, [], 'REFACTORING'))).toBe(
+        'CHALLENGE_TYPE_UNSUPPORTED',
+      );
+      expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], SPRING_H2, [], 'REFACTORING'))).toBe(
+        'CHALLENGE_TYPE_UNSUPPORTED',
+      );
+      expect(stackBlockCode(SPRING, input(['java'], null, [], 'REFACTORING'))).toBeNull();
+    });
+  });
+
+  describe('a stack against the challenge type', () => {
+    it('reads the types the backend publishes for the stack', () => {
+      const published = stack('aspnet-core', {
+        technologyId: 'csharp',
+        unsupportedChallengeTypes: ['BUG_FIXING'],
+      });
+      expect(stackUnsupportedForType(published, 'BUG_FIXING')).toBe(true);
+      expect(stackUnsupportedForType(published, 'bug_fixing')).toBe(true);
+      expect(stackUnsupportedForType(published, 'REFACTORING')).toBe(false);
+    });
+
+    it('trusts an empty published list over the fixed rules', () => {
+      const open = stack('aspnet-core', { technologyId: 'csharp', unsupportedChallengeTypes: [] });
+      expect(stackUnsupportedForType(open, 'REFACTORING')).toBe(false);
+    });
+
+    it('falls back to the in-memory Spring rule on an old backend', () => {
+      expect(stackUnsupportedForType(SPRING_H2, 'REFACTORING')).toBe(true);
+      expect(stackUnsupportedForType(SPRING_H2, 'BUG_FIXING')).toBe(false);
+      expect(stackUnsupportedForType(SPRING, 'REFACTORING')).toBe(false);
+    });
+
+    it('falls back to refusing the C# stacks for bug fixing and refactoring on an old backend', () => {
+      expect(stackUnsupportedForType(ASPNET, 'BUG_FIXING')).toBe(true);
+      expect(stackUnsupportedForType(ASPNET, 'REFACTORING')).toBe(true);
+      expect(stackUnsupportedForType(ASPNET, 'ALGORITHMS')).toBe(false);
+      expect(stackUnsupportedForType(ASPNET, null)).toBe(false);
     });
   });
 
@@ -251,5 +296,19 @@ describe('blockedFunctions', () => {
   it('never blocks the language on account of itself', () => {
     expect(blockedFunctions(['javascript'], OPTIONS, 'javascript')).toEqual([]);
     expect(blockedFunctions(['java'], OPTIONS, 'java')).toEqual([]);
+  });
+});
+
+describe('stackCarriedDatabase', () => {
+  it('names the database a stack ships, whatever the spelling of its persistence', () => {
+    expect(stackCarriedDatabase(SPRING_H2)).toBe('h2');
+    expect(stackCarriedDatabase(stack('x', { persistence: 'JPA-H2' }))).toBe('h2');
+    expect(stackCarriedDatabase(stack('y', { persistence: 'efcore_sqlite' }))).toBe('sqlite');
+  });
+
+  it('names none for a stack with no database of its own, or no stack at all', () => {
+    expect(stackCarriedDatabase(SPRING)).toBeNull();
+    expect(stackCarriedDatabase(stack('z', { persistence: 'none' }))).toBeNull();
+    expect(stackCarriedDatabase(null)).toBeNull();
   });
 });

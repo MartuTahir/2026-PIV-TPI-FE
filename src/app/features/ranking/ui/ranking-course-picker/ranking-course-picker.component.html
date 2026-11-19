@@ -88,10 +88,12 @@
                         <h3 class="course-title">{{ course.name }}</h3>
                         <div class="course-tags">
                           @if (course.commission) {
-                            <generic-badge tone="neutral" size="md">
-                              {{
-                                'ranking.picker.commission' | t: { commission: course.commission }
-                              }}
+                            <generic-badge class="commission-badge" tone="neutral" size="md">
+                              <span class="commission-text">
+                                {{
+                                  'ranking.picker.commission' | t: { commission: course.commission }
+                                }}
+                              </span>
                             </generic-badge>
                           }
                           @if (course.archived) {
@@ -132,25 +134,23 @@
       }
     </div>
 
-    @if (total() > pageSize()) {
-      <div class="pagination">
-        <generic-pagination
-          appAnnouncePagination
-          [page]="page()"
-          (pageChange)="onPage($event)"
-          [total]="total()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
-          [noun]="'ranking.picker.noun' | t"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [navLabel]="'common.pagination.nav' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
-        />
-      </div>
-    }
+    <div class="pagination">
+      <generic-pagination
+        appAnnouncePagination
+        [page]="page()"
+        (pageChange)="onPage($event)"
+        [total]="total()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[]"
+        [noun]="'ranking.picker.noun' | t"
+        [showingLabel]="'common.pagination.showing' | t"
+        [ofLabel]="'common.pagination.of' | t"
+        [pageSizeLabel]="'common.pagination.pageSize' | t"
+        [navLabel]="'common.pagination.nav' | t"
+        [previousLabel]="'common.pagination.previous' | t"
+        [nextLabel]="'common.pagination.next' | t"
+        [pageLabel]="'common.pagination.page' | t"
+      />
+    </div>
   }
 </nav>

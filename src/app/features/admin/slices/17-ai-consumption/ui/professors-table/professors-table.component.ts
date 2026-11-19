@@ -8,6 +8,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RegionalFormatService } from '../../../../../../core/format';
 
@@ -84,7 +85,7 @@ export class ProfessorsTableComponent {
   readonly professors = input.required<UserConsumption[]>();
 
   /** Rows per page; mirrors the query size, so the table never paginates on its own. */
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

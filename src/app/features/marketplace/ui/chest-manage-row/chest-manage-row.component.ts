@@ -23,6 +23,7 @@ import {
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { chestWarningCount, chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   DRAFT: 'neutral',
@@ -53,11 +54,12 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
     GenericIcon,
     GenericItemIcon,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <article class="chest-row" [attr.data-status]="chest().status">
       <div class="art">
-        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="36" />
+        <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="36" />
       </div>
 
       <div class="main">
@@ -93,14 +95,16 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
         <div class="prizes-fact">
           <!-- The sprites repeat what the count says, with the icon the professor chose. -->
           <span class="prize-icons" aria-hidden="true">
-            @for (prize of prizeIcons().icons; track prize.key) {
-              <generic-item-icon
-                [kind]="prize.kind"
-                [tier]="prize.icon.shape"
-                [variant]="prize.icon.variant"
-                [size]="20"
-              />
-            }
+            <span class="prize-sprites">
+              @for (prize of prizeIcons().icons; track prize.key) {
+                <app-item-art
+                  [kind]="prize.kind"
+                  [tier]="prize.icon.shape"
+                  [color]="prize.icon.variant"
+                  [size]="20"
+                />
+              }
+            </span>
             @if (prizeIcons().hidden > 0) {
               <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
             }

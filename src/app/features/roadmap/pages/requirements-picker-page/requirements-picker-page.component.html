@@ -1,7 +1,9 @@
 <header class="page-head">
   <app-back-link [to]="returnUrl()" [label]="backLabel()" />
-  <generic-title [level]="1" class="page-title">{{ heading() }}</generic-title>
-  <p class="subtitle">{{ subtitle() }}</p>
+  <div class="page-title-row">
+    <generic-title [level]="1" class="page-title">{{ heading() }}</generic-title>
+    <app-help-hint [topic]="helpTopics.requirementsPicker" />
+  </div>
 </header>
 
 @if (store.roadmapStatus() === 'loading') {
@@ -239,15 +241,16 @@
               {{ 'graphEditor.unlock.xp' | t }}
               <span class="field-optional">{{ 'graphEditor.unlock.optional' | t }}</span>
             </span>
-            <div class="xp-row" (focusin)="xpFocused.set(true)" (focusout)="xpFocused.set(false)">
+            <div class="xp-row">
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="0"
                 [labelHidden]="true"
                 [label]="'graphEditor.unlock.xpAria' | t"
                 [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
-                [hint]="xpFocused() ? ('requirementsPicker.xpHint' | t) : ''"
+                [hint]="'requirementsPicker.xpHint' | t"
                 [error]="invalidXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
                 [value]="draft().minXpText"
                 (valueChange)="setXp($event)"
@@ -293,7 +296,7 @@
               </generic-button>
             }
             @if (showCombine() && !hasGroups()) {
-              <generic-tooltip [text]="'requirementsPicker.combine.hint' | t">
+              <div class="combine-btn-row">
                 <generic-button
                   variant="ghost"
                   size="sm"
@@ -303,7 +306,8 @@
                 >
                   {{ 'requirementsPicker.combine.title' | t }}
                 </generic-button>
-              </generic-tooltip>
+                <app-help-hint [topic]="helpTopics.combineRequirements" />
+              </div>
               <span id="requirements-combine-hint" class="visually-hidden">
                 {{ 'requirementsPicker.combine.hint' | t }}
               </span>

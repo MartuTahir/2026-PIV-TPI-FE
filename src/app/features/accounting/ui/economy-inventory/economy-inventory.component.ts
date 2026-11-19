@@ -35,7 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
-import { sectionOfScope } from '../../data-access/accounting.models';
+import { sectionOfRow, sectionOfScope } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
   CourseAccounting,
@@ -46,19 +46,20 @@ import type { BackendEquipSelectionItem } from '../../data-access/accounting-htt
 import {
   BAG_ROWS,
   SLOTS_PER_ROW,
+  backpackItems,
   buildLayout,
   canEquipIn,
   firstFreeSlot,
   freeSlotFrom,
   layoutIds,
+  isOverflowing,
   layoutSelection,
   placeUnit,
   removeUnit,
-  scopeOfRow,
   slotOf,
   unitIds,
 } from '../../data-access/equip-layout';
-import type { BagLayout, BagRow, BagSlot } from '../../data-access/equip-layout';
+import type { BagLayout, BagRow, BagSlot, ItemFit } from '../../data-access/equip-layout';
 import {
   ALWAYS_LISTED_KINDS,
   FILTER_KINDS,
@@ -88,9 +89,10 @@ import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
-import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PickTileDirective } from './pick-tile.directive';
@@ -109,9 +111,6 @@ const MIN_POOL_ROWS = 2;
 
 /** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
 const TILE_HEIGHT = 65;
-
-/** The page size is fixed, so the pager offers no size select. */
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
 const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'];
@@ -174,6 +173,13 @@ export class EconomyInventoryComponent {
   readonly saving = input(false);
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
+  /**
+   * Row of the challenge the student came from to equip items (`?row=`): with no slot chosen, an
+   * item goes first to a row that serves that challenge (Todos los desafíos, then that row), so a
+   * general item equipped before a theoretical challenge does not land in Prácticos, where that
+   * challenge does not take it (issue #2436).
+   */
+  readonly preferredRow = input<BagRow | null>(null);
 
   /** Item movements of the ledger beside the list; the map menu does not show it. */
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
@@ -207,14 +213,25 @@ export class EconomyInventoryComponent {
   /** A computed so the resets below only follow the id, not every refresh of the course. */
   private readonly courseId = computed(() => this.course().courseId);
 
+  /** What takes a slot; it stays the same while no group of items changes. */
+  private readonly placedItems = computed(() => backpackItems(this.course()), {
+    equal: (a, b) => a.length === b.length && a.every((item, index) => item === b[index]),
+  });
+
   /**
-   * The backpack: what Accounting reports as EQUIPPED, each unit in the row Accounting keeps for
-   * it, changed by the student until it saves.
+   * The backpack: what Accounting reports as EQUIPPED or in use, each unit in the row Accounting
+   * keeps for it, changed by the student until it saves.
    */
   protected readonly layout = linkedSignal<readonly AccountingItem[], BagLayout>({
-    source: () => this.course().equippedItems,
-    computation: equipped => buildLayout(equipped),
+    source: this.placedItems,
+    // Each unit keeps the slot it had; instance ids of another course never match, so it starts clean.
+    computation: (placed, previous) => buildLayout(placed, previous?.value),
   });
+
+  /** Units in use in a challenge: they hold their slot and the student cannot move them. */
+  private readonly reservedUnits = computed(
+    () => new Set(this.course().reservedItems.flatMap(unitIds)),
+  );
 
   /** What the student picked; it resets when the student moves to another course. */
   protected readonly picked = linkedSignal<string, Picked | null>({
@@ -289,7 +306,7 @@ export class EconomyInventoryComponent {
   protected readonly notice = signal<string | null>(null);
 
   /** Scope of the item being dragged, so the slots can say whether it fits. */
-  protected readonly dragging = signal<ItemScope | null>(null);
+  protected readonly dragging = signal<ItemFit | null>(null);
 
   /** What the student narrowed the available items to; cleared on another course. */
   protected readonly filters = linkedSignal<string, InventoryFilters>({
@@ -309,7 +326,18 @@ export class EconomyInventoryComponent {
 
   /** Tiles per page: as many as fit the list, measured as it resizes. */
   protected readonly pageSize = signal(POOL_PAGE_SIZE);
-  protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Size the reader picked in the pager; it replaces the measured one until the list is left. */
+  private readonly pickedPageSize = signal<number | null>(null);
+
+  /** Tiles shown per page: the picked size, or the measured one. */
+  protected readonly activePageSize = computed(() => this.pickedPageSize() ?? this.pageSize());
+
+  /** The pager stays while there are more tiles than the smallest page it can offer. */
+  protected readonly showPager = computed(
+    () => this.shown().length > Math.min(this.activePageSize(), this.pageSizeOptions[0]),
+  );
 
   /**
    * The backpack of the course, kept while its look stays the same: every save refreshes the
@@ -368,6 +396,9 @@ export class EconomyInventoryComponent {
     for (const entry of this.stock().values()) {
       for (const id of entry.units) byUnit.set(id, entry.item);
     }
+    for (const item of this.course().reservedItems) {
+      for (const id of unitIds(item)) byUnit.set(id, item);
+    }
     return byUnit;
   });
 
@@ -388,7 +419,7 @@ export class EconomyInventoryComponent {
     const items = this.unitItems();
     return BAG_ROWS.map(row => ({
       row,
-      section: sectionOfScope(scopeOfRow(row)),
+      section: sectionOfRow(row),
       filled: layout[row].some(id => id !== null),
       cells: layout[row].map((id, index) => {
         const item = id === null ? null : (items.get(id) ?? null);
@@ -396,6 +427,7 @@ export class EconomyInventoryComponent {
           id,
           item,
           label: this.slotLabel(row, item, index),
+          locked: id !== null && this.reservedUnits().has(id),
           state: this.slotState(row, index),
           chosen: this.isTarget(row, index),
           picked: id !== null && this.isPicked({ from: 'slot', instanceId: id }),
@@ -409,7 +441,8 @@ export class EconomyInventoryComponent {
     const notice = this.notice();
     if (notice) return notice;
     const target = this.targetInfo();
-    return target ? this.i18n.t('accounting.inventory.targetHint', { scope: target.scope }) : null;
+    if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
@@ -427,12 +460,12 @@ export class EconomyInventoryComponent {
   );
 
   /**
-   * True when a slot is chosen and an item of `scope` cannot go in its row, so the list fades it
-   * and the ones that can stand out.
+   * True when a slot is chosen and the item cannot go in its row, so the list fades it and the
+   * ones that can stand out.
    */
-  protected isOffTarget(scope: ItemScope): boolean {
+  protected isOffTarget(item: ItemFit): boolean {
     const target = this.targetInfo();
-    return target !== null && !canEquipIn(scope, target.row);
+    return target !== null && !canEquipIn(item, target.row);
   }
 
   /** The popup shows while the picked item is still there and its tile is drawn. */
@@ -476,9 +509,9 @@ export class EconomyInventoryComponent {
     if (event.key === 'Escape') this.closePopupToTile();
   }
 
-  /** True when an item of `scope` glows in its scope colour: always, unless the chosen slot rules it out. */
-  protected glows(scope: ItemScope): boolean {
-    return !this.isOffTarget(scope);
+  /** True when an item glows in its scope colour: always, unless the chosen slot rules it out. */
+  protected glows(item: ItemFit): boolean {
+    return !this.isOffTarget(item);
   }
 
   /** Kit scope of an item, which names the colour of its glow. */
@@ -488,12 +521,12 @@ export class EconomyInventoryComponent {
 
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
+    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.activePageSize()) - 1);
     return Math.min(this.requestedPage(), lastPage);
   });
 
   protected readonly pageEntries = computed(() => {
-    const size = this.pageSize();
+    const size = this.activePageSize();
     const start = this.page() * size;
     return this.shown().slice(start, start + size);
   });
@@ -555,7 +588,7 @@ export class EconomyInventoryComponent {
       item: entry.item,
       from: 'pool' as const,
       free: entry.free.length,
-      slot: this.slotFor(entry.item.scope),
+      slot: this.slotFor(entry.item),
     };
   });
 
@@ -572,16 +605,16 @@ export class EconomyInventoryComponent {
     this.i18n.lang();
     return {
       ...target,
-      scope: this.i18n.t(sectionOfScope(scopeOfRow(target.row)).labelKey),
+      scope: this.i18n.t(sectionOfRow(target.row).labelKey),
     };
   });
 
-  /** Scope of the item that would go into a slot now: the dragged one or the picked one. */
-  private readonly incoming = computed<ItemScope | null>(() => {
+  /** The item that would go into a slot now: the dragged one or the picked one. */
+  private readonly incoming = computed<ItemFit | null>(() => {
     const dragging = this.dragging();
     if (dragging) return dragging;
     const selected = this.selected();
-    return selected?.from === 'pool' ? selected.item.scope : null;
+    return selected?.from === 'pool' ? selected.item : null;
   });
 
   /**
@@ -589,9 +622,9 @@ export class EconomyInventoryComponent {
    * the chosen slot is the one lit.
    */
   protected slotState(row: BagRow, index: number): ItemSlotState {
-    const scope = this.incoming();
-    if (!scope) return this.isTarget(row, index) ? 'ready' : 'empty';
-    return canEquipIn(scope, row) ? 'ready' : 'off';
+    const incoming = this.incoming();
+    if (!incoming) return this.isTarget(row, index) ? 'ready' : 'empty';
+    return canEquipIn(incoming, row) ? 'ready' : 'off';
   }
 
   protected isTarget(row: BagRow, index: number): boolean {
@@ -616,7 +649,7 @@ export class EconomyInventoryComponent {
    */
   protected quickEquip(item: AccountingItem): void {
     if (this.saving()) return;
-    const slot = this.slotFor(item.scope);
+    const slot = this.slotFor(item);
     if (slot) {
       this.equipInto(item.id, slot);
     } else {
@@ -628,7 +661,7 @@ export class EconomyInventoryComponent {
   protected noSlotReason(item: AccountingItem): string {
     this.i18n.lang();
     const target = this.targetInfo();
-    if (target && !canEquipIn(item.scope, target.row)) {
+    if (target && !canEquipIn(item, target.row)) {
       return this.i18n.t('accounting.inventory.doesNotFitTarget', {
         item: item.name,
         scope: target.scope,
@@ -648,11 +681,17 @@ export class EconomyInventoryComponent {
 
   /** Tapping an item picks it and opens its popup; tapping it again lets it go. */
   protected pickFromPool(item: AccountingItem): void {
+    this.notice.set(null);
     const again = this.isPicked({ from: 'pool', itemId: item.id });
     this.picked.set(again ? null : { from: 'pool', itemId: item.id });
   }
 
   protected pickFromSlot(instanceId: string): void {
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+      return;
+    }
+    this.notice.set(null);
     const again = this.isPicked({ from: 'slot', instanceId });
     this.picked.set(again ? null : { from: 'slot', instanceId });
   }
@@ -680,7 +719,16 @@ export class EconomyInventoryComponent {
 
   /** Double click on an equipped unit: it leaves its slot and goes back to the list. */
   protected quickRemove(instanceId: string): void {
-    if (!this.saving()) this.remove(instanceId);
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+    } else if (!this.saving()) {
+      this.remove(instanceId);
+    }
+  }
+
+  /** A unit in use cannot be moved: the status line says why instead of doing nothing. */
+  private explainInUse(): void {
+    this.notice.set(this.i18n.t('accounting.inventory.inUseNotice'));
   }
 
   /** "Quitar" of the picked unit: the popup closes and focus goes to the list the unit is back in. */
@@ -691,16 +739,19 @@ export class EconomyInventoryComponent {
     this.results()?.nativeElement.focus();
   }
 
-  /** "Quitar": the unit leaves its slot and goes back to the stock. */
+  /**
+   * "Quitar": the unit leaves its slot and goes back to the stock. A unit in use never leaves,
+   * whoever calls: the callers check it too, but a new path must not be able to take it out.
+   */
   protected remove(instanceId: string): void {
-    if (!slotOf(this.layout(), instanceId)) return;
+    if (this.reservedUnits().has(instanceId) || !slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
     this.stashMove.set({ direction: 'out' });
     this.commit(removeUnit(this.layout(), instanceId));
   }
 
-  protected dragStarted(scope: ItemScope): void {
-    this.dragging.set(scope);
+  protected dragStarted(item: ItemFit): void {
+    this.dragging.set({ scope: item.scope, usableInExams: item.usableInExams });
   }
 
   protected dragEnded(): void {
@@ -716,7 +767,7 @@ export class EconomyInventoryComponent {
     const current = this.layout()[row][index];
     const data = drag.data;
     return (
-      canEquipIn(data.scope, row) &&
+      canEquipIn(data, row) &&
       (current === null || (data.from === 'slot' && current === data.instanceId))
     );
   };
@@ -732,7 +783,7 @@ export class EconomyInventoryComponent {
       this.equipInto(data.itemId, slot);
       return;
     }
-    const next = placeUnit(this.layout(), data.instanceId, data.scope, slot);
+    const next = placeUnit(this.layout(), data.instanceId, data, slot);
     if (next) this.commit(next);
   }
 
@@ -757,6 +808,12 @@ export class EconomyInventoryComponent {
     if (!sort) return;
     this.closePopup();
     this.sort.set(sort);
+  }
+
+  /** Another size: the first page again, as the page count changes. */
+  protected setPageSize(size: number): void {
+    this.pickedPageSize.set(size);
+    this.requestedPage.set(0);
   }
 
   /** Another page: the list takes the focus, so a keyboard or screen reader starts on it. */
@@ -788,9 +845,10 @@ export class EconomyInventoryComponent {
     return sectionOfScope(item.scope);
   }
 
+  /** Name of a slot. A unit in use says so in its own tile, so the slot never repeats it. */
   protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
-    const scope = this.i18n.t(sectionOfScope(scopeOfRow(row)).labelKey);
+    const scope = this.i18n.t(sectionOfRow(row).labelKey);
     if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
     return this.i18n.t(
       this.isTarget(row, index)
@@ -828,19 +886,19 @@ export class EconomyInventoryComponent {
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  /** Where an item of `scope` goes now: the chosen slot (or the next free one of its row) when
-   * there is one, else the first free slot it fits; `null` when it does not fit. */
-  private slotFor(scope: ItemScope): BagSlot | null {
+  /** Where an item goes now: the chosen slot (or the next free one of its row) when there is one,
+   * else the first free slot it fits, in the preferred row first; `null` when it does not fit. */
+  private slotFor(item: ItemFit): BagSlot | null {
     const target = this.targetInfo();
-    if (!target) return firstFreeSlot(this.layout(), scope);
-    return canEquipIn(scope, target.row) ? freeSlotFrom(this.layout(), target) : null;
+    if (!target) return firstFreeSlot(this.layout(), item, this.preferredRow());
+    return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
   }
 
   private equipInto(itemId: string, slot: BagSlot): void {
     const entry = this.stock().get(itemId);
     const unit = entry?.free[0];
     if (!entry || !unit) return;
-    const next = placeUnit(this.layout(), unit, entry.item.scope, slot);
+    const next = placeUnit(this.layout(), unit, entry.item, slot);
     if (!next) return;
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
       this.picked.set({ from: 'slot', instanceId: unit });
@@ -850,12 +908,13 @@ export class EconomyInventoryComponent {
     if (target?.row === slot.row && target.index === slot.index) {
       this.target.set(freeSlotFrom(next, slot));
     }
-    this.notice.set(null);
     this.stashMove.set({ direction: 'in' });
     this.commit(next);
   }
 
+  /** Every change of the backpack goes through here, so an old notice never stays behind. */
   private commit(next: BagLayout): void {
+    this.notice.set(null);
     this.layout.set(next);
     this.selectionChange.emit(layoutSelection(next));
   }

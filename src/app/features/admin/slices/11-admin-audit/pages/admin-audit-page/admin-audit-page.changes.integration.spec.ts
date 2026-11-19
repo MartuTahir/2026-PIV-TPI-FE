@@ -15,6 +15,7 @@ import { environment } from '../../../../../../../environments/environment';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AUDIT_URL } from '../../data-access/admin-audit.service';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
@@ -89,8 +90,12 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
   /** Opens the detail of the row at `position`, as the ADMIN clicks "Ver cambio". */
   function openRow(position: number): void {
-    const buttons = root().querySelectorAll<HTMLElement>('button.view-change');
+    const buttons = root().querySelectorAll<HTMLElement>(
+      'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+    );
     buttons[position].click();
+    fixture.detectChanges();
+    document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
     fixture.detectChanges();
   }
 
@@ -161,11 +166,40 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
     // WHEN the comparison is on screen
     // THEN it carries one changed badge per changed key, with a text and not only a colour
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     const badgeCount = Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).filter(
       badge => badge.textContent?.trim() === changed,
     ).length;
     expect(badgeCount).toBe(2);
+  });
+
+  it('keyboardMenu_detailClosesBackToThePersistentThreeDotTrigger', async () => {
+    await answerAudit();
+    const trigger = root().querySelector<HTMLButtonElement>(
+      'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+    );
+    expect(trigger).not.toBeNull();
+    trigger!.focus();
+    trigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const item = document.body.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    expect(item).not.toBeNull();
+    expect(document.activeElement).toBe(item);
+
+    item!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root().querySelector('app-audit-diff')).not.toBeNull();
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+    const close = root().querySelector<HTMLButtonElement>(
+      'generic-drawer button[aria-label="Cerrar"]',
+    );
+    expect(close).not.toBeNull();
+    close!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('creation_rendersTheNewRecordWithoutChangedBadges', async () => {
@@ -189,7 +223,7 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
       i18n.t('admin.backoffice.audit.diff.field'),
       i18n.t('admin.backoffice.audit.diff.initialValue'),
     ]);
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     expect(
       Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).some(
         badge => badge.textContent?.trim() === changed,
@@ -253,5 +287,156 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     openRow(0);
     expect(drawerText()).toContain('PAR-12');
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
+  });
+
+  it('courseSnapshotWithoutAuthor_wireRoundTrip_rendersNoAuthorSummaryAndSnapshotDiff', async () => {
+    // GIVEN a course snapshot wire item without actor_id or summary_label
+    await answerAudit({
+      items: [
+        {
+          event_id: 'evt-course-wire',
+          event_type: 'COURSE_COHORT_AI_TOGGLED',
+          occurred_at: '2026-10-20T17:30:00Z',
+          correlation_id: '00-trace-course-01',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-1A2B3C4D',
+          summary_label: null,
+          old_value: null,
+          new_value: { ai_enabled: true },
+        },
+      ],
+      total: 1,
+      next_offset: null,
+    });
+
+    // THEN the table names the unattributed author and unnamed course, never the internal code
+    expect(root().textContent).toContain('Responsable no identificado');
+    expect(root().textContent).toContain('Curso sin nombre');
+    expect(root().textContent).not.toContain('COH-1A2B3C4D');
+
+    // WHEN opening the drawer
+    openRow(0);
+
+    // THEN the drawer shows the passive summary, snapshot note, and "Valor" header
+    const drawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(drawer).toContain('Responsable no identificado');
+    expect(drawer).toContain('Se actualizó la IA de «Curso sin nombre».');
+    expect(drawer).toContain('Detalle del evento: valores registrados en el momento del cambio.');
+    expect(drawer).toContain('Valor');
+    expect(drawer).toContain('Activada');
+  });
+
+  it('courseSnapshotWithSyntheticSummaryLabelEqualToEntityKey_usesCourseFallbackInTableAndDrawer', async () => {
+    // GIVEN the real backend wire where summary_label falls back to entity_key (COH-1A2B3C4D)
+    await answerAudit({
+      items: [
+        {
+          event_id: 'evt-course-coh-unnamed',
+          event_type: 'COURSE_COHORT_AI_TOGGLED',
+          occurred_at: '2026-10-20T17:30:00Z',
+          correlation_id: '00-trace-course-02',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-1A2B3C4D',
+          summary_label: 'COH-1A2B3C4D',
+          old_value: null,
+          new_value: { ai_enabled: true },
+        },
+        {
+          event_id: 'evt-course-coh-snap',
+          event_type: 'COURSE_COHORT_ACTIVATED',
+          occurred_at: '2026-10-20T17:20:00Z',
+          correlation_id: '00-trace-course-03',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-5E6F7A8B',
+          summary_label: 'COH-5E6F7A8B',
+          old_value: null,
+          new_value: { status: 'ACTIVE', course_name: 'Sistemas Operativos' },
+        },
+      ],
+      total: 2,
+      next_offset: null,
+    });
+
+    // THEN neither internal COH- key leaks in the table or drawer
+    expect(root().textContent).toContain('Curso sin nombre');
+    expect(root().textContent).toContain('Sistemas Operativos');
+    expect(root().textContent).not.toContain('COH-1A2B3C4D');
+    expect(root().textContent).not.toContain('COH-5E6F7A8B');
+
+    openRow(0);
+    const unnamedDrawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(unnamedDrawer).toContain('Curso sin nombre');
+    expect(unnamedDrawer).toContain('Se actualizó la IA de «Curso sin nombre».');
+    expect(unnamedDrawer).not.toContain('COH-1A2B3C4D');
+
+    openRow(1);
+    const snapshotDrawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(snapshotDrawer).toContain('Sistemas Operativos');
+    expect(snapshotDrawer).toContain('Se activó la comisión «Sistemas Operativos».');
+    expect(snapshotDrawer).not.toContain('COH-5E6F7A8B');
+  });
+  it('courseWireWithSyntheticLabelAndAuthor_prefersCatalogOverSnapshotInTableHeadingAndSummary', async () => {
+    // GIVEN a resolved catalog and the exact synthetic label published by the backend
+    const catalogNames = vi.spyOn(TestBed.inject(AdminCourseCatalogService), 'names');
+    catalogNames.mockReturnValue(new Map([['cohort-42', 'Catalog course']]));
+    try {
+      await answerAudit({
+        items: [
+          {
+            event_id: 'evt-course-with-author',
+            event_type: 'COURSE_COHORT_ACTIVATED',
+            occurred_at: '2026-10-20T17:30:00Z',
+            actor_id: 'user-42',
+            actor_name: 'Ana',
+            actor_kind: 'USER',
+            role: 'ADMIN',
+            source: 'course-service',
+            entity_type: 'COURSE_COHORT',
+            entity_key: 'COH-1A2B3C4D',
+            summary_label: 'COH-1A2B3C4D',
+            course_id: 'cohort-42',
+            old_value: null,
+            new_value: { status: 'ACTIVE', course_name: 'Snapshot course' },
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+
+      // WHEN the administrator opens the real HTTP audit entry
+      expect(root().textContent).toContain('Catalog course');
+      openRow(0);
+
+      // THEN the shared resolved heading also names the active-author summary
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Catalog course');
+      const drawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+      expect(drawer).toContain(
+        i18n.t('admin.backoffice.audit.diff.summary.courseCohortActivated', {
+          actor: 'Ana',
+          name: 'Catalog course',
+        }),
+      );
+      expect(drawer).not.toContain('COH-1A2B3C4D');
+    } finally {
+      catalogNames.mockRestore();
+    }
   });
 });

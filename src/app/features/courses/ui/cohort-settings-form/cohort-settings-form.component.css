@@ -192,3 +192,10 @@ legend {
     margin-left: 0;
   }
 }
+
+/* The game room switch sits with its (i), like the AI switches. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

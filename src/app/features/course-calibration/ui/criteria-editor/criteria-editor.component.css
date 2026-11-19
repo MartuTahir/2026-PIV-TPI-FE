@@ -131,6 +131,15 @@ h3 {
   width: 7rem;
 }
 
+.description-locked {
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-surface-alt);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (width <= 800px) {
   .editor {
     grid-template-columns: minmax(0, 1fr);

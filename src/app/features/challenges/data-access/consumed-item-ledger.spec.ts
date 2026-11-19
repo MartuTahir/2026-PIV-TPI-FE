@@ -1,7 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest';
 
 import { BackendItemMovement } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
-import { consumedItemsFromLedger } from './consumed-item-ledger';
+import { consumedItemsFromLedger, recapWithAttemptBalances } from './consumed-item-ledger';
 
 function movement(
   id: string,
@@ -40,5 +40,28 @@ describe('consumedItemsFromLedger', () => {
   });
   it('accepts the pre-extension endpoint, which only exposes spent RESOLVED entries', () => {
     expect(consumedItemsFromLedger([movement('legacy', 'RESOLVED')], 'attempt')).toHaveLength(1);
+  });
+});
+
+describe('recapWithAttemptBalances', () => {
+  it('shows the charges an item had right after the attempt, not the account balance today', () => {
+    const spent = { ...movement('pocion', 'RESOLVED', true), remainingUsesAfter: 5 };
+    const recap = [
+      { id: 'pocion', remainingUses: 2 },
+      { id: 'otro', remainingUses: 7 },
+    ];
+
+    const result = recapWithAttemptBalances(recap, [spent]);
+
+    expect(result).toEqual([
+      { id: 'pocion', remainingUses: 5 },
+      { id: 'otro', remainingUses: 7 },
+    ]);
+  });
+
+  it('keeps the recap value when the ledger shows no spend of the item', () => {
+    const recap = [{ id: 'escudo', remainingUses: 3 }];
+
+    expect(recapWithAttemptBalances(recap, [])).toEqual(recap);
   });
 });

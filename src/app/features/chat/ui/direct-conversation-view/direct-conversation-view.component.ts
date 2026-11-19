@@ -11,6 +11,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -24,8 +25,10 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
+import { chatMessageDays, indexOfDayOnTop } from '../../data-access/chat-message-days.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   lastSeenOwnId,
@@ -50,11 +53,14 @@ import {
 } from '../chat-reply-bar/chat-reply-bar.component';
 import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
 import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
+import { ChatSoundPickerComponent } from '../chat-sound-picker/chat-sound-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import {
   ChatAudioRecorderComponent,
   ChatRecordedAudio,
 } from '../chat-audio-recorder/chat-audio-recorder.component';
+import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
+import { ChatTypingIndicatorComponent } from '../chat-typing-indicator/chat-typing-indicator.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
@@ -76,8 +82,11 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     GenericInput,
     ChatEmojiComposerDirective,
     ChatEmojiPickerComponent,
+    ChatSoundPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatDaySeparatorComponent,
+    ChatTypingIndicatorComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
     ChatAudioRecorderComponent,
@@ -89,24 +98,28 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       <header class="conversation__header">
         <div class="conversation__identity">
           <h2 class="conversation__title">{{ title() }}</h2>
-          @if (peerTyping()) {
-            <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
-          }
+          <app-chat-typing-indicator [active]="peerTyping()" />
         </div>
         <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
         <div class="conversation__controls">
+          @if (dayOnTop(); as day) {
+            <app-chat-day-separator
+              class="conversation__current-day"
+              [label]="day.labelKey ? (day.labelKey | t) : day.date"
+            />
+          }
           @if (!readOnly()) {
             <button
               genericIconButton
               size="sm"
               type="button"
-              class="conversation__clear"
+              class="conversation__clear conversation__header-action"
               [attr.aria-label]="'chat.clear.action' | t"
               [attr.title]="'chat.clear.action' | t"
               [disabled]="clearBusy()"
               (click)="clearRequested.emit()"
             >
-              <generic-icon name="trash" [size]="18" />
+              <generic-icon name="trash" [size]="16" />
             </button>
           }
           @if (friendGroup()) {
@@ -114,23 +127,23 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               genericIconButton
               size="sm"
               type="button"
-              class="conversation__invite"
+              class="conversation__invite conversation__header-action"
               [attr.aria-label]="'chat.friendGroup.invite' | t"
               [attr.title]="'chat.friendGroup.invite' | t"
               (click)="inviteRequested.emit()"
             >
-              <generic-icon name="users" [size]="18" />
+              <generic-icon name="users" [size]="16" />
             </button>
             <button
               genericIconButton
               size="sm"
               type="button"
-              class="conversation__leave"
+              class="conversation__leave conversation__header-action"
               [attr.aria-label]="'chat.friendGroup.leave' | t"
               [attr.title]="'chat.friendGroup.leave' | t"
               (click)="leaveRequested.emit()"
             >
-              <generic-icon name="logout" [size]="18" />
+              <generic-icon name="logout" [size]="16" />
             </button>
           }
           @if (blockable() && blockState() !== 'BY_ME') {
@@ -138,16 +151,17 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               genericIconButton
               size="sm"
               type="button"
-              class="conversation__block"
+              class="conversation__block conversation__header-action"
               [attr.aria-label]="'chat.block.action' | t"
               [attr.title]="'chat.block.action' | t"
               [disabled]="blockBusy()"
               (click)="blockRequested.emit()"
             >
-              <generic-icon name="lock" [size]="18" />
+              <generic-icon name="lock" [size]="16" />
             </button>
           }
           <app-chat-mute-toggle
+            class="conversation__mute conversation__header-action"
             [muted]="muted()"
             [busy]="muteBusy()"
             (mutedChange)="mutedChange.emit($event)"
@@ -173,6 +187,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           aria-live="polite"
           aria-relevant="additions"
           [attr.aria-busy]="isLoading()"
+          (scroll)="syncDayOnTop()"
         >
           @if (messages().length === 0) {
             <generic-empty-state
@@ -180,16 +195,23 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               [description]="'chat.teacherDirect.emptyDescription' | t"
             />
           } @else {
-            @for (message of messages(); track message.id) {
-              <app-channel-message-item
-                [message]="message"
-                [institutional]="institutional()"
-                [seen]="message.id === seenId()"
-                [reportable]="reportable()"
-                (reply)="reply.emit(message)"
-                (report)="report.emit(message)"
-                (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
-              />
+            @for (day of messageDays(); track day.key) {
+              <div class="conversation__day">
+                @if (day.day) {
+                  <app-chat-day-separator [label]="day.labelKey ? (day.labelKey | t) : day.date" />
+                }
+                @for (message of day.messages; track message.id) {
+                  <app-channel-message-item
+                    [message]="message"
+                    [institutional]="institutional()"
+                    [seen]="message.id === seenId()"
+                    [reportable]="reportable()"
+                    (reply)="reply.emit(message)"
+                    (report)="report.emit(message)"
+                    (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
+                  />
+                }
+              </div>
             }
           }
         </div>
@@ -243,12 +265,13 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
-        @if (recording() && !composerLocked()) {
+        @if (activePanel() === 'audio' && !composerLocked()) {
           <app-chat-audio-recorder
+            #audioRecorder
             [busy]="audioBusy()"
             [error]="audioError()"
             (recorded)="sendAudio.emit($event)"
-            (closed)="recording.set(false)"
+            (closed)="closePanel()"
           />
         }
 
@@ -266,7 +289,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             [labelHidden]="true"
             [ariaLabel]="'chat.teacherDirect.inputLabel' | t"
             [placeholder]="'chat.teacherDirect.placeholder' | t"
-            [disabled]="composerLocked() || sending()"
+            [disabled]="composerLocked() || sending() || activePanel() === 'audio'"
             [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="onDraftChange($event)"
@@ -277,8 +300,16 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             }
           </p>
           <div class="conversation__actions">
+            <app-chat-sound-picker
+              [disabled]="composerLocked()"
+              [open]="activePanel() === 'sound'"
+              (openChange)="onPanelOpen('sound', $event)"
+              (soundSelected)="sendSound($event)"
+            />
             <app-chat-emoji-picker
               [disabled]="composerLocked() || sending()"
+              [open]="activePanel() === 'emoji'"
+              (openChange)="onPanelOpen('emoji', $event)"
               (emojiSelected)="emojiGuard.insert($event)"
             />
             <button
@@ -288,8 +319,8 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               [disabled]="composerLocked()"
               [attr.aria-label]="'chat.audio.open' | t"
               [attr.title]="'chat.audio.tooltip' | t"
-              [attr.aria-pressed]="recording()"
-              (click)="recording.update(open => !open)"
+              [attr.aria-pressed]="activePanel() === 'audio'"
+              (click)="toggleAudioPanel()"
             >
               <svg
                 class="conversation__mic"
@@ -355,12 +386,20 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     /* The clear, block and mute controls sit together at the end of the header, after the peer
-       name, whichever of them the room shows. */
+       name, whichever of them the room shows. The day takes the free space at the start. */
     .conversation__controls {
       display: flex;
+      flex: 0 0 auto;
       align-items: center;
-      gap: 0.25rem;
+      justify-content: flex-end;
+      gap: 0.125rem;
       margin-inline-start: auto;
+    }
+
+    .conversation__header-action {
+      border: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
     /* The presence state sits next to the title, and inside the chat panel this
@@ -373,16 +412,29 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       min-width: 0;
     }
 
-    .conversation__typing {
-      color: var(--tpi-success);
-      font-size: var(--fs-small);
-      font-style: italic;
-    }
-
     .conversation__title {
       margin: 0;
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+
+    .conversation__current-day {
+      margin-inline-end: auto;
+    }
+
+    /* In the dropdown the panel header owns the name/actions; hide the inner header. */
+    :host-context(.panel-conversation) .conversation__header {
+      display: none;
+    }
+
+    .conversation__header app-presence-dot:empty {
+      display: none;
+    }
+
+    .conversation__day {
+      display: grid;
+      gap: 0.75rem;
+      min-width: 0;
     }
 
     .conversation__feed {
@@ -492,6 +544,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     .conversation__composer {
+      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 0.75rem;
@@ -556,6 +609,17 @@ export class DirectConversationViewComponent {
    */
   readonly peerPresence = input<PresenceStatus>('UNKNOWN');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
+  private readonly regional = inject(RegionalFormatService);
+  /** The feed split by the day each message was sent. */
+  protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
+
+  private readonly dayOnTopIndex = signal(0);
+
+  /** The day being read, named in the header; `null` when its messages carry no date. */
+  protected readonly dayOnTop = computed(() => {
+    const day = this.messageDays()[this.dayOnTopIndex()];
+    return day?.day ? day : null;
+  });
   readonly institutional = input(false);
   readonly readOnly = input(false);
   readonly sending = input(false);
@@ -622,8 +686,39 @@ export class DirectConversationViewComponent {
   readonly sendAudio = output<ChatRecordedAudio>();
   /** The person wants to hear a voice note: the container downloads it by attachment id. */
   readonly loadAudio = output<string>();
-  /** Whether the recorder is open above the composer. */
-  readonly recording = signal(false);
+  /** An ephemeral soundboard effect to send to the conversation. */
+  readonly soundEffect = output<string>();
+  /** Panel open above the composer (emoji, sound, audio). */
+  readonly activePanel = signal<'none' | 'emoji' | 'sound' | 'audio'>('none');
+
+  protected onPanelOpen(panel: 'emoji' | 'sound', open: boolean): void {
+    if (open) {
+      this.activePanel.set(panel);
+    } else if (this.activePanel() === panel) {
+      this.activePanel.set('none');
+    }
+  }
+
+  protected togglePanel(panel: 'audio'): void {
+    this.activePanel.update(current => (current === panel ? 'none' : panel));
+  }
+
+  protected toggleAudioPanel(): void {
+    if (this.activePanel() !== 'audio') {
+      this.activePanel.set('audio');
+      return;
+    }
+    const audio = this.audioRecorder();
+    if (audio?.isRecording()) {
+      audio.stop();
+      return;
+    }
+    this.activePanel.set('none');
+  }
+
+  protected closePanel(): void {
+    this.activePanel.set('none');
+  }
 
   readonly draft = signal('');
   private readonly receiptTick = signal(0);
@@ -660,8 +755,21 @@ export class DirectConversationViewComponent {
     () => this.readOnly() || this.blockState() !== 'NONE' || this.requestStatus() !== null,
   );
 
+  protected syncDayOnTop(): void {
+    const feed = this.feed()?.nativeElement;
+    if (feed === undefined) {
+      return;
+    }
+    const tops = Array.from(
+      feed.querySelectorAll('.conversation__day'),
+      day => day.getBoundingClientRect().top,
+    );
+    this.dayOnTopIndex.set(indexOfDayOnTop(tops, feed.getBoundingClientRect().top));
+  }
+
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly audioRecorder = viewChild<ChatAudioRecorderComponent>('audioRecorder');
   private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
@@ -690,7 +798,9 @@ export class DirectConversationViewComponent {
     effect(() => {
       const busy = this.audioBusy();
       const failed = this.audioError() !== null;
-      if (audioWasBusy && !busy && !failed) this.recording.set(false);
+      if (audioWasBusy && !busy && !failed && untracked(this.activePanel) === 'audio') {
+        this.activePanel.set('none');
+      }
       audioWasBusy = busy;
     });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
@@ -720,6 +830,14 @@ export class DirectConversationViewComponent {
       );
     });
 
+    // New messages move the days without any scroll, so the header follows them too.
+    effect(() => {
+      this.messageDays();
+      if (this.feed() !== undefined) {
+        afterNextRender(() => this.syncDayOnTop(), { injector: this.injector });
+      }
+    });
+
     effect(() => {
       const host = this.composer();
       if (host !== undefined && !this.composerLocked() && !this.hasAutoFocused) {
@@ -732,6 +850,15 @@ export class DirectConversationViewComponent {
   readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
 
   readonly canSend = computed(() => {
+    if (this.activePanel() === 'audio') {
+      const audio = this.audioRecorder();
+      return (
+        !!audio &&
+        (audio.canSend() || audio.isRecording()) &&
+        !this.composerLocked() &&
+        !this.audioBusy()
+      );
+    }
     const trimmed = this.draft().trim();
     return (
       Boolean(trimmed) &&
@@ -750,7 +877,20 @@ export class DirectConversationViewComponent {
     }
   }
 
+  protected sendSound(soundId: string): void {
+    this.soundEffect.emit(soundId);
+  }
+
   submit(): void {
+    if (this.activePanel() === 'audio') {
+      const audio = this.audioRecorder();
+      if (audio?.isRecording() && !this.composerLocked()) {
+        audio.stopAndSend();
+      } else if (audio?.canSend() && !this.composerLocked()) {
+        audio.send();
+      }
+      return;
+    }
     const text = stripUnsupportedEmoji(this.draft()).text.trim();
     if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.composerLocked() || this.sending()) {
       return;

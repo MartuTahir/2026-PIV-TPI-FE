@@ -47,6 +47,15 @@
         (valueChange)="rangeTo.set($event)"
       />
     }
+    <!-- Last, so the fields above keep their row and Tab follows what the eye reads. -->
+    <generic-segmented
+      class="direction"
+      size="sm"
+      [label]="'accounting.movements.directionLabel' | t"
+      [options]="directionOptions()"
+      [value]="direction()"
+      (valueChange)="onDirectionChange($event)"
+    />
   </div>
 
   @if (rangeProblem(); as problem) {
@@ -54,16 +63,47 @@
       {{ 'accounting.movements.range.' + problem | t }}
     </p>
   } @else if (!loading() && !error()) {
-    <div class="period">
-      <p class="summary" aria-live="polite">
+    <!-- Live as a whole: a new period announces the coins figures too, not only lives and XP. -->
+    <div class="period" aria-live="polite">
+      <!-- Each stat reads its label, its value and when it counts: "Acreditados +20, en el período elegido". -->
+      <ul class="stats">
+        <li>
+          <generic-stat
+            layout="inline"
+            appearance="plain"
+            itemKind="coin"
+            tone="success"
+            [label]="'accounting.movements.stats.credited' | t"
+            [value]="'+' + format(totals().coinsGained)"
+            [hint]="'accounting.movements.stats.periodHint' | t"
+          />
+        </li>
+        <li>
+          <generic-stat
+            layout="inline"
+            appearance="plain"
+            itemKind="coin"
+            [tone]="spentCoins() > 0 ? 'danger' : 'neutral'"
+            [label]="'accounting.movements.stats.spent' | t"
+            [value]="'−' + format(spentCoins())"
+            [hint]="'accounting.movements.stats.periodHint' | t"
+          />
+        </li>
+        @if (reservedCoins() !== null) {
+          <li>
+            <generic-stat
+              layout="inline"
+              appearance="plain"
+              itemKind="coin"
+              [label]="'accounting.movements.stats.reserved' | t"
+              [value]="format(reservedCoins() ?? 0)"
+              [hint]="'accounting.movements.stats.nowHint' | t"
+            />
+          </li>
+        }
+      </ul>
+      <p class="summary">
         <span>{{ 'accounting.movements.inPeriod' | t }}</span>
-        <span class="tot">
-          <generic-item-icon kind="coin" [size]="16" />
-          <b class="up">+{{ format(totals().coinsGained) }}</b>
-          /
-          <b [class.down]="spentCoins() > 0">−{{ format(spentCoins()) }}</b>
-          <span class="muted">{{ 'accounting.movements.coinsUnit' | t }}</span>
-        </span>
         <span class="tot">
           <generic-item-icon kind="heart" [size]="16" />
           <b [class.up]="totals().livesNet > 0" [class.down]="totals().livesNet < 0">
@@ -176,6 +216,9 @@
                       [unit]="unit(part)"
                     />
                   }
+                  @if (balanceLabel(movement); as balance) {
+                    <span class="balance">{{ balance }}</span>
+                  }
                 </p>
                 <button
                   genericButton
@@ -219,7 +262,7 @@
                     @if (
                       movement.orderId &&
                       itemLegs(movement).length === 0 &&
-                      (openItemLoading() || openItem())
+                      (openItemLoading() || openItem() || openItemFailed())
                     ) {
                       <div>
                         <dt>{{ 'accounting.movements.detail.item' | t }}</dt>
@@ -227,6 +270,10 @@
                           <dd class="item">
                             <generic-item-icon [kind]="item.kind" [size]="22" />
                             {{ item.name ?? ('accounting.movements.detail.itemFallback' | t) }}
+                          </dd>
+                        } @else if (openItemFailed()) {
+                          <dd class="item item-failed">
+                            {{ 'accounting.movements.detail.itemFailed' | t }}
                           </dd>
                         } @else {
                           <dd
@@ -263,6 +310,12 @@
                         </div>
                       }
                     }
+                    @if (movement.note) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.note' | t }}</dt>
+                        <dd>{{ movement.note }}</dd>
+                      </div>
+                    }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
                       <dd>{{ when(movement) }}</dd>
@@ -289,6 +342,13 @@
                         </dd>
                       }
                     </div>
+                    <!-- Its own pair: a screen reader must not read the balance as one more amount. -->
+                    @if (balanceValue(movement); as balance) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.balance' | t }}</dt>
+                        <dd class="balance">{{ balance }}</dd>
+                      </div>
+                    }
                   </dl>
                 </div>
               }
@@ -296,7 +356,7 @@
           }
         </ul>
       }
-      @if (filtered().length > pageSizes[0]) {
+      @if (filtered().length > pageSizeOptions[0]) {
         <generic-pagination
           appAnnouncePagination
           class="pager"
@@ -310,10 +370,11 @@
           [pageLabel]="'accounting.movements.pagination.page' | t"
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizes"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="filtered().length"
-          (pageChange)="pickedPage.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
+          (pageChange)="goToPage($event)"
+          (pageSizeChange)="setPageSize($event)"
         />
       }
     }

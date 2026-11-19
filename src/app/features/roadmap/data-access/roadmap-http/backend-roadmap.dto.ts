@@ -77,6 +77,8 @@ export interface BackendNodeResponse {
   contentId?: string | null;
   /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
   challengeUnavailable?: boolean;
+  /** False while the node's challenge is a draft; absent = published. Separate from `available`. */
+  challengePublished?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -104,11 +106,20 @@ export interface BackendNodeResponse {
    * override: the decision goes back to the challenge and the cohort.
    */
   usesAi?: boolean | null;
+  /** How the AI helps when the node uses it (`ai_mode`): `TUTOR` or `AGENT`. */
+  aiMode?: string | null;
+  /** How far the agent goes (`agent_level`): `ASSISTED` or `AGENTIC`; only with `AGENT`. */
+  agentLevel?: string | null;
   /**
    * Assistants the node asks for (`ai_roles`): `TUTOR`, `CORRECTOR` or both. `null` means no
    * override (the challenge's own); an empty list means none.
    */
   aiRoles?: string[] | null;
+  /**
+   * Read only: a student already started an attempt, so the node's AI options are locked
+   * (`ai_locked`). Absent means unlocked. Provisional name until the backend publishes its own.
+   */
+  aiLocked?: boolean | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -158,6 +169,32 @@ export interface BackendRoadmapResponse {
     selectedGroupId: string | null;
   } | null;
   sections: BackendSectionResponse[];
+}
+
+/** State of the asynchronous unit sync (`roadmap_sync_job`). */
+export type BackendSyncJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/**
+ * Job of the asynchronous sync with Courses (T-37.2). The POST answers 202 with it and the client
+ * polls its state; when `DONE`, the roadmap is read again.
+ */
+export interface BackendSyncJobResponse {
+  id: string;
+  courseCohortId: string;
+  status: BackendSyncJobStatus;
+  requestedAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  attempts: number;
+  lastErrorCode?: string | null;
+  lastErrorStatus?: number | null;
+  summary: {
+    created: number;
+    renamed: number;
+    reordered: number;
+    removed: number;
+    remote: number;
+  };
 }
 
 /** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */
@@ -258,6 +295,10 @@ export interface BackendAvailabilityRequest {
  */
 export interface BackendAiUsageRequest {
   usesAi: boolean | null;
+  /** `TUTOR` or `AGENT`; required with `uses_ai: true`, `null` otherwise. */
+  aiMode: string | null;
+  /** `ASSISTED` or `AGENTIC`; required with `AGENT`, `null` otherwise. */
+  agentLevel: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
@@ -324,9 +365,11 @@ export interface BackendMissingRule {
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /** Whether the node belongs in completion counters for this student's current lives/status. */
+  completionCountable?: boolean;
   /**
    * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
-   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_unavailable` (the Motor
+   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_not_published`, `challenge_unavailable` (the Motor
    * archived the challenge, T-32.1) or `node_unavailable`. Null or omitted for
    * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
    * before the front knows them.
@@ -357,6 +400,8 @@ export interface BackendStudentProgress {
   reservedLives?: number;
   /** Lives the student can still put in play (`currentLives - reservedLives`). */
   freeLives?: number;
+  /** Whether the enrollment needs a recovery node now. Optional: an older backend may omit it. */
+  recoveryPending?: boolean;
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking

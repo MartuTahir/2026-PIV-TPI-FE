@@ -2,6 +2,7 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
+import { RewardChestAura } from './reward-chest-aura';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -13,6 +14,12 @@ import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-sce
 import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scenery';
 import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
+import { buildJapanScenery, JAPAN_ATMOSPHERE, type JapanScenery } from './japan-scenery';
+import {
+  buildCemeteryScenery,
+  CEMETERY_ATMOSPHERE,
+  type CemeteryScenery,
+} from './cemetery-scenery';
 import {
   DESERT_DUEL_CLASSES,
   DESERT_DUEL_CLIPS,
@@ -74,7 +81,7 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { buildPortal, portalLabel, type PortalState, type ZonePortal } from './zone-portal';
 import {
   TOWER_MARK_MODELS,
   TOWER_MARK_MODELS_BY_STATE,
@@ -175,6 +182,14 @@ interface ZombiePatrol {
   /** Distance already walked from the start point, and the way it is going (1 or -1). */
   t: number;
   dir: 1 | -1;
+}
+
+/** A zone's portal standing on the island (HU-58), with the spot it stands on and its state. */
+interface PlacedPortal extends ZonePortal {
+  readonly spot: PortalPlaced;
+  readonly state: PortalState;
+  readonly label: THREE.Sprite;
+  readonly portalTop: number;
 }
 
 /** Anything three.js can release from the GPU (geometries, materials, textures). */
@@ -607,8 +622,8 @@ const SNOW_HEIGHT = 14;
 const EMBER_COUNT = 300;
 const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
-const PETAL_COUNT = 320;
-const PETAL_HEIGHT = 6;
+const PETAL_COUNT = 96;
+const PETAL_HEIGHT = 3.5;
 
 export interface WorldCallbacks {
   onNearRewardChest?: (near: boolean) => void;
@@ -890,6 +905,11 @@ export class World3dService {
   private wispBase: Float32Array | null = null;
   /** Cemetery: flickering lights of the lampposts and lanterns, each with its glow sprite. */
   private graveLights: { light: THREE.PointLight; glow: THREE.Sprite; seed: number }[] = [];
+  private cemeteryScenery: CemeteryScenery | null = null;
+  private cemeteryTabletopRidge: THREE.Object3D[] = [];
+  private cemeterySceneReady = false;
+  private cemeteryFlames: THREE.Vector3[] = [];
+  private readonly cemeterySkyColor = new THREE.Color(CEMETERY_ATMOSPHERE.sky);
   /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
   private spaceSky: THREE.Group | null = null;
   private earth: THREE.Mesh | null = null;
@@ -905,7 +925,10 @@ export class World3dService {
   private meadowSceneryGroup: THREE.Group | null = null;
   private meadowCloudsGroup: THREE.Group | null = null;
   private meadowGeneration = 0;
+  private japanSceneryFailed = false;
   private japanCityGroup: THREE.Group | null = null;
+  private japanScenery: JapanScenery | null = null;
+  private japanTabletopRidge: THREE.Object3D[] = [];
   private japanApartmentGroup: THREE.Group | null = null;
   /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
   private japanCloudGroup: THREE.Group | null = null;
@@ -955,12 +978,13 @@ export class World3dService {
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
   private rewardChest: RewardChest | null = null;
+  private rewardChestAura: RewardChestAura | null = null;
+  private rewardChestAvailable = false;
+  private rewardChestGeneration = 0;
+  private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
-  private readonly portals = new Map<
-    string,
-    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
-  >();
+  private readonly portals = new Map<string, PlacedPortal>();
   private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
@@ -1220,29 +1244,71 @@ export class World3dService {
     this.rewardChest?.reset();
   }
 
+  /** Cached even before the GLB loads; proximity never controls readiness. */
+  setRewardChestAvailable(available: boolean): void {
+    this.rewardChestAvailable = available;
+    this.rewardChestAura?.setState(available, this.effectsOn, this.reducedMotion);
+  }
+
+  private disposeRewardChest(): void {
+    this.rewardChestGeneration++;
+    const chest = this.rewardChest;
+    const aura = this.rewardChestAura;
+    this.rewardChest = null;
+    this.rewardChestAura = null;
+    chest?.dispose();
+    aura?.dispose();
+  }
+
+  private updateRewardChest(dt: number): void {
+    const reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
+    if (reducedMotion !== this.reducedMotion) {
+      this.reducedMotion = reducedMotion;
+      this.setRewardChestAvailable(this.rewardChestAvailable);
+    }
+    this.rewardChest?.update(dt);
+    this.rewardChestAura?.update(dt);
+  }
+
   /** Plays the victory opening animation of the reward chest. */
   revealRewardChest(): void {
     this.rewardChest?.reveal(this.reducedMotion);
   }
 
-  /** Beside the approach tile: the same accessible position across every island biome. */
+  /** Uses the reserved clearing; older layout fixtures retain their market approach fallback. */
   private async addRewardChest(market: ModulePlaced): Promise<void> {
     const scene = this.scene;
+    const layout = this.layout;
+    this.disposeRewardChest();
+    const generation = this.rewardChestGeneration;
     try {
       const [model, clips] = await Promise.all([
         this.assets.load(REWARD_CHEST_MODEL),
         this.assets.loadClips(REWARD_CHEST_MODEL),
       ]);
-      if (this.isDestroyed || this.scene !== scene) return;
-      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
-      this.rewardChest?.dispose();
-      this.rewardChest = null;
-      // Beside the approach tile: the same accessible position across every island biome.
-      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      if (
+        this.isDestroyed ||
+        this.scene !== scene ||
+        this.layout !== layout ||
+        generation !== this.rewardChestGeneration
+      )
+        return;
+      const spot = layout?.rewardChestArea?.chest;
+      const [x, z] = spot ? this.ax(spot.q, spot.r) : this.ax(market.q, market.r + 1, 0.4);
       model.position.set(x, this.tileTop + 0.02, z);
       model.scale.setScalar(0.8);
+      const entry = layout?.rewardChestArea?.entry;
+      if (entry) {
+        const [entryX, entryZ] = this.ax(entry.q, entry.r);
+        // The chest opens toward local +Z; keep its hinge opposite the approach.
+        model.rotation.y = Math.atan2(entryX - x, entryZ - z);
+      }
       scene.add(model);
       this.rewardChest = new RewardChest(model, clips);
+      this.rewardChestAura = new RewardChestAura();
+      this.rewardChestAura.root.position.set(x, this.tileTop + 0.04, z);
+      scene.add(this.rewardChestAura.root);
+      this.setRewardChestAvailable(this.rewardChestAvailable);
     } catch (error) {
       if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
     }
@@ -1568,6 +1634,7 @@ export class World3dService {
   /** Biome effects (snowfall / tumbleweeds / smoke, volcanoes, fauna and embers): visible or not. */
   setEffectsEnabled(on: boolean): void {
     this.effectsOn = on;
+    this.setRewardChestAvailable(this.rewardChestAvailable);
     if (this.snow) this.snow.visible = on;
     if (this.petals) this.petals.visible = on;
     if (this.embers) this.embers.visible = on;
@@ -1629,6 +1696,7 @@ export class World3dService {
     this.applyZombieEffectsState(on);
     this.applyCyberpunkEffectsState(on);
     this.applyPirateEffectsState(on);
+    this.applyCemeteryEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1703,10 +1771,7 @@ export class World3dService {
       return;
     }
     if (this.biome === 'cemetery') {
-      const fog = this.scene.fog as THREE.Fog | null;
-      if (fog) fog.color.setHex(style.sky);
-      else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
-      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      this.applyCemeteryEffectsState(this.effectsOn);
     }
   }
 
@@ -2397,11 +2462,17 @@ export class World3dService {
     callbacks: WorldCallbacks,
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
+    this.disposeRewardChest();
     this.layout = layout;
     this.nodeBarriers.dispose();
     this.barrierTargets.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.cemeteryScenery?.dispose();
+    this.cemeteryScenery = null;
+    this.cemeteryTabletopRidge = [];
+    this.cemeterySceneReady = false;
+    this.cemeteryFlames = [];
     this.disposeLavaScenery();
     this.disposeSnowScenery();
     this.lavaSurfaces = [];
@@ -2415,7 +2486,8 @@ export class World3dService {
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
-    this.reducedMotion = prefersReducedMotion();
+    this.motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+    this.reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.neonGlow = [];
@@ -2435,6 +2507,10 @@ export class World3dService {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.camController = new CameraController(w / h);
+    if (this.biome === 'japan') {
+      this.camController.dist = 18;
+      this.camController.height = 6;
+    }
     this.camController.bindInput(canvas, (nw, nh) => {
       this.renderer?.setSize(nw, nh);
     });
@@ -2472,11 +2548,18 @@ export class World3dService {
     this.sz = size.z * 0.75;
     this.tileTop = box.max.y;
 
+    // Maritime colors need the layout center before the initial theme builds the ocean.
+    const islandPoints = this.layout.tiles.map(tile => this.ax(tile.q, tile.r));
+    this.islandCenterX =
+      islandPoints.reduce((sum, point) => sum + point[0], 0) / (islandPoints.length || 1);
+    this.islandCenterZ =
+      islandPoints.reduce((sum, point) => sum + point[1], 0) / (islandPoints.length || 1);
+
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
     this.charController = this.createCharacterController();
-    this.charController.bindInput();
+    this.charController.bindInput(canvas);
 
     // Click-to-move: right click or tap (dragging does not move)
     {
@@ -2632,6 +2715,11 @@ export class World3dService {
         }
       }
       this.scene.add(m);
+      if (this.biome === 'japan') {
+        this.japanTabletopRidge.push(m);
+        m.visible = !this.effectsOn;
+      }
+      if (cemetery) this.cemeteryTabletopRidge.push(m);
       if (snow) snowStructures.push(m);
       tick();
     }
@@ -2701,7 +2789,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
-      fitLavaBuilding(m, model);
+      fitLavaBuilding(m, model, this.tileTop);
       fitSnowBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
@@ -2754,7 +2842,7 @@ export class World3dService {
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
-      fitLavaBuilding(g, m.model);
+      fitLavaBuilding(g, m.model, this.tileTop);
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
@@ -2852,7 +2940,7 @@ export class World3dService {
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
-      fitLavaBuilding(g, x.model);
+      fitLavaBuilding(g, x.model, this.tileTop);
       fitSnowBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
@@ -3064,10 +3152,10 @@ export class World3dService {
 
     // Cemetery: ground mist + will-o'-the-wisps over the island, and flickering lamp lights
     if (cemetery) {
-      const spots = layout.tiles.map(t => this.ax(t.q, t.r));
-      this.startMist(spots);
-      this.startWisps(spots);
-      this.startGraveLights(flames);
+      // applyTheme runs before props finish loading. Only permit lazy construction after flame anchors exist.
+      this.cemeteryFlames = flames;
+      this.cemeterySceneReady = true;
+      this.applyCemeteryEffectsState(this.effectsOn);
     }
 
     // Volcanoes (lava only): glowing crater + smoke column + embers + eruptions
@@ -3091,7 +3179,7 @@ export class World3dService {
       this.applySpaceEffectsState(this.effectsOn);
     }
 
-    // Japan: distant city skylines framing the horizon
+    // Japan: layered coastal landscape and water-only sailing routes.
     if (this.biome === 'japan') {
       const pts = layout.tiles.map(t => this.ax(t.q, t.r));
       const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
@@ -3099,7 +3187,17 @@ export class World3dService {
       const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
-      await this.addDistantCities(cx, cz, radius);
+      await this.addDistantCities(
+        cx,
+        cz,
+        radius,
+        pts.map(([x, z], i) => ({ x, z, q: layout.tiles[i].q, r: layout.tiles[i].r })),
+        // Detached decorative islets are land too; omitting them lets ships cross their hexes.
+        [...layout.tiles, ...layout.roads, ...layout.islets].map(tile => {
+          const [x, z] = this.ax(tile.q, tile.r);
+          return { x, z, radius: this.sx * 0.8 };
+        }),
+      );
       this.applyJapanEffectsState(this.effectsOn);
     }
 
@@ -3241,7 +3339,27 @@ export class World3dService {
   /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
   private setupMaritimeEnvironment(islandRadius: number): void {
     if (this.biome !== 'japan' && this.biome !== 'pirate') return;
-    const ocean = buildOcean();
+    const ocean = this.biome === 'japan' ? buildOcean(420, JAPAN_ATMOSPHERE.sea) : buildOcean();
+    if (this.biome === 'japan') {
+      const geometry = ocean.mesh.geometry;
+      const positions = geometry.getAttribute('position');
+      const colors = geometry.getAttribute('color');
+      const near = new THREE.Color(JAPAN_ATMOSPHERE.sea.shore);
+      const far = new THREE.Color(JAPAN_ATMOSPHERE.sea.deep);
+      const color = new THREE.Color();
+      for (let i = 0; i < positions.count; i++) {
+        const distance = Math.hypot(
+          positions.getX(i) - this.islandCenterX,
+          positions.getZ(i) - this.islandCenterZ,
+        );
+        color.copy(near).lerp(far, THREE.MathUtils.smoothstep(distance, 8, 150));
+        colors.setXYZ(i, color.r, color.g, color.b);
+      }
+      colors.needsUpdate = true;
+      const material = ocean.mesh.material as THREE.MeshStandardMaterial;
+      material.roughness = 0.36;
+      material.metalness = 0.12;
+    }
     this.ocean = ocean;
     this.scene.add(ocean.mesh);
     if (this.biome === 'japan') {
@@ -3900,7 +4018,15 @@ export class World3dService {
     const gen = ++this.professorGen;
     if (!this.scene || !this.layout || professors.length === 0) return;
 
-    const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
+    const reserved = new Set(
+      [
+        ...(this.layout.rewardChestArea?.tiles ?? []),
+        ...(this.layout.rewardChestArea?.connection ?? []),
+      ].map(t => `${t.q},${t.r}`),
+    );
+    const walkableTiles = [...this.layout.tiles, ...this.layout.roads].filter(
+      t => !reserved.has(`${t.q},${t.r}`),
+    );
     if (walkableTiles.length === 0) return;
 
     const roadMap = new Map<string, Placed>();
@@ -4070,7 +4196,7 @@ export class World3dService {
           role: 'professor',
           moduleId: prof.professorId,
           character: {
-            name: 'professor',
+            name: 'npc.name.professor',
             displayName: prof.professorName,
             kind: 'adventurer',
             file: '',
@@ -4319,7 +4445,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
-      this.rewardChest?.update(dt);
+      this.updateRewardChest(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -4351,6 +4477,10 @@ export class World3dService {
       }
       if (this.biome === 'lava' && this.effectsOn) this.lavaScenery?.update(dt, this.reducedMotion);
       if (this.biome === 'snow' && this.effectsOn) this.snowScenery?.update(dt, this.reducedMotion);
+      if (this.biome === 'cemetery' && this.effectsOn)
+        this.cemeteryScenery?.update(dt, this.reducedMotion);
+      if (this.biome === 'japan' && this.effectsOn)
+        this.japanScenery?.update(dt, this.reducedMotion);
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -4614,19 +4744,15 @@ export class World3dService {
         this.lastNearRewardChest = nearRewardChest;
         this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
       }
-      const marketId = bestMarket?.moduleId ?? null;
-      if (marketId !== this.lastNearMarketId) {
-        this.lastNearMarketId = marketId;
-        void this.setInStore(bestMarket !== null);
-        this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
-      }
+      this.updateMarketProximity(bestMarket);
 
-      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
-      // for reduced motion
+      // Proximity to a zone's portal (HU-58); it beats and draws sparks in meanwhile, unless the
+      // student asked for reduced motion
       let bestPortal: PortalPlaced | null = null;
       let pd = 2.6;
       for (const portal of this.portals.values()) {
-        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        if (!this.reducedMotion) portal.update(t, dt);
+        this.updatePortalLabelPosition(portal);
         const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < pd) {
@@ -4838,9 +4964,9 @@ export class World3dService {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
       map: this.textures.petalTexture(),
-      size: 0.26,
+      size: 0.16,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.75,
       depthWrite: false,
       sizeAttenuation: true,
     });
@@ -5137,8 +5263,7 @@ export class World3dService {
     for (const [zoneId, portal] of this.portals) {
       const state = states.get(zoneId);
       if (!state || state === portal.state) continue;
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
+      portal.dispose();
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
   }
@@ -5248,22 +5373,24 @@ export class World3dService {
 
   /** The portals of the layout, after dropping the ones of a previous island. */
   private placePortals(layout: WorldLayout): void {
-    for (const portal of this.portals.values()) {
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
-    }
-    this.portals.clear();
-    this.lastNearPortalId = null;
+    this.disposePortals();
     for (const spot of layout.portals ?? []) {
       this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
     }
   }
 
-  private buildPortalAt(
-    spot: PortalPlaced,
-    state: PortalState,
-  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
-    const { group, core } = buildPortal(state);
+  /** Takes every zone portal out of the scene and releases its GPU resources. */
+  private disposePortals(): void {
+    // Absent on a world torn down before it was built (specs build it without the constructor)
+    if (!this.portals) return;
+    for (const portal of this.portals.values()) portal.dispose();
+    this.portals.clear();
+    this.lastNearPortalId = null;
+  }
+
+  private buildPortalAt(spot: PortalPlaced, state: PortalState): PlacedPortal {
+    const { group, core, update, dispose } = buildPortal(state, this.biome);
+    const portalTop = new THREE.Box3().setFromObject(group).max.y;
     group.name = `zone-portal:${spot.zoneId}`;
     const [x, z] = this.ax(spot.q, spot.r);
     group.position.set(x, 0, z);
@@ -5271,11 +5398,52 @@ export class World3dService {
     // The portal's size is made for the archipelago; on the island it stands about a tile tall
     group.scale.setScalar(this.sx * 0.6);
     // The way back to the unit reads as a return, not as one more zone
-    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
-    label.position.set(0, 2.25, 0);
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title, state);
+    label.position.set(0, portalTop + 1, 0);
     group.add(label);
     this.scene.add(group);
-    return { spot, group, core, state };
+    return { spot, group, core, update, dispose, state, label, portalTop };
+  }
+
+  /** Keep the underline a fixed number of screen pixels above the portal in every camera view. */
+  private updatePortalLabelPosition(portal: PlacedPortal): void {
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!camera || !canvas || canvas.clientHeight === 0) return;
+
+    portal.group.updateWorldMatrix(true, false);
+    camera.updateWorldMatrix(true, false);
+    const portalTopWorld = portal.group.localToWorld(new THREE.Vector3(0, portal.portalTop, 0));
+    const portalTopNdc = portalTopWorld.clone().project(camera);
+    if (portalTopNdc.z < -1 || portalTopNdc.z > 1) {
+      portal.label.visible = false;
+      return;
+    }
+    portal.label.visible = true;
+
+    // The label's visible decoration ends around 176 of 192 texture pixels. Move its center up
+    // by that projected inset plus an 18px gap, then convert the target screen point back to world.
+    const onePixelWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + 2 / canvas.clientHeight,
+      portalTopNdc.z,
+    )
+      .unproject(camera)
+      .distanceTo(portalTopWorld);
+    if (onePixelWorld === 0) return;
+
+    const worldScale = portal.group.getWorldScale(new THREE.Vector3()).y;
+    const labelInsetRatio: unknown = portal.label.userData['labelVisibleBottomInsetRatio'];
+    const visibleBottomInsetRatio =
+      typeof labelInsetRatio === 'number' ? labelInsetRatio : (176 - 96) / 192;
+    const visibleBottomInset = visibleBottomInsetRatio * portal.label.scale.y * worldScale;
+    const centerOffsetPixels = visibleBottomInset / onePixelWorld + 18;
+    const targetWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + (2 * centerOffsetPixels) / canvas.clientHeight,
+      portalTopNdc.z,
+    ).unproject(camera);
+    portal.label.position.copy(portal.group.worldToLocal(targetWorld));
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
@@ -5326,11 +5494,70 @@ export class World3dService {
     this.applyRoomLighting('tabletop');
   }
 
+  /** Build cosmetic geometry/FX once, only when the loaded world first requests FX ON. */
+  private ensureCemeteryScenery(): void {
+    if (this.cemeteryScenery || !this.cemeterySceneReady || !this.layout) return;
+    const layout = this.layout;
+    const land = [...layout.tiles, ...layout.roads, ...layout.islets].map(t => {
+      const [x, z] = this.ax(t.q, t.r);
+      return { x, z };
+    });
+    this.cemeteryScenery = buildCemeteryScenery(land, this.sx);
+    this.scene.add(this.cemeteryScenery.group);
+    this.startMist(
+      this.cemeteryScenery.placements.filter(p => p.kind === 'graveyard').map(p => [p.x, p.z]),
+    );
+    this.startWisps(layout.tiles.map(t => this.ax(t.q, t.r)));
+    this.startGraveLights(this.cemeteryFlames);
+  }
+
+  /** FX off keeps the original board and cemetery tint. FX on replaces room surfaces and silhouettes. */
+  private applyCemeteryEffectsState(on: boolean): void {
+    if (this.biome !== 'cemetery') return;
+    if (on) this.ensureCemeteryScenery();
+    const immersive = on && this.cemeteryScenery !== null;
+    if (this.environmentGroup) this.environmentGroup.visible = !immersive;
+    if (this.cemeteryScenery) this.cemeteryScenery.group.visible = immersive;
+    for (const ridge of this.cemeteryTabletopRidge) ridge.visible = !immersive;
+    if (!immersive) {
+      this.applyRoomLighting(this.currentTheme);
+      this.scene.fog?.color.setHex(BIOME_STYLE.cemetery.sky);
+      this.hemiLight?.groundColor.setHex(BIOME_STYLE.cemetery.hemiGround);
+      return;
+    }
+    const atmosphere = CEMETERY_ATMOSPHERE;
+    // Room textures remain owned by their caches until destroy(), so FX OFF can reuse them.
+    this.scene.background = this.cemeterySkyColor;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.setHex(atmosphere.sky);
+      this.scene.fog.near = atmosphere.fogNear;
+      this.scene.fog.far = atmosphere.fogFar;
+    } else {
+      this.scene.fog = new THREE.Fog(atmosphere.sky, atmosphere.fogNear, atmosphere.fogFar);
+    }
+    if (this.renderer) {
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.15;
+    }
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xbdd9ef);
+      this.hemiLight.groundColor.setHex(atmosphere.ground);
+      this.hemiLight.intensity = 1.65;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xc2d9f0);
+      this.dirLight.intensity = 2.1;
+    }
+    if (this.accentLight1) this.accentLight1.visible = false;
+    if (this.accentLight2) this.accentLight2.visible = false;
+  }
+
   /** True when the active biome draws an animated or custom sky that should not be covered by room textures. */
   private hasActiveImmersiveSky(): boolean {
     if (!this.effectsOn) return false;
     if (this.biome === 'lava') return this.lavaScenery !== null;
     if (this.biome === 'snow') return this.snowScenery !== null;
+    if (this.biome === 'cemetery') return this.cemeteryScenery !== null;
     if (this.biome === 'meadow') return this.currentTheme === 'tabletop';
     return IMMERSIVE_SKY_BIOMES.has(this.biome);
   }
@@ -5620,8 +5847,11 @@ export class World3dService {
    * world must not leak into the next one, and a build still in flight finds `inStore` off.
    */
   private resetJapanState(): void {
-    this.disposeGroup(this.japanCityGroup);
+    this.japanSceneryFailed = false;
+    this.japanScenery?.dispose();
+    this.japanScenery = null;
     this.japanCityGroup = null;
+    this.japanTabletopRidge = [];
     this.disposeGroup(this.japanApartmentGroup);
     this.japanApartmentGroup = null;
     this.apartmentBuildPromise = null;
@@ -5642,84 +5872,42 @@ export class World3dService {
     g.position.y += fit.lift * g.scale.x;
   }
 
-  /**
-   * Distant city skyline for Japan biome: repeats city_distant.glb in an outer ring
-   * (radius 60-80) forming an urban skyline silhouette in the far distance.
-   */
-  private async addDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
-    this.disposeGroup(this.japanCityGroup);
+  /** Builds the asset-independent Japanese coast, gardens and Fuji outside the board. */
+  private addDistantCities(
+    cx: number,
+    cz: number,
+    islandR: number,
+    tiles: readonly { x: number; z: number; q?: number; r?: number }[] = [],
+    land: readonly { x: number; z: number; radius: number }[] = [],
+  ): Promise<void> {
+    this.japanScenery?.dispose();
+    this.japanScenery = null;
     this.japanCityGroup = null;
-
-    // The skyline is scenery: a model that fails to load or parse must not take the world down
+    if (this.isDestroyed || this.biome !== 'japan') return Promise.resolve();
     try {
-      await this.buildDistantCities(cx, cz, islandR);
-    } catch (err) {
-      if (isAssetLoadCancelled(err)) return;
-      this.logger.error('Failed to build the Japan distant cities', err);
+      const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
+      this.japanScenery = scenery;
+      this.japanCityGroup = scenery.group;
+      this.scene.add(scenery.group);
+      this.japanSceneryFailed = false;
+    } catch (error) {
+      this.japanSceneryFailed = true;
+      this.logger.error('Failed to build Japan scenery; keeping the tabletop environment', error);
     }
+    this.applyJapanVisibility();
+    return Promise.resolve();
   }
 
-  private async buildDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
-    const cityBase = await this.assets.load(JAPAN_KIT.cityDistant);
-    if (this.isDestroyed || this.biome !== 'japan') return;
-
-    const group = new THREE.Group();
-    // One tinted copy per source material, shared by all the clusters
-    const tinted = new Map<THREE.Material, THREE.Material>();
-    const tintOf = (src: THREE.Material): THREE.Material => {
-      let mat = tinted.get(src);
-      if (!mat) {
-        mat = src.clone();
-        // Soft aerial perspective tinting matching Japan sky
-        (mat as THREE.MeshStandardMaterial).color?.lerp(new THREE.Color(0xd8b4fe), 0.25);
-        mat.userData['ownedByWorld'] = true;
-        tinted.set(src, mat);
-      }
-      return mat;
-    };
-
-    // A few dense metropolises far out: each is a tight pack of several city tiles so the horizon
-    // reads as big cities instead of scattered blocks.
-    const cityCount = 6;
-    const baseRadius = Math.max(58, islandR + 34);
-
-    for (let c = 0; c < cityCount; c++) {
-      const angle = (c / cityCount) * Math.PI * 2 + 0.3;
-      const dist = baseRadius + (c % 2 === 0 ? 0 : 14) + Math.sin(c * 2.3) * 6;
-      const centerX = cx + Math.cos(angle) * dist;
-      const centerZ = cz + Math.sin(angle) * dist;
-
-      const blocks = 5 + (c % 4);
-      for (let b = 0; b < blocks; b++) {
-        const cluster = cityBase.clone();
-        const off = b === 0 ? 0 : 7 + (b % 3) * 5;
-        const ba = angle + Math.PI / 2 + b * 1.7;
-        cluster.position.set(centerX + Math.cos(ba) * off, -0.6, centerZ + Math.sin(ba) * off);
-        cluster.scale.setScalar(0.7 + ((b + c) % 3) * 0.25);
-        cluster.rotation.y = angle + Math.PI + b * 0.6;
-
-        cluster.traverse(o => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
-        });
-
-        group.add(cluster);
-      }
-    }
-
-    if (this.isDestroyed || this.biome !== 'japan') {
-      this.disposeGroup(group);
-      return;
-    }
-
-    this.japanCityGroup = group;
-    this.scene.add(group);
-    this.applyJapanVisibility();
+  /** Proximity only offers entry; walking by the market never enters an interior. */
+  private updateMarketProximity(market: ModulePlaced | null): void {
+    const marketId = market?.moduleId ?? null;
+    if (marketId === this.lastNearMarketId) return;
+    this.lastNearMarketId = marketId;
+    this.ngZone.run(() => this.callbacks?.onNearMarket(market));
   }
 
   /**
-   * Japan apartment store interior: activated only when entering the store / market.
+   * Japan apartment store interior: activated only when explicitly entering the store / market.
    * Places apartment.glb as a subtle surrounding architectural backdrop.
    */
   public async setInStore(inStore: boolean): Promise<void> {
@@ -5965,17 +6153,38 @@ export class World3dService {
    */
   private applyJapanEffectsState(on: boolean): void {
     if (this.biome !== 'japan') return;
+    // Preserve the playable tabletop even when FX is toggled after a scenery failure.
+    on = on && !this.japanSceneryFailed;
     const style = BIOME_STYLE.japan;
     if (this.environmentGroup) this.environmentGroup.visible = !on;
     if (this.ocean) this.ocean.mesh.visible = on;
     if (this.japanCloudGroup) this.japanCloudGroup.visible = on;
     if (this.japanCityGroup) this.japanCityGroup.visible = on && !this.inStore;
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = on && this.inStore;
-    if (this.petals) this.petals.visible = on;
+    if (this.petals) this.petals.visible = on && !this.inStore;
+    for (const ridge of this.japanTabletopRidge) ridge.visible = !on;
 
     if (on) {
-      this.scene.background = new THREE.Color(style.sky);
-      this.scene.fog = new THREE.Fog(style.sky, 50, 140);
+      if (this.renderer) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      }
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xe6f3ff);
+        this.hemiLight.intensity = 1.65;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xffe4bc);
+        this.dirLight.intensity = 2.5;
+      }
+      if (this.accentLight1) this.accentLight1.visible = false;
+      if (this.accentLight2) this.accentLight2.visible = false;
+      this.scene.background = new THREE.Color(JAPAN_ATMOSPHERE.sky);
+      this.scene.fog = new THREE.Fog(
+        JAPAN_ATMOSPHERE.sky,
+        JAPAN_ATMOSPHERE.fogNear,
+        JAPAN_ATMOSPHERE.fogFar,
+      );
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
       if (this.accentLight2) {
@@ -6578,9 +6787,17 @@ export class World3dService {
     }
 
     // Kraken arms emerging from the open water, spread along the coast.
-    const arms = Math.min(3, coast.length);
+    // Their tall silhouettes sway well beyond the base tile: keep the entire reward approach clear.
+    const rewardPoints = [
+      ...(layout.rewardChestArea?.tiles ?? []),
+      ...(layout.rewardChestArea?.connection ?? []),
+    ].map(t => this.ax(t.q, t.r));
+    const armCoast = coast.filter(spot =>
+      rewardPoints.every(([x, z]) => Math.hypot(spot.wx - x, spot.wz - z) > this.sx * 4),
+    );
+    const arms = Math.min(3, armCoast.length);
     for (let i = 0; i < arms; i++) {
-      const spot = coast[Math.floor((i * coast.length) / arms)];
+      const spot = armCoast[Math.floor((i * armCoast.length) / arms)];
       const arm = await this.assets.load(PIRATE_TENTACLE);
       arm.scale.multiplyScalar(PIRATE_SCALE[PIRATE_TENTACLE] ?? PIRATE_DEFAULT_SCALE);
       arm.rotation.y = Math.random() * Math.PI * 2;
@@ -7069,8 +7286,9 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
-    this.rewardChest?.dispose();
-    this.rewardChest = null;
+    this.disposeRewardChest();
+    this.motionPreference = null;
+    this.rewardChestAvailable = false;
     this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
@@ -7084,9 +7302,15 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposePortals();
     this.nodeBarriers?.dispose();
     this.barrierTargets?.clear();
     this.disposeSnowScenery();
+    this.cemeteryScenery?.dispose();
+    this.cemeteryScenery = null;
+    this.cemeteryTabletopRidge = [];
+    this.cemeterySceneReady = false;
+    this.cemeteryFlames = [];
     this.disposeLavaScenery();
     this.lavaSurfaces = [];
     this.disposeDesertScenery();
@@ -7266,6 +7490,17 @@ export class World3dService {
     const obstacles = structures
       .map(object => new THREE.Box3().setFromObject(object))
       .filter(box => !box.isEmpty());
+    // Background ponds, wildlife and snow props also respect the reserved approach.
+    const area = this.layout?.rewardChestArea;
+    for (const tile of [...(area?.tiles ?? []), ...(area?.connection ?? [])]) {
+      const [x, z] = this.ax(tile.q, tile.r);
+      obstacles.push(
+        new THREE.Box3(
+          new THREE.Vector3(x - this.sx * 0.6, -1, z - this.sz * 0.6),
+          new THREE.Vector3(x + this.sx * 0.6, 3, z + this.sz * 0.6),
+        ),
+      );
+    }
     try {
       this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
       this.scene.add(this.snowScenery.group);

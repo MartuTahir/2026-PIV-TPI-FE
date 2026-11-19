@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSelect, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Criterion } from '../../data-access/authoring-criteria';
@@ -57,6 +57,38 @@ describe('CasesEditorComponent', () => {
     expect(cells[1].getAttribute('data-zone')).toBe('missing');
     expect(cells[1].getAttribute('aria-label')).toBe('Caso 1, Corrección: falta el puntaje');
     expect(cells[2].getAttribute('data-zone')).toBe('high');
+  });
+
+  it('lets the teacher choose the level of the case, and never leave it empty', () => {
+    const select = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(select.value()).toBe('LOW');
+    expect(select.options().map(option => option.label)).toEqual([
+      'Nivel bajo',
+      'Nivel medio',
+      'Nivel alto',
+    ]);
+    select.value.set('HIGH');
+    expect(changes).toHaveBeenCalledWith({ index: 0, value: { ...cases[0], hint: 'HIGH' } });
+    // There is no empty option to go back to: a case keeps a level once it has one.
+    expect(select.options().some(option => option.value === '')).toBe(false);
+  });
+
+  it('shows a case without level as such, asks to choose it and counts it as missing', () => {
+    fixture.componentRef.setInput('cases', [{ ...cases[0], hint: null }, cases[1]]);
+    fixture.detectChanges();
+    const rows = [...host().querySelectorAll('.list .row')].map(row => row.textContent);
+    expect(rows[0]).toContain('Sin nivel');
+    expect(rows[0]).toContain('Faltan 2');
+    expect(host().textContent).toContain('Elegí qué nivel es este caso');
+    expect(host().querySelector('generic-select')?.textContent).toContain('Elegí el nivel');
+  });
+
+  it('shows the level placeholder only while the case has no level', () => {
+    expect(host().querySelector('generic-select')?.textContent).not.toContain('Elegí el nivel');
+    fixture.componentRef.setInput('cases', [{ ...cases[0], hint: null }, cases[1]]);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-select')?.textContent).toContain('Elegí el nivel');
   });
 
   it('opens a case from the grid and from the list', () => {
@@ -121,5 +153,30 @@ describe('CasesEditorComponent', () => {
     expect(fields.map(field => field.rows())).toEqual([2, 2]);
     expect(host().querySelectorAll('.message-field')).toHaveLength(2);
     expect(fields.every(field => field.resize() === 'none')).toBe(true);
+  });
+
+  it('leaves only the scores editable when adjusting scores', () => {
+    fixture.componentRef.setInput('scoresOnly', true);
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(GenericTextarea))).toHaveLength(0);
+    expect(fixture.debugElement.query(By.directive(GenericSelect))).toBeNull();
+    expect(host().querySelector('[data-testid="case-level-locked"]')?.textContent).toContain(
+      'Nivel bajo',
+    );
+    expect(host().textContent).toContain('No me anda.');
+    expect(host().textContent).toContain('Bajo');
+    const labels = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .map(item => ((item.nativeElement as HTMLElement).textContent ?? '').trim());
+    expect(labels.some(label => label.includes('⇄'))).toBe(false);
+    expect(host().querySelector('.message-head')).toBeNull();
+    (
+      fixture.debugElement.queryAll(By.directive(ScoreBarComponent))[1]
+        .componentInstance as ScoreBarComponent
+    ).valueChange.emit(35);
+    expect(changes.mock.calls.at(-1)?.[0]).toEqual({
+      index: 0,
+      value: { ...cases[0], scores: [20, 35] },
+    });
   });
 });

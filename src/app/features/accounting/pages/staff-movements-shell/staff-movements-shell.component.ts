@@ -4,8 +4,9 @@ import { RouterOutlet } from '@angular/router';
 import { ManageMarketNavComponent } from '../../../marketplace/pages/manage-market-nav/manage-market-nav.component';
 
 /**
- * "Movimientos" section of the professor market: its tabs and the economy of the course. The
- * ranking has its own section in the menu, so this one no longer offers it.
+ * "Movimientos" of a course, a tab of the professor's market: the economy of the course (coins,
+ * lives and items) under the market tabs. The course layout draws the course header and the
+ * switcher of the courses the person teaches, as for every other section of the market.
  */
 @Component({
   selector: 'app-staff-movements-shell',

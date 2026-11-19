@@ -65,6 +65,16 @@
   background: var(--tpi-danger);
 }
 
+:host(.red-state-dot.is-modified)
+  ::ng-deep
+  generic-disclosure
+  details.tpi-disclosure.tpi-cat-group
+  > summary
+  > h2
+  > span:first-child::after {
+  background: var(--tpi-danger);
+}
+
 /* Destructive section: set apart from the rest and drawn in red. */
 :host(.is-danger) {
   margin-top: 1rem;

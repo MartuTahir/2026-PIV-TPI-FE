@@ -36,6 +36,7 @@ describe('ProfileIdentityComponent', () => {
       providers: [
         provideFakeI18n({
           'profile.identity.legajo': 'Legajo',
+          'profile.activity.last': 'Último acceso',
           'navbar.roles.STUDENT': 'Alumno',
           'navbar.roles.PROFESSOR': 'Profesor',
           'profile.photo.remove': 'Quitar foto',
@@ -74,6 +75,24 @@ describe('ProfileIdentityComponent', () => {
 
     expect(text()).toContain('Profesor');
     expect(text()).not.toContain('Legajo');
+  });
+
+  it('shows how long ago the account last signed in next to the other facts', () => {
+    fixture.componentRef.setInput('lastAccessAt', new Date(Date.now() - 5 * 60_000).toISOString());
+    render({});
+
+    const facts = (fixture.nativeElement as HTMLElement).querySelector('dl.facts');
+    expect(facts?.textContent).toContain('Último acceso');
+    expect(facts?.textContent).toMatch(/\d+ min/);
+  });
+
+  it('leaves the last access out when it is missing or not a date', () => {
+    render({});
+    expect(text()).not.toContain('Último acceso');
+
+    fixture.componentRef.setInput('lastAccessAt', 'never');
+    fixture.detectChanges();
+    expect(text()).not.toContain('Último acceso');
   });
 
   /** Opens the photo menu (rendered in a CDK overlay, outside the fixture) and returns its entry. */

@@ -15,6 +15,8 @@ export interface NodeCountedAttempt {
   state: string;
   countedAttemptId: string | null;
   countedScore: number | null;
+  /** Top of the scale the counted score is on (`max_score`); 100 for an engine that does not send it. */
+  maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
 }
@@ -98,6 +100,8 @@ export interface AttemptItemRecapItem {
   remainingUses: number | null;
   maxCharges: number | null;
   bonusXp: number | null;
+  /** The name of the item in the catalog, the one the entry dialog shows; null when the inventory does not say. */
+  name: string | null;
 }
 
 /** The icon of each item effect; an effect without its own icon shows a chest. */
@@ -112,6 +116,8 @@ export interface ItemCharges {
   itemInstanceId: string;
   remainingUses?: number | null;
   maxCharges?: number | null;
+  /** The catalog name of the item, when the inventory gives it. */
+  itemName?: string | null;
 }
 
 /**
@@ -146,6 +152,7 @@ export function itemRecapItems(
         : (charges?.remainingUses ?? (used && inventory !== null ? 0 : null)),
       maxCharges: charges?.maxCharges ?? null,
       bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
+      name: charges?.itemName ?? null,
     };
   });
 }

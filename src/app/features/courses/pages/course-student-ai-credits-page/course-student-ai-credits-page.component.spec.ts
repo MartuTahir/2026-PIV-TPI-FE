@@ -11,9 +11,19 @@ import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import type { CreditEconomyStudentScope } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import type { StudentCreditPosition } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import { MANAGED_FROZEN_POSITION } from '../../../../shared/ai-credits/testing/credit-economy-v2.fixtures';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import student from '../../testing/credits/professor-student.json';
 import history from '../../testing/credits/professor-history.json';
@@ -27,8 +37,21 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   let http: HttpTestingController;
   let params: Subject<ParamMap>;
   const canWrite = signal(false);
+  /** The V2 position, driven by each test; none read means the V1 screen alone. */
+  let position: ReturnType<typeof positionResource>;
+  let positionScope: (() => CreditEconomyStudentScope | undefined) | undefined;
+  function positionResource(): ReturnType<
+    typeof fakeHttpResource<StudentCreditPosition | undefined>
+  > & {
+    set: (value: StudentCreditPosition | undefined) => void;
+  } {
+    const resource = fakeHttpResource<StudentCreditPosition | undefined>(undefined);
+    return { ...resource, set: resource.value.set };
+  }
   beforeEach(async () => {
     canWrite.set(false);
+    position = positionResource();
+    positionScope = undefined;
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -76,6 +99,17 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         {
           provide: CourseAiConsumptionService,
           useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
+        },
+        {
+          provide: CreditEconomyV2Service,
+          useValue: {
+            studentPositionResource: (
+              scope: () => CreditEconomyStudentScope | undefined,
+            ): typeof position => {
+              positionScope = scope;
+              return position;
+            },
+          },
         },
       ],
     }).compileComponents();
@@ -128,6 +162,45 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     await settle();
     expect(text()).toContain('Reserva sin cargo contabilizado');
     http.expectNone(req => req.url === DETAIL);
+  });
+  it('reads the V2 position of the student on the route and shows its breakdown below V1, without commerce', async () => {
+    tick();
+    expect(positionScope?.()).toEqual({
+      cohortId: student.course_cohort_id,
+      studentId: student.student_id,
+    });
+    request(DETAIL).flush(student);
+    flushHistory();
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await settle();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Origen de los créditos');
+    expect(text()).toContain('Docente · Compra directa');
+    expect(text()).toContain('Compras en el Mercado');
+    expect(host.querySelector('app-student-credit-economy a')).toBeNull();
+    // The V1 figures stay on screen next to the V2 breakdown.
+    expect(host.querySelector('app-course-credit-financial')).not.toBeNull();
+  });
+  it('keeps the V1 screen when the V2 economy is not enabled, and stops asking for it', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    position.error.set(
+      new HttpErrorResponse({ status: 404, error: { code: 'ROUTE_NOT_FOUND', status: 404 } }),
+    );
+    await settle();
+    // A course without a V2 economy shows nothing of it: no permanent notice.
+    expect(text()).not.toContain('Origen de los créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-financial'),
+    ).not.toBeNull();
+    fixture.componentInstance.refreshPosition();
+    expect(position.reload).not.toHaveBeenCalled();
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.componentInstance.refreshPosition();
+    expect(position.reload).toHaveBeenCalledTimes(1);
   });
   it('takes a professor who can write to the Credits list with this student chosen', async () => {
     canWrite.set(true);
@@ -315,10 +388,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     const original = page.displayed();
     const host = fixture.nativeElement as HTMLElement;
 
-    page.refresh();
+    page.refreshDetail();
     tick();
     request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
-    flushHistory();
     await settle();
 
     expect(page.displayed()).toEqual(original);
@@ -329,43 +401,75 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(callout).toBeDefined();
   });
 
-  it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
-    tick();
-    request(DETAIL).flush(student);
-    flushHistory();
-    await settle();
-    const page = fixture.componentInstance;
-    page.setActivityType('RESERVATIONS');
-    tick();
-    flushHistory();
-    await settle();
-    const original = page.displayed();
-    const refresh = vi.spyOn(page, 'refreshDetail');
-    // A burst right after loading is ignored, so slow reads are not restarted.
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(refresh).not.toHaveBeenCalled();
-    const later = Date.now() + 20_000;
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
-    document.dispatchEvent(new Event('visibilitychange'));
-    document.dispatchEvent(new Event('visibilitychange'));
-    clock.mockRestore();
-    tick();
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(page.displayed()).toEqual(original);
-    expect(page.activityType()).toBe('RESERVATIONS');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
-    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
-    await settle();
-    expect(page.displayed()).toEqual(original);
-    expect(text()).toContain('Reintent');
-    page.refresh();
-    tick();
-    request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
-    flushHistory();
-    await settle();
-    expect(page.displayed()).toBeUndefined();
-    page.refresh();
-    http.expectNone(() => true);
-    refresh.mockRestore();
+  it('reads the detail again on its own, keeping the selected view, dates and displayed data', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(CourseStudentAiCreditsPageComponent);
+      tick();
+      request(DETAIL).flush(student);
+      flushHistory();
+      await settle();
+      const page = fixture.componentInstance;
+      page.setActivityType('RESERVATIONS');
+      tick();
+      flushHistory();
+      await settle();
+      const original = page.displayed();
+      // Nothing to press: the page has no refresh button and reads again on the poll.
+      expect(text()).not.toContain('Actualizar datos');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      expect(page.displayed()).toEqual(original);
+      expect(page.activityType()).toBe('RESERVATIONS');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
+      request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      expect(page.displayed()).toEqual(original);
+      expect(text()).toContain('Reintent');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
+      await settle();
+      expect(page.displayed()).toBeUndefined();
+      // A denial stops the reads.
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      http.expectNone(() => true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads the history again only when a poll brings another account', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(CourseStudentAiCreditsPageComponent);
+      tick();
+      request(DETAIL).flush(student);
+      flushHistory();
+      await settle();
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush(student);
+      await settle();
+      http.expectNone(req => req.url === BASE + '/history');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush({
+        ...student,
+        financial_quality: { ...student.financial_quality, pending_attempts: 0 },
+      });
+      await new Promise(resolve => setTimeout(resolve));
+      tick();
+      const reread = http.match(req => req.url === BASE + '/history');
+      expect(reread).toHaveLength(1);
+      expect(reread[0].request.params.has('cursor')).toBe(false);
+      reread[0].flush({ ...history, student_id: student.student_id });
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

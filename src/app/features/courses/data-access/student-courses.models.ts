@@ -24,6 +24,17 @@ export interface StudentCourseStats extends CourseStats {
   readonly levelXp?: number;
 }
 
+/**
+ * Lives the student can still put in play: the current ones minus those held by attempts that are
+ * not resolved yet, never below zero. It is Accounting's own rule (a challenge reservation needs
+ * `currentLives - reservedLives` free), and Accounting sends both numbers but not the result.
+ * @param stats the lives of the course
+ * @returns the free lives
+ */
+export function freeLivesOf(stats: Pick<CourseStats, 'lives' | 'reservedLives'>): number {
+  return Math.max(0, stats.lives - (stats.reservedLives ?? 0));
+}
+
 /** Whether the course reports a level and the XP of it, so the level bar can be drawn. */
 export function hasXpMetrics(stats: StudentCourseStats): boolean {
   return stats.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined;
@@ -35,6 +46,16 @@ export function xpPercent(stats: StudentCourseStats): number {
     return 0;
   }
   return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
+}
+
+/**
+ * Kit category (1–8, `--category-N`) for a course without its own colour. Derived from the id, so a
+ * course keeps it across tabs, searches, sort orders and screens.
+ */
+export function courseCategoryOf(courseId: string): number {
+  let hash = 0;
+  for (const char of courseId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return (hash % 8) + 1;
 }
 
 /** Teaching staff member assigned to the cohort. */
@@ -99,6 +120,8 @@ export interface StudentCourse {
   readonly tags?: readonly string[];
   /** Gamification stats (lives, XP, coins, level). */
   readonly stats?: StudentCourseStats;
+  /** The account of the course could not be read, so there are no stats to show. */
+  readonly balanceUnavailable?: boolean;
   /** Teaching staff / professors. */
   readonly professors?: readonly StudentProfessor[];
   /** Visible sections and modules of the course. */

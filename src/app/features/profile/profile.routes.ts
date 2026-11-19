@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
-import { permissionGuard } from '../../core/guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 
 /**
@@ -33,9 +33,20 @@ export const PROFILE_ROUTES: Routes = [
       {
         path: 'ai-keys',
         title: () => inject(I18nPort).t('profile.aiKeys.title'),
-        canMatch: [permissionGuard('managePersonalAiKeys')],
+        // A role without personal keys (ADMIN, STUDENT) gets the 404, not a redirect.
+        canMatch: [hiddenPermissionGuard('managePersonalAiKeys')],
         loadComponent: () =>
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
+      },
+      {
+        // The student's own AI key for the IDE assistant (BYOK). A role without it gets the 404.
+        path: 'assistant-key',
+        title: () => inject(I18nPort).t('profile.assistantKey.title'),
+        canMatch: [hiddenPermissionGuard('manageOwnAssistantKey')],
+        loadComponent: () =>
+          import('./pages/assistant-key-page/assistant-key-page.component').then(
+            m => m.AssistantKeyPageComponent,
+          ),
       },
       {
         // Personal Git credentials: organization-scoped metadata management. Keys are issued

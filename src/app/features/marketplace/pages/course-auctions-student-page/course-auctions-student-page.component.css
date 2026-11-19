@@ -125,34 +125,54 @@
   gap: var(--space-3);
 }
 
-/* Columns shared by the header below and every row of the list. */
 .list-rows {
-  --auction-row-columns: minmax(13rem, 2fr) 5.5rem 5.5rem minmax(7.5rem, 1fr) minmax(22rem, 2fr);
-  --auction-row-gap: var(--space-4);
-  --auction-row-padding: var(--space-4);
-
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Key of the stage colours of the cards, above the results. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  list-style: none;
+}
+
+.legend-item {
+  --sem: var(--good);
+
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.list-head {
-  display: none;
+.legend-item::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+  background: var(--sem);
+  content: '';
 }
 
-@media (width > 1240px) {
-  .list-head {
-    display: grid;
-    grid-template-columns: var(--auction-row-columns);
-    column-gap: var(--auction-row-gap);
-    padding-inline: var(--auction-row-padding);
-    color: var(--text-secondary);
-    font-size: var(--fs-small);
-  }
+.legend-item[data-stage='yellow'] {
+  --sem: var(--stage-yellow);
+}
 
-  .list-head-bid {
-    padding-left: var(--auction-row-gap);
-  }
+.legend-item[data-stage='red'] {
+  --sem: var(--urgent);
+}
+
+.legend-item[data-stage='bordo'] {
+  --sem: color-mix(in srgb, var(--urgent) 58%, black);
+}
+
+.legend-item[data-stage='closed'] {
+  --sem: var(--text-muted);
 }
 
 .empty {
@@ -271,4 +291,10 @@
   .loading-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.title-with-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }

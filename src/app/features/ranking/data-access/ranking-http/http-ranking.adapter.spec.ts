@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
@@ -90,6 +90,53 @@ describe('HttpRankingAdapter', () => {
       cutoffs: null,
       totalEnrolled: 0,
       availableGroups: [],
+    });
+  });
+
+  it('reads the new XP and SCORE cutoff payloads through the HTTP case converter', async () => {
+    const ownRow = wireRow(1, { student_id: ME });
+    const base = {
+      role: 'STUDENT',
+      visibility: 'COMPACT',
+      me: ownRow,
+      top3: [ownRow],
+      bottom3: [],
+      list: [ownRow],
+      total_enrolled: 10,
+    };
+
+    const xpPending = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(
+      envelope({
+        ...base,
+        ranking_order: 'XP',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', xp_total: 899, stats: {} },
+          p10: { position: 10, zone: 'p10', xp_total: 890, stats: {} },
+        },
+      }),
+    );
+    const xpView = (await xpPending) as StudentRankingView;
+    expect(xpView.cutoffs).toEqual({
+      p90: { position: 1, zone: 'p90', xpTotal: 899, avgScore: null },
+      p10: { position: 10, zone: 'p10', xpTotal: 890, avgScore: null },
+    });
+
+    const scorePending = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(
+      envelope({
+        ...base,
+        ranking_order: 'SCORE',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', stats: { avg_score: 0 } },
+          p10: { position: 10, zone: 'p10', stats: {} },
+        },
+      }),
+    );
+    const scoreView = (await scorePending) as StudentRankingView;
+    expect(scoreView.cutoffs).toEqual({
+      p90: { position: 1, zone: 'p90', xpTotal: null, avgScore: 0 },
+      p10: { position: 10, zone: 'p10', xpTotal: null, avgScore: null },
     });
   });
 
@@ -215,6 +262,30 @@ describe('HttpRankingAdapter', () => {
 
     expect(view.rows[0]).toMatchObject({ name: 'Lucía', fileNumber: '51234' });
     expect(view.identityIncomplete).toBe(false);
+  });
+
+  it('reads the student profile through the cohort endpoint when the caller is a professor', async () => {
+    (
+      TestBed.inject(AuthService).currentUser as unknown as WritableSignal<Record<string, unknown>>
+    ).update(user => ({ ...user, role: 'teacher' }));
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'u1' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(req => req.url.endsWith(`/users/profile/u1/cohorts/${COURSE}`))
+      .flush({ id: 'u1', first_names: 'Lucía', last_names: 'Pérez', avatar_url: null });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({ name: 'Lucía' });
   });
 
   it('does not flag an empty staff view even if Courses cannot be read', async () => {

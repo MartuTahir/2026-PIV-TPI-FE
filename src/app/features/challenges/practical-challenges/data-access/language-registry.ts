@@ -56,6 +56,8 @@ export interface LanguageDefinition {
   readonly testNamePattern: RegExp | null;
   /** Exact file-name endings the backend treats as test sources. */
   readonly testNameEndings: readonly string[];
+  /** Additional files a complete draft needs, relative to the repository root. */
+  readonly requiredDraftFiles?: readonly string[];
   readonly scaffolding: readonly { readonly path: string; readonly content: string }[];
   readonly setupPaths: Readonly<Record<TemplateFileKind, string>>;
   readonly setupExamples: Readonly<Record<TemplateFileKind, string>>;
@@ -76,8 +78,8 @@ export const JAVA_LANGUAGE: LanguageDescriptor = {
 };
 
 const javascript_source = 'export function solve() {\n  return 0;\n}\n';
-const javascript_test = (hidden: boolean): string =>
-  `import { expect, test } from 'vitest';\nimport { solve } from '${hidden ? '../../' : '../'}src/index.js';\n\ntest('solves the challenge', () => {\n  expect(solve()).toBe(0);\n});\n`;
+const javascript_test = (): string =>
+  `import { expect, test } from 'vitest';\nimport { solve } from '../src/index.js';\n\ntest('solves the challenge', () => {\n  expect(solve()).toBe(0);\n});\n`;
 
 /** Same runner configuration as the base template: visible and hidden suites, both name patterns. */
 const javascript_vitest_config =
@@ -176,9 +178,10 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
         return '# Challenge\n\nDescribe the task, inputs and expected outputs.\n';
       if (!/\.[cm]?js$/i.test(path)) return null;
       if (template === 'java') return javascript_source;
-      return javascript_test(template === 'private-test').replace(
-        template === 'private-test' ? '../../src/index.js' : '../src/index.js',
-        '../'.repeat(path.split('/').length - 1) + 'src/index.js',
+      const runner_path = template === 'private-test' ? path.replace(/^tests\//, '') : path;
+      return javascript_test().replace(
+        '../src/index.js',
+        '../'.repeat(runner_path.split('/').length - 1) + 'src/index.js',
       );
     },
     code: 'JAVASCRIPT',
@@ -220,7 +223,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     setupContent: kind => {
       const definition = LANGUAGE_REGISTRY['JAVASCRIPT'];
       return kind === 'test-private' || kind === 'test-public'
-        ? javascript_test(kind === 'test-private')
+        ? javascript_test()
         : (definition.scaffolding.find(file => file.path === definition.setupPaths[kind])
             ?.content ?? '');
     },
@@ -247,8 +250,8 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
       },
       { path: 'vitest.config.js', content: javascript_vitest_config },
       { path: 'src/index.js', content: javascript_source },
-      { path: 'visible/index.test.js', content: javascript_test(false) },
-      { path: 'tests/hidden/index.spec.js', content: javascript_test(true) },
+      { path: 'visible/index.test.js', content: javascript_test() },
+      { path: 'tests/hidden/index.spec.js', content: javascript_test() },
     ],
   },
   TYPESCRIPT: {
@@ -278,6 +281,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testExtension: '.test.ts',
     testNamePattern: /\.(test|spec)\.[cm]?ts$/i,
     testNameEndings: ['.test.ts', '.spec.ts', '.test.mts', '.spec.mts', '.test.cts', '.spec.cts'],
+    requiredDraftFiles: ['tsconfig.json'],
     setupPaths: {
       readme: 'README.md',
       pom: 'package.json',
@@ -345,6 +349,15 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testExtension: '.cs',
     testNamePattern: /Tests?\.cs$/i,
     testNameEndings: ['Tests.cs', 'Test.cs'],
+    requiredDraftFiles: [
+      'global.json',
+      'NuGet.Config',
+      'src/Exercise/packages.lock.json',
+      'visible/VisibleTests.csproj',
+      'visible/packages.lock.json',
+      'tests/hidden/HiddenTests.csproj',
+      'tests/hidden/packages.lock.json',
+    ],
     setupPaths: {
       readme: 'README.md',
       pom: 'src/Exercise/Exercise.csproj',
@@ -500,9 +513,34 @@ export function monacoLanguageForPath(path: string): string {
   );
 }
 
+/**
+ * Folder of the hidden tests of a composition: one per selected component, so the Sandbox can
+ * derive which component a suite belongs to from where its classes live.
+ */
+export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/** Root of the backend project of a stack-backed challenge; mirrors the backend stack layout. */
+export const BACKEND_COMPONENT_ROOT = 'components/api';
+
+/**
+ * Whether `path` is a hidden test of a composition component (`tests/components/<id>/...`).
+ * @param path path of a template file
+ * @returns true when the path lives inside a component folder of the hidden tests
+ */
+export function isComponentTestPath(path: string): boolean {
+  if (!path.startsWith(COMPONENT_TESTS_ROOT)) {
+    return false;
+  }
+  const below = path.slice(COMPONENT_TESTS_ROOT.length);
+  const slash = below.indexOf('/');
+  return slash > 0 && slash < below.length - 1;
+}
+
 export function isLanguageTestPath(path: string, language: LanguageDefinition): boolean {
-  return [language.publicTests, language.privateTests].some(
-    directory => !!directory && path.startsWith(`${directory}/`),
+  return (
+    [language.publicTests, language.privateTests].some(
+      directory => !!directory && path.startsWith(`${directory}/`),
+    ) || isComponentTestPath(path)
   );
 }
 

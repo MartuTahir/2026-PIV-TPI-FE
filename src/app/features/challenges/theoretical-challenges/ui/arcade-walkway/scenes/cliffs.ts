@@ -13,10 +13,32 @@ export const MEADOW_SCENE: SceneArt = {
     { image: `${ART}/cliffs/background/layer-3.png`, depth: 0.35 },
     { image: `${ART}/cliffs/background/layer-4.png`, depth: 1 },
   ],
-  characters: [4, 4, 6].map((frames, index) => ({
-    idle: { image: `${ART}/cliffs/characters/npc-${index + 1}-idle.png`, frames },
-    portrait: `${ART}/cliffs/portraits/npc-${index + 1}.png`,
-  })),
+  characters: [
+    {
+      // A compact idle sprite adapted to the meadow's scale.
+      idle: { image: `${ART}/cliffs/characters/fukasaku-idle.png`, frames: 4, frameSeconds: 0.5 },
+      scale: 0.55,
+      portrait: `${ART}/cliffs/portraits/fukasaku.png`,
+    },
+    {
+      idle: { image: `${ART}/cliffs/characters/npc-2-idle.png`, frames: 4 },
+      portrait: `${ART}/cliffs/portraits/npc-2.png`,
+    },
+    {
+      idle: { image: `${ART}/cliffs/characters/splinter-idle.png`, frames: 8, frameSeconds: 0.25 },
+      scale: 0.55,
+      portrait: `${ART}/cliffs/portraits/splinter.png`,
+    },
+  ],
+  finalCharacter: {
+    idle: {
+      image: `${ART}/cliffs/characters/celestial-bull-idle.png`,
+      frames: 8,
+      frameSeconds: 0.25,
+    },
+    scale: 0.55,
+    portrait: `${ART}/cliffs/portraits/celestial-bull.png`,
+  },
   charactersFaceRight: false,
   player: {
     idle: { image: `${ART}/cliffs/characters/player-idle.png`, frames: 4 },
@@ -45,21 +67,22 @@ export const MEADOW_SCENE: SceneArt = {
       ribbonOutline: '#ffffff',
     },
   },
+  matchingBaseHeight: 14,
   props: {
-    // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 × 2.
+    // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 ×2.
     pixel: 0.658,
-    chestClosed: `${ART}/cliffs/props/chest-closed.png`,
-    chestOpen: `${ART}/cliffs/props/chest-open.png`,
+    chestClosed: `${ART}/cliffs/props/flower-checkpoint-bud.png`,
+    chestOpen: `${ART}/cliffs/props/flower-checkpoint-bloom.png`,
     plank: `${ART}/cliffs/props/plank.png`,
     bottle: `${ART}/cliffs/props/bottle.png`,
     anchor: `${ART}/cliffs/props/anchor.png`,
-    box: `${ART}/cliffs/props/box.png`,
-    barrel: `${ART}/cliffs/props/barrel.png`,
+    box: `${ART}/cliffs/props/matching-item.png`,
+    barrel: `${ART}/cliffs/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.
     pattern: [0, 1, 2, 1, 0],
-    // A level is one 32 px tile: 32 × 100 / 304 × 2.
+    // A level is one 32 px tile: 32 ×100 / 304 ×2.
     levelStep: 21.06,
     platformTop: `${ART}/cliffs/props/platform-top.png`,
     platformFill: `${ART}/cliffs/props/platform-fill.png`,
@@ -83,7 +106,7 @@ export const MEADOW_SCENE: SceneArt = {
   finale: {
     image: `${ART}/cliffs/props/finale.png`,
     imageLit: `${ART}/cliffs/props/finale-lit.png`,
-    // The 128 px picture at 1 background pixel per art pixel: 128 × 100 / 304.
+    // The 128 px picture at 1 background pixel per art pixel: 128 ×100 / 304.
     size: 42.1,
     // The post stands on the floor line, so nothing goes under it.
     sink: 0,
@@ -92,7 +115,7 @@ export const MEADOW_SCENE: SceneArt = {
     // The picture starts at its left edge, and the player submits just before the mailbox.
     deckFrom: 0,
     helmAt: 0.2,
-    // The envelope is 22 art pixels wide, as many background pixels: 22 × 100 / 304. The slot is
+    // The envelope is 22 art pixels wide, as many background pixels: 22 ×100 / 304. The slot is
     // in the middle of the box, a little over half way up.
     envelope: { image: `${ART}/cliffs/props/envelope.png`, width: 7.2, slotX: 0.49, slotY: 0.63 },
   },

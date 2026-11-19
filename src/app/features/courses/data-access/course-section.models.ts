@@ -30,6 +30,12 @@ export type RestrictionOperator = 'ALL' | 'ANY';
 export type RestrictionOnUnmet = 'HIDDEN' | 'LOCKED';
 export type RestrictionConditionType = 'DATE' | 'GROUP' | 'SECTION_COMPLETED';
 
+/**
+ * Most conditions tpi-course accepts in one restriction set (`SectionRestrictionService`). The
+ * editor stops offering more there, and its help names the same number.
+ */
+export const MAX_RESTRICTION_CONDITIONS = 10;
+
 export interface RestrictionCondition {
   type: RestrictionConditionType;
   from?: string;

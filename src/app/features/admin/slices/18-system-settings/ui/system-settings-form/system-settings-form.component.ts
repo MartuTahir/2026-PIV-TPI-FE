@@ -37,16 +37,22 @@ import {
 import {
   ORGANIZATION_FAVICON_ACCEPT,
   ORGANIZATION_LOGO_ACCEPT,
+  SUPPORTED_CHART_TYPES,
   normalizeDomainString,
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { mascotLabel } from '../../../../../../core/mascot/mascot-label';
+import { MASCOT_OPTIONS, MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
+import { MAX_PAGE_SIZE } from '../../../../../../core/pagination';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
+import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/mascot-settings-fields/mascot-settings-fields.component';
 
 import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   MAX_PERIOD_DAYS,
   MAX_TRUSTED_DEVICES,
   ReportLimitField,
@@ -75,7 +81,10 @@ export interface SettingFieldChange {
     | 'timeZone'
     | 'dateTimeFormat'
     | 'numberLocale'
-    | 'institutionalDomain';
+    | 'institutionalDomain'
+    | 'viewMode'
+    | 'pageSize'
+    | 'defaultChartType';
   value: string;
 }
 
@@ -93,8 +102,16 @@ export interface SettingsPreview {
   institutionalDomain: string | null;
   /** Whether students must link a repository provider; null while it is not loaded. */
   gitLinkRequired: boolean | null;
+  /** Mascot and where it shows; null while it is not loaded. */
+  mascot: MascotSettings | null;
   /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
   trustedDevices: number | null;
+  /** Default view mode (cards vs list). */
+  viewMode: string;
+  /** Default page size limit. */
+  pageSize: string;
+  /** Default chart type label. */
+  defaultChartType: string;
 }
 
 /**
@@ -113,6 +130,15 @@ export type GitLinkField =
     };
 
 /**
+ * The mascot of the organization. It lives in users-service, not in the system settings, so it
+ * loads and fails on its own; `error` is the translation key of the last failed save.
+ */
+export type MascotField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'ready'; value: MascotSettings; error: string | null };
+
+/**
  * The maximum of trusted devices (PAR-27). It lives in the parameters registry, not in the system
  * settings, so it loads and fails on its own; `value` is what the field shows (text until it is
  * saved) and `error` the translation key of its problem, if it has one to show.
@@ -121,6 +147,18 @@ export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'ready'; value: string; error: string | null };
+
+/** Value of the page size select that opens the custom amount field. */
+export const PAGE_SIZE_CUSTOM_OPTION = 'custom';
+
+/**
+ * The custom amount of the default page size. `custom` is the typed text while the admin uses
+ * "Other..." (null otherwise) and `error` the translation key of its problem, if it has one.
+ */
+export interface PageSizeField {
+  custom: string | null;
+  error: string | null;
+}
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -153,6 +191,7 @@ export interface ReportLimitChange {
     GenericSwitch,
     GenericTitle,
     HelpHintComponent,
+    MascotSettingsFieldsComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -170,6 +209,9 @@ export class SystemSettingsFormComponent {
   private readonly gitLinkError = viewChild<string, ElementRef<HTMLElement>>('gitLinkError', {
     read: ElementRef,
   });
+  private readonly mascotError = viewChild<string, ElementRef<HTMLElement>>('mascotError', {
+    read: ElementRef,
+  });
 
   readonly draft = input.required<SystemSettingsDraft>();
   readonly errors = input<SystemSettingsErrors>({});
@@ -177,6 +219,9 @@ export class SystemSettingsFormComponent {
   readonly timeZoneOptions = input.required<GenericSelectOption[]>();
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
+  readonly viewModeOptions = input<GenericSelectOption[]>([]);
+  readonly pageSizeOptions = input<GenericSelectOption[]>([]);
+  readonly pageSize = input<PageSizeField>({ custom: null, error: null });
   /** How the drafted settings look; shown beside the form, with the actions. */
   readonly preview = input.required<SettingsPreview>();
   readonly dirty = input(false);
@@ -205,6 +250,9 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);
+  readonly mascot = input<MascotField>({ status: 'loading' });
+  /** The mascot is an organization policy: the page only offers it with its capability. */
+  readonly showMascot = input(false);
   readonly showTrustedDevices = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
@@ -234,6 +282,15 @@ export class SystemSettingsFormComponent {
       options.push({ value: 'none', label: this.i18n.t('admin.settings.fields.timeCycle.none') });
     }
     return options;
+  });
+
+  /** Options for the default chart type selector (SYS-09). */
+  readonly chartTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SUPPORTED_CHART_TYPES.map(chartType => ({
+      value: chartType,
+      label: this.i18n.t(CHART_TYPE_OPTION_KEYS[chartType]),
+    }));
   });
 
   /** Name the platform shows today (organization name); the preview never invents one. */
@@ -358,10 +415,14 @@ export class SystemSettingsFormComponent {
   readonly fieldChange = output<SettingFieldChange>();
   readonly gitLinkChange = output<boolean>();
   readonly gitLinkRetry = output<void>();
+  readonly mascotChange = output<MascotSettings>();
+  readonly mascotRetry = output<void>();
   readonly trustedDevicesChange = output<string>();
   /** The field lost focus: the page starts showing its problem from then on. */
   readonly trustedDevicesBlur = output<void>();
   readonly trustedDevicesRetry = output<void>();
+  /** Text typed in the custom page size field; the page validates it. */
+  readonly pageSizeCustomChange = output<string>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
@@ -409,6 +470,10 @@ export class SystemSettingsFormComponent {
     const field = this.gitLink();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
   });
+  protected readonly mascotOpen = this.openOnProblem(false, () => {
+    const field = this.mascot();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
   protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
     const field = this.trustedDevices();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
@@ -416,6 +481,25 @@ export class SystemSettingsFormComponent {
   protected readonly regionOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().language, this.errors().timeZone),
   );
+  protected readonly viewModeOpen = this.openOnProblem(
+    false,
+    () => this.pageSize().error !== null || Boolean(this.errors().defaultChartType),
+  );
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
+
+  /** The select shows "Other..." while the admin types a custom amount. */
+  protected readonly pageSizeSelectValue = computed(() => {
+    const field = this.pageSize();
+    return field.custom === null ? String(this.draft().pageSize) : PAGE_SIZE_CUSTOM_OPTION;
+  });
+
+  protected onPageSizeSelectChange(value: string): void {
+    if (value === PAGE_SIZE_CUSTOM_OPTION) {
+      this.pageSizeCustomChange.emit(String(this.draft().pageSize));
+    } else {
+      this.fieldChange.emit({ field: 'pageSize', value });
+    }
+  }
   protected readonly formatsOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
   );
@@ -423,6 +507,9 @@ export class SystemSettingsFormComponent {
     const errors = this.errors();
     return anyProblem(errors.minDays, errors.defaultDays, errors.maxDays, errors.reportLimits);
   });
+  protected readonly visualizationOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().defaultChartType),
+  );
 
   /**
    * What each group holds while it is closed: the drafted values, joined with a middle dot as in the
@@ -462,6 +549,7 @@ export class SystemSettingsFormComponent {
                 : 'admin.settings.preview.gitLinkOptional',
             ),
       ]),
+      mascot: describe('mascot', this.mascotSummary(preview.mascot)),
       trustedDevices: describe('trustedDevices', [
         trustedDevices === null
           ? null
@@ -470,12 +558,30 @@ export class SystemSettingsFormComponent {
             : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
       ]),
       region: describe('region', [preview.language, preview.timeZone]),
+      viewMode: describe('viewMode', [preview.viewMode, preview.pageSize]),
       formats: describe('formats', [preview.date, preview.number]),
       reports: describe('reports', [
         preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,
       ]),
+      visualization: describe('visualization', [preview.defaultChartType]),
     };
   });
+
+  /** What the closed mascot group says: the mascot and where it shows. */
+  private mascotSummary(mascot: MascotSettings | null): string[] {
+    if (mascot === null) return [];
+    if (mascot.mascot === 'NONE') return [this.i18n.t('mascot.settings.summary.off')];
+    const option = MASCOT_OPTIONS.find(item => item.kind === mascot.mascot);
+    const places = [
+      mascot.onSignIn ? this.i18n.t('mascot.settings.summary.onSignIn') : null,
+      mascot.forStudents ? this.i18n.t('mascot.settings.summary.forStudents') : null,
+      mascot.forStaff ? this.i18n.t('mascot.settings.summary.forStaff') : null,
+    ].filter(place => place !== null);
+    return [
+      option ? mascotLabel(this.i18n, option) : mascot.mascot,
+      places.length > 0 ? places.join(', ') : this.i18n.t('mascot.settings.summary.noPlaces'),
+    ];
+  }
 
   /** Open state that the admin toggles and that turns open whenever `problem` starts. */
   private openOnProblem(initial: boolean, problem: () => boolean): WritableSignal<boolean> {
@@ -644,7 +750,8 @@ export class SystemSettingsFormComponent {
         (
           invalid ??
           this.limitsError()?.nativeElement ??
-          this.gitLinkError()?.nativeElement
+          this.gitLinkError()?.nativeElement ??
+          this.mascotError()?.nativeElement
         )?.focus();
       },
       { injector: this.injector },

@@ -18,14 +18,16 @@
     [creationOnly]="true"
     [allowHtmlPage]="!!sectionId()"
     [allowRepository]="false"
+    [allowInteractiveHtml]="canPublishInteractiveHtml() && !!sectionId()"
     [uploading]="uploading()"
     [requestError]="''"
     (fileSelected)="publishFile($event)"
+    (interactiveHtmlSelected)="publishInteractiveHtml($event)"
     (externalSubmitted)="publishExternal($event)"
     (htmlPageRequested)="openHtmlPageEditor()"
   />
   <footer>
-    <generic-button variant="secondary" (click)="goBack()">
+    <generic-button variant="secondary" [disabled]="uploading()" (click)="goBack()">
       {{ 'courses.resourcesEditor.back' | t }}
     </generic-button>
   </footer>

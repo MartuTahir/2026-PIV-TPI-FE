@@ -75,6 +75,18 @@ function searchResponse(
 const isSearch = (request: HttpRequest<unknown>): boolean =>
   request.url === API.whitelist && request.method === 'GET' && request.params.has('email');
 
+const isRequestQueue = (request: HttpRequest<unknown>): boolean =>
+  request.url === '/api/users/whitelist/requests/paged';
+
+/** One-page answer of the paged review queue, as the page walks it. */
+const requestQueuePage = (content: unknown[]): object => ({
+  content,
+  page: 0,
+  size: 20,
+  totalElements: content.length,
+  totalPages: 1,
+});
+
 const normalize = (text: string | null | undefined): string =>
   (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -132,7 +144,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-    http.expectOne(API.whitelistRequests).flush([pendingRequest]);
+    http.expectOne(isRequestQueue).flush(requestQueuePage([pendingRequest]));
     fixture.detectChanges();
     // Only the search debounce runs on timers here; everything else stays real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -158,12 +170,28 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   /** The page opens on Pendientes while a request waits; these tests read the enabled list. */
   function show(label: string): void {
-    const option = Array.from(
-      compiled.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ).find(item => item.textContent?.trim().startsWith(label));
+    const option = Array.from(viewChips()).find(item => item.textContent?.trim().startsWith(label));
     expect(option).toBeDefined();
     option!.click();
     fixture.detectChanges();
+  }
+
+  /** Buttons of the chips that choose the view; they come first in the toolbar, after the search. */
+  function viewChips(): NodeListOf<HTMLButtonElement> {
+    return compiled.querySelectorAll<HTMLButtonElement>(
+      '.toolbar generic-filter-chips:first-of-type button',
+    );
+  }
+
+  /** Opens the page with the given requests, as a fresh component, and answers the first page. */
+  function openWith(requests: WhitelistRequest[], totalElements = 21): void {
+    loadPage(0, totalElements);
+    fixture.destroy();
+    fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    compiled = fixture.nativeElement as HTMLElement;
+    http.expectOne(isRequestQueue).flush(requestQueuePage(requests));
+    fixture.detectChanges();
+    loadPage(0, totalElements);
   }
 
   function button(label: string): HTMLButtonElement {
@@ -279,11 +307,12 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(pagerButton('Página siguiente')!.disabled).toBe(false);
   });
 
-  it('hides the pager when exactly one page of emails is enabled', () => {
+  it('still shows the pager, with its summary, when exactly one page of emails is enabled', () => {
     loadPage(0, PAGE_SIZE);
     show('Habilitados');
     expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
-    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    expect(summary()).toBe('Mostrando 1–10 de 10 emails');
     expect(status()).toBe('Página 1 de 1 · 10 emails');
   });
 
@@ -294,12 +323,63 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(summary()).toBe('Mostrando 1–10 de 11 emails');
   });
 
-  it('counts each view next to its name', () => {
+  it('chooses the view with filter chips in the toolbar, counting only what is pending', () => {
     loadPage(0);
-    const labels = Array.from(compiled.querySelectorAll('generic-segmented button')).map(item =>
-      normalize(item.textContent),
+    expect(compiled.querySelector('generic-segmented')).toBeNull();
+    const labels = Array.from(viewChips()).map(item => normalize(item.textContent));
+    expect(labels).toEqual(['Habilitados', 'Pendientes (1)', 'Finalizadas']);
+  });
+
+  it('shows no number on Pendientes when nothing waits for review', () => {
+    openWith([{ id: 'done-1', email: 'approved@example.com', status: 'APPROVED' }]);
+
+    const labels = Array.from(viewChips()).map(item => normalize(item.textContent));
+    expect(labels).toEqual(['Habilitados', 'Pendientes', 'Finalizadas']);
+  });
+
+  it('shows the reason of each pending request', () => {
+    loadPage(0);
+
+    expect(normalize(compiled.querySelector('thead')?.textContent)).toContain('Motivo');
+    expect(normalize(compiled.querySelector('tbody')?.textContent)).toContain('Course invitation');
+    expect(compiled.querySelector('tbody .reason')).not.toBeNull();
+  });
+
+  it('shows the reason of the resolved requests too', () => {
+    openWith([
+      {
+        id: 'done-1',
+        email: 'approved@example.com',
+        status: 'APPROVED',
+        reason: 'Se suma como docente',
+      },
+    ]);
+    show('Finalizadas');
+
+    expect(normalize(compiled.querySelector('thead')?.textContent)).toContain('Motivo');
+    expect(normalize(compiled.querySelector('tbody')?.textContent)).toContain(
+      'Se suma como docente',
     );
-    expect(labels).toEqual(['Habilitados 21', 'Pendientes 1', 'Finalizadas 0']);
+  });
+
+  it('shows in the enabled list the reason of the approved request for that email', () => {
+    openWith([
+      {
+        id: 'done-1',
+        email: 'Professor-0@Example.com',
+        status: 'APPROVED',
+        reason: 'Cátedra de Programación II',
+      },
+    ]);
+    show('Habilitados');
+
+    expect(normalize(compiled.querySelector('thead')?.textContent)).toContain('Motivo');
+    const rows = Array.from(compiled.querySelectorAll('tbody tr')).map(row =>
+      normalize(row.textContent),
+    );
+    expect(rows[0]).toContain('Cátedra de Programación II');
+    expect(rows[1]).not.toContain('Cátedra de Programación II');
+    expect(rows[1]).toContain('—');
   });
 
   it('requests the following and previous backend pages when navigating', () => {
@@ -340,10 +420,11 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.querySelector('generic-table[aria-busy="false"]')).not.toBeNull();
   });
 
-  it('shows no pager for a single page, only the totals for screen readers', () => {
+  it('shows the pager for a single page too, so the total is always written below the table', () => {
     loadPage(0, 3);
     show('Habilitados');
-    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    expect(summary()).toBe('Mostrando 1–3 de 3 emails');
     expect(status()).toBe('Página 1 de 1 · 3 emails');
   });
 
@@ -534,9 +615,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   describe('role filter', () => {
     function chooseRoles(roles: string[]): void {
-      fixture.debugElement
-        .query(By.css('generic-filter-chips'))
-        .triggerEventHandler('valueChange', roles);
+      (fixture.componentInstance as unknown as { setRoles: (value: string[]) => void }).setRoles(
+        roles,
+      );
       fixture.detectChanges();
     }
 
@@ -548,14 +629,13 @@ describe('WhitelistAdminPageComponent pagination', () => {
       );
     }
 
-    it('offers the roles an entry can have, named in the active language', () => {
+    it('does not offer role chips: the toolbar only has the view chips', () => {
       loadPage(0);
       show('Habilitados');
-      const chips = Array.from(
-        compiled.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'),
-      ).map(item => normalize(item.textContent));
-      expect(chips).toContain('Profesor');
-      expect(chips).toContain('Gestor');
+      expect(compiled.querySelectorAll('.toolbar generic-filter-chips').length).toBe(1);
+      const chips = Array.from(viewChips()).map(item => normalize(item.textContent));
+      expect(chips).not.toContain('Profesor');
+      expect(chips).not.toContain('Gestor');
     });
 
     it('asks the backend for the chosen roles from the first page, keeping the table mounted', () => {
@@ -643,22 +723,26 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-    http.expectOne(API.whitelistRequests).flush([
-      { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
-      { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
-    ]);
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage([
+        { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
+        { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
+      ]),
+    );
     fixture.detectChanges();
     loadPage(0);
     show('Finalizadas');
 
-    expect(compiled.querySelector('generic-table select')).toBeNull();
-    const chips = Array.from(
-      compiled.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'),
-    ).map(item => normalize(item.textContent));
+    // No column filter in the header (the page-size picker of the pager is not one).
+    expect(compiled.querySelector('generic-table thead select')).toBeNull();
+    const resultChips = compiled.querySelectorAll('generic-filter-chips')[1];
+    const chips = Array.from(resultChips.querySelectorAll<HTMLButtonElement>('button')).map(item =>
+      normalize(item.textContent),
+    );
     expect(chips).toEqual(['Aprobada', 'Rechazada']);
 
     fixture.debugElement
-      .query(By.css('generic-filter-chips'))
+      .queryAll(By.css('generic-filter-chips'))[1]
       .triggerEventHandler('valueChange', ['REJECTED']);
     fixture.detectChanges();
 
@@ -681,7 +765,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(compiled.querySelector('tbody tr')?.textContent).toContain(pendingRequest.email);
-    http.expectNone(API.whitelistRequests);
+    http.expectNone(isRequestQueue);
     show('Finalizadas');
     expect(compiled.textContent).toContain('Aprobada');
   });
@@ -710,7 +794,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     confirmRemove();
     http.expectOne(`${API.whitelist}/entry-10`).flush(null);
     loadPage(0, PAGE_SIZE);
-    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(summary()).toBe('Mostrando 1–10 de 10 emails');
     expect(status()).toBe('Página 1 de 1 · 10 emails');
   });
 
@@ -1121,13 +1205,15 @@ describe('WhitelistAdminPageComponent · requests', () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   function load(rows: WhitelistRequest[]): void {
-    http.expectOne('/api/users/whitelist/requests').flush(rows);
+    http.expectOne(isRequestQueue).flush(requestQueuePage(rows));
     fixture.detectChanges();
   }
 
   function show(label: string): void {
     const option = Array.from(
-      root().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+      root().querySelectorAll<HTMLButtonElement>(
+        '.toolbar generic-filter-chips:first-of-type button',
+      ),
     ).find(item => item.textContent?.trim().startsWith(label));
     if (!option) throw new Error(`Missing view ${label}`);
     option.click();
@@ -1136,8 +1222,10 @@ describe('WhitelistAdminPageComponent · requests', () => {
 
   const pressedView = (): string =>
     normalize(
-      root().querySelector('generic-segmented button[aria-pressed="true"]')?.textContent,
-    ).replace(/\s*\d+$/, '');
+      root().querySelector(
+        '.toolbar generic-filter-chips:first-of-type button[aria-pressed="true"]',
+      )?.textContent,
+    ).replace(/\s*\(\d+\)$/, '');
 
   function row(id = 'request-1'): HTMLElement {
     const found = Array.from(root().querySelectorAll<HTMLElement>('tbody tr')).find(
@@ -1284,8 +1372,10 @@ describe('WhitelistAdminPageComponent · requests', () => {
     load([request('PENDING', 'request-2'), request('REJECTED')]);
     show('Finalizadas');
     const cells = Array.from(row().querySelectorAll('td')).map(cell => normalize(cell.textContent));
-    expect(cells[1]).toBe('Rechazada');
-    expect(cells[2]).toBe('No corresponde');
+    // Email, the reason the person gave, then the result and its detail.
+    expect(cells[1]).toBe('Designación de cátedra');
+    expect(cells[2]).toBe('Rechazada');
+    expect(cells[3]).toBe('No corresponde');
   });
 
   it('filters the requests with the field of the page', () => {
@@ -1322,7 +1412,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
   const callout = (): string => normalize(root().querySelector('generic-callout')?.textContent);
 
   it('offers a retry when the requests cannot be loaded, without claiming the service is off', () => {
-    http.expectOne('/api/users/whitelist/requests').flush(null, {
+    http.expectOne(isRequestQueue).flush(null, {
       status: 500,
       statusText: 'Server Error',
     });
@@ -1350,12 +1440,12 @@ describe('WhitelistAdminPageComponent · requests', () => {
     };
     const headers = { 'Retry-After': '0' };
     http
-      .expectOne('/api/users/whitelist/requests')
+      .expectOne(isRequestQueue)
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
     // The interceptor retries a 503 once, after the Retry-After delay, before giving up.
     vi.advanceTimersByTime(1);
     http
-      .expectOne('/api/users/whitelist/requests')
+      .expectOne(isRequestQueue)
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
     fixture.detectChanges();
     show('Finalizadas');
@@ -1418,16 +1508,18 @@ describe('WhitelistAdminPageComponent in English', () => {
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
-    http.expectOne(API.whitelistRequests).flush([
-      {
-        id: 'request-1',
-        email: 'requested@example.com',
-        status: 'PENDING',
-        reason: 'Course invitation',
-        createdAt: '2026-09-30T15:45:00Z',
-      },
-      { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
-    ]);
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage([
+        {
+          id: 'request-1',
+          email: 'requested@example.com',
+          status: 'PENDING',
+          reason: 'Course invitation',
+          createdAt: '2026-09-30T15:45:00Z',
+        },
+        { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
+      ]),
+    );
     http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     fixture.detectChanges();
     const text = normalize((fixture.nativeElement as HTMLElement).textContent);
@@ -1453,12 +1545,14 @@ describe('WhitelistAdminPageComponent in English', () => {
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
-    http.expectOne(API.whitelistRequests).flush(
-      Array.from({ length: 11 }, (_, index) => ({
-        id: `request-${index}`,
-        email: `requested-${index}@example.com`,
-        status: 'PENDING',
-      })),
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage(
+        Array.from({ length: 11 }, (_, index) => ({
+          id: `request-${index}`,
+          email: `requested-${index}@example.com`,
+          status: 'PENDING',
+        })),
+      ),
     );
     http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     fixture.detectChanges();

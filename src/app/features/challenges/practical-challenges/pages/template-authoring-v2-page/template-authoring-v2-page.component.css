@@ -44,6 +44,27 @@
   overflow: auto;
 }
 
+/*
+ * The rubric panel is the scroller of its tab, so it also contains whatever is absolutely positioned
+ * inside it (the visually hidden labels and the tick marks of the sliders). Without a positioned
+ * ancestor those escape this scroller, make the whole document scrollable, and a wheel that reaches the
+ * end of the panel drags the shell away from the viewport.
+ */
+.rubric-panel {
+  position: relative;
+}
+
+/*
+ * Where the editor fills the viewport (the shell opts out under the same conditions), the panel is a
+ * size container: sticky children can size themselves to the visible height of the scroller (cqh)
+ * instead of guessing it from the viewport.
+ */
+@media (width > 70rem) and (height > 44rem) {
+  .rubric-panel {
+    container-type: size;
+  }
+}
+
 .challenge-header {
   display: flex;
   flex-direction: column;
@@ -139,6 +160,45 @@
 
 .save-trigger:hover {
   filter: brightness(1.08);
+}
+
+/* The exit is held by the pending prompt: still interactive to explain why, visually muted. */
+.exit-blocked {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.exit-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.exit-trigger-blocked {
+  color: var(--tpi-text-secondary);
+  background: transparent;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.exit-help {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  max-width: 360px;
+}
+
+.exit-help p {
+  margin: 0;
 }
 
 .save-prompt {
@@ -396,6 +456,15 @@
   min-height: 0;
 }
 
+/* Holds the place of Monaco while the repository is not ready. */
+.editor-wait {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
 .diff-review {
   display: flex;
   flex: 1;
@@ -582,4 +651,12 @@ app-authoring-worktree {
 .statement-preview-hint {
   margin: 0;
   color: var(--tpi-text-secondary);
+}
+
+/* The question a landed commit asks: the safe action first, both at the dialog's footer end. */
+.after-commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
 }

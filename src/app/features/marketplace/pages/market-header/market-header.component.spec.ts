@@ -57,7 +57,7 @@ describe('shared market header', () => {
     fixture.componentRef.setInput('showInventory', showInventory);
     fixture.detectChanges();
     http
-      .expectOne('/api/course/course-cohorts/me?page=0&size=100')
+      .expectOne('/api/course/course-cohorts/me?page=0&size=100&status=ACTIVE')
       .flush({ content: [], totalPages: 1 });
     if (showInventory) {
       const request = http.expectOne(ACCOUNT_URL);
@@ -106,18 +106,6 @@ describe('shared market header', () => {
     expect(data.walletOf('c-1')).toEqual({ available: 75, reserved: 20 });
     expect(data.walletOf('c-2')).toBeUndefined();
     http.expectNone(ACCOUNT_URL);
-  });
-
-  it.each([
-    ['/courses/c-1/market', 'showcase'],
-    ['/courses/c-1/market/offers/7', 'catalog'],
-    ['/o/tup/courses/c-1/market/auctions/a-9', 'auctions'],
-    ['/o/tup/courses/c-1/market?tab=x', 'showcase'],
-  ])('marks the tab of %s as %s, with or without an organisation prefix', async (url, id) => {
-    const { fixture } = await render('', false);
-    await TestBed.inject(Router).navigateByUrl(url);
-    const header = fixture.componentInstance as unknown as { activeSection(): string };
-    expect(header.activeSection()).toBe(id);
   });
 
   it('shows no wallet to staff and never asks Accounting', async () => {

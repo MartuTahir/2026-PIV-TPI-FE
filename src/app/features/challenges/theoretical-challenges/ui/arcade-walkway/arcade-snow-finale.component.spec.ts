@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { ArcadeWalkwayComponent } from './arcade-walkway.component';
 import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
 import { CABLECAR_DURATION_MS, CABLE_SLOPE, CABLE_HANGER_Y, cablecarFrame } from './snow-cablecar';
@@ -149,7 +149,7 @@ describe('Snow cablecar and background avalanche', () => {
     ).toBeLessThanOrEqual(width);
   });
   it('uses every existing nonhuman pet unchanged and at its existing scale', () => {
-    for (const kind of PET_KINDS) {
+    for (const kind of STUDENT_PET_IDS) {
       fixture.componentRef.setInput('pet', { kind });
       fixture.detectChanges();
       expect(visual().sprite()).toEqual(walkway.spriteStyle(walkway.player().idle));

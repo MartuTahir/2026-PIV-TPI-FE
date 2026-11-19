@@ -172,7 +172,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('gives every card the same weight when splitting evenly, and shows what each is worth', async () => {
+  it('gives every card the same weight when splitting evenly, and shows the same number as its percentage', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -183,7 +183,12 @@ describe('TestCardsSectionComponent', () => {
 
     fixture.detectChanges();
 
-    expect(store.cards().map(card => card.points)).toEqual([1, 1, 1]);
+    expect(store.cards().map(card => card.points)).toEqual([33.33, 33.33, 33.33]);
+    const weights = Array.from(
+      host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
+      input => input.value,
+    );
+    expect(weights).toEqual(['33.33', '33.33', '33.33']);
     const percentages = Array.from(
       host.querySelectorAll('[data-testid="points-percentage"]'),
       element => element.textContent?.trim(),
@@ -226,6 +231,42 @@ describe('TestCardsSectionComponent', () => {
     expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
     expect(options).not.toContain('ar.edu.utn.visible.PublicTest');
     http.verify();
+  });
+
+  it('validates each component card with the dialect of its own test file', async () => {
+    fixture.componentRef.setInput('language', {
+      javaTestSelectors: true,
+      gradingProfile: 'java21-junit',
+    });
+    fixture.componentRef.setInput('testFiles', [
+      {
+        path: 'tests/components/api/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    await loadProfiles();
+    store.markAllTouched();
+    store.addCard('methods', 'Node');
+    store.updateCard(store.cards()[0].uid, {
+      className: 'src/sum.spec.ts',
+      methods: ['adds, but slowly'],
+    });
+    store.addCard('methods', 'Java');
+    store.updateCard(store.cards()[1].uid, {
+      className: 'ar.edu.utn.OrdersTest',
+      methods: ['placesOrder'],
+    });
+    fixture.detectChanges();
+
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('app-test-card'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('adds, but slowly');
+    expect(cards[0].textContent).not.toContain('no es un nombre de método válido');
+    expect(cards[1].textContent).not.toContain('no es un nombre de método válido');
   });
 
   it('shows the manual-class notice once for all the cards, not once per card', async () => {
@@ -421,5 +462,47 @@ describe('TestCardsSectionComponent when the language changes', () => {
     expect(fixture.componentInstance.addDisabledReason()).toBe(
       '[en] Elegí un perfil de ejecución para agregar pruebas.',
     );
+  });
+});
+
+describe('TestCardsSectionComponent nouns', () => {
+  function create(
+    language: { javaTestSelectors: boolean; gradingProfile: string | null },
+    testFiles: { path: string; content: string }[],
+  ): TestCardsSectionComponent {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
+      ],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    fixture.componentRef.setInput('language', language);
+    fixture.componentRef.setInput('testFiles', testFiles);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('names Vitest test files and tests as files and tests, even with a test tree', () => {
+    const section = create({ javaTestSelectors: false, gradingProfile: 'node22-vitest' }, [
+      { path: 'tests/hidden/index.spec.js', content: "it('adds', () => {});" },
+    ]);
+
+    expect(section.classNoun()).toBe('archivo');
+    expect(section.methodNoun()).toBe('test');
+  });
+
+  it('keeps naming Java test classes and methods as classes and methods', () => {
+    const section = create({ javaTestSelectors: true, gradingProfile: 'java21-junit' }, [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+    ]);
+
+    expect(section.classNoun()).toBe('clase');
+    expect(section.methodNoun()).toBe('método');
   });
 });

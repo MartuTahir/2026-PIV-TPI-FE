@@ -236,8 +236,10 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.querySelector('p[role="status"][aria-live="polite"]')?.textContent).toContain(
       'Mostrando 2 de 5 respuestas',
     );
+    // The filters only: the page size of the pager below is a select too.
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
+      .filter(element => !(element.nativeElement as HTMLElement).closest('generic-pagination'))
       .map(element => element.componentInstance as GenericSelect);
     expect(selects.map(select => select.label())).toEqual([
       'Versión',
@@ -480,6 +482,34 @@ describe('RectifyAnswersPageComponent', () => {
     contentLoading.set(false);
   });
 
+  it('recarga al volver a la pestaña, sin temporizador, salvo cargando o rectificando una', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    try {
+      const fixture = render();
+      const back = (): void => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Actualizar estado');
+      reload.mockClear();
+      back();
+      expect(reload).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(true);
+      back();
+      expect(reload).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      loading.set(true);
+      back();
+      expect(reload).toHaveBeenCalledTimes(1);
+      loading.set(false);
+      fixture.componentInstance.selected.set(answer());
+      back();
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      loading.set(false);
+      vi.restoreAllMocks();
+    }
+  });
+
   it('muestra carga y error del contenido con un reintento propio', () => {
     versionsValue.set(undefined);
     contentLoading.set(true);
@@ -673,6 +703,26 @@ describe('RectifyAnswersPageComponent', () => {
     pending.complete();
     expect(reload).not.toHaveBeenCalled();
     expect(page.notice()).toBe(false);
+  });
+
+  it('pagina las respuestas de a diez y vuelve a la primera página al cambiar un filtro', () => {
+    value.set(Array.from({ length: 12 }, (_, i) => answer({ correctionId: `c-${i}` })));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const shown = (): (string | null)[] =>
+      [...host.querySelectorAll('[data-correction]')].map(card =>
+        card.getAttribute('data-correction'),
+      );
+    expect(shown()).toHaveLength(10);
+    expect(host.querySelector('generic-pagination')).not.toBeNull();
+
+    (fixture.componentInstance as unknown as { setPage(page: number): void }).setPage(1);
+    fixture.detectChanges();
+    expect(shown()).toEqual(['c-10', 'c-11']);
+
+    queryParams.next(convertToParamMap({ result: 'partial' }));
+    fixture.detectChanges();
+    expect(shown()[0]).toBe('c-0');
   });
 
   it('mantiene las respuestas a la vista mientras se recargan', () => {

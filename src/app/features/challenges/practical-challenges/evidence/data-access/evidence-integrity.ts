@@ -33,12 +33,24 @@ export interface MatchedFragment {
   readonly snippetB?: string | null;
 }
 
+/**
+ * The attention a similarity asks for, decided by the backend with its calibrated thresholds: NONE when no
+ * similar submission was stored, LOW when one was stored below them, MEDIUM worth a look, HIGH to open first.
+ */
+export type SimilarityLevel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+
 export interface SimilarityPair {
   readonly otherAttemptId: string;
   readonly otherStudentId: string | null;
-  /** From 0 to 1. */
+  /** From 0 to 1: the share of the smaller submission's own code found in the other. */
   readonly score: number;
+  /** Absent from a backend older than the calibrated levels. */
+  readonly level?: SimilarityLevel;
   readonly computedAt: string;
+  /** Which attempt of its student the other one is; absent from a backend that does not send it yet. */
+  readonly otherAttemptOrdinal?: number | null;
+  /** When the other attempt was submitted; absent from a backend that does not send it yet. */
+  readonly otherSubmittedAt?: string | null;
   readonly fragments: readonly MatchedFragment[];
 }
 
@@ -57,10 +69,12 @@ export interface CodeProvenance {
   readonly pastedChars: number;
   readonly aiSimilarChars: number;
   readonly unexplainedChars: number;
+  /** Characters an agent edit added that nobody typed or pasted; absent in older responses. */
+  readonly agentAppliedChars?: number;
   readonly totalChars: number;
 }
 
-export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained';
+export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained' | 'agentApplied';
 
 export interface ProvenanceShare {
   readonly key: ProvenanceKey;
@@ -71,13 +85,14 @@ export interface ProvenanceShare {
 
 const PERCENT = 100;
 
-/** The four origins in display order, each with its share of the total. */
+/** The five origins in display order, each with its share of the total. */
 export function provenanceShares(provenance: CodeProvenance): readonly ProvenanceShare[] {
   const parts: readonly (readonly [ProvenanceKey, number])[] = [
     ['typed', provenance.typedChars],
     ['pasted', provenance.pastedChars],
     ['aiSimilar', provenance.aiSimilarChars],
     ['unexplained', provenance.unexplainedChars],
+    ['agentApplied', provenance.agentAppliedChars ?? 0],
   ];
   const total = parts.reduce((sum, [, chars]) => sum + Math.max(0, chars), 0);
   return parts.map(([key, chars]) => ({
@@ -103,8 +118,22 @@ export interface CourseIntegrityRow {
   /** Review signals plus a chain break: what sets the order to open the attempts. */
   readonly priorityCount: number;
   readonly maxSimilarity: number | null;
+  /** Attention the highest similarity asks for; absent from a backend older than the calibrated levels. */
+  readonly similarityLevel?: SimilarityLevel | null;
   readonly similarityStatus: SimilarityStatus;
   readonly origin: IntegrityOrigin | null;
+  /** Which attempt of its student this is; absent from a backend that does not send it yet. */
+  readonly attemptOrdinal?: number | null;
+  /** When the attempt was submitted; absent from a backend that does not send it yet. */
+  readonly submittedAt?: string | null;
+  /** How the last correction ended (`COMPLETED`, `NO_COMPILE`, `ERROR`, ...); null without one. */
+  readonly correctionStatus?: string | null;
+  /** Technical quality 0-100 of the last correction; null without one. */
+  readonly quality?: number | null;
+  /** The attempt it looks most like; absent from a backend that does not send it yet. */
+  readonly mostSimilarAttemptId?: string | null;
+  /** The student of the attempt it looks most like. */
+  readonly mostSimilarStudentId?: string | null;
 }
 
 export interface CourseIntegrity {

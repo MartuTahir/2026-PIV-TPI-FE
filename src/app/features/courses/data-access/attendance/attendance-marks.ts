@@ -1,4 +1,5 @@
 import { AttendanceRosterStudent, AttendanceStatus } from './attendance.models';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Code of the system status that means the student was in the class. */
 export const ATTENDANCE_PRESENT_CODE = 'PRESENT';
@@ -95,9 +96,5 @@ export function toggleAttendanceTag(
 
 /** A text without accents or capitals, to compare a name with what the professor typed. */
 export function plainText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+  return foldText(text);
 }

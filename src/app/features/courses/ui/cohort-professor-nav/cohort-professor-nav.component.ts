@@ -48,9 +48,16 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+  {
+    id: 'review-queue',
+    label: 'courses.nav.reviewQueue',
+    path: 'review-queue',
+    icon: 'search',
+  },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
-  { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  // The staff's tab holds the shop and the movements of the course, so it is named Economía.
+  { id: 'market', label: 'courses.nav.economy', path: 'market', icon: 'bag' },
   {
     id: 'ai-consumption',
     label: 'courses.nav.aiConsumption',
@@ -65,9 +72,22 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-  { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
 ];
+
+/** The student's notebook (llm-service): between the course content and Mi progreso. */
+const NOTEBOOK_TAB: NavTab = {
+  id: 'notebook',
+  label: 'courses.nav.myNotebook',
+  path: 'notebook',
+  icon: 'book',
+};
+
+/** Puts the notebook right after "General", where the student starts reading the course. */
+function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
+  const general = tabs.findIndex(tab => tab.id === GENERAL_TAB.id);
+  return [...tabs.slice(0, general + 1), NOTEBOOK_TAB, ...tabs.slice(general + 1)];
+}
 
 /**
  * Presentational navigation bar for the professor and student cohort layout.
@@ -270,6 +290,8 @@ export class CohortProfessorNavComponent {
   readonly canViewDashboard = input<boolean>(false);
   /** Whether the user holds the code of the teacher panel; off hides its tab. */
   readonly canViewTeacherPanel = input<boolean>(false);
+  /** Whether the user can read attempt evidence: the capability the review queue route asks for. */
+  readonly canViewAttemptEvidence = input<boolean>(false);
   /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
   private readonly myAiCreditsTab: NavTab = {
     id: 'my-ai-credits',
@@ -281,10 +303,10 @@ export class CohortProfessorNavComponent {
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
-      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
+      // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
       const tabs = this.aiEnabled()
-        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        ? [...withNotebookTab(STUDENT_COURSE_TABS), this.myAiCreditsTab]
         : STUDENT_COURSE_TABS;
       return tabs.filter(tab => !hidden.includes(tab.id));
     }
@@ -293,6 +315,7 @@ export class CohortProfessorNavComponent {
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
         (tab.id !== 'teacher-panel' || this.canViewTeacherPanel()) &&
+        (tab.id !== 'review-queue' || this.canViewAttemptEvidence()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

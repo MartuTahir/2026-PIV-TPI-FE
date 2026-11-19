@@ -6,29 +6,12 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
 import {
-  CatalogManageListPageComponent,
   DEFAULT_HEADING,
   DEFAULT_SUBTITLE,
   STUDENT_HEADING,
   STUDENT_SUBTITLE,
-} from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
-import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
-import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
-import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
-import { StaffEconomyPageComponent } from '../accounting/pages/staff-economy-page/staff-economy-page.component';
-import { StaffMovementsShellComponent } from '../accounting/pages/staff-movements-shell/staff-movements-shell.component';
+} from './pages/catalog-manage-list-page/catalog-manage-list-headings';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
-import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
-import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
-import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
-import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
-import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
-import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
-import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
-import { ChestsManagePageComponent } from './pages/chests-manage-page/chests-manage-page.component';
-import { ChestPublishManagePageComponent } from './pages/chest-publish-manage-page/chest-publish-manage-page.component';
-import { ChestEditManagePageComponent } from './pages/chest-edit-manage-page/chest-edit-manage-page.component';
-import { ChestDetailManagePageComponent } from './pages/chest-detail-manage-page/chest-detail-manage-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -44,27 +27,51 @@ const canPickCatalogCohort: CanMatchFn = () =>
  * (`/courses/:cohortId/market`), which supplies `courseId` as route data.
  */
 export const MANAGE_COURSE_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./pages/catalog-manage-page/catalog-manage-page.component').then(
+        m => m.CatalogManagePageComponent,
+      ),
+  },
   {
     path: 'publish',
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-    component: PublishOfferPageComponent,
+    loadComponent: () =>
+      import('./pages/publish-offer-page/publish-offer-page.component').then(
+        m => m.PublishOfferPageComponent,
+      ),
   },
   {
     path: 'edit/:offerId',
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-    component: EditOfferPageComponent,
+    loadComponent: () =>
+      import('./pages/edit-offer-page/edit-offer-page.component').then(
+        m => m.EditOfferPageComponent,
+      ),
   },
   // The section was called Análisis: its old links land on the screen that replaced it.
   { path: 'sales', redirectTo: 'movements', pathMatch: 'full' },
   {
     path: 'movements',
     title: () => inject(I18nPort).t('marketplace.professor.nav.movements'),
-    component: StaffMovementsShellComponent,
+    // A tab of the market header, like the other sections: its shell draws the market tabs.
+    loadComponent: () =>
+      import('../accounting/pages/staff-movements-shell/staff-movements-shell.component').then(
+        m => m.StaffMovementsShellComponent,
+      ),
     children: [
-      { path: '', pathMatch: 'full', component: StaffEconomyPageComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('../accounting/pages/staff-economy-page/staff-economy-page.component').then(
+            m => m.StaffEconomyPageComponent,
+          ),
+      },
       // The ranking left this section (it has its own in the menu): its old links land here.
       { path: '**', redirectTo: '' },
     ],
@@ -73,23 +80,43 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     path: 'auctions',
     title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
     children: [
-      { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/auctions-manage-page/auctions-manage-page.component').then(
+            m => m.AuctionsManagePageComponent,
+          ),
+      },
       {
         path: 'new',
         title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
         canDeactivate: [unsavedChangesGuard],
-        component: AuctionFormPageComponent,
+        loadComponent: () =>
+          import('./pages/auction-form-page/auction-form-page.component').then(
+            m => m.AuctionFormPageComponent,
+          ),
       },
       {
         path: ':auctionId',
         title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
         children: [
-          { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/auction-detail-manage-page/auction-detail-manage-page.component').then(
+                m => m.AuctionDetailManagePageComponent,
+              ),
+          },
           {
             path: 'edit',
             title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
             canDeactivate: [unsavedChangesGuard],
-            component: AuctionFormPageComponent,
+            loadComponent: () =>
+              import('./pages/auction-form-page/auction-form-page.component').then(
+                m => m.AuctionFormPageComponent,
+              ),
           },
         ],
       },
@@ -99,23 +126,43 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     path: 'goals',
     title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
     children: [
-      { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/course-goals-manage-page/course-goals-manage-page.component').then(
+            m => m.CourseGoalsManagePageComponent,
+          ),
+      },
       {
         path: 'publish',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
-        component: PublishGoalPageComponent,
+        loadComponent: () =>
+          import('./pages/publish-goal-page/publish-goal-page.component').then(
+            m => m.PublishGoalPageComponent,
+          ),
       },
       {
         path: ':goalId',
         title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
         children: [
-          { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/goal-detail-manage-page/goal-detail-manage-page.component').then(
+                m => m.GoalDetailManagePageComponent,
+              ),
+          },
           {
             path: 'edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
-            component: EditGoalPageComponent,
+            loadComponent: () =>
+              import('./pages/edit-goal-page/edit-goal-page.component').then(
+                m => m.EditGoalPageComponent,
+              ),
           },
         ],
       },
@@ -125,28 +172,48 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     path: 'chests',
     title: () => inject(I18nPort).t('marketplace.chests.manage.title'),
     children: [
-      { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
       {
-        path: 'publish',
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
-        component: ChestPublishManagePageComponent,
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/chests-manage-page/chests-manage-page.component').then(
+            m => m.ChestsManagePageComponent,
+          ),
       },
       {
         path: 'new',
-        redirectTo: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+        loadComponent: () =>
+          import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
+            m => m.ChestPublishManagePageComponent,
+          ),
+      },
+      {
+        path: 'publish',
+        redirectTo: 'new',
         pathMatch: 'full',
       },
       {
         path: ':chestId',
         title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
         children: [
-          { path: '', pathMatch: 'full', component: ChestDetailManagePageComponent },
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/chest-detail-manage-page/chest-detail-manage-page.component').then(
+                m => m.ChestDetailManagePageComponent,
+              ),
+          },
           {
             path: 'edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
-            component: ChestEditManagePageComponent,
+            loadComponent: () =>
+              import('./pages/chest-edit-manage-page/chest-edit-manage-page.component').then(
+                m => m.ChestEditManagePageComponent,
+              ),
           },
         ],
       },
@@ -171,7 +238,10 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [canPickCatalogCohort],
-    component: CatalogManageListPageComponent,
+    loadComponent: () =>
+      import('./pages/catalog-manage-list-page/catalog-manage-list-page.component').then(
+        m => m.CatalogManageListPageComponent,
+      ),
     data: {
       heading: DEFAULT_HEADING,
       subtitle: DEFAULT_SUBTITLE,
@@ -181,7 +251,10 @@ export const MARKETPLACE_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    component: CatalogManageListPageComponent,
+    loadComponent: () =>
+      import('./pages/catalog-manage-list-page/catalog-manage-list-page.component').then(
+        m => m.CatalogManageListPageComponent,
+      ),
     data: {
       mode: 'enter',
       heading: STUDENT_HEADING,
@@ -225,7 +298,10 @@ export const MARKETPLACE_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         canMatch: [permissionGuard('manageCourseCatalog')],
-        component: CatalogManageListPageComponent,
+        loadComponent: () =>
+          import('./pages/catalog-manage-list-page/catalog-manage-list-page.component').then(
+            m => m.CatalogManageListPageComponent,
+          ),
         data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
       },
       {

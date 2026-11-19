@@ -26,6 +26,12 @@ export interface HelpTopic {
   readonly titleKey: string;
   /** Translation keys of the steps (1 to 3). */
   readonly stepKeys: HelpStepKeys;
+  /**
+   * Translation key of a short text for staff (professor, manager, admin), who read the help in one
+   * tooltip instead of step by step. Optional: without it, staff reads every step joined in order.
+   * It says the same as the steps, only shorter; the students never see it.
+   */
+  readonly staffKey?: string;
 }
 
 /** Equipped pet mascot of the student, normalized against the 20-pet catalog. */

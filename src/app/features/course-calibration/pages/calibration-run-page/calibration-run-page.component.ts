@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -23,12 +24,14 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -36,6 +39,7 @@ import {
   errorWithinPar14,
   failureAnswer,
   formatScore,
+  GoldenSetVersion,
   isDimension,
   isFinalRun,
   maeWithinPar14,
@@ -46,6 +50,7 @@ import {
   runTone,
   ScoreCorrection,
 } from '../../data-access/calibration.models';
+import { CalibrationModelsService, relaunchModelOf } from '../../data-access/calibration-models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -106,11 +111,33 @@ export interface PendingCorrection extends ScoreCorrection {
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class CalibrationRunPageComponent implements LeaveConfirmable {
+  protected readonly pageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.run.metrics',
+  );
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly modelsApi = inject(CalibrationModelsService);
   private readonly corrections = inject(GoldenSetCorrectionService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -124,6 +151,10 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The models a relaunch may use: the run's own, while it is still offered. */
+  private readonly models = this.modelsApi.modelsResource(() => this.courseId());
+  /** The models answered (or failed): publishing waits, so a slow read is not told as a failure. */
+  readonly modelsReady = computed(() => !!this.models.value() || !!this.models.error());
   /** The page shows a failed read of the run and of its metrics itself. */
   readonly run = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
@@ -421,6 +452,9 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     this.pending.update(current => current.filter(other => other !== correction));
   }
 
+  /** The discard drops the reasons the teacher wrote, so it waits for a confirmation. */
+  readonly discardConfirmOpen = signal(false);
+
   /** Drops every pending correction, for when the Golden Set already moved on. */
   discardPending(): void {
     this.pending.set([]);
@@ -432,15 +466,20 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     return `${item.case_id}:${item.dimension}`;
   }
 
-  /** Publishes the next version of the Golden Set and goes back to calibrate with it. */
+  /**
+   * Publishes the next version of the Golden Set and calibrates again with it: same rubric, same
+   * model, the corrected cases. The teacher lands on the launch page following the new run.
+   */
   publish(): void {
     const courseId = this.courseId();
-    const versionId = this.current()?.golden_set_version_id;
+    const run = this.current();
+    const versionId = run?.golden_set_version_id;
     if (
       !courseId ||
       !versionId ||
       this.pending().length === 0 ||
       this.publishing() ||
+      !this.modelsReady() ||
       this.newerVersion()
     ) {
       return;
@@ -452,27 +491,78 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: version => {
-          this.publishing.set(false);
           this.pending.set([]);
-          this.toast.success(
-            this.i18n.t('courses.calibration.runDetail.published', { version: version.version }),
-          );
-          void this.router.navigate(['/courses', courseId, 'ai-consumption', 'calibration'], {
-            queryParams: { tab: 'calibration' },
-          });
+          this.relaunch(courseId, run?.rubric_version_id, version, run?.model_deployment_id);
         },
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.publishProblem.set(this.publishFailureText(failure));
-          // The versions may have changed: a draft left, a version maybe published, or a 409
-          // because another tab created a draft. Reading them again shows it.
+          // The versions may have changed: a draft left, a version maybe published, a 409
+          // because another tab created a draft, or a 404 for a version that is gone. Reading
+          // them again shows it.
+          const status = failureAnswer(failure)?.status;
           if (
             failure instanceof CorrectionDraftLeftError ||
             failure instanceof PublishUnconfirmedError ||
-            failureAnswer(failure)?.status === 409
+            status === 409 ||
+            status === 404
           ) {
             this.goldenSetVersions.reload();
           }
+        },
+      });
+  }
+
+  /**
+   * Starts the calibration with the corrected Golden Set, the rubric and the model of this run,
+   * then follows the new run on the launch page. The corrections are already published: a failed
+   * start says so and leaves the teacher on the launch page to start it from there.
+   */
+  private relaunch(
+    courseId: string,
+    rubricVersionId: string | undefined,
+    version: GoldenSetVersion,
+    deploymentId: string | undefined,
+  ): void {
+    const launch = ['/courses', courseId, 'ai-consumption', 'calibration', 'launch'];
+    const model = relaunchModelOf(
+      deploymentId,
+      this.models.value()?.items ?? [],
+      !!this.models.error(),
+    );
+    if (!rubricVersionId || !('id' in model)) {
+      // Never another model in its place: the corrections are published, the rest is up to them.
+      this.publishing.set(false);
+      if (rubricVersionId && 'refusal' in model) {
+        this.toast.warning(
+          `${this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version })} ${this.i18n.t(`calibrationFlow.history.relaunch${model.refusal}`)}`,
+        );
+      } else {
+        this.toast.success(
+          this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
+        );
+      }
+      void this.router.navigate(launch);
+      return;
+    }
+    this.runsApi
+      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), model.id)
+      .pipe(
+        finalize(() => this.publishing.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: started => {
+          this.toast.success(
+            this.i18n.t('calibrationFlow.scores.relaunched', { version: version.version }),
+          );
+          void this.router.navigate(launch, { queryParams: { run: started.id } });
+        },
+        error: () => {
+          this.toast.warning(
+            this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version }),
+          );
+          void this.router.navigate(launch);
         },
       });
   }
@@ -530,8 +620,13 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       });
     }
     // A 409: the Golden Set already has a draft or a newer version than the one the run used.
+    // A 404: the version is gone, or it is not of this organization (llm-service answers alike).
+    const status = failureAnswer(failure)?.status;
+    if (status === 404) {
+      return this.i18n.t('courses.calibration.runDetail.publishGone');
+    }
     return this.i18n.t(
-      failureAnswer(failure)?.status === 409
+      status === 409
         ? 'courses.calibration.runDetail.publishConflict'
         : 'courses.calibration.runDetail.publishFailed',
     );

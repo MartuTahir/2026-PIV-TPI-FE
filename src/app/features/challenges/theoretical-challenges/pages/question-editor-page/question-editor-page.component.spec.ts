@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { DebugElement, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -140,6 +140,10 @@ describe('QuestionEditorPageComponent', () => {
     return element;
   };
 
+  /** The title of the workspace: the question, then the type once there is one. */
+  const workspaceTitle = (): string | undefined =>
+    query('app-question-workspace .workspace-title').textContent?.replace(/s+/g, ' ').trim();
+
   const typeInto = (element: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
     element.value = value;
     element.dispatchEvent(new Event('input'));
@@ -149,19 +153,18 @@ describe('QuestionEditorPageComponent', () => {
   const typeByPlaceholder = (placeholder: string, value: string): void =>
     typeInto(query<HTMLInputElement>(`input[placeholder="${placeholder}"]`), value);
 
-  /** Picks a type in the panel, turning its pages when the type is not on the one shown. */
+  /** Two written options, so a new multiple choice gets past the check of empty options (H-01). */
+  const writeTwoOptions = (): void => {
+    typeByPlaceholder('Texto de la opción 1', 'A');
+    typeByPlaceholder('Texto de la opción 2', 'B');
+  };
+
+  /** Picks a type in the sidebar: every type is listed, so no page has to be turned. */
   const chooseType = (type: string): void => {
     const label = TestBed.inject(I18nPort).t(`myQuiz.types.${type}`);
-    const row = (): HTMLButtonElement | undefined =>
-      Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
-      ).find(candidate => candidate.querySelector('.type-title')?.textContent?.trim() === label);
-    for (const control of ['Página siguiente', 'Página anterior', 'Página anterior']) {
-      if (row()) break;
-      query<HTMLButtonElement>(`generic-pagination button[aria-label="${control}"]`).click();
-      fixture.detectChanges();
-    }
-    const target = row();
+    const target = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
     if (!target) {
       throw new Error(`Type not offered by the panel: ${type}`);
     }
@@ -404,25 +407,31 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['C', 'A', 'B']);
     });
 
-    it('goes back to the bank with created param once the question is created', () => {
+    it('stays in the editor once the question is created, and "Listo" goes back with created param', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      clickButton('Listo');
+
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
     });
 
-    it('has a single save button, with no "Crear y cargar otra", when creating and when editing', () => {
+    it('has a single save button, labelled "Guardar y crear otra", and no "Crear pregunta"', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Crear pregunta')).toHaveLength(0);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('does not offer "Crear y cargar otra" when editing a question', () => {
@@ -440,7 +449,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(7);
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(page.selectedCategoryIds()).toEqual([8]);
-      expect(query('app-question-workspace .types-head p').textContent).toContain(
+      expect(query('app-question-workspace .workspace-subtitle').textContent).toContain(
         'Copia de una pregunta existente',
       );
       expect(pageText()).not.toContain('#7');
@@ -492,16 +501,79 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), text);
     };
 
-    it('is offered before the save when creating', () => {
+    it('is the only save when creating, and it is the primary button', () => {
       render();
 
-      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra', 'Crear pregunta']);
+      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra']);
+      expect(saveButton().classList.contains('tpi-btn-primary')).toBe(true);
     });
 
-    it('is not offered when editing a question', () => {
+    it('exits with "Cancelar" before any save and with "Listo" after one', () => {
+      render();
+      expect(footButtons()[0]).toBe('Cancelar');
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(footButtons()).toEqual(['Listo', 'Guardar y crear otra']);
+    });
+
+    it('goes back to the bank with the id of the last question created', () => {
+      render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(of({ ...EXISTING_ITEM, itemId: 100 }));
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+
+      clickButton('Listo');
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 100 },
+      });
+    });
+
+    it('marks the last question created when the panel is closed (X, Esc) after a save', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      page.close();
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 99 },
+      });
+    });
+
+    it('lets "Listo" leave without asking on a pristine form, and asks when it has edits', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
+
+      form().statement.set('Half written');
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(false);
+      expect(page.pendingNavigation()).not.toBeNull();
+    });
+
+    it('keeps "Cancelar" going back to the bank without created param', () => {
+      render();
+
+      clickButton('Cancelar', query('.editor-foot'));
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    });
+
+    it('is not offered when editing a question, which keeps its own buttons', () => {
       render('7');
 
       expect(footButtons().some(label => label.includes('crear otra'))).toBe(false);
+      expect(footButtons().some(label => label.includes('Listo'))).toBe(false);
+      expect(buttonsWithText('Guardar cambios')).toHaveLength(1);
+      expect(buttonsWithText('Cancelar', query('.editor-foot'))).toHaveLength(1);
     });
 
     it('saves, says so, and stays on the page without going back to the bank', () => {
@@ -609,15 +681,34 @@ describe('QuestionEditorPageComponent', () => {
       expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
     });
 
-    it('leaves the plain save going back to the bank', () => {
+    it('ignores "Listo" and every close path while a save is running', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(new Subject<TheoryItem>());
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+      navigateSpy.mockClear();
+
+      const done = buttonsWithText('Listo', query('.editor-foot'))[0];
+      expect(page.isSaving()).toBe(true);
+      expect(done.disabled).toBe(true);
+
+      page.done();
+      page.close();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('submits with the footer button through the same save-and-another path', () => {
       render();
       writeClaim();
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
-        queryParams: { created: 99 },
-      });
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(form().statement()).toBe('');
     });
   });
 
@@ -639,7 +730,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'A claim');
     };
 
-    it('saves with Ctrl + Enter, as the plain save does', () => {
+    it('saves with Ctrl + Enter, as "Guardar y crear otra" does', () => {
       render();
       claim();
 
@@ -647,7 +738,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledTimes(1);
       expect(event.defaultPrevented).toBe(true);
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
     });
 
     it('saves with Cmd + Enter', () => {
@@ -745,7 +836,9 @@ describe('QuestionEditorPageComponent', () => {
 
   describe('the panel of types (HU122)', () => {
     const rows = (): HTMLButtonElement[] =>
-      Array.from(host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'));
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
+      );
 
     for (const [mode, itemId] of [
       ['new', undefined],
@@ -759,9 +852,9 @@ describe('QuestionEditorPageComponent', () => {
 
         expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
         expect(foot.querySelector('app-theory-item-form')).toBeNull();
-        // Cancel and, when editing, the retirement on the left; on the right the save, which a new
-        // question has beside "save and create another".
-        expect(foot.querySelectorAll('button')).toHaveLength(3);
+        // On the left the cancel and, when editing, the retirement; on the right the save, which
+        // creating a question names "save and create another" (it is the only way to create).
+        expect(foot.querySelectorAll('button')).toHaveLength(mode === 'edit' ? 3 : 2);
       });
 
       it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
@@ -787,9 +880,9 @@ describe('QuestionEditorPageComponent', () => {
       expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
       expect(form().type()).toBe('MULTIPLE_CHOICE');
       expect(page.typeChoices()).toHaveLength(12);
-      // The first page holds the six most used; the preselected one is marked.
-      expect(rows()).toHaveLength(6);
-      expect(rows().filter(row => row.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+      // Every type is listed, with no pages; the preselected one is checked.
+      expect(rows()).toHaveLength(12);
+      expect(rows().filter(row => row.getAttribute('aria-checked') === 'true')).toHaveLength(1);
     });
 
     it('starts a new question as the last type the professor created', () => {
@@ -839,7 +932,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(page.selectedType()).toBe('TRUE_FALSE');
       expect(
-        query('app-question-type-picker [aria-pressed="true"] .type-title').textContent?.trim(),
+        query('app-question-type-picker [aria-checked="true"]').getAttribute('aria-label'),
       ).toBe('Verdadero o falso');
       expect(form().type()).toBe('TRUE_FALSE');
     });
@@ -914,7 +1007,7 @@ describe('QuestionEditorPageComponent', () => {
 
       const enabled = rows().filter(row => !row.disabled);
       expect(enabled).toHaveLength(1);
-      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      expect(enabled[0].getAttribute('aria-checked')).toBe('true');
       // A click on a locked row is not an event, and the page ignores it as well.
       page.chooseType('TRUE_FALSE');
       expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
@@ -981,23 +1074,19 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
 
-      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
-        'Nueva pregunta',
-      );
-      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+      expect(workspaceTitle()).toBe('Nueva pregunta · Opción múltiple');
+      expect(query('app-question-workspace .workspace-subtitle').textContent?.trim()).toBe(
         'Se guarda en el banco de preguntas de este curso.',
       );
       expect(pageText()).not.toContain('autocorregibles');
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('names the version an edit will create instead of explaining it', () => {
       render('7');
 
-      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
-        'Editar pregunta',
-      );
-      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+      expect(workspaceTitle()).toBe('Editar pregunta · Opción múltiple');
+      expect(query('app-question-workspace .workspace-subtitle').textContent?.trim()).toBe(
         'Versión 1 de 1. El tipo no se puede cambiar.',
       );
       expect(pageText()).not.toContain('HU10');
@@ -1015,10 +1104,10 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
       const enabled = Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
       ).filter(row => !row.disabled);
       expect(enabled).toHaveLength(1);
-      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      expect(enabled[0].getAttribute('aria-checked')).toBe('true');
       expect(pageText()).toContain('El tipo no se puede cambiar');
       expect(pageText()).toContain('Versión 1 de 1');
     });
@@ -1152,6 +1241,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       const page = render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1173,6 +1263,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1307,6 +1398,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
       submitForm();
       expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
@@ -1322,6 +1414,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1853,10 +1946,11 @@ describe('QuestionEditorPageComponent', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
       expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
 
@@ -1940,26 +2034,45 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'El peso de la opción 1 tiene que ser un número entero entre -100 y 100 %.',
+        'El peso de la opción 1 tiene que ser un número entre -100 y 100 %, con hasta 5 decimales.',
       );
     });
 
-    it('blocks submission when a weight has decimals, as the service only stores whole numbers', () => {
+    it('blocks submission when a weight has more than five decimals, as the service stores five', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 50);
-      form().updateMcWeight(1, 49.5);
-      form().updateMcWeight(2, 0.5);
+      form().updateMcWeight(1, 49.123456);
+      form().updateMcWeight(2, 0.123456);
       fixture.detectChanges();
 
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'Los pesos de las opciones 2 y 3 tienen que ser números enteros entre -100 y 100 %.',
+        'Los pesos de las opciones 2 y 3 tienen que ser números entre -100 y 100 %, con hasta 5 decimales.',
       );
+    });
+
+    it('names an empty option as empty, and drops the banner once the question is valid again (H-02)', () => {
+      const page = render();
+      chooseType('MULTIPLE_CHOICE');
+      fillOptions('A', '');
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toBe('Las opciones no pueden estar vacías.');
+
+      typeByPlaceholder('Texto de la opción 2', 'B');
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
     });
 
     it('splits the 100 evenly among the right options, keeping what the wrong ones subtract', () => {
@@ -1986,7 +2099,7 @@ describe('QuestionEditorPageComponent', () => {
       markCorrect(2);
       markCorrect(3);
 
-      expect(form().mcWeights()).toEqual([34, 33, 33]);
+      expect(form().mcWeights()).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
@@ -2044,7 +2157,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
-    it('orders the right options as numbers, so option 3 and not 11 takes the leftover point', () => {
+    it('orders the right options as numbers, so option 11 (the last one) takes the leftover hundredths', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
@@ -2057,7 +2170,7 @@ describe('QuestionEditorPageComponent', () => {
       form().toggleMcCorrectOption(10);
 
       const weights = form().mcWeights();
-      expect([weights[2], weights[3], weights[10]]).toEqual([34, 33, 33]);
+      expect([weights[2], weights[3], weights[10]]).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('keeps the right options when the mode changes', () => {
@@ -2146,7 +2259,8 @@ describe('QuestionEditorPageComponent', () => {
   });
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
-    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
+    const RUBRIC =
+      'Una respuesta correcta y completa. Se usa para sugerir la corrección cuando no corrige la IA; el alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,
@@ -2250,6 +2364,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -2277,8 +2392,9 @@ describe('QuestionEditorPageComponent', () => {
     const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
     const dialog = (): HTMLElement | null =>
       host().querySelector('app-recalculation-confirm [role="dialog"]');
-    const weightBoxes = (): HTMLInputElement[] =>
-      Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
+    // The weight of a row is a select (generic-select), chosen by its value as text, as the editor spec does.
+    const weightSelects = (): DebugElement[] =>
+      fixture.debugElement.queryAll(By.css('generic-select.criterion-weight'));
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
       // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
@@ -2287,9 +2403,13 @@ describe('QuestionEditorPageComponent', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');
+      // A question the AI corrects is saved from its last step, the penalties: the criteria stay rendered.
+      form().goToStep(3);
+      fixture.detectChanges();
 
-      typeInto(weightBoxes()[0], '60.5');
-      typeInto(weightBoxes()[1], '39.5');
+      weightSelects()[0].triggerEventHandler('valueChange', '60.5');
+      weightSelects()[1].triggerEventHandler('valueChange', '39.5');
+      fixture.detectChanges();
       submitForm();
 
       expect(dialog()).not.toBeNull();
@@ -2707,7 +2827,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().courseHasAi()).toBe(false);
     });
 
-    it('creates an open answer asking the AI correction when the course has AI', () => {
+    it('creates an open answer with the AI correction off by default when the course has AI', () => {
       withCohort({ id: 'course-1', aiEnabled: true });
       render();
       chooseType('OPEN_ANSWER');
@@ -2716,7 +2836,61 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
+      expect(sentRequest(createItem)).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: false });
+    });
+
+    it('creates an open answer asking the AI correction when the professor turns it on', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().openInstructions.set('Use an example');
+      form().aiCorrection.set(true);
+      fixture.detectChanges();
+
+      // In steps: "Siguiente" three times, then the button that creates it.
+      expect(saveButton().textContent?.trim()).toBe('Siguiente');
+      submitForm();
+      submitForm();
+      submitForm();
+      expect(createItem).not.toHaveBeenCalled();
+      submitForm();
+
       expect(sentRequest(createItem)).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: true });
+    });
+
+    it('goes on with Ctrl+Enter before the last step, as "Siguiente" does', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().aiCorrection.set(true);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+      fixture.detectChanges();
+
+      expect(form().stepIndex()).toBe(1);
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('does not save while the weights of the criteria do not add up to 100', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().aiCorrection.set(true);
+      form().goToStep(3);
+      form().openCriteria.set([
+        { key: 'a', name: 'A', description: 'a', weight: 70 },
+        { key: 'b', name: 'B', description: 'b', weight: 40 },
+      ]);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(host().textContent).toContain('Los pesos de los criterios suman 110');
     });
 
     it('edits an open answer with the saved value and sends the choice', () => {
@@ -2726,7 +2900,9 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       expect(form().aiCorrection()).toBe(true);
 
+      // Turned off, the question is a single step again and the save button is back.
       form().aiCorrection.set(false);
+      fixture.detectChanges();
       submitForm();
 
       expect(sentRequest(updateItem)).toMatchObject({ aiCorrection: false });
@@ -2760,7 +2936,7 @@ describe('QuestionEditorPageComponent', () => {
       fixture.detectChanges();
       submitForm();
 
-      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: true });
+      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: false });
     });
 
     it('asks before leaving when only the switch changed', () => {

@@ -8,7 +8,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { forkJoin, map, of } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -35,6 +36,7 @@ import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
@@ -47,6 +49,10 @@ import {
   myAttemptState,
 } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../data-access/attempt-life-outcome.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
@@ -94,6 +100,7 @@ export class MyAttemptsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
   private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.queryParamMap, {
@@ -113,16 +120,17 @@ export class MyAttemptsPageComponent {
     computation: source => source,
   });
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly query = computed<MyAttemptsQuery>(() => {
     const params = this.params();
     const status = params.get('status') ?? '';
     const type = params.get('type');
     const page = Number(params.get('page') ?? 0);
-    const size = Number(params.get('size') ?? 12);
+    const size = Number(params.get('size') ?? PAGE_SIZE.list);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: [10, 12, 20].includes(size) ? size : 12,
+      size: parsePageSize(size, PAGE_SIZE.list),
       search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
@@ -145,6 +153,22 @@ export class MyAttemptsPageComponent {
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );
+  private readonly confirmedResults = rxResource({
+    params: () =>
+      (this.snapshot()?.data ?? []).filter(attempt => attempt.detail.status === 'COMPLETED'),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
   readonly total = computed(() => this.snapshot()?.pagination.totalItems ?? 0);
   readonly outOfRange = computed(() => this.total() > 0 && this.snapshot()?.data.length === 0);
   readonly statusOptions = computed(() => {
@@ -180,6 +204,11 @@ export class MyAttemptsPageComponent {
     );
     return (this.snapshot()?.data ?? []).map(attempt => {
       const detail = attempt.detail;
+      const confirmed =
+        !this.confirmedResults.isLoading() &&
+        (this.confirmedResults.hasValue() ? this.confirmedResults.value() : []).includes(
+          detail.attemptId,
+        );
       const action = myAttemptAction(attempt);
       const date = detail.startedAt ? new Date(detail.startedAt) : null;
       return {
@@ -193,13 +222,15 @@ export class MyAttemptsPageComponent {
           date && !Number.isNaN(date.getTime())
             ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
-        status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
+        status: this.i18n.t(
+          `submissionTracking.states.${!confirmed && detail.status === 'COMPLETED' ? 'completed' : myAttemptState(attempt)}`,
+        ),
         score:
-          detail.effectiveScore === null
+          !confirmed || detail.effectiveScore === null
             ? this.i18n.t('myAttempts.pendingScore')
             : this.regionalFormat.number(detail.effectiveScore, '1.0-2'),
         originalScore:
-          detail.score === null
+          !confirmed || detail.score === null
             ? this.i18n.t('myAttempts.pendingScore')
             : this.regionalFormat.number(detail.score, '1.0-2'),
         late: detail.late,

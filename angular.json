@@ -31,7 +31,9 @@
             "polyfills": [],
             "tsConfig": "tsconfig.app.json",
             "loader": {
-              ".ttf": "file"
+              ".css": "empty",
+              ".ttf": "file",
+              ".md": "text"
             },
             "assets": [
               {
@@ -51,7 +53,15 @@
               },
               "src/favicon.ico"
             ],
-            "styles": ["node_modules/@vscode/codicons/dist/codicon.css", "src/styles.css"],
+            "styles": [
+              "node_modules/@vscode/codicons-full/dist/codicon.css",
+              "src/styles.css",
+              {
+                "input": "node_modules/monaco-editor/min/vs/editor/editor.main.css",
+                "bundleName": "monaco-editor",
+                "inject": false
+              }
+            ],
             "scripts": []
           },
           "configurations": {
@@ -93,6 +103,17 @@
                   "with": "src/environments/grading-plan.preview.ts"
                 }
               ]
+            },
+            "help-mock": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/help-manual.preview.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -110,6 +131,10 @@
             "grading-plan": {
               "buildTarget": "app:build:grading-plan",
               "proxyConfig": "proxy.conf.practical-mock.cjs"
+            },
+            "help-mock": {
+              "buildTarget": "app:build:help-mock",
+              "proxyConfig": "proxy.conf.help-mock.cjs"
             }
           },
           "defaultConfiguration": "development"

@@ -5,10 +5,11 @@ import {
   computed,
   effect,
   inject,
-  signal,
+  linkedSignal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
@@ -201,15 +202,22 @@ export class GroupProgressPageComponent {
   private readonly detailContainer = viewChild<ElementRef<HTMLElement>>('detailContainer');
 
   /** Cohort of the route (`/roadmap/teacher/progress/:id`). */
-  protected readonly courseId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+
+  protected get courseId(): string {
+    return this.params().get('id') ?? '';
+  }
 
   /** Group chosen in the selector; empty until the teacher picks one. */
-  protected readonly groupId = signal('');
+  protected readonly groupId = linkedSignal({ source: () => this.courseId, computation: () => '' });
 
   /** Rows per page requested from the server; it never downloads the whole roster. */
   protected readonly pageSize = PROGRESS_PAGE_SIZE;
   /** Zero-based page of the student table; a signal so the request follows it. */
-  protected readonly page = signal(0);
+  protected readonly page = linkedSignal({ source: () => this.courseId, computation: () => 0 });
 
   /** Groups of the cohort, from Courses. */
   protected readonly groups = this.courses.listGroups(() => this.courseId || undefined, {

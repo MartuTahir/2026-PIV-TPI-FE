@@ -26,13 +26,18 @@ import {
   GroupOption,
   GroupSelection,
   ItemEffect,
+  ITEM_EFFECTS,
   MaterialChoices,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
+  type AiMode,
+  type AgentLevel,
   NewSection,
   PrerequisiteMode,
   RuleGroup,
   isEditableActivity,
+  countableActivityCountOf,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -46,6 +51,7 @@ import {
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
+import { spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -98,6 +104,11 @@ export function groupChoicesOf(err: unknown): GroupOption[] | null {
   );
   // No valid group to offer is not "pick a group": the student would be left with an empty picker.
   return groups.length > 0 ? groups : null;
+}
+
+/** A plain 400 from a roadmap read means the route id is malformed; group-selection 400s are handled separately. */
+function isMissingRoadmap(err: unknown): boolean {
+  return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -222,6 +233,22 @@ function isContentLinkFailure(err: unknown): boolean {
 }
 
 /**
+ * The mode half of `PATCH /nodes/{id}/ai` for a node setting. Only a node that uses the AI carries
+ * one. A creation path that knows the AI is on but never asked how (a challenge created with its
+ * tutor on) keeps what the node did until now: the tutor. The editor never reaches that fallback,
+ * it does not let the form be saved without a choice.
+ */
+export function nodeAiModeOf(source: {
+  usesAi?: boolean | null;
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+}): NodeAiMode {
+  if (source.usesAi !== true) return { aiMode: null, agentLevel: null };
+  const aiMode = source.aiMode ?? 'TUTOR';
+  return { aiMode, agentLevel: aiMode === 'AGENT' ? (source.agentLevel ?? null) : null };
+}
+
+/**
  * Whether the AI endpoint is not there yet: the backend answers 404 (route absent) or 405 (method
  * not allowed) until it ships `PATCH /nodes/{id}/ai`. The node is already saved by then.
  */
@@ -273,6 +300,11 @@ export interface SaveFailureOptions {
  */
 export interface AddActivityOptions {
   silent?: boolean;
+  /**
+   * Calls `onOk` only once the roadmap reload has finished (or failed), so a following add at
+   * `'__end'` reads the refreshed list and computes the next `sort_order`. Off by default.
+   */
+  awaitReload?: boolean;
 }
 
 /** Identity of one progress read: the fields that make the store ask for it again. */
@@ -626,6 +658,29 @@ export class RoadmapStore {
     this.reload();
   }
 
+  /** Opens the course from a roadmap already read by the same navigation. */
+  openWithRoadmap(courseCohortId: string, roadmap: Roadmap, roadmapId: string | null = null): void {
+    this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
+      this.materialsRequest?.unsubscribe();
+      this.materialsSeq++;
+      this._chosenGroupId.set(null);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    this._groupSelection.set(roadmap.groupSelection ?? null);
+    this._roadmap.set(roadmap);
+    this._roadmapMissing.set(false);
+    this._roadmapStatus.set('ready');
+    this.selection?.select(courseCohortId, roadmapId);
+  }
+
   /**
    * Opens the course only if it is not the one already open: lets several widgets of one page ask
    * for the same course without each one clearing and refetching the roadmap.
@@ -837,8 +892,8 @@ export class RoadmapStore {
             this._roadmapStatus.set('group-required');
             return;
           }
-          this._roadmapMissing.set(isNotFound(err));
-          this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
+          this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });
   }
@@ -857,6 +912,20 @@ export class RoadmapStore {
     this._chosenGroupId.set(groupId);
     this._roadmapStatus.set('loading');
     this.reload();
+  }
+
+  /**
+   * Staff only: reads the open roadmap with just the units one commission sees, so a course with
+   * a single roadmap can still be looked at per commission. The backend keeps the hidden units for
+   * the teacher. `null` goes back to the whole roadmap. The current roadmap stays on screen while
+   * the filtered one loads, and every later reload keeps the filter until it is cleared.
+   */
+  filterByGroup(groupId: string | null): void {
+    // The «all commissions» option of the picker is an empty string: it means no filter.
+    const next = groupId === '' ? null : groupId;
+    if (next === this._chosenGroupId()) return;
+    this._chosenGroupId.set(next);
+    if (this.courseCohortId()) this.reload();
   }
 
   /**
@@ -1242,6 +1311,23 @@ export class RoadmapStore {
           : undefined
         : undefined;
 
+    // With `awaitReload` the caller continues only after the list is fresh; otherwise it continues
+    // right away, as it always did.
+    const reloadThen = (done: () => void): void => {
+      if (!options.awaitReload) {
+        this.reload();
+        done();
+        return;
+      }
+      let called = false;
+      const once = (): void => {
+        if (called) return;
+        called = true;
+        done();
+      };
+      this.reload(once, once);
+    };
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
@@ -1278,7 +1364,7 @@ export class RoadmapStore {
           }
           // An empty list is sent too: it means "no item", while leaving the field out means no
           // override, which the Motor reads as every item allowed.
-          if (dto.allowedItemEffects !== undefined) {
+          if (dto.allowedItemEffects !== undefined && dto.allowedItemEffects !== null) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1294,19 +1380,21 @@ export class RoadmapStore {
           // the node that was just created.
           if (dto.usesAi !== undefined) {
             rules.push(
-              this.port.updateAiUsage(courseCohortId, created.id, dto.usesAi).pipe(
-                map((): unknown => undefined),
-                catchError((err: unknown) => {
-                  this.feedback.error(
-                    this.i18n.t(
-                      isAiEndpointUnavailable(err)
-                        ? 'roadmapStore.aiNotSupported'
-                        : 'roadmapStore.aiFailed',
-                    ),
-                  );
-                  return of(undefined);
-                }),
-              ),
+              this.port
+                .updateAiUsage(courseCohortId, created.id, dto.usesAi, nodeAiModeOf(dto))
+                .pipe(
+                  map((): unknown => undefined),
+                  catchError((err: unknown) => {
+                    this.feedback.error(
+                      this.i18n.t(
+                        isAiEndpointUnavailable(err)
+                          ? 'roadmapStore.aiNotSupported'
+                          : 'roadmapStore.aiFailed',
+                      ),
+                    );
+                    return of(undefined);
+                  }),
+                ),
             );
           }
           const chain = rules.length
@@ -1325,21 +1413,107 @@ export class RoadmapStore {
       )
       .subscribe({
         next: ({ chained, created }) => {
-          this.reload();
-          if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk(created);
+          reloadThen(() => {
+            if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+            onOk(created);
+          });
         },
         error: err => {
           if (isContentLinkFailure(err)) {
-            this.reload();
-            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
-            onOk();
+            reloadThen(() => {
+              this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+              onOk();
+            });
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
           onError(err);
         },
       });
+  }
+
+  /** Saves the node and its independently persisted settings in order. */
+  saveNodeEdit(
+    sectionId: string,
+    current: Activity,
+    dto: NewActivity,
+    changes: {
+      available?: boolean;
+      usesAi?: boolean | null;
+      aiMode?: AiMode | null;
+      agentLevel?: AgentLevel | null;
+      allowedItemEffects?: ItemEffect[] | null;
+      ruleIds?: string[];
+      ruleMode?: PrerequisiteMode;
+      rule?: RuleGroup;
+    },
+    onOk: () => void,
+    onError: (error: unknown) => void,
+    options: {
+      inlineError?: boolean;
+      onInlineError?: (error: unknown) => void;
+      onTurnOffError?: (error: unknown) => void;
+    } = {},
+  ): void {
+    const id = current.id;
+    const saveAi = (): void => {
+      const next = changes.usesAi === undefined ? (current.usesAi ?? null) : changes.usesAi;
+      // A caller that sends no mode leaves the one the node has.
+      const mode = nodeAiModeOf({
+        usesAi: next,
+        ...(changes.aiMode === undefined
+          ? { aiMode: current.aiMode, agentLevel: current.agentLevel }
+          : { aiMode: changes.aiMode, agentLevel: changes.agentLevel }),
+      });
+      // The mode travels with the flag, so a changed mode on a node that keeps using the AI is
+      // also a change.
+      const sameMode =
+        !next ||
+        (mode.aiMode === (current.aiMode ?? null) &&
+          mode.agentLevel === (current.agentLevel ?? null));
+      if (next === (current.usesAi ?? null) && sameMode) onOk();
+      else this.updateAiUsage(id, next, onOk, onError, mode);
+    };
+    const saveEffects = (): void => {
+      const effects = changes.allowedItemEffects;
+      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
+      if (
+        effects === undefined ||
+        (effects === null && current.allowedItemEffects == null) ||
+        (effects !== null &&
+          effects.length === previous.length &&
+          effects.every(effect => previous.includes(effect)))
+      )
+        saveAi();
+      else this.updateItemEffects(id, effects, saveAi, onError);
+    };
+    const saveRules = (): void => {
+      if (dto.livesPolicy === 'RECOVERY' || changes.ruleIds === undefined) return saveEffects();
+      this.saveRules(
+        id,
+        {
+          mode: changes.ruleMode ?? 'AND',
+          prerequisiteIds: [...changes.ruleIds],
+          ...(changes.rule ? { rule: changes.rule } : {}),
+        },
+        saveEffects,
+        options.onInlineError ?? onError,
+        { inlineError: options.inlineError },
+      );
+    };
+    const saveAvailability = (): void => {
+      if (changes.available === undefined || changes.available === (current.available ?? true))
+        saveRules();
+      else if (!changes.available)
+        this.turnOff(id, saveRules, options.onTurnOffError ?? onError, {
+          silent: options.inlineError,
+          inlineError: options.inlineError,
+        });
+      else this.updateAvailability(id, true, saveRules, onError);
+    };
+    this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+      inlineError: options.inlineError,
+    });
   }
 
   /**
@@ -1492,8 +1666,22 @@ export class RoadmapStore {
     );
   });
 
-  /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
-  readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
+  /**
+   * Whether the roadmap has at least one challenge a failed attempt can cost a life on. Until it
+   * does, a recovery node has nothing to recover and the warning stays out of the way.
+   */
+  readonly hasLifeSpendingChallenge = computed(() =>
+    withSubsections(this.sections()).some(section => section.activities.some(spendsLives)),
+  );
+
+  /**
+   * Whether the open roadmap still owes the teacher a recovery node in some unit, once the roadmap
+   * has a challenge that can spend a life. The list itself keeps every unit: the warning asks for
+   * one recovery node per unit, not only in the units that already have a challenge.
+   */
+  readonly needsRecoveryNode = computed(
+    () => this.hasLifeSpendingChallenge() && this.sectionsMissingRecovery().length > 0,
+  );
 
   removeActivity(
     sectionId: string,
@@ -2142,13 +2330,14 @@ export class RoadmapStore {
     usesAi: boolean | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    mode?: NodeAiMode,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);
       return;
     }
-    this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
+    this.port.updateAiUsage(courseCohortId, nodeId, usesAi, mode).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.aiSaved'));
@@ -2169,7 +2358,7 @@ export class RoadmapStore {
   /** Effects of the items the node allows; empty means none. */
   updateItemEffects(
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
@@ -2263,10 +2452,7 @@ export class RoadmapStore {
       map(roadmap => ({
         ...course,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce(
-          (n, s) => n + s.activities.filter(isEditableActivity).length,
-          0,
-        ),
+        nodes: countableActivityCountOf(roadmap.sections),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       // A course without a roadmap yet is really empty; any other failure is not "0 units".

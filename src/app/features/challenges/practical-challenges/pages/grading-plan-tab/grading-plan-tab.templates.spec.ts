@@ -4,10 +4,14 @@ import { signal } from '@angular/core';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideRouter } from '@angular/router';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GradingPlanDocument, GradingPlanItem } from '../../data-access/grading-plan.models';
+import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplate } from '../../data-access/grading-plan-templates.models';
 import {
@@ -65,16 +69,21 @@ describe('GradingPlanTabComponent professor templates', () => {
   let api: Record<'create' | 'replace' | 'remove', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<GradingPlanTabComponent>;
   const tab = (): GradingPlanTabComponent => fixture.componentInstance;
+  /** The templates the start dialog offers, as their starting-point keys. */
   const optionValues = (): string[] =>
     tab()
-      .presetGroups()
-      .flatMap(group => group.options.map(option => option.value));
+      .templates.templates()
+      .map(entry => 'template:' + entry.templateId);
 
   const render = (initial: GradingPlanTemplate[] | 'unread' = []): void => {
     list = resource(initial === 'unread' ? undefined : initial);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: FunctionModelsService,
+          useValue: { personalKeysResource: () => fakeResource([]) },
+        },
         {
           provide: GradingPlanService,
           useValue: {
@@ -84,6 +93,7 @@ describe('GradingPlanTabComponent professor templates', () => {
             save: vi.fn(() => of(empty)),
           },
         },
+        provideRouter([]),
         { provide: GradingPlanTemplatesService, useValue: { list: listSpy, ...api } },
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
@@ -101,30 +111,27 @@ describe('GradingPlanTabComponent professor templates', () => {
     api = { create: vi.fn(), replace: vi.fn(), remove: vi.fn() };
   });
 
-  describe('the starting point select', () => {
-    it('stays the plain built-in list while there are no templates', () => {
+  describe('the starting point', () => {
+    it('offers no templates while the professor has none', () => {
       render([]);
-      expect(tab().presetGroups()).toEqual([]);
-      expect(
-        tab()
-          .presetOptions()
-          .map(option => option.value),
-      ).toEqual(['custom']);
+      expect(optionValues()).toEqual([]);
+      expect(tab().templateManageDisabled()).toBe(true);
     });
 
-    it('adds a separate group of the templates of the challenge language only', () => {
+    it('offers the templates of the challenge language only, sorted by name', () => {
       render([
         template('t-2', 'Zeta'),
         template('t-1', 'Alpha'),
         template('t-3', 'Python one', 'PYTHON'),
       ]);
-      const [builtIn, mine] = tab().presetGroups();
 
-      expect(builtIn.label).toBe('Niveles predefinidos');
-      expect(builtIn.options.map(option => option.value)).toEqual(['custom']);
-      expect(mine.label).toBe('Mis plantillas');
-      expect(mine.options.map(option => option.label)).toEqual(['Alpha', 'Zeta']);
+      expect(
+        tab()
+          .templates.templates()
+          .map(entry => entry.name),
+      ).toEqual(['Alpha', 'Zeta']);
       expect(optionValues()).not.toContain('template:t-3');
+      expect(tab().templateManageDisabled()).toBe(false);
     });
 
     it('loads the whole document into the draft only, like a built-in level', () => {
@@ -149,7 +156,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       expect(tab().presetKey()).toBe('custom');
 
       tab().choosePreset('template:t-1');
-      tab().changeThreshold('80');
+      tab().setThreshold(80);
       expect(tab().presetKey()).toBe('custom');
     });
   });
@@ -157,7 +164,7 @@ describe('GradingPlanTabComponent professor templates', () => {
   describe('saving the plan as a template', () => {
     it('is not offered while the editor knows of problems', () => {
       render();
-      tab().changeThreshold('abc');
+      tab().setThreshold(Number.NaN);
       fixture.detectChanges();
       expect(tab().templateSaveDisabled()).toBe(true);
       tab().openTemplateDialog();
@@ -180,6 +187,9 @@ describe('GradingPlanTabComponent professor templates', () => {
       expect(tab().presetKey()).toBe('template:t-9');
       expect(tab().templateDialogOpen()).toBe(false);
       expect(toast.success).toHaveBeenCalledWith('Plantilla «Mine» guardada');
+      // Saved as a template, not loaded from one: nothing was replaced.
+      expect(tab().startNote()).toContain('Guardaste este plan como la plantilla «Mine»');
+      expect(tab().startNote()).not.toContain('Cargaste');
       expect(tab().templates.saving()).toBe(false);
     });
 
@@ -280,7 +290,6 @@ describe('GradingPlanTabComponent professor templates', () => {
       fixture.detectChanges();
 
       expect(tab().deleteTarget()?.name).toBe('Alpha');
-      expect(tab().deleteTitle()).toBe('¿Eliminar la plantilla «Alpha»?');
       expect(api.remove).not.toHaveBeenCalled();
 
       tab().cancelDeleteTemplate();
@@ -408,7 +417,7 @@ describe('GradingPlanTabComponent professor templates', () => {
         'Cargaste la plantilla «Alpha»: reemplazó las evaluaciones, la nota para aprobar y las instrucciones',
       );
 
-      tab().changeThreshold('80');
+      tab().setThreshold(80);
       fixture.detectChanges();
       expect(tab().presetKey()).toBe('custom');
       expect(text()).not.toContain('Cargaste la plantilla');
@@ -435,12 +444,33 @@ describe('GradingPlanTabComponent professor templates', () => {
       found.click();
       fixture.detectChanges();
     };
-    const select = (): HTMLSelectElement => {
-      const found = root().querySelector<HTMLSelectElement>('.preset select');
-      if (!found) throw new Error('no select');
+    /** The "Administrar mis plantillas" button, next to the save button in the action row. */
+    const manageButton = (): HTMLButtonElement => {
+      const found = [
+        ...root().querySelectorAll<HTMLButtonElement>('.template-actions button'),
+      ].find(candidate => candidate.textContent?.trim() === 'Administrar mis plantillas');
+      if (!found) throw new Error('no manage-templates button');
       return found;
     };
-    const optionValues = (): string[] => [...select().options].map(option => option.value);
+    /** The visible "Guardar como plantilla" button, in the action row of the main column. */
+    const summarySaveButton = (): HTMLButtonElement => {
+      const found = [
+        ...root().querySelectorAll<HTMLButtonElement>('.template-actions button'),
+      ].find(candidate => candidate.textContent?.trim() === 'Guardar como plantilla');
+      if (!found) throw new Error('no save-as-template button');
+      return found;
+    };
+    const saveFromSummary = (): void => {
+      summarySaveButton().click();
+      fixture.detectChanges();
+    };
+    /** The templates the start dialog lists, by name. */
+    const startNames = (): string[] =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          'app-grading-plan-template-dialog .template-row .template-name',
+        ),
+      ].map(entry => entry.textContent?.trim() ?? '');
     const typeName = (value: string): void => {
       const input = document.querySelector<HTMLInputElement>(
         'app-grading-plan-template-dialog input',
@@ -457,15 +487,111 @@ describe('GradingPlanTabComponent professor templates', () => {
 
     afterEach(() => root().remove());
 
-    it('reads the whole list but offers only the language of the challenge in the combo', () => {
+    it('puts "Administrar mis plantillas" right after the save button and leaves no kebab menu', () => {
+      render([template('t-1', 'Alpha')]);
+      attach();
+
+      const save = summarySaveButton();
+      const manage = manageButton();
+      expect(manage.disabled).toBe(false);
+      const buttons = [...root().querySelectorAll<HTMLButtonElement>('.template-actions button')];
+      expect(buttons.indexOf(manage)).toBe(buttons.indexOf(save) + 1);
+      expect(root().querySelector('app-grading-plan-summary generic-dropdown')).toBeNull();
+    });
+
+    it('opens the manage dialog from its button and gives the focus back to it', () => {
+      render([template('t-1', 'Alpha')]);
+      attach();
+
+      const manage = manageButton();
+      manage.focus();
+      manage.click();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(true);
+      expect(tab().templateDialogMode()).toBe('manage');
+
+      tab().closeTemplateDialog();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(false);
+      expect(document.activeElement).toBe(manage);
+    });
+
+    it('disables the manage button while there are no templates', () => {
+      render([]);
+      attach();
+      expect(manageButton().disabled).toBe(true);
+    });
+
+    it('puts the action row in the main column, right after the start-point card and before the system group', () => {
+      render([template('t-1', 'Alpha')]);
+      tab().choosePreset('template:t-1');
+      fixture.detectChanges();
+      attach();
+
+      const row = root().querySelector('.template-actions')!;
+      const main = root().querySelector('.plan-main')!;
+      const start = root().querySelector('.start')!;
+      const group = root().querySelector('.group')!;
+      const summary = root().querySelector('app-grading-plan-summary')!;
+      expect(start.textContent).toContain('Cargaste la plantilla');
+      expect(main.contains(row)).toBe(true);
+      expect(root().querySelector('.plan-side')?.contains(row)).toBe(false);
+      expect(row.contains(summary)).toBe(false);
+      expect(start.nextElementSibling).toBe(row);
+      expect(row.nextElementSibling).toBe(group);
+      expect(root().querySelector('.plan-side .template-action')).toBeNull();
+      expect(root().querySelector('.plan-side')?.firstElementChild).toBe(summary);
+    });
+
+    it('keeps the action row on the first-run screen, where there is no start-point card', () => {
+      render([]);
+      attach();
+      expect(root().querySelector('app-grading-plan-first-run')).not.toBeNull();
+      expect(root().querySelector('.start')).toBeNull();
+      expect(root().querySelector('.plan-main .template-actions')).not.toBeNull();
+      expect(summarySaveButton().disabled).toBe(false);
+    });
+
+    it('opens the save dialog from the visible button and gives the focus back to it', () => {
+      render([]);
+      attach();
+
+      const button = summarySaveButton();
+      expect(button.disabled).toBe(false);
+      button.focus();
+      button.click();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(true);
+      expect(tab().templateDialogMode()).toBe('save');
+
+      tab().closeTemplateDialog();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(false);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('disables the button and explains why while the plan has problems', () => {
+      render([]);
+      attach();
+      tab().setThreshold(Number.NaN);
+      fixture.detectChanges();
+
+      const button = summarySaveButton();
+      expect(button.disabled).toBe(true);
+      const reason = root().querySelector('#grading-plan-template-reason');
+      expect(reason?.textContent).toContain('Corregí los problemas del plan');
+      expect(button.getAttribute('aria-describedby')).toBe('grading-plan-template-reason');
+    });
+
+    it('reads the whole list but offers only the language of the challenge to start from', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
 
       expect(listSpy.mock.calls[0].length).toBe(1);
       expect(listSpy.mock.calls[0][0]()).toBe(true);
       expect(tab().templates.allTemplates().length).toBe(2);
-      expect(optionValues()).toContain('template:t-1');
-      expect(optionValues()).not.toContain('template:t-3');
+      click('Usar una de mis plantillas', root());
+      expect(startNames()).toEqual(['Alpha']);
     });
 
     it('does not offer to replace a name used in another language: inline error, nothing sent', () => {
@@ -473,7 +599,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
 
-      click('Guardar como plantilla', root());
+      saveFromSummary();
       const field = document.querySelector<HTMLInputElement>(
         'app-grading-plan-template-dialog input',
       );
@@ -510,7 +636,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
 
-      click('Guardar como plantilla', root());
+      saveFromSummary();
       typeName('ALPHA');
       expect(document.body.textContent).not.toContain('Ya tenés una plantilla con ese nombre en');
       click('Reemplazar plantilla');
@@ -525,7 +651,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render(many);
       attach();
 
-      click('Guardar como plantilla', root());
+      saveFromSummary();
       typeName('A new one');
       const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
       expect(dialog?.textContent).toContain('Ya tenés 50 plantillas, el máximo.');
@@ -542,18 +668,40 @@ describe('GradingPlanTabComponent professor templates', () => {
       expect(api.replace).toHaveBeenCalledWith('t-0', 'name 0', tab().draft());
     });
 
-    it('picks a template in the combo and loads its document', () => {
+    it('picks a template from "Cambiar" and loads its document', () => {
       render([template('t-1', 'Alpha')]);
       attach();
-      expect(optionValues()).toContain('template:t-1');
-      expect(select().querySelectorAll('optgroup').length).toBe(2);
-
-      select().value = 'template:t-1';
-      select().dispatchEvent(new Event('change', { bubbles: true }));
+      tab().startBlank();
       fixture.detectChanges();
+
+      click('Cambiar', root());
+      click('Mis plantillas');
+      expect(startNames()).toEqual(['Alpha']);
+      click('Usar', document.querySelector('app-grading-plan-template-dialog .template-row')!);
 
       expect(tab().presetKey()).toBe('template:t-1');
       expect(tab().draft()?.passingThreshold).toBe(75);
+      expect(tab().templateDialogOpen()).toBe(false);
+      expect(root().textContent).toContain('Punto de partida: Alpha');
+    });
+
+    it('asks inside the dialog before a template replaces edited evaluations', () => {
+      render([template('t-1', 'Alpha')]);
+      attach();
+      tab().startBlank();
+      tab().setThreshold(80);
+      fixture.detectChanges();
+
+      click('Cambiar', root());
+      click('Mis plantillas');
+      click('Usar', document.querySelector('app-grading-plan-template-dialog .template-row')!);
+      expect(tab().presetKey()).toBe('custom');
+      expect(document.querySelectorAll('[role="alertdialog"]').length).toBe(0);
+      expect(document.body.textContent).toContain('¿Reemplazar las evaluaciones?');
+
+      click('Reemplazar');
+      expect(tab().presetKey()).toBe('template:t-1');
+      expect(tab().templateDialogOpen()).toBe(false);
     });
 
     it('saves a new template: button, name, submit, and the new option shows', () => {
@@ -561,14 +709,14 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([]);
       attach();
 
-      click('Guardar como plantilla', root());
+      saveFromSummary();
       expect(tab().templateDialogOpen()).toBe(true);
       typeName('Mine');
       click('Guardar plantilla');
 
       expect(api.create).toHaveBeenCalledWith('Mine', tab().draft());
       expect(optionValues()).toContain('template:t-9');
-      expect(select().value).toBe('template:t-9');
+      expect(tab().presetKey()).toBe('template:t-9');
     });
 
     it('asks to replace a template with the same name and sends a PUT', () => {
@@ -576,7 +724,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha')]);
       attach();
 
-      click('Guardar como plantilla', root());
+      saveFromSummary();
       typeName('alpha');
       expect(document.body.textContent).toContain('Ya tenés una plantilla con ese nombre');
       click('Reemplazar plantilla');
@@ -585,28 +733,48 @@ describe('GradingPlanTabComponent professor templates', () => {
       expect(api.create).not.toHaveBeenCalled();
     });
 
-    it('deletes from the disclosure after the confirmation and returns focus to the combo', async () => {
+    it('deletes from "Administrar mis plantillas" after an inline confirmation and keeps the focus in the list', async () => {
       api.remove.mockReturnValue(of(undefined));
       render([template('t-1', 'Alpha'), template('t-2', 'Beta')]);
       attach();
 
-      click('Administrar mis plantillas', root());
-      const row = root().querySelector<HTMLElement>('.template-row');
+      manageButton().click();
+      fixture.detectChanges();
+      const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
+      if (!dialog) throw new Error('no dialog');
+      const row = dialog.querySelector<HTMLElement>('.template-row');
       if (!row) throw new Error('no row');
       click('Eliminar', row);
       expect(api.remove).not.toHaveBeenCalled();
 
-      const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
-      if (!dialog) throw new Error('no confirmation');
+      // The confirmation is part of the same dialog: no second overlay on top.
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
       expect(dialog.textContent).toContain('¿Eliminar la plantilla «Alpha»?');
-      click('Eliminar', dialog);
+      const confirm = dialog.querySelector<HTMLElement>('generic-callout');
+      if (!confirm) throw new Error('no confirmation');
+      click('Eliminar', confirm);
       await fixture.whenStable();
       fixture.detectChanges();
       await fixture.whenStable();
 
       expect(api.remove).toHaveBeenCalledWith('t-1');
       expect(optionValues()).not.toContain('template:t-1');
-      expect(document.activeElement).toBe(select());
+      expect(document.activeElement?.closest('.template-row')?.textContent).toContain('Beta');
+    });
+  });
+
+  describe('the first run and the templates', () => {
+    it('offers the templates from the first run even when the list failed, to retry it', () => {
+      const failed = { ...resource(undefined), error: vi.fn((): unknown => new Error('down')) };
+      listSpy.mockImplementationOnce(() => failed);
+      render('unread');
+      expect(tab().templates.loadFailed()).toBe(true);
+      const button = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'app-grading-plan-first-run button',
+        ),
+      ].find(candidate => candidate.textContent?.includes('Usar una de mis plantillas'));
+      expect(button).toBeTruthy();
     });
   });
 });

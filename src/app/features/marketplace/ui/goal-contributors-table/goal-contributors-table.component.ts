@@ -7,10 +7,12 @@ import {
   GenericTabs,
   GenericTable,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalContributionMode,
@@ -60,7 +62,10 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="contributorColumns()"
               [rows]="contributorRows()"
-              [pageSize]="50"
+              [(pageSize)]="contributorsPageSize"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
+              [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
           </div>
@@ -92,7 +97,10 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="nonContributorColumns()"
               [rows]="nonContributorRows()"
-              [pageSize]="50"
+              [(pageSize)]="nonContributorsPageSize"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
+              [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
           </div>
@@ -112,6 +120,32 @@ export class GoalContributorsTableComponent {
   readonly nonContributorsAvailable = input(true);
 
   readonly activeTab = signal<string>('contributors');
+
+  protected readonly contributorsPageSize = persistedPageSize(
+    PAGE_SIZE.dense,
+    'marketplace.goal.contributors',
+  );
+  protected readonly nonContributorsPageSize = persistedPageSize(
+    PAGE_SIZE.dense,
+    'marketplace.goal.nonContributors',
+  );
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
+  /** The kit pager in the active language, as the auction bids table has it. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t('marketplace.goals.manage.detail.contributorsNoun'),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();

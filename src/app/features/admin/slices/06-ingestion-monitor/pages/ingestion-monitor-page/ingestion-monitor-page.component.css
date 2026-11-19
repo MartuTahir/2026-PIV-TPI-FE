@@ -24,17 +24,18 @@
   min-width: 0;
 }
 
-.page-description {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-}
-
 .page-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.period-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
 }
 

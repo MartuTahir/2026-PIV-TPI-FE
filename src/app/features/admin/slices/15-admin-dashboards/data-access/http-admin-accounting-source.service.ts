@@ -5,35 +5,38 @@ import { Observable, map } from 'rxjs';
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { economyWindowBounds } from '../../../utils/date-range.util';
 import type {
   AccountingMetricsData,
   AdminAccountingSource,
+  CourseEconomySummaryDto,
   EconomySummaryDto,
 } from './admin-dashboards.models';
+
+/** What both economy summaries have in common: the course one carries no `cohorts`. */
+type EconomySummaryFigures = CourseEconomySummaryDto & Partial<Pick<EconomySummaryDto, 'cohorts'>>;
 
 @Injectable({ providedIn: 'root' })
 export class HttpAdminAccountingSource implements AdminAccountingSource {
   private readonly http = inject(HttpGenericService);
 
+  /**
+   * The economy totals of the platform, or of one course when `courseId` is set. The days become the
+   * zoned instants the backend expects, with `to` exclusive, and the course goes in the path: the
+   * platform endpoint has no `courseId` parameter.
+   */
   getAccountingData(
     from?: string,
     to?: string,
     courseId?: string,
   ): Observable<AccountingMetricsData> {
-    let params = new HttpParams();
-    if (from) {
-      params = params.set('from', from);
-    }
-    if (to) {
-      params = params.set('to', to);
-    }
-    if (courseId) {
-      params = params.set('courseId', courseId);
-    }
+    const url = courseId
+      ? API.accountingCourseEconomySummary(courseId)
+      : API.accountingEconomySummary;
 
     return this.http
-      .get<EconomySummaryDto>(API.accountingEconomySummary, {
-        params,
+      .get<EconomySummaryFigures>(url, {
+        params: new HttpParams({ fromObject: { ...economyWindowBounds(from, to) } }),
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(

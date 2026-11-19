@@ -367,6 +367,124 @@ describe('parseCourseImport', () => {
     ]);
   });
 
+  describe('challenge lives policy', () => {
+    const withPolicy = (value: unknown): unknown => {
+      const doc = JSON.parse(JSON.stringify(EN)) as Dict;
+      const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
+      challenge[0]['livesPolicy'] = value;
+      return doc;
+    };
+    const policyOf = (result: ReturnType<typeof parseCourseImport>): unknown =>
+      result.document?.units[0].challenges[0].livesPolicy;
+
+    it('keeps the canonical values', () => {
+      for (const value of ['STANDARD', 'RECOVERY', 'LLM']) {
+        const result = parseObject(withPolicy(value));
+        expect(result.errors).toEqual([]);
+        expect(policyOf(result)).toBe(value);
+      }
+    });
+
+    it('reads the Spanish key and the Spanish names of the values', () => {
+      const doc = JSON.parse(JSON.stringify(withPolicy('x'))) as Dict;
+      const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
+      delete challenge[0]['livesPolicy'];
+      challenge[0]['politicaVidas'] = 'Recuperación de vida';
+      const result = parseObject(doc);
+      expect(result.errors).toEqual([]);
+      expect(policyOf(result)).toBe('RECOVERY');
+    });
+
+    it('is optional, and a value outside the enum is INVALID_ENUM at its path', () => {
+      expect(policyOf(parseObject(EN))).toBeUndefined();
+      expect(parseObject(withPolicy('PREMIUM')).errors).toEqual([
+        {
+          path: 'units[0].challenges[0].livesPolicy',
+          code: 'INVALID_ENUM',
+          params: { value: 'PREMIUM' },
+        },
+      ]);
+    });
+
+    it('does not require a recovery challenge in every unit', () => {
+      expect(parseObject(EN).errors).toEqual([]);
+    });
+  });
+
+  describe('cohort biomes', () => {
+    const withBiomes = (biomes: unknown): unknown => ({
+      ...EN,
+      cohort: { ...EN.cohort, biomes },
+    });
+    const ALL = [
+      'MEADOW',
+      'DESERT',
+      'SNOW',
+      'LAVA',
+      'SPACE',
+      'JAPAN',
+      'ZOMBIE',
+      'CYBERPUNK',
+      'CEMETERY',
+      'PIRATE_ISLAND',
+    ];
+
+    it('keeps a valid list of canonical biomes', () => {
+      const result = parseObject(withBiomes(ALL));
+      expect(result.errors).toEqual([]);
+      expect(result.document?.cohort.biomes).toEqual(ALL);
+    });
+
+    it('reads the Spanish key and the Spanish names, tolerating case, accents and spaces', () => {
+      const doc = rename(
+        withBiomes([
+          'Bosque',
+          'desierto',
+          ' NIEVE ',
+          'Lava',
+          'Espacio',
+          'Japón',
+          'Zombie',
+          'Cyberpunk',
+          'Cementerio',
+          'Isla  pirata',
+        ]),
+        { ...ES_KEYS, biomes: 'biomas' },
+      );
+      const result = parseObject(doc);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.document?.cohort.biomes).toEqual(ALL);
+    });
+
+    it('leaves the field out of the document when it is not written', () => {
+      const result = parseObject(EN);
+      expect(result.ok).toBe(true);
+      expect(result.document?.cohort).not.toHaveProperty('biomes');
+    });
+
+    it('refuses an unknown biome, "Nodos" included, with INVALID_ENUM at its item', () => {
+      expect(parseObject(withBiomes(['DESERT', 'Nodos'])).errors).toEqual([
+        { path: 'cohort.biomes[1]', code: 'INVALID_ENUM', params: { value: 'NODOS' } },
+      ]);
+    });
+
+    it('refuses a repeated biome, also when written with an alias', () => {
+      expect(parseObject(withBiomes(['SNOW', 'Nieve'])).errors).toEqual([
+        { path: 'cohort.biomes[1]', code: 'DUPLICATE_VALUE' },
+      ]);
+    });
+
+    it('refuses an empty list and a value that is not a list', () => {
+      expect(parseObject(withBiomes([])).errors).toEqual([
+        { path: 'cohort.biomes', code: 'BLANK' },
+      ]);
+      expect(parseObject(withBiomes('DESERT')).errors).toEqual([
+        { path: 'cohort.biomes', code: 'INVALID_TYPE' },
+      ]);
+    });
+  });
+
   it('refuses the pairings the catalog does not allow, at the field that is wrong', () => {
     const challenge = 'units[0].challenges[0]';
     // A frontend other than none is only allowed with JAVA or CSHARP.
@@ -485,6 +603,85 @@ describe('parseCourseImport', () => {
     const result = parseCourseImport(tooDeep);
     expect(result.ok).toBe(false);
     expect(result.errors).toEqual([{ path: '', code: 'TOO_DEEP' }]);
+  });
+
+  it('names a missing key with its path, in the language the document is written in', () => {
+    const es = rename(EN, ES_KEYS) as Dict;
+    const cohort = { ...(es['cursada'] as Dict) };
+    delete cohort['fechaInicio'];
+    const result = parseObject({ ...es, cursada: cohort });
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'cursada.fechaInicio', code: 'REQUIRED' }),
+    ]);
+  });
+
+  it('names a missing key with its English name when the document is in English', () => {
+    const cohort = { ...EN.cohort } as Dict;
+    delete cohort['startDate'];
+    const result = parseObject({ ...EN, cohort });
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'cohort.startDate', code: 'REQUIRED' }),
+    ]);
+  });
+
+  it('gives the line and column of invalid JSON when the engine reports a position', () => {
+    const result = parseCourseImport('{\n  "format": "x",\n}');
+    expect(result.errors).toEqual([
+      expect.objectContaining({ code: 'INVALID_JSON_AT', params: { line: 3, column: 1 } }),
+    ]);
+  });
+
+  it('takes the fenced JSON out of the prose an AI assistant writes around it', () => {
+    const text =
+      'Aqui tenes el curso:\n```json\n' + JSON.stringify(EN, null, 2) + '\n```\nSaludos.';
+    const result = parseCourseImport(text);
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses two fenced blocks with MULTIPLE_DOCUMENTS and their count, applying nothing', () => {
+    const block = '```json\n' + JSON.stringify(EN, null, 2) + '\n```';
+    const result = parseCourseImport(`${block}\n\nY el segundo:\n${block}`);
+    expect(result.ok).toBe(false);
+    expect(result.document).toBeNull();
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 2 } }]);
+  });
+
+  it('counts every fenced block of the text', () => {
+    const block = '```json\n' + JSON.stringify(EN, null, 2) + '\n```';
+    const result = parseCourseImport([block, block, block].join('\n'));
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 3 } }]);
+  });
+
+  it('keeps a Markdown code sample inside a string, in plain JSON and in a fenced block', () => {
+    const withCode = {
+      ...EN,
+      subject: { ...EN.subject, shortDescription: 'Ejemplo:\n```java\nint x = 1;\n```\nFin.' },
+    };
+    const json = JSON.stringify(withCode, null, 2);
+    const plain = parseCourseImport(json);
+    expect(plain.errors).toEqual([]);
+    expect(plain.ok).toBe(true);
+    const fenced = parseCourseImport('Aqui va:\n```json\n' + json + '\n```\nListo.');
+    expect(fenced.errors).toEqual([]);
+    expect(fenced.ok).toBe(true);
+  });
+
+  it('refuses an array with two course documents, with their count', () => {
+    const result = parseCourseImport(JSON.stringify([EN, EN]));
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 2 } }]);
+  });
+
+  it('keeps the generic type error for an array with one course document or none', () => {
+    expect(parseCourseImport(JSON.stringify([EN]))).toMatchObject({
+      ok: false,
+      errors: [{ path: '', code: 'INVALID_TYPE' }],
+    });
+    expect(parseCourseImport(JSON.stringify([{ name: 'x' }, { name: 'y' }]))).toMatchObject({
+      ok: false,
+      errors: [{ path: '', code: 'INVALID_TYPE' }],
+    });
   });
 });
 

@@ -1,7 +1,9 @@
 import { inject } from '@angular/core';
-import { RedirectFunction, Router, Routes } from '@angular/router';
+import { CanMatchFn, RedirectFunction, Router, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../../core/guards/permission.guard';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
@@ -33,6 +35,28 @@ const courseTabRedirect: RedirectFunction = ({ params, queryParams, fragment }) 
   });
 };
 
+/**
+ * The teacher panel is not an ADMIN screen: an ADMIN that follows an old link or a bookmark to it
+ * (`/admin/reports/teacher[/:courseId]`) lands on the academic summary of that course instead of
+ * being turned away to the dashboard, with the organization prefix (`/o/:slug`) of the link kept.
+ * Anyone else goes on to the guards of the panel.
+ */
+export const adminToAcademicSummaryGuard: CanMatchFn = (_route, segments) => {
+  const permissions = inject(PermissionsService);
+  if (!inject(TokenStoreService).hasAnyRole(['ADMIN']) || !permissions.can('viewAcademicSummary')) {
+    return true;
+  }
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const url = navigation ? router.serializeUrl(navigation.extractedUrl) : router.url;
+  // The segments of `reports/teacher/:courseId` (three) carry the course; `reports/teacher`, none.
+  const courseId = segments.length === 3 ? segments[2].path : undefined;
+  return router.createUrlTree(
+    [scopeOrganizationPath(organizationPathPrefix(url), '/admin/reports/academic-summary')],
+    { queryParams: courseId ? { courseId } : {} },
+  );
+};
+
 export const TEACHER_PANEL_ROUTES: Routes = [
   {
     path: '',
@@ -49,7 +73,8 @@ export const TEACHER_PANEL_ROUTES: Routes = [
       },
       {
         // No guard here: Angular runs a redirect before any guard and rejects both together
-        // (NG04014). The tab it leads to asks for `viewTeacherPanel` and the teaching membership.
+        // (NG04014). The tab it leads to asks for `viewCourseTeacherPanel` and the teaching
+        // membership.
         path: ':courseId',
         redirectTo: courseTabRedirect,
       },

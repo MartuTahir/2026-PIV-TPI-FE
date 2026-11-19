@@ -115,7 +115,16 @@
           [loading]="running()"
           [courseNames]="courses.names()"
           [challengeNames]="challenges.names()"
-        />
+        >
+          <!-- The file is the report on screen, so it is offered right under its heading; an empty
+               report has nothing to download. Only an ADMIN asks for files (same rule as the
+               export tab). -->
+          @if (canExportReports && displayedConfig(); as config) {
+            @if (result.rows.length > 0) {
+              <app-report-download-section [definition]="config" />
+            }
+          }
+        </app-report-results>
       </generic-card>
     }
   </div>

@@ -32,6 +32,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { ToastService } from '../../../../core/services/toast.service';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import {
   challengeMutationErrorKey,
@@ -112,6 +113,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly authoringParameters = inject(AuthoringParametersService);
 
   private readonly router = inject(Router);
+  /** Success is announced here; the callouts above the form are for persistent errors. */
+  private readonly toast = inject(ToastService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Route input parameter binding */
@@ -202,7 +205,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly errorMessage = signal<string | null>(null);
   /** Values the engine refused on the last save; each field shows it until it changes. */
   readonly refused = signal<RefusedValues>({});
-  readonly successMessage = signal<string | null>(null);
   readonly isFormInitialized = signal<boolean>(false);
   /** Navigation held while the leave confirmation is open; confirming resumes it. */
   readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
@@ -268,14 +270,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       opensAt: this.openingResource.error()
         ? null
         : (this.openingResource.value()?.opensAt ?? null),
-      currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
+      // The token of the version that filled these fields, never the catalogue's: if another
+      // editor saved in between, that is a stale edit and the engine has to reject it.
+      currentVersion: latestVersion.versionNumber,
       status: catalog?.status,
     };
   });
 
   readonly publishing = signal(false);
   readonly publishError = signal<string | null>(null);
-  readonly publishSuccessMessage = signal<string | null>(null);
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
@@ -346,12 +349,13 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
     this.publishing.set(true);
     this.publishError.set(null);
-    this.publishSuccessMessage.set(null);
 
     // With a future opening date the author chooses: open now (default) or keep the date.
     const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
+    // The type lets a theoretical challenge skip the freeze the engine refuses for it (#2431).
+    const type = this.catalogResource.error() ? undefined : this.catalogResource.value()?.type;
     this.service
-      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() })
+      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() }, type)
       .subscribe({
         next: published => {
           if (mode === 'NOW') {
@@ -366,17 +370,11 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
               ? { ...catalog, status: published.status, currentVersion: published.currentVersion }
               : catalog,
           );
-          this.publishSuccessMessage.set(this.i18n.t('challengeForm.publishSuccess'));
+          // Success travels as a toast; only a persistent error earns a callout.
+          this.toast.success(this.i18n.t('challengeForm.publishSuccess'));
           this.publishing.set(false);
           this.versionsResource.reload();
           this.catalogResource.reload();
-          afterNextRender(
-            () =>
-              this.host.nativeElement
-                .querySelector<HTMLElement>('generic-callout[role="status"][tabindex="-1"]')
-                ?.focus(),
-            { injector: this.injector },
-          );
         },
         error: (err: unknown) => {
           this.publishing.set(false);
@@ -743,14 +741,14 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
     this.refused.set({});
-    this.successMessage.set(null);
 
     // The callout above the form shows every failure, so the global toast would only repeat it.
     const options = { context: skipErrorToast() };
     this.service.updateChallenge(id, payload, options).subscribe({
       next: updated => {
         this.isSubmitting.set(false);
-        this.successMessage.set(this.i18n.t('challengeForm.saveSuccess'));
+        // Success travels as a toast; only a persistent error earns a callout.
+        this.toast.success(this.i18n.t('challengeForm.saveSuccess'));
         this.baseVersion.set(updated.currentVersion);
         this.title.set(updated.title);
         this.savedChallengeTitle.set(updated.title);

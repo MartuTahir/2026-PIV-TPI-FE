@@ -137,6 +137,8 @@ describe('world-gen v2 (world per section)', () => {
 
   it('continuous road network with trunk and branches from spawn to castle', () => {
     const w = genSectionWorld(section(), 'a1');
+    // The reward spur joins the main road at the market door.
+    // The chest spur is part of the same continuous road network.
     const roadKeys = new Set(w.roads.map(r => `${r.q},${r.r}`));
     // the road starts exactly at the character's spawn
     expect(roadKeys.has(`${w.spawn.q},${w.spawn.r}`)).toBe(true);
@@ -371,7 +373,11 @@ describe('world-gen v2 (world per section)', () => {
         [0, 1],
       ];
       for (const t of [...w.tiles, ...w.roads])
-        for (const [dq, dr] of NB) expect(ok.has(`${t.q + dq},${t.r + dr}`)).toBe(true);
+        for (const [dq, dr] of NB)
+          expect(
+            ok.has(`${t.q + dq},${t.r + dr}`),
+            `${seed}: missing shore at ${t.q + dq},${t.r + dr}`,
+          ).toBe(true);
     }
   });
 
@@ -412,20 +418,15 @@ describe('world-gen v2 (world per section)', () => {
     const maxR = Math.max(...rs);
     expect(maxR - minR).toBeGreaterThanOrEqual(2);
 
-    // Contains forks (D, E or F) and curves (B or C)
-    const forks = w.roads.filter(
-      r =>
-        r.model.includes('hex_road_D') ||
-        r.model.includes('hex_road_E') ||
-        r.model.includes('hex_road_F'),
-    );
+    // Contains forks (D through L) and curves (B or C)
+    const forks = w.roads.filter(r => /hex_road_[D-L]\.gltf$/.test(r.model));
     expect(forks.length).toBeGreaterThanOrEqual(2);
     const curves = w.roads.filter(
       r => r.model.includes('hex_road_B') || r.model.includes('hex_road_C'),
     );
     expect(curves.length).toBeGreaterThanOrEqual(2);
 
-    // All the road tiles have valid modular models (A, B, C, D, E, F, M)
+    // All the road tiles have valid modular models (A through M)
     const validModels = [
       'hex_road_A',
       'hex_road_B',
@@ -433,6 +434,12 @@ describe('world-gen v2 (world per section)', () => {
       'hex_road_D',
       'hex_road_E',
       'hex_road_F',
+      'hex_road_G',
+      'hex_road_H',
+      'hex_road_I',
+      'hex_road_J',
+      'hex_road_K',
+      'hex_road_L',
       'hex_road_M',
     ];
     for (const r of w.roads) {
@@ -489,6 +496,7 @@ describe('world-gen v2 (world per section)', () => {
     const docks = wP.decor.filter(d => d.model.endsWith('/dock.glb'));
     expect(docks).toHaveLength(1);
     const dock = docks[0];
+    expect(wP.decor.filter(d => d.q === dock.q && d.r === dock.r)).toHaveLength(1);
     expect(dd(dock, market)).toBe(1);
     const step = NB.find(([dq, dr]) => waterKeys.has(`${dock.q + dq},${dock.r + dr}`));
     expect(step).toBeDefined();

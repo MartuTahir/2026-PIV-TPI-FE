@@ -23,7 +23,6 @@
   [subtitle]="editorSubtitle()"
   [closeLabel]="'theoryBankUi.editor.close' | t"
   [typesLabel]="'theoryBankUi.editor.typeLabel' | t"
-  [typesNoun]="'theoryBankUi.editor.typesNoun' | t"
   [editorLabel]="editorTitle()"
   [choices]="typeChoices()"
   [value]="selectedType()"
@@ -52,6 +51,7 @@
           [item]="seedFor(type)"
           [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
           [key]="'bank-' + type"
+          (stepsChange)="recordSteps(type, $event)"
         >
           <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
           <section formTrail class="editor-categories">
@@ -69,9 +69,16 @@
 
   <ng-container ngProjectAs="[editorActions]">
     <div class="foot-start">
-      <generic-button variant="quiet" (click)="close()">
-        {{ 'theoryBankUi.editor.cancel' | t }}
-      </generic-button>
+      @if (savedInSession()) {
+        <!-- At least one question was created: leaving is no longer a cancellation. -->
+        <generic-button variant="quiet" [disabled]="isSaving()" (click)="done()">
+          {{ 'theoryBankUi.editor.done' | t }}
+        </generic-button>
+      } @else {
+        <generic-button variant="quiet" (click)="close()">
+          {{ 'theoryBankUi.editor.cancel' | t }}
+        </generic-button>
+      }
       @if (isEditMode()) {
         <generic-button
           class="delete-action"
@@ -87,36 +94,41 @@
       }
     </div>
     <div class="foot-end">
-      @if (!isEditMode()) {
-        <generic-button
-          variant="secondary"
-          [disabled]="isSaving() || courseLoading()"
-          (click)="saveAndCreateAnother()"
-        >
-          {{ 'theoryBankUi.editor.createAndNew' | t }}
+      @let steps = formSteps();
+      @if (steps && steps.index > 0) {
+        <generic-button variant="secondary" class="step-back" (click)="previousStep()">
+          {{ 'theoryForm.steps.back' | t }}
         </generic-button>
       }
-      <generic-tooltip
-        #saveTip
-        [text]="'theoryBankUi.editor.saveShortcut' | t: { keys: shortcutKeys }"
-        position="top"
-      >
-        <generic-button
-          variant="primary"
-          [ariaDescribedBy]="saveTip.tooltipId"
-          [disabled]="isSaving() || courseLoading()"
-          (click)="saveQuestion()"
-        >
-          @if (isSaving()) {
-            {{ 'theoryBankUi.editor.saving' | t }}
-          } @else if (isEditMode()) {
-            <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
-            {{ 'theoryBankUi.editor.saveChanges' | t }}
-          } @else {
-            {{ 'theoryBankUi.editor.create' | t }}
-          }
+      <!-- An open question the AI corrects is saved from its last step; before it, "Next". -->
+      @if (steps && steps.index < steps.count - 1) {
+        <generic-button variant="primary" class="step-next" (click)="nextStep()">
+          {{ 'theoryForm.steps.next' | t }}
         </generic-button>
-      </generic-tooltip>
+      } @else {
+        <generic-tooltip
+          #saveTip
+          [text]="'theoryBankUi.editor.saveShortcut' | t: { keys: shortcutKeys }"
+          position="top"
+        >
+          <generic-button
+            variant="primary"
+            [ariaDescribedBy]="saveTip.tooltipId"
+            [disabled]="isSaving() || courseLoading()"
+            (click)="saveQuestion()"
+          >
+            @if (isSaving()) {
+              {{ 'theoryBankUi.editor.saving' | t }}
+            } @else if (isEditMode()) {
+              <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
+              {{ 'theoryBankUi.editor.saveChanges' | t }}
+            } @else {
+              <!-- Creating keeps the editor open for the next question: "Listo" leaves it. -->
+              {{ 'theoryBankUi.editor.createAndNew' | t }}
+            }
+          </generic-button>
+        </generic-tooltip>
+      }
     </div>
   </ng-container>
 </app-question-workspace>

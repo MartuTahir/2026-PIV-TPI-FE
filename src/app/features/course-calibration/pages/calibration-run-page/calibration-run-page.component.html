@@ -109,9 +109,12 @@
               ) | t: { version: newer.version }
             }}
             @if (pending().length > 0) {
-              <generic-button variant="ghost" size="sm" (click)="discardPending()">
+              <generic-button variant="ghost" size="sm" (click)="discardConfirmOpen.set(true)">
                 {{
-                  'courses.calibration.runDetail.discardPending' | t: { count: pending().length }
+                  (pending().length === 1
+                    ? 'courses.calibration.runDetail.discardPendingOne'
+                    : 'courses.calibration.runDetail.discardPending'
+                  ) | t: { count: pending().length }
                 }}
               </generic-button>
             }
@@ -133,6 +136,10 @@
             [rows]="metricRows()"
             rowKey="id"
             [searchable]="false"
+            [(pageSize)]="pageSize"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
+            [paginationLabels]="paginationLabels()"
             [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
           >
             <ng-template genericTableCell="status" let-row>
@@ -175,21 +182,24 @@
             </li>
           }
         </ul>
-        <p class="hint">{{ 'courses.calibration.runDetail.publishNote' | t }}</p>
+        <p class="hint">{{ 'calibrationFlow.scores.publishNote' | t }}</p>
         @if (publishProblem(); as problem) {
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
+        }
+        @if (!modelsReady()) {
+          <p class="hint">{{ 'calibrationFlow.scores.waitingModels' | t }}</p>
         }
         <div class="actions">
           <generic-button
             variant="primary"
             size="sm"
-            [disabled]="publishing() || !!newerVersion()"
+            [disabled]="publishing() || !modelsReady() || !!newerVersion()"
             (click)="publish()"
           >
             {{
               (publishing()
-                ? 'courses.calibration.runDetail.publishing'
-                : 'courses.calibration.runDetail.publish'
+                ? 'calibrationFlow.scores.publishing'
+                : 'calibrationFlow.scores.publish'
               ) | t
             }}
           </generic-button>
@@ -208,6 +218,21 @@
     destructive
     (confirmed)="leave()"
     (cancelled)="stay()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="discardConfirmOpen"
+    [title]="'courses.calibration.runDetail.discardConfirm.title' | t"
+    [message]="
+      (pending().length === 1
+        ? 'courses.calibration.runDetail.discardConfirm.bodyOne'
+        : 'courses.calibration.runDetail.discardConfirm.body'
+      ) | t: { count: pending().length }
+    "
+    [confirmLabel]="'courses.calibration.runDetail.discardConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="discardPending()"
   />
 
   @if (reviewing(); as target) {

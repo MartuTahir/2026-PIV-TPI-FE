@@ -24,13 +24,17 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
+import { AUTHORING_LIMITS } from '../../../data-access/rubric-authoring.models';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseRubricsService,
   IdempotencyKeys,
@@ -71,6 +75,24 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RubricVersionsTabComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'courses.calibration.rubrics');
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly api = inject(CourseRubricsService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -97,6 +119,8 @@ export class RubricVersionsTabComponent {
   );
   readonly previewOpen = signal(false);
   readonly name = signal('');
+  /** Longest name for a new rubric; older, longer names stay valid. */
+  readonly nameMax = AUTHORING_LIMITS.rubricNameMax;
   readonly busy = signal(false);
   /** The published version whose next draft is being created: its row shows the busy text. */
   readonly nextFrom = signal<string | null>(null);
@@ -151,6 +175,15 @@ export class RubricVersionsTabComponent {
     const name = this.name().trim();
     if (!this.templateId() || !name) {
       this.error.set(this.i18n.t('courses.calibration.rubric.required'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.rubrics.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.rubric.nameTaken'));
       return;
     }
     const courseId = this.courseId();

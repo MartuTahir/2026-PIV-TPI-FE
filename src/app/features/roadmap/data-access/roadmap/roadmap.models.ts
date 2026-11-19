@@ -42,6 +42,42 @@ export type AiRole = 'TUTOR' | 'CORRECTOR';
 /** Every assistant a node can ask for, in display order. */
 export const AI_ROLES: readonly AiRole[] = ['TUTOR', 'CORRECTOR'];
 
+/**
+ * How the AI helps on a node that uses it (backend `ai_mode`): the Socratic tutor, or the agent
+ * (AI assistant in the IDE) that works at one of the {@link AgentLevel}s.
+ */
+export type AiMode = 'TUTOR' | 'AGENT';
+
+/** Every AI mode a docent can choose, in display order. */
+export const AI_MODES: readonly AiMode[] = ['TUTOR', 'AGENT'];
+
+/**
+ * How far an agent goes (backend `agent_level`): `ASSISTED` answers questions with code (the IDE assistant
+ * chat), `AGENTIC` edits files.
+ */
+export type AgentLevel = 'ASSISTED' | 'AGENTIC';
+
+/** Every agent level a docent can choose, in display order. */
+export const AGENT_LEVELS: readonly AgentLevel[] = ['ASSISTED', 'AGENTIC'];
+
+/** Narrows an untrusted value to an {@link AiMode}. */
+export function isAiMode(value: unknown): value is AiMode {
+  return value === 'TUTOR' || value === 'AGENT';
+}
+
+/** Narrows an untrusted value to an {@link AgentLevel}. */
+export function isAgentLevel(value: unknown): value is AgentLevel {
+  return value === 'ASSISTED' || value === 'AGENTIC';
+}
+
+/** The mode half of the node AI setting, as `PATCH /nodes/{id}/ai` carries it. */
+export interface NodeAiMode {
+  /** `null` when the node does not use the AI or inherits the decision. */
+  readonly aiMode: AiMode | null;
+  /** Only with the `AGENT` mode; `null` otherwise. */
+  readonly agentLevel: AgentLevel | null;
+}
+
 /** Runtime values of {@link ItemEffect}, for validating untrusted data. */
 export const ITEM_EFFECTS = [
   'ABSORB_FAILURE',
@@ -186,10 +222,13 @@ export interface Activity {
   available?: boolean;
   // Effects of the items the challenge lets the student use. Absent means no override (the Motor
   // decides with the challenge's own settings); an empty list means none.
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
+  // False while the node's challenge is still a draft: the teacher's switch can be on, the node waits
+  // for the publication. Absent means published.
+  challengePublished?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -203,9 +242,16 @@ export interface Activity {
   // Whether the node uses the platform AI (backend `uses_ai`). Absent means the node sets no
   // override: the challenge's own setting decides, and the course can still forbid it.
   usesAi?: boolean;
+  // How the AI helps when the node uses it (backend `ai_mode` / `agent_level`). A node that uses
+  // the AI and has no mode yet (saved before the levels existed) reads as the tutor.
+  aiMode?: AiMode;
+  agentLevel?: AgentLevel;
   // Assistants of the node (backend `ai_roles`). Absent means no override (the challenge's own);
   // an empty list means none.
   aiRoles?: AiRole[];
+  // Read only: a student already started an attempt, so the node's AI options can no longer
+  // change (backend `ai_locked`). Absent means unlocked.
+  aiLocked?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
@@ -229,6 +275,25 @@ export type EditableActivity = Activity & { type: NodeType };
 /** Narrows an activity to one the front may draw or edit; a boundary (or an untyped node) is not. */
 export function isEditableActivity(node: Activity): node is EditableActivity {
   return !isBoundaryNode(node) && node.type !== undefined;
+}
+
+/** Nodes teachers and students count as learning objectives; life-recovery nodes are a utility. */
+export function isCountableActivity(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
+/**
+ * Student completion metric, same rule as the backend's `completion_countable` (roadmap #478):
+ * boundaries never count and a recovery utility counts only while the enrollment has a recovery
+ * pending, whatever its status, so progress and health totals agree.
+ */
+export function isCountableStudentActivity(
+  node: Pick<Activity, 'boundary' | 'livesPolicy'>,
+  recoveryPending: boolean | null | undefined,
+): boolean {
+  if (isBoundaryNode(node)) return false;
+  if (node.livesPolicy !== 'RECOVERY') return true;
+  return recoveryPending === true;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */
@@ -360,7 +425,7 @@ export interface CourseOverview extends CourseSummary {
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
   /** Item effects are persisted after creation through their dedicated endpoint. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: AiRole[] | null;
   name: string;
@@ -404,6 +469,12 @@ export interface NewActivity {
    * in the node body: `null` gives the decision back to the challenge, absent leaves it as it is.
    */
   usesAi?: boolean | null;
+  /**
+   * How the AI helps (`ai_mode` / `agent_level`), saved together with `usesAi` on the same
+   * endpoint. Required with `usesAi: true`; `null` or absent otherwise.
+   */
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }
@@ -452,6 +523,22 @@ export function withSubsections(sections: readonly Section[]): Section[] {
 /** Activities of units and zones, in section order and then activity order. */
 export function activitiesOf(sections: readonly Section[]): Activity[] {
   return withSubsections(sections).flatMap(section => section.activities);
+}
+
+/** Learning objectives in a roadmap, excluding system boundaries and recovery utilities. */
+export function countableActivityCountOf(sections: readonly Section[]): number {
+  return activitiesOf(sections).filter(isCountableActivity).length;
+}
+
+/**
+ * Nodes and units, zones included, whose rule asks for a minimum XP above zero (HU-58). A rule
+ * with only XP draws no arrow, so the prerequisites count adds these to the connections.
+ */
+export function minXpRuleCountOf(sections: readonly Section[]): number {
+  const asksXp = (owner: { rule?: RuleGroup }): boolean => (owner.rule?.minXp ?? 0) > 0;
+  return (
+    withSubsections(sections).filter(asksXp).length + activitiesOf(sections).filter(asksXp).length
+  );
 }
 
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
@@ -614,6 +701,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The node's challenge is not published yet (the node itself is on).
+  | 'challenge_not_published'
   // Courses date restriction window is not met (T-49.12).
   | 'date_restricted'
   | 'exam_date_restricted'
@@ -639,6 +728,8 @@ export interface MissingRule {
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Whether this node belongs in the student's completion counters (backend HU-14). */
+  completionCountable?: boolean;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
@@ -667,6 +758,11 @@ export interface Progress {
    * {@link freeLivesOf}, which falls back to the balance.
    */
   freeLives?: number;
+  /**
+   * Whether the enrollment needs a recovery node now (backend `recovery_pending`). Decides whether
+   * recovery nodes count in completion totals. Absent when the backend does not report it.
+   */
+  recoveryPending?: boolean;
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */

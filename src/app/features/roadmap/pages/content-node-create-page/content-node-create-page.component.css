@@ -45,6 +45,64 @@ app-content-node-create-page .cn-editor {
   display: block;
 }
 
+/* A tab that is not on screen stays mounted but hidden: `display: block` above would show it. */
+app-content-node-create-page .cn-editor[hidden] {
+  display: none;
+}
+
+/* One tab per resource of the load. */
+app-content-node-create-page .cn-batch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--tpi-border);
+}
+
+app-content-node-create-page .cn-batch-tab {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 16rem;
+  gap: var(--space-1);
+}
+
+app-content-node-create-page .cn-batch-tab-button {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-content-node-create-page .cn-batch-add {
+  display: flex;
+  justify-content: flex-end;
+}
+
+app-content-node-create-page .cn-batch-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+app-content-node-create-page .cn-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow screens: the strip scrolls inside itself, never the page. */
+@media (width <= 40rem) {
+  app-content-node-create-page .cn-batch-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+
 /* The form lines up with the title above it: the page already has its own margins. */
 app-content-node-create-page .cn-editor .inline-editor-body {
   padding-block-start: var(--space-2);
@@ -87,7 +145,7 @@ app-content-node-create-page .cn-editor .inline-editor-body {
    */
   app-content-node-create-page .cn-editor .editor-panel > .editor-section:not(:only-child) {
     box-sizing: border-box;
-    height: clamp(18rem, calc(100dvh - 23rem), 34rem);
+    height: clamp(17rem, calc(100dvh - 23rem), 34rem);
     overflow-y: auto;
 
     /* Fields keep their natural spacing inside the fixed height instead of spreading out. */

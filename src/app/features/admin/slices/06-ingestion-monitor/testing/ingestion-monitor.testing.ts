@@ -165,6 +165,7 @@ export interface MonitorFakes {
   history: FakeResource<IngestionPage<IngestedEvent>>;
   detail: FakeResource<IngestedEventDetail>;
   overviewFrom: (() => string)[];
+  overviewTo: (() => string | undefined)[];
   failuresQuery: (() => unknown)[];
   historyQuery: (() => unknown)[];
   detailId: (() => string)[];
@@ -179,13 +180,18 @@ export function monitorFakes(): MonitorFakes {
     history: stubResource<IngestionPage<IngestedEvent>>({}),
     detail: stubResource<IngestedEventDetail>({}),
     overviewFrom: [] as (() => string)[],
+    overviewTo: [] as (() => string | undefined)[],
     failuresQuery: [] as (() => unknown)[],
     historyQuery: [] as (() => unknown)[],
     detailId: [] as (() => string)[],
   };
   const service = {
-    overviewResource: (from: () => string): HttpResourceRef<IngestionOverview | undefined> => {
+    overviewResource: (
+      from: () => string,
+      to?: () => string | undefined,
+    ): HttpResourceRef<IngestionOverview | undefined> => {
       fakes.overviewFrom.push(from);
+      fakes.overviewTo.push(to ?? ((): undefined => undefined));
       return asResource(fakes.overview);
     },
     failuresResource: (

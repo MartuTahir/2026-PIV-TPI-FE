@@ -2,6 +2,20 @@
   display: contents;
 }
 
+.lightbox-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.lightbox-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .lightbox {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

@@ -176,6 +176,19 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('keeps the ranking shortcut for students and drops it for a professor', async () => {
+    const student = await create();
+    const studentRoot = student.nativeElement as HTMLElement;
+    expect(studentRoot.querySelector('.worlds-hud-right a.worlds-action')).not.toBeNull();
+    expect(studentRoot.hasAttribute('data-worlds-header')).toBe(true);
+    TestBed.resetTestingModule();
+
+    const professor = await create({ role: 'teacher' });
+    const professorRoot = professor.nativeElement as HTMLElement;
+    expect(professorRoot.querySelector('.worlds-hud-right a.worlds-action')).toBeNull();
+    expect(professorRoot.hasAttribute('data-worlds-header')).toBe(true);
+  });
+
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
@@ -199,12 +212,13 @@ describe('WorldsComponent (island map)', () => {
     expect(root.querySelector('app-world-settings [role=dialog]')).toBeNull();
   });
 
-  it('pins the dark tokens on its own container, never on the document', async () => {
+  it('inherits the selected theme without forcing conflicting dark tokens', async () => {
     const before = document.documentElement.dataset['theme'];
     const fixture = await create();
     const root = fixture.debugElement.query(By.css('.worlds')).nativeElement as HTMLElement;
 
-    expect(root.dataset['theme']).toBe('dark');
+    expect(root.dataset['theme']).toBeUndefined();
+    expect(root.classList.contains('rm-dark')).toBe(false);
     expect(document.documentElement.dataset['theme']).toBe(before);
   });
 
@@ -407,6 +421,38 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.updateSections.mock.calls[0][0]).not.toEqual(initial);
   });
 
+  it('reconciles the latest canvas size after initialization and follows later resizes', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const canvas = fixture.debugElement.query(By.css('canvas')).nativeElement as HTMLCanvasElement;
+    let width = 1200;
+    let height = 800;
+    vi.spyOn(canvas, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(canvas, 'clientHeight', 'get').mockImplementation(() => height);
+    window.dispatchEvent(new Event('resize'));
+    width = 800;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).not.toHaveBeenCalled();
+
+    width = 900;
+    height = 700;
+    finishInitialization();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(mock3d.resize).toHaveBeenCalledTimes(1);
+    expect(mock3d.resize).toHaveBeenLastCalledWith(900, 700);
+
+    width = 640;
+    height = 480;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).toHaveBeenLastCalledWith(640, 480);
+  });
+
   it('stops music and ignores initialization finishing after the page is destroyed', async () => {
     let finishInitialization!: () => void;
     mock3d.init.mockReturnValueOnce(
@@ -422,12 +468,14 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.destroy).toHaveBeenCalled();
     mock3d.setSelectedSection.mockClear();
     mock3d.updateSections.mockClear();
+    mock3d.resize.mockClear();
 
     finishInitialization();
     await Promise.resolve();
 
     expect(mock3d.setSelectedSection).not.toHaveBeenCalled();
     expect(mock3d.updateSections).not.toHaveBeenCalled();
+    expect(mock3d.resize).not.toHaveBeenCalled();
   });
 
   it('draws the islands of a course created in the node model (not in the legacy model)', async () => {
@@ -578,6 +626,14 @@ describe('WorldsComponent (island map)', () => {
       const fixture = await create({ port: portAnswering(throwError(() => ({ status: 404 }))) });
 
       expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
+    });
+
+    it('shows the not-found state for a malformed course id (400)', async () => {
+      const fixture = await create({ port: portAnswering(throwError(() => ({ status: 400 }))) });
+
+      expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
       expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
     });
 

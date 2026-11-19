@@ -18,6 +18,7 @@ import {
   toArray,
 } from 'rxjs';
 
+import { pollUntil } from '../../../../core/http/polling';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import {
   HttpGenericService,
@@ -36,6 +37,7 @@ import {
   type ItemEffect,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
   NewSection,
   NodeDetail,
   NodeEditLogEntry,
@@ -76,6 +78,7 @@ import {
   BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
+  BackendSyncJobResponse,
   BackendRulesResponse,
   BackendSectionResponse,
   BackendStudentLevel,
@@ -193,6 +196,11 @@ function quietRequest(): RequestOptions {
 
 /** The read of the roadmap a write makes first: its failure is the write's failure. */
 const QUIET_READ: RoadmapReadOptions = { quiet: true };
+
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
+const SYNC_POLL_MS = 1000;
+const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
 function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
@@ -416,20 +424,84 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   override syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The sync is queued: the POST answers 202 with a job and the client polls it. A Gateway
+    // timeout can no longer cut the work, and the unit sync does not block the response.
     return this.http
-      .post<ApiResponse<BackendRoadmapResponse>>(
+      .post<ApiResponse<BackendSyncJobResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync`,
         {},
         // The course status shows a failed sync above the units, with a retry.
         quietRequest(),
       )
       .pipe(
-        // POST /sections/sync returns the whole roadmap, already reconciled.
-        map((response: ApiResponse<BackendRoadmapResponse>) =>
-          backendRoadmapToRoadmap(courseCohortId, response.data),
-        ),
+        map((response: ApiResponse<BackendSyncJobResponse>) => response.data),
+        switchMap((job: BackendSyncJobResponse) => this.awaitSyncJob(courseCohortId, job)),
+        switchMap(() => this.getRoadmap(courseCohortId, undefined, QUIET_READ)),
         this.fail('syncSections'),
       );
+  }
+
+  /**
+   * Polls the sync job until it reaches a terminal state. `DONE` lets the caller read the roadmap;
+   * `FAILED` becomes a `RoadmapApiError` with the job's status and code, so the store explains it
+   * exactly like a synchronous failure.
+   */
+  private awaitSyncJob(
+    courseCohortId: string,
+    job: BackendSyncJobResponse,
+  ): Observable<BackendSyncJobResponse> {
+    if (job.status === 'FAILED') return this.failedSyncJob(job);
+    if (job.status === 'DONE') return of(job);
+    return pollUntil(
+      () =>
+        this.http
+          .get<ApiResponse<BackendSyncJobResponse>>(
+            `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync/${job.id}`,
+            quietRequest(),
+          )
+          .pipe(map((response: ApiResponse<BackendSyncJobResponse>) => response.data)),
+      (current: BackendSyncJobResponse) =>
+        current.status === 'QUEUED' || current.status === 'RUNNING',
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
+    ).pipe(
+      switchMap((current: BackendSyncJobResponse) =>
+        current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
+      ),
+    );
+  }
+
+  /** A failed (or abandoned) job as the same error type the HTTP failures use. */
+  private failedSyncJob(
+    job: BackendSyncJobResponse,
+    timedOut = false,
+  ): Observable<BackendSyncJobResponse> {
+    if (timedOut && (job.status === 'QUEUED' || job.status === 'RUNNING')) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'syncSections',
+            504,
+            'SYNC_TIMEOUT',
+            'The roadmap request could not be completed',
+            {},
+          ),
+      );
+    }
+    return throwError(
+      () =>
+        new RoadmapApiError(
+          'syncSections',
+          job.lastErrorStatus ?? 500,
+          job.lastErrorCode ?? 'INTERNAL_ERROR',
+          'The roadmap request could not be completed',
+          {},
+        ),
+    );
   }
 
   override getRoadmap(
@@ -1025,9 +1097,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     usesAi: boolean | null,
+    mode?: NodeAiMode,
   ): Observable<Activity> {
     void courseCohortId;
-    const body: BackendAiUsageRequest = { usesAi };
+    const body: BackendAiUsageRequest = {
+      usesAi,
+      aiMode: usesAi ? (mode?.aiMode ?? null) : null,
+      agentLevel: usesAi && mode?.aiMode === 'AGENT' ? (mode.agentLevel ?? null) : null,
+    };
     return this.http
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`,
@@ -1043,14 +1120,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity> {
     void courseCohortId;
     // The case converter turns this key into `allowed_item_effects` on the wire.
     return this.http
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/allowed-item-effects`,
-        { allowedItemEffects: [...effects] },
+        { allowedItemEffects: effects === null ? null : [...effects] },
         quietRequest(),
       )
       .pipe(
@@ -1571,8 +1648,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
    * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
    * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
-   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Quiet: both readers
-   * (the world's reading panel and its content list) explain a failure, a 403 included.
+   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Some backend versions
+   * answer a closed availability window with 403 `ROADMAP_DATE_RESTRICTED` instead of the locked
+   * representation; normalize that expected access state here so every reader sees the same
+   * locked node. Quiet: both readers explain actual failures themselves.
    */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
@@ -1584,7 +1663,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         map((response: ApiResponse<BackendNodeDetail>) =>
           backendNodeDetailToNodeDetail(response.data),
         ),
-        this.fail('getNodeDetail'),
+        catchError((error: unknown) => {
+          const failure =
+            error instanceof RoadmapApiError ? error : toRoadmapApiError('getNodeDetail', error);
+          return failure.backendCode === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'date.restricted'
+            ? of({ id: nodeId, status: 'locked' as const })
+            : throwError(() => failure);
+        }),
       );
   }
 

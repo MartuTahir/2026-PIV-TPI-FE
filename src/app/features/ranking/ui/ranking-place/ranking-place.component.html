@@ -1,0 +1,26 @@
+<span class="place-number">{{ 'ranking.page.placeOrdinal' | t: { n: position() } }}</span>
+<span class="place-slot">
+  @if (shared()) {
+    <generic-tooltip #sharedTip [text]="'ranking.tiebreak.shared' | t">
+      <span
+        class="place-mark"
+        tabindex="0"
+        [attr.aria-describedby]="sharedTip.visible() ? sharedTip.tooltipId : null"
+      >
+        <generic-icon name="users" [size]="16" />
+        <span class="visually-hidden">{{ 'ranking.tiebreak.shared' | t }}</span>
+      </span>
+    </generic-tooltip>
+  } @else if (tiebreakKey(); as key) {
+    <generic-tooltip #tiebreakTip [text]="key | t">
+      <span
+        class="place-mark"
+        tabindex="0"
+        [attr.aria-describedby]="tiebreakTip.visible() ? tiebreakTip.tooltipId : null"
+      >
+        <generic-icon name="swords" [size]="16" />
+        <span class="visually-hidden">{{ key | t }}</span>
+      </span>
+    </generic-tooltip>
+  }
+</span>

@@ -27,6 +27,7 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { EnrollmentResponse, FinalAcademicStatusItem } from '../../data-access/enrollment.models';
 import type { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -34,6 +35,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -68,6 +70,9 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  getValidatedEnrollments = vi.fn<(id: string) => Observable<EnrollmentResponse[]>>(() => of([]));
+  setFinalAcademicStatuses =
+    vi.fn<(id: string, items: FinalAcademicStatusItem[]) => Observable<EnrollmentResponse[]>>();
   readonly rosterValue = signal<CohortRosterPageResponse | undefined>({
     content: [],
     page: 0,
@@ -253,6 +258,18 @@ describe('CohortSettingsPageComponent', () => {
         { provide: TheoryBankService, useValue: questionBank },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            settingsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              error: (): null => null,
+              isLoading: (): boolean => false,
+              reload: vi.fn(),
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -275,6 +292,26 @@ describe('CohortSettingsPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-cohort-settings-form'),
     ).toBeTruthy();
+  });
+
+  it('sends casinoEnabled and applies the saved cohort', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, casinoEnabled: true }));
+
+    component.save({ casinoEnabled: true });
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      casinoEnabled: true,
+    });
+    expect(facade.cohort()?.casinoEnabled).toBe(true);
+  });
+
+  it('passes the saved casino flag to the form', () => {
+    facade.setCohort({ ...cohort, casinoEnabled: true });
+    fixture.detectChanges();
+
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+    expect(form.initialCasinoEnabled()).toBe(true);
   });
 
   describe('subject', () => {
@@ -1379,6 +1416,96 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(true);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  describe('final academic status', () => {
+    const enrollment = (
+      id: string,
+      extra: Partial<EnrollmentResponse> = {},
+    ): EnrollmentResponse => ({
+      id,
+      courseCohortId: 'cohort-1',
+      studentId: `student-${id}`,
+      studentNumber: `4${id}`,
+      status: 'VALIDATED',
+      enrollmentType: 'INVITATION',
+      active: true,
+      createdAt: '2026-03-01T00:00:00Z',
+      ...extra,
+    });
+
+    function summary(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('app-final-status-summary');
+    }
+
+    function rerender(rows: EnrollmentResponse[]): void {
+      service.getValidatedEnrollments.mockReturnValue(of(rows));
+      fixture.destroy();
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('says how many students lack it and links to the grades page, without a form', () => {
+      rerender([enrollment('a'), enrollment('b', { finalAcademicStatus: 'REGULAR' })]);
+
+      expect(service.getValidatedEnrollments).toHaveBeenCalledWith('cohort-1');
+      expect(summary()?.textContent).toContain('falta 1 de 2 alumnos');
+      const link = summary()?.querySelector('a');
+      expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades?finalStatus=open');
+      // The status is set in Calificaciones: no selector lives in the settings page.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-cohort-final-status-card'),
+      ).toBeNull();
+    });
+
+    it('is not shown, nor read, without write access', () => {
+      service.getValidatedEnrollments.mockClear();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(summary()).toBeNull();
+      expect(service.getValidatedEnrollments).not.toHaveBeenCalled();
+    });
+
+    it('marks the archive refusal for missing final statuses and leads to the grades panel', () => {
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'MISSING_FINAL_ACADEMIC_STATUS' },
+            }),
+        ),
+      );
+      component.isArchiveConfirmationOpen.set(true);
+
+      component.archiveCohort();
+      expect(component.archiveMissingFinalStatus()).toBe(true);
+
+      component.openFinalStatus();
+
+      expect(component.isArchiveConfirmationOpen()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'grades'], {
+        queryParams: { finalStatus: 'open' },
+      });
+    });
+
+    it('does not offer that way for another refusal', () => {
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'PENDING_ENROLLMENTS' },
+            }),
+        ),
+      );
+
+      component.archiveCohort();
+
+      expect(component.archiveMissingFinalStatus()).toBe(false);
+    });
   });
 
   it('shows how many evaluations block the archive when the evaluator rejects it', () => {

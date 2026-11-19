@@ -10,6 +10,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { concat, Observable, toArray } from 'rxjs';
 
@@ -19,6 +20,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
@@ -27,7 +29,6 @@ import {
 
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -56,6 +57,7 @@ import {
   PlatformOrganizationStatus,
 } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { PlatformOrganizationPeriodReportSectionComponent } from '../platform-organization-period-report-section/platform-organization-period-report-section.component';
 
 /** Users accepts at most 100 allowed domains. */
 const DOMAINS_MAX_COUNT = 100;
@@ -74,14 +76,16 @@ const DOMAINS_MAX_COUNT = 100;
     GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
+    GenericButtonStyle,
     GenericSkeleton,
     GenericSwitch,
-    HelpHintBesideTitleDirective,
     HelpHintComponent,
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,
     OrganizationLogoPickerComponent,
     PageComponent,
+    PlatformOrganizationPeriodReportSectionComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './platform-organization-detail-page.component.html',
@@ -172,6 +176,10 @@ export class PlatformOrganizationDetailPageComponent {
     this.permissions.can('managePlatformOrganizationDomains'),
   );
   protected readonly canEdit = latched(() => this.canEditBrand() || this.canManageDomains());
+  /** The period report from here (`backoffice.platform-org-reports.read`); else, a link to sign in. */
+  protected readonly canExportSummary = latched(() =>
+    this.permissions.can('exportPlatformOrganizationSummary'),
+  );
 
   protected readonly displayNameErrorText = computed(() =>
     this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH ||
@@ -251,6 +259,11 @@ export class PlatformOrganizationDetailPageComponent {
 
   protected errorKind(error: unknown): string {
     return platformOrganizationErrorKind(error);
+  }
+
+  /** Where the report is generated: the settings of the organization, behind its own sign-in. */
+  protected settingsReturnUrl(slug: string): string {
+    return `/o/${encodeURIComponent(slug)}/admin/settings`;
   }
 
   protected retry(): void {

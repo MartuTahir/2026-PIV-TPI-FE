@@ -10,6 +10,7 @@ import {
 } from './roadmap.models';
 import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
+  Activity,
   LivesPolicy,
   NodeBlockReason,
   NodeDetail,
@@ -17,6 +18,7 @@ import type {
   MissingRule,
   NodeType,
   Progress,
+  Roadmap,
   RuleGroup,
   Section,
   UnlockedNodeDetail,
@@ -82,6 +84,34 @@ export function loadUnitContent(
   );
 }
 
+/** Reads only node details when the page already resolved the roadmap elsewhere. */
+export function loadUnitContentFromRoadmapRead(
+  roadmap$: Observable<Roadmap>,
+  port: RoadmapDataPort,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  return roadmap$.pipe(
+    switchMap(roadmap => loadUnitContentFromRoadmap(port, roadmap, courseCohortId, sectionId)),
+  );
+}
+
+/** Builds the same unit list from the roadmap already held by the page's store. */
+export function loadUnitContentFromRoadmap(
+  port: RoadmapDataPort,
+  roadmap: Roadmap,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
+  if (!section) return throwError(() => new UnitNotFoundError(sectionId));
+  const nodeIds = contentNodeIdsOf(section);
+  const details$: Observable<NodeDetail[]> = nodeIds.length
+    ? forkJoin(nodeIds.map(nodeId => port.getNodeDetail(courseCohortId, nodeId)))
+    : of([]);
+  return details$.pipe(map(nodes => ({ unitId: section.id, unitName: section.name, nodes })));
+}
+
 /**
  * A unit is locked for the student when it has nodes and none of them can be started: every one
  * only reveals it exists. It reads the merged entries, so it covers every node type — units without
@@ -117,6 +147,8 @@ export interface UnitNodeEntry {
   id: string;
   type: NodeType;
   status: NodeStatus;
+  /** Backend's student-specific completion metric; older responses fall back to local metadata. */
+  completionCountable?: boolean;
   /** Absent while the node is locked: a locked node never reveals its title. */
   title?: string;
   isMandatory: boolean;
@@ -128,9 +160,152 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
+  /** Effective opening bound: the later one between the unit and this node. */
+  availableFrom?: string;
+  /** Effective closing bound: the earlier one between the unit and this node. */
+  availableUntil?: string;
   /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
   rule?: RuleGroup;
   missing?: MissingRule;
+}
+
+export type AvailabilityWindowState =
+  'scheduled' | 'open' | 'expires-soon' | 'last-hours' | 'expired';
+
+const LAST_HOURS_MS = 24 * 60 * 60 * 1000;
+const EXPIRES_SOON_MS = 72 * 60 * 60 * 1000;
+
+/** A valid ISO instant in milliseconds, or undefined for absent/malformed legacy values. */
+function instantOf(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const instant = Date.parse(value);
+  return Number.isNaN(instant) ? undefined : instant;
+}
+
+/** Later valid opening bound of the unit and node. */
+function effectiveOpeningBound(section: Section, activity: Activity): string | undefined {
+  const bounds = [section.availableFrom, activity.availableFrom].flatMap(value => {
+    const instant = instantOf(value);
+    return value && instant !== undefined ? [{ value, instant }] : [];
+  });
+  return bounds.sort((left, right) => right.instant - left.instant)[0]?.value;
+}
+
+/** Earlier valid closing bound of the unit and node. */
+function effectiveClosingBound(section: Section, activity: Activity): string | undefined {
+  const bounds = [section.availableUntil, activity.availableUntil].flatMap(value => {
+    const instant = instantOf(value);
+    return value && instant !== undefined ? [{ value, instant }] : [];
+  });
+  return bounds.sort((left, right) => left.instant - right.instant)[0]?.value;
+}
+
+/** Effective window after applying both the unit and node bounds. */
+export function effectiveAvailabilityWindowOf(
+  section: Section,
+  activity: Activity,
+): Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'> {
+  const availableFrom = effectiveOpeningBound(section, activity);
+  const availableUntil = effectiveClosingBound(section, activity);
+  return {
+    ...(availableFrom ? { availableFrom } : {}),
+    ...(availableUntil ? { availableUntil } : {}),
+  };
+}
+
+/** Student-facing phase of an effective availability window. */
+export function availabilityWindowStateOf(
+  window: Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'>,
+  now = Date.now(),
+): AvailabilityWindowState | undefined {
+  const opensAt = instantOf(window.availableFrom);
+  const closesAt = instantOf(window.availableUntil);
+  if (opensAt !== undefined && now < opensAt) return 'scheduled';
+  if (closesAt === undefined) return opensAt === undefined ? undefined : 'open';
+  if (now >= closesAt) return 'expired';
+  const remaining = closesAt - now;
+  if (remaining <= LAST_HOURS_MS) return 'last-hours';
+  if (remaining <= EXPIRES_SOON_MS) return 'expires-soon';
+  return 'open';
+}
+
+/** Student-facing notice of an availability window, written once for every view. */
+export interface AvailabilityNotice {
+  state: AvailabilityWindowState;
+  /** Full sentence with the exact date; for detail views and assistive technology. */
+  label: string;
+  /** Few words for tight rows; the exact date stays in `label`. */
+  shortLabel: string;
+  tone: 'neutral' | 'gold' | 'danger';
+  icon: 'calendar' | 'clock' | 'alert';
+}
+
+/** What the notice needs from the host: translation and regional date formatting. */
+export interface AvailabilityNoticeFormat {
+  translate: (key: string, params?: Record<string, string>) => string;
+  dateTime: (value: string) => string;
+  date: (value: string) => string;
+}
+
+/**
+ * The notice of a node's effective window, or undefined when there is nothing to say.
+ * The list, the map panel and the node detail all read it, so they cannot drift apart.
+ */
+export function availabilityNoticeOf(
+  window: Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'>,
+  format: AvailabilityNoticeFormat,
+  now = Date.now(),
+): AvailabilityNotice | undefined {
+  const state = availabilityWindowStateOf(window, now);
+  if (!state) return undefined;
+  const t = (key: string, params?: Record<string, string>): string =>
+    format.translate(`unitNodeList.availability.${key}`, params);
+  if (state === 'scheduled' && window.availableFrom) {
+    const dateTime = format.dateTime(window.availableFrom);
+    return {
+      state,
+      label: t('availableFrom', { dateTime }),
+      shortLabel: t('short.availableFrom', { dateTime }),
+      tone: 'neutral',
+      icon: 'calendar',
+    };
+  }
+  if (!window.availableUntil) return undefined;
+  const dateTime = format.dateTime(window.availableUntil);
+  switch (state) {
+    case 'expired':
+      return {
+        state,
+        label: t('expired', { dateTime }),
+        shortLabel: t('short.expired', { date: format.date(window.availableUntil) }),
+        tone: 'neutral',
+        icon: 'clock',
+      };
+    case 'last-hours':
+      return {
+        state,
+        label: t('lastHours', { dateTime }),
+        shortLabel: t('short.lastHours'),
+        tone: 'danger',
+        icon: 'alert',
+      };
+    case 'expires-soon':
+      return {
+        state,
+        label: t('expiresSoon', { dateTime }),
+        shortLabel: t('short.expiresSoon'),
+        tone: 'gold',
+        icon: 'clock',
+      };
+    default:
+      return {
+        state,
+        label: t('availableUntil', { dateTime }),
+        shortLabel: t('short.availableUntil', { dateTime }),
+        tone: 'neutral',
+        icon: 'calendar',
+      };
+  }
 }
 
 /**
@@ -190,6 +365,10 @@ export function unitNodeEntriesOf(
         type: activity.type,
         isMandatory: activity.isMandatory,
         livesPolicy: activity.livesPolicy,
+        ...(nodeProgress?.completionCountable === undefined
+          ? {}
+          : { completionCountable: nodeProgress.completionCountable }),
+        ...effectiveAvailabilityWindowOf(section, activity),
       };
       // What the student already completed is never locked again: the detail may still say so while
       // it reloads, and one stale node must not hide a way into the unit.

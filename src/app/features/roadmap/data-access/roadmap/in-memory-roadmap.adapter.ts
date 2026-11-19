@@ -16,6 +16,7 @@ import {
   CourseSummary,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
   NewSection,
   NodeDetail,
   NodeMaterial,
@@ -34,6 +35,7 @@ import {
   StudentLevel,
   type ItemEffect,
   sortOrderOf,
+  isCountableStudentActivity,
   withSubsections,
 } from './roadmap.models';
 import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
@@ -424,6 +426,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     usesAi: boolean | null,
+    mode?: NodeAiMode,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const activity = roadmap && this.node(roadmap, nodeId);
@@ -432,6 +435,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     // `null` gives the decision back to the challenge: the node keeps no override at all.
     if (usesAi === null) delete activity.usesAi;
     else activity.usesAi = usesAi;
+    delete activity.aiMode;
+    delete activity.agentLevel;
+    if (usesAi && mode?.aiMode) {
+      activity.aiMode = mode.aiMode;
+      if (mode.aiMode === 'AGENT' && mode.agentLevel) activity.agentLevel = mode.agentLevel;
+    }
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -439,13 +448,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const activity = roadmap && this.node(roadmap, nodeId);
     if (!roadmap || !activity)
       return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
-    activity.allowedItemEffects = [...effects];
+    if (effects === null) delete activity.allowedItemEffects;
+    else activity.allowedItemEffects = [...effects];
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -974,18 +984,23 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
     );
     const nodes = progress.nodes.map(node => {
-      if (node.status !== 'locked') return node;
       const section = withSubsections(roadmap.sections).find(s =>
         s.activities.some(a => a.id === node.nodeId),
       );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
+      // The mock has no Accounting projection: no lives left stands for a pending recovery.
+      const completionCountable = isCountableStudentActivity(
+        activity,
+        progress.recoveryPending ?? progress.currentLives === 0,
+      );
+      if (node.status !== 'locked') return { ...node, completionCountable };
       const blockReason = blockReasonOf(roadmap, activity, progress);
       const missing =
         blockReason === 'prerequisite_pending' && activity.rule
           ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
           : null;
-      return { ...node, blockReason, ...(missing ? { missing } : {}) };
+      return { ...node, completionCountable, blockReason, ...(missing ? { missing } : {}) };
     });
     return { ...progress, nodes };
   }
@@ -1290,6 +1305,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       // These three travel on their own endpoints or are kept when absent, never cleared by the
       // full PUT: only their own update clears the override.
       usesAi: dto.usesAi !== undefined ? (dto.usesAi ?? undefined) : previous?.usesAi,
+      aiMode: dto.usesAi !== undefined ? (dto.aiMode ?? undefined) : previous?.aiMode,
+      agentLevel: dto.usesAi !== undefined ? (dto.agentLevel ?? undefined) : previous?.agentLevel,
       aiRoles:
         dto.aiRoles !== undefined
           ? (dto.aiRoles ?? undefined)
@@ -1298,7 +1315,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
             : previous?.aiRoles,
       allowedItemEffects:
         dto.allowedItemEffects !== undefined
-          ? [...dto.allowedItemEffects]
+          ? dto.allowedItemEffects === null
+            ? undefined
+            : [...dto.allowedItemEffects]
           : previous?.allowedItemEffects,
       contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };

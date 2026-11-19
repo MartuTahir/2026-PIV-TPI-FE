@@ -22,6 +22,8 @@ import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.inter
 import {
   AttemptSimilarity,
   MatchedFragment,
+  SimilarityLevel,
+  SimilarityPair,
   evidenceSimilarityEndpoint,
   similarityPercent,
 } from '../../data-access/evidence-integrity';
@@ -37,6 +39,28 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
   SKIPPED: 'skipped',
   FAILED: 'failed',
 };
+
+/** The levels from the lowest to the highest, to pick the highest of a student's pairs. */
+const LEVEL_ORDER: readonly SimilarityLevel[] = ['NONE', 'LOW', 'MEDIUM', 'HIGH'];
+
+/** Badge tone of each level. */
+const LEVEL_TONES: Readonly<Record<SimilarityLevel, 'danger' | 'gold' | 'neutral'>> = {
+  NONE: 'neutral',
+  LOW: 'neutral',
+  MEDIUM: 'gold',
+  HIGH: 'danger',
+};
+
+/** The pairs of one other student: one card, with an entry per attempt of that student. */
+interface SimilarityGroup {
+  readonly key: string;
+  readonly studentId: string | null;
+  readonly pairs: readonly SimilarityPair[];
+  /** The highest score of the pairs. */
+  readonly score: number;
+  /** The highest level of the pairs, when the backend sends it. */
+  readonly level: SimilarityLevel | undefined;
+}
 
 /**
  * The submissions of the same course that look like this attempt, with the stretches they share side by
@@ -68,7 +92,7 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
     >
       <section class="side">
         <header class="side__head">
-          <h5>{{ title | t }}</h5>
+          <h5>{{ title }}</h5>
           <span class="side__where">{{ label(file, from, to) }}</span>
         </header>
         @if (text) {
@@ -120,65 +144,75 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
         />
       } @else {
         <ul class="similarity__list">
-          @for (pair of result.pairs; track pair.otherAttemptId) {
+          @for (group of groups(); track group.key) {
             <li>
               <generic-card padding="md">
                 <header class="similarity__head">
                   <h4>
-                    {{ studentName(pair.otherStudentId) }}
+                    {{ studentName(group.studentId) }}
                   </h4>
                   <generic-badge tone="neutral">
                     {{
                       'evidencePanel.integrity.similarity.pair.score'
-                        | t: { percent: percent(pair.score) }
+                        | t: { percent: percent(group.score) }
                     }}
                   </generic-badge>
+                  @if (group.level) {
+                    <!-- The kit's badges have no warning tone: a medium level is gold, a high one danger. -->
+                    <generic-badge [tone]="levelTone(group.level)">
+                      {{ 'evidencePanel.integrity.similarity.pair.level.' + group.level | t }}
+                    </generic-badge>
+                  }
                 </header>
-                <p class="similarity__meta">
-                  {{
-                    'evidencePanel.integrity.similarity.pair.computed'
-                      | t: { date: timestamp(pair.computedAt) }
-                  }}
-                </p>
-                @if (pair.fragments.length > 0) {
-                  <generic-disclosure
-                    [title]="
-                      'evidencePanel.integrity.similarity.pair.fragments'
-                        | t: { count: pair.fragments.length }
-                    "
-                  >
-                    <ul class="similarity__fragments">
-                      @for (fragment of pair.fragments; track $index) {
-                        <li class="similarity__fragment">
-                          <ng-container
-                            [ngTemplateOutlet]="side"
-                            [ngTemplateOutletContext]="{
-                              title: 'evidencePanel.integrity.similarity.pair.thisAttempt',
-                              file: fragment.fileA,
-                              from: fragment.startLineA,
-                              to: fragment.endLineA,
-                              text: fragment.snippetA,
-                            }"
-                          />
-                          <span class="similarity__link" aria-hidden="true">≈</span>
-                          <ng-container
-                            [ngTemplateOutlet]="side"
-                            [ngTemplateOutletContext]="{
-                              title: 'evidencePanel.integrity.similarity.pair.otherAttempt',
-                              file: fragment.fileB,
-                              from: fragment.startLineB,
-                              to: fragment.endLineB,
-                              text: fragment.snippetB,
-                            }"
-                          />
-                          <p class="similarity__match">
-                            <span>{{ 'evidencePanel.integrity.similarity.pair.matched' | t }}</span>
-                            <code>{{ matched(fragment) }}</code>
-                          </p>
-                        </li>
-                      }
-                    </ul>
-                  </generic-disclosure>
+                @for (pair of group.pairs; track pair.otherAttemptId) {
+                  <section class="similarity__pair">
+                    <p class="similarity__meta">
+                      <strong>{{ otherAttemptName(pair) }}</strong>
+                      ·
+                      {{
+                        'evidencePanel.integrity.similarity.pair.score'
+                          | t: { percent: percent(pair.score) }
+                      }}
+                      · {{ pairDate(pair) }}
+                    </p>
+                    @if (pair.fragments.length > 0) {
+                      <generic-disclosure [title]="fragmentsTitle(pair.fragments.length)">
+                        <ul class="similarity__fragments">
+                          @for (fragment of pair.fragments; track $index) {
+                            <li class="similarity__fragment">
+                              <ng-container
+                                [ngTemplateOutlet]="side"
+                                [ngTemplateOutletContext]="{
+                                  title: thisSideName(),
+                                  file: fragment.fileA,
+                                  from: fragment.startLineA,
+                                  to: fragment.endLineA,
+                                  text: fragment.snippetA,
+                                }"
+                              />
+                              <span class="similarity__link" aria-hidden="true">≈</span>
+                              <ng-container
+                                [ngTemplateOutlet]="side"
+                                [ngTemplateOutletContext]="{
+                                  title: otherSideName(group.studentId, pair),
+                                  file: fragment.fileB,
+                                  from: fragment.startLineB,
+                                  to: fragment.endLineB,
+                                  text: fragment.snippetB,
+                                }"
+                              />
+                              <p class="similarity__match">
+                                <span>
+                                  {{ 'evidencePanel.integrity.similarity.pair.matched' | t }}
+                                </span>
+                                <code>{{ matched(fragment) }}</code>
+                              </p>
+                            </li>
+                          }
+                        </ul>
+                      </generic-disclosure>
+                    }
+                  </section>
                 }
               </generic-card>
             </li>
@@ -215,6 +249,10 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
     }
     .similarity__head h4 {
       margin: 0;
+    }
+    .similarity__pair {
+      display: grid;
+      gap: var(--space-2);
     }
     .similarity__meta {
       margin: var(--space-1) 0 var(--space-3);
@@ -338,7 +376,20 @@ export class EvidenceSimilarityComponent {
   /** The course of the attempt, to put the name of the other student instead of an id. */
   readonly cohortId = input<string | null>(null);
 
-  protected readonly howKeys = ['normalized', 'structure', 'starter', 'score', 'limit'] as const;
+  /** The student who owns the attempt, to name this side of each fragment; absent when it is not known. */
+  readonly ownerName = input<string | null>(null);
+
+  /** The number of this attempt among the ones of its student; absent when it is not known. */
+  readonly attemptNumber = input<number | null>(null);
+
+  protected readonly howKeys = [
+    'normalized',
+    'structure',
+    'starter',
+    'common',
+    'score',
+    'limit',
+  ] as const;
   private readonly students = inject(EvidenceStudentService);
 
   /** The students of the course by id; empty when the roster is not readable for this teacher. */
@@ -364,11 +415,100 @@ export class EvidenceSimilarityComponent {
     return Object.hasOwn(STATUS_KEYS, status) ? STATUS_KEYS[status] : 'pending';
   });
 
+  /** The pairs grouped by the other student, so two attempts of one student read as one card. */
+  readonly groups = computed<readonly SimilarityGroup[]>(() => {
+    const byStudent = new Map<string, SimilarityPair[]>();
+    for (const pair of this.data()?.pairs ?? []) {
+      const key = pair.otherStudentId ?? `attempt:${pair.otherAttemptId}`;
+      byStudent.set(key, [...(byStudent.get(key) ?? []), pair]);
+    }
+    return [...byStudent.entries()].map(([key, items]) => {
+      const pairs = [...items].sort(
+        (left, right) =>
+          (left.otherAttemptOrdinal ?? Number.MAX_SAFE_INTEGER) -
+          (right.otherAttemptOrdinal ?? Number.MAX_SAFE_INTEGER),
+      );
+      const levels = pairs.flatMap(pair => (pair.level ? [pair.level] : []));
+      return {
+        key,
+        studentId: pairs[0].otherStudentId,
+        pairs,
+        score: Math.max(...pairs.map(pair => pair.score)),
+        level: levels.sort((a, b) => LEVEL_ORDER.indexOf(b) - LEVEL_ORDER.indexOf(a))[0],
+      };
+    });
+  });
+
   /** The name of the other student, never an id: a generic label when the roster does not have it. */
   studentName(studentId: string | null): string {
     this.i18n.lang();
     const name = studentId ? this.roster.value()?.get(studentId) : undefined;
     return name ?? this.i18n.t('evidencePanel.integrity.similarity.pair.otherStudent');
+  }
+
+  /** Badge tone of a level: the kit has no warning tone, so a medium level is gold. */
+  levelTone(level: SimilarityLevel): 'danger' | 'gold' | 'neutral' {
+    return LEVEL_TONES[level];
+  }
+
+  /** "Intento 2" of the other student, or a plain "Intento" when the backend does not say which. */
+  otherAttemptName(pair: SimilarityPair): string {
+    this.i18n.lang();
+    return pair.otherAttemptOrdinal == null
+      ? this.i18n.t('evidencePanel.integrity.similarity.pair.attemptUnnumbered')
+      : this.i18n.t('evidencePanel.integrity.similarity.pair.attempt', {
+          number: pair.otherAttemptOrdinal,
+        });
+  }
+
+  /** When the other attempt was submitted, or when the comparison was calculated if that is not known. */
+  pairDate(pair: SimilarityPair): string {
+    this.i18n.lang();
+    return pair.otherSubmittedAt
+      ? this.i18n.t('evidencePanel.integrity.similarity.pair.submitted', {
+          date: this.timestamp(pair.otherSubmittedAt),
+        })
+      : this.i18n.t('evidencePanel.integrity.similarity.pair.computed', {
+          date: this.timestamp(pair.computedAt),
+        });
+  }
+
+  /** Title of the disclosure of the fragments, in the singular for one. */
+  fragmentsTitle(count: number): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      count === 1
+        ? 'evidencePanel.integrity.similarity.pair.fragmentsOne'
+        : 'evidencePanel.integrity.similarity.pair.fragments',
+      { count },
+    );
+  }
+
+  /** The student and the attempt of the side that is being read. */
+  thisSideName(): string {
+    return this.sideName(
+      this.ownerName(),
+      this.attemptNumber(),
+      'evidencePanel.integrity.similarity.pair.thisAttempt',
+    );
+  }
+
+  /** The student and the attempt of the other side of a fragment. */
+  otherSideName(studentId: string | null, pair: SimilarityPair): string {
+    const known = studentId ? this.roster.value()?.get(studentId) : undefined;
+    return this.sideName(
+      known ?? null,
+      pair.otherAttemptOrdinal ?? null,
+      'evidencePanel.integrity.similarity.pair.otherAttempt',
+    );
+  }
+
+  private sideName(name: string | null, number: number | null, fallbackKey: string): string {
+    this.i18n.lang();
+    const who = name ?? this.i18n.t(fallbackKey);
+    return number === null
+      ? who
+      : this.i18n.t('evidencePanel.integrity.similarity.pair.sideLabel', { name: who, number });
   }
 
   /** The run of symbols and keywords the two sides of a fragment share: what the comparison matched. */

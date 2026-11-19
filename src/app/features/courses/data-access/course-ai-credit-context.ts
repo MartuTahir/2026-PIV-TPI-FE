@@ -1,6 +1,4 @@
-import { DOCUMENT } from '@angular/common';
 import {
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -18,7 +16,6 @@ import { todayDateValue } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../core/services/token-store.service';
-import { pollEvery } from '../../../core/utils/poll-every';
 import {
   creditRangeIsValid,
   hasCreditValue,
@@ -34,36 +31,15 @@ import type {
   CourseCreditCosts,
   ProfessorCreditStudent,
 } from './course-ai-credit.models';
-
-/** How often the credit pages read their summaries again while visible. */
-const REFRESH_MS = 30_000;
-/** Some hosts fire visibilitychange in bursts; a return refresh waits at least this long. */
-const RETURN_REFRESH_MS = 15_000;
+import { foldText } from '../../../core/utils/fold-text';
 
 /**
- * Reads the page again every 30 s while visible and when the tab comes back, at most once per
- * 15 s, so a burst of visibility events never restarts slow reads before they finish.
- * Call it in an injection context.
+ * Milliseconds between the silent reads of the credit pages (`pollEvery`: no button, no message),
+ * like the coin balance of the market: a top-up or a use of the tutor shows up by itself.
  */
-export function refreshCourseCreditsAutomatically(refresh: () => void): void {
-  let last = Date.now();
-  const run = (): void => {
-    last = Date.now();
-    refresh();
-  };
-  pollEvery(run, { intervalMs: REFRESH_MS });
-  const document = inject(DOCUMENT);
-  const onVisible = (): void => {
-    if (document.visibilityState === 'visible' && Date.now() - last >= RETURN_REFRESH_MS) run();
-  };
-  document.addEventListener('visibilitychange', onVisible);
-  inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
-}
+export const COURSE_CREDITS_POLL_MS = 15_000;
 
 type CourseAiCreditCursor = InstanceType<typeof CourseAiCreditCursorStore>;
-
-/** Rows per page of the per-student tables, like the course budget table. */
-export const COURSE_CREDIT_TABLE_PAGE_SIZE = 10;
 
 /**
  * Keeps reading credit pages until the backend reports no next cursor, so the per-student tables
@@ -291,25 +267,22 @@ export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: 
 
 /** Accent-insensitive name matching shared by professor student lists. */
 export function searchableCreditName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
+  return foldText(value);
 }
 /** Keep a list on a valid page after search changes or refresh removes rows. */
 export function maintainCourseCreditPage(
   search: Signal<string>,
   page: WritableSignal<number>,
   total: Signal<number>,
-  pageSize: number,
+  pageSize: Signal<number>,
 ): void {
   effect(() => {
     search();
+    pageSize();
     page.set(0);
   });
   effect(() => {
-    const last = Math.max(0, Math.ceil(total() / pageSize) - 1);
+    const last = Math.max(0, Math.ceil(total() / pageSize()) - 1);
     page.update(current => Math.min(current, last));
   });
 }

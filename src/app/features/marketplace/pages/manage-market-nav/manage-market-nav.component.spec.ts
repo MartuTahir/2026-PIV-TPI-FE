@@ -31,7 +31,7 @@ describe('ManageMarketNavComponent', () => {
   it('heads the page with the section and the course name from the context', async () => {
     await render('goals');
     expect(elementOf(fixture).querySelector('h1')?.textContent?.trim()).toBe(
-      'Metas colaborativas · Programación II',
+      'Metas colectivas · Programación II',
     );
   });
 });

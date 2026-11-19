@@ -1,11 +1,12 @@
 /**
- * The seven groups a notice belongs to, in the order they are shown. A notice takes its short
- * name, colour and mute switch from its group.
+ * The groups a notice belongs to, in the order they are shown. A notice takes its short name,
+ * colour and mute switch from its group.
  */
 const NOTIFICATION_GROUPS = [
   { id: 'GRADES', codes: ['GRADES', 'COURSES'] },
   { id: 'CHALLENGES', codes: ['CHALLENGES'] },
   { id: 'ALERTS', codes: ['ALERTS'] },
+  { id: 'BIENESTAR', codes: ['BIENESTAR', 'WELLBEING'] },
   { id: 'CHAT', codes: ['CHAT'] },
   { id: 'MARKET', codes: ['MARKET'] },
   { id: 'COMMUNITY', codes: ['COMMUNITY'] },
@@ -23,7 +24,7 @@ type NotificationFilterTab = Extract<
 >;
 
 /**
- * The six tabs of the bell and the history, in the order they are shown. The message requests and
+ * The tabs of the bell and the history, in the order they are shown. The message requests and
  * group invitations left in the bell are only listed without a filter.
  */
 export const NOTIFICATION_FILTER_TABS: readonly NotificationFilterTab[] =
@@ -58,18 +59,18 @@ export function tabForCategoryOrNull(code: string | null | undefined): Notificat
 }
 
 /**
- * Same colours as the dots on "Preferencias por categoría", in that row order:
- * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. The six accent
- * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
+ * Calificaciones, Desafíos, Alertas, Bienestar, Mercado, Comunidad, Sistema.
+ * Fixed category colours for borders/frames in any mode (Sistema adapts to light/dark).
  */
 const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {
   GRADES: 'var(--tpi-primary)',
   CHALLENGES: 'var(--accent-secondary)',
   ALERTS: 'var(--tpi-danger)',
-  CHAT: 'var(--tpi-success)',
+  BIENESTAR: 'var(--tpi-success)',
+  CHAT: 'var(--tpi-primary)',
   MARKET: 'var(--tpi-warning)',
-  COMMUNITY: 'var(--tpi-text)',
-  SYSTEM: 'var(--tpi-text-secondary)',
+  COMMUNITY: 'var(--tpi-text-secondary)',
+  SYSTEM: 'var(--tpi-text)',
 };
 
 /** Colour token of one group, a filter tab or Mensajes. */

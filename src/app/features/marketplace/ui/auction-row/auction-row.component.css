@@ -69,7 +69,15 @@
 
 .name-link:hover {
   color: var(--tpi-primary);
-  text-decoration: underline;
+}
+
+.lot-desc {
+  margin: 0;
+  overflow: hidden;
+  color: var(--tpi-text-muted);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lot-meta {

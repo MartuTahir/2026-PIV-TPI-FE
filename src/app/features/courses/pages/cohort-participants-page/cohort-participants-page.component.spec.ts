@@ -955,7 +955,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
-    const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
+    const items: CohortParticipant[] = Array.from({ length: 25 }, (_, i) => ({
       id: `part-${i}`,
       userId: `u-${i}`,
       fullName: `Participante ${i}`,
@@ -971,17 +971,17 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.mockData.set({
       content: items,
       page: 0,
-      size: 15,
-      pageSize: 15,
-      total: 15,
-      totalElements: 15,
+      size: 25,
+      pageSize: 25,
+      total: 25,
+      totalElements: 25,
       totalPages: 2,
     });
     fixture.detectChanges();
 
     expect(component.totalPages()).toBe(2);
     expect(component.page()).toBe(0);
-    expect(component.paginatedParticipants().length).toBe(10);
+    expect(component.paginatedParticipants().length).toBe(20);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
 
     component.onPageChange(1);
@@ -989,7 +989,7 @@ describe('CohortParticipantsPageComponent', () => {
 
     expect(component.page()).toBe(1);
     expect(component.paginatedParticipants().length).toBe(5);
-    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 20');
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {
@@ -1203,6 +1203,68 @@ describe('CohortParticipantsPageComponent', () => {
       cohortGroupId: groupAlpha.id,
     });
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
+  });
+
+  describe('picking a group of a participant from the table menu', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+
+    it('adds to the group at once, without asking', () => {
+      const student = component.combinedParticipants()[0];
+      const beta = cohortGroupsService.groupsData()[1];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: beta,
+        selected: true,
+      });
+
+      expect(dialog()).toBeNull();
+      expect(cohortGroupsService.lastAdded?.cohortGroupId).toBe(beta.id);
+    });
+
+    it('asks before taking the student out of a group, and removes only on confirm', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Quitar del grupo');
+      expect(dialog()!.textContent).toContain(alpha.name);
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved?.cohortGroupId).toBe(alpha.id);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the student in the group when the removal is cancelled', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+      expect(dialog()).toBeNull();
+    });
   });
 
   it('does not add a student to a group they already belong to', () => {

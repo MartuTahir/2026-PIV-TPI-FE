@@ -1,6 +1,7 @@
+@import '@angular/cdk/a11y-prebuilt.css';
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
-@import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
+@import 'driver.js/dist/driver.css';
 
 /* Only @font-face rules: the files download the first time dyslexia mode uses them. */
 @import '@fontsource/opendyslexic/400.css';
@@ -70,6 +71,10 @@ h6 {
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
   --category-mix: var(--text-primary);
+
+  /* Middle stage of an auction or goal. The kit's light gold is navy, so it cannot read as the
+     yellow between green and red; the kit's fixed amber can. */
+  --stage-yellow: var(--arcade-palette-amber);
 }
 
 :root[data-theme='dark'] {
@@ -78,6 +83,9 @@ h6 {
 
   /* On dark they lean towards the surface instead, so they glow less. */
   --category-mix: var(--bg-surface);
+
+  /* The kit's dark gold is already yellow. */
+  --stage-yellow: var(--accent-gold);
 }
 
 /* App-level aliases the ui-kit does not ship, built on its real tokens so they
@@ -94,9 +102,20 @@ h6 {
      with these variables instead of repeating the numbers. The mobile values below follow the
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
-  --shell-pad-top: 22px;
+  --shell-pad-top: 12px;
   --shell-pad-inline: 32px;
   --shell-pad-bottom: 32px;
+
+  /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
+  --shell-bottom-nav-height: 60px;
+
+  /* Room a bar of actions keeps at its end so the floating help bubble (3.5rem plus its gutter)
+     never covers the last action. */
+  --floating-help-clearance: 5.5rem;
+
+  /* Room a panel leaves at the bottom-right for the assistant chat launcher, so its last lines are
+     not under it. */
+  --assistant-chat-reserve: 5rem;
 }
 
 @media (width <= 820px) {
@@ -132,6 +151,21 @@ generic-disclosure .chevron {
   pointer-events: none;
 }
 
+/* TODO(ui-kit#401): Student section titles share the disclosure header with status content. Let
+   the title column shrink and break long words instead of forcing the row wider than the viewport
+   (drop once GenericDisclosure wraps its own title). */
+generic-disclosure.student-section-disclosure .title {
+  min-width: 0;
+}
+
+generic-disclosure.student-section-disclosure .toggle,
+generic-disclosure.student-section-disclosure .title-text {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
    as the trigger, so a column filter changed size with its choice and cut the longer options
    ("Avanzada"). The component cannot reach the trigger (no ::ng-deep), so the filters of a list
@@ -140,6 +174,14 @@ generic-disclosure .chevron {
 .column-filter .tpi-btn {
   justify-content: space-between;
   inline-size: 7rem;
+}
+
+/* TODO(ui-kit): the toasts sit at a fixed offset from the bottom of the window, so on a page whose
+   action bar sticks to the bottom (a wizard's Next / Save) they covered its buttons, and hovering
+   them there paused their countdown (#2735). They go up by the height that bar publishes
+   (StickyActionsDirective); 24px is the kit's own offset. */
+.tpi-toast-container {
+  bottom: calc(24px + var(--page-sticky-actions-height, 0px));
 }
 
 /* The full-screen chat is a modal owned by the dropdown. Hide that dropdown
@@ -186,10 +228,11 @@ generic-title[tabindex='-1'] {
   }
 }
 
-/* Market tabs: each section renders its own header, so the content after it fades in on every
+/* Market tabs (student and professor): each section renders its own header, so the content after it fades in on every
    tab change while the header stays put. Opacity only: fit-to-window measures these rects. */
 @media (prefers-reduced-motion: no-preference) {
-  app-market-header ~ * {
+  app-market-header ~ *,
+  app-manage-market-nav ~ * {
     animation: market-section-in 220ms ease-out backwards;
   }
 
@@ -197,66 +240,108 @@ generic-title[tabindex='-1'] {
      change), not when their data refreshes. They only scale down, so no list gets a scrollbar. */
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ) {
     animation: market-item-in 320ms ease-out backwards;
   }
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(2) {
     animation-delay: 50ms;
   }
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(3) {
     animation-delay: 100ms;
   }
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(4) {
     animation-delay: 150ms;
   }
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(5) {
     animation-delay: 200ms;
   }
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
     app-chest-prize-card,
-    app-market-section-card
+    app-market-section-card,
+    app-catalog-offer,
+    app-auction-card,
+    app-chest-manage-card,
+    .auctions-list > li,
+    .goals-list > li,
+    .chests-list > li
   ):nth-child(n + 6) {
     animation-delay: 250ms;
   }
@@ -442,6 +527,32 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
   color: var(--accent-success);
 }
 
+/* ---------- Challenge introduction → launch wizard (practical challenges only) ----------
+   The router only starts this transition for that navigation (`limitViewTransition`). The statement
+   box becomes the main card of the wizard, the rules box its summary and the title its heading;
+   everything else fades. These pseudo-elements cannot live in a component stylesheet. */
+::view-transition-group(root),
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side),
+::view-transition-group(challenge-title) {
+  animation-duration: 450ms;
+  animation-timing-function: ease;
+}
+
+/* The boxes change size while they morph: whatever does not fit in the group is clipped, not squashed. */
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side) {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
 /* Selected tab: the accent only underlines it; the label keeps the text colour, so a custom
    accent never clashes with the theme blue. TODO(ui-kit#365): move to the kit tab styles. */
 .tpi-tab[aria-selected='true'],
@@ -505,4 +616,213 @@ app-professor-home .stats a:hover .tpi-v {
   color: var(--text-primary);
   background: var(--bg-surface-alt);
   border-color: var(--border-subtle);
+}
+
+/* A successful publication is a rare, shared moment; the state text remains its confirmation. */
+[data-celebrate='true'] {
+  position: relative;
+  animation: market-published 560ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-celebrate='true']::before {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+  border: var(--focus-ring-width) solid var(--tpi-success);
+  border-radius: var(--radius-card);
+  animation: market-published-ring 560ms ease-out both;
+}
+
+[data-celebrate='true'] generic-badge {
+  animation: market-published-badge 220ms ease-out;
+}
+
+@keyframes market-published {
+  from {
+    transform: scale(0.98);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes market-published-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.99);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes market-published-badge {
+  from {
+    opacity: 0.4;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-celebrate='true'],
+  [data-celebrate='true']::before,
+  [data-celebrate='true'] generic-badge {
+    animation: none;
+  }
+}
+
+/* A value that changed in a background read of a live screen (createMarketChangeFlash): its box is
+   tinted with the accent, as the kit tints a row that needs attention, and the tint fades. The
+   value itself is the information; the tint only points at it. */
+[data-flash='true'] {
+  animation: market-change-flash 1600ms ease-out;
+}
+
+@keyframes market-change-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}
+
+/* With reduced motion, the inset tint stays over the component background for 3 s without fading. */
+@media (prefers-reduced-motion: reduce) {
+  [data-flash='true'] {
+    animation: none;
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}
+
+/* Onboarding step titles use the UI face in arcade, but the kit's arcade title rule still sets
+   the pixel face's 400 weight. Component CSS can't reach the inner heading, so it lives here. */
+app-github-link-page .step-heading .tpi-t-title {
+  font-weight: 700;
+}
+
+/* The kit's tooltips (the items of the backpack, say) would cover the card of the student tour. */
+body.student-tour-open [role='tooltip'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Student tour (driver.js): its popover lives on <body>, so it is themed here with kit tokens. */
+.driver-popover.student-tour {
+  box-sizing: border-box;
+  max-width: min(26rem, calc(100vw - 1.5rem));
+  padding: 1.5rem 1.25rem 1rem;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-family: var(--font-ui);
+  box-shadow: var(--shadow-card);
+}
+
+.student-tour .driver-popover-title {
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+.student-tour .driver-popover-description {
+  margin-top: 0.5rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+}
+
+.student-tour .driver-popover-footer {
+  margin-top: 1.25rem;
+}
+
+.student-tour .driver-popover-progress-text {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.student-tour .driver-popover-navigation-btns {
+  gap: 0.5rem;
+}
+
+.student-tour .driver-popover-footer-btn {
+  padding: 0.5rem 0.875rem;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.student-tour .driver-popover-next-btn {
+  border-color: var(--tpi-primary);
+  background: var(--tpi-primary);
+  color: var(--on-accent-primary);
+}
+
+.student-tour .driver-popover-close-btn {
+  color: var(--tpi-text-secondary);
+}
+
+.student-tour .driver-popover-footer-btn:focus-visible,
+.student-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.student-tour .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--tpi-surface);
+}
+
+.student-tour .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--tpi-surface);
+}
+
+/* The exact spot a tour step asks the student to click. */
+.student-tour-click-here {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 3px;
+  animation: student-tour-click-here 1.4s ease-in-out infinite;
+}
+
+@keyframes student-tour-click-here {
+  0%,
+  100% {
+    outline-offset: 3px;
+  }
+
+  50% {
+    outline-offset: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-tour-click-here {
+    animation: none;
+  }
+}
+
+/* The robot peeks over the popover: one layer under it, so the popover hides its lower edge. */
+.student-tour-robot {
+  position: fixed;
+  z-index: 999999999;
+  width: 9rem;
+  pointer-events: none;
 }

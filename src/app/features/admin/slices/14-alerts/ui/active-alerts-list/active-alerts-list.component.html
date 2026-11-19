@@ -14,6 +14,13 @@
     [value]="statusFilter()"
     (valueChange)="setStatusFilter($event)"
   />
+  <generic-select
+    class="filter-indicator"
+    [label]="indicatorLabel()"
+    [options]="indicatorOptions()"
+    [value]="indicatorFilter()"
+    (valueChange)="setIndicatorFilter($event)"
+  />
   <!-- The same searchable course picker as every other screen: pick by name, never type an id. -->
   <app-course-picker
     class="filter-course"
@@ -162,16 +169,20 @@
     actionsLabelKey="name"
     [actions]="rowActions()"
     (actionClick)="onRowAction($event.row)"
+    (sortChange)="onSortChange($event)"
   >
+    <!-- The cells hold what the backend sorts by; each template shows the words. -->
+    <ng-template genericTableCell="value" let-row>{{ row.valueText }}</ng-template>
+    <ng-template genericTableCell="triggeredAt" let-row>{{ row.triggeredAtText }}</ng-template>
     <ng-template genericTableCell="status" let-row>
       @if (alertOf(row); as alert) {
-        <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.status }}</generic-badge>
+        <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.statusText }}</generic-badge>
       }
     </ng-template>
     <ng-template genericTableCell="notification" let-row>
       @if (alertOf(row); as alert) {
         @if (alert.notifiedAt) {
-          <span class="cell-muted">{{ row.notification }}</span>
+          <span class="cell-muted">{{ row.notificationText }}</span>
         } @else if (canNotify(alert)) {
           <!-- Secondary in the table: one primary per row would turn the grid into buttons. -->
           <generic-button
@@ -191,13 +202,15 @@
   </generic-table>
 }
 
-@if (total() > pageSize()) {
+@if (total() > pageSizeOptions()[0]) {
   <div class="pagination">
     <generic-pagination
       [page]="page()"
       (pageChange)="changePage($event)"
       [pageSize]="pageSize()"
-      [pageSizeOptions]="[]"
+      [pageSizeOptions]="pageSizeOptions()"
+      allowCustomPageSize
+      (pageSizeChange)="changePageSize($event)"
       [total]="total()"
       [noun]="'admin.alerts.list.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"

@@ -302,6 +302,18 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/accept-terms');
   });
 
+  it('keeps /desktop-setup closed while onboarding is pending, and opens it once it is done', () => {
+    setup(true, ['STUDENT'], { onboardingPending: true });
+    const closed = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(closed.toString()).toBe('/onboarding');
+
+    TestBed.resetTestingModule();
+    setup(true, ['STUDENT'], { onboardingPending: false });
+    expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
+  });
+
   it('lets an ACTIVE, gate-clear visitor through', () => {
     setup(true, ['STUDENT']);
     expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
@@ -417,6 +429,33 @@ describe('permissionGuard', () => {
       permissionGuard('createUsers')({}, [], {} as PartialMatchRouteSnapshot),
     );
     expect(result).toBe(true);
+  });
+
+  it('lets the parent authGuard answer when the session ends while the snapshot loads', async () => {
+    const authenticated = signal(true);
+    const store = { ...stubStore(true, ['ADMIN']), isAuthenticated: authenticated.asReadonly() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): CapabilityLoadState => 'loading',
+            ensureLoaded: (): Observable<CapabilityLoadState> => of('error'),
+            has: (_permission: string): boolean => false,
+          },
+        },
+        { provide: TokenStoreService, useValue: store },
+      ],
+    });
+
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('manageUsers')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+    // A 401 on GET /me/capabilities makes the interceptor clear the session while the guard waits.
+    authenticated.set(false);
+
+    expect(await firstValueFrom(result as Observable<unknown>)).toBe(true);
   });
 });
 

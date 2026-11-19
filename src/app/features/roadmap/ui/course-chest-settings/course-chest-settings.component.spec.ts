@@ -139,6 +139,9 @@ describe('CourseChestSettingsComponent', () => {
       enabled: true,
       rewardCoins: 4,
       cooldownHours: 6,
+      cooldownMinutes: 0,
+      expirationMinutes: 0,
+      showCountdown: true,
       jitterPercent: 25,
       expirationHours: null,
     });
@@ -162,10 +165,129 @@ describe('CourseChestSettingsComponent', () => {
       enabled: true,
       rewardCoins: 6,
       cooldownHours: 6,
+      cooldownMinutes: 0,
+      expirationMinutes: 0,
+      showCountdown: true,
       jitterPercent: 40,
       expirationHours: null,
     });
   });
+
+  it('provides minutes and a countdown visibility switch', async () => {
+    const { el } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('generic-input[name="cooldown-minutes"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="show-countdown"]')).not.toBeNull();
+  });
+
+  it('saves a sub-hour interval and hidden countdown, and rejects zero duration', async () => {
+    const { component } = render();
+    await fixture.whenStable();
+    const comp = component as unknown as {
+      onCooldownChange(value: string): void;
+      onCooldownMinutesChange(value: string): void;
+      showCountdown: { set(value: boolean): void };
+      isValid(): boolean;
+      save(): void;
+    };
+    comp.onCooldownChange('0');
+    expect(comp.isValid()).toBe(false);
+    comp.onCooldownMinutesChange('30');
+    comp.showCountdown.set(false);
+    expect(comp.isValid()).toBe(true);
+    comp.save();
+    expect(configService.save).toHaveBeenCalledWith(
+      'course-123',
+      expect.objectContaining({
+        cooldownHours: 0,
+        cooldownMinutes: 30,
+        showCountdown: false,
+      }),
+    );
+  });
+
+  it('loads minute-only availability without marking the form dirty', async () => {
+    configService.fetch.mockReturnValue(
+      of({
+        ...defaultConfig,
+        cooldownHours: 0,
+        cooldownMinutes: 15,
+        expirationHours: 0,
+        expirationMinutes: 10,
+        showCountdown: false,
+      }),
+    );
+    const { component, el } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const form = component as unknown as {
+      hasExpiration(): boolean;
+      hasChanges(): boolean;
+      isValid(): boolean;
+    };
+    expect(form.hasExpiration()).toBe(true);
+    expect(form.hasChanges()).toBe(false);
+    expect(form.isValid()).toBe(true);
+    expect(el.querySelector('generic-input[name="expiration-minutes"]')).not.toBeNull();
+  });
+
+  it('clears expiration minutes when availability becomes unlimited', async () => {
+    configService.fetch.mockReturnValue(
+      of({ ...defaultConfig, expirationHours: 0, expirationMinutes: 10 }),
+    );
+    const { component } = render();
+    await fixture.whenStable();
+    const form = component as unknown as {
+      hasExpiration: { set(value: boolean): void };
+      save(): void;
+    };
+    form.hasExpiration.set(false);
+    form.save();
+    expect(configService.save).toHaveBeenCalledWith(
+      'course-123',
+      expect.objectContaining({
+        expirationHours: null,
+        expirationMinutes: 0,
+      }),
+    );
+  });
+
+  it.each([
+    { cooldown: 169, expiration: 73 },
+    { cooldown: 240, expiration: 120 },
+    { cooldown: 2147483647, expiration: 2147483647 },
+  ])(
+    'saves API-supported hour values without capping them: %j',
+    async ({ cooldown, expiration }) => {
+      const { component, el } = render();
+      await fixture.whenStable();
+      const form = component as unknown as {
+        onCooldownChange(value: string): void;
+        onExpirationChange(value: string): void;
+        hasExpiration: { set(value: boolean): void };
+        save(): void;
+      };
+      form.hasExpiration.set(true);
+      form.onCooldownChange(String(cooldown));
+      form.onExpirationChange(String(expiration));
+      fixture.detectChanges();
+      expect(el.querySelector('generic-input[name="cooldown-hours"]')?.hasAttribute('max')).toBe(
+        false,
+      );
+      expect(el.querySelector('generic-input[name="expiration-hours"]')?.hasAttribute('max')).toBe(
+        false,
+      );
+      form.save();
+      expect(configService.save).toHaveBeenCalledWith(
+        'course-123',
+        expect.objectContaining({
+          cooldownHours: cooldown,
+          expirationHours: expiration,
+        }),
+      );
+    },
+  );
 
   it('handles save error and displays error message', async () => {
     configService.save.mockReturnValueOnce(throwError(() => new Error('Server error')));

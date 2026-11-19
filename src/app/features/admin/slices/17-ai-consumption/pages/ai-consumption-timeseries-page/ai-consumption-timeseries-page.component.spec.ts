@@ -479,23 +479,15 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(columns()).toHaveLength(2);
     });
 
-    it('shows five rows a page, the newest first, so the table fits one screen, and names it after them', async () => {
+    it('shows up to twenty rows a page, the newest first, with no pager while they all fit', async () => {
       await respond(FIFTEEN_WEEKS_BODY);
       pickView('Tabla');
 
-      const caption = (): string =>
-        host().querySelector('app-timeseries-table caption')?.textContent?.trim() ?? '';
-      expect(tableCells([0])).toEqual([['12/10'], ['05/10'], ['28/09'], ['21/09'], ['14/09']]);
-      expect(caption()).toBe('Costo por semana. Períodos 1 a 5 de 15');
-      expect(host().querySelectorAll('generic-pagination')).toHaveLength(1);
-
-      host()
-        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página siguiente"]')!
-        .click();
-      fixture!.detectChanges();
-
-      expect(tableCells([0])[0]).toEqual(['07/09']);
-      expect(caption()).toBe('Costo por semana. Períodos 6 a 10 de 15');
+      const rows = tableCells([0]);
+      expect(rows).toHaveLength(15);
+      expect(rows[0]).toEqual(['12/10']);
+      expect(rows[1]).toEqual(['05/10']);
+      expect(host().querySelectorAll('generic-pagination')).toHaveLength(0);
     });
 
     it('keeps the table when new filters arrive', async () => {
@@ -651,6 +643,16 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(text()).not.toContain('tabla de precios');
     expect(text()).toContain('Fecha en UTC.');
     expect(text()).toContain('Funcionalidad: Todas las funcionalidades');
+  });
+
+  it('explains the page in a help button instead of a subtitle under the title', async () => {
+    await respond(WEEK_BODY);
+
+    const helpButton = host().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Evolución del costo');
+    expect(host().querySelector('.page-subtitle')).toBeNull();
   });
 
   it('keeps the last answer on screen, marked as stale, while new filters load', async () => {

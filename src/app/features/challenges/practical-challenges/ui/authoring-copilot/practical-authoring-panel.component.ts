@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -13,6 +14,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericIcon,
   GenericSpinner,
   GenericTextarea,
@@ -62,6 +64,7 @@ export interface AuthoringPanelProposal {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
     GenericTextarea,
@@ -74,6 +77,8 @@ export interface AuthoringPanelProposal {
 })
 export class PracticalAuthoringPanelComponent {
   readonly open = model(false);
+  /** Rejecting registers a decision that cannot be undone, so it waits for a confirmation. */
+  protected readonly rejectConfirmOpen = signal(false);
   /** The page can host its own side-panel trigger and keep only the panel body here. */
   readonly showActivator = input(true);
   readonly enabled = input(false);
@@ -100,7 +105,9 @@ export class PracticalAuthoringPanelComponent {
   readonly panelId = 'practical-authoring-copilot-panel';
   readonly titleId = 'practical-authoring-copilot-title';
 
-  readonly instruction = signal('');
+  /** Instruction the page already knows, e.g. the contents of a recovery unit; the professor can edit it. */
+  readonly initialInstruction = input('');
+  readonly instruction = linkedSignal(() => this.initialInstruction());
   readonly instructionMaxLength = PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS;
   readonly instructionTooLong = computed(
     () => this.instruction().trim().length > this.instructionMaxLength,
@@ -171,6 +178,13 @@ export class PracticalAuthoringPanelComponent {
     event.preventDefault();
     if (!this.canGenerate()) return;
     this.generate.emit(this.instruction().trim());
+  }
+
+  confirmReject(): void {
+    this.rejectConfirmOpen.set(false);
+    // A decision may have started while the question was open: look again before emitting.
+    if (this.busy()) return;
+    this.reject.emit();
   }
 
   acceptSelected(): void {

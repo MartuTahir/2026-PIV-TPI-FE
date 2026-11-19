@@ -28,6 +28,12 @@ export interface StartAttemptRequest {
   courseId: string;
   nodeId: string;
   attemptType: AttemptType;
+  /**
+   * `false` when the student chose to enter without items: the Motor stores the choice and asks
+   * Accounting to reserve none (attempt-opening 2.6.0, engine #407). Absent keeps the default,
+   * which reserves the equipped items the challenge allows.
+   */
+  useItems?: boolean;
 }
 
 export interface StartAttemptResponse {
@@ -86,6 +92,11 @@ export interface Challenge {
   sharingId?: string | null;
   /** ISO-8601 instant of the active marketplace publication, or `null`. */
   sharedAt?: string | null;
+  /**
+   * Origen del desafío cuando el motor lo informa: `RECOVERY` para los generados por la
+   * recuperación de vida. La biblioteca genérica no los muestra.
+   */
+  origin?: string | null;
 }
 
 /**

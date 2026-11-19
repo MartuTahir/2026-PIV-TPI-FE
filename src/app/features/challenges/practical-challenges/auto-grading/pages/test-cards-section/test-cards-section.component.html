@@ -23,6 +23,7 @@
       [serverErrors]="totalsServerErrors()"
       [overlapCount]="overlapCount()"
       [errorCardCount]="errorCardCount()"
+      [localErrorCount]="localErrorCount()"
       (split)="onSplit($event)"
     >
       <div actions class="test-cards-section-add">
@@ -82,13 +83,19 @@
   }
 
   @if (pendingUndo()) {
-    <div class="test-cards-section-undo" data-testid="undo-notice" role="status" aria-live="polite">
+    <div
+      class="test-cards-section-undo"
+      data-testid="undo-notice"
+      role="status"
+      aria-live="polite"
+      (mouseenter)="holdUndoCountdown('pointer')"
+      (mouseleave)="releaseUndoCountdown('pointer')"
+      (focusin)="holdUndoCountdown('focus')"
+      (focusout)="releaseUndoCountdown('focus')"
+    >
       <generic-callout tone="info">
         <span>{{ undoText() }}</span>
         <div action class="test-cards-section-undo-actions">
-          <generic-button variant="ghost" size="sm" (click)="dismissUndo()">
-            {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
-          </generic-button>
           <generic-button variant="secondary" size="sm" (click)="undo()">
             {{ 'autoGrading.listTools.undo.button' | t }}
           </generic-button>
@@ -157,13 +164,14 @@
             [canDuplicate]="store.canAddCard()"
             [treeStatus]="treeStatus()"
             [classes]="treeClasses()"
+            [selectorKind]="selectorKindFor(card)"
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
             [allTouched]="store.allTouched()"
             [usedMethodsByOther]="usedMethodsByOther().get(card.uid) ?? noUsedMethods"
             (patch)="onPatch(card.uid, $event)"
             (visibilityChange)="onVisibilityChange(card.uid, $event)"
             (duplicate)="onDuplicate(card.uid)"
-            (remove)="onRemove(card.uid)"
+            (remove)="askRemove(card.uid)"
             (toggleCollapsed)="onToggleCollapsed(card.uid)"
           />
         </li>
@@ -195,5 +203,16 @@
     [classLabel]="classLabel()"
     [methodsLabel]="methodNounPlural()"
     (imported)="onImported($event)"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [open]="removalUid() !== null"
+    [title]="'autoGrading.cards.removeConfirm.title' | t: { name: removalName() }"
+    [message]="'autoGrading.cards.removeConfirm.message' | t"
+    [confirmLabel]="'autoGrading.cards.removeConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
   />
 </section>

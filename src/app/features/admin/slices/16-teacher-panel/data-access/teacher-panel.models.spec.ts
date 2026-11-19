@@ -25,6 +25,7 @@ import {
   filterStudents,
   mergeLiveFreshness,
   riskTrendOf,
+  severityOf,
   toIdentityMap,
   sortStudentsByUrgency,
   teacherPanelEndpoint,
@@ -70,6 +71,8 @@ describe('toIdentityMap', () => {
     // THEN
     expect(map.get('u-1')).toEqual({
       name: 'Ana María Pérez',
+      firstNames: 'Ana María',
+      lastNames: 'Pérez',
       email: 'ana@alumnos.frc.utn.edu.ar',
       legajo: '100001',
     });
@@ -129,7 +132,13 @@ describe('toIdentityMap', () => {
     const map = toIdentityMap(lookedUp(profile));
 
     // THEN
-    expect(map.get('u-1')).toEqual({ name: 'Ana Pérez', email: null, legajo: null });
+    expect(map.get('u-1')).toEqual({
+      name: 'Ana Pérez',
+      firstNames: 'Ana',
+      lastNames: 'Pérez',
+      email: null,
+      legajo: null,
+    });
   });
 
   it('toIdentityMap_blankNames_givesAnEmptyNameNotASpace', () => {
@@ -376,6 +385,71 @@ describe('filterByName', () => {
     expect(ids(result)).toEqual(['b']);
   });
 
+  it('filterByName_legajoTyped_matchesTheStudentWithThatLegajo', () => {
+    // GIVEN: the student `b` has a legajo; the others have none
+    const withLegajo = new Map<string, StudentIdentity>([
+      ['a', { name: 'Ana María Pérez', email: null, legajo: null }],
+      ['b', { name: 'Rosa Rojo', email: null, legajo: '1234' }],
+      ['c', { name: 'Gabriela Pérez', email: null, legajo: null }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, withLegajo, '1234');
+
+    // THEN
+    expect(ids(result)).toEqual(['b']);
+  });
+
+  it('filterByName_emailTyped_matchesTheStudentWithThatEmail', () => {
+    // GIVEN: the student `c` has an email; nobody else does
+    const withEmail = new Map<string, StudentIdentity>([
+      ['a', { name: 'Ana María Pérez', email: null, legajo: null }],
+      ['b', { name: 'Rosa Rojo', email: null, legajo: null }],
+      ['c', { name: 'Gabriela Pérez', email: 'gabriela.perez@utn.edu.ar', legajo: null }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, withEmail, 'gabriela.perez@utn');
+
+    // THEN
+    expect(ids(result)).toEqual(['c']);
+  });
+
+  it('filterByName_surnameInItsOwnField_isFound', () => {
+    // GIVEN: the account keeps the surname apart from the first names
+    const split = new Map<string, StudentIdentity>([
+      [
+        'a',
+        {
+          name: 'Ana María Pérez',
+          firstNames: 'Ana María',
+          lastNames: 'Pérez',
+          email: null,
+          legajo: null,
+        },
+      ],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, split, 'perez ana');
+
+    // THEN
+    expect(ids(result)).toEqual(['a']);
+  });
+
+  it('filterByName_legajoWithoutName_isFoundByLegajo', () => {
+    // GIVEN: the student `d` has a legajo but its name is not known yet
+    const legajoOnly = new Map<string, StudentIdentity>([
+      ['d', { name: '', email: null, legajo: '99001' }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, legajoOnly, '9900');
+
+    // THEN
+    expect(ids(result)).toEqual(['d']);
+  });
+
   it('filterByName_studentWithoutAName_isLeftOutOfAnySearch', () => {
     // GIVEN / WHEN: a search that is part of every name that exists
     const result = filterByName(students, identities, 'a');
@@ -488,6 +562,39 @@ describe('SOURCES_FRESHNESS_ENDPOINT', () => {
   it('SOURCES_FRESHNESS_ENDPOINT_isTheLightReadOfTheIngestionStats', () => {
     // GIVEN / WHEN / THEN: the same read the Monitor de datos uses, without the panel
     expect(SOURCES_FRESHNESS_ENDPOINT).toBe('/backoffice/reports/health/freshness');
+  });
+});
+
+describe('severityOf', () => {
+  it('severityOf_levels_followTheSeverityOrder', () => {
+    // GIVEN / WHEN / THEN
+    expect(severityOf('RED')).toBe(0);
+    expect(severityOf('YELLOW')).toBe(1);
+    expect(severityOf('GREEN')).toBe(2);
+  });
+
+  it('severityOf_noLevelOrAnUnknownOne_goesAfterEveryKnownLevel', () => {
+    // GIVEN: a level this screen does not know must not be taken for the most severe
+    const unknownLevel = 'UNKNOWN' as unknown as RiskLevel;
+
+    // WHEN / THEN
+    expect(severityOf(null)).toBe(3);
+    expect(severityOf(unknownLevel)).toBe(3);
+  });
+
+  it('sortStudentsByUrgency_studentWithAnUnknownLevel_goesLastLikeOneNotComputed', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'unknown', riskLevel: 'UNKNOWN' as unknown as RiskLevel }),
+      student({ studentId: 'green', riskLevel: 'GREEN' }),
+      student({ studentId: 'red', riskLevel: 'RED' }),
+    ];
+
+    // WHEN
+    const ids = sortStudentsByUrgency(students).map(entry => entry.studentId);
+
+    // THEN
+    expect(ids).toEqual(['red', 'green', 'unknown']);
   });
 });
 

@@ -6,7 +6,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-block-end: var(--space-2);
 }
 
 .glyph {

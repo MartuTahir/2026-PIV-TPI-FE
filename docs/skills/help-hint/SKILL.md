@@ -1,12 +1,13 @@
 ---
 name: help-hint
-description: Add the contextual help button (an "i" that opens a 1-3 step definition) next to the concepts of a screen. Use it when a team wants to explain a term to the student on its own screens (wallet, ranking, challenges...). The skill researches the code and the docs and suggests texts with sources; the final definition of every concept is always written or approved by the person.
+description: Add the contextual help button (an "i" that opens a 1-3 step definition) next to the concepts of a screen. Use it when a team wants to explain a term on its own screens (wallet, ranking, challenges...): the student gets a step-by-step pop with a mascot, and staff (professor, manager, admin) gets the same text in one quiet tooltip. The skill researches the code and the docs and suggests texts with sources; the final definition of every concept is always written or approved by the person.
 ---
 
 # Help hint — TPI 2026 Frontend
 
 Adds `<app-help-hint>` next to a concept ("Coins", "Lives", "Movements"...) so the student can open
-a short definition without leaving the screen. The component already exists in
+a short definition without leaving the screen (staff gets the same text as a quiet tooltip: see
+"One text, two presentations"). The component already exists in
 `src/app/core/ui/help-hint/` and is built only from `@2026-p4-fe/ui`; this skill is about **what to
 say** and **where to put it**, not about building a component.
 
@@ -54,19 +55,25 @@ The skill **researches and suggests; it never decides what a definition says.**
   variant of each label (search its translation key and its enum values) before suggesting a text.
 - **Only concepts the feature owns.** If the data comes from another service (XP in Accounting
   comes from Roadmap), there is no help from this feature; ask its owner.
-- **The same text for every role.** The component does not filter by role (it does not know who is
-  logged in). If a concept really is for some roles only, the screen decides it with an `@if` in
-  its own template.
+- **One text, two presentations.** The text is the same for every role and the screen always writes
+  `<app-help-hint>`: the component picks how to show it by role (see "What staff sees"). The student
+  goes through the steps with the mascot. Staff reads **every step joined in order** in one tooltip,
+  or the short `staffKey` text when the topic has one. So write each step so it also reads well
+  right after the previous one. If a concept really is for some roles only, the screen decides it
+  with an `@if` in its own template.
 - **No new components.** Everything comes from `@2026-p4-fe/ui` and the existing component. If
   something is missing, open a kit issue (`npm run ui-kit:issue`), as in `docs/design/SKILL.md`.
 - Code, comments, JSDoc and file names in English. Texts through i18n in **both** `es` and `en`.
 
-### Why a popover and not a tooltip
+### Why the student gets a popover and staff gets a tooltip
 
-`overlays-and-disclosure` §1 says help is a `GenericTooltip` for a short hint. A definition with up
-to three steps does not fit a tooltip: it needs to be opened with the keyboard, read by a screen
-reader, navigated step by step and closed with `Esc`. Use `GenericTooltip` for a one-line hint on a
-control; use `app-help-hint` to define a concept. Say so in the PR description.
+`overlays-and-disclosure` §1 says help is a `GenericTooltip` for a short hint. For the student, a
+definition with up to three steps does not fit a tooltip: it needs to be opened with the keyboard,
+read by a screen reader, navigated step by step and closed with `Esc`. Staff reads the whole thing
+at once, in one tooltip on hover or keyboard focus, which is what `GenericTooltip` is for.
+`StaffHintComponent` is that tooltip and `app-help-hint` chooses it by role: do not use it
+directly in a screen. Use `GenericTooltip` on its own for a one-line hint on a control. Say this
+in the PR description.
 
 ## Flow
 
@@ -161,8 +168,9 @@ topic and at least one source each, so a topic without a source does not compile
   `protected readonly help = <FEATURE>_HELP_TOPICS;`.
 - Spacing with the kit tokens `--space-1` ... `--space-7`; no literal `rem`, colors or font sizes.
 - Add one test per component: the button exists, its `aria-label` is `Ayuda: <topic>` and it is not
-  inside the heading. The component needs nothing to be faked in the specs (it has no
-  dependency on the session), only the i18n.
+  inside the heading. In the specs only the i18n needs to be faked: the component reads the roles of
+  the session just to choose the version, and a spec that replaces `TokenStoreService` with a stub
+  that has no `roles()` reads as a student, so it keeps working.
 - One help per concept, even if the concept appears on two screens: reuse the same topic.
 
 #### The mascot comes with the button
@@ -173,6 +181,25 @@ celebrates the last one. It needs a free column beside the button, so it does no
 pop opens above or below it or the window is narrower than 560 px; then the help works the same
 without it. The mascot belongs to the arcade appearance: in sober there is none. With
 `prefers-reduced-motion` the pet stands still.
+
+#### What staff sees
+
+There is nothing to add per screen either. A session with any role besides `STUDENT` (professor,
+manager or admin, even together with student) gets `StaffHintComponent` instead of the pop: no
+steps, no mascot. It is the `GenericTooltip` of the kit, opened with the mouse over the "i" or with
+the keyboard focus on it, closed with `Esc`, in the same quiet look as the student's "i". A
+student, or a page with nobody signed in (the 2FA step), keeps the full help.
+
+What the tooltip says, in this order:
+
+1. The short text of the topic (`staffKey`), if the topic has one.
+2. Otherwise, **every step joined in order**. Nothing is left out, but a three-step topic is about
+   270 characters (up to 650 in the longest ones), so the tooltip can be tall.
+
+A **short text for staff** is optional and is written by the person, like any other text: a
+shorter version that says the same as the steps, never something new. To add it, give the topic a
+`staffKey: '<feature>.help.<topic>.staff'` and add that key in `es.json` and `en.json` (the topics
+spec checks both). Students never see it. A topic that does not need it keeps working as it is.
 
 - The pet is asked for once per user (`GET /roadmap/students/me/pet`, an
   `HttpGenericService.resource()`), as soon as the first help of the page is drawn (its "i"), so the
@@ -259,8 +286,9 @@ answer these before asking for a review:
 ### 10. Commit and pull request
 
 - One commit per step: topics and texts, topics spec, then one per screen. Conventional commits.
-- The PR description lists each definition with its sources and who defined it, the tooltip
-  justification above, and what is pending. Follow the PR template (What / How tested / Pending).
+- The PR description lists each definition with its sources and who defined it, why the student
+  gets a popover and staff a tooltip (see "Why the student gets a popover..."), and what is
+  pending. Follow the PR template (What / How tested / Pending).
 - Do not push or open the PR without the person's OK.
 
 ## Definition of Done

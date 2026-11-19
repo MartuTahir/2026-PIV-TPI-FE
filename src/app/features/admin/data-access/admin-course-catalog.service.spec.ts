@@ -44,6 +44,7 @@ describe('AdminCourseCatalogService', () => {
   let get: ReturnType<typeof vi.fn<(url: string, options?: unknown) => Observable<unknown>>>;
   const canPick = signal(true);
   const userId = signal<string | null>('user-1');
+  const scopeRevision = signal(0);
   let toastError: ReturnType<typeof vi.fn<(title: string) => string>>;
 
   function create(): AdminCourseCatalogService {
@@ -58,7 +59,7 @@ describe('AdminCourseCatalogService', () => {
               capability === 'pickTeacherPanelCourse' && canPick(),
           },
         },
-        { provide: TokenStoreService, useValue: { userId } },
+        { provide: TokenStoreService, useValue: { userId, scopeRevision } },
         { provide: ToastService, useValue: { error: toastError } },
         provideSpanishI18n(),
       ],
@@ -69,6 +70,7 @@ describe('AdminCourseCatalogService', () => {
   beforeEach(() => {
     canPick.set(true);
     userId.set('user-1');
+    scopeRevision.set(0);
     get = vi.fn<(url: string, options?: unknown) => Observable<unknown>>(() => of(page([])));
   });
 
@@ -298,6 +300,23 @@ describe('AdminCourseCatalogService', () => {
 
     expect(get).toHaveBeenCalledTimes(2);
     expect(service.entries().map(entry => entry.id)).toEqual(['c9']);
+  });
+
+  it('organizationChanged_dropsPriorCoursesAndReloads', () => {
+    get.mockReturnValueOnce(of(page([cohort({ id: 'c1', courseBaseName: 'Org A' })])));
+    const service = create();
+    service.ensureLoaded();
+    TestBed.tick();
+    expect(service.names().get('c1')).toBe('Org A');
+
+    get.mockReturnValueOnce(of(page([cohort({ id: 'c2', courseBaseName: 'Org B' })])));
+    scopeRevision.set(1);
+    TestBed.tick();
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.entries().map(entry => entry.id)).toEqual(['c2']);
+    expect(service.names().has('c1')).toBe(false);
+    expect(service.names().get('c2')).toBe('Org B');
   });
 
   it('signedOut_dropsTheCourses', () => {

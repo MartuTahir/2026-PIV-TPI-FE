@@ -76,6 +76,27 @@ function studentView(over: Partial<BackendStudentRankingView> = {}): BackendStud
 }
 
 describe('toRankingView — student view', () => {
+  it('keeps the server disclosure flags and the own identity when peer data is redacted', () => {
+    const peer = row(1, {
+      studentId: undefined,
+      profile: undefined,
+      xpTotal: undefined as unknown as number,
+    });
+    const view = toRankingView(
+      studentView({
+        visibility: 'FULL',
+        hiddenFields: ['NAME', 'XP', 'STATE'],
+        list: [peer, own(2)],
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.hiddenFields).toEqual(['NAME', 'XP', 'STATE']);
+    expect(view.list[0]).not.toHaveProperty('studentId');
+    expect(view.list[0]).not.toHaveProperty('name');
+    expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila', xpTotal: 998 });
+  });
+
   it('keeps every row anonymous except the own one', () => {
     const view = toRankingView(studentView(), SELF) as StudentRankingView;
 
@@ -147,6 +168,32 @@ describe('toRankingView — student view', () => {
       expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
     });
 
+    it('keeps a row of somebody else anonymous with COMPACT visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'COMPACT', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('keeps a row of somebody else anonymous with FULL visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'FULL', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
     it('still identifies the own row of the same list', () => {
       const view = toRankingView(
         studentView({ list: [leaked(1), own(2), leaked(3)] }),
@@ -176,7 +223,9 @@ describe('toRankingView — student view', () => {
         SELF,
       ) as StudentRankingView;
 
-      const rows = [...view.top3, ...view.bottom3, view.cutoffs!.p90, view.cutoffs!.p10];
+      const rows = [...view.top3, ...view.bottom3, view.cutoffs!.p90, view.cutoffs!.p10].filter(
+        r => r !== null,
+      );
       expect(rows.every(r => !('name' in r) && !('studentId' in r))).toBe(true);
       expect(JSON.stringify(rows)).not.toMatch(/Mateo|Delgado|12345|mateo\.png/);
     });
@@ -233,13 +282,44 @@ describe('toRankingView — student view', () => {
     });
   });
 
-  it('maps the anonymous cutoff rows, or null for a small cohort', () => {
+  it('maps thresholds from legacy cutoff rows, or null for a small cohort', () => {
     const cutoffs = { p90: row(1, { zone: 'p90' }), p10: row(10, { zone: 'p10' }) };
     const withCutoffs = toRankingView(studentView({ cutoffs }), SELF) as StudentRankingView;
 
-    expect(withCutoffs.cutoffs?.p90).toMatchObject({ pseudonym: 'Estudiante #01', zone: 'p90' });
-    expect(withCutoffs.cutoffs?.p10).toMatchObject({ pseudonym: 'Estudiante #10', zone: 'p10' });
+    expect(withCutoffs.cutoffs?.p90).toEqual({
+      position: 1,
+      zone: 'p90',
+      xpTotal: 999,
+      avgScore: null,
+    });
+    expect(withCutoffs.cutoffs?.p10).toEqual({
+      position: 10,
+      zone: 'p10',
+      xpTotal: 990,
+      avgScore: null,
+    });
+    const withoutCandidate = toRankingView(
+      studentView({ cutoffs: { p90: null, p10: row(10, { zone: 'p10' }) } }),
+      SELF,
+    ) as StudentRankingView;
+    expect(withoutCandidate.cutoffs?.p90).toBeNull();
     expect((toRankingView(studentView(), SELF) as StudentRankingView).cutoffs).toBeNull();
+  });
+
+  it('preserves a zero score and ignores legacy XP placeholders in score cutoffs', () => {
+    const view = toRankingView(
+      studentView({
+        rankingOrder: 'SCORE',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', xpTotal: 0, stats: { avgScore: 0 } },
+          p10: { position: 10, zone: 'p10', stats: {} },
+        },
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.cutoffs?.p90).toEqual({ position: 1, zone: 'p90', xpTotal: null, avgScore: 0 });
+    expect(view.cutoffs?.p10).toEqual({ position: 10, zone: 'p10', xpTotal: null, avgScore: null });
   });
 
   it('gives each anonymous row a stable placeholder avatar', () => {
@@ -399,11 +479,11 @@ describe('toRankingView — staff view', () => {
 });
 
 describe('mapped rows against the ranking rules', () => {
-  it('a P90 row with all mandatory passed stays a promotion candidate while lost lives are unavailable', () => {
+  it('does not certify a P90 candidate while historical lost lives are unavailable', () => {
     const top = row(1, { zone: 'p90' });
     const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
 
-    expect(isCandidatePromotion(view.list[0])).toBe(true);
+    expect(isCandidatePromotion(view.list[0])).toBe(false);
   });
 
   it('a P10 row with pending mandatory challenges is at risk', () => {

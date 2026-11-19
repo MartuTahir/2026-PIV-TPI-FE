@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
@@ -25,6 +25,7 @@ import {
   AppearanceService,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
@@ -49,6 +50,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { AssistantKeyFacade } from '../../data-access/assistant-key.facade';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -69,13 +71,18 @@ import {
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
+import {
+  ConnectionKeyRow,
+  ConnectionsAiKeysCardComponent,
+  aiKeysState,
+  keyBadge,
+} from '../../ui/connections-ai-keys-card/connections-ai-keys-card.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
-import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';
+import { ImageCropDialogComponent } from '../../../../core/ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
-import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
@@ -94,7 +101,7 @@ import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-chan
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** Tabs the `?tab=` query can select. */
-const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
+const PROFILE_TAB_IDS = ['account', 'appearance', 'security', 'connections'];
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -141,8 +148,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericSwitch,
     GenericTabs,
     TPipe,
+    RouterLink,
+    GenericButtonStyle,
     LanguageSwitcherComponent,
     AccentPickerComponent,
+    ConnectionsAiKeysCardComponent,
     LinkedProvidersPanelComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
@@ -151,7 +161,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileBioComponent,
     AccessHistoryPanelComponent,
     ProfileDetailsCardComponent,
-    ProfileActivityCardComponent,
     HelpHintComponent,
     LegalTextComponent,
     ProfileIdentityComponent,
@@ -165,7 +174,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
-  styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
+  styleUrls: [
+    './profile-page.component.css',
+    '../../ui/profile-panel.css',
+    '../../../../shared/ui/security-row.css',
+  ],
 })
 export class ProfilePageComponent {
   protected readonly help = PROFILE_HELP_TOPICS;
@@ -188,6 +201,7 @@ export class ProfilePageComponent {
   private readonly dyslexiaMode = inject(DyslexiaModeService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
+  protected readonly assistantKey = inject(AssistantKeyFacade);
 
   /** `undefined` while loading, `null` when `/me` could not be read (the page offers a retry). */
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
@@ -346,16 +360,13 @@ export class ProfilePageComponent {
   protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
-  /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
+  /** Active tab id: 'account', 'appearance', 'security' or 'connections' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
   /** The access history duplicates the active sessions list, so it is hidden for now. */
   protected readonly accessHistoryVisible = false;
-  /** Bound to the access history panel's own `open` model; "View history" expands it. */
+  /** Bound to the access history panel's own `open` model. */
   protected readonly historyPanelOpen = signal(false);
   private readonly tabsHost = viewChild<unknown, ElementRef<HTMLElement>>('tabsHost', {
-    read: ElementRef,
-  });
-  private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
     read: ElementRef,
   });
   protected readonly theme = this.themeService.theme;
@@ -370,7 +381,48 @@ export class ProfilePageComponent {
       { id: 'account', label: this.i18n.t('profile.tabs.account') },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
+      { id: 'connections', label: this.i18n.t('profile.tabs.connections') },
     ];
+  });
+
+  /**
+   * The AI keys card of the connections tab. A student sees the keys of their IDE assistant; a
+   * teacher, who keeps personal keys elsewhere, gets the entry to that screen; any other role has
+   * no keys and no card.
+   */
+  protected readonly aiKeys = computed(() => {
+    this.i18n.lang();
+    if (
+      this.permissions.can('manageOwnAssistantKey') &&
+      this.assistantKey.status() !== 'unavailable'
+    ) {
+      const keys = this.assistantKey.keys().map<ConnectionKeyRow>(key => ({
+        provider: key.provider,
+        label: this.assistantKey.labelOf(key.provider),
+        mask: key.maskedKey,
+        addedOn: key.createdAt,
+        badge: keyBadge(key),
+      }));
+      return {
+        url: '/profile/assistant-key',
+        keys,
+        state: aiKeysState(this.assistantKey.status()),
+        description: this.i18n.t('profile.assistantKey.stored.empty'),
+        action: this.i18n.t(
+          keys.length ? 'profile.connections.aiKeys.manage' : 'profile.connections.aiKeys.add',
+        ),
+      };
+    }
+    if (this.permissions.can('managePersonalAiKeys')) {
+      return {
+        url: '/profile/ai-keys',
+        keys: [] as ConnectionKeyRow[],
+        state: 'ready' as const,
+        description: this.i18n.t('profile.connections.aiKeys.personal'),
+        action: this.i18n.t('profile.connections.aiKeys.manage'),
+      };
+    }
+    return null;
   });
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -390,6 +442,7 @@ export class ProfilePageComponent {
   });
 
   constructor() {
+    if (this.permissions.can('manageOwnAssistantKey')) this.assistantKey.ensureLoaded();
     const route = inject(ActivatedRoute);
     const query = route.snapshot.queryParamMap;
     const requestedTab = query.get('tab');
@@ -680,15 +733,6 @@ export class ProfilePageComponent {
           this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
-    });
-  }
-
-  /** "View history" on the details card: jump to the security tab with the panel expanded. */
-  protected requestHistory(): void {
-    this.activeTab.set('security');
-    this.historyPanelOpen.set(true);
-    afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
-      injector: this.injector,
     });
   }
 

@@ -69,7 +69,18 @@
           <generic-empty-state
             [title]="'notifications.empty.filteredTitle' | t"
             [description]="'notifications.empty.filteredDescription' | t"
-          />
+          >
+            <button
+              action
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="clearFilters()"
+            >
+              {{ 'notifications.empty.clearFilters' | t }}
+            </button>
+          </generic-empty-state>
         } @else {
           <generic-empty-state
             [title]="'notifications.empty.title' | t"
@@ -106,14 +117,16 @@
           }
         </div>
 
-        @if (feed.total() > pageSize) {
+        @if (feed.total() > pageSizeOptions[0]) {
           <div class="history-pagination">
             <generic-pagination
               appAnnouncePagination
               [page]="page()"
               (pageChange)="setPage($event)"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              (pageSizeChange)="setPageSize($event)"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="feed.total()"
               [noun]="'notifications.page.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"

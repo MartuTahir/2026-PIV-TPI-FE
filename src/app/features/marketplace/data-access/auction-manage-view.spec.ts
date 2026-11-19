@@ -11,7 +11,7 @@ import {
 import { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { AuctionListItem } from './auction-manage.models';
+import { AuctionDetail, AuctionListItem } from './auction-manage.models';
 import {
   AUCTION_OPEN_NOW_AVAILABLE,
   auctionActionsFor,
@@ -24,7 +24,6 @@ import {
   compareAuctionsBySchedule,
   formatAuctionDateTime,
   formatAuctionDuration,
-  minutesFromParts,
   partsFromMinutes,
   toAuctionCardView,
 } from './auction-manage-view';
@@ -103,19 +102,9 @@ describe('auction-manage-view', () => {
     ]);
   });
 
-  it('splits and joins a duration in days and hours', () => {
+  it('splits a duration in days and hours', () => {
     expect(partsFromMinutes(4320)).toEqual({ days: 3, hours: 0 });
     expect(partsFromMinutes(1500)).toEqual({ days: 1, hours: 1 });
-    expect(minutesFromParts('3', '0')).toBe(4320);
-    expect(minutesFromParts('', '5')).toBe(300);
-    expect(minutesFromParts('', '')).toBeNull();
-  });
-
-  it('does not turn typed garbage into a duration of zero', () => {
-    expect(minutesFromParts('1,5', '')).toBeNull();
-    expect(minutesFromParts('2', 'x')).toBeNull();
-    expect(minutesFromParts('-1', '3')).toBeNull();
-    expect(minutesFromParts(' 2 ', ' 3 ')).toBe(2 * 1440 + 180);
   });
 
   describe('lot summary', () => {
@@ -130,9 +119,29 @@ describe('auction-manage-view', () => {
       expect(
         auctionLotSummary(i18n, {
           itemType: 'SHIELD',
-          configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+          configuration: {
+            charges: 2,
+            applicableChallenges: 'THEORETICAL_ONLY',
+            usableInExams: false,
+          },
         }),
-      ).toBe('Cargas: 2 · Solo teóricos');
+      ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
+    });
+
+    it('says how many AI credits the package gives and what they are for', () => {
+      expect(
+        auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: { creditsQuantity: 50 } }),
+      ).toBe('50 créditos de IA para consultar a los tutores');
+      expect(auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: {} })).toBe('');
+    });
+
+    it('does not claim exam eligibility when the shield carries no flag', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'SHIELD',
+          configuration: { charges: 2, applicableChallenges: 'ALL', usableInExams: null },
+        }),
+      ).toBe('Cargas: 2 · Todos los desafíos');
     });
 
     it('says the multiplier and how a booster is delivered', () => {
@@ -153,6 +162,43 @@ describe('auction-manage-view', () => {
           },
         }),
       ).toBe('x2 · Por intento: 1 · Solo si aprueba');
+    });
+
+    it('says where a booster applies and whether it works in exams', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'BOOST_XP',
+          configuration: {
+            multiplier: 1.5,
+            boostMode: 'TTL',
+            durationMinutes: 60,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        }),
+      ).toBe(
+        [
+          'x1,5',
+          'Por tiempo: 60 min',
+          i18n.t('marketplace.professor.auctions.lot.applies.PRACTICAL_ONLY'),
+          i18n.t('marketplace.effect.usableInExams.no'),
+        ].join(' · '),
+      );
+    });
+
+    it('says the lives granted for a life item', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 1 },
+        }),
+      ).toBe('Te da 1 vida extra');
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 3 },
+        }),
+      ).toBe('Te da 3 vidas extra');
     });
 
     it('says nothing for a lot without configuration', () => {
@@ -321,6 +367,55 @@ describe('auction-manage-view', () => {
       );
     });
 
+    it('takes the winning amount of a closed auction from its result when the best bid is missing', () => {
+      const detail = (partial: Partial<AuctionDetail>): AuctionDetail => ({
+        ...auction({}),
+        ...partial,
+      });
+
+      const closed = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'CLOSED', result: { state: 'COMPLETE', finalAmount: 32 } }),
+      );
+      expect(closed.bidLabel).toBe('Oferta ganadora');
+      expect(closed.bidAmount).toBe(32);
+
+      // The best bid, when the server sends it, still wins over the result.
+      const withBest = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'CLOSED', bestBid: 40, result: { state: 'COMPLETE', finalAmount: 32 } }),
+      );
+      expect(withBest.bidAmount).toBe(40);
+
+      // A result outside a closed auction is not a winning amount.
+      const open = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'OPEN', result: { state: 'OPEN', finalAmount: 32 } }),
+      );
+      expect(open.bidAmount).toBeNull();
+      expect(open.bidText).toBe('Todavía sin ofertas');
+    });
+
+    it('does not say a closed auction has no bids when the list gives no amount', () => {
+      const closed = toAuctionCardView(i18n, format, auction({ status: 'CLOSED' }));
+      expect(closed.bidAmount).toBeNull();
+      expect(closed.bidText).toBe('Ver el resultado en el detalle');
+
+      // Every other state keeps its own text.
+      expect(toAuctionCardView(i18n, format, auction({ status: 'OPEN' })).bidText).toBe(
+        'Todavía sin ofertas',
+      );
+      expect(toAuctionCardView(i18n, format, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
+        'Nadie ofertó',
+      );
+      expect(toAuctionCardView(i18n, format, auction({ status: 'CANCELLED' })).bidText).toBe(
+        'Todavía sin ofertas',
+      );
+    });
+
     it('says when an auction that is not running opens, or that it has no date', () => {
       expect(
         toAuctionCardView(
@@ -342,6 +437,22 @@ describe('auction-manage-view', () => {
       );
       expect(named({ templateId: 't', itemType: 'SHIELD', name: '  ' })).toBe('Escudo');
       expect(named(undefined)).toBe('Lote sin nombre');
+    });
+
+    it('populates lot description from auction lot', () => {
+      const view = toAuctionCardView(
+        i18n,
+        format,
+        auction({
+          lot: {
+            templateId: 't',
+            itemType: 'SHIELD',
+            name: 'Escudo',
+            description: 'Protege contra fallas',
+          },
+        }),
+      );
+      expect(view.description).toBe('Protege contra fallas');
     });
 
     it('never falls back to the internal template id for the lot name', () => {
@@ -370,6 +481,25 @@ describe('auction-manage-view', () => {
       expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
+    });
+
+    it('tells the re-bid after withdrawal rule of a blind auction only', () => {
+      const rebid = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'BLIND', allowRebidAfterWithdrawal: true }),
+      );
+      expect(rebid.rebidText).toBe('Se puede volver a ofertar tras retirar');
+
+      const final = toAuctionCardView(i18n, format, auction({ mode: 'BLIND' }));
+      expect(final.rebidText).toBe('Retirar la oferta es definitivo');
+
+      const visible = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      );
+      expect(visible.rebidText).toBe('');
     });
   });
 });

@@ -38,6 +38,9 @@
     <div
       class="layer"
       [class.panning]="panning()"
+      [class.lava-floor-layer]="
+        art().key === 'LAVA' && layer.image.endsWith('/lava/background/layer-3.png')
+      "
       [style.background-image]="'url(' + layer.image + ')'"
       [style.width.px]="layer.width"
       [style.left.px]="layer.left"
@@ -60,6 +63,13 @@
     [style.--pit-bottom]="pitArt()?.bottom ?? null"
     [style.--pit-above]="pitArt()?.above ?? null"
   >
+    @if (art().key === 'SPACE') {
+      <div class="lunar-ground" aria-hidden="true"></div>
+    }
+    @if (art().key === 'LAVA') {
+      <div class="lava-ground" [style.width.px]="doorX()" aria-hidden="true"></div>
+      <div class="lava-finale-sea" [style.left.px]="doorX()" aria-hidden="true"></div>
+    }
     @if (art().key === 'PIRATE_ISLAND') {
       <div
         arcadeTerrain
@@ -96,34 +106,62 @@
         <div
           arcadeTerrain
           class="platform"
+          [class.lunar-platform]="art().key === 'SPACE'"
+          [class.cyberpunk-platform]="art().key === 'CYBERPUNK'"
           [style.left.px]="platform.left"
           [style.width.px]="platform.width"
           [style.height]="'calc(var(--floor) + ' + platform.height + 'cqh)'"
           [style.background-image]="
-            'url(' +
-            scene.platformLeft +
-            '), url(' +
-            scene.platformRight +
-            '), url(' +
-            scene.platformFill +
-            ')'
+            art().key === 'SPACE'
+              ? 'url(/assets/theoretical-challenges/arcade/space/props/lunar-ground-fill.png)'
+              : art().key === 'CYBERPUNK'
+                ? 'url(/assets/theoretical-challenges/arcade/cyberpunk/props/ground-body.svg)'
+                : 'url(' +
+                  scene.platformLeft +
+                  '), url(' +
+                  scene.platformRight +
+                  '), url(' +
+                  scene.platformFill +
+                  ')'
           "
-          [style.background-size]="tileSizes(3)"
+          [style.background-size]="
+            art().key === 'SPACE'
+              ? 'auto 100%'
+              : art().key === 'CYBERPUNK'
+                ? 'auto ' + pixels(29) + 'cqh'
+                : tileSizes(3)
+          "
           aria-hidden="true"
         >
           <div
             class="platform-top"
-            [style.height]="levelStep() + 'cqh'"
-            [style.background-image]="
-              'url(' +
-              scene.platformTopLeft +
-              '), url(' +
-              scene.platformTopRight +
-              '), url(' +
-              scene.platformTop +
-              ')'
+            [style.height]="
+              art().key === 'SPACE'
+                ? '8.276cqh'
+                : art().key === 'CYBERPUNK'
+                  ? pixels(35) + 'cqh'
+                  : levelStep() + 'cqh'
             "
-            [style.background-size]="tileSizes(3)"
+            [style.background-image]="
+              art().key === 'SPACE'
+                ? 'url(/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png)'
+                : art().key === 'CYBERPUNK'
+                  ? 'url(/assets/theoretical-challenges/arcade/cyberpunk/props/ground-surface.svg)'
+                  : 'url(' +
+                    scene.platformTopLeft +
+                    '), url(' +
+                    scene.platformTopRight +
+                    '), url(' +
+                    scene.platformTop +
+                    ')'
+            "
+            [style.background-size]="
+              art().key === 'SPACE'
+                ? 'auto 20cqh'
+                : art().key === 'CYBERPUNK'
+                  ? 'auto ' + pixels(35) + 'cqh'
+                  : tileSizes(3)
+            "
           ></div>
         </div>
       }
@@ -150,7 +188,8 @@
         [class.locked]="isLocked(i)"
         [class.cheer]="outcomeOf(i) === 'correct'"
         [class.shake]="outcomeOf(i) === 'incorrect' || outcomeOf(i) === 'penalized'"
-        [class.flip]="art().charactersFaceRight"
+        [class.flip]="character(i).facesRight ?? art().charactersFaceRight"
+        [style.--npc-scale]="character(i).scale ?? 1"
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
         [mode]="'npc'"
@@ -162,29 +201,122 @@
         [bubbleMark]="bubbleMark(i)"
         [pop]="outcomeOf(i) !== null && !tourDone()"
       ></div>
+      @if (art().key === 'JAPAN' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeJapanCheckpoint
+          class="japan-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
+      } @else if (art().key === 'LAVA' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeLavaCheckpoint
+          class="lava-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
+      } @else if (art().key === 'SNOW' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeSnowCheckpoint
+          class="snow-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
+      } @else if (art().key === 'CYBERPUNK' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeCyberpunkCheckpoint
+          class="cyberpunk-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
+      } @else if ((hasScenicCheckpoint() || isClozeCheckpoint(i)) && needsDesertCheckpoint(i)) {
+        <div
+          arcadeChoiceDoor
+          class="door choice-door skinned"
+          [class.meadow-checkpoint]="art().key === 'MEADOW'"
+          [meadow]="art().key === 'MEADOW'"
+          [class.desert-checkpoint]="art().key === 'DESERT'"
+          [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+          [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+          [class.space-checkpoint]="art().key === 'SPACE'"
+          [pirate]="art().key === 'PIRATE_ISLAND'"
+          [space]="art().key === 'SPACE'"
+          [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
+          [zombie]="art().key === 'ZOMBIE'"
+          [cemetery]="art().key === 'CEMETERY'"
+          [gold]="goldPlaying().has(i)"
+          [class.desert-elevated]="levelOf(desertCheckpointX(i)) > 0"
+          [class.zombie-elevated]="art().key === 'ZOMBIE' && levelOf(desertCheckpointX(i)) > 0"
+          [class.chosen]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.--checkpoint-art]="
+            art().key === 'MEADOW'
+              ? prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+              : null
+          "
+          [style.background-image]="
+            art().key === 'SPACE' || art().key === 'MEADOW'
+              ? null
+              : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+          "
+          aria-hidden="true"
+        ></div>
+      }
       @for (spot of stations()[i]?.spots ?? []; track $index; let k = $index) {
         @if (spot.kind === 'door') {
-          <div
-            arcadeChoiceDoor
-            class="door choice-door"
-            [class.drawn]="art().door === null && !skinned()"
-            [class.skinned]="skinned()"
-            [class.chosen]="chestOpen(i, k, spot)"
-            [gold]="goldPlaying().has(i)"
-            [class.near]="isNear(i, k)"
-            [class.locked]="isLocked(i)"
-            [letter]="autopilot() || spot.options ? null : spot.letter"
-            [gapLabel]="firstOfGapLabel(i, k)"
-            [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
-            [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-            [style.background-image]="
-              skinned()
-                ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
-                : art().door
-                  ? 'url(' + art().door + ')'
+          @if (!hasIndependentCheckpoint()) {
+            <div
+              arcadeChoiceDoor
+              class="door choice-door"
+              [class.drawn]="art().door === null && !skinned()"
+              [class.skinned]="skinned()"
+              [class.meadow-checkpoint]="art().key === 'MEADOW'"
+              [class.desert-checkpoint]="art().key === 'DESERT'"
+              [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+              [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+              [class.space-checkpoint]="art().key === 'SPACE'"
+              [pirate]="art().key === 'PIRATE_ISLAND'"
+              [space]="art().key === 'SPACE'"
+              [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
+              [zombie]="art().key === 'ZOMBIE'"
+              [cemetery]="art().key === 'CEMETERY'"
+              [class.desert-elevated]="art().key === 'DESERT' && levelOf(spotX(i, k)) > 0"
+              [class.zombie-elevated]="art().key === 'ZOMBIE' && levelOf(spotX(i, k)) > 0"
+              [class.chosen]="chestOpen(i, k, spot)"
+              [gold]="goldPlaying().has(i)"
+              [meadow]="art().key === 'MEADOW'"
+              [desert]="art().key === 'DESERT'"
+              [class.near]="isNear(i, k)"
+              [class.locked]="isLocked(i)"
+              [letter]="autopilot() || spot.options ? null : spot.letter"
+              [gapLabel]="firstOfGapLabel(i, k)"
+              [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.--checkpoint-art]="
+                art().key === 'MEADOW' && skinned()
+                  ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
                   : null
-            "
-          ></div>
+              "
+              [style.background-image]="
+                (art().key === 'MEADOW' || art().key === 'SPACE') && skinned()
+                  ? null
+                  : skinned()
+                    ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
+                    : art().door
+                      ? 'url(' + art().door + ')'
+                      : null
+              "
+            ></div>
+          }
         } @else if (spot.kind === 'plank') {
           @if (plankOnFloor(i, spot)) {
             <div
@@ -219,19 +351,55 @@
             ></div>
           }
         } @else if (spot.kind === 'altar') {
-          <div
-            arcadeCarryable
-            class="altar"
-            [class.skinned]="skinned()"
-            [skinned]="skinned()"
-            [kind]="'altar'"
-            [image]="prop('anchor')"
-            [style.background-image]="prop('anchor')"
-            [class.near]="isNear(i, k)"
-            [class.locked]="isLocked(i)"
-            [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
-            [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-          ></div>
+          @if (
+            hasScenicCheckpoint() &&
+            art().key !== 'PIRATE_ISLAND' &&
+            art().key !== 'JAPAN' &&
+            art().key !== 'CYBERPUNK' &&
+            art().key !== 'SNOW' &&
+            art().key !== 'LAVA'
+          ) {
+            <div
+              arcadeChoiceDoor
+              class="door choice-door skinned"
+              [class.desert-checkpoint]="art().key === 'DESERT'"
+              [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+              [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+              [class.space-checkpoint]="art().key === 'SPACE'"
+              [pirate]="art().key === 'PIRATE_ISLAND'"
+              [space]="art().key === 'SPACE'"
+              [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
+              [zombie]="art().key === 'ZOMBIE'"
+              [cemetery]="art().key === 'CEMETERY'"
+              [gold]="goldPlaying().has(i)"
+              [class.desert-elevated]="levelOf(spotX(i, k)) > 0"
+              [class.zombie-elevated]="art().key === 'ZOMBIE' && levelOf(spotX(i, k)) > 0"
+              [class.chosen]="desertCheckpointAnswered(i)"
+              [class.locked]="isLocked(i)"
+              [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.background-image]="
+                art().key === 'SPACE'
+                  ? null
+                  : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+              "
+              aria-hidden="true"
+            ></div>
+          } @else {
+            <div
+              arcadeCarryable
+              class="altar"
+              [class.skinned]="skinned()"
+              [skinned]="skinned()"
+              [kind]="'altar'"
+              [image]="prop('anchor')"
+              [style.background-image]="prop('anchor')"
+              [class.near]="isNear(i, k)"
+              [class.locked]="isLocked(i)"
+              [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
+            ></div>
+          }
         } @else if (spot.kind === 'item') {
           @if (itemOnFloor(i, spot.left)) {
             <div
@@ -259,6 +427,7 @@
             [occupant]="itemCode(i, occupant(i, spot.right))"
             [image]="prop('box')"
             [style.background-image]="prop('barrel')"
+            [style.--matching-base-height]="art().matchingBaseHeight ?? 30"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
@@ -580,6 +749,7 @@
          Focus moves in when it opens and back to the scene when it closes (Esc closes it). -->
     <section
       #dialogBox
+      arcadeQuestionDialog
       class="dialog question-dialog"
       [class.meadow-panel]="art().key === 'MEADOW'"
       [class.space-panel]="art().key === 'SPACE'"
@@ -604,118 +774,25 @@
       "
       tabindex="-1"
       (keydown.escape)="closeDialog()"
-    >
-      @if (art().key === 'JAPAN' && !isLongQuestion(dialog.question)) {
-        <span class="japan-compact-interior" aria-hidden="true"></span>
-        <span class="japan-compact-header" aria-hidden="true"></span>
-        <span class="japan-compact-rails" aria-hidden="true"></span>
-        <span class="japan-compact-footer" aria-hidden="true"></span>
-      }
-      @if (art().key === 'JAPAN') {
-        <img
-          class="japan-art-preload"
-          src="/assets/theoretical-challenges/arcade/japan/shrine/ui/question_panel_no_skip.png"
-          alt=""
-          hidden
-        />
-      }
-      @if (art().key === 'SPACE') {
-        <app-arcade-space-frame />
-      }
-      @if (art().key === 'MEADOW') {
-        <app-arcade-meadow-frame />
-      }
-      @if (art().key === 'PIRATE_ISLAND') {
-        <app-arcade-pirate-frame />
-      }
-      <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
-      <h3 class="dialog-ribbon" aria-hidden="true">
-        {{
-          'theoretical.arcade.walkway.questionRibbon'
-            | t: { number: dialog.index + 1, total: questions().length }
-        }}
-      </h3>
-      <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
-      <div class="dialog-body">
-        <!-- Only the question scrolls: "Entregar" stays in sight under it, on the right. -->
-        <div class="dialog-scroll">
-          <app-theory-question-answer
-            [itemVersionId]="dialog.question.itemVersionId"
-            [index]="dialog.index + 1"
-            [statement]="dialog.question.statement"
-            [type]="dialog.question.type"
-            [payload]="dialog.question.payload"
-            [points]="dialog.question.points"
-            [disabled]="disabled() || dialog.review"
-            [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
-            [response]="answers()[dialog.question.itemVersionId]"
-            (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
-          />
-        </div>
-      </div>
-      <!-- "Entregar" closes the question. In the review the same board has its options off (the
-             tick marks the right ones): the state says how it went and the buttons walk the
-             questions. -->
-      <div class="dialog-actions" [class.review-bar]="dialog.review">
-        @if (dialog.review) {
-          <!-- The board already marks every option: the verdict is only said to screen readers. -->
-          <span class="review-status visually-hidden" aria-live="polite">
-            {{ reviewView()?.status }}
-          </span>
-        }
-        @if (!dialog.review && skipWarning() === dialog.index) {
-          <p class="skip-warning" role="alert">
-            {{ 'theoretical.arcade.walkway.skipWarning' | t }}
-          </p>
-          <!-- ui-kit#323 -->
-          <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
-            {{ 'theoretical.arcade.walkway.skipBack' | t }}
-          </button>
-          <!-- ui-kit#323 -->
-          <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
-            {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
-          </button>
-        } @else {
-          @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
-            <!-- ui-kit#323 -->
-            <button
-              type="button"
-              class="pixel-button skip"
-              [attr.title]="
-                navigation() === 'FREE' ? ('theoretical.arcade.walkway.skipFreeHint' | t) : null
-              "
-              (click)="skipQuestion()"
-            >
-              {{ 'theoretical.arcade.walkway.skip' | t }}
-            </button>
-          }
-        }
-        @for (action of dialogActions(dialog.review); track action) {
-          @if (skipWarning() !== dialog.index || dialog.review) {
-            <!-- ui-kit#323 -->
-            <button
-              type="button"
-              class="pixel-button"
-              [class.review-previous]="action === 'previous'"
-              [class.review-next]="action === 'next'"
-              [class.review-close]="action === 'close'"
-              [disabled]="dialogActionOff(action, dialog.index)"
-              [attr.aria-label]="dialog.review ? (dialogActionLabel(action) | t) : null"
-              [attr.title]="dialog.review ? (dialogActionLabel(action) | t) : null"
-              (click)="runDialogAction(action)"
-            >
-              @if (dialog.review && action === 'previous') {
-                <span aria-hidden="true">◀</span>
-              } @else if (dialog.review && action === 'next') {
-                <span aria-hidden="true">▶</span>
-              } @else {
-                {{ dialogActionLabel(action) | t }}
-              }
-            </button>
-          }
-        }
-      </div>
-    </section>
+      [scene]="art().key"
+      [question]="dialog.question"
+      [index]="dialog.index"
+      [total]="questions().length"
+      [review]="dialog.review"
+      [japanCompact]="art().key === 'JAPAN' && !isLongQuestion(dialog.question)"
+      [portrait]="character(dialog.index).portrait"
+      [disabled]="disabled()"
+      [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
+      [response]="answers()[dialog.question.itemVersionId]"
+      [answered]="isAnswered(dialog.question.itemVersionId)"
+      [skipWarning]="skipWarning() === dialog.index"
+      [freeNavigation]="navigation() === 'FREE'"
+      [reviewStatus]="reviewView()?.status ?? null"
+      (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
+      (skipped)="skipQuestion()"
+      (skipCancelled)="cancelSkip()"
+      (action)="runDialogAction($event)"
+    ></section>
   }
 
   @if (deliveryPhase(); as phase) {
@@ -735,7 +812,7 @@
         art().key === 'PIRATE_ISLAND' ||
         art().key === 'JAPAN'
       "
-      [attr.data-scene]="art().key"
+      [scene]="art().key"
       tabindex="-1"
       [class.art]="art().sign.art !== undefined"
       [phase]="phase"
@@ -745,6 +822,7 @@
       [class.meadow-panel]="art().key === 'MEADOW'"
       [class.space-panel]="art().key === 'SPACE'"
       [pendingCount]="pendingCount()"
+      [noneAnswered]="noneAnswered()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -842,8 +920,8 @@
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
-  <!-- With a question open only the question is on screen: no counter, chips or speed. -->
-  @if (interactive() && openIndex() === null) {
+  <!-- Also under an open question: the speed and the chips are the quick way between questions. -->
+  @if (interactive()) {
     <app-arcade-hud
       [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
       [disabled]="disabled()"
@@ -886,7 +964,7 @@
         art().key === 'PIRATE_ISLAND' ||
         art().key === 'JAPAN'
       "
-      [attr.data-scene]="art().key"
+      [scene]="art().key"
       class="finish-sign"
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
@@ -900,8 +978,11 @@
       [total]="signTotal()"
       [grade]="gradeLabel()"
       [reward]="reward()"
+      [items]="items()"
+      [itemsLoading]="itemsLoading()"
       [awaitingReview]="awaitingReview()"
       [pendingCount]="reviewPendingCount()"
+      [correctionVisible]="correctionVisible()"
       [hasCourse]="hasCourse()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"

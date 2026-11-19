@@ -1,14 +1,21 @@
+import { vi } from 'vitest';
 import {
   buildPreviewDocument,
+  descriptionToPlain,
   looksLikeHtmlSource,
   sanitizeStyle,
   htmlToPlain,
   isHtmlDescription,
   legacyPlainToHtml,
   normalizeDescription,
+  ownBackgroundColor,
   safeChallengeUrl,
   sanitizeDescriptionHtml,
+  sanitizeDescriptionHtmlChecked,
 } from './challenge-html.util';
+
+/** The text color of the shell in each theme, as the page reads it from the browser. */
+const TEXT = { light: '#1e293b', dark: '#f8fafc' } as const;
 
 describe('challenge HTML', () => {
   const kept: [string, string][] = [
@@ -72,6 +79,67 @@ describe('challenge HTML', () => {
     expect(isHtmlDescription('a < b')).toBe(false));
   it('normalizes legacy plain descriptions', () =>
     expect(normalizeDescription('a\nb')).toBe('<p>a<br>b</p>'));
+  it('renders a Markdown description', () =>
+    expect(normalizeDescription('Hola **mundo**\n\n- uno\n- dos')).toBe(
+      '<p>Hola <strong>mundo</strong></p>\n<ul>\n<li>uno</li>\n<li>dos</li>\n</ul>',
+    ));
+  it('renders a Markdown link with the https policy', () =>
+    expect(normalizeDescription('[guía](https://ejemplo.test/g)')).toContain(
+      '<a href="https://ejemplo.test/g" rel="noopener noreferrer" target="_blank">guía</a>',
+    ));
+  it('never reads raw HTML typed inside Markdown as markup', () => {
+    const html = normalizeDescription('H</</</ y **negrita**');
+    expect(html).toBe('<p>H&lt;/&lt;/&lt;/ y <strong>negrita</strong></p>');
+  });
+  it('shows an image as a link instead of loading it', () => {
+    const html = normalizeDescription('![logo](https://ejemplo.test/a.png)');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('logo');
+  });
+  it('drops a javascript link from Markdown', () =>
+    expect(normalizeDescription('[x](javascript:alert(1))')).not.toContain('javascript'));
+  it('does not mistake a tag inside code for an HTML description', () => {
+    expect(isHtmlDescription('Usá `<p>` para párrafos')).toBe(false);
+    expect(normalizeDescription('Usá `<p>` para párrafos')).toContain('<code>&lt;p&gt;</code>');
+  });
+  it('detects HTML saved by the old editor, even when it starts with text', () => {
+    expect(isHtmlDescription('<p>x</p>')).toBe(true);
+    expect(isHtmlDescription('  \n<div>x</div>')).toBe(true);
+    expect(isHtmlDescription('hola <strong>mundo</strong>')).toBe(true);
+    expect(isHtmlDescription('ver la <a href="https://x.test">guía</a>')).toBe(true);
+    expect(isHtmlDescription('<strong>Atención:</strong> leé todo')).toBe(true);
+  });
+  it('renders old descriptions that start with text or a format tag as HTML', () => {
+    expect(normalizeDescription('hola <strong>mundo</strong>')).toBe('hola <strong>mundo</strong>');
+    expect(normalizeDescription('<strong>Atención:</strong> leé todo')).toBe(
+      '<strong>Atención:</strong> leé todo',
+    );
+    expect(normalizeDescription('ver la <a href="https://x.test">guía</a>')).toBe(
+      'ver la <a href="https://x.test" rel="noopener noreferrer" target="_blank">guía</a>',
+    );
+  });
+  it('keeps Markdown that only mentions a tag that is never closed', () => {
+    expect(isHtmlDescription('Usá <div> para **agrupar**')).toBe(false);
+    expect(isHtmlDescription('Usá <p> y <ul> en tu página')).toBe(false);
+    expect(isHtmlDescription('Usá `<b>x</b>` para negrita')).toBe(false);
+  });
+  it('keeps the Markdown of a description that mentions a tag in the middle', () => {
+    const html = normalizeDescription('Usá <div> para **agrupar**');
+    expect(html).toContain('<strong>agrupar</strong>');
+    expect(html).toContain('&lt;div&gt;');
+  });
+  it('never reads Markdown when extracting plain text from HTML', () => {
+    expect(htmlToPlain('1. Introducción')).toBe('1. Introducción');
+    expect(htmlToPlain('# Tema 3')).toBe('# Tema 3');
+  });
+  it('extracts plain text from a Markdown description, keeping the list markers', () => {
+    expect(descriptionToPlain('Hola **mundo**\n\n- uno\n- dos')).toBe('Hola mundo\n- uno\n- dos');
+    expect(descriptionToPlain('Pasos:\n\n1. Uno\n2. Dos')).toBe('Pasos:\n1. Uno\n2. Dos');
+  });
+  it('extracts plain text from an HTML description with the same markers', () =>
+    expect(descriptionToPlain('<ol><li>a</li><li>b</li></ol><ul><li>c</li></ul>')).toBe(
+      '1. a\n2. b\n\n- c',
+    ));
   it('normalizes stored HTML', () =>
     expect(normalizeDescription('<p onclick="x()">a</p>')).toBe('<p>a</p>'));
   it('extracts plain text with block boundaries', () =>
@@ -134,6 +202,154 @@ describe('rich HTML descriptions', () => {
     expect(sanitizeStyle('display:flex;display:inline-block')).toBe(
       'display:flex;display:inline-block',
     );
+  });
+
+  it('rejects resource-loading and unknown CSS functions, including nested functions', () => {
+    for (const value of [
+      "image-set('https://evil.example/p.png' 1x)",
+      "-webkit-image-set('https://evil.example/p.png' 1x)",
+      "src('https://evil.example/p.png')",
+      "image('https://evil.example/p.png')",
+      "cross-fade('https://evil.example/p.png', red)",
+      'linear-gradient(red, image-set("https://evil.example/p.png" 1x))',
+      'element(#external)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+    expect(
+      sanitizeStyle('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)'),
+    ).toBe('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)');
+  });
+
+  it('rejects obfuscated resource-loading functions (case, spacing, comments, escapes)', () => {
+    for (const value of [
+      "IMAGE-SET('https://evil.example/p.png' 1x)",
+      "image-set   ('https://evil.example/p.png' 1x)",
+      "ima/**/ge-set('https://evil.example/p.png' 1x)",
+      "\\69mage-set('https://evil.example/p.png' 1x)",
+      '\\75rl(https://evil.example/p.png)',
+      'URL (https://evil.example/p.png)',
+      'expression(alert(1))',
+      'paint(evil)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+  });
+
+  it('returns a dark page background when the light theme text cannot read on it but the dark one can', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.dark)).toBe(
+      '#1a2a6c',
+    );
+    expect(ownBackgroundColor('<div style="background-color:#080816">x</div>', TEXT.dark)).toBe(
+      '#080816',
+    );
+    expect(ownBackgroundColor('<div style="background:#000">x</div>', TEXT.dark)).toBe('#000');
+  });
+
+  it('returns a light page background for the light theme', () => {
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.light)).toBe(
+      '#ffffff',
+    );
+    expect(ownBackgroundColor('<div style="background:#f1f5f9">x</div>', TEXT.light)).toBe(
+      '#f1f5f9',
+    );
+  });
+
+  it('reads the shell text as the browser reports it, in rgb()', () => {
+    const dark = 'rgb(248, 250, 252)';
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', dark)).toBe('#1a2a6c');
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', dark)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'rgb(30 41 59)')).toBe(
+      '#ffffff',
+    );
+  });
+
+  it('paints nothing when the shell text color cannot be read', () => {
+    for (const text of ['', 'currentcolor', 'transparent', 'red']) {
+      expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', text)).toBeNull();
+    }
+  });
+
+  it('rejects a background the active theme text cannot be read on', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.light)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.dark)).toBeNull();
+  });
+
+  it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const text = TEXT[theme];
+      for (const color of [
+        'transparent',
+        'inherit',
+        'initial',
+        'unset',
+        'revert',
+        'revert-layer',
+        'currentcolor',
+        'notacolor',
+        '#12345',
+        '#fff8',
+        '#888888',
+        'rgba(0,0,0,0.5)',
+        'white',
+        'navy',
+        'linear-gradient(#000,#111)',
+      ]) {
+        expect(ownBackgroundColor(`<div style="background:${color}">x</div>`, text)).toBeNull();
+      }
+    }
+  });
+
+  it('survives known mXSS payloads: the output is stable and has no active markup', () => {
+    const payloads = [
+      '<noscript><p title="</noscript><img src=x onerror=alert(1)>">x</p></noscript>',
+      '<style><a title="</style><img src=x onerror=alert(1)>">x</a></style>',
+      '<svg><style><a title="</style><img src=x onerror=alert(1)>"></style></svg>',
+      '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
+      '<form><math><mtext></form><form><mglyph><style></math><img src onerror=alert(1)>',
+      '<svg></p><style><a id="</style><img src=1 onerror=alert(1)>">',
+      '<p><template><img src=x onerror=alert(1)></template></p>',
+      '<div style="background:url(javascript:alert(1))">x</div>',
+    ];
+    for (const payload of payloads) {
+      const out = sanitizeDescriptionHtml(payload);
+      const doc = new DOMParser().parseFromString(out, 'text/html');
+      expect(doc.querySelector('img,svg,math,style,script,noscript,template,form')).toBeNull();
+      expect(doc.querySelector('[onerror],[onclick]')).toBeNull();
+      expect(sanitizeDescriptionHtml(out)).toBe(out);
+    }
+  });
+
+  it('says when the mXSS guard refuses the markup and shows only its text', () => {
+    const parse = DOMParser.prototype.parseFromString;
+    let calls = 0;
+    // The second sanitization reads the markup differently: the pattern the guard looks for.
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (
+      this: DOMParser,
+      text,
+      type,
+    ) {
+      // Each sanitization reads the text twice (DOMPurify, then the link pass): the fourth read is the
+      // body of the second sanitization.
+      const sanitizedRead = text === '<p>Hola <b>mundo</b></p>';
+      if (sanitizedRead) calls += 1;
+      return parse.call(this, sanitizedRead && calls === 4 ? '<p>changed</p>' : text, type);
+    });
+    try {
+      const result = sanitizeDescriptionHtmlChecked('<p>Hola <b>mundo</b></p>');
+      expect(result.rejected).toBe(true);
+      expect(result.html).toBe('<p>Hola mundo</p>');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does not flag a description that passes the guard', () => {
+    expect(sanitizeDescriptionHtmlChecked('<p>Hola</p>')).toEqual({
+      html: '<p>Hola</p>',
+      rejected: false,
+    });
+    expect(sanitizeDescriptionHtmlChecked('  ')).toEqual({ html: '', rejected: false });
   });
 
   it('keeps headings level one to six', () => {

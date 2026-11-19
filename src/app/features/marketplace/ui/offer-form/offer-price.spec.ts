@@ -17,7 +17,12 @@ const OFFER: CourseCatalogManageOffer = {
   unitsSold: 0,
   icon: { shape: 1, variant: 'default' },
   active: true,
-  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+  configuration: {
+    itemType: 'SHIELD',
+    charges: 2,
+    applicableChallenges: 'ALL',
+    usableInExams: true,
+  },
 };
 
 describe('offer coin price boundaries', () => {
@@ -106,7 +111,9 @@ describe('offer coin price boundaries', () => {
     const element = field();
     const genericInput = element.closest('generic-input');
     const error = genericInput?.querySelector('.tpi-err');
-    expect(error?.textContent?.trim()).toBe(rejection);
+    // The refusal and the accepted range travel together (error sheet, price step).
+    expect(error?.textContent).toContain(rejection);
+    expect(error?.textContent).toContain('entre 1 y 999.999');
     expect(genericInput?.textContent).not.toContain(hint);
     expect(element.getAttribute('aria-invalid')).toBe('true');
     expect(element.getAttribute('aria-describedby')?.split(' ')).toContain(error?.id);
@@ -123,6 +130,33 @@ describe('offer coin price boundaries', () => {
     expect(errors['priceSpecialCharacters']).toBe('Special characters are not allowed');
     expect(errors['priceOverLimit']).toBe('999,999 max');
     expect(errors['priceInsertionRejected']).toBeUndefined();
+  });
+
+  describe('error sheet: a refused price', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      component.coinPrice.set('350');
+      component.activeStepId.set('pricing');
+      fixture.detectChanges();
+    });
+
+    it('keeps Next on the pricing step while the last insertion was refused', () => {
+      const refused = insert('keydown', '-');
+      expect(refused.defaultPrevented).toBe(true);
+      expect(component.coinPrice()).toBe('350');
+
+      component.onNext(new Event('submit'));
+
+      expect(component.activeStepId()).toBe('pricing');
+      expect(text()).toContain('No están permitidos caracteres especiales');
+    });
+
+    it('names the accepted range in the same message as the refused characters', () => {
+      insert('keydown', '-');
+
+      expect(component.coinPriceError()).toContain('No están permitidos caracteres especiales');
+      expect(component.coinPriceError()).toContain('entre 1 y 999.999');
+    });
   });
 
   it('saves and previews the exact endpoints and preserves leading zeros as positions', () => {
@@ -157,9 +191,10 @@ describe('offer coin price boundaries', () => {
       for (const kind of ['paste', 'beforeinput'] as const) {
         expect(insert(kind, value).defaultPrevented).toBe(true);
         expect(component.coinPrice()).toBe('350');
+        // The refusal and the accepted range travel together (error sheet, price step).
         expect(
           field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
-        ).toBe(rejection);
+        ).toContain(rejection);
         expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
           rejection,
         );
@@ -167,9 +202,9 @@ describe('offer coin price boundaries', () => {
       input(value);
       expect(component.coinPrice()).toBe('350');
       expect(field().value).toBe('350');
-      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
-        rejection,
-      );
+      expect(
+        field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
+      ).toContain(rejection);
       expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         rejection,
       );
@@ -182,8 +217,8 @@ describe('offer coin price boundaries', () => {
       expect(text()).toContain('Precio pendiente');
       expect(component.parsedCoinPrice()).toBeNull();
       expect(component.previewView()?.price).toBeNull();
-      expect(host().querySelector('app-offer-preview generic-offer-card')).toBeNull();
-      expect(host().querySelector('app-offer-preview generic-card')).not.toBeNull();
+      expect(host().querySelector('app-offer-preview app-market-item-card')).not.toBeNull();
+      expect(host().querySelector('app-offer-preview .price-pending')).not.toBeNull();
       expect(submit()).toEqual([]);
     });
   }
@@ -192,9 +227,9 @@ describe('offer coin price boundaries', () => {
     for (const key of ['-', '+', '.', ',', 'e', ' ', 'a']) {
       expect(insert('keydown', key).defaultPrevented).toBe(true);
       expect(component.coinPrice()).toBe('350');
-      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
-        'No están permitidos caracteres especiales',
-      );
+      expect(
+        field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
+      ).toContain('No están permitidos caracteres especiales');
       expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         'No están permitidos caracteres especiales',
       );
@@ -205,9 +240,9 @@ describe('offer coin price boundaries', () => {
     expect(seventh.defaultPrevented).toBe(true);
     expect(component.coinPrice()).toBe('123456');
     fixture.detectChanges();
-    expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
-      '999.999 Max',
-    );
+    expect(
+      field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
+    ).toContain('999.999 Max');
     expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
       '999.999 Max',
     );
@@ -302,7 +337,8 @@ describe('offer coin price boundaries', () => {
     expect(component.coinPriceRawError()).toBe('');
     expect(component.parsedCoinPrice()).toBe(1234567);
     expect(component.previewView()?.price).toBe(1234567);
-    expect(host().querySelector('app-offer-preview generic-offer-card')).not.toBeNull();
+    expect(host().querySelector('app-offer-preview app-market-item-card')).not.toBeNull();
+    expect(host().querySelector('app-offer-preview .price-pending')).toBeNull();
     expect(text()).not.toContain('Llegaste al máximo');
     expect('coinPrice' in component.buildUpdateRequest()).toBe(false);
     expect(submit().length).toBe(1);
@@ -339,9 +375,9 @@ describe('offer coin price boundaries', () => {
     ]) {
       expect(insert('paste', value).defaultPrevented).toBe(true);
       expect(component.coinPrice()).toBe('999999');
-      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
-        expected,
-      );
+      expect(
+        field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
+      ).toContain(expected);
       expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         expected,
       );
@@ -353,7 +389,7 @@ describe('offer coin price boundaries', () => {
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
   });
 
-  it('does not exempt an out-of-range template default on create or alter it', () => {
+  it('does not fill a template default into the price on create, not even an out-of-range one', () => {
     fixture.componentRef.setInput('mode', 'create');
     fixture.componentRef.setInput('initialValue', undefined);
     fixture.componentRef.setInput('templates', [
@@ -367,13 +403,15 @@ describe('offer coin price boundaries', () => {
       },
     ]);
     fixture.detectChanges();
+    component.coinPrice.set('');
     component.onTemplateChange('shield');
     component.activeStepId.set('pricing');
     fixture.detectChanges();
-    expect(component.coinPrice()).toBe('1000000');
-    expect(component.coinPriceRawError()).not.toBe('');
-    expect(field().getAttribute('aria-invalid')).toBe('true');
+    // The professor types the price: the template's only shows as the field's example.
+    expect(component.coinPrice()).toBe('');
+    expect(component.pricePlaceholder()).toBe('Ej. 1000000');
     expect(component.parsedCoinPrice()).toBeNull();
+    // Nothing is published without a price.
     expect(submit()).toEqual([]);
   });
 });

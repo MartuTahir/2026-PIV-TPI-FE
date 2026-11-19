@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -20,12 +21,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import {
-  AGENT_CANDIDATE_ID,
-  AGENT_MENTION_NAME,
-  AGENT_ROLE,
-} from '../../../../shared/agent/agent.models';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
+import { AGENT_ROLE } from '../../../../shared/agent/agent.models';
 import { ChatAudioPlaybackService } from '../../data-access/chat-audio-playback.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import {
@@ -122,8 +118,6 @@ const PRESENCE_OWNER = 'course-channel';
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
         [replyingTo]="replyingTo()"
-        [agentThinking]="agentThinking()"
-        [agentNotice]="agentNotice()"
         [pinned]="pinnedViews()"
         [pinBusy]="pinBusy()"
         [pinError]="pinError()"
@@ -138,7 +132,7 @@ const PRESENCE_OWNER = 'course-channel';
         (closePoll)="closePoll($event)"
         (sendAudio)="sendAudio($event)"
         (loadAudio)="audioPlayback.load($event)"
-        (agentNoticeDismiss)="dismissAgentNotice()"
+        (soundEffect)="sendSoundEffect($event)"
         (send)="send($event)"
         (reply)="startReply($event)"
         (replyCancel)="cancelReply()"
@@ -147,6 +141,8 @@ const PRESENCE_OWNER = 'course-channel';
         (mutedChange)="setMuted($event)"
         (clearRequested)="confirmingClear.set(true)"
         (jumpToLatest)="aroundMessageId.set(null)"
+        (expandRequested)="expandRequested.emit()"
+        [initialPanel]="initialPanel()"
       >
         <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
@@ -179,6 +175,10 @@ export class CourseChannelPageComponent {
 
   /** Message to open the room on, given by the chat panel (a mention notification, HU3/16). */
   readonly focusMessageId = input<string | null>(null);
+  /** Asks the host to open the expanded chat view. */
+  readonly expandRequested = output<void>();
+  /** Panel to open initially in the channel view. */
+  readonly initialPanel = input<'none' | 'emoji' | 'sound' | 'poll' | 'audio'>('none');
 
   /** `?message=` of the full-page route, the other way a mention notification opens the room. */
   private readonly routeMessageId = toSignal(
@@ -194,10 +194,6 @@ export class CourseChannelPageComponent {
 
   readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
 
-  /** Whether the teacher left the course @agente on, so the mentions offer it. */
-  private readonly agentAvailable = inject(AgentAvailabilityService).availability(() =>
-    this.courseId(),
-  );
   readonly historyResource = this.chat.history(
     () => this.channelId(),
     () => this.aroundMessageId(),
@@ -294,23 +290,12 @@ export class CourseChannelPageComponent {
       return [];
     }
     const viewerId = this.authorId();
-    const people = channel.members.flatMap(member => {
+    return channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
-    if (!this.agentAvailable()) {
-      return people;
-    }
-    // The course @agente answers in the channel when someone writes "@agente".
-    return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
-
-  /** True while the agent prepares an answer to a mention of the viewer. */
-  readonly agentThinking = computed(() => this.channelState.agentWaiting().size > 0);
-
-  /** Why the agent did not answer the last mention of the viewer. */
-  readonly agentNotice = this.channelState.agentNotice;
 
   /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
   private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
@@ -484,9 +469,11 @@ export class CourseChannelPageComponent {
       return;
     }
     this.sendError.set(null);
-    // The agent is called by "@agente" in the text; only people go as mentions.
-    const people = draft.mentions.filter(userId => userId !== AGENT_CANDIDATE_ID);
-    this.channelState.sendMessage(authorId, draft.text, people);
+    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+  }
+
+  sendSoundEffect(soundId: string): void {
+    this.channelState.sendSoundEffect(soundId);
   }
 
   /** The viewer is writing (or stopped): the state throttles what reaches the others. */
@@ -643,10 +630,6 @@ export class CourseChannelPageComponent {
       default:
         return this.i18n.t('chat.audio.errors.generic');
     }
-  }
-
-  dismissAgentNotice(): void {
-    this.channelState.dismissAgentNotice();
   }
 
   /**

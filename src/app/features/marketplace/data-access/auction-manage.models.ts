@@ -33,11 +33,8 @@ export type AuctionStatus =
 /** `mode`: everyone sees the best bid (with a final blind phase), or nobody does until the end. */
 export type AuctionMode = 'VISIBLE' | 'BLIND';
 
-/** `GET /drafts?sort=`: next to open or close first (default), last edited, oldest first. */
+/** `GET /auctions/manage?sort=`: next to open or close first (default), last edited, newest first. */
 export type AuctionDraftSort = 'schedule' | 'updated_desc' | 'created_desc';
-
-/** `GET /drafts?status=`: only drafts or only scheduled auctions; absent lists both. */
-export type AuctionDraftStatus = 'DRAFT' | 'SCHEDULED';
 
 /** Swagger `Configuration`: the mechanics of the lot, by item type. */
 export interface AuctionLotConfiguration {
@@ -45,9 +42,13 @@ export interface AuctionLotConfiguration {
   readonly multiplier?: number | null;
   readonly attempts?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
+  /** AI credits in the package of an `AI_CREDITS` lot. */
+  readonly creditsQuantity?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -79,6 +80,8 @@ export interface AuctionResponse {
   readonly snapshotFrozen?: boolean;
   readonly durationMinutes?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** Swagger `AuctionListItemDto`: the open list adds the best confirmed bid and the phase. */
@@ -89,14 +92,23 @@ export interface AuctionListItem extends AuctionResponse {
   readonly inFinalPhase?: boolean | null;
 }
 
-/** Swagger `AuctionDetailDto`: the list item plus the closing result (reserved, always null). */
-export interface AuctionDetail extends AuctionListItem {
-  readonly result?: Readonly<Record<string, unknown>> | null;
+/**
+ * Swagger `AuctionResultDto` as staff read it: only the fields the screens use. `finalAmount` is the
+ * winning amount of a settled auction.
+ */
+export interface AuctionResult {
+  readonly state?: string;
+  readonly finalAmount?: number | null;
 }
 
-/** Swagger `PageResponseDto` of auctions (`GET /drafts`). */
-export interface AuctionPage {
-  readonly content: readonly AuctionResponse[];
+/** Swagger `AuctionDetailDto`: the list item plus the closing result; `null` while in preparation. */
+export interface AuctionDetail extends AuctionListItem {
+  readonly result?: AuctionResult | null;
+}
+
+/** Swagger `PageResponseDto` of `GET /auctions/manage`: an open auction carries its best bid. */
+export interface AuctionListPage {
+  readonly content: readonly AuctionListItem[];
   readonly page: PageMetadata;
 }
 
@@ -125,6 +137,7 @@ export interface AuctionBidHistoryPage {
 export interface AuctionShieldConfiguration {
   readonly charges?: number;
   readonly applicableChallenges?: ApplicableChallenges;
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostTtlConfiguration`. */
@@ -132,6 +145,10 @@ export interface AuctionBoostTtlConfiguration {
   readonly multiplier?: number;
   readonly boostMode?: 'TTL';
   readonly durationMinutes?: number;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostPerExamConfiguration`. */
@@ -140,6 +157,18 @@ export interface AuctionBoostPerExamConfiguration {
   readonly attempts?: number;
   readonly boostMode?: 'PER_EXAM';
   readonly consumptionRule?: ConsumptionRule;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
+}
+
+/**
+ * Package of an AI credits lot. Only the mock builds it: tpi-market takes no AI credits lot
+ * until `market.ai-credits.auctions.enabled` is on.
+ */
+export interface AuctionAiCreditsConfiguration {
+  readonly creditsQuantity?: number;
 }
 
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
@@ -149,8 +178,14 @@ export interface AuctionLaunchLot {
   readonly name?: string;
   /** Up to 500 characters. */
   readonly description?: string;
+  /** Icon picked for a template lot; a lot from an offer keeps the offer's. */
+  readonly iconShape?: number;
+  readonly iconVariant?: string;
   readonly configuration?:
-    AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
+    | AuctionShieldConfiguration
+    | AuctionBoostTtlConfiguration
+    | AuctionBoostPerExamConfiguration
+    | AuctionAiCreditsConfiguration;
 }
 
 /**
@@ -165,6 +200,8 @@ export interface AuctionLaunchRequest {
   readonly finalPhaseMinutes?: number;
   readonly minIncrement?: number;
   readonly baseAmount?: number;
+  /** Only valid for a blind auction; absent means `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
@@ -187,6 +224,8 @@ export interface AuctionPatchRequest {
   readonly minIncrement?: number | null;
   readonly baseAmount?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** `null` resets it to `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean | null;
 }
 
 /** Swagger `AuctionScheduleRequestDto`: opening strictly in the future, local date-time. */

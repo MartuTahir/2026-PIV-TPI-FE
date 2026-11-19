@@ -5,6 +5,7 @@ import { of, Subject, throwError, TimeoutError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   type CourseCreditCommand,
   CourseCreditCommandsService,
@@ -13,16 +14,34 @@ import { CourseCreditAdministrationComponent } from './course-credit-administrat
 
 describe('CourseCreditAdministrationComponent', () => {
   let fixture: ComponentFixture<CourseCreditAdministrationComponent>;
+  /** What the service answers to a top-up of 50 000 credits to Ana. */
+  const topUpResult = {
+    id: 'top-up',
+    source: 'PROFESSOR_TOP_UP',
+    courseCohortId: 'course',
+    studentId: 'a',
+    unit: 'CREDITS',
+    policyVersion: 'CREDITS_V1',
+    delta: { credits: '50000', exactCredits: '50000.000' },
+    allocated: { credits: '130000', exactCredits: '130000.000' },
+    reason: 'Authorized top-up',
+    createdAt: '2026-11-07T12:00:00Z',
+  } as const;
   const commands = {
     pending: vi.fn(() => undefined as CourseCreditCommand | undefined),
-    execute: vi.fn((_command: CourseCreditCommand) => of({ policyVersion: 'CREDITS_V1' })),
+    execute: vi.fn(
+      (_command: CourseCreditCommand): ReturnType<CourseCreditCommandsService['execute']> =>
+        of(topUpResult),
+    ),
   };
+  const toast = { success: vi.fn() };
   async function create(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseCreditAdministrationComponent],
       providers: [
         provideSpanishI18n(),
         { provide: CourseCreditCommandsService, useValue: commands },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCreditAdministrationComponent);
@@ -44,14 +63,14 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.selected.set(['a']);
     page.credits.set('50000');
-    page.reason.set('Authorized allocation');
+    page.reason.set('Authorized top-up');
     fixture.detectChanges();
     return page;
   }
   beforeEach(() => {
     vi.clearAllMocks();
     commands.pending.mockReturnValue(undefined);
-    commands.execute.mockReturnValue(of({ policyVersion: 'CREDITS_V1' }));
+    commands.execute.mockReturnValue(of(topUpResult));
   });
   it('takes only active recipients, can choose all of them and says when none is chosen', async () => {
     await create();
@@ -142,7 +161,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.query.set('PEREZ');
     fixture.detectChanges();
-    expect(page.shownMatches()).toHaveLength(8);
+    expect(page.shownMatches()).toHaveLength(10);
     expect(page.matchCount()).toBe(12);
     page.toggle('s3', true);
     page.toggle('s7', true);
@@ -161,14 +180,10 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.shownMatches()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ningún alumno activo');
   });
-  it('sends an allocation without comments, but asks for them in a top-up', async () => {
+  it('asks for comments, which a top-up requires', async () => {
     await create();
     const page = draft();
-    page.mode.set('allocation');
     page.reason.set('');
-    fixture.detectChanges();
-    expect(page.valid()).toBe(true);
-    page.mode.set('topUp');
     fixture.detectChanges();
     expect(page.valid()).toBe(false);
     page.review();
@@ -188,109 +203,113 @@ describe('CourseCreditAdministrationComponent', () => {
       subjectId: 'teacher',
       cohortId: 'course',
       studentIds: ['a'],
-      mode: 'topUp',
       credits: '50000',
-      reason: 'Authorized allocation',
+      reason: 'Authorized top-up',
     });
     expect(saved).toHaveBeenCalledOnce();
   });
-  it('clears the sent values after a success and keeps saying it, so a top-up is not sent twice', async () => {
+  it('confirms a top-up with what the service answered and clears the form, so it is not sent twice', async () => {
     await create();
     const page = draft();
-    page.mode.set('topUp');
-    fixture.detectChanges();
     page.review();
     page.save();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(commands.execute).toHaveBeenCalledOnce();
     expect([page.selected(), page.credits(), page.reason()]).toEqual([[], '', '']);
-    expect(page.success()).toBe(true);
     expect(page.amountError()).toBe('');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Operación confirmada');
+    // The amounts come from the answer, never computed here.
+    expect(toast.success).toHaveBeenCalledWith(
+      'Créditos cargados',
+      'Ana recibió +50.000 créditos. Ahora tiene 130.000 asignados.',
+    );
     // The cleared form cannot repeat the operation.
     page.review();
     page.save();
     expect(commands.execute).toHaveBeenCalledOnce();
-    // A new edit hides the previous success.
-    page.credits.set('100');
+  });
+  it('confirms a bulk top-up with the students reached and the total the service answered', async () => {
+    await create();
+    const page = draft();
+    page.toggleAll(true);
+    commands.execute.mockReturnValue(
+      of({
+        operationId: 'operation',
+        courseCohortId: 'course',
+        unit: 'CREDITS',
+        policyVersion: 'CREDITS_V1',
+        totalDelta: { credits: '100000', exactCredits: '100000.000' },
+        items: [
+          { ...topUpResult, studentId: 'a' },
+          { ...topUpResult, studentId: 'b' },
+        ],
+        coursePool: {} as never,
+      }),
+    );
+    page.review();
+    page.save();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Créditos cargados',
+      'Cada uno de los 2 alumnos recibió +50.000 créditos (100.000 en total).',
+    );
+  });
+  it('says nothing went through when the top-up fails, and keeps what was typed', async () => {
+    await create();
+    const page = draft();
+    commands.execute.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { detail: 'PRIVATE' } })),
+    );
+    page.review();
+    page.save();
     fixture.detectChanges();
-    await fixture.whenStable();
-    expect(page.success()).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(page.error()).toContain('No tenés permiso');
+    expect(page.error()).not.toContain('PRIVATE');
+    expect([page.recipients(), page.credits()]).toEqual([['a'], '50000']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
   it('confirms an incremental bulk with an exact total and reason', async () => {
     await create();
     const page = draft();
     page.toggleAll(true);
     page.review();
-    expect(page.mode()).toBe('topUp');
     expect(page.confirmation()).toContain('100.000');
-    expect(page.confirmation()).toContain('Authorized allocation');
+    expect(page.confirmation()).toContain('Authorized top-up');
     page.save();
     expect(commands.execute.mock.calls[0]?.[0]).toMatchObject({
       studentIds: ['a', 'b'],
-      mode: 'topUp',
     });
   });
-  it('offers both operations and says that a total replaces, never multiplying it', async () => {
+  it('offers only top-ups: no operation replaces what a student already has', async () => {
     await create();
-    const page = draft();
+    draft();
     const host = fixture.nativeElement as HTMLElement;
-    expect(page.modeOptions().map(option => [option.value, option.title])).toEqual([
-      ['topUp', 'Agregar créditos'],
-      ['allocation', 'Fijar total asignado'],
-    ]);
+    expect(host.querySelector('generic-option-cards')).toBeNull();
+    expect(host.textContent).not.toContain('Fijar total asignado');
     expect(host.textContent).toContain('Créditos a agregar por alumno');
-    page.toggleAll(true);
-    page.setMode('allocation');
-    page.reason.set('');
-    fixture.detectChanges();
-    // Switching the operation keeps who was chosen and how much was typed.
-    expect([page.recipients(), page.credits()]).toEqual([['a', 'b'], '50000']);
-    expect(host.textContent).toContain('Nuevo total asignado por alumno');
-    expect(host.textContent).toContain('no se suma a lo anterior');
-    expect(host.textContent).toContain('Revisar asignación');
-    page.review();
-    expect(page.confirmation()).toContain('Se fijará en 50.000 créditos');
-    expect(page.confirmation()).toContain('2 alumno(s)');
-    expect(page.confirmation()).not.toContain('100.000');
-    expect(page.confirmation()).not.toContain('Motivo');
-    page.save();
-    expect(commands.execute).toHaveBeenCalledWith({
-      subjectId: 'teacher',
-      cohortId: 'course',
-      studentIds: ['a', 'b'],
-      mode: 'allocation',
-      credits: '50000',
-      reason: '',
-    });
+    expect(host.textContent).toContain('Revisar recarga');
   });
-  it('keeps the operation of a pending command and locks the choice while it waits', async () => {
+  it('keeps a pending top-up and offers to retry the same one', async () => {
     commands.pending.mockReturnValue({
       subjectId: 'teacher',
       cohortId: 'course',
       studentIds: ['a'],
-      mode: 'allocation',
       credits: '20000',
       reason: 'Ajuste',
     });
     await create();
     const page = fixture.componentInstance;
-    expect(page.shownMode()).toBe('allocation');
     expect(page.confirmation()).toContain('Motivo: Ajuste');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'reintentar la misma asignación',
+      'Revisar y reintentar la misma recarga',
     );
-    expect(page.modeOptions().every(option => option.disabled)).toBe(true);
-    page.setMode('topUp');
-    expect(page.mode()).toBe('topUp');
-    expect(page.shownMode()).toBe('allocation');
+    expect(page.editable()).toBe(false);
   });
   it('pages through every search match', async () => {
     await create();
     fixture.componentRef.setInput(
       'students',
-      Array.from({ length: 19 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
+      Array.from({ length: 23 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
     );
     fixture.detectChanges();
     const page = fixture.componentInstance;
@@ -300,15 +319,14 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(nav?.getAttribute('aria-label')).toMatch(/^Paginación de /);
     page.matchPage.set(2);
     expect(page.shownMatches()).toHaveLength(3);
-    page.toggle('18', true);
-    expect(page.recipients()).toEqual(['18']);
+    page.toggle('22', true);
+    expect(page.recipients()).toEqual(['22']);
   });
   it('locks editing and retries the immutable pending payload after navigation', async () => {
     const pending: CourseCreditCommand = {
       subjectId: 'teacher',
       cohortId: 'course',
       studentIds: ['b'],
-      mode: 'topUp',
       credits: '10',
       reason: 'Original',
     };
@@ -357,9 +375,8 @@ describe('CourseCreditAdministrationComponent', () => {
       subjectId: 'teacher',
       cohortId: 'course',
       studentIds: ['a'],
-      mode: 'topUp',
       credits: '50000',
-      reason: 'Authorized allocation',
+      reason: 'Authorized top-up',
     });
     fixture.componentRef.setInput('scope', {
       subjectId: 'teacher',
@@ -375,7 +392,7 @@ describe('CourseCreditAdministrationComponent', () => {
     fixture.componentRef.setInput('students', []);
     fixture.detectChanges();
     const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text()).toContain('Todavía no hay alumnos activos en la cohorte');
+    expect(text()).toContain('Todavía no hay alumnos activos en el curso');
     expect(text()).not.toContain('Ningún alumno activo coincide');
     fixture.componentRef.setInput('students', [{ id: 'a', name: 'Ana' }]);
     fixture.componentInstance.query.set('nadie');
@@ -401,7 +418,7 @@ describe('CourseCreditAdministrationComponent', () => {
   });
   it('blocks duplicate clicks and ignores a stale result after a course change', async () => {
     await create();
-    const pending = new Subject<{ policyVersion: string }>();
+    const pending = new Subject<typeof topUpResult>();
     commands.execute.mockReturnValue(pending);
     const page = draft();
     const saved = vi.fn();
@@ -416,9 +433,10 @@ describe('CourseCreditAdministrationComponent', () => {
       granularity: 'day',
     });
     fixture.detectChanges();
-    pending.next({ policyVersion: 'CREDITS_V1' });
+    pending.next(topUpResult);
     pending.complete();
     expect(saved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
   it('rejects invalid input and preserves a retryable failure', async () => {
     await create();
@@ -561,19 +579,7 @@ describe('CourseCreditAdministrationComponent', () => {
   function problem(status: number, body: Record<string, unknown>): HttpErrorResponse {
     return new HttpErrorResponse({ status, error: { status, detail: 'PRIVATE', ...body } });
   }
-  it('says the minimum a total can go down to, only when the service sends it', async () => {
-    const page = await fail(
-      problem(422, {
-        code: 'LLM_AMOUNT_BELOW_MINIMUM',
-        error: 'invalid_amount',
-        minimumCredits: '25000',
-        params: { minimumCredits: '25000' },
-      }),
-    );
-    expect(page.error()).toContain('no puede bajar de 25.000 créditos');
-    expect(page.error()).not.toContain('PRIVATE');
-  });
-  it('falls back to the general message when the minimum did not come', async () => {
+  it('says an invalid amount with the general message', async () => {
     const page = await fail(
       problem(422, { code: 'LLM_AMOUNT_BELOW_MINIMUM', error: 'invalid_amount' }),
     );

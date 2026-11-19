@@ -70,6 +70,7 @@ export class ImageLightboxComponent {
   private readonly brokenIds = signal<ReadonlySet<string>>(new Set());
 
   protected readonly current = computed(() => this.images()[this.index()] ?? null);
+  protected readonly title = computed(() => this.current()?.name ?? '');
   protected readonly hasSeveral = computed(() => this.images().length > 1);
   protected readonly position = computed(() => ({
     current: this.index() + 1,

@@ -1,0 +1,46 @@
+@if (noAiUsed()) {
+  <p class="note" data-testid="ai-usage-none">
+    {{ 'practicalReview.aiUsageFeedback.noAiUsed' | t }}
+  </p>
+} @else {
+  <section class="stats" [attr.aria-label]="'practicalReview.aiUsageFeedback.summary.label' | t">
+    <generic-stat
+      [label]="'practicalReview.aiUsageFeedback.summary.prompts' | t"
+      [value]="summary()?.promptsTotal ?? 0"
+    />
+    <generic-stat
+      [label]="'practicalReview.aiUsageFeedback.summary.turns' | t"
+      [value]="summary()?.turnsTotal ?? 0"
+    />
+    <generic-stat
+      [label]="'practicalReview.aiUsageFeedback.summary.ownCode' | t"
+      [value]="ownCode()"
+    />
+    <generic-stat
+      [label]="'practicalReview.aiUsageFeedback.summary.verified' | t"
+      [value]="verified()"
+    />
+  </section>
+  <div class="lists">
+    @if (strengths().length > 0) {
+      <section data-testid="ai-usage-strengths">
+        <h3>{{ 'practicalReview.aiUsageFeedback.strengths' | t }}</h3>
+        <ul>
+          @for (item of strengths(); track item.code) {
+            <li>{{ textOf(item) }}</li>
+          }
+        </ul>
+      </section>
+    }
+    @if (improvements().length > 0) {
+      <section data-testid="ai-usage-improvements">
+        <h3>{{ 'practicalReview.aiUsageFeedback.improvements' | t }}</h3>
+        <ul>
+          @for (item of improvements(); track item.code) {
+            <li>{{ textOf(item) }}</li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+}

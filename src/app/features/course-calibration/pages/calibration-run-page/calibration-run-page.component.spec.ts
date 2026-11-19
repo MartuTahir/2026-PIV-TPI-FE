@@ -15,6 +15,7 @@ import {
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CalibrationModelsService } from '../../data-access/calibration-models';
 import {
   CalibrationRun,
   GoldenSetDetail,
@@ -43,6 +44,7 @@ const FINISHED: CalibrationRun = {
   state: 'FAILED',
   rubric_version_id: 'r1',
   golden_set_version_id: 'gs1',
+  model_deployment_id: 'd1',
   mae_final: 6,
   max_individual_error: 14,
   created_at: '2026-10-18T10:00:00Z',
@@ -126,8 +128,12 @@ describe('CalibrationRunPageComponent', () => {
   let page: CalibrationRunPageComponent;
   let runResource: FakeResource<CalibrationRun | undefined>;
   let corrections: { publishCorrections: ReturnType<typeof vi.fn> };
-  let toast: { success: ReturnType<typeof vi.fn> };
+  let toast: { success: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
+  let start: ReturnType<typeof vi.fn>;
   let readOptions: { run?: unknown; metrics?: unknown };
+  let modelsResource: FakeResource<
+    { default_deployment_id: string | null; items: { id: string }[] } | undefined
+  >;
 
   beforeEach(() => {
     versions = [LATEST];
@@ -141,8 +147,10 @@ describe('CalibrationRunPageComponent', () => {
         of({ id: 'gs2', family_id: 'f1', name: 'Casos', version: 2, state: 'DRAFT' }),
       ),
     };
-    toast = { success: vi.fn() };
+    toast = { success: vi.fn(), warning: vi.fn() };
+    start = vi.fn(() => of({ ...FINISHED, id: 'run-2', state: 'QUEUED' }));
     readOptions = {};
+    modelsResource = fakeResource({ default_deployment_id: 'd1', items: [{ id: 'd1' }] });
     TestBed.configureTestingModule({
       imports: [CalibrationRunPageComponent],
       providers: [
@@ -170,6 +178,7 @@ describe('CalibrationRunPageComponent', () => {
               readOptions.metrics = options;
               return fakeResource<RunMetrics | undefined>(METRICS);
             },
+            start,
           },
         },
         {
@@ -188,6 +197,7 @@ describe('CalibrationRunPageComponent', () => {
               fakeResource<RubricVersion | undefined>(RUBRIC),
           },
         },
+        { provide: CalibrationModelsService, useValue: { modelsResource: () => modelsResource } },
         { provide: GoldenSetCorrectionService, useValue: corrections },
         { provide: ToastService, useValue: toast },
         {
@@ -275,7 +285,7 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.pending()).toHaveLength(0);
   });
 
-  it('publishes the corrections and goes back to calibrate with the new version', () => {
+  it('publishes the corrections and calibrates again with the new version and the same model', () => {
     render(FINISHED);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page.review(page.metricRows()[0]);
@@ -290,11 +300,112 @@ describe('CalibrationRunPageComponent', () => {
     page.publish();
 
     expect(corrections.publishCorrections).toHaveBeenCalledWith('c1', 'gs1', expect.any(Array));
-    expect(toast.success).toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith('c1', 'r1', 'gs2', expect.any(String), 'd1');
+    expect(toast.success).toHaveBeenCalledWith('calibrationFlow.scores.relaunched');
     expect(page.pending()).toHaveLength(0);
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'ai-consumption', 'calibration'], {
-      queryParams: { tab: 'calibration' },
+    expect(page.publishing()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'c1', 'ai-consumption', 'calibration', 'launch'],
+      { queryParams: { run: 'run-2' } },
+    );
+  });
+
+  it('never relaunches with another model when the one of the run is no longer offered', () => {
+    render(FINISHED);
+    modelsResource.value.set({ default_deployment_id: 'd2', items: [{ id: 'd2' }] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
     });
+
+    page.publish();
+
+    expect(corrections.publishCorrections).toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelGone',
+    );
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'launch',
+    ]);
+  });
+
+  it('publishes but does not relaunch when the models could not be read', () => {
+    render(FINISHED);
+    modelsResource.value.set(undefined);
+    modelsResource.error.set(new HttpErrorResponse({ status: 503 }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.modelsReady()).toBe(true);
+    expect(corrections.publishCorrections).toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelsPending',
+    );
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('waits for the models before publishing, so a slow read is not told as a failure', () => {
+    render(FINISHED);
+    modelsResource.value.set(undefined);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.modelsReady()).toBe(false);
+    expect(corrections.publishCorrections).not.toHaveBeenCalled();
+  });
+
+  it('says the corrections were published when the new calibration cannot start', () => {
+    render(FINISHED);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    start.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(0);
+    expect(toast.warning).toHaveBeenCalledWith('calibrationFlow.scores.relaunchFailed');
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'launch',
+    ]);
   });
 
   it('keeps the corrections and explains when publishing fails', () => {
@@ -316,6 +427,27 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.pending()).toHaveLength(1);
     expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishConflict');
     expect(page.publishing()).toBe(false);
+  });
+
+  it('says the Golden Set is gone and reads the versions again when publishing answers 404', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishGone');
+    expect(versionsResource.reload).toHaveBeenCalled();
   });
 
   it('says publishing failed when the failure is not a conflict', () => {
@@ -535,6 +667,98 @@ describe('CalibrationRunPageComponent', () => {
 
     expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishUnconfirmed');
     expect(versionsResource.reload).toHaveBeenCalled();
+  });
+
+  describe('discarding the pending corrections from the newer-version notice', () => {
+    const setUp = (): HTMLElement => {
+      const element = render(FINISHED);
+      page.review(page.metricRows()[0]);
+      page.addCorrection({
+        case_id: 'a1',
+        dimension: 'AUTONOMY',
+        from: 80,
+        to: 65,
+        reason: 'pidió la solución',
+      });
+      versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+      fixture.detectChanges();
+      return element;
+    };
+    const press = (element: HTMLElement): void => {
+      const button = Array.from(
+        element.querySelectorAll<HTMLElement>('generic-callout generic-button'),
+      ).find(item => item.textContent?.includes('courses.calibration.runDetail.discardPending'));
+      button!.click();
+      fixture.detectChanges();
+    };
+    const discardModal = (): GenericConfirmModal =>
+      fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[1]
+        .componentInstance as GenericConfirmModal;
+
+    it('asks first and drops the corrections only on confirm', () => {
+      const element = setUp();
+
+      press(element);
+      expect(page.pending()).toHaveLength(1);
+      expect(discardModal().open()).toBe(true);
+      expect(discardModal().destructive()).toBe(true);
+
+      discardModal().confirm();
+      fixture.detectChanges();
+
+      expect(page.pending()).toHaveLength(0);
+    });
+
+    it('names the button in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      const labels = Array.from(
+        element.querySelectorAll<HTMLElement>('generic-callout generic-button'),
+      ).map(item => item.textContent ?? '');
+
+      expect(labels.some(text => text.includes('runDetail.discardPendingOne'))).toBe(true);
+    });
+
+    it('asks in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.bodyOne');
+    });
+
+    it('asks in the plural when several corrections are pending', () => {
+      const element = render(FINISHED);
+      for (const caseId of ['a1', 'a2']) {
+        page.review(page.metricRows()[0]);
+        page.addCorrection({
+          case_id: caseId,
+          dimension: 'AUTONOMY',
+          from: 80,
+          to: 65,
+          reason: 'pidió la solución',
+        });
+      }
+      versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+      fixture.detectChanges();
+      expect(page.pending()).toHaveLength(2);
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.body');
+      expect(discardModal().message()).not.toContain('bodyOne');
+    });
+
+    it('keeps the corrections when the discard is cancelled', () => {
+      const element = setUp();
+
+      press(element);
+      discardModal().cancel();
+      fixture.detectChanges();
+
+      expect(page.pending()).toHaveLength(1);
+      expect(discardModal().open()).toBe(false);
+    });
   });
 
   it('reads the versions again after a conflict, and lets the corrections be discarded', () => {

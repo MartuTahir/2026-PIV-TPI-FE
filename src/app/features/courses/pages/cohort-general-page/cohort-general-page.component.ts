@@ -45,6 +45,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   actionErrorMessage,
@@ -80,32 +81,22 @@ import {
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
+import { TourPracticeUnitComponent } from '../../../student-tour/ui/tour-practice-unit/tour-practice-unit.component';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
-import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
-import {
-  prerequisiteOptionsForNewNode,
-  prerequisiteOptionsOf,
-} from '../../../roadmap/domain/prerequisite-options';
+import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import {
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { flatRule } from '../../../roadmap/domain/rule-tree';
-import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
-import { RecoveryNodeService } from '../../../roadmap/data-access/recovery/recovery-node.service';
+import { RecoveryStore } from '../../../roadmap/data-access/recovery/recovery.store';
 import {
-  EntityEditorDialogComponent,
-  type EditorResult,
-} from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
-import { newNodeFromEditor } from '../../../roadmap/ui/entity-editor-dialog/editor-mappers';
-import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+  CreateTypeChooserComponent,
+  type CreateChoice,
+} from '../../../roadmap/ui/create-type-chooser/create-type-chooser.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -153,7 +144,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    EntityEditorDialogComponent,
+    TourPracticeUnitComponent,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
@@ -171,7 +162,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
-    NodeCreationWizardComponent,
+    CreateTypeChooserComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -179,15 +170,24 @@ const STUDENT_REVALIDATION_MS = 45_000;
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
-      @if (cardSections().length > 0 || canWrite()) {
+      <!-- The roadmap selector lives in this header: a roadmap with no units yet must not hide it,
+           or the student has no way back to the other roadmaps. -->
+      @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
         <app-course-tab-header
-          [hideHeading]="isStudent()"
-          [heading]="
-            (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
-          "
+          [heading]="'courses.general.contentTitle' | t"
           [description]="isStudent() ? '' : contentSummary()"
         >
-          <span titleExtra>
+          <span titleExtra class="title-extra">
+            @if (hasMultipleRoadmaps()) {
+              <generic-select
+                class="roadmap-select"
+                [label]="isStudent() ? ('courseEditor.roadmapSelect.label' | t) : ''"
+                [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                [options]="roadmapOptions()"
+                [value]="selectedRoadmapId()"
+                (valueChange)="onRoadmapChange($event)"
+              />
+            }
             @if (!isStudent()) {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
@@ -215,28 +215,15 @@ const STUDENT_REVALIDATION_MS = 45_000;
               }}
             </generic-button>
           </div>
-          @if (
-            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
-          ) {
+          @if (canWrite() && commissionOptions().length > 1) {
             <div class="content-toolbar-filters">
-              @if (canWrite() && commissionOptions().length > 1) {
-                <generic-select
-                  class="commission-select"
-                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                  [options]="commissionOptions()"
-                  [value]="selectedGroupId() ?? ''"
-                  (valueChange)="onGroupChange($event)"
-                />
-              }
-              @if (hasMultipleRoadmaps()) {
-                <generic-select
-                  class="roadmap-select"
-                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                  [options]="roadmapOptions()"
-                  [value]="selectedRoadmapId()"
-                  (valueChange)="onRoadmapChange($event)"
-                />
-              }
+              <generic-select
+                class="commission-select"
+                [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                [options]="commissionOptions()"
+                [value]="selectedGroupId() ?? ''"
+                (valueChange)="onGroupChange($event)"
+              />
             </div>
           }
         </app-course-tab-header>
@@ -277,21 +264,13 @@ const STUDENT_REVALIDATION_MS = 45_000;
           (cancelled)="cancelLeaveImport()"
         />
 
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
+             Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
         @if (canWrite() && cohortId(); as id) {
           <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-          <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
-            {{ 'recoveryRequired.body' | t }}
-            <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
-              {{ 'recoveryRequired.action' | t }}
-            </generic-button>
-          </generic-callout>
-        }
 
         @if (sectionPrerequisitesPending()) {
           <generic-callout
@@ -308,6 +287,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
+        }
+        <!-- The practice unit of the student tour: drawn only while it runs, saved nowhere. -->
+        @if (isStudent() && tourState.practiceUnit() && cohortId(); as courseId) {
+          <app-tour-practice-unit [courseId]="courseId" />
         }
         @if (hasNoVisibleRoadmaps()) {
           <generic-empty-state
@@ -375,10 +358,12 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [mutatingId]="mutatingSectionId()"
                   [isDragging]="isDraggingSection()"
                   [resourceCounts]="resourceCounts()"
+                  [contentsBySection]="contentsBySection()"
                   [bulkExpanded]="bulkExpanded()"
                   [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
                   (completionRequested)="toggleSectionCompletion($event)"
+                  (contentsChanged)="reloadSectionContents()"
                 />
               </div>
             }
@@ -422,45 +407,16 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <app-section-editor-drawer
         [section]="section"
         [subsections]="descendantsOf(section.id)"
-        (saved)="sectionsResource.reload()"
+        [roadmapGroupIds]="selectedRoadmapGroupIds()"
+        (saved)="onSectionSettingsSaved()"
         (closed)="drawerSection.set(null)"
       />
     }
-    @if (recoveryEditorOpen()) {
-      <app-entity-editor-dialog
-        kind="node"
-        [heading]="'recoveryRequired.manualHeading' | t: { unit: recoveryUnitName() }"
-        [isNew]="true"
-        [initialNodeType]="'practical-challenge'"
-        [initialLivesPolicy]="'RECOVERY'"
-        [recoveryOnly]="true"
-        [challengePool]="challengePoolStore.catalog()"
-        [aiEnabled]="aiEnabled()"
-        [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-        [maxRetries]="courseParameters.maxRetries()"
-        [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-        [ruleOptions]="recoveryRuleOptions()"
-        [courseCohortId]="cohortId() ?? null"
-        [courseSectionId]="recoveryCourseSectionId()"
-        [canCreateChallenge]="canAuthorChallenges()"
-        [challengeAuthoring]="recoveryAuthoringChallenge()"
-        (cancelled)="closeRecoveryEditor()"
-        (retryChallengePool)="challengePoolStore.reload()"
-        (saveResult)="onRecoveryNodeSave($event)"
-        (createChallenge)="onRecoveryCreateChallenge($event)"
-      />
-    }
     @if (assistantOpen()) {
-      <app-node-creation-wizard
+      <app-create-type-chooser
         [sections]="roadmapStore.sections()"
-        [challengePool]="challengePoolStore.catalog()"
-        [materialsOf]="materialsOf"
-        [saving]="assistantSaving()"
         (cancelled)="closeAssistant()"
-        (retryChallengePool)="challengePoolStore.reload()"
-        (retryMaterials)="roadmapStore.loadMaterials()"
-        (completed)="onAssistantSave($event)"
-        (sectionCompleted)="onAssistantSectionSave($event)"
+        (chosen)="onAssistantChosen($event)"
       />
     }
   `,
@@ -483,6 +439,13 @@ const STUDENT_REVALIDATION_MS = 45_000;
     }
     .roadmap-select {
       min-width: 14rem;
+    }
+    .title-extra {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
     }
     .content-toolbar-filters {
       display: flex;
@@ -593,6 +556,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
 })
 export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
+  protected readonly tourState = inject(StudentTourState);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -605,11 +569,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
-  private readonly nodeDrafts = inject(NodeDraftStorage);
-  private readonly recoveryNodes = inject(RecoveryNodeService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly recoveryStore = inject(RecoveryStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+  /** Una importación terminó: se ofrece la revisión secuencial de las recuperaciones pendientes. */
+  private readonly recoveryQueuePending = signal(false);
 
   /** Last time the student view revalidated its copy; throttles the visibility handler. */
   private lastRevalidationAt = 0;
@@ -633,7 +598,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly roadmapCourseIdSignal = computed(() =>
     this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
-  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
+  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal, {
+    quiet: true,
+  });
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
     if ((!this.facade.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
@@ -646,17 +613,23 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
-  /** Students and a commission filter depend on the roadmap list to know what to show. */
+  /** Only viewers who request the list can derive an empty state from its response. */
   private readonly dependsOnRoadmapList = computed(
-    () => this.isStudent() || !!this.selectedGroupId(),
+    () => !!this.roadmapCourseIdSignal() && (this.isStudent() || !!this.selectedGroupId()),
   );
 
-  /** Only a successful list can say there is no roadmap; a failed one is an error, not empty. */
+  /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
+   * definition ("this course has no roadmap"); any other failure stays an error. */
+  private readonly roadmapListMissing = computed(() => {
+    const error = this.roadmapsResource.error();
+    return error != null && errorStatus(error) === 404;
+  });
+
   readonly hasNoVisibleRoadmaps = computed(
     () =>
       this.dependsOnRoadmapList() &&
       !this.roadmapsResource.isLoading() &&
-      !this.roadmapsResource.error() &&
+      (!this.roadmapsResource.error() || this.roadmapListMissing()) &&
       this.visibleRoadmaps().length === 0,
   );
 
@@ -675,6 +648,19 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       visible[0]?.roadmapId ??
       ''
     );
+  });
+
+  readonly selectedRoadmapGroupIds = computed<readonly string[]>(() => {
+    const roadmap = this.visibleRoadmaps().find(
+      item => item.roadmapId === this.selectedRoadmapId(),
+    );
+    if (!roadmap) return [];
+    if (roadmap.visibleToAll !== false) {
+      return (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+        group => group.id,
+      );
+    }
+    return roadmap.groupIds ?? [];
   });
 
   readonly roadmapOptions = computed<GenericSelectOption[]>(() => {
@@ -732,31 +718,20 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     this.roadmapStore.materialChoicesOf(sectionId);
   protected readonly challengePoolStore = inject(ChallengePoolStore);
   /** Effective PAR-01/PAR-13/PAR-20 of the cohort, for the node editor. */
-  protected readonly courseParameters = inject(CourseParametersStore);
   /**
    * The pool is only read when the assistant that offers challenges opens. Mounting the page (or
    * landing here as an admin without a course) must not ask the Motor for its catalogues.
    */
   private readonly enableChallengePool = effect(() => {
-    if (this.assistantOpen() || this.recoveryEditorOpen())
-      untracked(() => this.challengePoolStore.enable());
+    if (this.assistantOpen()) untracked(() => this.challengePoolStore.enable());
   });
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);
-  /** The tabbed node editor creating the recovery node, with its destination. */
-  readonly recoveryEditorOpen = signal(false);
-  /** Units the manual flow still has to cover, in order. */
-  private readonly recoveryQueue = signal<readonly string[]>([]);
-  /** Unit the recovery editor is creating the node in. */
-  readonly recoveryUnitId = signal('');
-  /** The teacher is on their way to author a challenge: no second click. */
-  readonly recoveryAuthoringChallenge = signal(false);
   /** Whether this user may author challenges on the Motor. */
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** A node is being created from the assistant: a second click must not create it again. */
-  readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
-  /** Whether the session may edit this course. */
+  /** Whether the session may edit this course; never a student (see `hasCohortWriteRole`). */
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
   /** The first section a student can open and has not finished. */
@@ -898,7 +873,13 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
 
   readonly contentError = computed(() => {
-    if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
+    if (
+      this.dependsOnRoadmapList() &&
+      this.roadmapsResource.error() &&
+      !this.roadmapListMissing()
+    ) {
+      return true;
+    }
     if (this.isNonPrimaryRoadmap()) {
       return this.roadmapStore.roadmapStatus() === 'error';
     }
@@ -906,11 +887,41 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
   private readonly contentService = inject(CourseContentService);
 
+  /**
+   * Whether the contents of every section can be read in one request: Courses answers that to the
+   * teaching staff only. Undefined until the role of the user in the cohort is known, so a
+   * teacher does not start one request per section before the single one.
+   */
+  private readonly readsAllSectionContentsAtOnce = computed<boolean | undefined>(() => {
+    if (this.canListGroups()) return true;
+    if (this.isStudent()) return false;
+    return this.facade.membership() || this.cohort() ? false : undefined;
+  });
+
   /** Contents of every section, read once: the cards and the summary count its resources. */
   private readonly sectionContents = this.contentService.listContentsBySection(
     () => this.cohortId(),
     () => this.allSections().map(section => section.id),
+    { allSections: () => this.readsAllSectionContentsAtOnce() },
   );
+
+  /**
+   * Shares the overview's section reads with the expanded resource cards, so they do not repeat
+   * them: `null` while loading. After a failure it is `undefined` and each card reads its own
+   * files, with its own retry.
+   */
+  readonly contentsBySection = computed<
+    ReadonlyMap<string, readonly CourseContent[]> | null | undefined
+  >(() => {
+    if (this.sectionContents.error()) return undefined;
+    const contents = this.sectionContents.value();
+    return contents ? new Map(Object.entries(contents)) : null;
+  });
+
+  /** A card deleted or published a material: read the shared contents (and counts) again. */
+  reloadSectionContents(): void {
+    this.sectionContents.reload();
+  }
 
   /** Published resources per section id; null while they load or after a failure. */
   readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {
@@ -1066,6 +1077,22 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   constructor() {
     this.bindStudentRevalidation();
+    // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
+    effect(() => {
+      if (!this.recoveryQueuePending() || !this.canWrite()) return;
+      if (this.recoveryStore.loading()) return;
+      const pending = this.recoveryStore
+        .jobs()
+        .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');
+      if (pending.length === 0) {
+        this.recoveryQueuePending.set(false);
+        return;
+      }
+      untracked(() => {
+        this.recoveryQueuePending.set(false);
+        this.openRecoveryQueue(pending);
+      });
+    });
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
     effect(() => {
@@ -1454,77 +1481,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Creates the recovery node every unit owes, at random. Without challenges to assign, it opens
-   * the node editor of each unit in turn so the teacher adds one.
-   */
-  openRecoveryNode(): void {
-    if (!this.canWrite()) return;
-    const outcome = this.recoveryNodes.createForMissingSections();
-    if (outcome === 'loading') {
-      // The catalog is on its way: the same click runs once it arrives.
-      this.pendingRecovery.set(true);
-      return;
-    }
-    if (outcome !== 'manual') return;
-    this.recoveryQueue.set(this.roadmapStore.sectionsMissingRecovery().map(unit => unit.id));
-    this.openNextRecoveryEditor();
-  }
-
-  /** The click that found the catalog loading, waiting for it to run. */
-  private readonly pendingRecovery = signal(false);
-
-  private readonly retryRecoveryWhenReady = effect(() => {
-    if (!this.pendingRecovery()) return;
-    const catalog = this.challengePoolStore.catalog();
-    if (catalog.PRACTICAL.status === 'loading' || catalog.THEORETICAL.status === 'loading') return;
-    untracked(() => {
-      this.pendingRecovery.set(false);
-      this.openRecoveryNode();
-    });
-  });
-
-  /** Opens the editor of the next unit of the manual queue, or closes when it is done. */
-  private openNextRecoveryEditor(): void {
-    const next = this.recoveryQueue()[0];
-    if (!next) {
-      this.closeRecoveryEditor();
-      return;
-    }
-    this.recoveryUnitId.set(next);
-    this.recoveryEditorOpen.set(true);
-  }
-
-  /** Closes the recovery node editor and forgets the queue. */
-  closeRecoveryEditor(): void {
-    this.recoveryEditorOpen.set(false);
-    this.recoveryUnitId.set('');
-    this.recoveryQueue.set([]);
-  }
-
-  /** Prerequisites of the new node, read from the unit the queue is creating it in. */
-  readonly recoveryRuleOptions = computed(() =>
-    prerequisiteOptionsForNewNode(
-      this.roadmapStore.sections(),
-      this.roadmapStore.connections(),
-      this.recoveryUnitId(),
-    ),
-  );
-
-  /** Courses section of that unit, for the dialog's material lookups. */
-  readonly recoveryCourseSectionId = computed(() => {
-    const id = this.recoveryUnitId();
-    return (id ? this.roadmapStore.sectionById(id)?.courseSectionId : '') ?? '';
-  });
-
-  /** Name of the unit the manual flow is on, for the editor heading. */
-  readonly recoveryUnitName = computed(
-    () => this.roadmapStore.sectionById(this.recoveryUnitId())?.name ?? '',
-  );
-
-  /** The cohort's AI switch, so the editor locks the AI of a course that has it off. */
-  readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled !== false);
-
-  /**
    * Imports of this course that stopped halfway. Read only when the JSON import is on and the
    * session may edit the course; a failed read shows no banner (the API answers an empty list).
    */
@@ -1590,6 +1546,30 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The resumed run finished: the banner is read again, so a completed import leaves it. */
   onResumedImportFinished(): void {
     this.openImports.reload();
+    this.recoveryQueuePending.set(true);
+    this.recoveryStore.reload();
+  }
+
+  /** Abre la primera recuperación pendiente y deja el resto en la cola de la revisión. */
+  private openRecoveryQueue(
+    jobs: readonly { id: string; sectionId: string; modality: string }[],
+  ): void {
+    const [first, ...remaining] = jobs;
+    const cohortId = this.cohortId();
+    if (!first || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: first.sectionId,
+        roadmapId: this.roadmapStore.roadmapId(),
+        group: this.roadmapStore.selectedGroupId(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: first.id,
+        recoveryType: first.modality,
+        recoveryQueue: remaining.map(job => `${job.id}:${job.sectionId}:${job.modality}`).join(','),
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   closeResumedImport(): void {
@@ -1610,98 +1590,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     return expected.filter(key => !done.has(key)).length;
   }
 
-  /** Creates the node in the unit of the queue, then moves to the next one. */
-  onRecoveryNodeSave(result: EditorResult): void {
-    const unitId = this.recoveryUnitId();
-    if (!result.title.trim() || !unitId) return;
-    const node = newNodeFromEditor(result);
-    const next = (): void => {
-      this.recoveryQueue.update(units => units.slice(1));
-      this.openNextRecoveryEditor();
-    };
-    if (result.ruleIds === undefined) {
-      this.roadmapStore.addActivityAt(unitId, node, '__end', next);
-      return;
-    }
-    this.roadmapStore.addActivityAt(
-      unitId,
-      node,
-      '__end',
-      next,
-      undefined,
-      result.rule ?? flatRule(result.ruleMode ?? 'AND', result.ruleIds),
-    );
-  }
-
-  /**
-   * Leaves the editor to author a new challenge on the Motor, keeping the node as a draft so the
-   * unit's editor opens again with it on the way back.
-   */
-  onRecoveryCreateChallenge(result: EditorResult): void {
-    const unitId = this.recoveryUnitId();
-    if (!unitId || this.recoveryAuthoringChallenge()) return;
-    if (!this.canAuthorChallenges()) return;
-    const saved = this.nodeDrafts.save({
-      unitId,
-      courseSectionId: this.recoveryCourseSectionId(),
-      intent: 'challenge',
-      knownIds: [],
-      savedAt: Date.now(),
-      form: {
-        heading: 'recoveryRequired.createHeading',
-        title: result.title,
-        description: result.description,
-        url: result.url ?? '',
-        isMandatory: result.isMandatory ?? true,
-        nodeType: result.nodeType ?? 'practical-challenge',
-        challengeId: result.challengeId ?? '',
-        difficulty: result.difficulty ?? 'medium',
-        livesPolicy: result.livesPolicy ?? 'RECOVERY',
-        usesAi: result.usesAi ?? false,
-        available: result.available ?? true,
-        availableFrom: result.availableFrom,
-        availableUntil: result.availableUntil,
-        allowedRetries: result.allowedRetries ?? null,
-        timeLimitMinutes: result.timeLimitMinutes ?? null,
-        allowedItemEffects: result.allowedItemEffects,
-        ruleIds: [...(result.ruleIds ?? [])],
-        ruleMode: result.ruleMode ?? 'AND',
-      },
-    });
-    if (!saved) {
-      this.toast.error(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
-      return;
-    }
-    this.recoveryAuthoringChallenge.set(true);
-    const cohortId = this.cohortId();
-    const sectionId = this.recoveryCourseSectionId();
-    const queryParams = {
-      origin: 'course',
-      ...(cohortId ? { courseCohortId: cohortId } : {}),
-      ...(sectionId ? { sectionId } : {}),
-      nodeUnitId: unitId,
-      returnUrl: this.router.url,
-      ...(result.title.trim() ? { title: result.title.trim().slice(0, 100) } : {}),
-      description: result.description || null,
-      usesAi: String(result.usesAi ?? false),
-      type: result.nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL',
-    };
-    void this.router.navigate(['/challenges', 'new'], { queryParams }).then(navigated => {
-      if (navigated) {
-        this.closeRecoveryEditor();
-        this.recoveryAuthoringChallenge.set(false);
-        return;
-      }
-      this.nodeDrafts.clear();
-      this.recoveryAuthoringChallenge.set(false);
-      this.toast.error(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
-    });
-  }
-
   /** Closes the node assistant without saving. */
   closeAssistant(): void {
     this.assistantOpen.set(false);
-    this.assistantSaving.set(false);
   }
 
   /**
@@ -1717,30 +1608,48 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
-  onAssistantSave(result: NodeWizardResult): void {
-    if (this.assistantSaving()) return;
-    this.assistantSaving.set(true);
-    this.roadmapStore.addActivityAt(
-      result.sectionId,
-      result.node,
-      result.position,
-      () => this.closeAssistant(),
-      () => this.assistantSaving.set(false),
+  onAssistantChosen(choice: CreateChoice): void {
+    if (choice.kind === 'section') {
+      this.closeAssistant();
+      this.openCreateSection();
+      return;
+    }
+    const cohortId = this.cohortId();
+    const unit = this.roadmapStore.sectionById(choice.sectionId);
+    if (!cohortId || !unit) return;
+    const kind =
+      choice.kind === 'theory'
+        ? 'content'
+        : choice.kind === 'subsection'
+          ? 'subsection'
+          : 'challenge';
+    const type =
+      choice.kind === 'practical-challenge'
+        ? 'PRACTICAL'
+        : choice.kind === 'theoretical-challenge'
+          ? 'THEORETICAL'
+          : undefined;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(unit.courseSectionId && !(choice.kind === 'subsection' && this.isNonPrimaryRoadmap())
+          ? ['sections', unit.courseSectionId]
+          : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.roadmapStore.roadmapId(),
+          group: this.roadmapStore.selectedGroupId(),
+          type,
+          returnUrl: this.router.url,
+        },
+      },
     );
-  }
-
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
-  onAssistantSectionSave(result: SectionWizardResult): void {
-    this.roadmapStore.addSection(result.section, result.position, created => {
-      if (result.ruleIds.length === 0) {
-        this.closeAssistant();
-        return;
-      }
-      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
-        this.closeAssistant(),
-      );
-    });
   }
 
   /**
@@ -1871,6 +1780,14 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   openSectionSettings(section: SectionResponse): void {
     this.drawerSection.set(section);
+  }
+
+  /**
+   * Re-read the section and reconcile the roadmap after settings save. Course section names are
+   * mirrored into roadmap units, which are the source used by the new-content editor.
+   */
+  onSectionSettingsSaved(): void {
+    this.reloadSections();
   }
 
   openSectionDetail(section: SectionResponse): void {
@@ -2062,16 +1979,21 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   onSectionKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !event.altKey || !this.canWrite()) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    const summary = event.target instanceof HTMLElement ? event.target : null;
-    const item = summary?.closest<HTMLElement>('.section-item');
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const item = target?.closest<HTMLElement>('.section-item');
+    const disclosureToggle = item?.querySelector<HTMLElement>(
+      'app-general-section-card .section-disclosure .toggle',
+    );
     // The node shortcuts and other controls inside an expanded section belong to that control.
-    if (!summary || summary !== item?.querySelector('summary.section-summary')) return;
+    if (!target || target !== disclosureToggle) return;
     event.preventDefault();
     const from = this.sections().findIndex(section => section.id === item?.dataset['sectionId']);
     const to = from + (event.key === 'ArrowUp' ? -1 : 1);
     if (from < 0 || to < 0 || to >= this.sections().length) return;
     this.moveSection(from, to);
-    afterNextRender(() => summary.focus({ preventScroll: true }), { injector: this.injector });
+    afterNextRender(() => disclosureToggle.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 
   private moveSection(from: number, to: number): void {

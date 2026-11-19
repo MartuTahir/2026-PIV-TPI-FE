@@ -3,18 +3,22 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
+import { BackofficeStatusService } from '../../slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { scrollContainerOf, scrollMetrics } from '../../../../core/utils/scroll-to-top';
 import { errorSlug } from '../../data-access/user-facing-error';
 import {
   ReviewWhitelistRequest,
@@ -34,8 +38,6 @@ import {
   GenericModal,
   GenericPagination,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTable,
   GenericTableAction,
@@ -88,7 +90,6 @@ const STATUS_TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
     GenericModal,
     GenericPagination,
     GenericSearchField,
-    GenericSegmented,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -106,7 +107,9 @@ export class WhitelistAdminPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly perms = inject(PermissionsService);
+  private readonly backofficeStatus = inject(BackofficeStatusService, { optional: true });
   private entriesRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
@@ -117,7 +120,14 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonLines = SKELETON_LINES;
-  protected readonly pageSize = 10;
+  /** Rows per page of the server-paged enabled list. */
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.whitelist.enabled');
+  /** Rows per page of the client-paged request tables (pending and resolved). */
+  protected readonly requestsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'admin.whitelist.requests',
+  );
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
@@ -165,23 +175,22 @@ export class WhitelistAdminPageComponent {
     () => this.requests()?.filter(r => r.status !== 'PENDING') ?? [],
   );
 
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+  protected readonly viewOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return [
       {
         value: 'enabled',
         label: this.i18n.t('admin.whitelist.views.enabled'),
-        count: this.entries() ? this.totalElements() : undefined,
       },
       {
         value: 'pending',
         label: this.i18n.t('admin.whitelist.views.pending'),
-        count: this.requests() ? this.pending().length : undefined,
+        // The number only shows while something waits for review.
+        count: this.pending().length > 0 ? this.pending().length : undefined,
       },
       {
         value: 'done',
         label: this.i18n.t('admin.whitelist.views.done'),
-        count: this.requests() ? this.resolved().length : undefined,
       },
     ];
   });
@@ -237,7 +246,7 @@ export class WhitelistAdminPageComponent {
   });
 
   protected readonly showPager = computed(
-    () => this.view() === 'enabled' && !!this.entries() && this.totalPages() > 1,
+    () => this.view() === 'enabled' && !!this.entries() && this.totalElements() > 0,
   );
 
   protected readonly roleOptions = computed<GenericFilterChipOption[]>(() => {
@@ -272,16 +281,33 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
       { key: 'role', header: this.i18n.t('admin.whitelist.columns.role') },
       { key: 'createdAt', header: this.i18n.t('admin.whitelist.columns.added'), sortable: true },
     ];
   });
 
+  /**
+   * The whitelist entry has no description of its own: the reason lives on the request that got
+   * it approved, so it is matched by email. Entries added directly have none.
+   */
+  private readonly approvedReasons = computed(() => {
+    const reasons = new Map<string, string>();
+    for (const request of this.requests() ?? []) {
+      if (request.status === 'APPROVED' && request.reason) {
+        reasons.set(request.email.toLowerCase(), request.reason);
+      }
+    }
+    return reasons;
+  });
+
   protected readonly enabledRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
+    const reasons = this.approvedReasons();
     return this.visibleEntries().map(entry => ({
       id: entry.id,
       email: entry.email,
+      reason: reasons.get(entry.email.toLowerCase()) ?? null,
       role: this.i18n.t(`navbar.roles.${entry.role}`),
       createdAt: entry.createdAt ?? null,
     }));
@@ -328,6 +354,7 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
       { key: 'result', header: this.i18n.t('admin.whitelist.columns.result') },
       { key: 'detail', header: this.i18n.t('admin.whitelist.columns.detail') },
       { key: 'date', header: this.i18n.t('admin.whitelist.columns.date'), sortable: true },
@@ -341,6 +368,7 @@ export class WhitelistAdminPageComponent {
       email: request.email,
       status: request.status,
       result: this.statusLabel(request.status),
+      reason: request.reason ?? null,
       expiresAt: request.expiresAt ?? null,
       rejectionReason: request.rejectionReason ?? null,
       detail: request.rejectionReason ?? '',
@@ -502,6 +530,14 @@ export class WhitelistAdminPageComponent {
     this.loadEntries(true, false, target);
   }
 
+  /** Changes the rows per page of the enabled list and goes back to its first page. */
+  protected setPageSize(size: number): void {
+    if (size === this.pageSize()) return;
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.loadEntries(false, false, 0);
+  }
+
   protected retryEntries(): void {
     if (!this.entriesLoading()) this.loadEntries();
   }
@@ -517,21 +553,21 @@ export class WhitelistAdminPageComponent {
   ): void {
     this.entriesRequest?.unsubscribe();
     const query = this.entriesQuery();
-    const scrollPosition = preserveScroll ? window.scrollY : null;
+    const scrollPosition = preserveScroll ? this.scrollTop() : null;
     this.entriesLoading.set(true);
     this.entriesError.set('');
     // Only a first load or a retry swaps the table for a skeleton: while an order or a page
     // changes, the table stays mounted and keeps its sort state and focus.
     if (showLoading && this.entries() == null) this.entries.set(undefined);
     this.entriesRequest = this.adminService
-      .listWhitelist(requestedPage, this.pageSize, query)
+      .listWhitelist(requestedPage, this.pageSize(), query)
       .pipe(
         catchError((error: unknown) => {
           if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
             this.toast.info(this.i18n.t('admin.whitelist.toasts.listChanged'));
             return this.adminService
-              .listWhitelist(0, this.pageSize, query)
+              .listWhitelist(0, this.pageSize(), query)
               .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
           }
           return this.entriesFailure(error);
@@ -604,7 +640,7 @@ export class WhitelistAdminPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          const scrollPosition = window.scrollY;
+          const scrollPosition = this.scrollTop();
           this.processingId.set(null);
           this.toast.success(
             this.i18n.t(
@@ -627,6 +663,8 @@ export class WhitelistAdminPageComponent {
           );
           if (this.view() === 'pending' && this.pending().length === 0) this.view.set('enabled');
           this.restoreScrollPosition(scrollPosition);
+          // Keep the tab's pending counter in step with the review that just landed.
+          this.backofficeStatus?.reloadPendingWhitelist();
           if (body.approve) {
             this.page.set(0);
             this.loadEntries(false, true);
@@ -661,9 +699,16 @@ export class WhitelistAdminPageComponent {
     });
   }
 
+  /** The shell scrolls inside, not the window: read and restore the offset of that scroller. */
+  private scrollTop(): number {
+    return scrollMetrics(scrollContainerOf(this.host.nativeElement)).top;
+  }
+
   private restoreScrollPosition(scrollPosition: number): void {
     requestAnimationFrame(() => {
-      if (!this.destroyRef.destroyed) window.scrollTo(0, scrollPosition);
+      if (!this.destroyRef.destroyed) {
+        scrollContainerOf(this.host.nativeElement).scrollTo(0, scrollPosition);
+      }
     });
   }
 

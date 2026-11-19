@@ -42,6 +42,51 @@ describe('PromptDialogComponent', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps one editable text with the whole prompt', () => {
+    expect(document.body.querySelectorAll('textarea')).toHaveLength(1);
+    const changes: string[] = [];
+    fixture.componentInstance.promptChange.subscribe(value => changes.push(value));
+    const area = document.body.querySelector('textarea')!;
+    area.value = 'Armá otra rúbrica';
+    area.dispatchEvent(new Event('input'));
+    expect(changes).toEqual(['Armá otra rúbrica']);
+  });
+
+  it('warns about other weights on send, with Regenerar and Enviar igual', () => {
+    show({ weightsWarning: 'send' });
+    expect(document.body.querySelector('[data-testid="prompt-weights-warning"]')).not.toBeNull();
+    expect(buttons()).toContain('Regenerar con los pesos actuales');
+    expect(buttons().at(-1)).toBe('Enviar igual');
+    const anyway = vi.fn();
+    const regenerate = vi.fn();
+    fixture.componentInstance.sendAnyway.subscribe(anyway);
+    fixture.componentInstance.regenerate.subscribe(regenerate);
+    const all = fixture.debugElement.queryAll(By.directive(GenericButton));
+    const click = (label: string): void =>
+      (
+        all.find(item => (item.nativeElement as HTMLElement).textContent?.trim() === label)!
+          .nativeElement as HTMLElement
+      )
+        .querySelector('button')!
+        .click();
+    click('Regenerar con los pesos actuales');
+    click('Enviar igual');
+    expect(regenerate).toHaveBeenCalledTimes(1);
+    expect(anyway).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before replacing a saved prompt made for other weights', () => {
+    show({ weightsWarning: 'loaded', preloaded: true });
+    expect(text()).toContain('último pedido que guardaste');
+    expect(buttons()).toContain('Mantener mi texto');
+    expect(buttons().at(-1)).toBe('Enviar');
+  });
+
+  it('says when the saved prompt could not be read and the text is a suggestion', () => {
+    show({ savedFailed: true });
+    expect(text()).toContain('No pudimos leer el prompt guardado');
+  });
+
   it('cannot be closed while the AI works, and says how long it has been', () => {
     show({ phase: 'checking', sentAt: 0, now: 75_000 });
     expect(modal().title()).toBe('Prompt enviado');
