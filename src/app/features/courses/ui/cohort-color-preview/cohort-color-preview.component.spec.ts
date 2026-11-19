@@ -26,33 +26,36 @@ describe('CohortColorPreviewComponent', () => {
   it('renders default state when no color is provided', () => {
     render();
 
-    const mockup = host.querySelector<HTMLElement>('.card-mockup');
-    expect(mockup).not.toBeNull();
-    expect(mockup?.classList.contains('has-custom-color')).toBe(false);
+    const card = host.querySelector<HTMLElement>('.cohort-card.preview-card');
+    expect(card).not.toBeNull();
+    expect(card?.classList.contains('has-color')).toBe(false);
 
-    // Color dot should not exist
-    expect(mockup?.querySelector('.mockup-color-dot')).toBeNull();
+    // Color mark should not exist
+    expect(card?.querySelector('.color-mark')).toBeNull();
 
     // Default title from translations fallback
-    const title = mockup?.querySelector('.mockup-title span:last-child');
+    const title = card?.querySelector('.course-name span:last-child');
     expect(title?.textContent?.trim()).toBeTruthy();
 
+    // Status badge is rendered
+    expect(card?.querySelector('generic-badge')).not.toBeNull();
+
     // Hex badge indicates no custom color
-    const hexBadge = mockup?.querySelector('.hex-badge');
+    const hexBadge = card?.querySelector('.hex-badge');
     expect(hexBadge?.textContent?.trim()).toBeTruthy();
   });
 
-  it('renders custom color dot, upper case hex code and class when color is supplied', () => {
+  it('renders custom color mark, upper case hex code and class when color is supplied', () => {
     render('#2563eb', 'Programación IV');
 
-    const mockup = host.querySelector<HTMLElement>('.card-mockup');
-    expect(mockup?.classList.contains('has-custom-color')).toBe(true);
+    const card = host.querySelector<HTMLElement>('.cohort-card.preview-card');
+    expect(card?.classList.contains('has-color')).toBe(true);
 
-    const dot = host.querySelector<HTMLElement>('.mockup-color-dot');
-    expect(dot).not.toBeNull();
-    expect(dot?.getAttribute('aria-hidden')).toBe('true');
+    const mark = host.querySelector<HTMLElement>('.color-mark');
+    expect(mark).not.toBeNull();
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
 
-    const title = host.querySelector('.mockup-title');
+    const title = host.querySelector('.course-name');
     expect(title?.textContent).toContain('Programación IV');
 
     const hexBadge = host.querySelector('.hex-badge');
@@ -62,8 +65,8 @@ describe('CohortColorPreviewComponent', () => {
   it('falls back to default preview name when courseName is empty string but color is provided', () => {
     render('#10b981', '');
 
-    const dot = host.querySelector<HTMLElement>('.mockup-color-dot');
-    expect(dot).not.toBeNull();
+    const mark = host.querySelector<HTMLElement>('.color-mark');
+    expect(mark).not.toBeNull();
 
     const hexBadge = host.querySelector('.hex-badge');
     expect(hexBadge?.textContent?.trim()).toBe('#10B981');

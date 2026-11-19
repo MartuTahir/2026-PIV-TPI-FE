@@ -348,7 +348,7 @@ describe('CohortCardComponent', () => {
 
       const card = compiled.querySelector<HTMLElement>('.cohort-card');
       expect(card?.classList).toContain('has-color');
-      expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
+      expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
     });
 
     it('falls back to the course base name without a color mark', () => {
@@ -379,7 +379,7 @@ describe('CohortCardComponent', () => {
         const card = compiled.querySelector<HTMLElement>('.cohort-card');
         expect(card?.classList).toContain('tile-card');
         expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
+        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
         expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
         expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeFalsy();
       });
