@@ -34,6 +34,8 @@ import { markBalanceUnavailable } from '../../data-access/balance-unavailable';
 import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
+import { ThemeService } from '../../../roadmap/data-access/theme/theme.service';
+import { WorldSettingsComponent } from '../../../roadmap/ui/world-settings/world-settings.component';
 import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 
 /**
@@ -53,6 +55,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
     GenericTitle,
     HarborAvatarHudComponent,
     HarborCourseSidebarComponent,
+    WorldSettingsComponent,
   ],
   template: `
     <section class="harbor" [attr.aria-label]="'courses.harbor.title' | t">
@@ -112,6 +115,16 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
                 <span aria-hidden="true">✨</span>
                 <span>{{ 'courses.harbor.editAvatar' | t }}</span>
               </generic-button>
+              <generic-button
+                class="harbor-menu-btn"
+                variant="secondary"
+                size="sm"
+                [ariaLabel]="'worldMenu.title' | t"
+                [ariaExpanded]="settingsOpen()"
+                (click)="settingsOpen.set(true)"
+              >
+                {{ 'worldMenu.title' | t }}
+              </generic-button>
             }
           </div>
 
@@ -124,6 +137,8 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               (danceRequested)="onDanceRequested($event)"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
+              (subtabFocus)="onSubtabFocus($event)"
+              (itemHover)="onItemHover($event)"
               (ready)="closeAvatarEditor()"
             />
           }
@@ -140,6 +155,17 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           </div>
         }
       </div>
+      @if (settingsOpen()) {
+        <app-world-settings
+          [(open)]="settingsOpen"
+          [overview]="true"
+          [optionsOnly]="true"
+          [camera]="optionsTheme.cameraView()"
+          [effects]="optionsTheme.effects()"
+          (cameraChange)="optionsTheme.setCameraView($event)"
+          (effectsChange)="optionsTheme.setEffects($event)"
+        />
+      }
     </section>
   `,
   styles: `
@@ -209,6 +235,12 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       font-size: var(--fs-micro);
     }
     .harbor-controls {
+      /* Pin dark-surface kit tokens so floating secondary buttons stay dark with light ink in both light and dark themes. */
+      --bg-surface: #0f172a;
+      --bg-surface-alt: #1e293b;
+      --text-primary: #f8fafc;
+      --border-control: #64748b;
+      --border-highlight: #38bdf8;
       position: absolute;
       top: var(--tpi-space-4, 1rem);
       left: var(--tpi-space-4, 1rem);
@@ -216,6 +248,11 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       display: flex;
       align-items: center;
       gap: var(--tpi-space-3, 0.75rem);
+    }
+    /* Solid dark surface backing keeps floating harbor buttons legible over daytime sky and sails. */
+    .harbor-controls generic-button {
+      background: var(--bg-surface);
+      border-radius: var(--radius-control);
     }
     .harbor-controls.is-editing {
       left: 50%;
@@ -266,8 +303,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
         top: var(--tpi-space-2, 0.5rem);
         left: var(--tpi-space-2, 0.5rem);
         gap: var(--tpi-space-2, 0.5rem);
-        flex-direction: column;
-        align-items: flex-start;
+        flex-wrap: wrap;
       }
       .harbor-controls.is-editing {
         top: 4.1rem;
@@ -360,6 +396,11 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   /** Avatar editor overlay open. */
   readonly editorMode = signal(false);
 
+  /** Game menu modal open. */
+  readonly settingsOpen = signal(false);
+
+  protected readonly optionsTheme = inject(ThemeService);
+
   /** Active modular avatar config. */
   readonly avatarConfig = signal<AvatarModularConfig>(
     this.avatars.read() ?? sanitizeModularConfig(null),
@@ -432,6 +473,15 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+    this.avatars.preloadCategory?.(cat);
+  }
+
+  protected onSubtabFocus(subtab: string): void {
+    this.avatars.preloadSubtab?.(subtab);
+  }
+
+  protected onItemHover(event: { subtab: string; value: string }): void {
+    this.avatars.preloadSingleItem?.(event.subtab, event.value);
   }
 
   /**

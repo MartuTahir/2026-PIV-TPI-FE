@@ -130,14 +130,15 @@
         }
       </div>
 
-      @if (shown().length > pageSize()) {
+      @if (showPager()) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [noun]="'accounting.inventory.filters.noun' | t"
             [total]="shown().length"
-            [pageSize]="pageSize()"
-            [pageSizeOptions]="noPageSizeChoices"
+            [pageSize]="activePageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [page]="page()"
             [showingLabel]="'common.pagination.showing' | t"
             [ofLabel]="'common.pagination.of' | t"
@@ -147,6 +148,7 @@
             [nextLabel]="'common.pagination.next' | t"
             [pageLabel]="'common.pagination.page' | t"
             (pageChange)="changePage($event)"
+            (pageSizeChange)="setPageSize($event)"
           />
         </div>
       }

@@ -44,3 +44,61 @@ export function cleanTerminalText(text: string): string {
     .replace(STRAY_CONTROL, '')
     .replace(/\r\n?/g, '\n');
 }
+
+/** One distinct message of the console of the preview, as the agent shortened it. */
+export interface ConsoleLogEntry {
+  readonly level?: string;
+  readonly message?: string;
+  readonly count?: number;
+  readonly sourcePath?: string;
+  readonly line?: number;
+}
+
+/**
+ * The console of the preview as text, one line per distinct message: `[error] main.js:42  boom (×3)`.
+ * A message that repeated shows its count only when it came more than once, and an entry the agent
+ * could not locate has no origin. The level is written in words, so the line reads without colour.
+ * @param entries the messages of the console, in the order they were written
+ * @returns the text to show in a terminal-like block, or an empty string when there are none
+ */
+export function consoleText(entries: readonly ConsoleLogEntry[]): string {
+  return entries
+    .map(entry => {
+      const origin = [entry.sourcePath, entry.line === undefined ? undefined : String(entry.line)]
+        .filter(part => part !== undefined && part !== '')
+        .join(':');
+      const repeated = entry.count !== undefined && entry.count > 1 ? ` (×${entry.count})` : '';
+      return `[${entry.level ?? 'log'}] ${origin === '' ? '' : `${origin}  `}${cleanTerminalText(
+        entry.message ?? '',
+      )}${repeated}`;
+    })
+    .join('\n');
+}
+
+/** One expression typed in the DevTools console of the preview, with what it returned. */
+export interface DevtoolsCommandEntry {
+  readonly expression?: string;
+  readonly resultType?: string;
+  readonly resultPreview?: string;
+  readonly exception?: boolean;
+}
+
+/**
+ * A DevTools console expression as terminal lines: `> expression`, then `< result` (the preview, or
+ * the type when there is no preview), or `✖ error` when it threw. Without any result field the
+ * response never arrived, so `noResult` is written instead.
+ * @param entry the expression and its recorded outcome
+ * @param noResult the text for an expression whose result was not recorded
+ * @returns the text to show in a terminal-like block
+ */
+export function devtoolsCommandText(entry: DevtoolsCommandEntry, noResult: string): string {
+  const input = `> ${cleanTerminalText(entry.expression ?? '')}`;
+  const detail = entry.resultPreview ?? entry.resultType;
+  if (entry.exception === true) {
+    return `${input}\n✖ ${cleanTerminalText(detail ?? '')}`;
+  }
+  if (detail !== undefined) {
+    return `${input}\n< ${cleanTerminalText(detail)}`;
+  }
+  return `${input}\n${noResult}`;
+}

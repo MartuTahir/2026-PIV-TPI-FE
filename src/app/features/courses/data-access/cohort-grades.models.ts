@@ -84,6 +84,8 @@ export interface CourseGradeMatrix {
   approvalThreshold: number;
   challenges: CourseGradeMatrixChallenge[];
   rows: CourseGradeMatrixRow[];
+  /** Students of the whole roster when Motor paged it (no `student_ids`); absent in older Motor. */
+  totalElements?: number;
 }
 
 /** One attempt of the grade breakdown. */
@@ -282,9 +284,6 @@ export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
 export interface GradebookContext {
   cohortId: string;
 }
-
-/** Fixed page size of the professor gradebook ("Calificaciones"). */
-export const GRADEBOOK_PAGE_SIZE = 10;
 
 /** Page size used to walk the roster for CSV export (Courses' maximum). */
 export const GRADEBOOK_CSV_BATCH_SIZE = 100;

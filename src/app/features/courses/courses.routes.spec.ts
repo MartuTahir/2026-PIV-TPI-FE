@@ -7,6 +7,7 @@ import {
   Route,
   Router,
   RouterOutlet,
+  Routes,
   UrlTree,
 } from '@angular/router';
 import { Observable, of } from 'rxjs';
@@ -22,6 +23,9 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { RankingPageComponent } from '../ranking/pages/ranking-page/ranking-page.component';
+import { RANKING_ROUTES } from '../ranking/ranking.routes';
+import { ROADMAP_ROUTES } from '../roadmap/roadmap.routes';
 import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
@@ -48,6 +52,8 @@ import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-gro
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortParametersPageComponent } from './pages/cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
+import { ChallengeIntroPageComponent } from './pages/challenge-intro-page/challenge-intro-page.component';
+import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { AuctionDetailStudentPageComponent } from '../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component';
@@ -64,6 +70,17 @@ function routeAt(path: string): Route {
     throw new Error(`Route "${path}" is not defined`);
   }
   return route;
+}
+
+function providesRoadmapPort(route: Route | undefined): boolean {
+  const flatten = (value: unknown): unknown[] =>
+    Array.isArray(value) ? value.flatMap(flatten) : [value];
+  return flatten(route?.providers ?? []).some(
+    provider =>
+      typeof provider === 'object' &&
+      provider !== null &&
+      (provider as { provide?: unknown }).provide === RoadmapDataPort,
+  );
 }
 
 describe('COURSES_ROUTES', () => {
@@ -279,6 +296,54 @@ describe('COURSES_ROUTES', () => {
     ).toBe(true);
   });
 
+  it('provides the roadmap data port to the challenge intro route', () => {
+    const intro = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'challenges/:challengeId/intro',
+    );
+
+    expect(providesRoadmapPort(intro)).toBe(true);
+  });
+
+  // Components that inject RoadmapDataPort. The port has no `providedIn`, so a route that
+  // lazy-loads one of them must have it declared on the route or on an ancestor, or the
+  // component fails with NG0201 when it is created.
+  it('provides the roadmap data port to every route that loads a component injecting it', async () => {
+    const injectingPort: Type<unknown>[] = [
+      ChallengeIntroPageComponent,
+      CohortSettingsPageComponent,
+      CourseListPageComponent,
+      RankingPageComponent,
+    ];
+    const missing: string[] = [];
+    const reached = new Set<Type<unknown>>();
+
+    const walk = async (routes: Routes, inherited: boolean, trail: string): Promise<void> => {
+      for (const route of routes) {
+        const here = inherited || providesRoadmapPort(route);
+        const path = `${trail}/${route.path ?? ''}`;
+        const component = route.component ?? (await route.loadComponent?.());
+        if (component && injectingPort.includes(component as Type<unknown>)) {
+          reached.add(component as Type<unknown>);
+          if (!here) missing.push(`${path} -> ${(component as Type<unknown>).name}`);
+        }
+        await walk(route.children ?? [], here, path);
+      }
+    };
+    // Ranking is mounted apart from the courses, so it declares the port on its own.
+    await walk(COURSES_ROUTES, false, '');
+    await walk(RANKING_ROUTES, false, '/ranking');
+
+    expect(missing).toEqual([]);
+    // Guards the guard: each listed component must still be routed from this tree.
+    expect([...reached].map(component => component.name).sort()).toEqual(
+      injectingPort.map(component => component.name).sort(),
+    );
+  });
+
+  it('provides the roadmap data port at the root of the roadmap routes', () => {
+    expect(providesRoadmapPort(ROADMAP_ROUTES.find(route => route.path === ''))).toBe(true);
+  });
+
   it('guards cohort-level material creation as a professor route', () => {
     const route = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'general/resources/new',
@@ -336,7 +401,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its six screens', async () => {
+  it('lazy loads the attendance shell with its seven screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -349,6 +414,7 @@ describe('COURSES_ROUTES', () => {
       '',
       'manual',
       'qr/:classId',
+      'exit/:classId',
       'history',
       'settings',
       'ranking',
@@ -479,24 +545,45 @@ describe('COURSES_ROUTES', () => {
       },
     );
 
-    it('sends an ADMIN who follows a link to the tab to the Backoffice panel of that course', async () => {
-      // GIVEN an ADMIN who reads the panel from the Backoffice, inside an organization
-      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', [
-        {
-          path: 'o/:slug/courses/:cohortId/teacher-panel',
-          canMatch: [courseTeacherPanelGuard],
-          component: AiRouteStub,
-        },
-        { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
-        { path: 'o/:slug/dashboard', component: AiRouteStub },
-      ]);
+    /** The routes an ADMIN can land on from a link to the course tab. */
+    const adminLanding = [
+      {
+        path: 'o/:slug/courses/:cohortId/teacher-panel',
+        canMatch: [courseTeacherPanelGuard],
+        component: AiRouteStub,
+      },
+      { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
+      { path: 'o/:slug/admin/reports/academic-summary', component: AiRouteStub },
+      { path: 'o/:slug/dashboard', component: AiRouteStub },
+    ];
+
+    it('sends an ADMIN who follows a link to the tab to the academic summary of that course', async () => {
+      // GIVEN an ADMIN who reads the academic summary, inside an organization: it has no panel
+      sessionOf(
+        'ADMIN',
+        ['backoffice.reports.read', 'backoffice.overview.read'],
+        'ready',
+        adminLanding,
+      );
       const router = TestBed.inject(Router);
 
       // WHEN the link of the course tab is opened
       await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
 
-      // THEN the same course opens in the Backoffice panel, never the dashboard
-      expect(router.url).toBe('/o/tup/admin/reports/teacher/cohort-1');
+      // THEN the summary of that course, as an old Backoffice link to the panel does
+      expect(router.url).toBe('/o/tup/admin/reports/academic-summary?courseId=cohort-1');
+    });
+
+    it('sends an ADMIN without the academic summary to its dashboard, never to the panel', async () => {
+      // GIVEN an ADMIN with the course report code only: the panel is closed to its role
+      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', adminLanding);
+      const router = TestBed.inject(Router);
+
+      // WHEN the link of the course tab is opened
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      // THEN the dashboard of its organization
+      expect(router.url).toBe('/o/tup/dashboard');
     });
 
     it('still sends a student who follows the link to the dashboard', async () => {
@@ -635,6 +722,16 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
+  it.each(['community', 'progress'])(
+    'shows %s as a tab of the course, with the course header, for every role',
+    path => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+
+      expect(route).toBeDefined();
+      expect(route?.data?.['outsideCourse']).toBeUndefined();
+    },
+  );
+
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
     // Two routes share the path: the managing one (professor) and the student one, shown outside
     // the course, which the `canMatch` on the catalog capability keeps apart.
@@ -765,12 +862,19 @@ describe('COURSES_ROUTES', () => {
       group?.children?.find(child => child.path === path);
 
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
+    // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
+    // scores modified in the run drawer and not launched yet.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('create')?.canActivate?.length).toBe(1);
-    expect(at('launch')?.canDeactivate).toBeUndefined();
+    expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The lists have nothing to lose.
+    expect(at('history')?.loadComponent).toBeDefined();
+    expect(at('history')?.canDeactivate).toBeUndefined();
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
+    const overlayList = overlays.find(child => child.path === '');
+    expect(overlayList?.loadComponent).toBeDefined();
+    expect(overlayList?.canDeactivate).toBeUndefined();
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
       unsavedChangesGuard,
     ]);

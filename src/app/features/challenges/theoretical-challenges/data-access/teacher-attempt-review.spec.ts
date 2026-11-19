@@ -27,6 +27,8 @@ const question = (over: Partial<TeacherReviewQuestionWire> = {}): TeacherReviewQ
   gradingResponse: null,
   teacherFeedback: null,
   aiAssisted: false,
+  annulled: false,
+  annulmentReason: null,
   ...over,
 });
 
@@ -41,7 +43,98 @@ const review = (over: Partial<TeacherAttemptReviewWire> = {}): TeacherAttemptRev
   integrityFlags: [],
   questions: [question()],
   corrections: [{ itemVersionId: 1, correctionId: 'c-1' }],
+  annulled: false,
   ...over,
+});
+
+describe('buildTeacherReview: the professor reads what the student answered (H-29, H-30, H-57)', () => {
+  it('reads the option a calculated multiple choice student picked, from the draw of the key', () => {
+    const built = buildTeacherReview(
+      review({
+        questions: [
+          question({
+            type: 'CALCULATED_MULTIPLE_CHOICE',
+            answered: true,
+            studentResponse: { selectedIndex: 1 },
+            // The version used to correct sends no options here: the draw of the key carries them.
+            gradingPayload: null,
+            gradingResponse: { selectedIndex: 1 },
+            correctAnswer: {
+              options: [12.5, 28],
+              values: { b: 7 },
+              formula: 'b * 4',
+              expectedValue: 28,
+            },
+          }),
+        ],
+      }),
+      i18n,
+    );
+
+    expect(built.questions[0].lines.map(line => line.text)).toEqual(['28,00']);
+    // H-30: the key shows the draw and the result, not only the formula.
+    expect(built.questions[0].answerKey.map(line => line.text)).toEqual(['b = 7 → b * 4 = 28']);
+  });
+
+  it('keeps the formula alone in the key when the back sends no draw for it', () => {
+    const built = buildTeacherReview(
+      review({
+        questions: [
+          question({
+            type: 'CALCULATED',
+            correctAnswer: { formula: 'b * 4' },
+          }),
+        ],
+      }),
+      i18n,
+    );
+
+    expect(built.questions[0].answerKey.map(line => line.text)).toEqual(['b * 4']);
+  });
+
+  it('reads the answer of each blank of a CLOZE from the key when the payload has no blank types', () => {
+    const built = buildTeacherReview(
+      review({
+        questions: [
+          question({
+            type: 'CLOZE',
+            gradingPayload: null,
+            correctAnswer: {
+              blanks: [{ type: 'SHORT_ANSWER', criterion: { answers: ['JVM'] } }],
+            },
+            gradingResponse: { blanks: [{ index: 0, response: { answer: 'JVM' } }] },
+          }),
+        ],
+      }),
+      i18n,
+    );
+
+    const [blank] = built.questions[0].lines;
+    expect(blank?.text).toBe('JVM');
+    expect(blank?.label).not.toBeNull();
+  });
+
+  it('marks an annulled question and its reason, and the annulled attempt', () => {
+    const built = buildTeacherReview(
+      review({
+        annulled: true,
+        questions: [question({ annulled: true, annulmentReason: '  Copió de un apunte  ' })],
+      }),
+      i18n,
+    );
+
+    expect(built.annulled).toBe(true);
+    expect(built.questions[0].annulled).toBe(true);
+    expect(built.questions[0].annulmentReason).toBe('Copió de un apunte');
+  });
+
+  it('reads no annulment when the question and the attempt are not annulled', () => {
+    const built = buildTeacherReview(review(), i18n);
+
+    expect(built.annulled).toBe(false);
+    expect(built.questions[0].annulled).toBe(false);
+    expect(built.questions[0].annulmentReason).toBeNull();
+  });
 });
 
 describe('buildTeacherReview (D22, HU74, HU54)', () => {

@@ -34,6 +34,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -62,6 +63,8 @@ import {
   HistoryRun,
   isFinalRun,
   ScoreCorrection,
+  failureAnswer,
+  PersonalKeyFunding,
 } from '../../data-access/calibration.models';
 import {
   CourseCalibrationRunsService,
@@ -78,6 +81,12 @@ import {
   ActivationModalComponent,
   ActivationPhase,
 } from '../../ui/activation-modal/activation-modal.component';
+import {
+  PERSONAL_KEY_TERMS_REQUIRED,
+  PersonalKeyTerms,
+} from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { CalibrateWithKeyComponent } from '../../ui/calibrate-with-key/calibrate-with-key.component';
 import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import {
   CasesAuthor,
@@ -121,8 +130,6 @@ function averageProgress(group: ScopeGroup): number | null {
   return Math.round(done.reduce((sum, value) => sum + value, 0) / done.length);
 }
 
-/** Rows of the history per page: the teachers dislike scrolling. */
-const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 /** How many refreshes a just launched run may take to show up in the history. */
@@ -139,6 +146,7 @@ const MAX_PENDING_POLLS = 6;
   selector: 'app-launch-calibration-page',
   imports: [
     ActivationModalComponent,
+    CalibrateWithKeyComponent,
     CalibrationModelSelectComponent,
     CourseAiSectionNavComponent,
     GenericBadge,
@@ -172,12 +180,13 @@ export class LaunchCalibrationPageComponent {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly functionModels = inject(FunctionModelsService);
   private readonly keys = new IdempotencyKeys();
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSizes = PAGE_SIZES;
-  readonly pageSize = signal(PAGE_SIZES[0]);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly scopeId = this.scope.id;
   readonly canLaunch = this.scope.canLaunch;
@@ -256,6 +265,19 @@ export class LaunchCalibrationPageComponent {
   /** The model of the calibration: the scope's default until the person picks another. */
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
+  /** Models of the teacher's own keys that can pay a run; none hides "Calibrar con mi key". */
+  readonly personalOptions = computed(() => this.models.personalOptions?.() ?? []);
+  /** The data terms the key is used under; only read when there is a personal model to pay with. */
+  private readonly termsResource = this.functionModels.personalKeyTermsResource(
+    () => this.personalOptions().length > 0,
+  );
+  readonly terms = computed<PersonalKeyTerms | null>(() =>
+    this.termsResource.error() ? null : (this.termsResource.value() ?? null),
+  );
+  readonly termsFailed = computed(() => !!this.termsResource.error());
+  /** The server refused the terms of the last start with the key: they are accepted again. */
+  readonly termsRefused = signal(false);
+  readonly launchingWithKey = signal(false);
   /** Without a model listed and chosen nothing starts, also when the list could not be read. */
   readonly modelReady = computed(() =>
     isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
@@ -277,11 +299,39 @@ export class LaunchCalibrationPageComponent {
   launch(rubricId = this.rubricId(), casesId = this.casesId(), modelId = this.modelId()): void {
     const listed = isModelChosen(this.models.options(), modelId, this.models.failed());
     if (!this.canLaunch() || this.profileUnknown() || !rubricId || !casesId || !listed) return;
+    this.begin(this.startRun(rubricId, casesId, modelId));
+  }
+
+  /**
+   * "Calibrar con mi key": the same run, paid by a model of the teacher's own key. The terms they
+   * accepted go with it; the platform model picked above plays no part.
+   */
+  launchWithKey(personalKey: PersonalKeyFunding): void {
+    const rubricId = this.rubricId();
+    const casesId = this.casesId();
+    const listed = this.personalOptions().some(
+      item => item.id === personalKey.personalDeploymentId,
+    );
+    if (!this.canLaunch() || !rubricId || !casesId || !listed || this.launching()) return;
+    this.launchingWithKey.set(true);
+    this.termsRefused.set(false);
+    this.begin(
+      this.startRun(rubricId, casesId, personalKey.personalDeploymentId, personalKey),
+      () => this.launchingWithKey.set(false),
+    );
+  }
+
+  private begin(start: Observable<{ id: string } | null>, done?: () => void): void {
     if (this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
-    this.startRun(rubricId, casesId, modelId)
-      .pipe(finalize(() => this.launching.set(false)))
+    start
+      .pipe(
+        finalize(() => {
+          this.launching.set(false);
+          done?.();
+        }),
+      )
       .subscribe({
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
@@ -296,9 +346,12 @@ export class LaunchCalibrationPageComponent {
     rubricId: string,
     casesId: string,
     modelId: string,
+    personalKey?: PersonalKeyFunding,
   ): Observable<{ id: string } | null> {
-    return this.keys.send(`${rubricId}|${casesId}|${modelId}`, key =>
-      this.scope.start(rubricId, casesId, modelId, key),
+    const intent = `${rubricId}|${casesId}|${modelId}`;
+    return this.keys.send(
+      personalKey ? `${intent}|${personalKey.acceptTermsVersion}|key` : intent,
+      key => this.scope.start(rubricId, casesId, modelId, key, personalKey),
     );
   }
 
@@ -312,6 +365,12 @@ export class LaunchCalibrationPageComponent {
 
   /** @returns why a start failed, in words; a model that cannot run reads the list again */
   private launchFailureMessage(failure: unknown): string {
+    if (failureAnswer(failure)?.body?.['code'] === PERSONAL_KEY_TERMS_REQUIRED) {
+      // A new version of the terms came out: read them again and ask to accept.
+      this.termsRefused.set(true);
+      this.termsResource.reload();
+      return this.i18n.t('courses.aiSettings.personal.terms.required');
+    }
     const modelKey = modelFailureKey(failure);
     if (modelKey) this.models.reload();
     const code = calibrationErrorCode(failure);
@@ -323,6 +382,11 @@ export class LaunchCalibrationPageComponent {
     return this.scope.profileSavedWithoutRun?.()
       ? `${message} ${this.i18n.t('calibrationFlow.launch.profileSaved')}`
       : message;
+  }
+
+  /** Retry after the data terms failed to load. */
+  retryTerms(): void {
+    this.termsResource.reload();
   }
 
   /** P3: the new test cases of the chosen rubric are written (or asked for) in their own screen. */

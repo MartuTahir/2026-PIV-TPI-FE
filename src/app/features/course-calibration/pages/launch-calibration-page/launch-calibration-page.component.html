@@ -108,6 +108,17 @@
         (valueChange)="modelId.set($event)"
         (retry)="models.reload()"
       />
+      <app-calibrate-with-key
+        [options]="personalOptions()"
+        [terms]="terms()"
+        [termsFailed]="termsFailed()"
+        [termsRefused]="termsRefused()"
+        [ready]="canLaunch() && !!rubricId() && !!casesId()"
+        [launching]="launching()"
+        [running]="launchingWithKey()"
+        (launchWithKey)="launchWithKey($event)"
+        (retryTerms)="retryTerms()"
+      />
       <div class="actions">
         <generic-button
           variant="secondary"
@@ -197,6 +208,7 @@
           rowKey="id"
           [columns]="columns()"
           [rows]="rows()"
+          [pageSize]="pageSize()"
           [searchable]="false"
           [selectedRowKey]="detailOpen() ? selectedId() : null"
           [caption]="'calibrationFlow.history.caption' | t"
@@ -220,7 +232,8 @@
         <generic-pagination
           [page]="page()"
           [(pageSize)]="pageSize"
-          [pageSizeOptions]="pageSizes"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="total()"
           [noun]="'calibrationFlow.history.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"

@@ -8,13 +8,17 @@ import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  ALL_CAPABILITIES,
+  Capability,
+  PermissionsService,
+} from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 
@@ -22,6 +26,7 @@ import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import type {
+  AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
 } from '../15-admin-dashboards/data-access/admin-dashboards.models';
@@ -196,7 +201,7 @@ const HEALTHY: Responses = {
   ]),
   [AUDIT]: {
     items: [
-      { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
+      { event_id: 'e1', event_type: 'PARAMETER_DELETED', occurred_at: '2026-10-09T10:42:00Z' },
       { event_id: 'e2', event_type: 'MODEL_RETIRED', occurred_at: '2026-10-09T09:15:00Z' },
     ],
     total: 2,
@@ -289,8 +294,9 @@ describe('AdminDashboardHomeComponent', () => {
             can: (c: Capability): boolean => {
               const now = granted();
               return (
-                now === 'all' ||
-                now.includes(c) ||
+                // 'all' is an ADMIN: everything but the teacher panel, closed to its role.
+                (now === 'all' && c !== 'openTeacherPanel') ||
+                (now !== 'all' && now.includes(c)) ||
                 (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
               );
             },
@@ -337,7 +343,7 @@ describe('AdminDashboardHomeComponent', () => {
       await settle();
 
       expect(host().querySelector('.changes')).not.toBeNull();
-      expect(feed()).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
+      expect(feed()).toEqual(['Eliminación de parámetro', 'MODEL_RETIRED']);
       expect(auditLink()).toBe('/admin/audit');
     });
 
@@ -496,13 +502,14 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links[0]?.textContent).toContain('Usuarios');
       expect(links[1]?.textContent).toContain('Cursos');
       expect(links[2]?.textContent).toContain('Economía');
-      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(2);
+      // Every tile previews its tab, the economy one included.
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(3);
       expect(links[0]?.querySelector('.preview-facts')).toBeNull();
       expect(links[1]?.querySelector('.preview-facts')).toBeNull();
-      expect(links[2]?.querySelector('.dashboard-preview')).toBeNull();
-      expect(links[2]?.querySelector('generic-chart')).toBeNull();
+      expect(links[2]?.querySelector('.dashboard-preview generic-chart')).not.toBeNull();
       expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[2]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
         'book',
       );
@@ -529,6 +536,99 @@ describe('AdminDashboardHomeComponent', () => {
             ?.textContent?.trim(),
         ),
       ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('draws the coins issued, consumed and reserved in the economy tile', async () => {
+      // GIVEN: the backend does not report the reserved coins
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: 1200,
+            totalLives: 9,
+            courseBalances: [],
+            ...ACCOUNTING_CONTRACT_FIELDS,
+            coinsEarned: 900,
+            coinsSpent: 300,
+            coinsReserved: null,
+          }),
+      });
+      await settle();
+
+      // THEN: two bars, the missing figure left out instead of drawn as zero
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('ready');
+      expect(fixture.componentInstance.dashboardAccountingPoints()).toEqual([
+        { label: 'Emitidas', value: 900 },
+        { label: 'Consumidas', value: 300 },
+      ]);
+      const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
+      expect(tile?.querySelector('generic-chart')).not.toBeNull();
+      // The chart is hidden from screen readers, so the link describes the same figures in words
+      const summary = host().querySelector('#dashboard-accounting-summary');
+      expect(tile?.getAttribute('aria-describedby')).toBe('dashboard-accounting-summary');
+      expect(summary?.textContent?.trim()).toBe('Emitidas: 900. Consumidas: 300');
+    });
+
+    it('leaves out a figure missing from the payload instead of drawing NaN', async () => {
+      // GIVEN: a payload without the reserved coins at all (not even `null`)
+      const { coinsReserved: _omitted, ...withoutReserved } = ACCOUNTING_CONTRACT_FIELDS;
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: 1200,
+            totalLives: 9,
+            courseBalances: [],
+            ...withoutReserved,
+            coinsEarned: 900,
+            coinsSpent: 300,
+          } as unknown as AccountingMetricsData),
+      });
+      await settle();
+
+      expect(
+        fixture.componentInstance.dashboardAccountingPoints().map(point => point.label),
+      ).toEqual(['Emitidas', 'Consumidas']);
+    });
+
+    it('shows the economy preview loading, busy, while its metrics are read', async () => {
+      create('all', { getAccountingMetrics: () => NEVER });
+      await settle();
+
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('loading');
+      const preview = host()
+        .querySelector('[aria-labelledby="dashboard-accounting-title"]')
+        ?.querySelector('.dashboard-preview');
+      expect(preview?.getAttribute('aria-busy')).toBe('true');
+      expect(preview?.querySelector('generic-chart')).toBeNull();
+    });
+
+    it('never asks for the accounting metrics, nor stays loading, without an accounting source', async () => {
+      const read = vi.fn(() => NEVER);
+      create('all', { hasAccountingSource: false, getAccountingMetrics: read });
+      await settle();
+
+      expect(read).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.dashboardAccountingPreviewState()).toBe('ready');
+      expect(fixture.componentInstance.dashboardAccountingPoints()).toEqual([]);
+    });
+
+    it('says there is no economy preview when the backend reports none of its figures', async () => {
+      create('all', {
+        getAccountingMetrics: () =>
+          of({
+            totalCoins: null,
+            totalLives: null,
+            courseBalances: [],
+            ...ACCOUNTING_CONTRACT_FIELDS,
+            coinsEarned: null,
+            coinsSpent: null,
+            coinsReserved: null,
+          }),
+      });
+      await settle();
+
+      const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
+      expect(tile?.querySelector('generic-chart')).toBeNull();
+      expect(tile?.textContent).toContain('No hay datos de vista previa disponibles.');
     });
 
     it('offers no accounting shortcut while there is no real accounting source', async () => {
@@ -684,7 +784,7 @@ describe('AdminDashboardHomeComponent', () => {
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
         '/admin/alerts?tab=alerts',
-        '/admin/reports/teacher',
+        '/admin/reports/academic-summary',
         '/admin/reports/kpis',
         '/admin/ingestion',
       ]);
@@ -1052,7 +1152,7 @@ describe('AdminDashboardHomeComponent', () => {
             },
             {
               event_id: 'p2',
-              event_type: 'PARAMETER_CONFIRMED',
+              event_type: 'PARAMETER_DELETED',
               occurred_at: '2026-10-09T10:30:00Z',
               payload: { resource: 'PAR-13' },
             },
@@ -1071,10 +1171,36 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Actualización de parámetro PAR-01',
-        'Parámetro PAR-13 confirmado',
+        'Actualización de parámetro «PAR-01»',
+        'Eliminación de parámetro',
         'Actualización de parámetro',
       ]);
+    });
+
+    it('names a parameter of a micro by the name its catalog declares, never by its key', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-11-09T03:07:00Z',
+              entity_key: 't08.coin_grants.max_amount',
+              summary_label: 'Tope de monedas por ajuste',
+            },
+          ],
+          total: 1,
+          next_offset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual(['Actualización de parámetro «Tope de monedas por ajuste»']);
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
     });
 
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
@@ -1084,8 +1210,8 @@ describe('AdminDashboardHomeComponent', () => {
       const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
         span.textContent?.trim(),
       );
-      expect(feed).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
-      expect(text()).not.toContain('PARAMETER_CONFIRMED');
+      expect(feed).toEqual(['Eliminación de parámetro', 'MODEL_RETIRED']);
+      expect(text()).not.toContain('PARAMETER_DELETED');
     });
 
     it('draws the risk of the course in a donut by default, without the cards beside it', async () => {
@@ -1218,8 +1344,30 @@ describe('AdminDashboardHomeComponent', () => {
       ).not.toBeNull();
     });
 
-    it('opens the teacher panel filtered by the level that was touched', async () => {
+    it('opens the academic summary on the course, the teacher panel being no screen of the ADMIN', async () => {
       create('all');
+      await openCourse('C-1');
+      showRiskLevels();
+
+      const links = Array.from(host().querySelectorAll('a.risk-level'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+      ]);
+      expect(links[0].getAttribute('aria-label')).toBe(
+        'Riesgo alto: 6 alumnos, ver el resumen académico',
+      );
+      const button = host()
+        .querySelector('#risk-title')
+        ?.closest('section')
+        ?.querySelector('a[genericButton]');
+      expect(button?.textContent?.trim()).toBe('Ver resumen académico');
+      expect(button?.getAttribute('href')).toBe('/admin/reports/academic-summary?courseId=C-1');
+    });
+
+    it('keeps the teacher panel, filtered by the level touched, for whoever reads it (a GESTOR)', async () => {
+      create(ALL_CAPABILITIES.filter(capability => capability !== 'viewAcademicSummary'));
       await openCourse('C-1');
       showRiskLevels();
 
@@ -1887,7 +2035,8 @@ describe('AdminDashboardHomeComponent', () => {
       showRiskLevels();
 
       // THEN
-      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/teacher']);
+      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/academic-summary']);
+      expect(fixture.componentInstance.riskQueryParams()).toEqual({});
       expect(text()).toContain('13 % de las matrículas con riesgo calculado');
       expect(text()).toContain('Aprobación de la plataforma 71 %');
       expect(host().querySelector('.risk-trend')).toBeNull();
@@ -1994,10 +2143,27 @@ describe('AdminDashboardHomeComponent', () => {
       // WHEN
       showRiskLevels();
 
-      // THEN: the platform panel (#1716) opens filtered by the level
+      // THEN: an ADMIN reads the levels of the platform in the academic summary
       const links = host().querySelectorAll<HTMLAnchorElement>('a.risk-level');
       expect(links.length).toBe(3);
-      expect(links[0].getAttribute('href')).toContain('/admin/reports/teacher?risk=');
+      expect(links[0].getAttribute('href')).toBe('/admin/reports/academic-summary');
+    });
+
+    it('reads the risk without links when the account has neither the panel nor the summary', async () => {
+      // GIVEN: an ADMIN without the codes of the academic summary, and no teacher panel
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle(withOverview());
+      showRiskLevels();
+
+      // THEN: nothing leads to a closed route
+      expect(fixture.componentInstance.riskTarget()).toBeNull();
+      const hrefs = Array.from(
+        host().querySelectorAll('a'),
+        link => link.getAttribute('href') ?? '',
+      );
+      expect(hrefs.some(href => href.includes('/admin/reports/teacher'))).toBe(false);
+      expect(hrefs.some(href => href.includes('/admin/reports/academic-summary'))).toBe(false);
+      expect(host().querySelectorAll('div.stat').length).toBe(1);
     });
 
     it('showRiskLevels_platformWithoutPlatformPanel_listsTheLevelsWithoutLinks', async () => {
@@ -2245,6 +2411,18 @@ describe('AdminDashboardHomeComponent', () => {
       const accountingShortcut =
         host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[2];
       expect(userShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      // The economy tile reads the course too, so its tab opens on that course (#2837)
+      expect(accountingShortcut?.getAttribute('href')).toBe(
+        '/admin/dashboards?tab=accounting&courseId=C-1',
+      );
+
+      // Back to the whole platform: the economy tab opens consolidated again
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+      expect(fixture.componentInstance.dashboardAccountingQueryParams()).toEqual({
+        tab: 'accounting',
+      });
       expect(accountingShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=accounting');
     });
 
@@ -2406,7 +2584,7 @@ describe('AdminDashboardHomeComponent', () => {
         expect(shortcuts.map(link => link.getAttribute('href'))).toEqual([
           '/o/tup/admin/dashboards?tab=users',
           '/o/tup/admin/dashboards?tab=courses&courseId=C-1',
-          '/o/tup/admin/dashboards?tab=accounting',
+          '/o/tup/admin/dashboards?tab=accounting&courseId=C-1',
         ]);
       } finally {
         url.mockRestore();

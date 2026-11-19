@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, valueOr, withSkipErrorToast } from '../../../../core/http';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengeResponse } from '../../types/challenge-response';
@@ -13,6 +13,8 @@ import {
   CorrectionHistoryEntry,
   PendingByContent,
   PendingCorrection,
+  Reanalysis,
+  ReanalyzeRequest,
   SettleCorrectionRequest,
   SettledCorrection,
 } from './manual-correction.models';
@@ -49,6 +51,20 @@ export const acceptSuggestionEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}/accept-suggestion`;
 
 /**
+ * Builds the endpoint that asks the AI for a new analysis of an answer's suggestion.
+ * @param correctionId the answer, as the queue returned it
+ * @returns the `POST /corrections/{id}/reanalyze` endpoint
+ */
+export const reanalyzeEndpoint = (correctionId: string): string =>
+  `${CORRECTIONS_PATH}/${correctionId}/reanalyze`;
+
+/**
+ * The longest context for the AI the screen accepts: the limit of its field. The backend rejects a
+ * longer one; this service only trims it.
+ */
+export const MAX_REANALYSIS_CONTEXT_LENGTH = 1000;
+
+/**
  * The feedback as it travels: trimmed, and left out when blank.
  * @param feedback what the professor wrote, if anything
  * @returns the body fragment with the feedback, or an empty one
@@ -83,6 +99,10 @@ export interface CourseCorrections {
   readonly pendingByContent: HttpResourceRef<PendingByContent[] | undefined>;
 }
 
+/** The `cohortId=` query of a course, or undefined without one: then nothing is read. */
+const courseQuery = (cohortId: string | undefined): string | undefined =>
+  cohortId ? `cohortId=${encodeURIComponent(cohortId)}` : undefined;
+
 /**
  * Access to the professor's manual correction queue. The queue is anonymous
  * (HU56): nothing here reads or sends who the student is.
@@ -114,8 +134,8 @@ export class ManualCorrectionService {
    * engine; it is asked only once some answer carries one.
    */
   private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
-    (this.pending.value() ?? []).some(item => item.challengeId)
-      ? OWN_THEORETICAL_CHALLENGES_PATH
+    (valueOr(this.pending, undefined) ?? []).some(item => item.challengeId)
+      ? withSkipErrorToast(OWN_THEORETICAL_CHALLENGES_PATH)
       : undefined,
   );
 
@@ -125,7 +145,12 @@ export class ManualCorrectionService {
    */
   readonly challengesById = computed(
     () =>
-      new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
+      new Map(
+        (valueOr(this.challenges, undefined)?.content ?? []).map(challenge => [
+          challenge.id,
+          challenge,
+        ]),
+      ),
   );
 
   /**
@@ -136,24 +161,31 @@ export class ManualCorrectionService {
    * @returns both reads of the course
    */
   courseCorrections(cohortId: () => string | undefined): CourseCorrections {
-    const query = (): string | undefined => {
-      const id = cohortId();
-      return id ? `cohortId=${encodeURIComponent(id)}` : undefined;
-    };
     return {
-      queue: this.httpService.resource<PendingCorrection[]>(() => {
-        const course = query();
-        return course
-          ? { url: `${QUEUE_WITH_GRADED_PATH}&${course}`, context: skipErrorToast() }
-          : undefined;
-      }),
+      queue: this.courseQueue(cohortId),
       pendingByContent: this.httpService.resource<PendingByContent[]>(() => {
-        const course = query();
+        const course = courseQuery(cohortId());
         return course
           ? { url: `${PENDING_BY_CONTENT_PATH}?${course}`, context: skipErrorToast() }
           : undefined;
       }),
     };
+  }
+
+  /**
+   * The queue of one course, graded answers included, each with its Tema 07 suggestion (HU91,
+   * HU123): for a screen outside the queue that only needs the answers, such as the professor's
+   * view of one attempt. Nothing is read without a course. Call it in an injection context.
+   * @param cohortId the course, read again whenever it changes
+   * @returns the read of the course queue
+   */
+  courseQueue(cohortId: () => string | undefined): CourseCorrections['queue'] {
+    return this.httpService.resource<PendingCorrection[]>(() => {
+      const course = courseQuery(cohortId());
+      return course
+        ? { url: `${QUEUE_WITH_GRADED_PATH}&${course}`, context: skipErrorToast() }
+        : undefined;
+    });
   }
 
   /**
@@ -200,6 +232,23 @@ export class ManualCorrectionService {
     return this.httpService.post<SettledCorrection, AcceptSuggestionRequest>(
       acceptSuggestionEndpoint(correctionId),
       feedbackOf(teacherFeedback),
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Asks the AI for a new analysis of an answer's suggestion. The service only registers it (202)
+   * and a sweep runs it, so the queue says when it ends. Like {@link settle}, the page shows its
+   * own error, so the global toast stays quiet.
+   * @param correctionId the answer
+   * @param teacherContext what the AI should keep in mind; trimmed, and left out when blank
+   * @returns the new analysis, already `REQUESTED`
+   */
+  reanalyze(correctionId: string, teacherContext?: string | null): Observable<Reanalysis> {
+    const context = teacherContext?.trim();
+    return this.httpService.post<Reanalysis, ReanalyzeRequest>(
+      reanalyzeEndpoint(correctionId),
+      context ? { teacherContext: context } : {},
       { context: skipErrorToast() },
     );
   }

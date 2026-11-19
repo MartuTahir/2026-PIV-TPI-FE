@@ -2,9 +2,12 @@
   <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
   @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
-      <app-avatar-run-loader
-        [label]="loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading'"
-      />
+      <!-- three.js comes with the loader: deferred, so the preloaded ranking route does not carry it. -->
+      @defer (on immediate) {
+        <app-avatar-run-loader
+          [label]="loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading'"
+        />
+      }
     </div>
   }
   <ng-template #pageHeader>
@@ -543,7 +546,7 @@
               </ng-template>
               <ng-template genericTableCell="name" let-row>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
-                @if (row['hidden']) {
+                @if (row['hidden'] || studentFieldHidden(row, 'name')) {
                   <span class="blurred" aria-hidden="true">
                     {{ 'ranking.page.hidden.student' | t }}
                   </span>
@@ -578,10 +581,37 @@
                   </span>
                 }
               </ng-template>
+              <ng-template genericTableCell="level" let-row>
+                @if (row['hidden'] || studentFieldHidden(row, 'level')) {
+                  <span class="hidden-metric" aria-hidden="true"></span>
+                } @else {
+                  {{ row['level'] ?? '—' }}
+                }
+              </ng-template>
+              <ng-template genericTableCell="xp" let-row>
+                @if (row['hidden'] || studentFieldHidden(row, 'xp')) {
+                  <span class="hidden-metric hidden-metric-wide" aria-hidden="true"></span>
+                } @else {
+                  {{ row['xp'] ?? '—' }}
+                }
+              </ng-template>
+              <ng-template genericTableCell="badges" let-row>
+                @if (row['hidden'] || studentFieldHidden(row, 'badges')) {
+                  <span class="hidden-metric" aria-hidden="true"></span>
+                } @else {
+                  {{ row['badges'] ?? '—' }}
+                }
+              </ng-template>
+              <ng-template genericTableCell="percentile" let-row>
+                @if (row['hidden'] || studentFieldHidden(row, 'percentile')) {
+                  <span class="hidden-metric hidden-metric-medium" aria-hidden="true"></span>
+                } @else {
+                  {{ row['percentile'] ?? '—' }}
+                }
+              </ng-template>
               <ng-template genericTableCell="standing" let-row>
-                @if (row['hidden']) {
-                  <span aria-hidden="true">—</span>
-                  <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
+                @if (row['hidden'] || studentFieldHidden(row, 'standing')) {
+                  <span class="hidden-metric hidden-metric-medium" aria-hidden="true"></span>
                 } @else {
                   @switch (row['standing']) {
                     @case ('promo') {
@@ -608,23 +638,40 @@
             </generic-table>
           }
 
-          @if (staff() || fullStudentRanking()) {
+          @if (
+            staff() || fullStudentRanking() || configuredStudentView()?.visibility === 'COMPACT'
+          ) {
             <div class="pagination">
-              <generic-pagination
-                appAnnouncePagination
-                [(page)]="page"
-                [total]="filteredLines().length"
-                [(pageSize)]="pageSize"
-                [pageSizeOptions]="pageSizeOptions"
-                [noun]="'ranking.page.noun' | t"
-                [showingLabel]="'common.pagination.showing' | t"
-                [ofLabel]="'common.pagination.of' | t"
-                [pageSizeLabel]="'common.pagination.pageSize' | t"
-                [navLabel]="'common.pagination.nav' | t"
-                [previousLabel]="'common.pagination.previous' | t"
-                [nextLabel]="'common.pagination.next' | t"
-                [pageLabel]="'common.pagination.page' | t"
-              />
+              @if (staff() || fullStudentRanking()) {
+                <generic-pagination
+                  appAnnouncePagination
+                  [(page)]="page"
+                  [total]="filteredLines().length"
+                  [(pageSize)]="pageSize"
+                  (pageSizeChange)="page.set(0)"
+                  [pageSizeOptions]="pageSizeOptions"
+                  [noun]="'ranking.page.noun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                />
+              } @else {
+                <generic-pagination
+                  [page]="0"
+                  [total]="1"
+                  [pageSize]="1"
+                  [pageSizeOptions]="[]"
+                  [showSummary]="false"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                />
+              }
             </div>
           }
         }
@@ -667,6 +714,7 @@
         <app-ranking-detail
           class="character-parchment"
           [row]="sel"
+          [hiddenFields]="configuredStudentView()?.hiddenFields ?? []"
           [cinematic]="true"
           [courseId]="courseId()"
           [total]="total()"
@@ -688,6 +736,7 @@
       >
         <app-ranking-detail
           [row]="sel"
+          [hiddenFields]="configuredStudentView()?.hiddenFields ?? []"
           [courseId]="courseId()"
           [total]="total()"
           [gap]="selectedGap()"

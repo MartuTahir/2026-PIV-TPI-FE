@@ -455,6 +455,7 @@ import {
     }
     .marks__submit {
       justify-content: flex-end;
+      margin-block-end: var(--space-4);
     }
     .marks__picker {
       display: grid;

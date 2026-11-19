@@ -14,7 +14,6 @@ import { AttemptItemsView, durationParts } from '../../data-access/attempt-summa
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.component';
-import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 
 /**
  * How the delivered attempt went (HU62): once it is graded, one card with three areas. On the left
@@ -34,7 +33,6 @@ import { ResultSummaryComponent } from '../../../practical-review/ui/result-summ
     GenericButton,
     GenericCard,
     GenericIcon,
-    ResultSummaryComponent,
     TPipe,
   ],
   template: `
@@ -59,7 +57,7 @@ import { ResultSummaryComponent } from '../../../practical-review/ui/result-summ
               <p class="grade">
                 <!-- One text node after the label keeps its space: between two elements it would be dropped. -->
                 <strong>
-                  <span class="label">{{ 'practicalReview.metrics.original.label' | t }}:</span>
+                  <span class="label">{{ 'practicalReview.metrics.attempt.label' | t }}:</span>
                   {{ gradeLabel().obtained }}
                 </strong>
                 {{ 'attemptResult.gradeOutOf' | t: { scale: gradeLabel().scale } }}
@@ -110,29 +108,11 @@ import { ResultSummaryComponent } from '../../../practical-review/ui/result-summ
               />
             }
           </div>
-          @if (reward(); as current) {
-            @if (
-              animationActive() &&
-              current.kind === 'settled' &&
-              current.experienceBreakdown &&
-              canUseSharedBar(current.experienceBreakdown)
-            ) {
-              <app-result-summary
-                [barOnly]="true"
-                [criteriaInteractive]="true"
-                [experience]="current.xp ?? null"
-                [experienceBreakdown]="current.experienceBreakdown"
-                [textAnimationActive]="animationActive()"
-                [textAnimationKey]="'theoretical-result'"
-                (reviewRequested)="viewAnswers.emit()"
-              />
-            }
-          }
         </div>
       </generic-card>
     }
     <div class="actions">
-      @if (result().items.length > 0) {
+      @if (canViewAnswers() && result().items.length > 0) {
         <generic-button variant="primary" (click)="viewAnswers.emit()">
           {{ 'theoretical.attempt.result.viewAnswers' | t }}
         </generic-button>
@@ -264,21 +244,6 @@ import { ResultSummaryComponent } from '../../../practical-review/ui/result-summ
 export class AttemptSummaryComponent {
   private readonly i18n = inject(I18nPort);
 
-  protected canUseSharedBar(
-    breakdown: NonNullable<
-      Extract<AttemptSettlementStep, { kind: 'settled' }>['experienceBreakdown']
-    >,
-  ): boolean {
-    return (
-      breakdown.rows.some(row => row.xpAwarded > 0) &&
-      breakdown.modifiers.every(
-        modifier =>
-          modifier.bonusXp === 0 ||
-          ['ITEM_XP_BOOST', 'DAILY_STREAK_BOOST', 'CHALLENGE_STREAK_BOOST'].includes(modifier.type),
-      )
-    );
-  }
-
   /** The result of the attempt, as the backend resolved it. */
   readonly result = input.required<AttemptResult>();
 
@@ -291,6 +256,9 @@ export class AttemptSummaryComponent {
   /** The summary of the items is still being read. */
   readonly itemsLoading = input(false);
   readonly animationActive = input(true);
+
+  /** Whether "Ver mis respuestas" is offered: a practice quiz has no review to show. */
+  readonly canViewAnswers = input(true);
 
   /** "Ver mis respuestas". */
   readonly viewAnswers = output<void>();

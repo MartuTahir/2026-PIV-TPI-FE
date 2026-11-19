@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -23,6 +24,14 @@ import {
   ADMIN_CREDITS_POLL_MS,
   AiCreditsCoursePageComponent,
 } from './ai-credits-course-page.component';
+import { CourseBudgetManagerComponent } from '../course-budget-manager/course-budget-manager.component';
+import { CourseCreditEconomyAdminComponent } from '../course-credit-economy-admin/course-credit-economy-admin.component';
+
+/** The economy block reads the V2 funding position on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-economy-admin', template: '' })
+class EconomyAdminStub {
+  readonly cohortId = input<string>();
+}
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
@@ -33,7 +42,11 @@ describe('ADMIN course budget workflow', () => {
   let http: HttpTestingController;
   const allowed = signal(true);
   const toast = { success: vi.fn(), info: vi.fn() };
-  const page = (): AiCreditsCoursePageComponent => fixture.componentInstance;
+  const host = (): AiCreditsCoursePageComponent => fixture.componentInstance;
+  /** The budget lives in the shared manager, the same one Curso → IA → Créditos shows. */
+  const page = (): CourseBudgetManagerComponent =>
+    fixture.debugElement.query(By.directive(CourseBudgetManagerComponent))
+      .componentInstance as CourseBudgetManagerComponent;
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   function step(): void {
@@ -104,6 +117,9 @@ describe('ADMIN course budget workflow', () => {
           },
         },
       ],
+    }).overrideComponent(AiCreditsCoursePageComponent, {
+      remove: { imports: [CourseCreditEconomyAdminComponent] },
+      add: { imports: [EconomyAdminStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AiCreditsCoursePageComponent);
@@ -134,7 +150,7 @@ describe('ADMIN course budget workflow', () => {
   it('shows exactly two budget metrics independently of student balances', async () => {
     await setup();
     expect(page().budgetDistributable()).toBe('600.000');
-    expect(page().summaryData()?.financial.balance.available.credits).toBe('42000');
+    expect(host().summaryData()?.financial.balance.available.credits).toBe('42000');
     const section = (fixture.nativeElement as HTMLElement).querySelector('generic-section-card');
     expect(section?.querySelectorAll('generic-stat')).toHaveLength(2);
     expect(section?.textContent).toContain('US$ 10,00');
@@ -238,10 +254,14 @@ describe('ADMIN course budget workflow', () => {
       element.textContent?.includes('admin.aiConsumption.credits.budget.pool.auditTitle'),
     )!;
     expect(audit.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
-    expect(
-      host.querySelector('app-consumption-state')!.compareDocumentPosition(audit) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
+    // The audit data closes the budget section, after the pool detail, on both routes.
+    expect(audit.closest('app-course-budget-manager')).not.toBeNull();
+    const poolDetail = [...host.querySelectorAll('generic-disclosure')].find(element =>
+      element.textContent?.includes('admin.aiConsumption.credits.budget.pool.title'),
+    )!;
+    expect(poolDetail.compareDocumentPosition(audit) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
+      0,
+    );
     expect(page().budgetNegative()).toBe(true);
     expect(page().budgetZero()).toBe(false);
   });
@@ -574,14 +594,15 @@ describe('ADMIN course budget workflow', () => {
     await setup();
     await open();
     page().budgetDirty.set(true);
-    page().selectCourse(OTHER);
-    expect(page().courseCohortId()).toBe(COURSE);
+    host().selectCourse(OTHER);
+    expect(host().courseCohortId()).toBe(COURSE);
     page().decideBudgetDiscard(false);
     await settle();
     expect(page().budgetEditorOpen()).toBe(true);
-    page().selectCourse(OTHER);
+    host().selectCourse(OTHER);
     page().decideBudgetDiscard(true);
-    await Promise.resolve();
+    // The switch waits for the budget, then for the economy panel (nothing typed there).
+    await new Promise(resolve => setTimeout(resolve));
     step();
     reads('10.0000', 1, OTHER);
     http
@@ -601,7 +622,7 @@ describe('ADMIN course budget workflow', () => {
     const oldBudget = http.expectOne(BASE);
     const oldPool = http.expectOne(BASE + '/credits');
     oldBudget.flush(budgetFixture());
-    page().courseCohortId.set(OTHER);
+    host().courseCohortId.set(OTHER);
     step();
     expect(oldPool.cancelled).toBe(true);
     reads('10.0000', 1, OTHER);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../../core/utils/persisted-view-mode.util';
 import { saveViewMode, savedViewMode } from './saved-view';
 
 describe('saved view of a list', () => {
@@ -8,6 +9,7 @@ describe('saved view of a list', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.removeItem(key);
+    localStorage.removeItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
   });
 
   it('starts on the list and remembers the choice', () => {
@@ -15,6 +17,11 @@ describe('saved view of a list', () => {
 
     saveViewMode(key, 'cards');
 
+    expect(savedViewMode(key)).toBe('cards');
+  });
+
+  it('adopts configured default view mode when screen has no stored preference', () => {
+    localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'cards');
     expect(savedViewMode(key)).toBe('cards');
   });
 

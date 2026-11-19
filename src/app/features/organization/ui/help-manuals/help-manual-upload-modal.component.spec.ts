@@ -1,12 +1,45 @@
 import { type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpManualAudience, HELP_MANUAL_AUDIENCES } from '../../data-access/help-manuals.models';
-import { HelpManualUploadModalComponent } from './help-manual-upload-modal.component';
+import type { HelpManualImportResult } from '../../data-access/help-manual-import/help-manual-import.models';
+import {
+  HELP_MANUAL_ZIP_IMPORTER,
+  HelpManualUploadModalComponent,
+} from './help-manual-upload-modal.component';
+
+const importer = vi.fn<(file: Blob) => Promise<HelpManualImportResult>>();
+
+const zipFile = (name = 'ManualAlumno.zip'): File =>
+  new File(['PK-export'], name, { type: 'application/zip' });
+
+const importedPackage = (overrides: { sizeBytes?: number } = {}): HelpManualImportResult => {
+  const file = new File(['PK-package'], 'ManualAlumno.zip', { type: 'application/zip' });
+  return {
+    ok: true,
+    package: {
+      file,
+      sizeBytes: overrides.sizeBytes ?? file.size,
+      preview: {
+        areas: 5,
+        features: 75,
+        featuresWithoutNumber: 15,
+        images: 9,
+        problems: [{ code: 'FEATURE_NUMBER_MISSING', detail: 'Roadmap del curso' }],
+      },
+    },
+  };
+};
+
+/** Lets the pending conversion promise settle and the view refresh. */
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
 
 const pdfFile = (name: string, size: number): File => {
   const content = '%PDF-1.4 fake content'.padEnd(size, ' ');
@@ -27,6 +60,9 @@ interface Internals {
   audienceOptions: () => { value: HelpManualAudience; label: string }[];
   audienceDisplayName: (audience: HelpManualAudience) => string;
   pickFile: (file: File) => void;
+  converting: () => boolean;
+  canUpload: () => boolean;
+  zipPackage: () => unknown;
   chooseAnother: () => void;
   previewSelected: () => void;
   upload: () => void;
@@ -49,7 +85,7 @@ describe('HelpManualUploadModalComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HelpManualUploadModalComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), { provide: HELP_MANUAL_ZIP_IMPORTER, useValue: importer }],
     });
     fixture = TestBed.createComponent(HelpManualUploadModalComponent);
     fixture.componentRef.setInput('audience', 'STUDENT');
@@ -97,7 +133,7 @@ describe('HelpManualUploadModalComponent', () => {
     const file = new File(['texto'], 'nota.txt', { type: 'text/plain' });
     instance.pickFile(file);
     expect(instance.selectedFile()).toBeNull();
-    expect(instance.fileError()).toBe('El archivo tiene que ser un PDF.');
+    expect(instance.fileError()).toBe('El archivo tiene que ser un PDF o un ZIP de Google Docs.');
   });
 
   it('rechaza un PDF que supera los 25 MB', () => {
@@ -162,6 +198,137 @@ describe('HelpManualUploadModalComponent', () => {
     } as unknown as DragEvent;
     instance.onDrop(event);
     expect(instance.selectedFile()?.name).toBe('manual.pdf');
+  });
+
+  describe('ZIP de Google Docs', () => {
+    beforeEach(() => importer.mockReset());
+
+    async function pickZip(file: File = zipFile()): Promise<void> {
+      const instance = internals();
+      instance.open.set(true);
+      instance.pickFile(file);
+      fixture.detectChanges();
+      await settle(fixture);
+    }
+
+    it('convierte el ZIP, muestra la vista previa y recién ahí habilita confirmar', async () => {
+      let finish: (value: HelpManualImportResult) => void = () => undefined;
+      importer.mockReturnValue(new Promise(resolve => (finish = resolve)));
+      const instance = internals();
+      instance.open.set(true);
+      instance.pickFile(zipFile());
+      fixture.detectChanges();
+
+      expect(instance.converting()).toBe(true);
+      expect(root().textContent).toContain('Convirtiendo el ZIP de Google Docs');
+      expect(instance.canUpload()).toBe(false);
+
+      finish(importedPackage());
+      await settle(fixture);
+
+      expect(instance.converting()).toBe(false);
+      expect(instance.canUpload()).toBe(true);
+      const text = root().textContent ?? '';
+      expect(text).toContain('Esto se va a publicar');
+      expect(text).toContain('5 áreas');
+      expect(text).toContain('75 funcionalidades');
+      expect(text).toContain('9 imágenes');
+      expect(text).toContain('15 sin número');
+      expect(text).toContain('Avisos de la conversión (1)');
+    });
+
+    it('al confirmar emite el paquete convertido, no el ZIP original, con la audiencia', async () => {
+      const result = importedPackage();
+      importer.mockResolvedValue(result);
+      const requests: { file: File; audience: HelpManualAudience }[] = [];
+      internals().uploadRequested.subscribe(request => requests.push(request));
+      await pickZip();
+      internals().selectedAudience.set('PROFESSOR');
+      internals().upload();
+
+      expect(requests).toHaveLength(1);
+      expect(requests[0].file).toBe(result.ok ? result.package.file : null);
+      expect(requests[0].audience).toBe('PROFESSOR');
+    });
+
+    it('un ZIP que no es de Docs se rechaza con un mensaje claro y no se sube nada', async () => {
+      importer.mockResolvedValue({ ok: false, error: { code: 'EXPORT_WITHOUT_HTML' } });
+      const requests: unknown[] = [];
+      internals().uploadRequested.subscribe(request => requests.push(request));
+      await pickZip();
+
+      expect(internals().selectedFile()).toBeNull();
+      expect(internals().fileError()).toContain('no es una exportación de Google Docs');
+      expect(internals().canUpload()).toBe(false);
+      internals().upload();
+      expect(requests).toEqual([]);
+    });
+
+    it('un navegador sin soporte se rechaza con su propio mensaje', async () => {
+      importer.mockResolvedValue({ ok: false, error: { code: 'WEBP_UNAVAILABLE' } });
+      await pickZip();
+      expect(internals().fileError()).toContain('no puede convertir las imágenes a WebP');
+    });
+
+    it('un paquete de más de 25 MB se rechaza y no se sube nada', async () => {
+      importer.mockResolvedValue(importedPackage({ sizeBytes: 26 * 1024 * 1024 }));
+      await pickZip();
+      expect(internals().selectedFile()).toBeNull();
+      expect(internals().fileError()).toContain('supera los 25 MB');
+      expect(internals().canUpload()).toBe(false);
+    });
+
+    it('un código de error que no conoce se rechaza con el mensaje genérico', async () => {
+      importer.mockResolvedValue({
+        ok: false,
+        error: { code: 'SOMETHING_NEW' as unknown as 'ZIP_CORRUPT' },
+      });
+      await pickZip();
+      expect(internals().selectedFile()).toBeNull();
+      expect(internals().fileError()).toContain('No pudimos convertir el archivo');
+    });
+
+    it('no ofrece Vista previa para un ZIP, sí para un PDF', async () => {
+      importer.mockResolvedValue(importedPackage());
+      await pickZip();
+      const labels = (): string[] =>
+        Array.from(root().querySelectorAll('generic-button')).map(b =>
+          (b.textContent ?? '').trim(),
+        );
+      expect(labels()).not.toContain('Vista previa');
+
+      internals().chooseAnother();
+      internals().pickFile(pdfFile('manual.pdf', 1_000));
+      fixture.detectChanges();
+      expect(labels()).toContain('Vista previa');
+    });
+
+    it('descarta la respuesta de una conversión que ya se reemplazó', async () => {
+      let finish: (value: HelpManualImportResult) => void = () => undefined;
+      importer.mockReturnValue(new Promise(resolve => (finish = resolve)));
+      const instance = internals();
+      instance.pickFile(zipFile());
+      instance.chooseAnother();
+      instance.pickFile(pdfFile('manual.pdf', 1_000));
+      finish(importedPackage());
+      await settle(fixture);
+
+      expect(instance.selectedFile()?.name).toBe('manual.pdf');
+      expect(instance.zipPackage()).toBeNull();
+    });
+
+    it('muestra el progreso de la subida', () => {
+      fixture.componentRef.setInput('uploading', true);
+      fixture.componentRef.setInput('uploadProgress', 40);
+      internals().open.set(true);
+      fixture.detectChanges();
+      expect(root().querySelector('generic-progress')).not.toBeNull();
+      expect(root().textContent).toContain('Enviando el archivo… 40 %');
+
+      fixture.componentRef.setInput('uploadProgress', 100);
+      fixture.detectChanges();
+      expect(root().textContent).toContain('El servidor lo está validando');
+    });
   });
 
   it('traps the focus of its modal through OverlayFocusDirective', () => {

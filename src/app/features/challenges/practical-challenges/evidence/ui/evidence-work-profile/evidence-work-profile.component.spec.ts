@@ -119,6 +119,33 @@ describe('EvidenceWorkProfileComponent', () => {
     expect(text()).toContain('No hay cambios de código ni salidas de la app');
   });
 
+  it('draws the chart when lines were added', async () => {
+    await start();
+    http
+      .expectOne(request => request.url === url)
+      .flush({
+        items: [item('FILE_CHANGED', 1, { addedLines: 4, subject: 'a.java' })],
+        nextCursor: null,
+      });
+    await settle();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-time-chart')).not.toBeNull();
+  });
+
+  it('does not draw empty axes when no line was added', async () => {
+    await start();
+    http
+      .expectOne(request => request.url === url)
+      .flush({
+        items: [item('FILE_CHANGED', 1, { addedLines: 0, subject: 'a.java' })],
+        nextCursor: null,
+      });
+    await settle();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-time-chart')).toBeNull();
+    expect(text()).toContain('Sin actividad registrada');
+  });
+
   it('marks an absence that was still open and offers a retry on a failed read', async () => {
     await start();
     http

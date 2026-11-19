@@ -106,7 +106,7 @@ describe('ComponentAddDialogComponent', () => {
   });
 
   it('suggests an id and a root and emits only the intent', () => {
-    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api']);
+    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api', '']);
 
     button('Agregar').click();
 
@@ -122,7 +122,7 @@ describe('ComponentAddDialogComponent', () => {
     frontend?.click();
     fixture.detectChanges();
 
-    expect(inputs().map(input => input.value)).toEqual(['angular-frontend', 'web']);
+    expect(inputs().map(input => input.value)).toEqual(['angular-frontend', 'web', '']);
     button('Agregar').click();
     expect(intents[0]).toEqual({
       technologyId: 'angular',
@@ -309,7 +309,7 @@ describe('ComponentAddDialogComponent', () => {
   it('suggests ids and roots that never overwrite an existing component', () => {
     set('existingComponents', [{ id: 'java-backend', rootPath: 'api' }]);
 
-    expect(inputs().map(input => input.value)).toEqual(['java-backend-2', 'api-2']);
+    expect(inputs().map(input => input.value)).toEqual(['java-backend-2', 'api-2', '']);
   });
 
   it('keeps the typed id and root when the components are reloaded as equal values', () => {
@@ -319,7 +319,7 @@ describe('ComponentAddDialogComponent', () => {
 
     set('existingComponents', [{ id: 'billing', rootPath: 'services/billing' }]);
 
-    expect(inputs().map(input => input.value)).toEqual(['reports-api', 'services/reports']);
+    expect(inputs().map(input => input.value)).toEqual(['reports-api', 'services/reports', '']);
   });
 
   it('keeps what the author typed when other components really change, and refreshes untouched defaults', () => {
@@ -340,7 +340,7 @@ describe('ComponentAddDialogComponent', () => {
     set('open', false);
     set('open', true);
 
-    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api']);
+    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api', '']);
   });
 
   it('blocks a duplicate id and a root that nests an existing one, and sends nothing', () => {
@@ -377,6 +377,15 @@ describe('ComponentAddDialogComponent', () => {
     expect(text()).toContain('Ya existe un componente con este identificador');
     expect(text()).toContain('No se pudo agregar el componente con estos datos');
     expect(text()).not.toContain('SOMETHING_NEW');
+  });
+
+  it('shows a rejected readable name next to its field instead of the generic text', () => {
+    set('diagnostics', [{ code: 'DISPLAY_NAME_INVALID', field: 'displayName' }]);
+
+    expect(text()).toContain(
+      'El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.',
+    );
+    expect(text()).not.toContain('No se pudo agregar el componente con estos datos');
   });
 
   it('tells the owner a field changed so stale diagnostics can be cleared', () => {
@@ -433,5 +442,60 @@ describe('ComponentAddDialogComponent', () => {
     await fixture.whenStable();
     expect(document.activeElement).toBe(trigger);
     trigger.remove();
+  });
+
+  describe('display name', () => {
+    it('is optional, labelled and hinted, and an empty one is left out of the intent', () => {
+      const field = inputs()[2];
+      expect(field.closest('generic-input')?.querySelector('label')?.textContent).toContain(
+        'Nombre visible',
+      );
+      expect(field.getAttribute('maxlength')).toBe('60');
+      expect(text()).toContain('Hasta 60 caracteres');
+
+      type(field, '   ');
+      button('Agregar').click();
+
+      expect(intents.length).toBe(1);
+      expect('displayName' in intents[0]).toBe(false);
+    });
+
+    it('emits the trimmed name when the author wrote one', () => {
+      type(inputs()[2], '  API de alumnos  ');
+      button('Agregar').click();
+
+      expect(intents).toEqual([
+        {
+          technologyId: 'java',
+          function: 'BACKEND',
+          name: 'java-backend',
+          rootPath: 'api',
+          displayName: 'API de alumnos',
+        },
+      ]);
+    });
+
+    it('blocks a name over the limit and one with control characters, and sends nothing', () => {
+      type(inputs()[2], 'x'.repeat(61));
+      button('Agregar').click();
+      fixture.detectChanges();
+      expect(intents).toEqual([]);
+      expect(text()).toContain('como máximo 60 caracteres');
+      expect(inputs()[2].getAttribute('aria-invalid')).toBe('true');
+
+      type(inputs()[2], 'API\talumnos');
+      button('Agregar').click();
+      fixture.detectChanges();
+      expect(intents).toEqual([]);
+      expect(text()).toContain('caracteres de control');
+    });
+
+    it('starts empty again when the dialog reopens', () => {
+      type(inputs()[2], 'Servicio de notas');
+      set('open', false);
+      set('open', true);
+
+      expect(inputs()[2].value).toBe('');
+    });
   });
 });

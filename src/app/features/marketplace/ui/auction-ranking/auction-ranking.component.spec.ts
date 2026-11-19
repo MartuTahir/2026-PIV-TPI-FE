@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import {
   AuctionRanking,
@@ -42,7 +44,11 @@ describe('AuctionRankingComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [AuctionRankingComponent],
-      providers: [provideFakeI18n()],
+      // SYS-02 and SYS-03 by default: America/Argentina/Cordoba (UTC-3) and dd/MM/yyyy HH:mm.
+      providers: [
+        provideFakeI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+      ],
     });
     fixture = TestBed.createComponent(AuctionRankingComponent);
     fixture.componentRef.setInput('now', NOW);
@@ -80,6 +86,17 @@ describe('AuctionRankingComponent', () => {
     );
     expect(host().querySelector('.is-leader')?.textContent).toContain('1');
     expect(host().querySelector('.is-me')?.textContent).toContain('700');
+  });
+
+  it('tints the banner and the leading amount shown without the ranking when they change', () => {
+    show(visible, mine(700));
+
+    fixture.componentRef.setInput('flash', new Set(['standing', 'leader']));
+    fixture.detectChanges();
+
+    expect(host().querySelector('.banner')?.getAttribute('data-flash')).toBe('true');
+    expect(host().querySelector('.is-leader')?.getAttribute('data-flash')).toBe('true');
+    expect(host().querySelector('.is-me')?.getAttribute('data-flash')).toBeNull();
   });
 
   it('shows one row, not a made-up second one, when the student leads', () => {
@@ -143,6 +160,19 @@ describe('AuctionRankingComponent', () => {
       Array.from(host().querySelectorAll('ol > li')).map(
         li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       );
+
+    it('tints the standing banner and the top row when the page says they just changed', () => {
+      showRanking(ranking([entry(1, 150), entry(2, 120, true)]), mine(120));
+      const flashed = (): Element[] => Array.from(host().querySelectorAll('[data-flash="true"]'));
+      expect(flashed()).toEqual([]);
+
+      fixture.componentRef.setInput('flash', new Set(['standing', 'top']));
+      fixture.detectChanges();
+
+      expect(flashed().map(el => el.className)).toEqual(['banner', 'row']);
+      expect(host().querySelector('ol > li:first-child')?.getAttribute('data-flash')).toBe('true');
+      expect(host().querySelector('ol > li.is-me')?.getAttribute('data-flash')).toBeNull();
+    });
 
     it('lists the bidders in an ordered list with the own row highlighted', () => {
       showRanking(ranking([entry(1, 150), entry(2, 120, true)]), mine(120));
@@ -260,6 +290,45 @@ describe('AuctionRankingComponent', () => {
         'marketplace.studentAuctions.ranking.noBid',
       );
       expect(host().querySelector('.banner')).toBeNull();
+    });
+  });
+
+  describe('bid times', () => {
+    const when = (selector: string): string | undefined =>
+      host().querySelector(`${selector} .when`)?.textContent?.trim();
+    const oneBidder = (placedAt: string): AuctionRanking => ({
+      mode: 'VISIBLE',
+      totalBidders: 1,
+      myPosition: 1,
+      myAmount: 7,
+      myPlacedAt: placedAt,
+      missingToLead: null,
+      entries: [{ position: 1, displayName: 'Ana P.', amount: 7, placedAt, isMe: true }],
+    });
+    const showRanking = (value: AuctionRanking): void => {
+      fixture.componentRef.setInput('auction', visible);
+      fixture.componentRef.setInput('ranking', value);
+      fixture.detectChanges();
+    };
+
+    it('reads the time of a ranking row, sent as UTC without offset, in the system zone', () => {
+      // 00:34 UTC of the 16th is 21:34 of the 15th in Argentina.
+      showRanking(oneBidder('2026-11-16T00:34:12.62159'));
+
+      expect(when('ol > li')).toBe('15/11/2026 21:34');
+    });
+
+    it('reads the time of the own bid, sent as UTC without offset, in the system zone', () => {
+      // Without the ranking the own row comes from the own bid query.
+      show(visible, { amount: 700, createdAt: '2026-11-15T17:52:19.721848' });
+
+      expect(when('.is-me')).toBe('15/11/2026 14:52');
+    });
+
+    it('honours a time that comes with its offset', () => {
+      showRanking(oneBidder('2026-11-16T00:34:12Z'));
+
+      expect(when('ol > li')).toBe('15/11/2026 21:34');
     });
   });
 });

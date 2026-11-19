@@ -34,12 +34,17 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import {
   LlmScope,
   needsKey,
@@ -96,9 +101,6 @@ type Overlay =
   | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
 
 const VIEW_KEY = 'tpi.view.admin.llmProviders';
-/** Providers per page, so the screen fits without much scrolling: cards are taller than rows. */
-const CARDS_PAGE_SIZE = 6;
-const LIST_PAGE_SIZE = 10;
 
 const orderKey = (scope: string): string => `tpi.order.admin.llmProviders.${scope}`;
 
@@ -112,11 +114,7 @@ function savedOrder(scope: string): readonly string[] {
 }
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 /**
@@ -160,6 +158,19 @@ const PANEL_COPY: Readonly<
     empty: 'admin.llm.providers.emptyMine',
   },
 };
+
+/**
+ * @param before configuration the provider had
+ * @param after configuration stored after the save
+ * @returns whether a field the connection depends on (URL, headers...) changed
+ */
+function configurationChanged(
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+): boolean {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].some(key => (before[key] ?? '') !== (after[key] ?? ''));
+}
 
 /** Key of llm-service's test protocol, which answers canned replies. */
 const FAKE_PROTOCOL = 'fake';
@@ -241,7 +252,15 @@ export class LlmProvidersPanelComponent {
     };
     return [...this.cardList()].sort((a, b) => rank(a) - rank(b));
   });
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Rows per page chosen in each view: cards are taller than rows, so each keeps its own. */
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards, 'admin.llmProviders.cards');
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.llmProviders.list');
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+  );
   /**
    * Keeps the first visible provider on screen when the page size changes with the view (cards
    * to list), and is clamped to the last page, so removing the last card of a page does not
@@ -455,14 +474,17 @@ export class LlmProvidersPanelComponent {
   }
 
   /** @param mode cards or list, remembered for this screen */
+  /** Applies the rows per page picked in the pager to the current view and goes back to page 0. */
+  setPageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+  }
+
   setMode(mode: ViewMode): void {
     this.closePanels();
     this.mode.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   openAdd(): void {
@@ -565,9 +587,6 @@ export class LlmProvidersPanelComponent {
     if (!card) {
       return;
     }
-    // The key cannot leave the Vault, so a new URL is tested with it right after saving.
-    const urlChanged =
-      (changes.configuration['baseUrl'] ?? '') !== (card.configuration['baseUrl'] ?? '');
     this.startSaving();
     this.service
       .update(this.scope(), card.id, changes)
@@ -579,7 +598,10 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.edited'),
             this.i18n.t('admin.llm.providers.toast.editedBody', { name: updated.displayName }),
           );
-          if (urlChanged) {
+          // The key cannot leave the Vault, so a new URL or header is tested with it right after
+          // saving. What is stored before and after is compared, not what the drawer sent: the
+          // drawer only sends the protocol's non-empty fields.
+          if (configurationChanged(card.configuration, updated.configuration)) {
             this.testExisting(updated);
           }
           this.refresh();
@@ -605,6 +627,8 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.rotated', { name: card.displayName }),
             this.i18n.t('admin.llm.providers.toast.rotatedBody'),
           );
+          // The last test was about the old key: test the new one instead of keeping "Rechazada".
+          this.testExisting(card);
           this.refresh();
         },
         error: (failure: unknown) => this.failSaving(failure, 'rotate'),

@@ -125,6 +125,12 @@
   width: 100%;
 }
 
+/* each card lives inside its own host element: the card fills it, so both columns end on the same line */
+.create-page .board > * > .card {
+  height: 100%;
+  box-sizing: border-box;
+}
+
 .create-page .practical-only.is-off {
   visibility: hidden;
 }

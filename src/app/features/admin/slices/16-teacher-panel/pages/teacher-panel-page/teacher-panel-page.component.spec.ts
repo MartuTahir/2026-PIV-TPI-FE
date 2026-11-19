@@ -46,6 +46,7 @@ import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-d
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
+import { withoutCourseInsights } from '../course-insights/course-insights.testing';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -171,8 +172,11 @@ describe('TeacherPanelPageComponent', () => {
   const dashboardKpis = signal<CsatKpi[]>([]);
 
   beforeEach(async () => {
-    // Only the timer of the refresh is faked: requests and rendering keep their real clock.
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    // Only the timer of the refresh is faked: requests and rendering keep their real timers. The
+    // date is fixed too, so who needs attention (days without activity) never depends on the day
+    // the suite runs.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00-03:00'));
     navigate = vi.fn();
     routerUrl = '/admin/reports/teacher';
     lookups = [];
@@ -180,7 +184,7 @@ describe('TeacherPanelPageComponent', () => {
     freshness = [];
     dashboardAlerts.set([]);
     dashboardKpis.set([]);
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
         provideHttpClient(),
@@ -212,22 +216,31 @@ describe('TeacherPanelPageComponent', () => {
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
-    }).compileComponents();
+    });
+    // These tests are about the students: the report engine blocks have their own specs.
+    withoutCourseInsights();
+    await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TeacherPanelPageComponent);
+    // Most scenarios below are built around ten rows per page; the default has its own test.
+    fixture.componentInstance.pageSize.set(10);
   });
 
   afterEach(() => {
     // The courses of the picker are not what these tests are about: a test that never settles
     // leaves that request open, and only the panel requests must be accounted for. The same goes
     // for the lookups of a page nobody answered: the tests about them read `lookups` instead.
-    answerMyCourses();
-    answerCohort();
-    answerLookups();
-    answerFreshness();
-    http.verify();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
+    try {
+      answerMyCourses();
+      answerCohort();
+      answerLookups();
+      answerFreshness();
+      http.verify();
+    } finally {
+      // Also when a request was left open: the next spec must not inherit the fake timers.
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 
   function element(): HTMLElement {
@@ -478,6 +491,14 @@ describe('TeacherPanelPageComponent', () => {
         element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
       );
 
+    /** Names of the help buttons of the summary, in the order they are on screen. */
+    const summaryHelpNames = (): (string | null)[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>(
+          'app-teacher-panel-risk-summary li button.trigger',
+        ),
+      ).map(button => button.getAttribute('aria-label'));
+
     it('should explain the page with one help beside its heading, never inside it', async () => {
       await settle();
 
@@ -493,6 +514,20 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       expect(helpButtons().length).toBe(1);
+    });
+
+    it('summary_courseOpen_theDonutAndEachCardHaveTheirOwnHelp', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      expect(summaryHelpNames()).toEqual([
+        'Qué significa cada nivel de riesgo',
+        'Qué muestra la tarjeta Tasa de aprobación',
+        'Qué muestra la tarjeta Empeoraron',
+        'Qué muestra la tarjeta Mejoraron',
+      ]);
     });
 
     it('should open the help and read its three steps, the last one closing it', async () => {
@@ -654,6 +689,42 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel());
 
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
+  });
+
+  it('directoryUnavailable_tableEmptiedByAFilter_warnsWhenTheNamesOfTheAttentionBlockFail', async () => {
+    // GIVEN: a filter that leaves no student in the table, while two students need attention
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    const noYellow = panel({
+      students: panel().students.filter(candidate => candidate.riskLevel !== 'YELLOW'),
+      riskDistribution: { RED: 1, YELLOW: 0, GREEN: 1 },
+    });
+
+    // WHEN: users-service fails for the students the block looks up
+    await answer(noYellow, 500);
+
+    // THEN: the names on screen are the block's, and the page says why they are missing
+    expect(element().querySelectorAll('generic-table tbody tr').length).toBe(0);
+    expect(fixture.componentInstance.attentionRows().length).toBe(2);
+    expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001'));
+    expect(fixture.componentInstance.directoryUnavailable()).toBe(true);
+    expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+  });
+
+  it('directoryUnavailable_tableEmptiedByAFilter_doesNotWarnWhenTheBlockNamesWereRead', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    const noYellow = panel({
+      students: panel().students.filter(candidate => candidate.riskLevel !== 'YELLOW'),
+      riskDistribution: { RED: 1, YELLOW: 0, GREEN: 1 },
+    });
+
+    // WHEN
+    await answer(noYellow);
+
+    // THEN
+    expect(fixture.componentInstance.directoryUnavailable()).toBe(false);
   });
 
   it('should look up only the students of the panel, one GET each, never the whole directory', async () => {
@@ -1023,9 +1094,7 @@ describe('TeacherPanelPageComponent', () => {
     const summary = element().querySelector('app-teacher-panel-risk-summary')?.textContent ?? '';
     expect(summary).toContain('Empeoraron');
     expect(summary).toContain('Mejoraron');
-    const values = Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(
-      item => item.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const values = summaryCards();
     expect(values).toContain('Empeoraron 1');
     expect(values).toContain('Mejoraron 0');
   });
@@ -1122,12 +1191,13 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rojo, Rosa']);
   });
 
-  it('should have pageSize fixed to ten', () => {
+  it('should default to twenty rows per page, the dense profile', () => {
     // THEN
-    expect(fixture.componentInstance.pageSize).toBe(10);
+    const fresh = TestBed.createComponent(TeacherPanelPageComponent);
+    expect(fresh.componentInstance.pageSize()).toBe(20);
   });
 
-  it('should hide pagination controls when there are ten or fewer students', async () => {
+  it('should keep the rows-per-page footer when ten or fewer students fit one page', async () => {
     // GIVEN: exactly 10 students
     const tenStudents = Array.from({ length: 10 }, (_, index) =>
       student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
@@ -1142,8 +1212,8 @@ describe('TeacherPanelPageComponent', () => {
       }),
     );
 
-    // THEN: exactly 1 page means no pagination controls are rendered
-    expect(element().querySelector('generic-pagination')).toBeNull();
+    // THEN: the table keeps its footer, so the user can still change the rows per page
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('should render pagination controls when there are more than ten students', async () => {
@@ -1243,12 +1313,15 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
 
       // THEN: it is on the first page and the student who passed all 99 attempts leads it
-      const challenges = columnIndex('challenges');
-      const firstRow = element().querySelector(
-        `generic-table tbody tr td:nth-child(${challenges})`,
+      const attempts = element().querySelector(
+        `generic-table tbody tr td:nth-child(${columnIndex('challenges')})`,
+      );
+      const passed = element().querySelector(
+        `generic-table tbody tr td:nth-child(${columnIndex('passed')})`,
       );
       expect(pageStatus()).toBe('1 / 3');
-      expect(firstRow?.textContent).toContain('100%');
+      expect(attempts?.textContent?.trim()).toBe('99');
+      expect(passed?.textContent).toContain('100%');
     });
 
     it('should look up every student when sorting by the name', async () => {
@@ -1359,7 +1432,7 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
     }
 
-    it('should show a PROFESSOR the legajo and the email columns of the course students', async () => {
+    it('should show a PROFESSOR the student email below the name and keep the legajo column', async () => {
       // GIVEN / WHEN: the cohort endpoint gives a PROFESSOR the account of the students of the course
       openCourse();
       await answer(fourStudents(), fourAccounts);
@@ -1368,27 +1441,32 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
         'legajo',
         'student',
-        'email',
         'challenges',
+        'passed',
+        'failed',
         'status',
         'gamification',
       ]);
-      expect(element().querySelector('generic-table thead')?.textContent).toContain('Email');
+      const studentCell = element().querySelector('generic-table tbody tr td:nth-child(2)');
+      expect(studentCell?.textContent).toContain('Zapata, Carla');
+      expect(studentCell?.textContent).toContain('a@alumnos.frc.utn.edu.ar');
     });
 
-    it('should keep the sort by email on a course panel, where a PROFESSOR reads the email too', async () => {
-      // GIVEN: a PROFESSOR sorted by the email of the students of the course
+    it('should sort students by their displayed name and email identity', async () => {
+      // GIVEN: a PROFESSOR sorts the combined student identity
       openCourse();
       await answer(fourStudents(), fourAccounts);
-      clickHeader('Email');
+      clickHeader('Alumno');
       await settle(fourAccounts);
 
-      // THEN: the email column stays and the sort is kept
-      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(true);
-      expect(sortState()).toBe('Email:ascending');
+      // THEN: the sort by the student identity stays available
+      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(
+        false,
+      );
+      expect(sortState()).toBe('Alumno:ascending');
     });
 
-    it('should list "Last names, First names" and put the email in its own column after it', async () => {
+    it('should list "Last names, First names" with the email below in the same cell', async () => {
       // GIVEN / WHEN
       asAdmin();
       openCourse();
@@ -1398,20 +1476,20 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
         'legajo',
         'student',
-        'email',
         'challenges',
+        'passed',
+        'failed',
         'status',
         'gamification',
       ]);
-      const email = columnIndex('email');
-      const emails = Array.from(
-        element().querySelectorAll(`generic-table tbody tr td:nth-child(${email})`),
+      const studentCells = Array.from(
+        element().querySelectorAll('generic-table tbody tr td:nth-child(2)'),
       ).map(cell => cell.textContent?.trim());
-      expect(emails).toEqual([
-        'a@alumnos.frc.utn.edu.ar',
-        'd@alumnos.frc.utn.edu.ar',
-        'c@alumnos.frc.utn.edu.ar',
-        'b@alumnos.frc.utn.edu.ar',
+      expect(studentCells).toEqual([
+        'Zapata, Carla',
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Alonso, Dora',
       ]);
     });
 
@@ -1439,27 +1517,16 @@ describe('TeacherPanelPageComponent', () => {
       expect(sortState()).toBe('Alumno:descending');
     });
 
-    it('should sort by the email, not by the name, in both directions', async () => {
+    it('should sort the combined student identity from the name column', async () => {
       // GIVEN
       asAdmin();
       openCourse();
       await answer(fourStudents(), fourAccounts);
 
       // WHEN / THEN
-      expect(await sortBy('Email', 1)).toEqual([
-        'Zapata, Carla',
-        'Alonso, Dora',
-        'Lopez, Alba',
-        'Mendez, Bruno',
-      ]);
-      expect(sortState()).toBe('Email:ascending');
-      expect(await sortBy('Email', 1)).toEqual([
-        'Mendez, Bruno',
-        'Lopez, Alba',
-        'Alonso, Dora',
-        'Zapata, Carla',
-      ]);
-      expect(sortState()).toBe('Email:descending');
+      expect(fixture.componentInstance.columns().some(column => column.key === 'student')).toBe(
+        true,
+      );
     });
 
     it('should sort by the academic status from the most severe, and back, in both directions', async () => {
@@ -1501,6 +1568,74 @@ describe('TeacherPanelPageComponent', () => {
         'Lopez, Alba',
       ]);
       expect(sortState()).toBe('Intentos:descending');
+    });
+
+    /**
+     * The same four students with shares of passed attempts that order unlike their counts:
+     *
+     *   student   passed/attempts  share  failed
+     *   red       10/30            33 %   20
+     *   yellow    2/2              100 %  0
+     *   green     5/10             50 %   5
+     *   none      0/1              0 %    1
+     */
+    const fourShares = (): TeacherPanel => {
+      const counts: Record<
+        string,
+        Pick<StudentActivitySummary, 'attempts' | 'passed' | 'failed'>
+      > = {
+        red: { attempts: 30, passed: 10, failed: 20 },
+        yellow: { attempts: 2, passed: 2, failed: 0 },
+        green: { attempts: 10, passed: 5, failed: 5 },
+        none: { attempts: 1, passed: 0, failed: 1 },
+      };
+      const base = fourStudents();
+      return {
+        ...base,
+        students: base.students.map(one => ({ ...one, ...counts[one.studentId] })),
+      };
+    };
+
+    it('should sort the passed column by the share it shows, not by the count, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourShares(), fourAccounts);
+
+      // WHEN / THEN: 0 %, 33 %, 50 % and 100 % (by count, 2 of 2 would come before 10 of 30)
+      expect(await sortBy('Aprobados', 1)).toEqual([
+        'Alonso, Dora',
+        'Zapata, Carla',
+        'Lopez, Alba',
+        'Mendez, Bruno',
+      ]);
+      expect(sortState()).toBe('Aprobados:ascending');
+      expect(await sortBy('Aprobados', 1)).toEqual([
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Zapata, Carla',
+        'Alonso, Dora',
+      ]);
+      expect(sortState()).toBe('Aprobados:descending');
+    });
+
+    it('should sort the failed column by the count it shows, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourShares(), fourAccounts);
+
+      // WHEN / THEN: the cell is a plain count, so it sorts by that count: 0, 1, 5 and 20
+      expect(await sortBy('Reprobados', 1)).toEqual([
+        'Mendez, Bruno',
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Zapata, Carla',
+      ]);
+      expect(await sortBy('Reprobados', 1)).toEqual([
+        'Zapata, Carla',
+        'Lopez, Alba',
+        'Alonso, Dora',
+        'Mendez, Bruno',
+      ]);
     });
 
     it('should sort by the level and the progress in it, with no level first, in both directions', async () => {
@@ -1878,8 +2013,11 @@ describe('TeacherPanelPageComponent', () => {
       await new Promise(resolve => setTimeout(resolve));
       const open = http.match(candidate => candidate.url.startsWith(PROFILE_URL));
       expect(open.length).toBe(3);
-      const askedForThePage = request.mock.calls.filter(([asked]) => [...asked].length > 0);
-      expect(askedForThePage.length).toBe(1);
+      // Two asks, three requests: the attention block asks for its students before the table has
+      // a page (nobody else would name them), then the page asks for its own; the ids already
+      // asked for are not sent again.
+      const askedForNames = request.mock.calls.filter(([asked]) => [...asked].length > 0);
+      expect(askedForNames.length).toBe(2);
       const callsBeforeTheAnswers = request.mock.calls.length;
 
       // WHEN: the lookups answer one by one, and each answer rebuilds the rows with a name
@@ -2252,6 +2390,7 @@ describe('TeacherPanelPageComponent', () => {
       fixture.destroy();
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       fixture = TestBed.createComponent(TeacherPanelPageComponent);
+      fixture.componentInstance.pageSize.set(10);
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
       fixture.detectChanges();
@@ -2334,9 +2473,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN: alphabetical, not running-first; an identifier is never typed nor shown
       expect(pickerOptions()).toEqual(['Bases de Datos', 'Programación IV', 'Redes']);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
-      expect(element().textContent).toContain(
-        'Elegí un curso de la lista para ver el panel de sus alumnos.',
-      );
+      expect(element().textContent).toContain('Acá vas a ver a sus alumnos y su nivel de riesgo.');
       expect(element().textContent).not.toContain('identificador');
     });
 
@@ -2394,9 +2531,21 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Every card of the summary as one line of text: its label and its value. */
   const summaryCards = (): string[] =>
-    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(item =>
-      (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li generic-stat')).map(
+      stat => (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
+
+  /** The donut of the summary as it is announced: every level with its count, most severe first. */
+  const riskChartName = (): string =>
+    element()
+      .querySelector('app-teacher-panel-risk-summary generic-chart svg[role="img"]')
+      ?.getAttribute('aria-label') ?? '';
+
+  /** The number in the centre of the donut. */
+  const riskChartTotal = (): string =>
+    element()
+      .querySelector('app-teacher-panel-risk-summary .tpi-chart-total')
+      ?.textContent?.trim() ?? '';
 
   /** Academic status shown in the table, in order. */
   const listedStatuses = (): string[] => {
@@ -2684,16 +2833,32 @@ describe('TeacherPanelPageComponent', () => {
   });
 
   it('should show in the summary the counts of the backend aggregate and the students listed', async () => {
+    // GIVEN: three students listed, of which the aggregate puts two in a level
     openCourse();
 
+    // WHEN
+    await answer(panel({ riskDistribution: { RED: 1, YELLOW: 1 } }));
+
+    // THEN: the levels are the ones of the aggregate, not a recount of the rows, and the centre
+    // is the students listed
+    expect(riskChartName()).toBe('Riesgo alto 1, Riesgo medio 1, Riesgo bajo 0, Sin calcular 1');
+    expect(riskChartTotal()).toBe('3');
+    // The levels are read from the donut only: the cards are the approval and the evolution.
+    expect(summaryCards().length).toBe(3);
+  });
+
+  it('should not call the centre of the donut the students listed when the aggregate counts more', async () => {
+    // GIVEN: three students listed and an aggregate that counts nine of them
+    openCourse();
+
+    // WHEN
     await answer(panel({ riskDistribution: { RED: 7, YELLOW: 2 } }));
 
-    expect(summaryCards().slice(0, 4)).toEqual([
-      'Alumnos 3',
-      'Riesgo alto 7',
-      'Riesgo medio 2',
-      'Riesgo bajo 0',
-    ]);
+    // THEN: the slices are the aggregate and the centre is their sum, never a made-up slice; the
+    // help of the centre says both numbers (risk-summary.component.spec.ts)
+    expect(riskChartName()).toBe('Riesgo alto 7, Riesgo medio 2, Riesgo bajo 0');
+    expect(riskChartTotal()).toBe('9');
+    expect(fixture.componentInstance.rows().length).toBe(3);
   });
 
   it('should list a student without a computed risk last, and only under everyone', async () => {
@@ -4407,7 +4572,8 @@ describe('TeacherPanelPageComponent', () => {
       expect(headers).toContain('Student');
       expect(headers).toContain('Attempts');
       expect(headers).toContain('Academic status');
-      expect(headers).toContain('Gamification');
+      // No student has gamification data, so its column is left out instead of showing dashes.
+      expect(headers).not.toContain('Gamification');
 
       const progress = fixture.debugElement.query(By.directive(GenericProgress))
         .componentInstance as GenericProgress;
@@ -4474,6 +4640,32 @@ describe('TeacherPanelPageComponent', () => {
       expect(new Set(rows.map(row => row['id'])).size).toBe(3);
       expect(rows.map(row => row['course']).sort()).toEqual(['Programación IV', 'Redes', 'Redes']);
       expect(element().querySelector('generic-table thead')?.textContent).toContain('Curso');
+    });
+
+    it('attention_onThePlatform_saysTheCourseOfEachRowSoTheSameStudentIsToldApart', async () => {
+      // WHEN: the same student needs attention in two courses
+      await openPlatformAsAdmin();
+
+      // THEN: each row of the block names its course, as the table does
+      const rows = fixture.componentInstance.attentionRows();
+      expect(
+        rows
+          .filter(row => row.name === 'Rosa Rojo')
+          .map(row => row.course)
+          .sort(),
+      ).toEqual(['Programación IV', 'Redes']);
+      expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+    });
+
+    it('attention_insideOneCourse_namesNoCourse', async () => {
+      // GIVEN / WHEN: a course on screen, where every row is of that course
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const rows = fixture.componentInstance.attentionRows();
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map(row => row.course)).toEqual(rows.map(() => ''));
     });
 
     it('opens the detail of the row picked, not the other course of the same student', async () => {

@@ -518,6 +518,15 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       expect(rows[1].textContent).toContain('2W1, 2W2');
     });
 
+    it('shows that a hidden roadmap is not visible to students', async () => {
+      await open([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+      const row = page().querySelectorAll('tbody tr')[1];
+      expect(row.textContent).toContain('Oculto a alumnos');
+      expect(row.textContent).toContain('Ningún alumno (oculto)');
+      expect(row.textContent).not.toContain('Todos los alumnos');
+    });
+
     it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
       const { visibleToAll: _all, groupIds: _ids, ...older } = PRACTICE;
       await open([PRIMARY, older]);

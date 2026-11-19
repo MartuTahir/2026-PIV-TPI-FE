@@ -313,6 +313,13 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).not.toContain(i18n.t('attemptResult.reward.adjusted'));
     });
 
+    it('writes a lot of lives as the number alone, one heart each would overflow the card', () => {
+      const el = show(passed({ livesNow: 4, maxLives: 100 }));
+
+      expect(el.querySelector('.lives generic-progress')).toBeNull();
+      expect(el.querySelector('.lives .res-num')?.textContent?.trim()).toBe('4/100');
+    });
+
     it('lists the item that was consumed, with the name of the inventory', () => {
       const el = show(passed(), itemsOf([consumed()]));
 
@@ -472,18 +479,20 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.unavailable'));
     });
 
-    it('says the items are still being confirmed instead of "none" while Accounting settles', () => {
-      const el = show(passed(), itemsOf([], true));
-
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
-      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.none'));
-    });
-
-    it('lists the consumed items and still says others are being confirmed', () => {
+    it('lists the consumed items and says there is no news while others stay pending', () => {
       const el = show(passed(), itemsOf([consumed()], true));
 
       expect(text(el)).toContain('Elixir de XP');
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.noNews'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.pending'));
+    });
+
+    it('never keeps "still confirming" on a settled attempt: it says there is no news yet', () => {
+      const el = show(passed(), itemsOf([], true));
+
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.noNews'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.pending'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.none'));
     });
 
     it('draws each item with the sprite of the inventory', () => {
@@ -627,6 +636,127 @@ describe('AttemptRewardComponent', () => {
       });
 
       expect(lines(el)).toEqual([]);
+    });
+  });
+
+  describe('economic-breakdown block states', () => {
+    it('shows confirmed 0 as 0 for coins and lives, and renders items.summary and account_now', () => {
+      const el = show({
+        kind: 'settled',
+        coins: 0,
+        lives: 0,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details({ livesNow: 2, maxLives: null }),
+        coinsStatus: 'CONFIRMED',
+        livesStatus: 'CONFIRMED',
+        livesDelta: 0,
+        itemsStatus: 'CONFIRMED',
+        breakdownItems: [
+          {
+            itemInstanceId: 'it-1',
+            itemName: 'Escudo',
+            itemType: 'SHIELD',
+            itemEffect: 'ABSORB_FAILURE',
+            iconShape: 1,
+            iconVariant: 'gold',
+            netChargesSpent: 1,
+            remainingUsesAfter: 1,
+            maxCharges: 2,
+          },
+        ],
+        accountNow: {
+          observedAt: '2026-11-12T20:00:00Z',
+          currentLives: 2,
+          reservedLives: 0,
+          maxLives: null,
+          totalBalance: 120,
+        },
+      });
+
+      expect(el.querySelector('.coins .amount-coins')?.textContent?.trim()).toBe('0');
+      expect(el.querySelector('.lives .res-num')?.textContent?.trim()).toBe('0');
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.accountNowLabel'));
+      expect(text(el)).toContain('Escudo');
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.netSpent', { count: 1 }));
+      expect(el.querySelector('generic-progress')).toBeNull();
+    });
+
+    it('shows notVerifiable and never 0 when blocks are UNKNOWN', () => {
+      const el = show({
+        kind: 'settled',
+        coins: null,
+        lives: null,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details(),
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'UNKNOWN',
+        itemsStatus: 'UNKNOWN',
+      });
+
+      const notVerifiable = i18n.t('attemptResult.reward.notVerifiable');
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(notVerifiable);
+      expect(el.querySelector('.lives .hint')?.textContent?.trim()).toBe(notVerifiable);
+      expect(el.querySelector('.items-col .status')?.textContent?.trim()).toBe(notVerifiable);
+      expect(el.querySelector('.coins .amount-coins')).toBeNull();
+    });
+
+    it('shows confirming state when blocks are PENDING', () => {
+      const el = show({
+        kind: 'timeout',
+        ...details(),
+        coinsStatus: 'PENDING',
+        livesStatus: 'PENDING',
+        itemsStatus: 'PENDING',
+      });
+
+      const confirming = i18n.t('attemptResult.reward.confirming');
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(confirming);
+      expect(el.querySelector('.lives .hint')?.textContent?.trim()).toBe(confirming);
+      expect(el.querySelector('.items-col .status')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.items.pending'),
+      );
+    });
+
+    it('omits breakdownItems with 0 netChargesSpent and shows items.none when none were spent', () => {
+      const el = show({
+        kind: 'settled',
+        coins: 10,
+        lives: 0,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details({ livesNow: 2, maxLives: 3 }),
+        coinsStatus: 'CONFIRMED',
+        livesStatus: 'CONFIRMED',
+        livesDelta: 0,
+        itemsStatus: 'CONFIRMED',
+        breakdownItems: [
+          {
+            itemInstanceId: 'it-unused',
+            itemName: 'Amuleto sin uso',
+            itemType: 'BOOST_XP',
+            itemEffect: 'BOOST_XP',
+            iconShape: 2,
+            iconVariant: 'blue',
+            netChargesSpent: 0,
+            remainingUsesAfter: 2,
+            maxCharges: 2,
+          },
+        ],
+      });
+
+      expect(text(el)).not.toContain('Amuleto sin uso');
+      expect(el.querySelectorAll('li.item').length).toBe(0);
+      expect(el.querySelector('.items-col .items-none')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.items.none'),
+      );
     });
   });
 });

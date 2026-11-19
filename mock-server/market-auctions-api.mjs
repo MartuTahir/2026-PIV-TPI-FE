@@ -74,6 +74,7 @@ export function registerMarketAuctionsMock(app) {
       base_amount: 25,
       best_bid: null,
       in_final_phase: null,
+      allow_rebid_after_withdrawal: true,
       lot: {
         template_id: 'phoenix-life',
         item_type: 'LIFE',
@@ -251,7 +252,7 @@ export function registerMarketAuctionsMock(app) {
         },
       },
     },
-  ];
+  ].map(auction => ({ allow_rebid_after_withdrawal: false, ...auction }));
 
   // In-memory student's own bids
   const ownBids = new Map([
@@ -272,6 +273,45 @@ export function registerMarketAuctionsMock(app) {
 
   let userBalance = 250;
   let userReserved = 80;
+
+  // Auctions the student withdrew from when they did not allow a re-bid: tpi-market excludes them.
+  const excludedAuctions = new Set();
+  // Auctions whose withdrawn bid is still being refunded (re-bid allowed): a bid waits for it.
+  const pendingRefunds = new Set();
+  // Last withdrawal of each auction, answered again when the student repeats it.
+  const withdrawals = new Map();
+  /** Delay of the simulated hold release of a withdrawn bid in a re-bid auction. */
+  const REFUND_DELAY_MS = 4000;
+
+  const auctionBidProblem = (res, status, slug, title, code, detail, auctionId) =>
+    res.status(status).json({
+      type: `https://problems.tpi.utn.edu.ar/${slug}`,
+      title,
+      status,
+      detail,
+      code,
+      params: { auctionId },
+    });
+  const studentExcluded = (res, auctionId) =>
+    auctionBidProblem(
+      res,
+      403,
+      'auction-bid-student-excluded',
+      'Forbidden',
+      'MARKET_AUCTION_BID_STUDENT_EXCLUDED',
+      'No podés ofertar en esta subasta.',
+      auctionId,
+    );
+  const attemptInProgress = (res, auctionId) =>
+    auctionBidProblem(
+      res,
+      409,
+      'auction-bid-attempt-in-progress',
+      'Conflict',
+      'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS',
+      'Ya tenés una oferta pendiente en esta subasta. Esperá a que termine.',
+      auctionId,
+    );
 
   // GET open auctions
   app.get('/api/market/courses/:courseId/auctions', (req, res) => {
@@ -346,6 +386,9 @@ export function registerMarketAuctionsMock(app) {
   // GET student's own bid in an auction
   app.get('/api/market/courses/:courseId/auctions/:auctionId/bids/mine', (req, res) => {
     const { auctionId } = req.params;
+    if (excludedAuctions.has(auctionId)) {
+      return studentExcluded(res, auctionId);
+    }
     const bid = ownBids.get(auctionId);
     if (!bid) {
       return res.status(404).json({
@@ -363,6 +406,13 @@ export function registerMarketAuctionsMock(app) {
     const { auctionId } = req.params;
     const { amount } = req.body;
     const numAmount = Number(amount);
+
+    if (excludedAuctions.has(auctionId)) {
+      return studentExcluded(res, auctionId);
+    }
+    if (pendingRefunds.has(auctionId)) {
+      return attemptInProgress(res, auctionId);
+    }
 
     const prevBid = ownBids.get(auctionId);
     const prevAmount = prevBid ? prevBid.amount : 0;
@@ -382,6 +432,8 @@ export function registerMarketAuctionsMock(app) {
       withdrawn_at: null,
     };
     ownBids.set(auctionId, newBid);
+    // A new live bid is what a later withdrawal acts on, not the earlier one.
+    withdrawals.delete(auctionId);
 
     // Update auction best_bid if visible and not in final phase
     mockAuctions = mockAuctions.map(a => {
@@ -401,10 +453,17 @@ export function registerMarketAuctionsMock(app) {
     });
   });
 
-  // DELETE withdraw a bid in a blind auction
+  // DELETE withdraw a bid in a blind auction. Like tpi-market, an auction without
+  // `allow_rebid_after_withdrawal` excludes the student (403 on bids and bids/mine). One that allows
+  // it answers `refund_pending: true` and releases the coins after REFUND_DELAY_MS; a bid sent
+  // before that gets the 409 attempt in progress. Repeating the withdrawal of a bid that is already
+  // withdrawn answers the same withdrawal again (200), with its current refund state.
   app.delete('/api/market/courses/:courseId/auctions/:auctionId/bids', (req, res) => {
     const { auctionId } = req.params;
     const bid = ownBids.get(auctionId);
+    if (!bid && withdrawals.has(auctionId)) {
+      return res.json(withdrawals.get(auctionId));
+    }
     if (!bid) {
       return res.status(404).json({
         type: 'https://problems.tpi.utn.edu.ar/auction/own-bid-not-found',
@@ -413,18 +472,38 @@ export function registerMarketAuctionsMock(app) {
       });
     }
 
-    userBalance += bid.amount;
-    userReserved -= bid.amount;
     ownBids.delete(auctionId);
-
-    res.json({
+    const auction = mockAuctions.find(candidate => candidate.id === auctionId);
+    const rebid = auction?.allow_rebid_after_withdrawal === true;
+    const releaseHold = () => {
+      userBalance += bid.amount;
+      userReserved -= bid.amount;
+    };
+    const withdrawal = {
       bid_id: bid.bid_id,
       auction_id: auctionId,
       status: 'WITHDRAWN',
       amount: bid.amount,
-      refund_pending: false,
+      refund_pending: rebid,
       withdrawn_at: new Date().toISOString(),
-    });
+    };
+    withdrawals.set(auctionId, withdrawal);
+    if (rebid) {
+      pendingRefunds.add(auctionId);
+      setTimeout(() => {
+        releaseHold();
+        pendingRefunds.delete(auctionId);
+        // tpi-market reports the refund as pending while the bid is still WITHDRAWN.
+        if (withdrawals.get(auctionId) === withdrawal) {
+          withdrawals.set(auctionId, { ...withdrawal, status: 'RELEASED', refund_pending: false });
+        }
+      }, REFUND_DELAY_MS);
+    } else {
+      releaseHold();
+      excludedAuctions.add(auctionId);
+    }
+
+    res.json(withdrawal);
   });
 
   // Mock course cohorts for student market header

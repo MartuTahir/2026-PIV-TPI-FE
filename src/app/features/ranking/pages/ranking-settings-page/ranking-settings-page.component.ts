@@ -29,24 +29,25 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, userErrorMessage } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
-  BackendRankingRow,
+  BackendRankingCutoff,
   BackendStaffRankingView,
   BackendStudentRankingView,
 } from '../../data-access/ranking-http/backend-ranking.dto';
 import { RANKING_PROVIDERS } from '../../ranking.providers';
 import type { RankingOrder } from '../../data-access/ranking.models';
-import { meetsPromotionRequirements } from '../../domain/ranking.rules';
+import {
+  normalizeRankingSettings,
+  sameRankingSettings,
+  type RankingField,
+  type RankingSettings,
+} from '../../data-access/ranking-settings.transport';
 
-type Visibility = 'COMPACT' | 'FULL';
-interface Settings {
-  visibility: Visibility;
-  order: RankingOrder;
-}
+type Settings = RankingSettings;
 
 @Component({
   selector: 'app-ranking-settings-page',
@@ -98,13 +99,28 @@ export class RankingSettingsPageComponent {
     stream: ({ params }) =>
       this.http
         .get<ApiResponse<Settings>>(params, { context: skipErrorToast() })
-        .pipe(map(response => response.data)),
+        .pipe(map(response => normalizeRankingSettings(response.data))),
   });
   private readonly draft = linkedSignal(() =>
     this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
   protected readonly published = computed(() => this.visibility() === 'FULL');
+  protected readonly fieldOptions: readonly { field: RankingField; label: string }[] = [
+    { field: 'LEVEL', label: 'ranking.settings.field.level' },
+    { field: 'XP', label: 'ranking.settings.field.xp' },
+    { field: 'BADGES', label: 'ranking.settings.field.badges' },
+    { field: 'PERCENTILE', label: 'ranking.settings.field.percentile' },
+    { field: 'STATE', label: 'ranking.settings.field.state' },
+  ];
+  protected readonly hiddenFields = computed(
+    () =>
+      new Set(
+        this.visibility() === 'COMPACT'
+          ? (this.draft()?.compactHiddenFields ?? [])
+          : (this.draft()?.fullHiddenFields ?? []),
+      ),
+  );
   protected readonly roster = rxResource({
     params: () => this.courseId() ?? undefined,
     stream: ({ params }) => this.ranking.getRanking(params),
@@ -184,8 +200,44 @@ export class RankingSettingsPageComponent {
     },
   });
   protected readonly saving = signal(false);
-  protected readonly saveFailed = signal(false);
+  private readonly saveError = signal<unknown>(null);
+  protected readonly saveErrorMessage = computed(() => {
+    const error = this.saveError();
+    return error == null
+      ? null
+      : userErrorMessage(error, this.i18n, this.i18n.t('ranking.settings.saveFailed'));
+  });
+  protected readonly previewErrorMessage = computed(() => {
+    const error =
+      this.stored.error() ??
+      this.roster.error() ??
+      this.exampleLookup.error() ??
+      this.preview.error();
+    const fallback = this.stored.error()
+      ? 'ranking.settings.loadFailed'
+      : this.roster.error() || this.exampleLookup.error()
+        ? 'ranking.settings.studentsLoadFailed'
+        : 'ranking.settings.previewFailed';
+    return userErrorMessage(error, this.i18n, this.i18n.t(fallback));
+  });
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
+  protected fieldVisible(field: RankingField): boolean {
+    return !this.hiddenFields().has(field);
+  }
+
+  protected previewFieldHidden(row: GenericTableRow, key: string): boolean {
+    if (row['id'] === 'self' || row['hidden']) return false;
+    const field: Record<string, RankingField> = {
+      name: 'NAME',
+      level: 'LEVEL',
+      metric: 'XP',
+      badges: 'BADGES',
+      percentile: 'PERCENTILE',
+      standing: 'STATE',
+    };
+    const hiddenField = field[key];
+    return !!hiddenField && this.hiddenFields().has(hiddenField);
+  }
   protected readonly previewPosition = computed(
     () => this.displayedPreview()?.me?.position ?? null,
   );
@@ -231,40 +283,21 @@ export class RankingSettingsPageComponent {
       name:
         [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ') ||
         this.i18n.t('ranking.page.hidden.student'),
-      metric: this.metric(row, view.rankingOrder),
-      level: row.stats.level,
-      badges: row.stats.badges,
-      percentile:
-        row.zone === 'p90' &&
-        !meetsPromotionRequirements({
-          lostLives: row.stats.lostLives,
-          mandatoryPassedPct: row.stats.mandatoryPassedPct,
-          mandatoryTotal: row.stats.mandatoryTotal,
-        })
-          ? Math.min(row.percentile, 89)
-          : row.percentile,
-      standing: this.i18n.t(
-        row.zone === 'p90' && row.stats.lostLives === 0 && row.stats.mandatoryPassedPct === 100
-          ? 'ranking.page.state.promo'
-          : row.zone === 'p10' && row.stats.mandatoryPassedPct < 100
-            ? 'ranking.page.state.risk'
-            : 'ranking.page.state.regular',
-      ),
+      metric: row.xpTotal == null ? '' : this.metric(row, view.rankingOrder),
+      level: row.stats.level ?? '',
+      badges: row.stats.badges ?? '',
+      percentile: row.percentile ?? '',
+      standing:
+        row.zone == null
+          ? ''
+          : this.i18n.t(
+              row.zone === 'p90'
+                ? 'ranking.page.state.promo'
+                : row.zone === 'p10'
+                  ? 'ranking.page.state.risk'
+                  : 'ranking.page.state.regular',
+            ),
     }));
-    const decileSize = Math.max(1, Math.floor(view.totalEnrolled / 10));
-    const p10Place = view.totalEnrolled - decileSize + 1;
-    const p90Place = Math.min(
-      decileSize,
-      view.list.filter(
-        row =>
-          row.zone === 'p90' &&
-          meetsPromotionRequirements({
-            lostLives: row.stats.lostLives,
-            mandatoryPassedPct: row.stats.mandatoryPassedPct,
-            mandatoryTotal: row.stats.mandatoryTotal,
-          }),
-      ).length,
-    );
     if (view.visibility === 'COMPACT' && items.length) {
       if (Number(items[0]['position']) > 1)
         items.unshift({ id: 'hidden-first', position: 1, hidden: true });
@@ -275,17 +308,9 @@ export class RankingSettingsPageComponent {
     if (view.cutoffs) {
       for (const id of ['p90', 'p10'] as const) {
         const row = view.cutoffs[id];
-        if (
-          !row ||
-          (id === 'p90' &&
-            !meetsPromotionRequirements({
-              lostLives: row.stats.lostLives,
-              mandatoryPassedPct: row.stats.mandatoryPassedPct,
-              mandatoryTotal: row.stats.mandatoryTotal,
-            }))
-        )
-          continue;
-        const cutPlace = id === 'p90' ? p90Place : p10Place;
+        if (!row) continue;
+        if (id === 'p10' && row.zone !== 'p10') continue;
+        const cutPlace = row.position;
         if (!cutPlace) continue;
         const index = items.findIndex(
           item => Number(item['position']) >= cutPlace + (id === 'p90' ? 1 : 0),
@@ -302,9 +327,11 @@ export class RankingSettingsPageComponent {
     return items;
   });
 
-  private metric(row: BackendRankingRow, order?: RankingOrder): string {
-    if (order !== 'SCORE') return this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
-    const score = row.stats.avgScore;
+  private metric(row: BackendRankingCutoff, order?: RankingOrder): string {
+    if (order !== 'SCORE') {
+      return row.xpTotal == null ? '—' : this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
+    }
+    const score = row.stats?.avgScore;
     return score == null
       ? this.i18n.t('ranking.page.noScore')
       : this.i18n.t('ranking.page.meScore', {
@@ -324,14 +351,26 @@ export class RankingSettingsPageComponent {
     }
   }
 
+  protected selectFieldVisibility(field: RankingField, value: string | undefined): void {
+    const draft = this.draft();
+    if (!draft || this.saving() || (value !== 'VISIBLE' && value !== 'HIDDEN')) return;
+    const key = this.visibility() === 'COMPACT' ? 'compactHiddenFields' : 'fullHiddenFields';
+    const hidden = new Set(draft[key] ?? []);
+    if (value === 'HIDDEN') hidden.add(field);
+    else hidden.delete(field);
+    this.draft.set({ ...draft, [key]: [...hidden] });
+  }
+
   protected save(): void {
     const draft = this.draft();
     const endpoint = this.endpoint();
     if (!draft || !endpoint || this.saving()) return;
     this.saving.set(true);
-    this.saveFailed.set(false);
+    this.saveError.set(null);
     this.http
-      .put<ApiResponse<Settings>>(endpoint, draft, { context: skipErrorToast() })
+      .put<ApiResponse<Settings>>(endpoint, draft, {
+        context: skipErrorToast(),
+      })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
@@ -339,11 +378,16 @@ export class RankingSettingsPageComponent {
       .subscribe({
         next: response => {
           if (this.endpoint() !== endpoint) return;
-          this.stored.set(response.data);
+          const saved = normalizeRankingSettings(response.data);
+          if (!sameRankingSettings(saved, draft)) {
+            this.saveError.set(new Error('Roadmap did not persist the requested ranking settings'));
+            return;
+          }
+          this.stored.set(saved);
           this.toast.success(this.i18n.t('ranking.settings.saved'));
         },
-        error: () => {
-          if (this.endpoint() === endpoint) this.saveFailed.set(true);
+        error: error => {
+          if (this.endpoint() === endpoint) this.saveError.set(error);
         },
       });
   }

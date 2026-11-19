@@ -52,7 +52,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
    - The C# stacks exist: `aspnet-core` and `aspnet-core-efcore-sqlite`, with `language` `CSHARP` and the technology `csharp`.
    - Practical challenges are only created if the course has its GitHub organization linked, which is done from the course settings after the course is created; otherwise they stay pending until it is linked and the import is retried.
 9. **Challenge values**: `difficulty` is `BASIC`, `MEDIUM` or `ADVANCED`. `retries` is an integer at least 0. `approvalThreshold` is between 0 and 100.
-10. **Cohort**: `visibility` is `PUBLIC` or `PRIVATE`. `modality` is `PRESENTIAL`, `VIRTUAL` or `HYBRID`. `color` has the form `#RRGGBB`. `professors` are email addresses. `aiEnabled` is `true` or `false`.
+10. **Cohort**: `visibility` is `PUBLIC` or `PRIVATE`. `modality` is `PRESENTIAL`, `VIRTUAL` or `HYBRID`. `color` has the form `#RRGGBB`. `professors` are email addresses. `aiEnabled` is `true` or `false`. `biomes` is optional: a list, with no repeats and not empty, of the biomes available to the cohort. Valid values: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. If you leave `biomes` out, all of them are available.
 11. **No HTML**: no text contains tags or a `<` character. Write plain text.
 12. **No credentials**: do not include tokens, passwords or access keys.
 13. **Maximum lengths**: names and titles up to 200 characters, descriptions up to 2000, long descriptions up to 10000, statements up to 20000. **Cohort exceptions**: `displayName` up to 50 characters, `shortDescription` up to 150, `longDescription` up to 1500 and `classroom` up to 200. A question text up to 1000 characters and an option up to 500.
@@ -60,7 +60,8 @@ You will create a JSON file that describes a complete course for the TPI platfor
 15. **Unit, section, and challenge names**: at least 3 characters.
 16. **Quiz questions** (`options`): between 2 and 10 options, at least one with `"correct": true`. The same applies to `MULTIPLE_CHOICE` in theoretical challenges.
 17. **Maximum counts**: 30 units, 100 sections, 500 materials, 100 challenges and 1000 questions in total. The file does not exceed 512 KB.
-18. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
+18. **Publication**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON.
+19. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
 
 ## Course description
 

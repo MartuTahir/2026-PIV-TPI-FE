@@ -8,8 +8,6 @@ import {
   output,
 } from '@angular/core';
 
-import { Router } from '@angular/router';
-
 import {
   GenericCourseCard,
   GenericEmptyState,
@@ -20,11 +18,9 @@ import {
   GenericTabs,
   GenericText,
   GenericTitle,
-  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -42,16 +38,13 @@ import {
   hasXpMetrics,
   xpPercent,
 } from '../../data-access/student-courses.models';
-import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 
 /**
  * Student "Mis Cursos" screen section.
  *
- * Presentational: owns only toolbar UI state (tab, sort, search, grid/list
- * view) and renders the matching course cards (`screen-cursos-alumno`
- * mock). Emits the picked course cohort id and uses the
- * router solely for breadcrumb navigation; anything else stays in the
- * container.
+ * Presentational: owns only toolbar UI state (tab, sort, search) and renders
+ * the matching course cards (`screen-cursos-alumno` mock). Emits the picked
+ * course cohort id; anything else stays in the container.
  */
 @Component({
   selector: 'app-student-courses',
@@ -66,7 +59,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericSegmented,
     HelpHintComponent,
     GenericCourseCard,
-    StudentCourseCardComponent,
     TPipe,
   ],
   template: `
@@ -101,15 +93,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           (valueChange)="onSortChange($event)"
         />
       </div>
-      <div class="toolbar-actions">
-        <generic-segmented
-          size="sm"
-          [label]="'courses.list.view.group' | t"
-          [options]="viewOptions()"
-          [value]="view()"
-          (valueChange)="onViewChange($event)"
-        />
-      </div>
     </div>
 
     @if (visible().length === 0) {
@@ -117,19 +100,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         [title]="'courses.student.emptyTitle' | t"
         [description]="'courses.student.emptyDescription' | t"
       />
-    } @else if (view() === 'list') {
-      <div class="courses-rows" aria-live="polite">
-        @for (course of visible(); track course.id) {
-          <app-student-course-card
-            [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
-            (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
-            (openRoadmap)="openRoadmap.emit($event)"
-          />
-        }
-      </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
         @for (card of cards(); track card.course.id) {
@@ -210,19 +180,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       max-width: 20rem;
     }
 
-    .toolbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 1rem;
-    }
-
     /* Kit grid for course cards; every row is as tall as its tallest card, so all match. */
     .courses-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
       grid-auto-rows: 1fr;
       gap: var(--space-4);
+      min-width: 0;
     }
 
     /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
@@ -232,11 +196,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       --accent-primary-text: var(--accent-primary-fill);
 
       display: grid;
-    }
-
-    .courses-rows {
-      display: grid;
-      gap: 0.75rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -244,32 +205,14 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
 export class StudentCoursesComponent {
   protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
-  private readonly desktopViewport = inject(DesktopViewportService);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
-  /** The student opens a course in Adventure Mode (the 3D roadmap). */
-  readonly openRoadmap = output<string>();
 
   readonly tab = model<StudentCourseTab>('active');
   readonly sort = model<StudentCourseSort>('recent');
   readonly search = model('');
-  readonly view = model<ViewMode>('cards');
-
-  readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const options: GenericSegmentedOption[] = [
-      { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
-      { value: 'list', label: this.i18n.t('courses.list.view.list') },
-    ];
-    // The 3D view is the harbor, which only opens on a desktop.
-    return this.desktopViewport.isDesktop()
-      ? [...options, { value: '3d', label: this.i18n.t('courses.list.view.threeD') }]
-      : options;
-  });
 
   readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -282,16 +225,6 @@ export class StudentCoursesComponent {
   onSortChange(value: string): void {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
-    }
-  }
-
-  onViewChange(value: string): void {
-    if (value === '3d') {
-      void this.router.navigate(['/harbor']);
-      return;
-    }
-    if (value === 'cards' || value === 'list') {
-      this.view.set(value);
     }
   }
 

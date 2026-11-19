@@ -8,7 +8,7 @@ export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI
 /** Which challenges a SHIELD protects. */
 export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
-/** Whether a boost lasts for some minutes or for some exam attempts. */
+/** Whether a boost lasts for some minutes or for some attempts. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
 
 /** When a boost charge is spent. */

@@ -10,8 +10,8 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
-  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericListItem,
@@ -24,10 +24,9 @@ import { valueOr } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
 import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
-import { PAGE_SIZE } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -44,15 +43,14 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   imports: [
     OverlayFocusDirective,
     GenericButton,
+    GenericButtonStyle,
     AnnouncePaginationDirective,
     GenericCallout,
-    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericListItem,
     GenericPagination,
     GenericSpinner,
-    HelpHintBesideTitleDirective,
     HelpHintComponent,
     LegalTextComponent,
     TermsSectionChangeComponent,
@@ -60,7 +58,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terms-history.component.html',
-  styleUrl: './terms-history.component.css',
+  styleUrls: ['./terms-history.component.css', '../../../../shared/ui/security-row.css'],
 })
 export class TermsHistoryComponent {
   private readonly termsService = inject(TermsService);
@@ -80,7 +78,8 @@ export class TermsHistoryComponent {
   /** The current version's drawer was opened: reading it counts as having seen it. */
   readonly currentOpened = output<void>();
 
-  protected readonly pageSize = PAGE_SIZE.list;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
   protected readonly currentTerms = this.termsService.currentTermsResource();
@@ -106,13 +105,18 @@ export class TermsHistoryComponent {
   protected readonly versionResource = this.termsService.versionResource(this.openVersionCode);
 
   /** First retired version on the page being shown, 1-based. */
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   protected rangeFrom(): number {
-    return this.page() * this.pageSize + 1;
+    return this.page() * this.pageSize() + 1;
   }
 
   /** Last retired version on the page being shown, 1-based. */
   protected rangeTo(totalRetired: number): number {
-    return Math.min((this.page() + 1) * this.pageSize, totalRetired);
+    return Math.min((this.page() + 1) * this.pageSize(), totalRetired);
   }
 
   protected openCurrent(): void {

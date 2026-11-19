@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionBidsTableComponent } from './auction-bids-table.component';
 
 describe('AuctionBidsTableComponent pagination', () => {
-  it('shows ten bids per page and keeps the remaining eight available', () => {
+  it('shows twenty bids per page and keeps the remaining eight available', () => {
     TestBed.configureTestingModule({
       imports: [AuctionBidsTableComponent],
       providers: [provideSpanishI18n()],
@@ -17,7 +17,7 @@ describe('AuctionBidsTableComponent pagination', () => {
     const fixture = TestBed.createComponent(AuctionBidsTableComponent);
     fixture.componentRef.setInput(
       'bids',
-      Array.from({ length: 18 }, (_, index) => ({
+      Array.from({ length: 28 }, (_, index) => ({
         bidId: index + 1,
         studentId: `student-${index}`,
         displayName: `Student ${index}`,
@@ -29,12 +29,51 @@ describe('AuctionBidsTableComponent pagination', () => {
     fixture.detectChanges();
     const table = fixture.debugElement.query(By.directive(GenericTable))
       .componentInstance as GenericTable;
-    expect(table.pageSize()).toBe(10);
+    expect(table.pageSize()).toBe(20);
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('tbody tr')).toHaveLength(10);
-    table.page.set(2);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(20);
+    table.page.set(1);
     fixture.detectChanges();
     expect(root.querySelectorAll('tbody tr')).toHaveLength(8);
-    expect(root.textContent).toContain('Student 17');
+    expect(root.textContent).toContain('Student 27');
+  });
+});
+
+describe('AuctionBidsTableComponent new bids', () => {
+  it('marks the rows of the bids that just arrived with the kit tone and a hidden "new bid"', () => {
+    TestBed.configureTestingModule({
+      imports: [AuctionBidsTableComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(AuctionBidsTableComponent);
+    fixture.componentRef.setInput('bids', [
+      {
+        bidId: 2,
+        studentId: 's-2',
+        displayName: 'Lucía P.',
+        amount: 135,
+        placedAt: '2026-11-16T14:40:00Z',
+        status: 'WINNING',
+      },
+      {
+        bidId: 1,
+        studentId: 's-1',
+        displayName: 'Juan M.',
+        amount: 120,
+        placedAt: '2026-11-16T14:31:00Z',
+        status: 'ACTIVE',
+      },
+    ]);
+    fixture.componentRef.setInput('newBidIds', new Set(['2']));
+    fixture.detectChanges();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
+    expect(rows[0].textContent).toContain('Puja nueva');
+    expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+
+    fixture.componentRef.setInput('newBidIds', new Set());
+    fixture.detectChanges();
+    expect(rows[0].getAttribute('data-row-tone')).toBeNull();
   });
 });

@@ -2,16 +2,16 @@
   [(open)]="open"
   size="lg"
   [title]="title()"
-  [subtitle]="'theoretical.rubric.library.pickHint' | t"
-  [closeLabel]="'theoretical.rubric.library.close' | t"
+  [subtitle]="labels() + '.pickHint' | t"
+  [closeLabel]="labels() + '.close' | t"
   (closed)="reset()"
 >
   <div class="picker">
     <generic-search-field
-      [label]="'theoretical.rubric.library.searchLabel' | t"
+      [label]="labels() + '.searchLabel' | t"
       [showLabel]="true"
-      [placeholder]="'theoretical.rubric.library.searchPlaceholder' | t"
-      [clearLabel]="'theoretical.rubric.library.clearSearch' | t"
+      [placeholder]="labels() + '.searchPlaceholder' | t"
+      [clearLabel]="labels() + '.clearSearch' | t"
       [value]="typed()"
       (valueChange)="search($event)"
     />
@@ -20,25 +20,20 @@
       <div aria-busy="true">
         <generic-skeleton variant="text" [lines]="4" />
         <p class="visually-hidden" role="status">
-          {{ 'theoretical.rubric.library.loading' | t }}
+          {{ labels() + '.loading' | t }}
         </p>
       </div>
     } @else if (failure()) {
       <generic-callout tone="danger" density="compact">
         <p>{{ failure() }}</p>
         <button genericButton variant="secondary" size="sm" type="button" (click)="retry()">
-          {{ 'theoretical.rubric.library.retry' | t }}
+          {{ labels() + '.retry' | t }}
         </button>
       </generic-callout>
     } @else if (entries().length === 0) {
       <generic-empty-state
-        [title]="
-          (kind() === 'rubric'
-            ? 'theoretical.rubric.library.emptyRubrics'
-            : 'theoretical.rubric.library.emptyCriteria'
-          ) | t
-        "
-        [description]="'theoretical.rubric.library.emptyHint' | t"
+        [title]="labels() + (listsSets() ? '.emptyRubrics' : '.emptyCriteria') | t"
+        [description]="labels() + '.emptyHint' | t"
       />
     } @else {
       <ul class="results">
@@ -49,17 +44,15 @@
               @if (entry.description) {
                 <p class="result-description">{{ entry.description }}</p>
               }
-              @if (rubricOf(entry); as rubric) {
+              @if (rowsOf(entry); as rubric) {
                 <ul
                   class="result-criteria"
-                  [attr.aria-label]="
-                    'theoretical.rubric.library.criteriaOf' | t: { name: rubric.name }
-                  "
+                  [attr.aria-label]="labels() + '.criteriaOf' | t: { name: rubric.name }"
                 >
-                  @for (criterion of rubric.criteria; track criterion.key) {
+                  @for (criterion of rubric.rows; track criterion.key) {
                     <li>
                       {{
-                        'theoretical.rubric.library.criterionWeight'
+                        labels() + '.criterionWeight'
                           | t: { name: criterion.name, weight: criterion.weight }
                       }}
                     </li>
@@ -68,29 +61,31 @@
               }
             </div>
             @if (taken(entry)) {
-              <span class="result-taken">{{ 'theoretical.rubric.library.alreadyAdded' | t }}</span>
+              <span class="result-taken">{{ labels() + '.alreadyAdded' | t }}</span>
             } @else {
               <button
                 genericButton
                 variant="secondary"
                 size="sm"
                 type="button"
-                [attr.aria-label]="'theoretical.rubric.library.useNamed' | t: { name: entry.name }"
+                [attr.aria-label]="labels() + '.useNamed' | t: { name: entry.name }"
                 (click)="pick(entry)"
               >
-                {{ 'theoretical.rubric.library.use' | t }}
+                {{ labels() + '.use' | t }}
               </button>
             }
           </li>
         }
       </ul>
-      @if (total() > pageSize) {
+      @if (total() > pageSizeOptions[0]) {
         <generic-pagination
           appAnnouncePagination
-          [noun]="'theoretical.rubric.library.noun' | t"
+          [noun]="labels() + '.noun' | t"
           [total]="total()"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="noPageSizeChoices"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          (pageSizeChange)="onPageSizeChange($event)"
           [page]="page()"
           [showingLabel]="'common.pagination.showing' | t"
           [ofLabel]="'common.pagination.of' | t"

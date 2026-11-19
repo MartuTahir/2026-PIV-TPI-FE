@@ -32,6 +32,17 @@ describe('readChallengeAuthoringContext', () => {
     }
   });
 
+  it('reads the copilot instruction and drops one that is too long', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ copilotInstruction: '  Generá el práctico  ' }),
+      ),
+    ).toEqual({ copilotInstruction: 'Generá el práctico' });
+    expect(
+      readChallengeAuthoringContext(convertToParamMap({ copilotInstruction: 'a'.repeat(1_001) })),
+    ).toEqual({});
+  });
+
   it('reads the course context allowlisted fields', () => {
     expect(
       readChallengeAuthoringContext(

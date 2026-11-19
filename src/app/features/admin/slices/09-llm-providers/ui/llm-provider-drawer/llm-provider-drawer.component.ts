@@ -165,7 +165,21 @@ export class LlmProviderDrawerComponent {
 
   /** Non-secret fields (configuration) and secret fields (the key), as the protocol declares. */
   readonly configFields = computed(() =>
-    (this.protocol()?.credentialFields ?? []).filter(field => !field.secret),
+    (this.protocol()?.credentialFields ?? []).filter(field => {
+      if (field.secret) return false;
+      if (field.key !== 'sessionHeader') return true;
+      const saved = this.mode() === 'edit' && !!this.card()?.configuration['sessionHeader'];
+      const selected = this.mode() === 'add' && this.preset() === 'opencode';
+      try {
+        return (
+          saved ||
+          selected ||
+          new URL(this.value('baseUrl')).hostname.toLowerCase() === 'opencode.ai'
+        );
+      } catch {
+        return saved || selected;
+      }
+    }),
   );
   readonly secretFields = computed(() =>
     (this.protocol()?.credentialFields ?? []).filter(field => field.secret),
@@ -340,6 +354,7 @@ export class LlmProviderDrawerComponent {
       ...current,
       [NAME]: preset?.name ?? '',
       baseUrl: preset?.baseUrl ?? '',
+      sessionHeader: preset?.sessionHeader ?? '',
     }));
   }
 

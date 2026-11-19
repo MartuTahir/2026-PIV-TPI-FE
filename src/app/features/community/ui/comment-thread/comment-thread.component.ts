@@ -20,7 +20,6 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericDropdown,
-  GenericTextarea,
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
@@ -30,7 +29,10 @@ import {
   PostAttachment,
   PostComment,
 } from '../../data-access/community.models';
+import { commentMarkupFormat } from '../../data-access/content-format';
 import { canReport } from '../../data-access/thread-permissions';
+import { CommunityContentEditorComponent } from '../community-content-editor/community-content-editor.component';
+import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 import { PostAttachmentsComponent } from '../post-attachments/post-attachments.component';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { RelativeTimePipe } from '../relative-time.pipe';
@@ -38,7 +40,9 @@ import { ReportButtonComponent } from '../report-button/report-button.component'
 
 /**
  * Pure presentational comment block of a question or an answer: the compact list of its
- * comments plus, when the host opens it, a plain-text composer with a counter.
+ * comments plus, when the host opens it, a Markdown composer (write / preview tabs, formatting bar
+ * and a counter). Each comment is read in the format it was stored with: `TEXT` for the ones
+ * written before formats existed, `MARKDOWN` for the new ones.
  *
  * The host owns the requests: this component only validates the text (errors are recomputed
  * from the current value once a first submit was attempted) and reports what the person did.
@@ -53,7 +57,8 @@ import { ReportButtonComponent } from '../report-button/report-button.component'
     GenericCallout,
     GenericConfirmModal,
     GenericDropdown,
-    GenericTextarea,
+    CommunityContentEditorComponent,
+    CommunityMarkdownComponent,
     PostAttachmentsComponent,
     RelativeTimePipe,
     ReportButtonComponent,
@@ -123,16 +128,25 @@ export class CommentThreadComponent {
 
   protected readonly maxLength = MAX_COMMENT_LENGTH;
 
-  /** Text of the field, bound two-way to the kit textarea. */
+  /** Text of the field, bound two-way to the editor. */
   protected readonly draft = signal('');
+
+  /** Format the kit view reads a comment in. */
+  protected readonly commentFormat = (comment: PostComment) =>
+    commentMarkupFormat(comment.contentFormat);
+
+  /** The editor of the composer, to give it the focus. */
+  private readonly composerEditor = viewChild(CommunityContentEditorComponent);
 
   /** Whether a submit was attempted since the composer opened. */
   private readonly attempted = signal(false);
 
   /** Translation key of what is wrong with the current text, or an empty string. */
-  private readonly issueKey = computed(() =>
-    this.draft().trim() ? '' : 'community.thread.comments.errors.required',
-  );
+  private readonly issueKey = computed(() => {
+    const text = this.draft().trim();
+    if (!text) return 'community.thread.comments.errors.required';
+    return text.length > MAX_COMMENT_LENGTH ? 'community.thread.comments.errors.tooLong' : '';
+  });
 
   /** Error shown under the field: only after the first submit, then always up to date. */
   protected readonly errorKey = computed(() => (this.attempted() ? this.issueKey() : ''));
@@ -274,6 +288,6 @@ export class CommentThreadComponent {
   }
 
   private focusField(): void {
-    this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+    this.composerEditor()?.focus();
   }
 }

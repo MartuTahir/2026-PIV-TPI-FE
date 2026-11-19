@@ -26,7 +26,7 @@ const TEMPLATE: readonly WorkspaceFileDto[] = [
   'tests/composition-evaluation.json',
   'tests/grading.yml',
   'tests/reference/ar/edu/utn/student/StudentService.java',
-  'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+  `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java`,
 ].map(path => ({ path, content: `template ${path}` }));
 
 const paths = (files: readonly WorkspaceFileDto[]): string[] => files.map(file => file.path);
@@ -48,8 +48,8 @@ describe('Spring Boot bug-fixing sample', () => {
         `${ROOT}/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java`,
         `${ROOT}/src/test/java/ar/edu/utn/visible/ShippingCalculatorVisibleTest.java`,
         'tests/grading.yml',
-        'tests/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java',
-        'tests/src/test/java/ar/edu/utn/hidden/ShippingRulesTest.java',
+        `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java`,
+        `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/ShippingRulesTest.java`,
       ]),
     );
     expect(sample.filter(path => path.startsWith('src/'))).toEqual([]);
@@ -64,7 +64,7 @@ describe('Spring Boot bug-fixing sample', () => {
     expect(grading).not.toContain('java21-junit');
     for (const name of ['ShippingBoundaryTest', 'ShippingRulesTest']) {
       expect(grading).toContain(`ar.edu.utn.hidden.${name}`);
-      expect(paths(sample)).toContain(`tests/src/test/java/ar/edu/utn/hidden/${name}.java`);
+      expect(paths(sample)).toContain(`tests/${ROOT}/src/test/java/ar/edu/utn/hidden/${name}.java`);
     }
   });
 
@@ -99,7 +99,7 @@ describe('Spring Boot bug-fixing sample', () => {
       `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
       `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
       'tests/reference/ar/edu/utn/student/StudentService.java',
-      'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+      `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java`,
     ]) {
       expect(next).not.toContain(removed);
     }
@@ -130,6 +130,20 @@ describe('Spring Boot bug-fixing sample', () => {
     const next = replaceSpringBootExercise([...TEMPLATE, extra], ROOT, 'readme');
 
     expect(next).toContainEqual(extra);
+  });
+
+  it('removes the hidden tests an older draft still holds in the classic folder', () => {
+    const legacy = {
+      path: 'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+      content: 'legacy',
+    };
+    const next = paths(replaceSpringBootExercise([...TEMPLATE, legacy], ROOT, 'readme'));
+
+    expect(next).not.toContain(legacy.path);
+    expect(next.filter(path => path.includes('/hidden/'))).toEqual([
+      `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java`,
+      `tests/${ROOT}/src/test/java/ar/edu/utn/hidden/ShippingRulesTest.java`,
+    ]);
   });
 });
 
@@ -194,5 +208,46 @@ describe('Spring Boot bug-fixing sample over the JPA and H2 template', () => {
     expect(paths(replaceSpringBootExercise(once, ROOT, 'readme')).sort()).toEqual(
       paths(once).sort(),
     );
+  });
+});
+
+describe('Spring Boot sample grading.yml', () => {
+  const draftWith = (grading: string): WorkspaceFileDto[] =>
+    TEMPLATE.map(file =>
+      file.path === 'tests/grading.yml' ? { ...file, content: grading } : file,
+    );
+  const gradingOf = (files: readonly WorkspaceFileDto[]): string =>
+    files.find(file => file.path === 'tests/grading.yml')?.content ?? '';
+
+  it('keeps the profile, the limits and the other keys of the draft grading and replaces the suites', () => {
+    const header = [
+      'schemaVersion: 1',
+      'profile: java21-spring',
+      'limits:',
+      '  timeoutSec: 30',
+      '  memoryMb: 256',
+      'suites:',
+      '  - id: old',
+      '    name: "Old"',
+      '    points: 100',
+      '',
+    ].join('\n');
+
+    const grading = gradingOf(replaceSpringBootExercise(draftWith(header), ROOT, 'r'));
+
+    expect(grading).toContain('timeoutSec: 30');
+    expect(grading).toContain('memoryMb: 256');
+    expect(grading).not.toContain('id: old');
+    expect(grading).toContain('ar.edu.utn.hidden.ShippingBoundaryTest');
+  });
+
+  it('uses 60 s and 512 MB when the draft has no grading file', () => {
+    const draft = TEMPLATE.filter(file => file.path !== 'tests/grading.yml');
+
+    const grading = gradingOf(replaceSpringBootExercise(draft, ROOT, 'r'));
+
+    expect(grading).toContain('profile: java21-spring');
+    expect(grading).toContain('timeoutSec: 60');
+    expect(grading).toContain('memoryMb: 512');
   });
 });

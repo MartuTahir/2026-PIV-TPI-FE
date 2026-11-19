@@ -115,6 +115,9 @@ export class LlmProviderCardComponent {
    */
   readonly spent = input<string | null>(null);
 
+  /** Replaces the "Usado por N funciones" line when the host has its own wording; null keeps it. */
+  readonly usageText = input<string | null>(null);
+
   readonly action = output<ProviderCardAction>();
   /** The handle was used with the keyboard: the panel moves the card one place. */
   readonly moveRequested = output<-1 | 1>();
@@ -123,7 +126,7 @@ export class LlmProviderCardComponent {
   private readonly menu = viewChild(GenericDropdown);
 
   /** "Usado por 2 funciones", or "Sin uso" when no function uses the provider. */
-  readonly usageText = computed(() => {
+  readonly defaultUsageText = computed(() => {
     const count = this.card().usage?.length ?? 0;
     if (count === 0) {
       return this.i18n.t('admin.llm.providers.card.notInUse');

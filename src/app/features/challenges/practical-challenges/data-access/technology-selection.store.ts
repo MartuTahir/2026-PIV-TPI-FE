@@ -13,6 +13,7 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ProgrammingLanguage } from './practical-challenges.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -22,6 +23,7 @@ import {
   stackBlockCode,
   stackImpliedIds,
   stackPersistenceId,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -96,9 +98,18 @@ export class TechnologySelectionStore {
     const ticked = this.picked();
     const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
     const hasH2 = options.some(option => option.kind === 'persistence');
-    const takesType = (option: TechnologyOption): boolean =>
-      disabledReasonOf(option, type) === null;
     const pairs = options.flatMap(option => option.combinations);
+    // A standalone language that publishes no pair at all, in a catalog that publishes pairs for others,
+    // has no combination the backend can create for any type, so it is not offered as a dead end.
+    const catalogPublishesPairs = pairs.length > 0;
+    const takesType = (option: TechnologyOption): boolean =>
+      disabledReasonOf(option, type) === null &&
+      !(
+        catalogPublishesPairs &&
+        option.combinations.length === 0 &&
+        isStandaloneLanguage(option) &&
+        (option.kind === 'dual' || option.kind === 'backend')
+      );
     // A framework has no pairs of its own: the languages say with which modalities they can host it. An old
     // catalogue that publishes no pair for that frontend at all cannot say, so it is not hidden.
     const hostedFor = (option: TechnologyOption): boolean => {
@@ -128,8 +139,15 @@ export class TechnologySelectionStore {
     ];
   });
 
-  /** The execution function the author chose for a standalone JavaScript pick. */
-  readonly chosenFunction = this.answer.asReadonly();
+  /**
+   * The execution function the author chose for a standalone JavaScript pick. A function kept from
+   * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
+   * to the current one, so it reads as none and is never sent.
+   */
+  readonly chosenFunction = computed<ExecutionFunction | null>(() => {
+    const answer = this.asksExecutionFunction() ? this.answer() : null;
+    return answer && this.functionBlocks().includes(answer) ? null : answer;
+  });
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -169,7 +187,13 @@ export class TechnologySelectionStore {
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
-    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    if (
+      !stack ||
+      stackUnsupportedForType(stack, this.challengeType()) ||
+      !this.selection().includes(stack.technologyId)
+    ) {
+      return null;
+    }
     return chosen;
   });
 
@@ -201,6 +225,7 @@ export class TechnologySelectionStore {
     selection: this.selection(),
     chosenStack: this.chosenStack(),
     standaloneFrontends: this.standaloneFrontends(),
+    challengeType: this.challengeType() ?? null,
   }));
 
   /**
@@ -224,11 +249,15 @@ export class TechnologySelectionStore {
     const offered = new Set(this.offeredOptions().map(option => option.id));
     const blocks = this.stackBlocks();
     const chosen = this.chosenStackId();
-    return this.stackOptions().filter(
-      stack =>
-        stack.id === chosen ||
-        (offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED'),
-    );
+    const ticked = this.selection();
+    const type = this.challengeType();
+    return this.stackOptions().filter(stack => {
+      if (stackUnsupportedForType(stack, type)) return false;
+      if (stack.id === chosen) return true;
+      // Once something is ticked, a stack of another technology is not drawn, whatever blocks it.
+      if (ticked.length > 0 && !ticked.includes(stack.technologyId)) return false;
+      return offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED';
+    });
   });
 
   /**
@@ -269,15 +298,15 @@ export class TechnologySelectionStore {
 
   /**
    * Whether the execution function answers the current pick. The resolver only accepts it for a
-   * challenge written in that language alone: next to another technology it is refused, not
-   * ignored, so it is never sent.
+   * challenge written in JavaScript alone: next to another technology, or for any other language
+   * (TypeScript is also published as `dual`), it is refused, not ignored, so it is never sent.
    */
   private readonly asksExecutionFunction = computed(() => {
     if (this.singleTechnology()) return false;
     const selection = this.selection();
     if (selection.length !== 1) return false;
     const only = this.options().find(option => option.id === selection[0]);
-    return only?.kind === 'dual';
+    return only?.kind === 'dual' && only.language === ProgrammingLanguage.JavaScript;
   });
 
   private readonly droppedIds = signal<readonly string[]>([]);
@@ -327,7 +356,11 @@ export class TechnologySelectionStore {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      const implied = stack ? stackImpliedIds(stack, this.options()) : [];
+      if (!stack || stackUnsupportedForType(stack, this.challengeType())) {
+        untracked(() => this.stackChoice.set(null));
+        return;
+      }
+      const implied = stackImpliedIds(stack, this.options());
       const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
       if (survives) return;
       untracked(() => this.stackChoice.set(null));
@@ -348,7 +381,7 @@ export class TechnologySelectionStore {
     () => {
       const technologies = this.requested();
       if (technologies.length === 0) return undefined;
-      const answer = this.asksExecutionFunction() ? this.answer() : null;
+      const answer = this.chosenFunction();
       const challengeType = this.challengeType();
       return {
         technologies,
@@ -564,6 +597,10 @@ export class TechnologySelectionStore {
    * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    if (id != null) {
+      const offered = this.stackOptions().find(option => option.id === id);
+      if (offered && stackUnsupportedForType(offered, this.challengeType())) return;
+    }
     this.stackChoice.set(id);
     if (id == null) return;
     const stack = this.stackOptions().find(option => option.id === id);

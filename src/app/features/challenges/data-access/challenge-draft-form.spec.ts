@@ -15,6 +15,7 @@ import { TechnologyOption } from '../practical-challenges/data-access/technology
 import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
 import { FORM_PRACTICAL_TYPES } from '../practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { createChallengeDraftForm } from './challenge-draft-form';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
@@ -572,7 +573,7 @@ describe('createChallengeDraftForm with the real selection store', () => {
   });
 });
 
-describe('createChallengeDraftForm exam AI ceiling', () => {
+describe('createChallengeDraftForm tutor type', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
@@ -592,23 +593,90 @@ describe('createChallengeDraftForm exam AI ceiling', () => {
   const build = (): ReturnType<typeof createChallengeDraftForm> =>
     TestBed.runInInjectionContext(() => createChallengeDraftForm());
 
-  it('starts without a ceiling and sends the one the docent chose with the AI on', () => {
+  it('sends the tutor type the engine applies when the AI is on and none was chosen', () => {
     const form = build();
-    expect(form.settings().assessmentAiCeiling).toBeUndefined();
-
-    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'ASSISTED' }));
+    expect(form.settings().tutorMode).toBeUndefined();
 
     const sent = form.settingsToSend(true);
     expect(sent.llmAllowed).toBe(true);
-    expect(sent.assessmentAiCeiling).toBe('ASSISTED');
+    expect(sent.tutorMode).toBe('SOCRATIC_TUTOR');
   });
 
-  it('sends a null ceiling when the challenge does not allow the AI', () => {
+  it('sends the tutor type the docent chose with the AI on', () => {
     const form = build();
-    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'AGENT' }));
+
+    form.settings.update(current => ({ ...current, tutorMode: 'ASSISTED' }));
+
+    const sent = form.settingsToSend(true);
+    expect(sent.llmAllowed).toBe(true);
+    expect(sent.tutorMode).toBe('ASSISTED');
+  });
+
+  it('sends a null tutor type when the challenge does not allow the AI', () => {
+    const form = build();
+    form.settings.update(current => ({ ...current, tutorMode: 'AGENT' }));
 
     const sent = form.settingsToSend(false);
     expect(sent.llmAllowed).toBe(false);
-    expect(sent.assessmentAiCeiling).toBeNull();
+    expect(sent.tutorMode).toBeNull();
+  });
+  describe('a challenge saved with the retired "no AI" ceiling', () => {
+    it('loads with the AI off and no tutor type: the retired ceiling meant no AI', () => {
+      const form = build();
+
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      expect(form.settings().llmAllowed).toBe(false);
+      expect(form.settings().tutorMode).toBeNull();
+    });
+
+    it('is saved that way: AI off and a null tutor type, which clears the stored one', () => {
+      const form = build();
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      const sent = form.settingsToSend(form.settings().llmAllowed);
+
+      expect(sent.llmAllowed).toBe(false);
+      expect(sent.tutorMode).toBeNull();
+    });
+  });
+
+  it('loads a payload from before tutor_mode with its tutor from the deprecated ceiling', () => {
+    const form = build();
+
+    form.loadSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      llmAllowed: true,
+      assessmentAiCeiling: 'ASSISTED',
+    });
+
+    expect(form.settings().tutorMode).toBe('ASSISTED');
+    expect('assessmentAiCeiling' in form.settings()).toBe(false);
+    expect(form.settingsToSend(true).tutorMode).toBe('ASSISTED');
+  });
+
+  it('loads any other saved challenge as it is, filling what the version lacks', () => {
+    const form = build();
+
+    form.loadSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      llmAllowed: true,
+      tutorMode: 'AGENT',
+      maxScore: 10,
+    });
+    expect(form.settings().llmAllowed).toBe(true);
+    expect(form.settings().tutorMode).toBe('AGENT');
+    expect(form.settings().maxScore).toBe(10);
+
+    form.loadSettings(undefined);
+    expect(form.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
   });
 });

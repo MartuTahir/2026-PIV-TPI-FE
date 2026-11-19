@@ -11,7 +11,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 
-import { TheoryItemSummary } from '../../data-access/theory-bank.models';
+import { BankSort, TheoryItemSummary } from '../../data-access/theory-bank.models';
 
 import {
   BankRowAction,
@@ -53,8 +53,21 @@ describe('TheoryBankTableComponent', () => {
 
     expect(row['itemId']).toBe(7);
     expect(row['statement']).toBe('¿Capital de Francia?');
-    expect(row['type']).toBe('Opción múltiple');
-    expect(row['version']).toBe('v2 de 3');
+    expect(row['typeLabel']).toBe('Opción múltiple');
+    expect(row['versionLabel']).toBe('v2 de 3');
+  });
+
+  it('keeps the values the sortable cells order by apart from the text they show', () => {
+    const [first, second] = toBankRows(
+      i18n,
+      [item({ versionNumber: 9 }), item({ versionNumber: 10, createdAt: '2026-09-25T08:00:00Z' })],
+      formatter,
+    );
+
+    expect(first['type']).toBe('MULTIPLE_CHOICE');
+    expect(String(first['version']).localeCompare(String(second['version']))).toBeLessThan(0);
+    expect(first['createdAt']).toBe('2026-09-24T15:30:00Z');
+    expect(first['createdAtLabel']).toBe('formatted:2026-09-24T15:30:00Z');
   });
 
   it('lists categories only: a subcategory shows as its category, once', () => {
@@ -101,10 +114,13 @@ describe('TheoryBankTableComponent', () => {
       'itemId',
       'statement',
       'type',
+      'typeLabel',
       'version',
+      'versionLabel',
       'categories',
       'usage',
       'createdAt',
+      'createdAtLabel',
     ]);
   });
 
@@ -154,10 +170,10 @@ describe('TheoryBankTableComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.rows().length).toBe(2);
-    expect(fixture.componentInstance.rows()[1]['type']).toBe('Numérica');
+    expect(fixture.componentInstance.rows()[1]['typeLabel']).toBe('Numérica');
   });
 
-  it('lays out the page as it came, without searching, sorting nor paging on its own', () => {
+  it('lays out the page as it came, without searching nor paging on its own', () => {
     const fixture = TestBed.createComponent(TheoryBankTableComponent);
     const page = Array.from({ length: 12 }, (_, index) => item({ itemId: 100 - index }));
     fixture.componentRef.setInput('items', page);
@@ -165,9 +181,48 @@ describe('TheoryBankTableComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('input[type="search"], .search input')).toBeNull();
-    expect(fixture.componentInstance.columns().some(column => column.sortable)).toBe(false);
     expect(host.querySelectorAll('tbody tr').length).toBe(12);
     expect(host.querySelector('nav.pager')).toBeNull();
+  });
+
+  it('sorts by the headers of statement, type, version and last edit only', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.detectChanges();
+    const sortable = fixture.componentInstance
+      .columns()
+      .filter(column => column.sortable)
+      .map(column => column.key);
+
+    expect(sortable).toEqual(['statement', 'type', 'version', 'createdAt']);
+  });
+
+  it('asks the page for the order of a header, toggling asc and desc, and shows the order it has', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.detectChanges();
+    const emitted: BankSort[] = [];
+    fixture.componentInstance.sortChange.subscribe(sort => emitted.push(sort));
+    const host = fixture.nativeElement as HTMLElement;
+    const versionHeader = host.querySelectorAll<HTMLElement>('th.tpi-sortable-th')[2];
+
+    versionHeader.querySelector('button')?.click();
+    fixture.detectChanges();
+    expect(versionHeader.getAttribute('aria-sort')).toBe('ascending');
+    versionHeader.querySelector('button')?.click();
+    fixture.detectChanges();
+    expect(versionHeader.getAttribute('aria-sort')).toBe('descending');
+
+    expect(emitted).toEqual([
+      { field: 'version_number', direction: 'asc' },
+      { field: 'version_number', direction: 'desc' },
+    ]);
+
+    fixture.componentRef.setInput('sort', { field: 'updated_at', direction: 'desc' });
+    fixture.detectChanges();
+    const editedHeader = host.querySelectorAll<HTMLElement>('th.tpi-sortable-th')[3];
+    expect(editedHeader.getAttribute('aria-sort')).toBe('descending');
+    expect(versionHeader.getAttribute('aria-sort')).toBeNull();
   });
 
   it('names only the number of the latest version, which is what the bank lists', () => {

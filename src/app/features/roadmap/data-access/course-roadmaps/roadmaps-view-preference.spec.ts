@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../../core/utils/persisted-view-mode.util';
 import { readRoadmapsView, storeRoadmapsView } from './roadmaps-view-preference';
 
 describe('roadmaps view preference', () => {
@@ -12,6 +13,11 @@ describe('roadmaps view preference', () => {
 
   it('uses the management list when no preference exists', () => {
     expect(readRoadmapsView()).toBe('list');
+  });
+
+  it('adopts configured default view mode when no screen preference exists', () => {
+    localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'cards');
+    expect(readRoadmapsView()).toBe('cards');
   });
 
   it('remembers cards and allows changing back to list', () => {

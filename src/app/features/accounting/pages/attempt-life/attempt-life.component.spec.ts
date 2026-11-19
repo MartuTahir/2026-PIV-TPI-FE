@@ -50,6 +50,99 @@ describe('AttemptLifeComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the current course balance in the summary alongside the confirmed outcome', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
+  it('loads the reviewed student account in staff mode, not the staff account', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('staffView', true);
+    fixture.componentRef.setInput('studentId', 's-1');
+    render(true);
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/s-1')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(text()).toContain('+1');
+    expect(text()).toContain('No perdió vidas');
+  });
+
+  it('does not fall back to the staff account when the student is unknown', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('staffView', true);
+    render(true);
+    http.expectNone(req => req.url.startsWith('/api/accounting/'));
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+  });
+
+  it('shows a local error and retry for a 503 Accounting account failure while keeping Motor result visible, and recovers on retry', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('—');
+    expect(text()).toContain('Perdiste 1 vida');
+    const errorEl = host().querySelector('.account-error[role="alert"]');
+    expect(errorEl?.textContent).toContain('No pudimos cargar tus vidas actuales.');
+
+    const retryButton = errorEl?.querySelector<HTMLButtonElement>('generic-button button');
+    expect(retryButton).not.toBeNull();
+    retryButton?.click();
+    fixture.detectChanges();
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 4, maxLives: 5 });
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(host().querySelector('.account-error')).toBeNull();
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('renders nothing and reads nothing before the result', () => {
     render(false);
 
@@ -196,5 +289,32 @@ describe('AttemptLifeComponent', () => {
     expect(text()).not.toContain('No perdiste vidas');
     expect(text()).not.toContain('Perdiste 1 vida');
     expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+  });
+
+  it('uses accountNow when provided without requesting /accounts/me', () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('lifeOutcome', {
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta: 0,
+      reason: 'NO_HOLD',
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    fixture.componentRef.setInput('accountNow', {
+      observedAt: '2026-10-30T07:45:54Z',
+      currentLives: 4,
+      reservedLives: 0,
+      maxLives: 5,
+      totalBalance: 120,
+    });
+    render(true);
+
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('No perdiste vidas');
   });
 });

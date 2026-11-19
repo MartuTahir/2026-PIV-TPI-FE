@@ -138,16 +138,15 @@ export function auctionLotSummary(
     if (config.charges != null) {
       parts.push(i18n.t('marketplace.professor.auctions.lot.charges', { n: config.charges }));
     }
-    if (config.applicableChallenges) {
-      parts.push(
-        i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
-      );
-    }
-    // A missing flag is never shown as "allowed": tpi-market treats it as not usable.
-    if (config.usableInExams != null) {
-      parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
-    }
+    parts.push(...scopeParts(i18n, config));
     return parts.join(' · ');
+  }
+  if (lot?.itemType === 'AI_CREDITS') {
+    return config.creditsQuantity == null
+      ? ''
+      : i18n.t('marketplace.professor.auctions.lot.aiCredits', {
+          n: number.format(config.creditsQuantity),
+        });
   }
   if (lot?.itemType === 'LIFE') {
     if (config.livesGranted != null) {
@@ -175,7 +174,24 @@ export function auctionLotSummary(
       parts.push(i18n.t('marketplace.professor.auctions.lot.onPassOnly'));
     }
   }
+  parts.push(...scopeParts(i18n, config));
   return parts.join(' · ');
+}
+
+/** Where a shield or boost lot applies and whether it works in exams, as stored. */
+function scopeParts(
+  i18n: I18nPort,
+  config: Pick<NonNullable<AuctionLot['configuration']>, 'applicableChallenges' | 'usableInExams'>,
+): string[] {
+  const parts: string[] = [];
+  if (config.applicableChallenges) {
+    parts.push(i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`));
+  }
+  // A missing flag is shown as nothing, never guessed: it depends on the item and its template.
+  if (config.usableInExams != null) {
+    parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
+  }
+  return parts;
 }
 
 /**
@@ -246,6 +262,8 @@ export interface AuctionCardView {
   readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
+  /** Whether a student who withdraws may bid again; blind auctions only, empty otherwise. */
+  readonly rebidText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
   readonly durationMinutes?: number | null;
@@ -343,6 +361,9 @@ export function toAuctionCardView(
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
+    rebidText: blind
+      ? t(auction.allowRebidAfterWithdrawal === true ? 'rebid.allowed' : 'rebid.final')
+      : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
     durationMinutes: auction.durationMinutes,
     timeText,

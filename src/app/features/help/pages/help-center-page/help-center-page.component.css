@@ -4,9 +4,7 @@
 
 .help-center {
   width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: clamp(var(--space-4), 3vw, 3rem);
+  padding: clamp(var(--space-3), 1.5vw, var(--space-5));
   display: grid;
   gap: var(--space-6);
   color: var(--tpi-text);
@@ -17,54 +15,50 @@
   gap: var(--space-3);
 }
 
-/*
- * TODO(ui-kit): the labelled trigger of generic-filter (showLabel) reads --control-height,
- * --control-padding-x and --control-bg, which the kit only defines inside .tpi-tag-box. Without
- * them it shrinks to its text (22px) and sits below the search bar. These are the values of
- * generic-search-field, so both controls are 38px high and line up: if the kit changes the height
- * or the padding of the search field, these two values follow it.
- */
 generic-filter.categories {
   --control-height: 38px;
   --control-padding-x: 12px;
   --control-bg: var(--bg-app);
 }
 
-h1,
-h2,
-h3,
-p {
+.help-center h1,
+.help-center h2,
+.help-center h3,
+.help-center p {
   margin: 0;
 }
 
-h1 {
+.help-center h1 {
   font-size: var(--fs-title-1);
   line-height: 1.2;
   text-wrap: balance;
 }
 
-h2 {
+.help-center h2 {
   font-size: var(--fs-title-2);
   line-height: 1.35;
 }
 
-h3 {
+.help-center h3 {
   font-size: var(--fs-title-3);
 }
 
-p {
+.help-center p {
   line-height: 1.6;
 }
 
 .lead {
   color: var(--tpi-text-secondary);
-  max-width: 70ch;
   font-size: var(--fs-title-3);
 }
 
 .section-label {
   color: var(--tpi-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .muted {
@@ -79,7 +73,6 @@ p {
   padding: 0;
 }
 
-/* The results, and each group of tasks under the title of its category. */
 .results {
   display: grid;
   gap: var(--space-6);
@@ -118,7 +111,6 @@ p {
   gap: var(--space-6);
 }
 
-/* A screen guide says where its screen lives and links to it, under the purpose. */
 .screen-location {
   display: flex;
   flex-wrap: wrap;
@@ -226,4 +218,8 @@ p {
   .steps > li {
     gap: var(--space-2);
   }
+}
+
+.help-center > a {
+  justify-self: start;
 }

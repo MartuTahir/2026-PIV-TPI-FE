@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import {
   GoalContributionResponse,
+  GoalContributorsSummary,
   GoalStudentView,
 } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
@@ -64,6 +65,8 @@ describe('GoalDetailStudentPageComponent', () => {
     return response;
   });
 
+  const summary = signal<GoalContributorsSummary | undefined>(undefined);
+  const summaryError = signal<unknown>(undefined);
   const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => native().textContent ?? '';
   const show = (patch: Partial<GoalStudentView>): void => {
@@ -73,6 +76,8 @@ describe('GoalDetailStudentPageComponent', () => {
 
   beforeEach(async () => {
     value.set(baseGoal);
+    summary.set(undefined);
+    summaryError.set(undefined);
     loading.set(false);
     hasValue.set(true);
     error.set(undefined);
@@ -91,6 +96,7 @@ describe('GoalDetailStudentPageComponent', () => {
           provide: CourseGoalsStudentService,
           useValue: {
             get: vi.fn().mockReturnValue({ value, isLoading: loading, hasValue, error, reload }),
+            contributorsSummary: vi.fn().mockReturnValue({ value: summary, error: summaryError }),
             contribute,
           },
         },
@@ -151,7 +157,7 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
-    expect(native().querySelector('h2.tpi-sr-only')?.textContent).toContain(
+    expect(native().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
       'Escudo para el parcial',
     );
     expect(text()).toContain('Escudo dorado');
@@ -217,8 +223,57 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('Ya pagaste tu cuota.');
   });
 
-  it('never shows the contributors roster (D16)', () => {
+  it('never shows the professor contributors table', () => {
     expect(native().querySelector('generic-table, table')).toBeNull();
+  });
+
+  it('lists every contributor with name and amount (DEC-048)', () => {
+    summary.set({
+      goalId: 1,
+      contributors: [
+        {
+          displayName: 'Ana Pérez',
+          amount: 100,
+          isMe: false,
+          contributedAt: '2026-11-10T10:00:00',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const row = native().querySelector('app-goal-contributors .row');
+    expect(row?.textContent).toContain('Ana Pérez');
+    expect(row?.textContent).toContain('100');
+  });
+
+  it('keeps showing only the own contribution when the list fails', () => {
+    summary.set({
+      goalId: 1,
+      contributors: [
+        {
+          displayName: 'Ana Pérez',
+          amount: 100,
+          isMe: false,
+          contributedAt: '2026-11-10T10:00:00',
+        },
+      ],
+    });
+    summaryError.set(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(native().querySelector('app-goal-contributors')?.textContent).not.toContain('Ana Pérez');
+  });
+
+  it('does not request contributors summary until the goal has loaded', () => {
+    const service = TestBed.inject(CourseGoalsStudentService);
+    const summaryCall = (service.contributorsSummary as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0];
+    const goalIdFn = summaryCall[1] as () => string | undefined;
+
+    expect(goalIdFn()).toBe('10');
+
+    value.set(undefined);
+    expect(goalIdFn()).toBeUndefined();
   });
 
   it('tells a contributor of a funded item goal that they get the item', () => {
@@ -260,13 +315,31 @@ describe('GoalDetailStudentPageComponent', () => {
   it('keeps the goal title available as the detail page heading', () => {
     const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
     show({ title: longTitle });
-    const title = native().querySelector('h2.tpi-sr-only');
+    const title = native().querySelector('generic-title.tpi-sr-only');
     expect(title?.textContent.trim()).toBe(longTitle);
   });
 
-  it('keeps the detail title visually hidden so the info card leads', () => {
+  it('links back to the goals saying so, with no visible title over the goal card', () => {
     show({});
-    expect(native().querySelector('h2.tpi-sr-only')).not.toBeNull();
+
+    // The back link of the professor market screens: "Volver a …", the info card names the goal.
+    const back = native().querySelector<HTMLAnchorElement>('app-page app-back-link a');
+    expect(back?.getAttribute('href')).toContain('/goals');
+    expect(back?.textContent).toContain('Volver a metas');
+    expect(native().querySelector('app-page')).not.toBeNull();
+    expect(native().querySelector('generic-title.tpi-sr-only')).not.toBeNull();
+  });
+
+  it('stacks the goal and its contributors in one column and the clock and contributing in the other', () => {
+    show({});
+
+    // Each column stacks its own cards, so no card stretches to match the one beside it.
+    const classesOf = (column: string): string[] =>
+      Array.from(native().querySelectorAll(`.detail > .${column} > generic-card`)).map(
+        card => card.className.split(' ').find(c => c.endsWith('-card')) ?? '',
+      );
+    expect(classesOf('main-col')).toEqual(['info-card', 'people-card']);
+    expect(classesOf('side-col')).toEqual(['clock-card', 'contribute-card']);
   });
 
   it('tells a contributor of a failed refund goal that the coins came back', () => {
@@ -626,7 +699,8 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('keeps one heading per section under the page title', () => {
-    expect(native().querySelector('h2.tpi-sr-only')?.tagName).toBe('H2');
+    const pageHeading = native().querySelector('app-page generic-title [role="heading"]');
+    expect(pageHeading?.getAttribute('aria-level')).toBe('2');
     const sections = Array.from(
       native().querySelectorAll('.people-card section, .contribute-card section'),
     );

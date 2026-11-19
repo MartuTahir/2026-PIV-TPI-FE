@@ -50,7 +50,7 @@ import {
 import { StudentPet } from '../../data-access/student-pet';
 import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
 import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanics/machine-skin';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
@@ -113,6 +113,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView } from '../../data-access/attempt-summary';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
@@ -477,6 +478,12 @@ export class ArcadeWalkwayComponent {
   readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
 
   /**
+   * Whether the professor shows the correction. When not, the walkway shows no mark of right or
+   * wrong, no score and no way to the answers; the grade and the reward still show.
+   */
+  readonly correctionVisible = input(true);
+
+  /**
    * The key of each question by its version, once the attempt is graded in full: the review marks
    * the right options with it. Empty while a professor still owes a grade.
    */
@@ -621,12 +628,22 @@ export class ArcadeWalkwayComponent {
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
+  /** The items the attempt consumed, for the sign: what the classic summary says too. */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
+
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
-      ? step.coins
-      : 0;
+    if (!this.tourDone() || step?.kind !== 'settled' || !step.passed) {
+      return 0;
+    }
+    if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+      return 0;
+    }
+    return step.coins !== null && step.coins !== undefined && step.coins > 0 ? step.coins : 0;
   });
 
   /**
@@ -1475,14 +1492,30 @@ export class ArcadeWalkwayComponent {
     return Math.max(0, Math.min(Math.floor(level + 0.001) * step, keepLowest));
   });
 
-  /** What the status line says about the tour, for screen readers; empty before it. */
+  /**
+   * What the status line says about the tour, for screen readers; empty before it. It counts over
+   * the same questions as the sign (`signTotal`), and says what is left for the professor, so the
+   * two never disagree on the score.
+   */
   readonly tourStatus = computed(() => {
     this.i18n.lang();
     if (this.tourDone()) {
-      return this.i18n.t('arcadeWalkway.tourDone', {
-        correct: this.correctCount(),
-        total: this.questions().length,
-      });
+      const correct = this.correctCount();
+      const total = this.signTotal();
+      const pending = this.reviewPendingCount();
+      if (pending > 0) {
+        const left = this.i18n.t(
+          pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
+          { count: pending },
+        );
+        if (!this.correctionVisible()) {
+          return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${left}`;
+        }
+        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
+        return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${score}. ${left}`;
+      }
+      if (!this.correctionVisible()) return this.i18n.t('arcadeWalkway.finishTitle');
+      return this.i18n.t('arcadeWalkway.tourDone', { correct, total });
     }
     return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
   });
@@ -1599,6 +1632,9 @@ export class ArcadeWalkwayComponent {
 
   /** Questions still without an answer, for the warning at the door. */
   readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
+
+  /** H-59: nothing is answered yet, so delivering now would go out empty; the door warns about it. */
+  readonly noneAnswered = computed(() => this.questions().length > 0 && this.answeredCount() === 0);
 
   /** The jump button: to the next character still to talk to, or to the door. */
   readonly nextLabel = computed(() =>
@@ -3414,7 +3450,7 @@ export class ArcadeWalkwayComponent {
   outcomeOf(index: number): QuestionOutcome | null {
     const outcomes = this.outcomes();
     const question = this.questions()[index];
-    if (!outcomes || !question || !this.revealed(index)) {
+    if (!outcomes || !question || !this.revealed(index) || !this.correctionVisible()) {
       return null;
     }
     return outcomes[question.itemVersionId] ?? null;
@@ -3513,6 +3549,7 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
+    if (!this.correctionVisible()) return;
     if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
       this.reviewIndex.set(0);
   }

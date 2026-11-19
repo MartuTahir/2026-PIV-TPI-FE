@@ -26,6 +26,15 @@ export class FieldHelpComponent {
   readonly placement = input<PopoverPlacement>('left');
 
   protected readonly title = computed(() => this.help.name(this.field()));
-  protected readonly steps = computed(() => this.help.steps(this.field()));
+  /**
+   * Already translated text added as a last step while it is not empty (e.g. a condition that only
+   * applies at the moment). The marker stays the same; only its steps change.
+   */
+  readonly extraStep = input('');
+  protected readonly steps = computed(() => {
+    const steps = this.help.steps(this.field());
+    const extra = this.extraStep();
+    return extra ? [...steps, extra] : steps;
+  });
   protected readonly label = computed(() => this.help.label(this.field()));
 }

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
   buildPreviewDocument,
   descriptionToPlain,
@@ -7,9 +8,14 @@ import {
   isHtmlDescription,
   legacyPlainToHtml,
   normalizeDescription,
+  ownBackgroundColor,
   safeChallengeUrl,
   sanitizeDescriptionHtml,
+  sanitizeDescriptionHtmlChecked,
 } from './challenge-html.util';
+
+/** The text color of the shell in each theme, as the page reads it from the browser. */
+const TEXT = { light: '#1e293b', dark: '#f8fafc' } as const;
 
 describe('challenge HTML', () => {
   const kept: [string, string][] = [
@@ -196,6 +202,154 @@ describe('rich HTML descriptions', () => {
     expect(sanitizeStyle('display:flex;display:inline-block')).toBe(
       'display:flex;display:inline-block',
     );
+  });
+
+  it('rejects resource-loading and unknown CSS functions, including nested functions', () => {
+    for (const value of [
+      "image-set('https://evil.example/p.png' 1x)",
+      "-webkit-image-set('https://evil.example/p.png' 1x)",
+      "src('https://evil.example/p.png')",
+      "image('https://evil.example/p.png')",
+      "cross-fade('https://evil.example/p.png', red)",
+      'linear-gradient(red, image-set("https://evil.example/p.png" 1x))',
+      'element(#external)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+    expect(
+      sanitizeStyle('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)'),
+    ).toBe('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)');
+  });
+
+  it('rejects obfuscated resource-loading functions (case, spacing, comments, escapes)', () => {
+    for (const value of [
+      "IMAGE-SET('https://evil.example/p.png' 1x)",
+      "image-set   ('https://evil.example/p.png' 1x)",
+      "ima/**/ge-set('https://evil.example/p.png' 1x)",
+      "\\69mage-set('https://evil.example/p.png' 1x)",
+      '\\75rl(https://evil.example/p.png)',
+      'URL (https://evil.example/p.png)',
+      'expression(alert(1))',
+      'paint(evil)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+  });
+
+  it('returns a dark page background when the light theme text cannot read on it but the dark one can', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.dark)).toBe(
+      '#1a2a6c',
+    );
+    expect(ownBackgroundColor('<div style="background-color:#080816">x</div>', TEXT.dark)).toBe(
+      '#080816',
+    );
+    expect(ownBackgroundColor('<div style="background:#000">x</div>', TEXT.dark)).toBe('#000');
+  });
+
+  it('returns a light page background for the light theme', () => {
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.light)).toBe(
+      '#ffffff',
+    );
+    expect(ownBackgroundColor('<div style="background:#f1f5f9">x</div>', TEXT.light)).toBe(
+      '#f1f5f9',
+    );
+  });
+
+  it('reads the shell text as the browser reports it, in rgb()', () => {
+    const dark = 'rgb(248, 250, 252)';
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', dark)).toBe('#1a2a6c');
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', dark)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'rgb(30 41 59)')).toBe(
+      '#ffffff',
+    );
+  });
+
+  it('paints nothing when the shell text color cannot be read', () => {
+    for (const text of ['', 'currentcolor', 'transparent', 'red']) {
+      expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', text)).toBeNull();
+    }
+  });
+
+  it('rejects a background the active theme text cannot be read on', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.light)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.dark)).toBeNull();
+  });
+
+  it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const text = TEXT[theme];
+      for (const color of [
+        'transparent',
+        'inherit',
+        'initial',
+        'unset',
+        'revert',
+        'revert-layer',
+        'currentcolor',
+        'notacolor',
+        '#12345',
+        '#fff8',
+        '#888888',
+        'rgba(0,0,0,0.5)',
+        'white',
+        'navy',
+        'linear-gradient(#000,#111)',
+      ]) {
+        expect(ownBackgroundColor(`<div style="background:${color}">x</div>`, text)).toBeNull();
+      }
+    }
+  });
+
+  it('survives known mXSS payloads: the output is stable and has no active markup', () => {
+    const payloads = [
+      '<noscript><p title="</noscript><img src=x onerror=alert(1)>">x</p></noscript>',
+      '<style><a title="</style><img src=x onerror=alert(1)>">x</a></style>',
+      '<svg><style><a title="</style><img src=x onerror=alert(1)>"></style></svg>',
+      '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
+      '<form><math><mtext></form><form><mglyph><style></math><img src onerror=alert(1)>',
+      '<svg></p><style><a id="</style><img src=1 onerror=alert(1)>">',
+      '<p><template><img src=x onerror=alert(1)></template></p>',
+      '<div style="background:url(javascript:alert(1))">x</div>',
+    ];
+    for (const payload of payloads) {
+      const out = sanitizeDescriptionHtml(payload);
+      const doc = new DOMParser().parseFromString(out, 'text/html');
+      expect(doc.querySelector('img,svg,math,style,script,noscript,template,form')).toBeNull();
+      expect(doc.querySelector('[onerror],[onclick]')).toBeNull();
+      expect(sanitizeDescriptionHtml(out)).toBe(out);
+    }
+  });
+
+  it('says when the mXSS guard refuses the markup and shows only its text', () => {
+    const parse = DOMParser.prototype.parseFromString;
+    let calls = 0;
+    // The second sanitization reads the markup differently: the pattern the guard looks for.
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (
+      this: DOMParser,
+      text,
+      type,
+    ) {
+      // Each sanitization reads the text twice (DOMPurify, then the link pass): the fourth read is the
+      // body of the second sanitization.
+      const sanitizedRead = text === '<p>Hola <b>mundo</b></p>';
+      if (sanitizedRead) calls += 1;
+      return parse.call(this, sanitizedRead && calls === 4 ? '<p>changed</p>' : text, type);
+    });
+    try {
+      const result = sanitizeDescriptionHtmlChecked('<p>Hola <b>mundo</b></p>');
+      expect(result.rejected).toBe(true);
+      expect(result.html).toBe('<p>Hola mundo</p>');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does not flag a description that passes the guard', () => {
+    expect(sanitizeDescriptionHtmlChecked('<p>Hola</p>')).toEqual({
+      html: '<p>Hola</p>',
+      rejected: false,
+    });
+    expect(sanitizeDescriptionHtmlChecked('  ')).toEqual({ html: '', rejected: false });
   });
 
   it('keeps headings level one to six', () => {

@@ -1,0 +1,170 @@
+/** Most own sources a student can keep in one notebook (the default until `GET /` answers). */
+export const NOTEBOOK_MAX_OWN_SOURCES = 10;
+
+/** Biggest file a student can add as a source, in bytes (the default until `GET /` answers). */
+export const NOTEBOOK_MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+/** Most own sources a single question can be asked from; the backend answers 400 over it. */
+export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
+
+/** Longest own note, in characters (the default until `GET /` answers). */
+export const NOTEBOOK_MAX_NOTE_CHARS = 100_000;
+
+/** Shortest own note, in characters; the backend answers 422 under it. */
+export const NOTEBOOK_MIN_NOTE_CHARS = 100;
+
+/** Where a source comes from: the course material, or something the student added. */
+export type NotebookSourceOrigin = 'course' | 'own';
+
+/**
+ * What a source is. Course sources report `file`, `link` or `video` too; `note` is a text the
+ * student wrote in the notebook; `other` is the rest.
+ */
+export type NotebookSourceKind = 'file' | 'link' | 'video' | 'note' | 'other';
+
+/** Where an own source stands: only `ready` ones can be asked from. */
+export type NotebookSourceState = 'queued' | 'running' | 'ready' | 'failed';
+
+/** Why an own source failed, already in plain language, and whether trying again can help. */
+export interface NotebookSourceFailure {
+  readonly message: string;
+  readonly retryable: boolean;
+}
+
+/** A label the student put on their own sources to organise them. */
+export interface NotebookLabel {
+  readonly id: string;
+  readonly name: string;
+  readonly color: string | null;
+}
+
+/** One source of the notebook, from the course or the student's own. */
+export interface NotebookSource {
+  readonly id: string;
+  readonly name: string;
+  readonly origin: NotebookSourceOrigin;
+  readonly kind: NotebookSourceKind;
+  /** Title of the unit of a course source; `null` for the ones without a unit and the own ones. */
+  readonly unit: string | null;
+  /** Always `ready` for course sources. */
+  readonly state: NotebookSourceState;
+  readonly labels: readonly string[];
+  /** Only set when `state` is `failed`. */
+  readonly failure: NotebookSourceFailure | null;
+  /**
+   * Id of a course source in Cursos, to open the real material in its viewer. Only course sources
+   * carry it, and a backend that does not send it yet leaves it out: then there is no way to open it.
+   */
+  readonly contentId?: string | null;
+}
+
+/** `GET /llm/courses/{cohortId}/agent/notebook/sources`. */
+export interface NotebookSources {
+  readonly items: readonly NotebookSource[];
+  readonly labels: readonly NotebookLabel[];
+}
+
+/** The limits the backend applies to the notebook of a course. */
+export interface NotebookLimits {
+  readonly maxOwnSources: number;
+  readonly maxFileBytes: number;
+  readonly acceptedTypes: readonly string[];
+  /** Longest own note, in characters. */
+  readonly maxNoteChars: number;
+}
+
+/** `GET /llm/courses/{cohortId}/agent/notebook`. */
+export interface NotebookInfo {
+  /** `false` when the course has no AI or the agent is off: the notebook is not offered. */
+  readonly available: boolean;
+  readonly remainingQuestions: number;
+  readonly dailyQuota: number;
+  readonly limits: NotebookLimits;
+}
+
+/** The limits to apply while `GET /` has not answered. */
+export const DEFAULT_NOTEBOOK_LIMITS: NotebookLimits = {
+  maxOwnSources: NOTEBOOK_MAX_OWN_SOURCES,
+  maxFileBytes: NOTEBOOK_MAX_FILE_BYTES,
+  acceptedTypes: [],
+  maxNoteChars: NOTEBOOK_MAX_NOTE_CHARS,
+};
+
+/** Whether a source can be asked from now. */
+export function isAskable(source: NotebookSource): boolean {
+  return source.state === 'ready';
+}
+
+/** Whether a source is still being read, so the list is worth asking for again soon. */
+export function isProcessing(source: NotebookSource): boolean {
+  return source.state === 'queued' || source.state === 'running';
+}
+
+/** A conversation of the notebook besides the default one, which is implicit and not listed. */
+export interface NotebookConversation {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** Longest title of a conversation, in characters. */
+export const NOTEBOOK_CONVERSATION_TITLE_MAX = 120;
+
+/** How the text of a note is written. `html` is only ever read as text, never rendered. */
+export type NotebookNoteFormat = 'txt' | 'md' | 'html';
+
+/** What a student writes to create or edit a note. */
+export interface NotebookNoteRequest {
+  readonly title: string;
+  readonly content: string;
+  readonly format: NotebookNoteFormat;
+}
+
+/** `GET .../sources/notes/{id}`: an own note with its text, exactly as written. */
+export interface NotebookNote {
+  readonly id: string;
+  readonly title: string;
+  /** Shown as plain text, never as HTML. */
+  readonly content: string;
+  readonly format: NotebookNoteFormat;
+  readonly state: NotebookSourceState;
+  readonly labels: readonly string[];
+  readonly failure: NotebookSourceFailure | null;
+}
+
+export type NotebookTone = 'friendly' | 'formal' | 'encouraging' | 'direct';
+export type NotebookTeachingStyle = 'step_by_step' | 'examples' | 'analogies' | 'socratic';
+export type NotebookDepth = 'basic' | 'intermediate' | 'advanced';
+export type NotebookAnswerLength = 'brief' | 'normal';
+
+/** Body of `PUT .../profile`: how the student wants the agent to explain. A missing option takes its default. */
+export interface NotebookProfileInput {
+  readonly displayName?: string;
+  readonly tone?: NotebookTone;
+  readonly teachingStyle?: NotebookTeachingStyle;
+  readonly depth?: NotebookDepth;
+  readonly answerLength?: NotebookAnswerLength;
+  readonly instructions?: string;
+  /** Only for the profile of a conversation: also save it as the student's default. */
+  readonly saveAsDefault?: boolean;
+}
+
+/** `GET .../profile`: the tutor profile in force, with the catalog to build its form (4.95.0). */
+export interface NotebookProfile {
+  readonly displayName?: string | null;
+  readonly tone: NotebookTone;
+  readonly teachingStyle: NotebookTeachingStyle;
+  readonly depth: NotebookDepth;
+  readonly answerLength: NotebookAnswerLength;
+  readonly instructions?: string | null;
+  /** Where the profile in force comes from. */
+  readonly source: 'conversation' | 'default' | 'system';
+  readonly options: {
+    readonly tone: readonly NotebookTone[];
+    readonly teachingStyle: readonly NotebookTeachingStyle[];
+    readonly depth: readonly NotebookDepth[];
+    readonly answerLength: readonly NotebookAnswerLength[];
+  };
+  readonly limits: { readonly maxNameChars: number; readonly maxInstructionsChars: number };
+}

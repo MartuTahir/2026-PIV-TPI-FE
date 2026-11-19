@@ -18,6 +18,9 @@
     </div>
   </header>
 
+  <!-- Outside the gradebook states: a course without challenges still needs it to be archived. -->
+  <app-final-status-section [openOnArrival]="finalStatus() === 'open'" />
+
   <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
 
   @switch (view()) {
@@ -107,14 +110,16 @@
         }
       </div>
 
-      @if (totalElements() > pageSize) {
+      @if (totalElements() > pageSizeOptions[0]) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
             [total]="totalElements()"
             [noun]="'courses.grades.pagination.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"

@@ -39,7 +39,10 @@ export function validateCohortTags(
     : '';
 }
 
-/** Highest student limit accepted by the backend for a cohort. */
+/**
+ * Highest student limit tpi-course accepts for a cohort (`CohortSettingsValidator`). The settings
+ * form, the cohort modal and the course import all read it from here.
+ */
 export const MAX_STUDENTS_LIMIT = 350;
 
 /**
@@ -122,6 +125,8 @@ export interface UpdateCohortConfigurationRequest {
    * authorizes authoring only when this and `aiEnabled` are both explicitly true.
    */
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is available to the cohort. Omit it to keep the stored value. */
+  casinoEnabled?: boolean;
   settings?: CohortSettingsChanges;
 }
 

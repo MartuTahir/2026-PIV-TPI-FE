@@ -1,3 +1,12 @@
+@if (resultsVisibilityRetired()) {
+  <generic-callout
+    data-results-visibility-retired
+    tone="warning"
+    [title]="'challengeSettings.visibility.retiredAfterClose.title' | t"
+  >
+    {{ 'challengeSettings.visibility.retiredAfterClose.description' | t }}
+  </generic-callout>
+}
 <generic-card padding="sm" data-settings-group="attempt">
   <div class="settings-grid">
     <div class="field-with-help">

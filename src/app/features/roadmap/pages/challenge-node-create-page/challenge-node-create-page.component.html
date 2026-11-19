@@ -51,6 +51,12 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (roadmapStatus() === 'error') {
+      <app-error-state
+        [description]="'courseEditor.loadErrorBody' | t"
+        [retryLabel]="'courseEditor.retry' | t"
+        (retry)="store.reload()"
+      />
     } @else if (nodeMissing()) {
       <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
         <generic-button stateAction variant="ghost" (click)="cancel()">
@@ -76,163 +82,192 @@
 
           @switch (step()) {
             @case ('challenge') {
-              <div class="cn-grid cn-grid-side">
-                <!-- Narrow column: where the challenge comes from, its icon and how the node looks. -->
-                <generic-section-card
-                  [title]="'challengeNodeCreate.node.title' | t"
-                  [headingLevel]="3"
-                  fill
-                  stack
-                >
-                  <div class="cn-node">
-                    <div class="create-page cn-cards cn-source">
-                      <generic-segmented
-                        class="type-seg"
-                        [label]="'challengeNodeCreate.source.label' | t"
-                        [options]="sourceOptions()"
-                        [value]="source()"
-                        (valueChange)="setSource($event)"
-                      />
-                      @if (identityLocked()) {
-                        <generic-callout tone="info" density="compact" [live]="false">
-                          <p>{{ 'challengeNodeCreate.source.lockedHint' | t }}</p>
-                        </generic-callout>
-                      }
-                    </div>
-                    <generic-icon-picker
-                      class="cn-icons"
-                      [label]="'challengeNodeCreate.icon.title' | t"
-                      [options]="iconOptions()"
-                      [value]="iconKey()"
-                      [disabled]="saving()"
-                      (valueChange)="setIconKey($event)"
-                    >
-                      <ng-template genericIconPickerPreview let-option>
-                        <app-icon-3d [iconKey]="option.value" [size]="28" />
-                      </ng-template>
-                    </generic-icon-picker>
-                    <div
-                      class="cn-preview"
-                      role="group"
-                      [attr.aria-label]="'challengeNodeCreate.node.preview' | t"
-                    >
-                      <!-- The 3D icon draws once: a new one for each choice keeps it live. -->
-                      @for (key of [iconKey()]; track key) {
-                        <app-icon-3d
-                          class="cn-preview-icon"
-                          [iconKey]="key"
-                          [size]="64"
-                          [animated]="true"
-                        />
-                      }
-                      <p class="cn-preview-name">
-                        {{ nodeName() || ('challengeNodeCreate.node.untitled' | t) }}
-                      </p>
-                      <p class="cn-preview-meta">{{ previewMeta() }}</p>
-                    </div>
-                  </div>
-                </generic-section-card>
-
-                @if (ownsChallenge()) {
-                  <div class="create-page cn-cards">
-                    <div class="board">
-                      <!-- The practical modality and technologies are asked in «Contenido». -->
-                      <app-challenge-definition-card
-                        [(title)]="form.title"
-                        [(description)]="form.description"
-                        [(type)]="form.type"
-                        [(difficulty)]="form.difficulty"
-                        [hidePracticalFields]="true"
-                        [disabled]="saving() || (challengeLocked() && !nodeId())"
-                        [isTypeLocked]="
-                          (!!nodeId() && source() !== 'replacement') || challengeLocked()
-                        "
-                        [titleError]="titleError()"
-                        [descriptionError]="form.descriptionError()"
-                        [typeError]="form.typeError()"
-                        [difficultyError]="form.difficultyError()"
-                      />
-                      @if (challengeLocked()) {
-                        <generic-callout tone="info" density="compact" [live]="false">
-                          <p>{{ 'challengeNodeCreate.lockedHint' | t }}</p>
-                        </generic-callout>
-                      }
-                    </div>
-                  </div>
-                } @else {
+              @if (recoveryIsGuided()) {
+                <div class="create-page cn-cards">
                   <generic-section-card
-                    [title]="'challengeNodeCreate.existing.title' | t"
-                    [description]="'challengeNodeCreate.existing.description' | t"
+                    [title]="'recovery.type.title' | t"
                     [headingLevel]="3"
                     fill
                     stack
                   >
                     <div class="cn-stack cn-fill">
                       <generic-segmented
-                        [label]="'challengeNodeCreate.existing.filterLabel' | t"
-                        [options]="poolFilterOptions()"
-                        [value]="poolFilter()"
-                        (valueChange)="setPoolFilter($event)"
+                        [label]="'recovery.type.label' | t"
+                        [options]="recoveryTypeOptions()"
+                        [value]="form.type()"
+                        (valueChange)="setRecoveryType($event)"
                       />
-                      @if (node()?.challengeUnavailable && existingId() === node()?.challengeId) {
-                        <generic-callout
-                          tone="danger"
-                          [title]="'entityEditor.challengeArchivedTitle' | t"
-                        >
-                          {{ 'entityEditor.challengeArchivedBody' | t }}
-                        </generic-callout>
-                      }
-                      @if (poolFailed()) {
-                        <generic-callout tone="danger" density="compact" [live]="false">
-                          <p>{{ 'challengeNodeCreate.existing.loadError' | t }}</p>
-                          <generic-button action variant="ghost" size="sm" (click)="pool.reload()">
-                            {{ 'common.actions.retry' | t }}
-                          </generic-button>
-                        </generic-callout>
-                      }
-                      <app-searchable-select
-                        [label]="'challengeNodeCreate.existing.label' | t"
-                        [placeholder]="
-                          (poolLoading()
-                            ? 'challengeNodeCreate.existing.loading'
-                            : 'challengeNodeCreate.existing.placeholder'
-                          ) | t
-                        "
-                        [noResultsLabel]="'challengeNodeCreate.existing.noResults' | t"
-                        [options]="poolOptions()"
-                        [value]="existingId()"
-                        [disabled]="poolLoading() || saving() || identityLocked()"
-                        [required]="true"
-                        [error]="existingError()"
-                        (valueChange)="chooseExisting($event)"
-                      />
-                      <!-- The rest of the card shows the chosen challenge, or what to do first. -->
-                      @if (existing(); as chosen) {
-                        <div class="cn-existing">
-                          <p class="cn-existing-name">{{ chosen.title }}</p>
-                          <div class="cn-badges">
-                            <generic-badge tone="primary" appearance="soft" size="sm">
-                              {{ reviewTypeLabel() }}
-                            </generic-badge>
-                            <generic-badge tone="gold" appearance="soft" size="sm">
-                              {{ reviewDifficultyLabel() }}
-                            </generic-badge>
-                          </div>
-                          <p class="cn-existing-note">
-                            {{ 'challengeNodeCreate.review.existingRules' | t }}
-                          </p>
-                        </div>
-                      } @else {
-                        <div class="cn-existing is-empty">
-                          <p class="cn-existing-note">
-                            {{ 'challengeNodeCreate.existing.pickHint' | t }}
-                          </p>
-                        </div>
-                      }
+                      <p class="cn-field-hint">{{ 'recovery.type.hint' | t }}</p>
+                      <generic-callout tone="info" density="compact" [live]="false">
+                        <p>{{ 'recovery.type.rules' | t }}</p>
+                      </generic-callout>
                     </div>
                   </generic-section-card>
-                }
-              </div>
+                </div>
+              } @else {
+                <div class="cn-grid cn-grid-side">
+                  <!-- Narrow column: where the challenge comes from, its icon and how the node looks. -->
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.node.title' | t"
+                    [headingLevel]="3"
+                    fill
+                    stack
+                  >
+                    <div class="cn-node">
+                      <div class="create-page cn-cards cn-source">
+                        <generic-segmented
+                          class="type-seg"
+                          [label]="'challengeNodeCreate.source.label' | t"
+                          [options]="sourceOptions()"
+                          [value]="source()"
+                          (valueChange)="setSource($event)"
+                        />
+                        @if (identityLocked()) {
+                          <generic-callout tone="info" density="compact" [live]="false">
+                            <p>{{ 'challengeNodeCreate.source.lockedHint' | t }}</p>
+                          </generic-callout>
+                        }
+                      </div>
+                      <generic-icon-picker
+                        class="cn-icons"
+                        [label]="'challengeNodeCreate.icon.title' | t"
+                        [options]="iconOptions()"
+                        [value]="iconKey()"
+                        [disabled]="saving()"
+                        (valueChange)="setIconKey($event)"
+                      >
+                        <ng-template genericIconPickerPreview let-option>
+                          <app-icon-3d [iconKey]="option.value" [size]="28" />
+                        </ng-template>
+                      </generic-icon-picker>
+                      <div
+                        class="cn-preview"
+                        role="group"
+                        [attr.aria-label]="'challengeNodeCreate.node.preview' | t"
+                      >
+                        <!-- The 3D icon draws once: a new one for each choice keeps it live. -->
+                        @for (key of [iconKey()]; track key) {
+                          <app-icon-3d
+                            class="cn-preview-icon"
+                            [iconKey]="key"
+                            [size]="64"
+                            [animated]="true"
+                          />
+                        }
+                        <p class="cn-preview-name">
+                          {{ nodeName() || ('challengeNodeCreate.node.untitled' | t) }}
+                        </p>
+                        <p class="cn-preview-meta">{{ previewMeta() }}</p>
+                      </div>
+                    </div>
+                  </generic-section-card>
+
+                  @if (ownsChallenge()) {
+                    <div class="create-page cn-cards">
+                      <div class="board">
+                        <!-- The practical modality and technologies are asked in «Contenido». -->
+                        <app-challenge-definition-card
+                          [(title)]="form.title"
+                          [(description)]="form.description"
+                          [(type)]="form.type"
+                          [(difficulty)]="form.difficulty"
+                          [hidePracticalFields]="true"
+                          [disabled]="saving() || (challengeLocked() && !nodeId())"
+                          [isTypeLocked]="
+                            (!!nodeId() && source() !== 'replacement') || challengeLocked()
+                          "
+                          [titleError]="titleError()"
+                          [descriptionError]="form.descriptionError()"
+                          [typeError]="form.typeError()"
+                          [difficultyError]="form.difficultyError()"
+                        />
+                        @if (challengeLocked()) {
+                          <generic-callout tone="info" density="compact" [live]="false">
+                            <p>{{ 'challengeNodeCreate.lockedHint' | t }}</p>
+                          </generic-callout>
+                        }
+                      </div>
+                    </div>
+                  } @else {
+                    <generic-section-card
+                      [title]="'challengeNodeCreate.existing.title' | t"
+                      [description]="'challengeNodeCreate.existing.description' | t"
+                      [headingLevel]="3"
+                      fill
+                      stack
+                    >
+                      <div class="cn-stack cn-fill">
+                        <generic-segmented
+                          [label]="'challengeNodeCreate.existing.filterLabel' | t"
+                          [options]="poolFilterOptions()"
+                          [value]="poolFilter()"
+                          (valueChange)="setPoolFilter($event)"
+                        />
+                        @if (node()?.challengeUnavailable && existingId() === node()?.challengeId) {
+                          <generic-callout
+                            tone="danger"
+                            [title]="'entityEditor.challengeArchivedTitle' | t"
+                          >
+                            {{ 'entityEditor.challengeArchivedBody' | t }}
+                          </generic-callout>
+                        }
+                        @if (poolFailed()) {
+                          <generic-callout tone="danger" density="compact" [live]="false">
+                            <p>{{ 'challengeNodeCreate.existing.loadError' | t }}</p>
+                            <generic-button
+                              action
+                              variant="ghost"
+                              size="sm"
+                              (click)="pool.reload()"
+                            >
+                              {{ 'common.actions.retry' | t }}
+                            </generic-button>
+                          </generic-callout>
+                        }
+                        <app-searchable-select
+                          [label]="'challengeNodeCreate.existing.label' | t"
+                          [placeholder]="
+                            (poolLoading()
+                              ? 'challengeNodeCreate.existing.loading'
+                              : 'challengeNodeCreate.existing.placeholder'
+                            ) | t
+                          "
+                          [noResultsLabel]="'challengeNodeCreate.existing.noResults' | t"
+                          [options]="poolOptions()"
+                          [value]="existingId()"
+                          [disabled]="poolLoading() || saving() || identityLocked()"
+                          [required]="true"
+                          [error]="existingError()"
+                          (valueChange)="chooseExisting($event)"
+                        />
+                        <!-- The rest of the card shows the chosen challenge, or what to do first. -->
+                        @if (existing(); as chosen) {
+                          <div class="cn-existing">
+                            <p class="cn-existing-name">{{ chosen.title }}</p>
+                            <div class="cn-badges">
+                              <generic-badge tone="primary" appearance="soft" size="sm">
+                                {{ reviewTypeLabel() }}
+                              </generic-badge>
+                              <generic-badge tone="gold" appearance="soft" size="sm">
+                                {{ reviewDifficultyLabel() }}
+                              </generic-badge>
+                            </div>
+                            <p class="cn-existing-note">
+                              {{ 'challengeNodeCreate.review.existingRules' | t }}
+                            </p>
+                          </div>
+                        } @else {
+                          <div class="cn-existing is-empty">
+                            <p class="cn-existing-note">
+                              {{ 'challengeNodeCreate.existing.pickHint' | t }}
+                            </p>
+                          </div>
+                        }
+                      </div>
+                    </generic-section-card>
+                  }
+                </div>
+              }
             }
 
             @case ('rules') {
@@ -412,6 +447,11 @@
                           [timeLimitMax]="timeLimitMax"
                           [editableFields]="nodeEditableFields"
                           [itemsField]="false"
+                          [tutorInheritable]="true"
+                          [tutorInherited]="nodeAiInherited()"
+                          (tutorInheritedChange)="setNodeAiInherited($event)"
+                          [challengeTutorMode]="challengeTutorMode()"
+                          [aiLocked]="nodeAiLocked()"
                           [aiSwitches]="true"
                           [type]="form.type()"
                           [disabled]="saving()"
@@ -447,45 +487,6 @@
                     </div>
                   </div>
                 </div>
-              }
-              <!-- How the AI helps is the node's own choice: asked whenever the node uses the AI. -->
-              @if (asksAiMode()) {
-                <generic-section-card
-                  class="cn-ai-mode"
-                  [title]="'entityEditor.overrides.groups.ai' | t"
-                  [headingLevel]="3"
-                >
-                  <div class="cn-stack" [attr.inert]="saving() ? '' : null">
-                    <generic-option-cards
-                      name="node-ai-mode"
-                      density="compact"
-                      [label]="'entityEditor.ai.modeLabel' | t"
-                      [options]="aiModeOptions()"
-                      [value]="aiMode() ?? undefined"
-                      (valueChange)="pickAiMode($event)"
-                    />
-                    @if (aiMode() === 'AGENT') {
-                      <generic-option-cards
-                        name="node-agent-level"
-                        density="compact"
-                        [label]="'entityEditor.ai.levelLabel' | t"
-                        [options]="agentLevelOptions()"
-                        [value]="agentLevelChoice()"
-                        (valueChange)="pickAgentLevel($event)"
-                      />
-                    }
-                    @if (aiChoiceIncomplete()) {
-                      <p class="cn-ai-choice-required" role="status">
-                        {{
-                          (aiMode() === null
-                            ? 'entityEditor.ai.modeRequired'
-                            : 'entityEditor.ai.levelRequired'
-                          ) | t
-                        }}
-                      </p>
-                    }
-                  </div>
-                </generic-section-card>
               }
             }
 
@@ -576,8 +577,7 @@
                     stack
                   >
                     <div class="cn-stack cn-fill">
-                      <!-- The same picker as the «Prerrequisitos» step of a content node; an exam offers only
-                         whole units. -->
+                      <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
                       <app-prerequisite-finder
                         [sections]="prerequisiteTree()"
                         [selected]="prerequisiteIds()"
@@ -609,12 +609,7 @@
                             </button>
                           </p>
                         }
-                        <!-- An exam never falls back to «after the previous node»: it asks for a unit. -->
-                        @if (examUnitsMissing()) {
-                          <p class="cn-rule-error" role="alert">
-                            {{ 'challengeNodeCreate.course.examUnitsMissing' | t }}
-                          </p>
-                        } @else if (prerequisiteSummary().length === 0) {
+                        @if (prerequisiteSummary().length === 0) {
                           <p class="cn-rule-empty">
                             {{
                               (publishVisible()
@@ -661,25 +656,12 @@
             }
 
             @case ('content') {
-              <!-- Now or later; a theoretical quiz is written right below (the composer after the
-                   steps), a practical one in its editor once saved. While the quiz is written now,
-                   the choice sits in the head of its questions instead (see the composer below).
-                   A challenge that will be published cannot wait: «Más tarde» shows switched off;
-                   trying to go on without its content says so in a passing notice. -->
-              @if (!quizNow()) {
+              <!-- A theoretical quiz is written right below (the composer after the steps); a practical
+                   one in its editor once saved. -->
+              @if (!composesQuiz()) {
                 <div class="cn-content-head">
-                  @if (offersTiming()) {
-                    <div class="create-page cn-cards cn-source cn-timing">
-                      <ng-container [ngTemplateOutlet]="contentTimingChoice" />
-                    </div>
-                  }
                   <p class="cn-content-hint">
-                    {{
-                      (contentTiming() === 'later'
-                        ? 'challengeNodeCreate.content.laterHint'
-                        : 'challengeNodeCreate.content.practicalHint'
-                      ) | t
-                    }}
+                    {{ 'challengeNodeCreate.content.practicalHint' | t }}
                   </p>
                 </div>
               }
@@ -691,12 +673,6 @@
                 >
                   {{ 'challengeNodeCreate.content.practical.openEditor' | t }}
                 </generic-button>
-              } @else if (contentTiming() === 'later') {
-                <generic-section-card
-                  [title]="'challengeNodeCreate.content.laterTitle' | t"
-                  [description]="'challengeNodeCreate.content.laterDescription' | t"
-                  [headingLevel]="3"
-                />
               } @else if (!composesQuiz()) {
                 <!-- A practical challenge: how it is built on the left, generating it on the right. -->
                 <div class="cn-grid cn-grid-practical">
@@ -859,8 +835,9 @@
                       }
                     </div>
 
-                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, always on
-                         screen and enabled once picked), and what it is for. -->
+                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, enabled once
+                         picked; picked alone it appears when the backend asks for it, and next to
+                         another technology it is always there), and what it is for. -->
                     <ng-template #technologyRow let-row>
                       <div class="cn-tech-row" [class.is-picked]="row.picked">
                         <div class="cn-tech-pick">
@@ -1090,26 +1067,32 @@
                   }}
                 </generic-callout>
               }
-              <div class="cn-grid cn-grid-review">
-                <!-- The badge: the node as students will meet it on the map. -->
-                <generic-section-card
-                  [title]="'challengeNodeCreate.review.badgeTitle' | t"
-                  [headingLevel]="3"
-                  fill
-                  stack
+              <!-- The banner: the node as students will meet it on the map, and where its content
+                   stands. Named only when the page title does not name it; the steps above are the
+                   way back to change anything. -->
+              <generic-card>
+                <section
+                  class="cn-banner"
+                  [attr.aria-label]="'challengeNodeCreate.review.badgeTitle' | t"
                 >
-                  <div class="cn-hero">
+                  @if (!recoveryIsGuided()) {
                     <div class="cn-hero-icon" aria-hidden="true">
                       @for (key of [iconKey()]; track key) {
                         <app-icon-3d
                           class="cn-preview-icon"
                           [iconKey]="key"
-                          [size]="112"
+                          [size]="72"
                           [animated]="true"
                         />
                       }
                     </div>
-                    <p class="cn-hero-name">{{ nodeName() }}</p>
+                  }
+                  <!-- One low band, in columns: what the node is and where its content stands, what
+                       the quiz holds, and what saving does. They wrap under each other when narrow. -->
+                  <div class="cn-banner-col cn-banner-main">
+                    @if (reviewShowsName()) {
+                      <p class="cn-hero-name">{{ nodeName() }}</p>
+                    }
                     <div class="cn-badges">
                       <generic-badge tone="primary" appearance="soft" size="sm">
                         {{ reviewTypeLabel() }}
@@ -1117,47 +1100,71 @@
                       <generic-badge tone="gold" appearance="soft" size="sm">
                         {{ reviewDifficultyLabel() }}
                       </generic-badge>
+                      @if (!recoveryIsGuided()) {
+                        <generic-badge
+                          [tone]="publishVisible() ? 'success' : 'neutral'"
+                          [appearance]="publishVisible() ? 'soft' : 'outline'"
+                          size="sm"
+                        >
+                          {{
+                            (publishVisible()
+                              ? 'challengeNodeCreate.review.visibleOnPublish'
+                              : 'challengeNodeCreate.review.hidden'
+                            ) | t
+                          }}
+                        </generic-badge>
+                      }
                     </div>
-                    <generic-badge
-                      [tone]="publishVisible() ? 'success' : 'neutral'"
-                      [appearance]="publishVisible() ? 'soft' : 'outline'"
-                      size="sm"
-                    >
-                      {{
-                        (publishVisible()
-                          ? 'challengeNodeCreate.review.visibleOnPublish'
-                          : 'challengeNodeCreate.review.hidden'
-                        ) | t
-                      }}
-                    </generic-badge>
-                    <!-- Where the content stands: a check once configured, and the way back to it. -->
                     @if (source() === 'new') {
-                      <div class="cn-hero-content">
+                      <div class="cn-banner-content">
                         <span class="cn-field-label">
                           {{ 'challengeNodeCreate.review.contentLabel' | t }}
                         </span>
-                        <span class="cn-content-state" [class.is-done]="contentReady()">
-                          <generic-icon [name]="contentReady() ? 'check' : 'clock'" [size]="16" />
-                          {{ reviewContent() }}
-                        </span>
-                        <generic-button variant="ghost" size="sm" (click)="goTo(3)">
-                          {{ 'challengeNodeCreate.review.editContent' | t }}
-                        </generic-button>
+                        <generic-badge
+                          [tone]="reviewContent().tone"
+                          [appearance]="reviewContent().tone === 'neutral' ? 'outline' : 'soft'"
+                          size="sm"
+                        >
+                          {{ reviewContent().label }}
+                        </generic-badge>
+                        <span class="cn-content-detail">{{ reviewContent().detail }}</span>
                       </div>
                     }
-                    <p class="cn-next">
-                      {{
-                        (source() === 'existing' || nodeId()
+                  </div>
+                  <!-- What the quiz holds and how it is taken, once it has questions. -->
+                  @if (source() === 'new' && reviewQuestionTypes().length) {
+                    <div class="cn-banner-col cn-banner-quiz">
+                      <ul
+                        class="cn-question-types"
+                        [attr.aria-label]="'challengeNodeCreate.review.quiz.label' | t"
+                      >
+                        @for (type of reviewQuestionTypes(); track type.label) {
+                          <li>
+                            <generic-badge [tone]="type.tone" appearance="soft" size="sm">
+                              {{ type.label }}
+                            </generic-badge>
+                          </li>
+                        }
+                      </ul>
+                      <p class="cn-quiz-mode">{{ reviewQuizMode().join(' · ') }}</p>
+                    </div>
+                  }
+                  <p class="cn-banner-col cn-next">
+                    {{
+                      (recoveryIsGuided()
+                        ? 'recovery.reviewStep.next'
+                        : source() === 'existing' || nodeId()
                           ? 'challengeNodeCreate.review.nextExisting'
                           : publishVisible()
                             ? 'challengeNodeCreate.review.nextNew'
                             : 'challengeNodeCreate.review.nextNewDraft'
-                        ) | t
-                      }}
-                    </p>
-                  </div>
-                </generic-section-card>
+                      ) | t
+                    }}
+                  </p>
+                </section>
+              </generic-card>
 
+              <div class="cn-grid cn-grid-review">
                 <!-- What the challenge keeps: the same in every course that uses it. -->
                 <generic-section-card
                   [title]="
@@ -1176,7 +1183,7 @@
                       <div class="cn-stats">
                         @for (stat of reviewStats(); track stat.label) {
                           <generic-stat
-                            [class]="'cn-stat-' + stat.tone"
+                            appearance="plain"
                             [label]="stat.label"
                             [value]="stat.value"
                             [of]="stat.of ?? ''"
@@ -1201,7 +1208,7 @@
                       <generic-data-list [items]="reviewChallenge()" [columns]="2">
                         <ng-template genericDataValue="items">
                           @if (reviewItems().length) {
-                            <span class="cn-review-chips">
+                            <span class="cn-review-items">
                               @for (item of reviewItems(); track item.kind) {
                                 <span class="cn-review-item">
                                   <generic-item-icon [kind]="item.kind" [size]="20" />
@@ -1259,65 +1266,47 @@
                         [columns]="2"
                       />
                     }
-                    <div class="cn-review-actions">
-                      <generic-button variant="ghost" size="sm" (click)="goTo(0)">
-                        {{ 'challengeNodeCreate.review.editChallenge' | t }}
-                      </generic-button>
-                      @if (source() === 'new') {
-                        <generic-button variant="ghost" size="sm" (click)="goTo(1)">
-                          {{ 'challengeNodeCreate.review.editRules' | t }}
-                        </generic-button>
-                      }
-                    </div>
                   </div>
                 </generic-section-card>
 
                 <!-- What only this course decides: when and how its students meet the challenge. -->
-                <generic-section-card
-                  [title]="
-                    (source() !== 'new' || nodeId()
-                      ? 'challengeNodeCreate.scope.nodeTitle'
-                      : 'challengeNodeCreate.review.nodeTitle'
-                    ) | t
-                  "
-                  [description]="'challengeNodeCreate.review.nodeHint' | t"
-                  [headingLevel]="3"
-                  fill
-                  stack
-                >
-                  <div class="cn-review-body">
-                    <generic-data-list [items]="reviewNode()" [columns]="2">
-                      <ng-template genericDataValue="mandatory" let-item>
-                        <generic-badge
-                          [tone]="isMandatory() ? 'gold' : 'neutral'"
-                          [appearance]="isMandatory() ? 'soft' : 'outline'"
-                          size="sm"
-                        >
-                          {{ item.value }}
-                        </generic-badge>
-                      </ng-template>
-                      <ng-template genericDataValue="nodes">
-                        <ul class="cn-unlock-list">
-                          @for (name of reviewUnlock().nodes; track $index) {
-                            <li>{{ name }}</li>
-                          }
-                        </ul>
-                      </ng-template>
-                      <ng-template genericDataValue="units">
-                        <ul class="cn-unlock-list">
-                          @for (name of reviewUnlock().units; track $index) {
-                            <li>{{ name }}</li>
-                          }
-                        </ul>
-                      </ng-template>
-                    </generic-data-list>
-                    <div class="cn-review-actions">
-                      <generic-button variant="ghost" size="sm" (click)="goTo(2)">
-                        {{ 'challengeNodeCreate.review.editNode' | t }}
-                      </generic-button>
+                @if (!recoveryIsGuided()) {
+                  <generic-section-card
+                    [title]="
+                      (source() !== 'new' || nodeId()
+                        ? 'challengeNodeCreate.scope.nodeTitle'
+                        : 'challengeNodeCreate.review.nodeTitle'
+                      ) | t
+                    "
+                    [description]="'challengeNodeCreate.review.nodeHint' | t"
+                    [headingLevel]="3"
+                    fill
+                    stack
+                  >
+                    <div class="cn-review-body">
+                      <generic-data-list [items]="reviewNode()" [columns]="2">
+                        <ng-template genericDataValue="nodes">
+                          <ul class="cn-unlock-list">
+                            @for (name of reviewUnlock().nodes; track $index) {
+                              <li>{{ name }}</li>
+                            }
+                          </ul>
+                        </ng-template>
+                        <ng-template genericDataValue="units">
+                          <ul class="cn-unlock-list">
+                            @for (name of reviewUnlock().units; track $index) {
+                              <li>{{ name }}</li>
+                            }
+                          </ul>
+                        </ng-template>
+                      </generic-data-list>
                     </div>
-                  </div>
-                </generic-section-card>
+                  </generic-section-card>
+                } @else {
+                  <generic-callout tone="info" [title]="'recovery.reviewStep.rulesTitle' | t">
+                    <p>{{ 'recovery.reviewStep.rulesBody' | t }}</p>
+                  </generic-callout>
+                }
               </div>
             }
           }
@@ -1325,48 +1314,46 @@
           <!-- The quiz of a new theoretical challenge: on the page from the first step, shown only
                in «Contenido», so its questions survive going back and forth. Saved last. -->
           @if (composesQuiz()) {
-            <div
-              class="cn-quiz"
-              [class.is-hidden]="step() !== 'content' || contentTiming() === 'later'"
-            >
+            <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
               <app-compose-quiz-page
                 [embedded]="true"
-                [challengeId]="nodeId() ? existingId() : undefined"
-                [edit]="nodeId() ? '1' : undefined"
+                [challengeId]="nodeId() ? existingId() : (recoveryProposalId() ?? undefined)"
+                [edit]="nodeId() || recoveryProposalId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
                 [hostChallenge]="quizChallenge()"
+                [suggestedDocumentIds]="recoverySuggestedDocumentIds()"
+                [suggestedDocumentNames]="recoverySuggestedDocumentNames()"
+                [suggestedDocumentsReady]="recoveryContentsReady()"
+                [aiRetryDelaysMs]="recoveryRetryDelays()"
+                [autoGenerateAi]="recoveryGenerates() && form.type() !== 'PRACTICAL'"
+                [autoOpenAi]="
+                  recoveryGenerates() && !!recoveryGeneratedTitle() && step() === 'content'
+                "
+                (aiRetryExhausted)="onRecoveryGenerationExhausted()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
-              >
-                @if (quizNow() && offersTiming()) {
-                  <div quizHeadStart class="cn-timing">
-                    <ng-container [ngTemplateOutlet]="contentTimingChoice" />
-                  </div>
-                }
-              </app-compose-quiz-page>
+              />
             </div>
           }
         </section>
 
-        <!-- One choice, two places: above the step, or in the head of the questions while the
-             quiz is written now. Only one of them is on the page at a time. -->
-        <ng-template #contentTimingChoice>
-          <generic-segmented
-            class="type-seg"
-            size="sm"
-            [label]="'challengeNodeCreate.content.timingLabel' | t"
-            [options]="contentTimingOptions()"
-            [value]="contentTiming()"
-            (valueChange)="setContentTiming($event)"
-          />
-        </ng-template>
-
-        <footer class="cn-actions">
+        <footer class="cn-actions" appStickyActions>
           <!-- Back on the far left (from the second step); cancel and go on on the right. -->
           @if (stepIndex() > 0) {
             <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
               {{ 'challengeNodeCreate.actions.back' | t }}
             </generic-button>
+          }
+          <!-- Why «Siguiente» is off, before the actions, so it never sits between them. -->
+          @if (step() !== 'review' && !nodeId() && nextBlocked() && !nextGenerates()) {
+            <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
+              {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
+            </p>
+          }
+          @if (recoveryIsGuided() && step() === 'content' && !contentReady()) {
+            <p class="cn-next-hint" role="status" data-testid="recovery-content-hint">
+              {{ 'recovery.actions.reviewBlocked' | t }}
+            </p>
           }
           <generic-button
             class="cn-cancel"
@@ -1377,22 +1364,44 @@
             {{ 'common.actions.cancel' | t }}
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
-          @if (step() === 'review' || nodeId()) {
+          <!-- Editing saves from any step, and still walks the steps like the creation does. -->
+          @if (nodeId() && step() !== 'review') {
+            <generic-button
+              variant="secondary"
+              data-testid="edit-next-step"
+              [disabled]="saving()"
+              (click)="next()"
+            >
+              {{ 'common.actions.next' | t }}
+            </generic-button>
+          }
+          @if (recoveryJobId() && step() === 'review') {
+            <generic-button
+              variant="ghost"
+              [disabled]="saving()"
+              (click)="openRecoveryRegenerate()"
+            >
+              {{ 'recovery.regenerate' | t }}
+            </generic-button>
+            <generic-button variant="secondary" [disabled]="saving()" (click)="saveRecoveryDraft()">
+              {{ 'recovery.saveDraft' | t }}
+            </generic-button>
+            <generic-button variant="primary" [disabled]="saving()" (click)="publishRecovery()">
+              {{ 'recovery.publishAndCreate' | t }}
+            </generic-button>
+          } @else if (step() === 'review' || nodeId()) {
             <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
               {{ submitLabelKey() | t }}
             </generic-button>
           } @else {
-            @if (nextBlocked() && !nextGenerates()) {
-              <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
-                {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
-              </p>
-            }
             <generic-button
               variant="primary"
               data-testid="next-step"
               [attr.aria-busy]="generating() ? 'true' : null"
               [disabled]="
-                saving() || (nextGenerates() ? !challengeLocked() && !canGenerate() : nextBlocked())
+                saving() ||
+                (nextGenerates() ? !challengeLocked() && !canGenerate() : nextBlocked()) ||
+                (recoveryIsGuided() && step() === 'content' && !contentReady())
               "
               (click)="advance()"
             >
@@ -1405,12 +1414,58 @@
   }
 </app-page>
 
+@if (recoveryRegenerateOpen()) {
+  <generic-modal
+    size="sm"
+    [open]="true"
+    [title]="'recovery.regenerateTitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="recoveryRegenerateOpen.set(false)"
+  >
+    <p>{{ 'recovery.regenerateBody' | t }}</p>
+    <div footer class="recovery-modal-actions">
+      <generic-button variant="secondary" (click)="confirmRecoveryRegenerate(true)">
+        {{ 'recovery.saveDraftRegenerate' | t }}
+      </generic-button>
+      <generic-button variant="ghost" (click)="recoveryRegenerateOpen.set(false)">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" (click)="confirmRecoveryRegenerate(false)">
+        {{ 'recovery.confirmRegenerate' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (recoveryChangeOpen()) {
+  <generic-modal
+    size="sm"
+    [open]="true"
+    [title]="'recovery.changeTitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="recoveryChangeOpen.set(false)"
+  >
+    <p>{{ 'recovery.changeBody' | t }}</p>
+    <div footer class="recovery-modal-actions">
+      <generic-button variant="secondary" (click)="confirmRecoveryChange(true)">
+        {{ 'recovery.saveAndChange' | t }}
+      </generic-button>
+      <generic-button variant="ghost" (click)="recoveryChangeOpen.set(false)">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" (click)="confirmRecoveryChange(false)">
+        {{ 'recovery.discardAndChange' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
 @if (pendingNavigation()) {
   <generic-confirm-modal
     destructive
     [open]="true"
     [title]="'challengeForm.unsavedLeave.title' | t"
-    [message]="'challengeForm.unsavedLeave.description' | t"
+    [message]="leaveMessageKey() | t"
     [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
     [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
     (confirmed)="confirmLeave()"

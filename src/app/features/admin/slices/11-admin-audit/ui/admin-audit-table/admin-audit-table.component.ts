@@ -15,6 +15,12 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
+import {
+  auditFieldLabel,
+  auditReasonLabel,
+  auditValueLabel,
+  rawReasonOf,
+} from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -22,18 +28,24 @@ import {
   createdFieldCount,
   hasChange,
   isCreation,
+  isPlainObject,
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
 import {
+  auditActorDisplay,
+  courseCohortDisplayName,
   formatAuditTimestamp,
+  isUuid,
+  meaningfulSummaryLabel,
   personLabel,
   resourceKeyOf,
   resourceOf,
 } from '../../data-access/audit-entry.view';
 import {
-  auditActorLabelKey,
+  eventGroup,
   eventLabelKey,
+  entityTypeLabelKey,
   eventTone,
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
@@ -54,6 +66,8 @@ interface AuditRowView {
   actionCode: string;
   resource: string;
   resourceKey: string;
+  kind: string;
+  reason: string;
   change: string;
   hasChange: boolean;
 }
@@ -109,6 +123,14 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
                 · {{ row.role }}
               }
             </span>
+            <span class="card-line">
+              {{ 'admin.backoffice.audit.table.columns.kind' | t }}: {{ row.kind }}
+            </span>
+            @if (row.reason) {
+              <span class="card-line reason">
+                {{ 'admin.backoffice.audit.table.columns.reason' | t }}: {{ row.reason }}
+              </span>
+            }
             @if (row.change) {
               <span class="card-line change">{{ row.change }}</span>
             }
@@ -159,6 +181,9 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
         </ng-template>
+        <ng-template genericTableCell="reason" let-row>
+          <span class="reason">{{ row.reason }}</span>
+        </ng-template>
         <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
           <div class="table-actions">
@@ -188,6 +213,8 @@ export class AdminAuditTableComponent {
   readonly entries = input.required<AuditEntry[]>();
   /** Names of the accounts the entries mention, by account id; an id is never shown as it is. */
   readonly names = input<ReadonlyMap<string, string>>(new Map());
+  /** Course names by cohort id, passed down by the page container to name unlabeled cohort events. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
   /** How the page is laid out: a table, or one card per entry. */
@@ -236,6 +263,8 @@ export class AdminAuditTableComponent {
       { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
+      { key: 'kind', header: header('kind'), sortable: true },
+      { key: 'reason', header: header('reason'), width: '14rem' },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
@@ -257,36 +286,63 @@ export class AdminAuditTableComponent {
       resolving: this.resolving(),
     };
     const names = this.names();
+    const courseNames = this.courseNames();
     const { numberLocale, timeZone } = this.systemSettings.settings();
-    return this.entries().map(entry => ({
-      eventId: entry.eventId,
-      occurredAt: entry.occurredAt,
-      // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
-      occurredAtText:
-        formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
-      actor: auditActorLabelKey(entry.actorId)
-        ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
-        : personLabel(entry.actorId, names, naming),
-      role: this.roleName(entry.role),
-      action: this.named(eventLabelKey(entry.eventType), entry.eventType),
-      actionCode: entry.eventType,
-      resource: this.resourceName(entry, names, naming),
-      resourceKey: resourceKeyOf(entry),
-      change: this.changeText(entry),
-      hasChange: hasChange(entry),
-    }));
+    const translate = (key: string): string => this.i18n.t(key);
+    return this.entries().map(entry => {
+      const rawReason = rawReasonOf(entry);
+      return {
+        eventId: entry.eventId,
+        occurredAt: entry.occurredAt,
+        // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
+        occurredAtText:
+          formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
+        actor: auditActorDisplay(entry, { names, naming, translate }),
+        role: this.roleName(entry.role),
+        action: this.named(eventLabelKey(entry.eventType), entry.eventType),
+        actionCode: entry.eventType,
+        resource: this.resourceName(entry, names, naming, courseNames),
+        resourceKey: resourceKeyOf(entry),
+        kind: this.kindName(entry.entityType),
+        reason: rawReason !== null ? auditReasonLabel(this.i18n, rawReason) : '',
+        change: this.changeText(entry),
+        hasChange: hasChange(entry),
+      };
+    });
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.views().map(view => ({ ...view, reason: view.reason || MISSING_VALUE })),
+  );
 
-  /** Current name of the entity when the backend sends one, else the resource as a person or code. */
+  /** Known entity kinds are translated; unknown kinds remain distinct for traceability. */
+  private kindName(kind: string | null | undefined): string {
+    const value = kind?.trim() ?? '';
+    const key: string | null = entityTypeLabelKey(value);
+    if (value === '') {
+      return MISSING_VALUE;
+    }
+    return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
+  }
+
+  /** Current name of the entity when recorded, resolving courses via catalog, snapshot, or localized fallback. */
   private resourceName(
     entry: AuditEntry,
     names: ReadonlyMap<string, string>,
     naming: { unnamed: string; resolving: boolean },
+    courseNames: ReadonlyMap<string, string>,
   ): string {
-    const name = entry.summaryLabel?.trim() ?? '';
-    return name !== '' ? name : personLabel(resourceOf(entry), names, naming);
+    const name = meaningfulSummaryLabel(entry);
+    if (name !== '') {
+      return name;
+    }
+    if (entry.entityType === 'COURSE_COHORT') {
+      const resolved = courseCohortDisplayName(entry, courseNames);
+      return resolved !== ''
+        ? resolved
+        : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
+    }
+    return personLabel(resourceOf(entry), names, naming);
   }
 
   /** Opens the detail of an entry; the click must not also select the row. */
@@ -325,6 +381,16 @@ export class AdminAuditTableComponent {
     if (!hasChange(entry)) {
       return '';
     }
+    if (
+      eventGroup(entry.eventType) === 'courses' &&
+      isCreation(entry) &&
+      isPlainObject(entry.newValue)
+    ) {
+      const courseChange = this.courseChangeText(entry.eventType, entry.newValue);
+      if (courseChange !== null) {
+        return courseChange;
+      }
+    }
     const summary = changeSummary(entry);
     if (summary === null && isCreation(entry)) {
       // A new object did not change any field: it starts with them.
@@ -343,5 +409,40 @@ export class AdminAuditTableComponent {
       return this.i18n.t(`${TABLE_KEYS}.removedValue`, { value: summary.before });
     }
     return `${summary.before} → ${summary.after}`;
+  }
+
+  /** Summarizes single-state course event snapshots cleanly without "new record" wording. */
+  private courseChangeText(eventType: string, snapshot: Record<string, unknown>): string | null {
+    if (eventType === 'COURSE_COHORT_AI_TOGGLED') {
+      const raw = snapshot['ai_enabled'] ?? snapshot['aiEnabled'];
+      if (typeof raw === 'boolean') {
+        return `${auditFieldLabel(this.i18n, 'ai_enabled')}: ${auditValueLabel(this.i18n, 'ai_enabled', raw, String(raw))}`;
+      }
+    }
+    if (eventType === 'COURSE_COHORT_ACTIVATED' || eventType === 'COURSE_COHORT_ARCHIVED') {
+      const status = snapshot['status'];
+      if (typeof status === 'string' && status.trim() !== '') {
+        return auditValueLabel(this.i18n, 'status', status, status);
+      }
+    }
+    if (eventType === 'PROFESSOR_ASSIGNED' || eventType === 'PROFESSOR_UNASSIGNED') {
+      const rawName = snapshot['professor_name'] ?? snapshot['professorName'];
+      const rawId = snapshot['professor_id'] ?? snapshot['professorId'];
+      const professor =
+        typeof rawName === 'string' && rawName.trim() !== '' && !isUuid(rawName)
+          ? rawName.trim()
+          : typeof rawId === 'string' && rawId.trim() !== ''
+            ? auditValueLabel(this.i18n, 'professor_id', rawId, rawId)
+            : '';
+      const rawRole = snapshot['role'];
+      const role =
+        typeof rawRole === 'string' && rawRole.trim() !== ''
+          ? auditValueLabel(this.i18n, 'role', rawRole, rawRole)
+          : '';
+      if (professor && role) return `${professor} · ${role}`;
+      if (professor) return professor;
+      if (role) return role;
+    }
+    return null;
   }
 }

@@ -176,6 +176,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           sectionById: (id: string): Section | undefined =>
             sectionsSignal().find(section => section.id === id),
           ensureOpen: vi.fn(),
+          filterByGroup: vi.fn(),
           reload: vi.fn(),
           saveRules,
           addRelation,

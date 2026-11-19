@@ -1,0 +1,170 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { elementOf, textOf } from '../../../../../testing/dom.testing';
+import {
+  AttemptReviewPackage,
+  AttemptReviewSession,
+} from '../../../practical-challenges/data-access/attempt-review-package.models';
+import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
+import { AssessmentDeepLinkService } from '../../../practical-challenges/data-access/assessment-deep-link.service';
+import { AttemptReviewPackageComponent } from './attempt-review-package.component';
+
+const PACKAGE: AttemptReviewPackage = {
+  attemptId: 'a1',
+  studentId: 's1',
+  studentName: 'Test Student',
+  studentNumber: '001',
+  attemptNumber: 1,
+  challengeId: 'challenge-1',
+  challengeTitle: 'Test challenge',
+  submittedSha: '0123456789abcdef0123456789abcdef01234567',
+  submittedAt: '2026-10-10T10:30:00Z',
+  reviewMode: 'PREVIEW_FRONT',
+  archiveAvailable: true,
+  correctionAvailable: true,
+  files: null,
+  filesTruncated: false,
+  diff: null,
+  tests: { total: 10, passed: 9, failed: 1, skipped: 0 },
+  correction: null,
+  sql: null,
+};
+
+const SESSION: AttemptReviewSession = {
+  code: '7KQX-M2XP',
+  expiresAt: '2099-01-01T00:00:00Z',
+  launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+  downloadUrl: null,
+  windowsLaunchCommand: null,
+  unixLaunchCommand: null,
+};
+
+type FakeStatus = 'idle' | 'loading' | 'reloading' | 'error' | 'success';
+
+describe('AttemptReviewPackageComponent', () => {
+  let fixture: ComponentFixture<AttemptReviewPackageComponent>;
+  let packageValue: WritableSignal<AttemptReviewPackage | null>;
+  let status: WritableSignal<FakeStatus>;
+  let reload: ReturnType<typeof vi.fn>;
+  let createSession: ReturnType<typeof vi.fn>;
+  let openDeepLink: ReturnType<typeof vi.fn>;
+  let readId: () => string | undefined;
+
+  beforeEach(async () => {
+    packageValue = signal<AttemptReviewPackage | null>(PACKAGE);
+    status = signal<FakeStatus>('success');
+    reload = vi.fn();
+    createSession = vi.fn((): Observable<AttemptReviewSession> => of(SESSION));
+    openDeepLink = vi.fn(() => true);
+
+    const resource = {
+      status,
+      value: packageValue,
+      isLoading: () => false,
+      reload,
+    } as unknown as HttpResourceRef<AttemptReviewPackage | null | undefined>;
+
+    await TestBed.configureTestingModule({
+      imports: [AttemptReviewPackageComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AttemptReviewPackageService,
+          useValue: {
+            getReviewPackageResource: (
+              id: () => string | undefined,
+            ): HttpResourceRef<AttemptReviewPackage | null | undefined> => {
+              readId = id;
+              return resource;
+            },
+            createReviewSession: createSession,
+          },
+        },
+        { provide: AssessmentDeepLinkService, useValue: { open: openDeepLink } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AttemptReviewPackageComponent);
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.detectChanges();
+  });
+
+  function root(): HTMLElement {
+    return elementOf(fixture);
+  }
+
+  it('reads the package only when the teacher opens it', () => {
+    expect(readId()).toBeUndefined();
+
+    root().querySelector<HTMLButtonElement>('generic-disclosure .toggle')?.click();
+    fixture.detectChanges();
+
+    expect(readId()).toBe('a1');
+  });
+
+  it('summarizes the tests of the package', () => {
+    expect(textOf(root())).toContain('Paquete de entrega');
+    expect(textOf(root())).toContain('9 de 10 pruebas');
+    expect(textOf(root())).toContain('Ejecución en Desktop');
+    expect(textOf(root())).toContain('9 / 10');
+  });
+
+  it('offers the desktop run only for a review mode that can execute it', () => {
+    expect(root().querySelector('app-attempt-review-desktop-action')).not.toBeNull();
+
+    packageValue.set({ ...PACKAGE, reviewMode: 'TESTS_ONLY' });
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
+    expect(textOf(root())).not.toContain('Ejecución en Desktop');
+  });
+
+  it('tells the package failure in place and retries the read', () => {
+    status.set('error');
+    fixture.detectChanges();
+
+    expect(textOf(root())).toContain('No pudimos cargar el paquete de la entrega');
+    root().querySelector<HTMLButtonElement>('generic-button button')?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a skeleton while the first read is in flight', () => {
+    status.set('loading');
+    packageValue.set(null);
+    fixture.detectChanges();
+
+    expect(root().querySelector('generic-skeleton')).not.toBeNull();
+  });
+
+  it('says there is no package when the attempt closed without a delivery', () => {
+    packageValue.set({ ...PACKAGE, submittedSha: null });
+    fixture.detectChanges();
+
+    expect(textOf(root())).toContain('Todavía no hay una entrega para revisar');
+  });
+
+  it('asks for the one-time code and hands its deep link to the operating system', () => {
+    fixture.componentInstance.prepareSession();
+    fixture.detectChanges();
+
+    expect(createSession).toHaveBeenCalledWith('a1');
+    expect(openDeepLink).toHaveBeenCalledWith(SESSION.launchUri);
+    expect(textOf(root())).toContain('7KQX-M2XP');
+  });
+
+  it('explains a failed session request without the backend detail', () => {
+    createSession.mockReturnValue(throwError(() => new Error('backend said no')));
+    fixture.componentInstance.prepareSession();
+    fixture.detectChanges();
+
+    expect(textOf(root())).toContain('No pudimos preparar la ejecución');
+    expect(textOf(root())).toContain('Volvé a intentarlo en unos minutos.');
+    expect(textOf(root())).not.toContain('backend said no');
+  });
+});

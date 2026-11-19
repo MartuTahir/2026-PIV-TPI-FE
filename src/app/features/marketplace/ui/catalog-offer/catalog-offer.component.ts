@@ -13,12 +13,12 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
-  GenericIconName,
   GenericItemIcon,
   Tone,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
@@ -27,13 +27,11 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
-/** Shape and tone of the status next to its text, so the state is not told by colour alone. */
-const STATUS_MARKERS: Readonly<
-  Record<OfferPublicationState, { readonly icon: GenericIconName; readonly tone: Tone }>
-> = {
-  ACTIVE: { icon: 'check', tone: 'success' },
-  INACTIVE: { icon: 'minus', tone: 'neutral' },
-  EXPIRED: { icon: 'clock', tone: 'neutral' },
+/** Tone of the status badge. Color is paired with the visible text of the state. */
+const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
+  ACTIVE: { tone: 'success' },
+  INACTIVE: { tone: 'neutral' },
+  EXPIRED: { tone: 'neutral' },
 };
 
 /**
@@ -176,7 +174,7 @@ const STATUS_MARKERS: Readonly<
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              {{ offer().price }}
+              {{ priceText() }}
             </dd>
           </div>
           <div>
@@ -216,7 +214,6 @@ const STATUS_MARKERS: Readonly<
         [paused]="offer().paused"
         [statusLabel]="shop() ? null : offer().statusLabel"
         [statusTone]="statusMarker().tone"
-        [statusIcon]="statusMarker().icon"
         [art3d]="art3d"
       >
         <dl facts class="info">
@@ -224,7 +221,7 @@ const STATUS_MARKERS: Readonly<
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              <span class="tpi-num">{{ offer().price }}</span>
+              <span class="tpi-num">{{ priceText() }}</span>
             </dd>
           </div>
           <div>
@@ -247,6 +244,7 @@ const STATUS_MARKERS: Readonly<
 })
 export class CatalogOfferComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
@@ -310,6 +308,8 @@ export class CatalogOfferComponent {
     soldOut: false,
     unavailable: false,
   }));
+  /** Price grouped by thousands with the system number locale, as the student's shop card does. */
+  protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);

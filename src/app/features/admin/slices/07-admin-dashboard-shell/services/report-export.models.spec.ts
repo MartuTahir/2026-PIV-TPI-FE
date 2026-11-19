@@ -6,10 +6,12 @@ import {
   needsDefinition,
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
+  REPORT_EXPORT_TYPES,
   ReportExportJob,
   reportExportFileName,
   reportExportFileStamp,
   reportExportLabel,
+  reportExportLabelKey,
   requiresCourse,
 } from './report-export.models';
 
@@ -30,6 +32,14 @@ function job(overrides: Partial<ReportExportJob>): ReportExportJob {
 }
 
 describe('report-export.models', () => {
+  it('includes every offered type and the organization report without enabling AI exports', () => {
+    for (const option of REPORT_EXPORT_OPTIONS) {
+      expect(REPORT_EXPORT_TYPES).toContain(option.type);
+    }
+    expect(REPORT_EXPORT_TYPES).toContain('ORGANIZATION_SUMMARY');
+    expect(REPORT_EXPORT_TYPES).not.toContain('AI_CONSUMPTION_METRICS');
+  });
+
   it('requires a course for the cohort, teacher panel and students at risk reports only', () => {
     expect(requiresCourse('COHORT_SUMMARY')).toBe(true);
     expect(requiresCourse('TEACHER_PANEL')).toBe(true);
@@ -60,6 +70,11 @@ describe('report-export.models', () => {
     expect(reportExportLabel('STUDENTS_AT_RISK')).toBe('Alumnos en riesgo');
     expect(reportExportLabel('DYNAMIC_METRICS')).toBe('Métricas dinámicas');
     expect(reportExportLabel('PARAMETERS_AUDIT')).toBe('Auditoría de parámetros');
+  });
+
+  it('names the period report, which the export screen does not offer', () => {
+    expect(REPORT_EXPORT_OPTIONS.map(option => option.type)).not.toContain('ORGANIZATION_SUMMARY');
+    expect(reportExportLabelKey('ORGANIZATION_SUMMARY')).toBe('admin.settings.periodReport.title');
   });
 
   it('does not offer the AI consumption report, which the backend rejects with 501', () => {

@@ -1,5 +1,5 @@
 import type { CourseIntegrityRow } from './evidence-integrity';
-import { compareByAttention, reviewLevel, reviewRank } from './review-level';
+import { compareByAttention, reviewLevel, reviewRank, similarityLevel } from './review-level';
 
 const row = (
   attemptId: string,
@@ -18,6 +18,34 @@ const row = (
 });
 
 describe('review level', () => {
+  it('follows the level the backend calibrated over the score', () => {
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.95, similarityLevel: 'LOW' })).toBe(
+      'normal',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.45, similarityLevel: 'MEDIUM' })).toBe(
+      'grave',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.72, similarityLevel: 'HIGH' })).toBe(
+      'critical',
+    );
+    expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.45, similarityLevel: 'MEDIUM' })).toBe(
+      'critical',
+    );
+    expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.3, similarityLevel: 'LOW' })).toBe(
+      'grave',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null, similarityLevel: 'NONE' })).toBe(
+      'normal',
+    );
+  });
+
+  it('falls back to the shared thresholds when an older backend sends only the score', () => {
+    expect(similarityLevel({ maxSimilarity: null })).toBe('NONE');
+    expect(similarityLevel({ maxSimilarity: 0.59, similarityLevel: null })).toBe('LOW');
+    expect(similarityLevel({ maxSimilarity: 0.6 })).toBe('MEDIUM');
+    expect(similarityLevel({ maxSimilarity: 0.85 })).toBe('HIGH');
+  });
+
   it('is normal with no signal and no similar submission', () => {
     expect(reviewLevel({ priorityCount: 0, maxSimilarity: null })).toBe('normal');
     expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.59 })).toBe('normal');

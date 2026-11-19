@@ -43,6 +43,10 @@
       "p50": 1700,
       "p95": 3900
     },
+    "assistant": {
+      "p50": 1150,
+      "p95": 2800
+    },
     "authoring": {
       "p50": 2600,
       "p95": 6100
@@ -492,6 +496,19 @@
       "tokens_out": 840,
       "cost_usd": "0.0658",
       "errors": 0,
+      "non_ai": false,
+      "credential_id": "00000000-0000-4000-8000-000000000102"
+    },
+    {
+      "date": "2026-10-05",
+      "domain": "assistant",
+      "provider_key": "openai-compatible",
+      "model": "gpt-4o-mini",
+      "calls": 9,
+      "tokens_in": 7200,
+      "tokens_out": 1800,
+      "cost_usd": "0.0420",
+      "errors": 1,
       "non_ai": false,
       "credential_id": "00000000-0000-4000-8000-000000000102"
     },

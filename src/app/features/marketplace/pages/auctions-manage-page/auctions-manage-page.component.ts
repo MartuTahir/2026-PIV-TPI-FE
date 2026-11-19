@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -37,6 +38,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -48,6 +50,8 @@ import {
   AuctionResponse,
 } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   AUCTION_STATUS_GROUPS,
   AuctionAction,
@@ -69,12 +73,8 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 8;
-/** The auctions grid: 20rem tracks; the columns that fit set the page size (4 until measured). */
-const AUCTIONS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-4', columns: 4 };
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
@@ -267,6 +267,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -284,6 +285,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -299,6 +301,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [total]="total()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -430,14 +433,11 @@ export class AuctionsManagePageComponent {
   readonly sort = signal<AuctionSort>('schedule');
   /** Cards by default; the choice is remembered for the next visit. */
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(
-    () => this.view(),
-    LIST_PAGE_SIZE,
-    AUCTIONS_GRID,
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  readonly pageSize = persistedViewPageSize(() => this.view());
   /** One skeleton per auction of a page, shaped like the view. */
   protected readonly placeholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -449,9 +449,18 @@ export class AuctionsManagePageComponent {
   private readonly modeParam = (): AuctionMode | undefined =>
     AUCTION_MODES.find(mode => mode === this.modeFilter());
 
+  private readonly filtersKey = computed(() =>
+    JSON.stringify([
+      this.course(),
+      this.statusParam(),
+      this.modeParam(),
+      this.appliedSearch(),
+      this.sort(),
+      this.pageSize(),
+    ]),
+  );
   readonly requestedPage = linkedSignal({
-    source: () =>
-      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}|${this.pageSize()}`,
+    source: this.filtersKey,
     computation: () => 0,
   });
 
@@ -572,12 +581,51 @@ export class AuctionsManagePageComponent {
     );
   });
 
+  /** The page and filters of the last poll. A user query, command or retry starts a new baseline. */
+  private readonly listQuery = computed(() =>
+    JSON.stringify([this.filtersKey(), this.requestedPage()]),
+  );
+  private polledQuery: string | null = null;
+
+  /**
+   * What a background read may change in a card or row: its best bid and its status. Compared by
+   * auction, so another page, filter or sort never flashes; a command's own result does not either.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: this.listQuery,
+    fromBackground: () => {
+      const polled = this.polledQuery === this.listQuery();
+      this.polledQuery = null;
+      return polled;
+    },
+    snapshot: () => {
+      if (this.list.status() !== 'resolved') return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of untracked(this.pageItems)) {
+        values.set(`${auction.id}:bid`, auction.bidAmount ?? auction.bidText);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
+  });
+
   constructor() {
     clampToLastPage(
       this.requestedPage,
       () => (this.list.hasValue() ? this.list.value()?.page.totalElements : undefined),
       () => this.pageSize(),
     );
+
+    // Auctions get bids, open on schedule and end while the professor looks at the list: it and
+    // its totals are read again in the background. A tick is skipped while a read runs, while a
+    // command runs or while a dialog about one auction is open, so the list never shifts under it.
+    pollEvery(() => this.reloadInBackground(), {
+      intervalMs: AUCTION_LIST_POLL_MS,
+      isBusy: () =>
+        this.target() !== null ||
+        this.busyId() !== null ||
+        [this.list, ...this.statusTotalRequests, ...this.modeTotals].some(r => r.isLoading()),
+    });
   }
 
   readonly countLabel = computed(() => {
@@ -636,7 +684,7 @@ export class AuctionsManagePageComponent {
 
   setPageSize(size: number): void {
     // The page goes back to the first one by itself: the page size is part of its source.
-    this.sizing.pick(size);
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {
@@ -660,7 +708,19 @@ export class AuctionsManagePageComponent {
     this.modeFilter.set('ALL');
   }
 
+  /** Reads the list and its totals again after something the professor did (a command, a retry). */
   reloadAll(): void {
+    this.polledQuery = null;
+    this.reloadLists();
+  }
+
+  /** One tick of the poll: what it changes was done by someone else and flashes. */
+  private reloadInBackground(): void {
+    this.polledQuery = this.listQuery();
+    this.reloadLists();
+  }
+
+  private reloadLists(): void {
     this.list.reload();
     this.statusTotalRequests.forEach(total => total.reload());
     this.modeTotals.forEach(total => total.reload());

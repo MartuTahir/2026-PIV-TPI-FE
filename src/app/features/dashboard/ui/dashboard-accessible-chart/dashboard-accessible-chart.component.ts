@@ -22,6 +22,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -32,6 +33,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  * user, and the series must not rely on color alone.
  *
  * Supports switching between Donut, Vertical Bar, Horizontal Bar, and Accessible Table views.
+ *
+ * Content marked `headingEnd` is projected right after the heading (for example a help button),
+ * so it never competes with the view selector for the corner of the block.
  */
 export interface DashboardAccessibleChartTableData {
   readonly columns: GenericTableColumn[];
@@ -39,6 +43,22 @@ export interface DashboardAccessibleChartTableData {
 }
 
 export type DashboardChartView = 'donut' | 'bar' | 'bar-horizontal' | 'line' | 'table';
+
+/**
+ * Pixels the kit chart takes around its drawing for a caption of one line: the padding and the
+ * border of its card, the space above the caption and one line of it.
+ */
+const CHART_CAPTION_ROOM = 53;
+
+/**
+ * Pixels of one more line of the caption (13 px text at the 1.6 line height of the page). With a
+ * fixed height the drawing leaves room for it, so a caption that wraps on a narrow screen still
+ * fits in the height of the view instead of making the chart taller than the other views.
+ */
+const CHART_CAPTION_EXTRA_LINE = 21;
+
+/** Least height of the drawing, so a small fixed height never leaves a chart nobody can read. */
+const MIN_DRAWING_HEIGHT = 120;
 
 @Component({
   selector: 'app-dashboard-accessible-chart',
@@ -78,32 +98,49 @@ export class DashboardAccessibleChartComponent {
   readonly height = input<number | undefined>(undefined);
 
   /**
+   * Fixed height in pixels of the whole view under the heading, whichever view is shown, so
+   * changing the view does not move what is under the chart. Every view takes exactly that height,
+   * even with little to show: the chart is drawn smaller to leave room for a caption of up to two
+   * lines and its card fills the rest, and the horizontal bars and the table keep to it and scroll
+   * inside it when they hold more. Only a caption of three lines or more makes the chart taller
+   * (it is never cut). Without it every view is as tall as its content. A `height` given too
+   * still sets the drawing of the chart.
+   */
+  readonly viewHeight = input<number | undefined>(undefined);
+
+  /**
+   * Starts in `chartType` whatever the platform default view says (SYS-09). For a time series:
+   * the default is a categorical view (a donut, bars or the table) and a line drawn as a donut adds
+   * up its weeks as if they were parts of a whole. The person can still pick any view.
+   */
+  readonly ignoreDefaultView = input(false, { transform: booleanAttribute });
+
+  /**
    * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
    * Use it on a line: the kit draws the value labels only on bars, so the axis is what shows the
    * values of a line.
    */
   readonly valueAxis = input(false, { transform: booleanAttribute });
 
+  /**
+   * Fixed top of the scale of a bar or a line, as in the kit chart. With a value axis, a top the
+   * ticks divide into whole numbers keeps every tick a whole count. Without it the scale ends at
+   * the largest value.
+   */
+  readonly max = input<number | undefined>(undefined);
+
+  /**
+   * How the labels under the points of a bar or a line are laid out, as in the kit chart: `auto`
+   * drops some when they do not fit, `all` keeps every one and `rotate` keeps every one tilted.
+   */
+  readonly labelMode = input<'auto' | 'all' | 'rotate'>('auto');
+
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
 
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
-
-  /** Active view mode: donut, bar, bar-horizontal, line, or table. */
-  protected readonly activeView = linkedSignal<DashboardChartView>(() => this.chartType());
-
-  protected readonly isTableView = computed<boolean>(() => this.activeView() === 'table');
-  protected readonly isHorizontalBarView = computed<boolean>(
-    () => this.activeView() === 'bar-horizontal',
-  );
-
-  /** Backward-compatible viewMode indicator. */
-  protected readonly viewMode = computed<ViewMode>(() =>
-    this.activeView() === 'table' ? 'list' : 'cards',
-  );
-
-  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 
   // `translate()` is the reactive API: these follow the language, `t()` alone would not.
   protected readonly toggleLabel = this.i18n.translate('dashboards.common.toggleViewLabel');
@@ -132,6 +169,42 @@ export class DashboardAccessibleChartComponent {
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
   });
+
+  /** Manual view chosen by the user on this chart; resets only if the chartType input changes. */
+  private readonly manualView = linkedSignal<
+    'bar' | 'line' | 'donut' | 'bar-horizontal',
+    DashboardChartView | null
+  >({
+    source: () => this.chartType(),
+    computation: () => null,
+  });
+
+  /** Active view mode: donut, bar, bar-horizontal, line, or table. */
+  protected readonly activeView = computed<DashboardChartView>(() => {
+    const manual = this.manualView();
+    if (manual !== null) {
+      return manual;
+    }
+    const fallback = this.chartType();
+    if (this.ignoreDefaultView() || !this.systemSettings?.isLoaded()) {
+      return fallback;
+    }
+    const configured = this.systemSettings.settings().defaultChartType;
+    const isSupported = this.viewOptions().some(option => option.value === configured);
+    return isSupported ? configured : fallback;
+  });
+
+  protected readonly isTableView = computed<boolean>(() => this.activeView() === 'table');
+  protected readonly isHorizontalBarView = computed<boolean>(
+    () => this.activeView() === 'bar-horizontal',
+  );
+
+  /** Backward-compatible viewMode indicator. */
+  protected readonly viewMode = computed<ViewMode>(() =>
+    this.activeView() === 'table' ? 'list' : 'cards',
+  );
+
+  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
 
   protected readonly currentKitChartType = computed<'bar' | 'line' | 'donut'>(() => {
     const view = this.activeView();
@@ -194,19 +267,38 @@ export class DashboardAccessibleChartComponent {
     }));
   });
 
+  /**
+   * Height of the drawing of the kit chart: the `height` given, or the height of the view less
+   * the room of its card and of a caption of two lines.
+   */
+  protected readonly drawingHeight = computed<number | undefined>(() => {
+    const height = this.height();
+    const view = this.viewHeight();
+    if (height !== undefined || view === undefined) {
+      return height;
+    }
+    return Math.max(view - CHART_CAPTION_ROOM - CHART_CAPTION_EXTRA_LINE, MIN_DRAWING_HEIGHT);
+  });
+
+  /** CSS max height of the table, empty when the view has no fixed height. */
+  protected readonly tableMaxHeight = computed<string>(() => {
+    const view = this.viewHeight();
+    return view === undefined ? '' : `${view}px`;
+  });
+
   protected readonly effectivePageSize = computed<number>(() => {
     return Math.max(this.resolvedRows().length, 1);
   });
 
   protected setActiveView(view: string): void {
-    this.activeView.set(view as DashboardChartView);
+    this.manualView.set(view as DashboardChartView);
   }
 
   protected setViewMode(mode: ViewMode): void {
     if (mode === 'list') {
-      this.activeView.set('table');
+      this.manualView.set('table');
     } else {
-      this.activeView.set(this.chartType());
+      this.manualView.set(this.chartType());
     }
   }
 }

@@ -31,7 +31,7 @@
 
   @for (group of groups; track group) {
     <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
-      <div class="group-heading">
+      <div class="group-heading" [class.group-disabled]="!draft().groups[group].enabled">
         <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
         <app-help-hint [topic]="groupHelp[group]" />
       </div>
@@ -43,35 +43,41 @@
         [disabled]="locked()"
         (checkedChange)="updateEnabled(group, $event)"
       />
-      @if (group === 'dailyStreak') {
-        <generic-select
-          [label]="'courses.streaks.fields.dayRule' | t"
-          [options]="
-            ruleOptions(
-              'courses.streaks.rules.ANY_PASSED' | t,
-              'courses.streaks.rules.DAILY_GOAL' | t
-            )
-          "
-          [value]="draft().dayRule"
-          [disabled]="locked()"
-          [error]="fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''"
-          (valueChange)="updateRule($event)"
-        />
-      }
-      <div class="number-fields">
-        @for (field of fields[group]; track field) {
-          <generic-input
-            type="number"
-            [label]="'courses.streaks.fields.' + field | t"
-            [value]="draft().groups[group].values[field] ?? ''"
-            [min]="minimum(field)"
-            [step]="1"
-            [required]="true"
-            [disabled]="locked()"
-            [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
-            (valueChange)="updateNumber(group, field, $event)"
+      <div class="group-settings" [class.group-disabled]="!draft().groups[group].enabled">
+        @if (group === 'dailyStreak') {
+          <generic-select
+            [label]="'courses.streaks.fields.dayRule' | t"
+            [options]="
+              ruleOptions(
+                'courses.streaks.rules.ANY_PASSED' | t,
+                'courses.streaks.rules.DAILY_GOAL' | t
+              )
+            "
+            [value]="draft().dayRule"
+            [disabled]="locked() || !draft().groups[group].enabled"
+            [error]="
+              fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''
+            "
+            (valueChange)="updateRule($event)"
           />
         }
+        <div class="number-fields">
+          @for (field of fields[group]; track field) {
+            <generic-input
+              type="number"
+              [stepper]="false"
+              [label]="'courses.streaks.fields.' + field | t"
+              [value]="draft().groups[group].values[field] ?? ''"
+              [min]="minimum(field)"
+              [max]="maximum(field)"
+              [step]="1"
+              [required]="true"
+              [disabled]="locked() || !draft().groups[group].enabled"
+              [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
+              (valueChange)="updateNumber(group, field, $event)"
+            />
+          }
+        </div>
       </div>
     </section>
   }

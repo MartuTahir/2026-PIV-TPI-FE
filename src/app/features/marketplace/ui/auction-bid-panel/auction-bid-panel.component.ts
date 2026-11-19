@@ -73,6 +73,10 @@ const BLIND_QUICK_STEP = 10;
           <generic-callout tone="warning" density="compact" [live]="false">
             {{ 'marketplace.studentAuctions.bidPanel.excludedNotice' | t }}
           </generic-callout>
+        } @else if (isRefundPending()) {
+          <generic-callout tone="info" density="compact" [live]="false">
+            {{ 'marketplace.studentAuctions.bidPanel.refundPendingNotice' | t }}
+          </generic-callout>
         } @else if (blind()) {
           <generic-callout tone="warning" density="compact" [live]="false">
             {{ 'marketplace.studentAuctions.bidPanel.blindWarning' | t }}
@@ -82,7 +86,7 @@ const BLIND_QUICK_STEP = 10;
         }
 
         <dl class="tiles">
-          <div class="tile">
+          <div class="tile" [attr.data-flash]="flash().has('leader') ? 'true' : null">
             <dt>{{ 'marketplace.studentAuctions.bidPanel.leaderBid' | t }}</dt>
             @if (view() === 'VISIBLE') {
               <dd class="tpi-num">
@@ -135,7 +139,7 @@ const BLIND_QUICK_STEP = 10;
                 [ariaLabel]="'marketplace.studentAuctions.amountLabel' | t"
                 [value]="amount()"
                 [placeholder]="String(minimum())"
-                [disabled]="isSubmitting() || isExcluded()"
+                [disabled]="isSubmitting() || isBlocked()"
                 (valueChange)="amount.set($event)"
               />
               <button
@@ -159,7 +163,7 @@ const BLIND_QUICK_STEP = 10;
               <generic-button
                 size="sm"
                 [variant]="amountValue() === minimum() ? 'primary' : 'ghost'"
-                [disabled]="isSubmitting() || isExcluded()"
+                [disabled]="isSubmitting() || isBlocked()"
                 (click)="amount.set(String(minimum()))"
               >
                 {{ 'marketplace.studentAuctions.bidPanel.minimum' | t: { n: format(minimum()) } }}
@@ -168,7 +172,7 @@ const BLIND_QUICK_STEP = 10;
                 <generic-button
                   size="sm"
                   [variant]="amountValue() === chip.total ? 'primary' : 'ghost'"
-                  [disabled]="isSubmitting() || isExcluded() || chip.total > (max() ?? chip.total)"
+                  [disabled]="isSubmitting() || isBlocked() || chip.total > (max() ?? chip.total)"
                   (click)="amount.set(String(chip.total))"
                 >
                   {{ 'marketplace.studentAuctions.bidPanel.plus' | t: { n: format(chip.extra) } }}
@@ -244,6 +248,10 @@ export class AuctionBidPanelComponent {
   readonly balance = input.required<number | null>();
   readonly isSubmitting = input(false);
   readonly isExcluded = input(false);
+  /** The withdrawn bid's coins are still on their way back: no new bid until they are. */
+  readonly isRefundPending = input(false);
+  /** Values that just changed in a background read: `leader` tints the leading bid. */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly bid = output<number>();
   readonly withdraw = output<void>();
@@ -276,9 +284,23 @@ export class AuctionBidPanelComponent {
     return max !== null && max < this.minimum();
   });
 
-  protected readonly amount = linkedSignal(() =>
-    this.isLocked() || this.notEnough() ? '' : String(this.minimum()),
-  );
+  /**
+   * The amount in the field: the minimum by default. When the minimum moves (someone else bid, read
+   * in the background), an amount the student typed or picked stays if it still clears the new
+   * minimum; only the default, or an amount now too low, follows the minimum.
+   */
+  protected readonly amount = linkedSignal<{ blocked: boolean; minimum: number }, string>({
+    source: () => ({ blocked: this.isLocked() || this.notEnough(), minimum: this.minimum() }),
+    computation: (source, previous) => {
+      if (source.blocked) return '';
+      const fallback = String(source.minimum);
+      if (!previous || previous.source.blocked) return fallback;
+      const typed = previous.value.trim();
+      const value = Number(typed);
+      const chosen = typed !== '' && typed !== String(previous.source.minimum);
+      return chosen && Number.isInteger(value) && value >= source.minimum ? typed : fallback;
+    },
+  });
   protected readonly amountValue = computed(() => {
     const raw = this.amount().trim();
     return raw === '' ? NaN : Number(raw);
@@ -346,6 +368,9 @@ export class AuctionBidPanelComponent {
     });
   });
 
+  /** The student cannot bid now: excluded for good, or waiting for a refund. */
+  protected readonly isBlocked = computed(() => this.isExcluded() || this.isRefundPending());
+
   protected readonly canShowWithdraw = computed(
     () => this.blind() && !!this.myBid() && !this.isClosed() && !this.isExcluded(),
   );
@@ -355,14 +380,14 @@ export class AuctionBidPanelComponent {
       !this.isClosed() &&
       !this.isLocked() &&
       !this.isSubmitting() &&
-      !this.isExcluded() &&
+      !this.isBlocked() &&
       !Number.isNaN(this.amountValue()) &&
       this.error() === '' &&
       (!this.blind() || this.accepted()),
   );
 
   private readonly stepperEnabled = computed(
-    () => !this.isSubmitting() && !this.notEnough() && !this.isExcluded(),
+    () => !this.isSubmitting() && !this.notEnough() && !this.isBlocked(),
   );
 
   protected readonly canDecrease = computed(

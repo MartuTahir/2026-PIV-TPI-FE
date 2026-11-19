@@ -50,6 +50,18 @@ import {
 } from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { BROADCAST_MESSAGES_PAGE_SIZE, ChatService } from '../../data-access/chat.service';
+import { difusionErrorText } from '../../data-access/chat-difusion-errors';
+import {
+  DIFUSION_MAX_BODY_LENGTH,
+  DIFUSION_MAX_NAME_LENGTH,
+  DIFUSION_MAX_RECIPIENTS,
+} from '../../data-access/chat-difusion.limits';
+import {
+  DifusionPerson,
+  difusionTargets,
+  groupDifusionPeople,
+  isInCourses,
+} from '../../data-access/chat-difusion-people.logic';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -80,6 +92,7 @@ import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-pa
 import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
 import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
 import { ChatFirstMessageComponent } from '../../ui/chat-first-message/chat-first-message.component';
+import { ChatMuteToggleComponent } from '../../ui/chat-mute-toggle/chat-mute-toggle.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -87,15 +100,6 @@ import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'chat-panel';
-
-export interface DifusionRecipient {
-  readonly userId: string;
-  readonly name: string;
-  readonly role: string;
-  readonly courseId: string;
-  readonly courseName: string;
-  readonly courseTag: string;
-}
 
 /** Status the list consumes: the data layer `'idle'` folds into `'loading'`. */
 type ChatPanelListStatus = 'loading' | 'ready' | 'error';
@@ -121,6 +125,7 @@ interface PanelTabOption extends GenericSegmentedOption {
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
     ChatFirstMessageComponent,
+    ChatMuteToggleComponent,
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -180,7 +185,11 @@ export class ChatPanelPageComponent {
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
   readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
-  readonly canSendDifusion = computed(() => this.isProfessor() || this.isAdmin());
+  /**
+   * A diffusion is a private message to each person, so it belongs to whoever has a chat:
+   * professors. Administrators and gestores have none, and the server answers them 403.
+   */
+  readonly canSendDifusion = computed(() => this.isProfessor());
   /** Role filter the Notes strip follows. The panel itself no longer filters by role. */
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
   /** Classmates of the selected course. Users authorizes each one on `GET /users/notes`. */
@@ -407,6 +416,77 @@ export class ChatPanelPageComponent {
   readonly friendGroup = computed(() => {
     const target = this.state.target();
     return target?.kind === 'friend' ? target : null;
+  });
+
+  private readonly panelCoursePage = viewChild<CourseChannelPageComponent>('panelCoursePage');
+  private readonly panelDirectPage = viewChild<DirectConversationPageComponent>('panelDirectPage');
+
+  /** Conversation open in the dropdown panel (not the expanded overlay). */
+  readonly panelConversationTarget = computed(() => {
+    if (!this.state.isOpen() || this.expanded() || this.state.view() !== 'conversation') {
+      return null;
+    }
+    return this.state.target();
+  });
+
+  readonly panelIsDirectIndividual = computed(() => {
+    const target = this.panelConversationTarget();
+    if (target?.kind !== 'direct') return false;
+    return !this.panelDirectPage()?.isFriendGroup();
+  });
+
+  readonly panelSubheading = computed<string | null>(() => {
+    const target = this.panelConversationTarget();
+    this.i18n.lang();
+    const courseTyping = this.panelCoursePage()?.typingUserIds()?.length ?? 0;
+    const directTyping = this.panelDirectPage()?.typingUserIds()?.length ?? 0;
+    if (target?.kind === 'course') {
+      if (courseTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const channelId = this.panelCoursePage()?.channelId() ?? null;
+      const count = channelId ? this.presence.countOf(channelId) : null;
+      if (!count?.available) return null;
+      const key =
+        count.online === 0
+          ? 'chat.presence.count.none'
+          : count.online === 1
+            ? 'chat.presence.count.one'
+            : 'chat.presence.count.many';
+      return this.i18n.t(key, { count: count.online });
+    }
+    if (target?.kind === 'friend') {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const count = this.presence.countOf(target.conversationId);
+      if (!count.available) return null;
+      const key =
+        count.online === 0
+          ? 'chat.presence.count.none'
+          : count.online === 1
+            ? 'chat.presence.count.one'
+            : 'chat.presence.count.many';
+      return this.i18n.t(key, { count: count.online });
+    }
+    if (this.panelIsDirectIndividual()) {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
+      const status = this.panelDirectPage()?.peerPresence();
+      if (status === 'ONLINE') return this.i18n.t('chat.presence.online');
+      if (status === 'OFFLINE') return this.i18n.t('chat.presence.offline');
+      return null;
+    }
+    return null;
+  });
+
+  readonly panelPresenceDot = computed<boolean | null>(() => {
+    if (!this.panelIsDirectIndividual()) return null;
+    const status = this.panelDirectPage()?.peerPresence();
+    if (status === 'ONLINE') return true;
+    if (status === 'OFFLINE') return false;
+    return null;
   });
 
   /** Message of the group room a mention notification asked to show, if any (HU3/16). */
@@ -798,6 +878,14 @@ export class ChatPanelPageComponent {
    * Opens or closes the full-screen chat. The dropdown stays mounted while the dialog is open
    * (the dialog belongs to it) but is hidden; closing the dialog closes the dropdown too.
    */
+  /** Panel to open in the expanded conversation when expanding from a composer tool. */
+  readonly expandedOpenPoll = signal(false);
+
+  onExpandRequested(): void {
+    this.expandedOpenPoll.set(true);
+    this.setExpanded(true);
+  }
+
   setExpanded(open: boolean): void {
     this.expanded.set(open);
     this.expandedChange.emit(open);
@@ -805,6 +893,7 @@ export class ChatPanelPageComponent {
       this.hideDropdown();
       return;
     }
+    this.expandedOpenPoll.set(false);
     // The popover reuses one overlay pane for every opening, so the class that hid it has to go
     // now, or the dropdown would stay invisible the next time the chat button opens it.
     this.showDropdown();
@@ -1025,25 +1114,26 @@ export class ChatPanelPageComponent {
   /** Counters of the last message sent: how many got it out of how many. */
   readonly difusionLastResult = this.difusionHistoryStore.lastResult;
 
+  /**
+   * Everyone the sender can reach through an active course, once each: a person who shares two
+   * courses is one entry with both courses, not two rows.
+   */
+  private readonly difusionPeople = computed<readonly DifusionPerson[]>(() =>
+    groupDifusionPeople(
+      this.directoryPeople(),
+      new Map(this.difusionCourses().map(course => [course.id, course.name])),
+    ),
+  );
+
   /** People of the selected active courses. An empty selection keeps every active course. */
-  readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
-    const active = new Set(this.difusionCourses().map(course => course.id));
+  readonly difusionFilteredPeople = computed<readonly DifusionPerson[]>(() => {
     const selected = new Set(this.difusionCourseIds());
-    const all = this.directoryPeople().filter(
-      person => !!person.courseId && active.has(person.courseId),
-    );
-    const people = selected.size === 0 ? all : all.filter(p => selected.has(p.courseId ?? ''));
     const query = this.difusionQuery().trim().toLocaleLowerCase();
-    return people
-      .filter(p => !query || p.name.toLocaleLowerCase().includes(query))
-      .map(p => ({
-        userId: p.userId,
-        name: p.name,
-        role: p.role,
-        courseId: p.courseId ?? '',
-        courseName: this.data.courses().find(c => c.id === p.courseId)?.name ?? p.courseId ?? '',
-        courseTag: p.courseTag ?? '',
-      }));
+    return this.difusionPeople().filter(
+      person =>
+        isInCourses(person, selected) &&
+        (!query || person.name.toLocaleLowerCase().includes(query)),
+    );
   });
 
   /** True when every person in the current list is already checked. */
@@ -1062,13 +1152,25 @@ export class ChatPanelPageComponent {
 
   /** Recipients of the next message: the audience of the open campaign, or the people checked. */
   readonly difusionRecipientCount = computed(
-    () => this.difusionThread()?.recipients.length ?? this.difusionSelectedRecipients().size,
+    () => this.difusionThread()?.recipients.length ?? this.selectedDifusionRecipients().length,
+  );
+
+  /** Limits the server holds a campaign to, shown on the fields and in the warning. */
+  readonly difusionMaxRecipients = DIFUSION_MAX_RECIPIENTS;
+  readonly difusionNameMaxLength = DIFUSION_MAX_NAME_LENGTH;
+  readonly difusionBodyMaxLength = DIFUSION_MAX_BODY_LENGTH;
+
+  /** How many people have to come out of the list for the campaign to fit; zero when it fits. */
+  readonly difusionExtraRecipients = computed(() =>
+    Math.max(0, this.difusionRecipientCount() - DIFUSION_MAX_RECIPIENTS),
   );
 
   readonly canSendDifusionMessage = computed(
     () =>
       this.difusionDraft().trim().length > 0 &&
       this.difusionRecipientCount() > 0 &&
+      // The server refuses a campaign of more people than it takes: say so before, not after.
+      this.difusionExtraRecipients() === 0 &&
       !this.difusionSending() &&
       !this.difusionThreadLoading() &&
       // A campaign that failed to open may leave the previous audience checked.
@@ -1267,24 +1369,17 @@ export class ChatPanelPageComponent {
     this.difusionAppendKey.set(null);
   }
 
-  /** The people checked, once each, with the course that lets the sender write to them. */
+  /**
+   * The people checked, once each, with an active course they share with the sender. The server
+   * refuses the whole campaign when one recipient has an inactive course, so the course comes from
+   * the same active, filtered list the sender is looking at.
+   */
   private selectedDifusionRecipients(): BroadcastRecipient[] {
-    const selected = this.difusionSelectedRecipients();
-    const seen = new Set<string>();
-    const recipients: BroadcastRecipient[] = [];
-    for (const person of this.directoryPeople()) {
-      if (
-        !person.userId ||
-        !person.courseId ||
-        !selected.has(person.userId) ||
-        seen.has(person.userId)
-      ) {
-        continue;
-      }
-      seen.add(person.userId);
-      recipients.push({ userId: person.userId, courseId: person.courseId });
-    }
-    return recipients;
+    return difusionTargets(
+      this.difusionPeople(),
+      this.difusionSelectedRecipients(),
+      new Set(this.difusionCourseIds()),
+    );
   }
 
   /** Name of a person of the directory, or a neutral label when the roster does not have them. */
@@ -1297,12 +1392,8 @@ export class ChatPanelPageComponent {
 
   /** Why a diffusion message was not sent, in words the sender can act on. */
   private difusionErrorText(error: unknown): string {
-    const status = httpStatusOf(error);
-    if (status === 400 || status === 422) return this.i18n.t('chat.difusion.errors.validation');
-    if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
-    if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
-    if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    return this.i18n.t('chat.difusion.sendFailed');
+    const text = difusionErrorText(error);
+    return this.i18n.t(text.key, text.params);
   }
 
   selectExpandedTab(value: string): void {

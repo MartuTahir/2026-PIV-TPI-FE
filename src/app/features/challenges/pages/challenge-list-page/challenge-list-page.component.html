@@ -100,7 +100,7 @@
   @if (
     !itemsResource.isLoading() &&
     !itemsResource.error() &&
-    paginationInfo().totalPages <= 1 &&
+    paginationInfo().totalElements <= pageSizeOptions()[0] &&
     currentChallenges().length > 0
   ) {
     <p class="results-count" aria-hidden="true">
@@ -231,7 +231,6 @@
               (content)="openContent($event)"
               (share)="onShare($event)"
               (unshare)="requestUnshare($event)"
-              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
         </div>
@@ -288,7 +287,7 @@
         </generic-drawer>
       }
 
-      @if (paginationInfo().totalPages > 1) {
+      @if (paginationInfo().totalElements > pageSizeOptions()[0]) {
         <div class="pager-row">
           <generic-pagination
             appAnnouncePagination
@@ -296,7 +295,9 @@
             [page]="paginationInfo().page"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="[]"
+            [pageSizeOptions]="pageSizeOptions()"
+            allowCustomPageSize
+            (pageSizeChange)="setPageSize($event)"
             [total]="paginationInfo().totalElements"
             [noun]="'teacherCatalog.noun' | t"
             [showingLabel]="'teacherCatalog.showing' | t"

@@ -14,6 +14,7 @@ import { PracticalLaunchHandoff } from '../../features/challenges/practical-chal
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { authInterceptor } from '../interceptors/auth.interceptor';
+import { REQUEST_SESSION_NAMESPACE } from '../interceptors/auth-context.tokens';
 import {
   BOOT_SESSION_CHECK,
   SILENT_AUTH_CHECK,
@@ -369,7 +370,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
-    httpMock.expectOne(API.refresh);
+    httpMock.expectOne(API.platformRefresh);
     expect(auth.isAuthenticated()).toBe(true);
   });
 
@@ -394,7 +395,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
   it('records "no session" when the server answers 401 to both /me and refresh', () => {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, unauthorized);
-    httpMock.expectOne(API.refresh).flush({}, unauthorized);
+    httpMock.expectOne(API.platformRefresh).flush({}, unauthorized);
 
     expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBe('0');
     expect(auth.isAuthenticated()).toBe(false);
@@ -405,7 +406,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, { status: 503, statusText: 'Unavailable' });
-    httpMock.expectOne(API.refresh).flush({}, { status: 503, statusText: 'Unavailable' });
+    httpMock.expectOne(API.platformRefresh).flush({}, { status: 503, statusText: 'Unavailable' });
 
     expect(localStorage.getItem(PLATFORM_HINT_KEY)).toBe('1');
     expect(auth.isAuthenticated()).toBe(false);
@@ -416,7 +417,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const me = httpMock.expectOne(API.me);
     expect(me.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     me.flush({}, unauthorized);
-    const refresh = httpMock.expectOne(API.refresh);
+    const refresh = httpMock.expectOne(API.platformRefresh);
     expect(refresh.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     refresh.flush({}, unauthorized);
   });
@@ -426,7 +427,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const me = httpMock.expectOne(API.me);
     expect(me.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     me.flush({}, { status: 503, statusText: 'Unavailable' });
-    const refresh = httpMock.expectOne(API.refresh);
+    const refresh = httpMock.expectOne(API.platformRefresh);
     expect(refresh.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     refresh.flush({}, { status: 503, statusText: 'Unavailable' });
 
@@ -567,7 +568,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
   it('completes cleanly when a scope change cancels refresh while the browser lock is held', async () => {
     const cancelRefreshOnScopeChange: HttpInterceptorFn = (request, next) =>
-      request.url === API.refresh ? EMPTY : next(request);
+      request.url === API.platformRefresh ? EMPTY : next(request);
     const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
@@ -592,6 +593,7 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
       await expect(restored).resolves.toBeUndefined();
       httpMock.expectNone(API.refresh);
+      httpMock.expectNone(API.platformRefresh);
       httpMock.verify();
     } finally {
       if (originalLocks) {
@@ -643,7 +645,7 @@ describe('AuthService session warnings', () => {
   function failBootRestore(status: { status: number; statusText: string }): void {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, status);
-    httpMock.expectOne(API.refresh).flush({}, status);
+    httpMock.expectOne(API.platformRefresh).flush({}, status);
   }
 
   /** Signs in through a refresh and leaves the background refresh timer armed. */
@@ -724,7 +726,7 @@ describe('AuthService session warnings', () => {
 
       auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
       httpMock.expectOne(API.me).flush({}, unauthorized);
-      httpMock.expectOne(API.refresh).flush(
+      httpMock.expectOne(API.platformRefresh).flush(
         {
           type: 'https://tpi.utn.frc/errors/account-suspended',
           status: 403,
@@ -809,6 +811,26 @@ describe('AuthService session warnings', () => {
       httpMock.expectOne(API.refresh).flush({}, unauthorized);
 
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('renews the organization session while a public platform recovery page is open', () => {
+      const router = TestBed.inject(Router);
+      const url = vi.spyOn(router, 'url', 'get').mockReturnValue('/o/academy/dashboard');
+      armSilentRefresh({
+        ...meFor('STUDENT'),
+        organizationId: 'org-a',
+        organizationSlug: 'academy',
+      });
+      url.mockReturnValue('/platform/forgot-password');
+      vi.advanceTimersByTime(5000);
+      const refresh = httpMock.expectOne(API.refresh);
+      expect(refresh.request.context.get(REQUEST_SESSION_NAMESPACE)).toBe('organization');
+      expect(refresh.request.body).toEqual({ organizationSlug: 'academy' });
+      refresh.flush({ expiresIn: 900 });
+      const me = httpMock.expectOne(API.me);
+      expect(me.request.context.get(REQUEST_SESSION_NAMESPACE)).toBe('organization');
+      me.flush({ ...meFor('STUDENT'), organizationId: 'org-a', organizationSlug: 'academy' });
+      expect(auth.isAuthenticated()).toBe(true);
     });
 
     it('keeps the organization login when another 401 already cleared the session', () => {

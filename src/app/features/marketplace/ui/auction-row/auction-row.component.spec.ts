@@ -151,6 +151,18 @@ describe('AuctionRowComponent', () => {
     expect(badges()[1]?.text).toBe('Puja ciega');
   });
 
+  it('adds the re-bid after withdrawal rule to the rules of a blind auction', async () => {
+    const root = await render({
+      mode: 'BLIND',
+      minIncrement: undefined,
+      allowRebidAfterWithdrawal: true,
+    });
+
+    expect(squash(root.querySelector('.rules')?.textContent)).toBe(
+      'Base: 120 · Se puede volver a ofertar tras retirar',
+    );
+  });
+
   it.each([
     [
       'SCHEDULED',
@@ -193,5 +205,14 @@ describe('AuctionRowComponent', () => {
     );
     fixture.detectChanges();
     expect(ended.querySelector('article')?.classList).not.toContain('is-inactive');
+  });
+
+  it('tints its best bid and its status only for changes of its own auction', async () => {
+    const root = await render();
+    fixture.componentRef.setInput('flash', new Set(['a1:bid', 'a1:status', 'other:bid']));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.bid')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.meta')?.getAttribute('data-flash')).toBe('true');
   });
 });

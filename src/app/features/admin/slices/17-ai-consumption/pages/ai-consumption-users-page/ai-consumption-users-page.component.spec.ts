@@ -26,10 +26,7 @@ import {
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import {
-  AiConsumptionUsersPageComponent,
-  USERS_PAGE_SIZE,
-} from './ai-consumption-users-page.component';
+import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
 interface FakeResource {
@@ -266,7 +263,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // THEN: the courses tab asks for the student rows, every one in one query
     expect(component.role()).toBe('STUDENT');
-    expect(component.pageSize()).toBe(10);
+    expect(component.pageSize()).toBe(20);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
     expect(sentQuery()).toEqual({
       role: 'STUDENT',
@@ -367,7 +364,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   describe('sort arrows', () => {
-    it('coursePageItems_noArrowPicked_keepsTheServiceOrderTenAtATime', async () => {
+    it('coursePageItems_noArrowPicked_keepsTheServiceOrderTwentyAtATime', async () => {
       // GIVEN
       const data = answer({ items: students(25) });
 
@@ -375,15 +372,15 @@ describe('AiConsumptionUsersPageComponent', () => {
       await render(data);
 
       // THEN
-      expect(component.coursePageItems().length).toBe(10);
+      expect(component.coursePageItems().length).toBe(20);
       expect(component.coursePageItems()[0].consumedUsd).toBe('25.0000');
-      expect(component.totalPages()).toBe(3);
+      expect(component.totalPages()).toBe(2);
     });
 
     it('setSort_costAscending_bringsTheCheapestCourseOfEveryPageToTheFirstOne', async () => {
-      // GIVEN: the cheapest course comes last from the service, on page 3
+      // GIVEN: the cheapest course comes last from the service, on page 2
       await render(answer({ items: students(25) }));
-      component.setPage(2);
+      component.setPage(1);
 
       // WHEN
       component.setSort({ key: 'consumed', direction: 'asc' });
@@ -409,7 +406,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.coursePageItems()[0].calls).toBe(24);
-      expect(component.coursePageItems().length).toBe(10);
+      expect(component.coursePageItems().length).toBe(20);
     });
 
     it('sortChange_adminClicksAHeaderOfTheTable_sortsEveryCourse', async () => {
@@ -517,7 +514,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   describe('professors tab', () => {
-    it('selectRole_professors_pagesTenRowsLikeTheCoursesTab', async () => {
+    it('selectRole_professors_pagesTwentyRowsLikeTheCoursesTab', async () => {
       // GIVEN
       await render(answer());
 
@@ -525,7 +522,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       showProfessors();
 
       // THEN
-      expect(component.pageSize()).toBe(USERS_PAGE_SIZE);
+      expect(component.pageSize()).toBe(20);
       expect(component.query().role).toBe('PROFESSOR');
     });
 
@@ -572,7 +569,9 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(usersResourceSpy).toHaveBeenCalledTimes(1);
       expect(component.detail()?.consumedUsd).toBe('10.0000');
       expect(component.detail()?.courses.length).toBe(2);
-      expect(document.body.textContent).toContain('Historial mensual');
+      expect(document.body.textContent).toContain('Totales');
+      // llm-service has no monthly history per professor, so the page does not offer the section.
+      expect(document.body.textContent).not.toContain('Historial mensual');
     });
 
     it('openDetail_professorNotInTheRows_showsEmptyState', async () => {
@@ -712,17 +711,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(list?.nextElementSibling?.classList.contains('pager-row')).toBe(true);
   });
 
-  it('hides the pager when exactly 10 courses fill the only page', async () => {
+  it('hides the pager when exactly 20 courses fill the only page', async () => {
     // GIVEN / WHEN: the courses match the page size
-    await render(answer({ items: students(10) }));
+    await render(answer({ items: students(20) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
-  it('shows the pager once there are 11 courses', async () => {
+  it('shows the pager once there are 21 courses', async () => {
     // GIVEN / WHEN: one course more than a page holds
-    await render(answer({ items: students(11) }));
+    await render(answer({ items: students(21) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).not.toBeNull();

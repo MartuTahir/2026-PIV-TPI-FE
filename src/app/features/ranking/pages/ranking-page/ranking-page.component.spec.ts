@@ -1,12 +1,13 @@
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { ApplicationRef, type Provider, signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -97,6 +98,21 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
 
 /** Role of the signed-in user: the 3D scene is only for students. */
 let signedInRole: string | null = null;
+
+/** The fixture of the last student view built by `student()`, to reach the kit pager. */
+let studentFixture: ComponentFixture<RankingPageComponent>;
+
+/** The kit pager of a fixture. Its page-size picker is a generic-select since kit 0.19. */
+function pagerOf(fixture: ComponentFixture<RankingPageComponent>): {
+  pager: GenericPagination;
+  pick(size: number): void;
+} {
+  const debug = fixture.debugElement.query(By.directive(GenericPagination));
+  return {
+    pager: debug.componentInstance as GenericPagination,
+    pick: size => (debug.componentInstance as GenericPagination).pickPageSize(String(size)),
+  };
+}
 beforeEach(() => (signedInRole = null));
 afterEach(() => localStorage.removeItem('tpi.view.ranking.scene'));
 const signedIn = (): Provider[] => {
@@ -212,11 +228,11 @@ function isOwnRow(tr: Element | null | undefined): boolean {
 }
 
 describe('RankingPageComponent', () => {
-  describe('relative 3D podium', () => {
+  describe('3D podium modes', () => {
     function render(
       list: RankingRow[],
       me: RankingRow | null,
-      visibility: 'FULL' | 'COMPACT' = 'FULL',
+      visibility: 'FULL' | 'COMPACT' = 'COMPACT',
     ) {
       signedInRole = 'STUDENT';
       const views = new BehaviorSubject<StudentRankingView>({
@@ -263,14 +279,14 @@ describe('RankingPageComponent', () => {
     }
 
     it.each([
-      { places: [86, 87, 88], own: 1, expected: [87, 86, 88] },
-      { places: [1, 2, 3], own: 0, expected: [2, 1, 3] },
-      { places: [1, 2, 3], own: 1, expected: [2, 1, 3] },
-      { places: [98, 99, 100], own: 1, expected: [99, 98, 100] },
-      { places: [98, 99, 100], own: 2, expected: [100, 99, null] },
+      { places: [86, 87, 88], own: 1, expected: [86, 87, 88] },
+      { places: [1, 2, 3], own: 0, expected: [1, 2, 3] },
+      { places: [1, 2, 3], own: 1, expected: [1, 2, 3] },
+      { places: [98, 99, 100], own: 1, expected: [98, 99, 100] },
+      { places: [98, 99, 100], own: 2, expected: [98, 99, 100] },
       { places: [1], own: 0, expected: [null, 1, null] },
-      { places: [1, 2], own: 0, expected: [2, 1, null] },
-      { places: [1, 2], own: 1, expected: [2, 1, null] },
+      { places: [1, 2], own: 0, expected: [1, 2, null] },
+      { places: [1, 2], own: 1, expected: [1, 2, null] },
       { places: [85, 87, 87, 90], own: 2, expected: [87, 87, 90] },
     ])(
       'places $places around student $own without changing global ranks',
@@ -281,6 +297,7 @@ describe('RankingPageComponent', () => {
         const { stage, positions } = render(list, list[own]);
         expect(positions()).toEqual(expected);
         expect(stage.steps().filter(step => step.isMe)).toHaveLength(1);
+        expect(stage.steps().every(step => step.variant === 'nearby')).toBe(true);
         expect(
           new Set(
             stage
@@ -292,18 +309,33 @@ describe('RankingPageComponent', () => {
       },
     );
 
-    it('keeps the classic podium separate and opens the relative occupant detail', () => {
+    it('keeps the real top three in the full view, even when the student is far below', () => {
       const list = Array.from({ length: 100 }, (_, i) => row(i + 1));
-      const { fixture, stage, positions } = render(list, list[86]);
-      expect(positions()).toEqual([87, 86, 88]);
+      const { fixture, stage, positions } = render(list, list[86], 'FULL');
+      expect(positions()).toEqual([2, 1, 3]);
+      expect(stage.steps().every(step => step.variant === 'podium')).toBe(true);
       const page = fixture.componentInstance as unknown as {
         podium(): { position: number | null }[];
-        selected(): RankingRow | null;
+        selected(): { position: number } | null;
       };
       expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      expect(page.selected()?.studentId).toBe(list[86].studentId);
+      // RF-RNK-03: classmates are anonymous, so the opened step is identified by its place.
+      expect(page.selected()?.position).toBe(list[1].position);
+    });
+
+    it('opens a nearby classmate in the compact view', () => {
+      const list = [row(86), row(87), row(88)];
+      const { fixture, stage, positions } = render(list, list[1]);
+      expect(positions()).toEqual([86, 87, 88]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-confetti')).toBeNull();
+      stage.stepOpened.emit('silver');
+      fixture.detectChanges();
+      const page = fixture.componentInstance as unknown as {
+        selected(): { position: number } | null;
+      };
+      expect(page.selected()?.position).toBe(list[0].position);
     });
 
     it('replaces occupants and score values when the ranking reloads', () => {
@@ -312,7 +344,7 @@ describe('RankingPageComponent', () => {
       const next = [row(4, { avgScore: 90 }), row(5, { avgScore: 80 })];
       views.next({ ...views.value, list: next, me: next[1], rankingOrder: 'SCORE' });
       fixture.detectChanges();
-      expect(positions()).toEqual([5, 4, null]);
+      expect(positions()).toEqual([4, 5, null]);
       expect(stage.steps().find(step => step.isMe)).toMatchObject({ value: 80, metric: 'score' });
     });
 
@@ -354,6 +386,20 @@ describe('RankingPageComponent', () => {
       'P90 · candidatos a promoción hasta el puesto 1 de 10',
       'P10 · inicio del 10 % inferior · puesto 10 de 10',
     ]);
+  });
+
+  it('does not show a P10 cutoff when tied rows remain outside the risk zone', () => {
+    const rows = Array.from({ length: 15 }, (_, index) => row(index + 1));
+    const tiedRows = rows.map((entry, index) => (index >= 7 ? { ...entry, position: 8 } : entry));
+    const el = create({
+      role: 'TEACHER',
+      rows: tiedRows,
+      cutoffs: { p90: 0, p10: 14 },
+      totalEnrolled: 15,
+    });
+
+    expect(el.textContent).not.toContain('P10 · inicio del 10 % inferior');
+    expect(el.textContent).not.toContain('P90 · candidatos a promoción');
   });
 
   it('places an eligible student above an ineligible student with more XP', () => {
@@ -572,6 +618,7 @@ describe('RankingPageComponent', () => {
         ],
       });
       const fixture = TestBed.createComponent(RankingPageComponent);
+      studentFixture = fixture;
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     }
@@ -683,7 +730,7 @@ describe('RankingPageComponent', () => {
       expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
     });
 
-    it('shows the page-size selector in the complete view even with fewer than ten students', () => {
+    it('shows the page-size selector in the complete view even with fewer than twenty students', () => {
       const me = row(2);
       const el = student({
         me,
@@ -692,11 +739,72 @@ describe('RankingPageComponent', () => {
         list: [anon(1), me, anon(3)],
       });
       const pager = el.querySelector('generic-pagination');
-      const size = pager?.querySelector<HTMLSelectElement>('select.tpi-pager-size');
 
       expect(pager).not.toBeNull();
-      expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-      expect(size?.value).toBe('10');
+      expect(pager?.querySelector('generic-select')).not.toBeNull();
+      expect(
+        pagerOf(studentFixture)
+          .pager.sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['20', '50', '100', 'custom']);
+      expect(pagerOf(studentFixture).pager.pageSize()).toBe(20);
+    });
+
+    it('shows a single fixed pager below the compact student view', () => {
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const pager = el.querySelector('.pagination generic-pagination');
+
+      expect(pager).not.toBeNull();
+      expect(pager?.querySelector('select.tpi-pager-size')).toBeNull();
+      expect(pager?.querySelectorAll('button')).toHaveLength(3);
+      expect(pager?.querySelectorAll('button:not(:disabled)')).toHaveLength(1);
+    });
+
+    it('masks distant places on the compact 3D board', () => {
+      signedInRole = 'STUDENT';
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const board = el.querySelector('app-ranking-podium-3d ol[aria-label]');
+      const positions = [...(board?.querySelectorAll('li') ?? [])].map(li =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+      expect(positions).toHaveLength(5);
+      expect(positions[0]).toBe('1. Datos de este puesto ocultos');
+      expect(positions[1]).toContain('3.');
+      expect(positions[2]).toContain('4.');
+      expect(positions[3]).toContain('5.');
+      expect(positions[4]).toBe('12. Datos de este puesto ocultos');
+    });
+
+    it('blurs every hidden compact table value instead of showing dashes', () => {
+      const me = row(4);
+      const el = student({
+        me,
+        visibility: 'COMPACT',
+        totalEnrolled: 12,
+        list: [anon(3), me, anon(5)],
+      });
+      const distant = [...el.querySelectorAll('generic-table.student-table tbody tr')].filter(tr =>
+        tr.querySelector('.blurred'),
+      );
+
+      expect(distant).toHaveLength(2);
+      for (const row of distant) {
+        expect(row.querySelectorAll('.hidden-metric')).toHaveLength(5);
+        expect(row.textContent).not.toContain('—');
+      }
     });
 
     it('shows more classmates when the student selects a larger page size', () => {
@@ -705,13 +813,11 @@ describe('RankingPageComponent', () => {
       const el = student({ me, visibility: 'FULL', totalEnrolled: 25, list });
       const visibleRows = (): number =>
         el.querySelectorAll(`generic-table.student-table ${DATA_ROWS}`).length;
-      const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
 
-      expect(visibleRows()).toBe(10);
-      size!.value = '20';
-      size!.dispatchEvent(new Event('change'));
-      TestBed.inject(ApplicationRef).tick();
       expect(visibleRows()).toBe(20);
+      pagerOf(studentFixture).pick(50);
+      TestBed.inject(ApplicationRef).tick();
+      expect(visibleRows()).toBe(25);
     });
 
     it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
@@ -1138,7 +1244,7 @@ describe('RankingPageComponent', () => {
       expect(el.querySelectorAll('.podium3d-card')).toHaveLength(3);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium.
-      expect(el.querySelector('app-mascot')).toBeNull();
+      expect(el.querySelector('generic-mascot')).toBeNull();
       vi.advanceTimersByTime(3000);
       fixture.tick();
       expect(el.querySelector('app-confetti')).toBeNull();
@@ -1376,14 +1482,14 @@ describe('RankingPageComponent', () => {
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
-  it('paginates by 10 rows', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => row(i + 1));
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
+  it('paginates by 20 rows', () => {
+    const rows = Array.from({ length: 25 }, (_, i) => row(i + 1));
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 25 });
 
-    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(10);
+    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(20);
   });
 
-  it('shows one spinner, announced once, while the ranking loads', () => {
+  it('shows one spinner, announced once, while the ranking loads', async () => {
     signedInRole = 'STUDENT';
     const ranking = new Subject<StaffRankingView>();
     TestBed.configureTestingModule({
@@ -1403,8 +1509,11 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-
-    expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    // The loader is a deferred block: its code arrives after the first pass.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
+    });
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('app-avatar-run-loader p[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el ranking...',
@@ -2210,7 +2319,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       queryParams: { group: null },
       queryParamsHandling: 'merge',
     });
-    expect(bodyRows()).toBe(10);
+    expect(bodyRows()).toBe(20);
   });
 
   it('ignores a group that is not of the course and shows the whole course', () => {
@@ -2229,29 +2338,31 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       ...el.querySelectorAll(`generic-table.staff-table ${DATA_ROWS}`),
     ];
 
-    expect(rows()).toHaveLength(10);
+    expect(rows()).toHaveLength(20);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
-    const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
-    expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-
-    size!.value = '20';
-    size!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(20);
-    expect(internals(fixture.componentInstance).page()).toBe(0);
+    expect(
+      pagerOf(fixture)
+        .pager.sizeOptions()
+        .map(option => option.value),
+    ).toEqual(['20', '50', '100', 'custom']);
 
     internals(fixture.componentInstance).page.set(1);
     fixture.detectChanges();
     expect(rows()).toHaveLength(5);
     expect(cellText(rows()[0].querySelector('td'))).toBe('21');
+
+    pagerOf(fixture).pick(50);
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(25);
+    expect(internals(fixture.componentInstance).page()).toBe(0);
   });
 
-  it('keeps the staff pager visible with fewer than ten students', () => {
+  it('keeps the staff pager visible with fewer than twenty students', () => {
     const el = create(staffOf(3));
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
     expect(el.querySelector('.pagination generic-pagination')).not.toBeNull();
-    expect(el.querySelector('.pagination select.tpi-pager-size')).not.toBeNull();
+    expect(el.querySelector('.pagination generic-pagination generic-select')).not.toBeNull();
   });
 
   it('removes query param group when switching back to "Todo el curso"', () => {
