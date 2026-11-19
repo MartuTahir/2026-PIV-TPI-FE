@@ -1,0 +1,552 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericCellName,
+  GenericCheckbox,
+  GenericConfirmModal,
+  GenericDataList,
+  GenericDrawer,
+  GenericEmptyState,
+  GenericIcon,
+  GenericInput,
+  GenericOptionCards,
+  GenericPagination,
+  GenericRadioGroup,
+  GenericSearchField,
+  GenericSectionCard,
+  GenericSegmented,
+  GenericStatusLabel,
+  GenericSwitch,
+  GenericTable,
+  GenericTableCell,
+  GenericText,
+  GenericTitle,
+  GenericTooltip,
+  GenericViewToggle,
+  type GenericDataItem,
+  type GenericOptionCard,
+  type GenericRadioOption,
+  type GenericSegmentedOption,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+  type ViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+import type {
+  StudentKeysAcceptance,
+  StudentKeysFallback,
+  StudentKeysModelMove,
+  StudentKeysModelToggle,
+  StudentKeysModelView,
+  StudentKeysPanelView,
+  StudentKeysProbeChange,
+  StudentKeysProviderToggle,
+  StudentKeysProviderView,
+  StudentKeysRetentionClass,
+} from './student-keys-panel.types';
+
+const ADD_ID = /^[A-Za-z0-9._:-]{1,160}$/;
+const PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+type ProviderFilter = 'enabled' | 'all';
+type DrawerState =
+  { readonly kind: 'model'; readonly deploymentId: string } | { readonly kind: 'add' };
+
+/** A table row is a flat record; the view model is recovered from the deployment id. */
+type ModelRow = GenericTableRow & {
+  readonly deploymentId: string;
+  readonly modelId: string;
+  readonly retention: string;
+  readonly state: string;
+  readonly order: number | null;
+};
+
+const RETENTION_BADGE: Readonly<
+  Record<
+    StudentKeysRetentionClass,
+    { readonly tone: 'success' | 'primary' | 'gold'; readonly key: string }
+  >
+> = {
+  FORCED_NO_STORE: { tone: 'success', key: 'studentKeys.retention.badge.none' },
+  NOT_VISIBLE_TO_OWNER: { tone: 'primary', key: 'studentKeys.retention.badge.accepted' },
+  OWNER_VISIBLE_POSSIBLE: { tone: 'primary', key: 'studentKeys.retention.badge.accepted' },
+  UNKNOWN: { tone: 'primary', key: 'studentKeys.retention.badge.accepted' },
+};
+
+/**
+ * Student keys panel shared by the organization's administrator and a course's teacher. It is
+ * presentational: it draws the view its facade hands it and emits every action; it never talks to
+ * the API nor knows a route. The admin manages the organization's providers and models, the
+ * teacher picks which of those their course offers. The Socratic tutor never uses student keys.
+ *
+ * The default view is a list, remembered per role; cards and list show the same data and actions.
+ */
+@Component({
+  selector: 'app-student-keys-panel',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericCard,
+    GenericCellName,
+    GenericCheckbox,
+    GenericConfirmModal,
+    GenericDataList,
+    GenericDrawer,
+    GenericEmptyState,
+    GenericIcon,
+    GenericInput,
+    GenericOptionCards,
+    GenericPagination,
+    GenericRadioGroup,
+    GenericSearchField,
+    GenericSectionCard,
+    GenericSegmented,
+    GenericStatusLabel,
+    GenericSwitch,
+    GenericTable,
+    GenericTableCell,
+    GenericText,
+    GenericTitle,
+    GenericTooltip,
+    GenericViewToggle,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './student-keys-panel.component.html',
+  styleUrl: './student-keys-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StudentKeysPanelComponent {
+  private readonly i18n = inject(I18nPort);
+  readonly view = input.required<StudentKeysPanelView>();
+
+  readonly mainToggled = output<boolean>();
+  readonly fallbackChanged = output<StudentKeysFallback>();
+  readonly providerSelected = output<string>();
+  readonly providerToggled = output<StudentKeysProviderToggle>();
+  readonly modelToggled = output<StudentKeysModelToggle>();
+  readonly modelMoved = output<StudentKeysModelMove>();
+  readonly acceptanceChanged = output<StudentKeysAcceptance>();
+  readonly probeChanged = output<StudentKeysProbeChange>();
+  readonly catalogAdd = output<string>();
+  readonly catalogRemove = output<string>();
+  readonly retry = output<void>();
+
+  /** Role is a stable string, so a new `view` object does not reset the remembered layout. */
+  private readonly role = computed(() => this.view().role);
+
+  protected readonly providerFilter = signal<ProviderFilter>('all');
+  protected readonly search = signal('');
+  protected readonly mode = signal<ViewMode>('list');
+  protected readonly page = signal(0);
+  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly drawer = signal<DrawerState | null>(null);
+  protected readonly confirmRemove = signal<StudentKeysModelView | null>(null);
+  protected readonly addText = signal('');
+  protected readonly localAddError = signal<string | null>(null);
+  private readonly pendingAdd = signal<string | null>(null);
+
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSizeThreshold = PAGE_SIZE;
+  protected readonly isAdmin = computed(() => this.view().role === 'admin');
+  protected readonly isTeacher = computed(() => this.view().role === 'teacher');
+
+  protected readonly mainChecked = computed(() => this.view().main === 'on');
+  protected readonly mainDisabled = computed(
+    () =>
+      this.view().busy ||
+      this.view().main === 'lockedByAgent' ||
+      this.view().main === 'lockedByOrg',
+  );
+
+  protected readonly selectedProvider = computed<StudentKeysProviderView | undefined>(() =>
+    this.view().providers.find(provider => provider.id === this.view().selectedProvider),
+  );
+  protected readonly selectedProviderLabel = computed(() => this.selectedProvider()?.label ?? '');
+  protected readonly isCodex = computed(() => this.view().selectedProvider === 'chatgpt-codex');
+
+  protected readonly visibleProviders = computed(() => {
+    const providers = this.view().providers;
+    return this.providerFilter() === 'enabled'
+      ? providers.filter(provider => provider.enabled)
+      : providers;
+  });
+
+  /** Course models of every provider, to know whether turning one off leaves the course empty. */
+  protected readonly totalCourseModels = computed(() =>
+    this.view().providers.reduce((sum, provider) => sum + provider.modelsEnabled, 0),
+  );
+  protected readonly providerToggleDisabled = computed(() => {
+    if (this.view().busy) return true;
+    if (!this.isTeacher() || this.view().main !== 'on') return false;
+    const selected = this.selectedProvider();
+    return !!selected && this.totalCourseModels() - selected.modelsEnabled === 0;
+  });
+
+  protected readonly filteredModels = computed(() => {
+    const query = this.search().trim().toLocaleLowerCase();
+    if (!query) return this.view().models;
+    return this.view().models.filter(model => model.modelId.toLocaleLowerCase().includes(query));
+  });
+  protected readonly pagedModels = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredModels().slice(start, start + this.pageSize());
+  });
+  protected readonly pageFrom = computed(() =>
+    this.filteredModels().length === 0 ? 0 : this.page() * this.pageSize() + 1,
+  );
+  protected readonly pageTo = computed(() =>
+    Math.min((this.page() + 1) * this.pageSize(), this.filteredModels().length),
+  );
+  protected readonly orderTotal = computed(
+    () => this.view().models.filter(model => model.enabled).length,
+  );
+
+  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'enabled', label: this.i18n.t('studentKeys.providers.filter.enabled') },
+      { value: 'all', label: this.i18n.t('studentKeys.providers.filter.all') },
+    ];
+  });
+
+  protected readonly providerOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return this.visibleProviders().map(provider => ({
+      value: provider.id,
+      title: provider.label,
+      description: this.i18n.t(`studentKeys.providers.auth.${provider.auth}`),
+      tag: `${this.i18n.t(
+        `studentKeys.providers.state.${provider.enabled ? 'on' : 'off'}`,
+      )} · ${this.i18n.t('studentKeys.providers.count', {
+        enabled: provider.modelsEnabled,
+        total: provider.modelsTotal,
+      })}`,
+      tagTone: provider.enabled ? 'success' : 'neutral',
+    }));
+  });
+
+  protected readonly selectedFallback = computed<StudentKeysFallback>(
+    () => this.view().fallback ?? 'STUDENT_THEN_SYSTEM',
+  );
+  protected readonly fallbackOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'STUDENT_THEN_SYSTEM',
+        label: this.i18n.t('studentKeys.fallback.system.label'),
+        description: this.i18n.t('studentKeys.fallback.system.hint'),
+      },
+      {
+        value: 'STUDENT_ONLY',
+        label: this.i18n.t('studentKeys.fallback.student.label'),
+        description: this.i18n.t('studentKeys.fallback.student.hint'),
+      },
+    ];
+  });
+
+  protected readonly detailModel = computed<StudentKeysModelView | undefined>(() => {
+    const state = this.drawer();
+    if (state?.kind !== 'model') return undefined;
+    return this.view().models.find(model => model.deploymentId === state.deploymentId);
+  });
+  protected readonly detailItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const model = this.detailModel();
+    const items: GenericDataItem[] = [
+      { label: this.i18n.t('studentKeys.drawer.provider'), value: this.selectedProviderLabel() },
+      {
+        label: this.i18n.t('studentKeys.drawer.state'),
+        value: this.i18n.t(`studentKeys.models.state.${model?.enabled ? 'on' : 'off'}`),
+      },
+    ];
+    if (this.isTeacher() && model?.position != null) {
+      items.push({
+        label: this.i18n.t('studentKeys.drawer.order'),
+        value: this.i18n.t('studentKeys.drawer.orderValue', {
+          position: model.position,
+          total: this.orderTotal(),
+        }),
+      });
+    }
+    return items;
+  });
+  protected readonly probeOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'MODELS',
+        label: this.i18n.t('studentKeys.probe.models.label'),
+        description: this.i18n.t('studentKeys.probe.models.hint'),
+      },
+      {
+        value: 'CHAT_1_TOKEN',
+        label: this.i18n.t('studentKeys.probe.chat.label'),
+        description: this.i18n.t('studentKeys.probe.chat.hint'),
+      },
+    ];
+  });
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      ...(this.isTeacher()
+        ? [{ key: 'order', header: this.i18n.t('studentKeys.models.columns.order') }]
+        : []),
+      { key: 'model', header: this.i18n.t('studentKeys.models.columns.model') },
+      { key: 'retention', header: this.i18n.t('studentKeys.models.columns.retention') },
+      { key: 'state', header: this.i18n.t('studentKeys.models.columns.state') },
+      {
+        key: 'actions',
+        header: this.i18n.t('studentKeys.models.columns.actions'),
+        align: 'right' as const,
+      },
+    ];
+  });
+
+  protected readonly rows = computed<ModelRow[]>(() => {
+    this.i18n.lang();
+    return this.pagedModels().map(model => ({
+      id: model.deploymentId,
+      deploymentId: model.deploymentId,
+      modelId: model.modelId,
+      retention: this.i18n.t(this.retentionBadge(model).key),
+      state: this.i18n.t(`studentKeys.models.state.${model.enabled ? 'on' : 'off'}`),
+      order: model.position,
+    }));
+  });
+
+  protected readonly addError = computed(() => this.view().addError ?? this.localAddError());
+  protected readonly modelsHintKey = computed(() =>
+    this.isAdmin() && this.isCodex()
+      ? 'studentKeys.models.hint.adminCodex'
+      : `studentKeys.models.hint.${this.view().role}`,
+  );
+  protected readonly confirmTitle = computed(() =>
+    this.i18n.t('studentKeys.catalog.removeConfirm.title', {
+      model: this.confirmRemove()?.modelId ?? '',
+    }),
+  );
+
+  constructor() {
+    effect(() => {
+      const role = this.role();
+      this.mode.set(readPersistedViewMode(`tpi.view.student-keys.${role}`, 'list'));
+    });
+    // The add drawer closes once the facade accepted the model; a server error keeps it open.
+    effect(() => {
+      const pending = this.pendingAdd();
+      if (!pending) return;
+      if (this.view().addError) {
+        this.pendingAdd.set(null);
+        return;
+      }
+      if (this.view().models.some(model => model.modelId === pending)) {
+        this.pendingAdd.set(null);
+        this.addText.set('');
+        this.localAddError.set(null);
+        this.drawer.set(null);
+      }
+    });
+    // A removed model closes its detail drawer; the row is gone and there is nothing to show.
+    effect(() => {
+      const state = this.drawer();
+      if (state?.kind !== 'model') return;
+      if (!this.view().models.some(model => model.deploymentId === state.deploymentId)) {
+        this.drawer.set(null);
+      }
+    });
+  }
+
+  protected setFilter(value: string): void {
+    this.providerFilter.set(value === 'enabled' ? 'enabled' : 'all');
+  }
+
+  protected setSearch(value: string): void {
+    this.search.set(value);
+    this.page.set(0);
+  }
+
+  protected setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode(`tpi.view.student-keys.${this.view().role}`, mode);
+  }
+
+  protected selectProvider(value: string | undefined): void {
+    if (!value) return;
+    this.page.set(0);
+    this.search.set('');
+    this.providerSelected.emit(value);
+  }
+
+  protected toggleMain(checked: boolean): void {
+    this.mainToggled.emit(checked);
+  }
+
+  protected setFallback(value: string | undefined): void {
+    if (value === 'STUDENT_THEN_SYSTEM' || value === 'STUDENT_ONLY') {
+      this.fallbackChanged.emit(value);
+    }
+  }
+
+  protected toggleProvider(checked: boolean): void {
+    this.providerToggled.emit({ provider: this.view().selectedProvider ?? '', enabled: checked });
+  }
+
+  protected toggleModel(model: StudentKeysModelView, checked: boolean): void {
+    this.modelToggled.emit({ deploymentId: model.deploymentId, enabled: checked });
+  }
+
+  protected moveModel(model: StudentKeysModelView, direction: -1 | 1): void {
+    this.modelMoved.emit({ deploymentId: model.deploymentId, direction });
+  }
+
+  protected setAcceptance(model: StudentKeysModelView, accepted: boolean): void {
+    this.acceptanceChanged.emit({ deploymentId: model.deploymentId, accepted });
+  }
+
+  protected setProbe(model: StudentKeysModelView, value: string | undefined): void {
+    if (value === 'MODELS' || value === 'CHAT_1_TOKEN') {
+      this.probeChanged.emit({ deploymentId: model.deploymentId, probeMode: value });
+    }
+  }
+
+  protected openDetails(model: StudentKeysModelView): void {
+    this.drawer.set({ kind: 'model', deploymentId: model.deploymentId });
+  }
+
+  protected closeDrawer(): void {
+    this.drawer.set(null);
+    this.localAddError.set(null);
+  }
+
+  protected openAdd(): void {
+    this.addText.set('');
+    this.localAddError.set(null);
+    this.drawer.set({ kind: 'add' });
+  }
+
+  protected setAddText(value: string): void {
+    this.addText.set(value);
+    this.localAddError.set(null);
+  }
+
+  protected submitAdd(): void {
+    const id = this.addText().trim();
+    if (!ADD_ID.test(id)) {
+      this.localAddError.set(this.i18n.t('studentKeys.catalog.idInvalid'));
+      return;
+    }
+    if (this.view().models.some(model => model.modelId === id)) {
+      this.localAddError.set(this.i18n.t('studentKeys.catalog.duplicate', { model: id }));
+      return;
+    }
+    this.localAddError.set(null);
+    this.pendingAdd.set(id);
+    this.catalogAdd.emit(id);
+  }
+
+  protected askRemove(model: StudentKeysModelView): void {
+    this.confirmRemove.set(model);
+  }
+
+  protected confirmRemoval(): void {
+    const model = this.confirmRemove();
+    this.confirmRemove.set(null);
+    if (model) this.catalogRemove.emit(model.deploymentId);
+  }
+
+  protected changePage(page: number): void {
+    this.page.set(page);
+    document.getElementById('student-keys-models-title')?.focus();
+  }
+
+  protected changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
+  protected modelOf(row: GenericTableRow): StudentKeysModelView | undefined {
+    return this.view().models.find(model => model.deploymentId === row['deploymentId']);
+  }
+
+  /** The switch is blocked while a model awaits the retention acceptance, or is the last one. */
+  protected modelDisabled(model: StudentKeysModelView): boolean {
+    return this.view().busy || model.needsAcceptance || model.lastEnabled;
+  }
+
+  protected modelTooltip(model: StudentKeysModelView): string | null {
+    if (model.needsAcceptance) return this.i18n.t('studentKeys.models.needsAcceptance');
+    if (model.lastEnabled) return this.i18n.t('studentKeys.models.lastEnabled');
+    return null;
+  }
+
+  protected toggleLabel(model: StudentKeysModelView): string {
+    return this.i18n.t(`studentKeys.models.toggle.${model.enabled ? 'on' : 'off'}`, {
+      model: model.modelId,
+    });
+  }
+
+  protected retentionBadge(model: StudentKeysModelView): {
+    readonly tone: 'success' | 'primary' | 'gold';
+    readonly key: string;
+  } {
+    if (model.retentionClass === 'FORCED_NO_STORE') return RETENTION_BADGE.FORCED_NO_STORE;
+    return model.accepted
+      ? RETENTION_BADGE.NOT_VISIBLE_TO_OWNER
+      : { tone: 'gold', key: 'studentKeys.retention.badge.pending' };
+  }
+
+  protected retentionTextKey(model: StudentKeysModelView): string {
+    return `studentKeys.retention.text.${model.retentionClass}`;
+  }
+
+  protected moveLabel(model: StudentKeysModelView, direction: -1 | 1): string {
+    return this.i18n.t(
+      direction === -1 ? 'studentKeys.models.moveUp' : 'studentKeys.models.moveDown',
+      { model: model.modelId },
+    );
+  }
+
+  protected canMoveUp(model: StudentKeysModelView): boolean {
+    const enabled = this.view().models.filter(candidate => candidate.enabled);
+    return !this.view().busy && enabled.indexOf(model) > 0;
+  }
+
+  protected canMoveDown(model: StudentKeysModelView): boolean {
+    const enabled = this.view().models.filter(candidate => candidate.enabled);
+    const index = enabled.indexOf(model);
+    return !this.view().busy && index >= 0 && index < enabled.length - 1;
+  }
+
+  protected retentionTitle(): string {
+    return this.i18n.t('studentKeys.retention.title');
+  }
+
+  protected modelsTitleText(): string {
+    return this.i18n.t('studentKeys.models.title', { provider: this.selectedProviderLabel() });
+  }
+}

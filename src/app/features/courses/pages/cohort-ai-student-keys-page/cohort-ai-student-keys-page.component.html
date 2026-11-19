@@ -1,0 +1,39 @@
+<section class="page" aria-labelledby="course-ai-title">
+  <app-course-ai-header />
+
+  @if (cohortId(); as id) {
+    <app-course-ai-section-nav [cohortId]="id" [active]="section" />
+
+    @switch (facade.status()) {
+      @case ('loading') {
+        <div class="loading" role="status" [attr.aria-label]="'studentKeys.title' | t">
+          <generic-skeleton variant="card" />
+        </div>
+      }
+      @case ('error') {
+        <generic-callout tone="danger" [title]="'studentKeys.title' | t">
+          <p>{{ facade.error() }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="facade.retry()">
+            {{ 'studentKeys.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @default {
+        <app-student-keys-panel
+          [view]="facade.view()"
+          (mainToggled)="facade.mainToggled($event)"
+          (fallbackChanged)="facade.fallbackChanged($event)"
+          (providerSelected)="facade.selectProvider($event)"
+          (providerToggled)="facade.providerToggled($event)"
+          (modelToggled)="facade.modelToggled($event)"
+          (modelMoved)="facade.modelMoved($event)"
+          (retry)="facade.retry()"
+        />
+      }
+    }
+  } @else {
+    <div class="loading" role="status" [attr.aria-label]="'studentKeys.title' | t">
+      <generic-skeleton variant="card" />
+    </div>
+  }
+</section>

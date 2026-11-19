@@ -902,7 +902,9 @@
       "PASS_NOT_FOUND": "This pass does not belong to this class.",
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
-      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
+      "BYOK_TUTOR_NOT_ALLOWED": "The Socratic tutor does not use student keys."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1308,7 +1310,9 @@
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."
     },
-    "run": { "title": "Test run" },
+    "run": {
+      "title": "Test run"
+    },
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -7621,6 +7625,10 @@
       "drawer": {
         "close": "Close",
         "stored": "Saved key: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Your organization has student keys turned off",
+        "body": "For now the assistant answers with your teacher's or the organization's models. Your keys are not deleted: they are used again if they turn them on."
       }
     }
   },
@@ -15753,7 +15761,8 @@
         "organization": "Organization",
         "permissions": "Roles and permissions",
         "aiCredits": "Credits",
-        "academicSummary": "Academic summary"
+        "academicSummary": "Academic summary",
+        "studentKeys": "Student keys"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -22426,6 +22435,10 @@
       "teacherPanel": {
         "title": "Teacher panel",
         "description": "The students of the course with their risk level, to know who to support first."
+      },
+      "studentKeys": {
+        "title": "Student keys",
+        "description": "Which providers and models your students can use with their own key."
       }
     },
     "archiveErrors": {
@@ -26256,7 +26269,8 @@
       "calibration": "Calibration",
       "label": "Course AI sections",
       "consumption": "Consumption",
-      "credits": "Credits"
+      "credits": "Credits",
+      "studentKeys": "Student keys"
     },
     "repository": {
       "routeTitle": "Repository",
@@ -26886,138 +26900,6 @@
       "calibratedModel": "Calibrated model: {{ model }}",
       "loadError": "The course AI status could not be loaded.",
       "pendingNotice": "The administration scheduled a change for {{ date }}: {{ mode }}."
-    },
-    "studentKeys": {
-      "title": "Students’ own keys",
-      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
-      "loading": "Loading the students’ key policy",
-      "loadError": "We could not load the students’ key policy.",
-      "retry": "Retry",
-      "enable": {
-        "text": "The course currently uses only the platform key.",
-        "action": "Enable student keys"
-      },
-      "effective": {
-        "title": "Function status",
-        "empty": "There is no function status information yet.",
-        "levels": {
-          "SOCRATIC_TUTOR": "Socratic tutor",
-          "ASSISTED": "Ask",
-          "AGENT": "Agent"
-        },
-        "available": "Responding",
-        "unavailable": "Not responding",
-        "reasons": {
-          "FUNCTION_DISABLED": "The function is turned off for the organization.",
-          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
-          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
-          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
-        },
-        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled.",
-        "byokNotApplicable": "The student key is not used at this level."
-      },
-      "mode": {
-        "label": "Practice",
-        "SYSTEM_ONLY": {
-          "label": "Platform key only",
-          "description": "Students cannot use their own key."
-        },
-        "STUDENT_THEN_SYSTEM": {
-          "label": "Student key and, if it fails or is missing, the platform key",
-          "description": "Recommended: the student never ends up without an assistant."
-        },
-        "STUDENT_ONLY": {
-          "label": "Student key only",
-          "description": "Without a valid own key, the student has no assistant in practice."
-        }
-      },
-      "assessment": {
-        "label": "Exams",
-        "value": "The platform key is always used."
-      },
-      "models": {
-        "title": "Model per provider",
-        "tutor": "Socratic tutor model",
-        "codeAgent": "Ask and Agent model",
-        "placeholder": "No model",
-        "empty": "The admin has not enabled models for this function yet.",
-        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
-        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save.",
-        "assistedBlocked": "This model is only used with the student key in the Socratic tutor until the admin accepts it for Ask and Agent. At those levels the platform key is used, or there is no assistant if the course is student-key only."
-      },
-      "actions": {
-        "save": "Save policy",
-        "reset": "Back to the platform key"
-      },
-      "resetConfirm": {
-        "title": "Back to the platform key",
-        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
-        "confirm": "Back to the platform",
-        "cancel": "Cancel"
-      },
-      "removeConfirm": {
-        "title": "Remove provider from the policy",
-        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
-        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
-        "confirm": "Remove and save",
-        "cancel": "Cancel"
-      },
-      "feedback": {
-        "saved": "The students’ key policy was saved.",
-        "reset": "The course went back to the platform key.",
-        "error": "We could not save the changes. Check the data and try again.",
-        "notFound": {
-          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
-          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
-        },
-        "invalid": {
-          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
-          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
-          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
-        },
-        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
-      },
-      "status": {
-        "title": "Status of the students’ keys",
-        "loading": "Loading the keys status",
-        "error": "We could not load the status of the students’ keys.",
-        "empty": "The course has no students yet.",
-        "caption": "Status of each student’s own key",
-        "columns": {
-          "student": "Student",
-          "key": "Own key"
-        },
-        "values": {
-          "CONFIGURED": "Configured",
-          "FAILING": "Failing",
-          "MISSING": "No key"
-        },
-        "summary": {
-          "total": "Students",
-          "withoutKey": "No key",
-          "failing": "Failing"
-        },
-        "unknownStudent": "Unnamed student"
-      },
-      "unavailable": {
-        "title": "The student keys policy is not available for this course",
-        "body": "The AI service did not find this course, for example because it is not enabled in your organization yet. Students use the platform key. Try again later or ask an administrator."
-      },
-      "noModels": {
-        "title": "No models are enabled for student keys yet",
-        "body": "The organization administrator has not enabled models for student keys yet. Ask them to do it in Admin → AI → LLM models → BYOK models. Until then you can only use the platform key.",
-        "action": "Open LLM models"
-      },
-      "saveBlock": {
-        "noModels": "This policy cannot be saved because the administrator has not enabled models for student keys. Pick \"Platform key only\" or ask them to enable some.",
-        "pickModel": "Pick at least one model to save this policy, or switch to \"Platform key only\"."
-      },
-      "retention": {
-        "FORCED_NO_STORE": "We ask the provider not to store what it receives.",
-        "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
-        "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
-        "UNKNOWN": "It is not known how the provider retains what it receives."
-      }
     },
     "notebook": {
       "pageTitle": "My notebook",
@@ -45646,6 +45528,209 @@
         "title": "Any questions left?",
         "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
       }
+    }
+  },
+  "studentKeys": {
+    "title": "Student keys",
+    "intro": {
+      "admin": "Lets each student use their own key or plan in challenges with the Assisted mode. Each teacher then decides which providers and models their course uses.",
+      "teacher": "Lets your students use their own key or plan in challenges with the Assisted mode. You can only choose among the providers and models the organization enabled."
+    },
+    "tutorNote": {
+      "admin": "The Socratic tutor never uses student keys: it always answers with the organization's or the teacher's models.",
+      "teacher": "The Socratic tutor never uses student keys: it answers with your key or the organization's."
+    },
+    "main": {
+      "on": "On",
+      "off": "Off",
+      "lockedByAgent": "Off: code agent turned off",
+      "lockedByOrg": "Turned off by the organization"
+    },
+    "fallback": {
+      "legend": "If the student's key does not work",
+      "system": {
+        "label": "Answer with my key or the organization's",
+        "hint": "The student always gets an answer. First your key (if you turned it on in this course), then the organization's."
+      },
+      "student": {
+        "label": "Do not answer: the student has to fix their key",
+        "hint": "Nothing of yours or the organization's is spent."
+      },
+      "warning": {
+        "title": "In this mode, if the student's key fails, there is no AI.",
+        "body": "The assistant does not answer with your key or the organization's: the student continues the challenge without help until they fix their key."
+      }
+    },
+    "notice": {
+      "agentOff": {
+        "title": "The code agent is turned off in the organization",
+        "body": {
+          "admin": "Without it there is no Assisted mode: student keys were turned off and cannot be turned on or changed until you turn the code agent on. The configured providers and models are kept.",
+          "teacher": "Without it there is no Assisted mode, so there are no student keys. The organization's administrator turns it on."
+        },
+        "link": "Go to LLM models"
+      },
+      "orgOff": {
+        "title": "The organization has student keys turned off",
+        "body": "While they stay off, no course can use them. If you need them, ask the organization's administrator."
+      },
+      "off": {
+        "title": {
+          "admin": "Student keys are turned off for the organization",
+          "teacher": "Student keys are turned off in this course"
+        },
+        "body": {
+          "admin": "No student can use their key in the IDE: every turn uses the organization's models. Keys already stored are not deleted and work again if you turn them on.",
+          "teacher": "Your students use your key (if you turned it on) or the organization's. Keys they already stored are not deleted."
+        }
+      }
+    },
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "providers": {
+      "title": "Providers",
+      "hint": {
+        "admin": "Pick one to see and enable its models.",
+        "teacher": "The ones the organization enabled. Pick one to see and enable its models in your course."
+      },
+      "filter": {
+        "enabled": "Enabled only",
+        "all": "All"
+      },
+      "auth": {
+        "apiKey": "API key",
+        "chatgptAccount": "ChatGPT Plus/Pro account"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "count": "{{ enabled }} of {{ total }} models enabled",
+      "empty": {
+        "title": {
+          "admin": "No providers enabled for student keys",
+          "teacher": "No providers enabled in this course"
+        },
+        "body": {
+          "admin": "Choose \"All\" to turn one on.",
+          "teacher": "Choose \"All\" to turn on one of those the organization enabled."
+        }
+      }
+    },
+    "models": {
+      "title": "{{ provider }} models",
+      "hint": {
+        "admin": "Models from the organization's {{ provider }} credentials.",
+        "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
+        "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
+      },
+      "providerState": {
+        "admin": {
+          "on": "Enabled for student keys",
+          "off": "Disabled for student keys"
+        },
+        "teacher": {
+          "on": "Enabled in this course",
+          "off": "Disabled in this course"
+        }
+      },
+      "providerOff": {
+        "admin": "{{ provider }} is disabled for student keys. Its models are not offered to any student even if they are enabled.",
+        "teacher": "{{ provider }} is disabled in this course. Its models are not offered to any student."
+      },
+      "search": {
+        "label": "Search model",
+        "placeholder": "Search in {{ provider }}"
+      },
+      "addFromProviders": "Add models in LLM providers",
+      "add": "Add model",
+      "count": "{{ count }} models",
+      "columns": {
+        "order": "Order",
+        "model": "Model",
+        "retention": "Retention",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "toggle": {
+        "on": "Disable {{ model }}",
+        "off": "Enable {{ model }}"
+      },
+      "needsAcceptance": "Accept the retention in Details to enable it.",
+      "lastEnabled": "Keep at least one model enabled or turn off student keys for the course.",
+      "details": "Details",
+      "moveUp": "Move {{ model }} up",
+      "moveDown": "Move {{ model }} down",
+      "noResults": "No model matches \"{{ query }}\"",
+      "clearSearch": "Clear search"
+    },
+    "view": {
+      "group": "View",
+      "list": "List",
+      "listTitle": "Show as list",
+      "cards": "Cards",
+      "cardsTitle": "Show as cards"
+    },
+    "retention": {
+      "title": "Provider retention",
+      "badge": {
+        "none": "No retention",
+        "accepted": "Accepted",
+        "pending": "Not accepted yet"
+      },
+      "text": {
+        "FORCED_NO_STORE": "It does not store or train on what it receives, according to its data policy.",
+        "NOT_VISIBLE_TO_OWNER": "It may store what it receives, but the key's owner cannot see it.",
+        "OWNER_VISIBLE_POSSIBLE": "What it receives may stay visible to the account owner, for example in their history.",
+        "UNKNOWN": "We do not know how it retains it."
+      },
+      "accept": "I accept that this model receives the students' code and questions.",
+      "acceptedByAdmin": "The organization's administrator accepted it."
+    },
+    "probe": {
+      "legend": "How we check that the student's key works",
+      "models": {
+        "label": "Ask for the model list (free)",
+        "hint": "With the student's key we ask the provider which models it can use. It costs nothing."
+      },
+      "chat": {
+        "label": "Send a test message (minimal cost)",
+        "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
+      }
+    },
+    "drawer": {
+      "subtitle": "Model details",
+      "provider": "Provider",
+      "state": "Status",
+      "order": "Order",
+      "orderValue": "{{ position }} of {{ total }}",
+      "close": "Close"
+    },
+    "catalog": {
+      "addTitle": "Add a Codex model",
+      "addSubtitle": "Organization catalog",
+      "idLabel": "Codex model id",
+      "idHint": "Letters, numbers and . _ : - (up to 160). It starts disabled.",
+      "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
+      "duplicate": "{{ model }} is already in the organization's catalog.",
+      "addSubmit": "Add to catalog",
+      "remove": "Remove from catalog",
+      "removeConfirm": {
+        "title": "Remove {{ model }} from the catalog?",
+        "message": "Courses that use it will see it as not valid and their students move to the next model on the list. It cannot be undone.",
+        "confirm": "Remove"
+      }
+    },
+    "toast": {
+      "mainOn": "Student keys turned on.",
+      "mainOff": "Student keys turned off.",
+      "saved": "Changes saved.",
+      "added": "{{ model }} added to the catalog. Accept the retention in Details to enable it.",
+      "removed": "{{ model }} removed from the catalog."
     }
   }
 }
