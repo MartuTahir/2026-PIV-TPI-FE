@@ -186,8 +186,8 @@
   border-top: 1px solid var(--tpi-border);
   border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
 
-  /* A panel of the page's own tone inside the questions card. */
-  background: var(--tpi-bg);
+  /* The screen's own tone (the shell panel paints --bg-surface), under the questions card's. */
+  background: var(--tpi-surface);
 }
 
 .score-row {

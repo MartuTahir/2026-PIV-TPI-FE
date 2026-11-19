@@ -879,7 +879,7 @@ app-challenge-node-create-page {
       z-index: 1;
 
       /* Fills the bar's rounded corners, so the questions pass under it unseen. */
-      background: var(--tpi-bg);
+      background: var(--tpi-surface);
       border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
     }
   }
