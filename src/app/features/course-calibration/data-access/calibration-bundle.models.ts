@@ -56,6 +56,12 @@ export interface DraftResources {
   skill_version_ids?: string[];
 }
 
+/** `PUT /calibration-drafts/{id}/review/...`: the new revision of the draft after a save. */
+export interface ReviewSaved {
+  revision: number;
+  warnings: { path: string; code: string; message: string }[];
+}
+
 /** `POST /calibration-drafts/{id}/skills`: the skill that was attached to the draft. */
 export interface DraftSkillAttached {
   skill_version_id: string;

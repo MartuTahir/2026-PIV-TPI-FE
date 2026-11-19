@@ -9,6 +9,7 @@ import {
   BundleValidation,
   DraftResources,
   DraftSkillAttached,
+  ReviewSaved,
   SkillSelectionItem,
 } from './calibration-bundle.models';
 import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-calibration-api';
@@ -105,6 +106,47 @@ export class CourseCalibrationBundleService {
           ),
         ),
       );
+  }
+
+  /** The revision of the draft, which every save of the review sends back to the server. */
+  readDraft(courseId: string, draftId: string): Observable<{ revision: number }> {
+    return this.http.get<{ revision: number }>(draftPath(courseId, draftId), QUIET_WIRE);
+  }
+
+  /**
+   * Saves the criteria of the draft (`PUT .../review/rubric`): name, description, weight and levels
+   * of each one. A save with an old revision answers 409; a field out of bounds, 422 with one
+   * error per field. The answer carries the new revision of the draft.
+   */
+  saveRubric(
+    courseId: string,
+    draftId: string,
+    revision: number,
+    dimensions: readonly unknown[],
+  ): Observable<ReviewSaved> {
+    return this.http.put<ReviewSaved>(
+      `${draftPath(courseId, draftId)}/review/rubric`,
+      { revision, dimensions },
+      { ...QUIET_WIRE, headers: new HttpHeaders({ 'X-Request-Id': crypto.randomUUID() }) },
+    );
+  }
+
+  /**
+   * Saves a test case of the draft (`PUT .../review/cases/{id}`): the conversation, the scores
+   * and their justifications. Same answers as {@link saveRubric}.
+   */
+  saveCase(
+    courseId: string,
+    draftId: string,
+    caseId: string,
+    revision: number,
+    content: unknown,
+  ): Observable<ReviewSaved> {
+    return this.http.put<ReviewSaved>(
+      `${draftPath(courseId, draftId)}/review/cases/${encodeURIComponent(caseId)}`,
+      { revision, ...(content as Record<string, unknown>) },
+      { ...QUIET_WIRE, headers: new HttpHeaders({ 'X-Request-Id': crypto.randomUUID() }) },
+    );
   }
 
   /**
