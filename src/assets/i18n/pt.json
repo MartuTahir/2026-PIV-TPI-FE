@@ -39520,7 +39520,12 @@
         "other": "Uso de IA"
       },
       "received": "Créditos recebidos",
-      "other": "Movimento"
+      "other": "Movimento",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "unit": "créditos",
+      "noun": "movimentos",
+      "capped": "Mostrando os últimos {{ count }} movimentos. Use o filtro de datas para ver os anteriores."
     },
     "marketPools": {
       "title": "Pacotes no Mercado",
@@ -39757,12 +39762,12 @@
   },
   "myAiCredits": {
     "title": "Meus créditos de IA",
-    "description": "Quanto você ainda tem para usar a assistência com IA neste curso.",
-    "balanceTitle": "Seu saldo",
-    "available": "Disponíveis",
+    "description": "Os créditos que você tem para usar o Tutor e o Agente de código neste curso.",
+    "balanceTitle": "Seus créditos",
+    "available": "Você tem",
     "availableHint": "Créditos que você ainda pode usar.",
-    "allocated": "Atribuídos",
-    "consumed": "Consumidos",
+    "allocated": "Você recebeu",
+    "consumed": "Você usou",
     "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
     "blocked": {
       "INSUFFICIENT_BUDGET": "Enquanto você não tiver créditos, a assistência com IA não vai responder às suas perguntas. Peça à sua equipe docente que atribua mais créditos. Você pode continuar resolvendo e entregar normalmente.",
@@ -39798,7 +39803,13 @@
     "spendableHint": "Créditos que você pode usar agora com a assistência de IA.",
     "accountingHint": "Inclui créditos congelados ou restritos que você ainda não pode usar.",
     "checking": "Consultando…",
-    "availableUnverifiedHint": "Não conseguimos confirmar o modo do curso: este saldo pode incluir créditos restritos."
+    "availableUnverifiedHint": "Não conseguimos confirmar o modo do curso: este saldo pode incluir créditos restritos.",
+    "usage": {
+      "title": "Em que você usou seus créditos",
+      "caption": "Créditos usados por função",
+      "emptyTitle": "Você ainda não usou créditos",
+      "emptyDescription": "Quando você usar o Tutor ou o Agente de código, verá aqui em que os usou."
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",
