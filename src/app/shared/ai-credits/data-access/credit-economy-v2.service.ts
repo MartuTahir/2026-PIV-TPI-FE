@@ -1,14 +1,17 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, resource, type ResourceRef } from '@angular/core';
 
-import type { Observable } from 'rxjs';
+import { type Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { errorStatus } from '../../../core/http/user-error-message';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import {
   MARKET_POOLS_MAX_LIMIT,
+  isMarketPoolPage,
   type MarketPoolPageWire,
+  type MarketPoolWire,
   type MarketPoolReplenished,
   type ProvisionedMarketPool,
 } from './credit-market-pool.models';
@@ -201,6 +204,47 @@ export class CreditEconomyV2Service {
     return this.http.get<MarketPoolPageWire>(creditEconomyBase(cohortId) + '/market/pools', {
       params: { limit: String(limit), offset: String(offset) },
       context: quiet(),
+    });
+  }
+
+  /**
+   * Every pool of the cohort, all pages (`GET /market/pools`, 200 at a time): what the course has
+   * committed in Market is the sum over all of them, never over the page on display. A course
+   * where Market cannot sell (404 of the route or of the economy, 405 of an older llm-service) has
+   * no pools: it reads as an empty list. Any other failure, or an answer of another shape, is an
+   * error, so the screen says "unknown" instead of 0.
+   */
+  allMarketPoolsResource(
+    scope: () => CreditEconomyScope | undefined,
+  ): ResourceRef<MarketPoolWire[] | undefined> {
+    return resource({
+      params: () => {
+        const s = scope();
+        return s?.cohortId ? { cohortId: s.cohortId } : undefined;
+      },
+      loader: async ({ params, abortSignal }) => {
+        const pools: MarketPoolWire[] = [];
+        for (let offset = 0; ;) {
+          abortSignal.throwIfAborted();
+          let page: unknown;
+          try {
+            page = await firstValueFrom(
+              this.marketPools(params.cohortId, offset).pipe(
+                takeUntil(fromEvent(abortSignal, 'abort')),
+              ),
+              { defaultValue: undefined },
+            );
+          } catch (error: unknown) {
+            if ([404, 405].includes(errorStatus(error))) return [];
+            throw error;
+          }
+          abortSignal.throwIfAborted();
+          if (!isMarketPoolPage(page)) throw new Error('Unexpected Market pool page');
+          pools.push(...page.items);
+          offset += page.items.length;
+          if (page.items.length === 0 || offset >= page.total) return pools;
+        }
+      },
     });
   }
 

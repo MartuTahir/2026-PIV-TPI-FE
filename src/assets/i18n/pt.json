@@ -39503,6 +39503,24 @@
         "failed": "Não conseguimos ler as cotas do Mercado. O resto da tela continua valendo.",
         "noun": "cotas"
       }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Atribuição inicial",
+        "PROFESSOR": "Atribuído pelo professor",
+        "ADMIN": "Recarga",
+        "MARKET": "Compra no Mercado"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Atribuição do professor"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Agente de código",
+        "other": "Uso de IA"
+      },
+      "received": "Créditos recebidos",
+      "other": "Movimento"
     }
   },
   "courseAiCredits": {

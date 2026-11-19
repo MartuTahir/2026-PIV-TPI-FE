@@ -39366,6 +39366,24 @@
         "failed": "No pudimos leer los cupos de Mercado. El resto de la pantalla sigue vigente.",
         "noun": "cupos"
       }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Asignación inicial",
+        "PROFESSOR": "Te asignó el docente",
+        "ADMIN": "Recarga",
+        "MARKET": "Compra en Mercado"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Asignación del docente"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Agente de código",
+        "other": "Uso de IA"
+      },
+      "received": "Créditos recibidos",
+      "other": "Movimiento"
     }
   },
   "courseAiCredits": {

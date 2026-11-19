@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,6 +12,7 @@ import { errorCode, errorStatus } from '../../../core/http/user-error-message';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { FIXTURE_COHORT } from '../testing/credit-economy-v2.fixtures';
+import { marketCredits } from './credit-distribution';
 import { CreditEconomyV2Service } from './credit-economy-v2.service';
 
 const POOLS = `/api/llm/v2/credits/courses/${FIXTURE_COHORT}/market/pools`;
@@ -177,6 +179,69 @@ describe('CreditEconomyV2Service Market pool commands (LF7)', () => {
     expect(failure).toBeInstanceOf(HttpErrorResponse);
     expect(errorStatus(failure)).toBe(status);
     expect(errorCode(failure)).toBe(code);
+  });
+
+  /** Lets the resource loader run between two flushes. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+      TestBed.inject(ApplicationRef).tick();
+    }
+  }
+
+  it('reads every pool, page after page, so Market counts all of them and not the 12 on display', async () => {
+    const all = TestBed.runInInjectionContext(() =>
+      service.allMarketPoolsResource(() => ({ cohortId: FIXTURE_COHORT })),
+    );
+    await settle();
+    const pool = (index: number, state = 'OPEN') => ({
+      ...WIRE_POOL,
+      capacity_pool_id: `${index}`,
+      state,
+      allocated_credits: 1000,
+    });
+    const first = http.expectOne(r => r.url === POOLS);
+    expect(first.request.params.get('offset')).toBe('0');
+    expect(first.request.params.get('limit')).toBe('200');
+    first.flush({
+      items: Array.from({ length: 200 }, (_, i) => pool(i)),
+      total: 230,
+      limit: 200,
+      offset: 0,
+    });
+    await settle();
+    const second = http.expectOne(r => r.url === POOLS);
+    expect(second.request.params.get('offset')).toBe('200');
+    second.flush({
+      items: Array.from({ length: 30 }, (_, i) => pool(200 + i, i < 10 ? 'CLOSED' : 'OPEN')),
+      total: 230,
+      limit: 200,
+      offset: 200,
+    });
+    await settle();
+    expect(all.value()).toHaveLength(230);
+    expect(marketCredits(all.value() ?? [])).toBe('220000');
+  });
+
+  it('reads no pools where Market cannot sell, and fails on any other error', async () => {
+    const scope = { cohortId: FIXTURE_COHORT };
+    const closed = TestBed.runInInjectionContext(() => service.allMarketPoolsResource(() => scope));
+    await settle();
+    http
+      .expectOne(r => r.url === POOLS)
+      .flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(closed.value()).toEqual([]);
+
+    const failing = TestBed.runInInjectionContext(() =>
+      service.allMarketPoolsResource(() => scope),
+    );
+    await settle();
+    http
+      .expectOne(r => r.url === POOLS)
+      .flush({ code: 'credit_store_unavailable' }, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(failing.error()).toBeTruthy();
   });
 
   it('has a user text for every Market pool code in es, en and pt', () => {

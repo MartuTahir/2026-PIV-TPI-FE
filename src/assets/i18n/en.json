@@ -39366,6 +39366,24 @@
         "failed": "We could not read the Market pools. The rest of the screen still applies.",
         "noun": "pools"
       }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Initial allocation",
+        "PROFESSOR": "Given by your teacher",
+        "ADMIN": "Top-up",
+        "MARKET": "Market purchase"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Teacher allocation"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Code agent",
+        "other": "AI use"
+      },
+      "received": "Credits received",
+      "other": "Movement"
     }
   },
   "courseAiCredits": {
