@@ -8,6 +8,12 @@ import { AuctionStatus } from './auction-manage.models';
 export const AUCTION_DETAIL_POLL_MS = DEFAULT_POLL_MS;
 
 /**
+ * How often an auction detail reads data while the auction is closing or settling,
+ * so the winner evaluation and prize crediting show up promptly.
+ */
+export const AUCTION_SETTLING_POLL_MS = 1_500;
+
+/**
  * How often an auction list reads the course auctions again. Slower than a detail: the staff list
  * reads its status and mode totals on every tick too, and a list only needs to notice auctions that
  * open, close or change their best bid.
@@ -26,7 +32,32 @@ const SETTLED_AUCTION_STATUSES: ReadonlySet<AuctionStatus> = new Set<AuctionStat
   'FAILED_SETTLEMENT',
 ]);
 
+/**
+ * Settlement steps during which the backend is finalizing the auction.
+ * While in one of these statuses, the detail refreshes every {@link AUCTION_SETTLING_POLL_MS}.
+ */
+const SETTLING_AUCTION_STATUSES: ReadonlySet<string> = new Set([
+  'CLOSING',
+  'EVALUATING_WINNER',
+  'CREDITING_ITEM',
+  'CONFIRMING_LEDGER',
+  'RELEASING_LOSERS',
+]);
+
 /** Whether the auction is in a state that no longer changes by itself. */
 export function auctionIsSettled(status: AuctionStatus | null | undefined): boolean {
   return !!status && SETTLED_AUCTION_STATUSES.has(status);
+}
+
+/** Whether the auction is currently in a closing or settlement status. */
+export function auctionIsSettling(status: string | null | undefined): boolean {
+  return !!status && SETTLING_AUCTION_STATUSES.has(status);
+}
+
+/**
+ * Interval at which an auction detail should poll:
+ * {@link AUCTION_SETTLING_POLL_MS} while settling/closing, {@link AUCTION_DETAIL_POLL_MS} otherwise.
+ */
+export function auctionDetailPollInterval(status: string | null | undefined): number {
+  return auctionIsSettling(status) ? AUCTION_SETTLING_POLL_MS : AUCTION_DETAIL_POLL_MS;
 }

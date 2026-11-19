@@ -13,7 +13,10 @@ import { GenericConfirmModal } from '@2026-p4-fe/ui';
 import { ToastService } from '../../../../core/services/toast.service';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
-import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import {
+  AUCTION_DETAIL_POLL_MS,
+  AUCTION_SETTLING_POLL_MS,
+} from '../../data-access/auction-live-refresh';
 import { CHANGE_FLASH_MS } from '../../data-access/market-change-flash';
 import {
   AuctionBidResponse,
@@ -1337,6 +1340,37 @@ describe('AuctionDetailStudentPageComponent', () => {
       vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
 
       expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('refreshes every 1500 ms while in settlement status, and keeps 5000 ms when open', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      // In OPEN status, 1500 ms does not trigger reload; 5000 ms does.
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS - AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+      auctionResource.reload.mockClear();
+
+      // In EVALUATING_WINNER, polls every 1500 ms
+      auctionResource.value.set({ ...auctions[0], status: 'EVALUATING_WINNER' });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('triggers immediate balance refresh when an auction reaches a terminal state', () => {
+      openPolling('auc-1');
+      fixture.detectChanges();
+      mockHeaderData.reloadAccount.mockClear();
+
+      auctionResource.value.set({ ...auctions[0], status: 'CLOSED' });
+      fixture.detectChanges();
+
+      expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
     });
   });
 

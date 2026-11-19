@@ -30,12 +30,19 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { auctionStage } from '../../data-access/auction-stage';
 import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import { GoalStatus } from '../../data-access/course-goals-manage.models';
+import {
+  GOAL_SETTLING_POLL_MS,
+  goalIsSettling,
+  goalIsTerminal,
+} from '../../data-access/goal-live-refresh';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -381,6 +388,8 @@ export class GoalDetailStudentPageComponent {
     isLoading: () => this.goalResource.isLoading(),
   };
 
+  private readonly isSettling = computed(() => goalIsSettling(this.goal()?.status));
+
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
@@ -390,6 +399,54 @@ export class GoalDetailStudentPageComponent {
       const loaded = this.goalResource.value();
       if (loaded) this.lastGoal.set(loaded);
     });
+
+    // While the goal is in a settlement status (SETTLING / FORFEITING), reload every 2000 ms
+    // until it reaches a terminal status (FUNDED/COMPLETED / FAILED / CANCELLED).
+    // This applies to every viewer, not only the last contributor.
+    effect(onCleanup => {
+      if (!this.isSettling()) return;
+
+      const stop = pollEvery(
+        () => {
+          this.goalResource.reload();
+        },
+        {
+          intervalMs: GOAL_SETTLING_POLL_MS,
+          isBusy: () => this.goalResource.isLoading() || goalIsTerminal(this.goal()?.status),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
+
+    // When a goal the user is viewing reaches a terminal state, trigger an immediate balance refresh
+    // instead of waiting up to 15 s for the silent header poll (audit 2026-11-18).
+    let previousGoalStatus: GoalStatus | undefined;
+    let lastSettledGoalId: string | number | null = null;
+    let lastTrackedGoalId: string | number | null = null;
+    effect(() => {
+      const current = this.goal();
+      const currentId = this.goalId();
+      const currentStatus = current?.status;
+      if (lastTrackedGoalId !== currentId) {
+        lastTrackedGoalId = currentId;
+        previousGoalStatus = currentStatus;
+        return;
+      }
+      if (
+        current &&
+        currentStatus &&
+        goalIsTerminal(currentStatus) &&
+        previousGoalStatus &&
+        !goalIsTerminal(previousGoalStatus) &&
+        lastSettledGoalId !== currentId
+      ) {
+        lastSettledGoalId = currentId;
+        untracked(() => this.header.reloadAccount());
+      }
+      previousGoalStatus = currentStatus;
+    });
+
     // Every freshly loaded goal tells whether Accounting confirmed or rejected the hold.
     effect(() => this.submission.observe(this.goal()));
     // Another goal in the same page instance starts without the previous result.
