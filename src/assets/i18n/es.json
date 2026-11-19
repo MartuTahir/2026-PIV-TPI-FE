@@ -33803,7 +33803,8 @@
       "nextMonth": "Mes siguiente",
       "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
       "outOfRange": "Elegí una fecha dentro del rango permitido."
-    }
+    },
+    "unknownValue": "Sin especificar"
   },
   "groupProgress": {
     "title": "Avance por comisión",

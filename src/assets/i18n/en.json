@@ -33803,7 +33803,8 @@
       "nextMonth": "Next month",
       "invalid": "Type a real date in the dd/mm/yyyy format.",
       "outOfRange": "Pick a date inside the allowed range."
-    }
+    },
+    "unknownValue": "Unspecified"
   },
   "groupProgress": {
     "title": "Progress by group",

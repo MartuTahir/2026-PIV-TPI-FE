@@ -33940,7 +33940,8 @@
       "nextMonth": "Mês seguinte",
       "invalid": "Digite uma data real no formato dd/mm/aaaa.",
       "outOfRange": "Escolha uma data dentro do intervalo permitido."
-    }
+    },
+    "unknownValue": "Não especificado"
   },
   "groupProgress": {
     "title": "Progresso por comissão",
