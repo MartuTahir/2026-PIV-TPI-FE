@@ -627,3 +627,10 @@ section[aria-labelledby='fresh-title'] > ul > li {
   align-items: center;
   gap: var(--space-1);
 }
+
+.attention-error {
+  color: var(--tpi-danger);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

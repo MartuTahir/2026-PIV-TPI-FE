@@ -150,8 +150,15 @@
                   }
                   <li class="attention-row">
                     <div class="attention-copy">
-                      <span class="attention-title" [class.attention-ok]="activeAlertCount() === 0">
-                        @if (activeAlertCount() === 0) {
+                      <span
+                        class="attention-title"
+                        [class.attention-ok]="alertsState() === 'ready' && activeAlertCount() === 0"
+                        [class.attention-error]="alertsState() === 'error'"
+                      >
+                        @if (alertsState() === 'error') {
+                          <generic-icon name="info" [size]="16" aria-hidden="true" />
+                          {{ 'homeSummary.loadError' | t }}
+                        } @else if (alertsState() === 'ready' && activeAlertCount() === 0) {
                           <generic-icon name="check" [size]="16" aria-hidden="true" />
                           {{ 'admin.backoffice.home.attention.rows.alertsOk' | t }}
                         } @else {
@@ -391,8 +398,13 @@
                                 type="donut"
                                 [data]="dashboardAccountingPoints()"
                                 [height]="112"
-                                aria-hidden="true"
+                                aria-describedby="dashboard-accounting-summary"
                               />
+                              <p id="dashboard-accounting-summary" class="tpi-sr-only">
+                                @for (point of dashboardAccountingPoints(); track point.label) {
+                                  {{ point.label }}: {{ point.value }};
+                                }
+                              </p>
                             } @else {
                               <div class="dashboard-empty">
                                 <generic-icon name="inbox" [size]="20" aria-hidden="true" />
@@ -526,9 +538,17 @@
                 <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
                 <app-help-hint [topic]="help.academicRisk" />
               </div>
-              <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
-                {{ 'admin.backoffice.home.riskChart.link' | t }}
-              </a>
+              @if (riskTarget()) {
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="riskRoute()"
+                  [queryParams]="riskQueryParams()"
+                >
+                  {{ 'admin.backoffice.home.riskChart.link' | t }}
+                </a>
+              }
               @if (riskState() === 'ready' && riskFacts()) {
                 <span class="meta sub" role="status">{{ riskFacts() }}</span>
               }
@@ -599,8 +619,8 @@
                               [hint]="row.hint"
                             />
                           </ng-template>
-                          @if (isPlatformView() && !canOpenPlatformPanel()) {
-                            <!-- Without the platform panel (#1716) the level is read, not opened. -->
+                          @if (!riskTarget()) {
+                            <!-- Without permission or platform panel (#1716) the level is read, not opened. -->
                             <div class="risk-level">
                               <ng-container *ngTemplateOutlet="levelStat" />
                             </div>
@@ -608,7 +628,7 @@
                             <a
                               class="risk-level"
                               [routerLink]="riskRoute()"
-                              [queryParams]="{ risk: row.level }"
+                              [queryParams]="riskLevelQueryParams(row.level)"
                               [attr.aria-label]="row.linkLabel"
                             >
                               <ng-container *ngTemplateOutlet="levelStat" />

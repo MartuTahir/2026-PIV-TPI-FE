@@ -873,8 +873,14 @@ export class AdminDashboardHomeComponent {
       return undefined;
     }
     const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const to = now.toISOString().slice(0, 10);
+    const formatLocalDate = (d: Date): string => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    const from = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const to = formatLocalDate(now);
     return { from, to, includeNonAi: false };
   });
 
@@ -897,7 +903,14 @@ export class AdminDashboardHomeComponent {
     if (Number.isNaN(cost)) {
       return '—';
     }
-    return `US$ ${cost.toFixed(2).replace('.', ',')}`;
+    const lang = this.i18n.lang();
+    const locale = lang === 'en' ? 'en-US' : lang === 'pt' ? 'pt-BR' : 'es-AR';
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cost);
   });
 
   readonly aiCostHint = computed(() => {
@@ -920,7 +933,7 @@ export class AdminDashboardHomeComponent {
     if (!this.whitelistRequests.hasValue()) {
       return this.i18n.t('admin.backoffice.home.attention.subtitles.requests');
     }
-    const first = this.whitelistRequests.value().content[0];
+    const first = this.whitelistRequests.value()?.content?.[0];
     return first
       ? this.i18n.t('admin.backoffice.home.attention.subtitles.requestsSummary', {
           email: first.email,
@@ -953,7 +966,8 @@ export class AdminDashboardHomeComponent {
     if (!selected || this.selectedCourseBudget.isLoading() || this.selectedCourseBudget.error()) {
       return false;
     }
-    return this.selectedCourseBudget.hasValue() && Boolean(this.selectedCourseBudget.value());
+    const val = this.selectedCourseBudget.value();
+    return this.selectedCourseBudget.hasValue() && val !== null && val !== undefined;
   });
 
   readonly aiCreditsTitle = computed(() => {
@@ -964,7 +978,13 @@ export class AdminDashboardHomeComponent {
     if (this.selectedCourseBudget.isLoading()) {
       return this.i18n.t('admin.backoffice.home.attention.loading');
     }
-    if (this.selectedCourseBudget.error()) {
+    const err = this.selectedCourseBudget.error();
+    if (err) {
+      if ((err as { status?: number }).status === 404) {
+        return this.i18n.t('admin.backoffice.home.attention.rows.aiCredits', {
+          course: this.selectedCourseName(),
+        });
+      }
       return this.i18n.t('homeSummary.loadError');
     }
     if (this.aiCreditsVerifiedOk()) {
@@ -993,7 +1013,23 @@ export class AdminDashboardHomeComponent {
 
   readonly lede = computed(() => {
     this.i18n.lang();
-    const total = this.attention().total;
+    const rawRequests = this.pendingRequestsCount();
+    const requests = this.canManageWhitelist() && typeof rawRequests === 'number' ? rawRequests : 0;
+    const alerts = this.alertsState() === 'ready' ? Number(this.activeAlertCount()) : 0;
+    const sources =
+      this.canReadSourcesFreshness() && this.sourcesState() === 'ready'
+        ? Number(this.sourcesNeedingAttention())
+        : 0;
+    const aiBudgetMissing =
+      this.canViewAiConsumption() &&
+      this.selectedCourse() &&
+      !this.selectedCourseBudget.isLoading() &&
+      (!this.selectedCourseBudget.error() ||
+        (this.selectedCourseBudget.error() as { status?: number }).status === 404) &&
+      !this.aiCreditsVerifiedOk()
+        ? 1
+        : 0;
+    const total = requests + alerts + sources + aiBudgetMissing;
     if (total === 0) {
       return this.i18n.t('admin.backoffice.home.lede.none');
     }
