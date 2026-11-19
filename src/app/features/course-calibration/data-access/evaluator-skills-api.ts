@@ -51,14 +51,14 @@ export class CourseEvaluatorSkillsService {
       }),
     );
     return {
-      value: computed(() => {
+      value: computed((): EvaluatorSkill[] | undefined => {
         const skills = catalog.value();
         const versions = attached.value();
         return skills && versions ? withCourseState(skills, versions) : undefined;
       }),
       isLoading: computed(() => catalog.isLoading() || attached.isLoading()),
       error: computed(() => catalog.error() ?? attached.error()),
-      reload: () => {
+      reload: (): boolean => {
         const reloadedCatalog = catalog.reload();
         const reloadedAttached = attached.reload();
         return reloadedCatalog || reloadedAttached;
