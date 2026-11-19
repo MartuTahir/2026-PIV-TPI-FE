@@ -12,6 +12,7 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../core/organization/organization-route.util';
+import { I18nPort } from '../../core/i18n';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
 const SECTION_PATHS = new Set(['movements', 'inventory']);
@@ -70,13 +71,14 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
 ];
 
 const accountingTitle: ResolveFn<string> = route => {
+  const i18n = inject(I18nPort);
   switch (route.paramMap.get('view')) {
     case 'movements':
-      return 'accounting.page.movements';
+      return i18n.t('accounting.page.movements');
     case 'inventory':
-      return 'accounting.page.inventory';
+      return i18n.t('accounting.page.inventory');
     default:
-      return 'accounting.page.wallet';
+      return i18n.t('accounting.page.wallet');
   }
 };
 
@@ -88,6 +90,7 @@ export const ACCOUNTING_ROUTES: Routes = [
   {
     matcher: accountingViewMatcher,
     title: accountingTitle,
+    data: { breadcrumbHidden: true },
     loadComponent: () =>
       import('./pages/accounting-page/accounting-page.component').then(
         m => m.AccountingPageComponent,
