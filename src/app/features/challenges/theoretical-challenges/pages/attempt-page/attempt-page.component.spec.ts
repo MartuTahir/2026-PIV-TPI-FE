@@ -50,6 +50,7 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -744,6 +745,43 @@ describe('AttemptPageComponent', () => {
       const page = render(false);
 
       expect(page.needsModeChoice()).toBe(false);
+    });
+
+    describe('the back link of a closed attempt', () => {
+      beforeAll(() => (arcadeEnabled = false));
+      afterAll(() => (arcadeEnabled = true));
+
+      it('returns to the roadmap that opened it, keeping the selected roadmap', () => {
+        const returnUrl = '/roadmap/play/c1/s1?roadmap=map-2';
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: routeWith({ returnUrl }),
+        });
+        service.result.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 80 }),
+        );
+
+        render(false);
+
+        const page = fixture.debugElement.query(By.directive(PageComponent))
+          .componentInstance as PageComponent;
+        const router = TestBed.inject(Router);
+        expect(router.serializeUrl(page.backLink() as UrlTree)).toBe(returnUrl);
+        expect(page.backLabel()).toBe('theoretical.attempt.header.backToRoadmap');
+      });
+
+      it('keeps the attempts list as the fallback when the origin is unknown', () => {
+        service.result.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 80 }),
+        );
+
+        render(false);
+
+        const page = fixture.debugElement.query(By.directive(PageComponent))
+          .componentInstance as PageComponent;
+        expect(page.backLink()).toBe('/attempts');
+        expect(page.backQueryParams()).toBeNull();
+        expect(page.backLabel()).toBe('theoretical.attempt.review.backToAttempts');
+      });
     });
   });
 
