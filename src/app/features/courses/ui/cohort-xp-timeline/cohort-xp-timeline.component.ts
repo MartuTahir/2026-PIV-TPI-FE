@@ -13,6 +13,8 @@ import {
 import {
   GenericChartPoint,
   GenericEmptyState,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -64,6 +66,7 @@ const CHART_HEIGHT = 280;
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
     GenericEmptyState,
+    GenericSegmented,
     GenericSelect,
     GenericSkeleton,
     TPipe,
@@ -122,18 +125,40 @@ export class CohortXpTimelineComponent {
 
   protected readonly targetOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    if (this.showFilters()) {
+      const unit = this.periodUnit();
+      const counts = [1, 2, 4, 6, 8, 10, 12];
+      return counts.map(count => {
+        const key =
+          unit === 'year'
+            ? count === 1
+              ? `${KEYS}.filters.lastYearOne`
+              : `${KEYS}.filters.lastYearsMany`
+            : unit === 'month'
+              ? count === 1
+                ? `${KEYS}.filters.lastMonthOne`
+                : `${KEYS}.filters.lastMonthsMany`
+              : count === 1
+                ? `${KEYS}.filters.lastWeekOne`
+                : `${KEYS}.filters.lastWeeksMany`;
+        return {
+          value: String(count),
+          label: this.i18n.t(key, { count }),
+        };
+      });
+    }
     const today = dayInStudentZone();
     return buildTargetOptions(this.periodUnit(), today, this.cohortStartDate(), this.i18n);
   });
 
-  /** Dynamic filter target: selected count of weeks/months/years, defaulting to first option. */
+  /** Dynamic filter target: selected count of weeks/months/years, defaulting to 12. */
   readonly selectedTarget = linkedSignal<GenericSelectOption[], string>({
     source: () => this.targetOptions(),
     computation: (opts, previous) => {
       if (previous && opts.some(o => o.value === previous.value)) {
         return previous.value;
       }
-      return opts[0]?.value ?? '1';
+      return opts.some(o => o.value === '12') ? '12' : (opts[0]?.value ?? '12');
     },
   });
 
@@ -209,6 +234,88 @@ export class CohortXpTimelineComponent {
   });
 
   /** The same points as the chart, with the week range and the active students beside the XP. */
+  protected readonly viewMode = signal<'bar' | 'table'>('bar');
+
+  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
+      { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
+    ];
+  });
+
+  protected readonly changeColumnKey = computed(() => {
+    const u = this.periodUnit();
+    if (u === 'year') {
+      return `${KEYS}.changeColumnYear`;
+    }
+    if (u === 'month') {
+      return `${KEYS}.changeColumnMonth`;
+    }
+    return `${KEYS}.changeColumn`;
+  });
+
+  private readonly displayPoints = computed<GenericChartPoint[]>(() => {
+    const pts = this.chartData();
+    const limit = Math.max(1, Number(this.selectedTarget()) || 12);
+    return pts.slice(-limit);
+  });
+
+  protected readonly figmaBarChart = computed(() => {
+    const points = this.displayPoints();
+    const rawMax = Math.max(100, ...points.map(p => p.value));
+    const max = Math.ceil(rawMax / 100) * 100;
+    const mid = Math.round(max / 2);
+    const bars = points.map((pt, index) => ({
+      label: pt.label,
+      value: pt.value,
+      valueText: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
+      heightPct: Math.max(pt.value > 0 ? 4 : 0, Math.round((pt.value / max) * 100)),
+      isCurrent: index === points.length - 1,
+    }));
+    return { max, mid, bars };
+  });
+
+  protected setViewMode(mode: string): void {
+    this.viewMode.set(mode === 'table' ? 'table' : 'bar');
+  }
+
+  protected readonly figmaTableRows = computed(() => {
+    this.i18n.lang();
+    const points = this.displayPoints();
+    const maxXp = Math.max(1, ...points.map(p => p.value));
+    let runningTotal = 0;
+    const computedRows = points.map((pt, index) => {
+      runningTotal += pt.value;
+      const delta = index === 0 ? null : pt.value - points[index - 1].value;
+      const isCurrent = index === points.length - 1;
+      const deltaTone: 'positive' | 'negative' | 'neutral' =
+        delta === null || delta === 0 ? 'neutral' : delta > 0 ? 'positive' : 'negative';
+      const deltaText =
+        delta === null
+          ? '—'
+          : delta > 0
+            ? this.i18n.t(`${KEYS}.xpDeltaUp`, { value: this.valueFormat()(delta) })
+            : delta < 0
+              ? this.i18n.t(`${KEYS}.xpDeltaDown`, {
+                  value: this.valueFormat()(Math.abs(delta)),
+                })
+              : this.i18n.t(`${KEYS}.xpValue`, { value: '0' });
+      return {
+        label: pt.label,
+        xpText: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
+        barPct: Math.round((pt.value / maxXp) * 100),
+        deltaText,
+        deltaTone,
+        isCurrent,
+        accumulatedText: this.i18n.t(`${KEYS}.xpValue`, {
+          value: this.valueFormat()(runningTotal),
+        }),
+      };
+    });
+    return [...computedRows].reverse();
+  });
+
   protected readonly tableData = computed<DashboardAccessibleChartTableData | null>(() => {
     const timeline = this.timeline();
     if (this.showFilters() && timeline?.status === 'AVAILABLE') {

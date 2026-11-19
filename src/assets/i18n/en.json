@@ -38683,13 +38683,21 @@
             "lastMonths": "Last {{ count }} months",
             "lastOneYear": "Last year",
             "lastYears": "Last {{ count }} years",
-            "yearOption": "Year {{ year }}"
+            "yearOption": "Year {{ year }}",
+            "lastWeekOne": "Last week",
+            "lastWeeksMany": "Last {{ count }} weeks",
+            "lastMonthOne": "Last month",
+            "lastMonthsMany": "Last {{ count }} months",
+            "lastYearOne": "Last year",
+            "lastYearsMany": "Last {{ count }} years"
           },
           "changeColumn": "Change vs. previous week",
           "accumulatedColumn": "Accumulated XP",
           "xpValue": "{{ value }} XP",
           "xpDeltaUp": "↑ +{{ value }} XP",
-          "xpDeltaDown": "↓ -{{ value }} XP"
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Change vs. previous month",
+          "changeColumnYear": "Change vs. previous year"
         },
         "error": {
           "title": "We couldn't load the summary",
