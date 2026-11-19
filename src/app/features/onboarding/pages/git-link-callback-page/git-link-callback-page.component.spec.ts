@@ -175,7 +175,7 @@ describe('GitLinkCallbackPageComponent', () => {
     );
     create('abc.GITHUB');
 
-    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
+    expect(navigate).toHaveBeenCalledWith('/onboarding/equipo');
     expect(rememberNotice).not.toHaveBeenCalled();
     // The provider redirect skipped the wizard's own exit: the student tour is queued here.
     expect(queueAfterOnboarding).toHaveBeenCalled();
@@ -355,7 +355,19 @@ describe('GitLinkCallbackPageComponent', () => {
     create('abc.GITHUB');
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
-    expect(navigate).not.toHaveBeenCalledWith('/desktop-setup');
+    expect(navigate).not.toHaveBeenCalledWith('/onboarding/equipo');
+  });
+
+  it('sends a student who must link Git on to prepare the computer', () => {
+    onboardingPending = false;
+    roles = ['STUDENT'];
+    returnTo = 'onboarding';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITHUB', username: 'ada' }),
+    );
+    create('abc.GITHUB');
+
+    expect(navigate).toHaveBeenCalledWith('/onboarding/equipo');
   });
 
   it('sends a professor who must link Git to the dashboard', () => {
@@ -368,7 +380,7 @@ describe('GitLinkCallbackPageComponent', () => {
     create('abc.GITHUB');
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
-    expect(navigate).not.toHaveBeenCalledWith('/desktop-setup');
+    expect(navigate).not.toHaveBeenCalledWith('/onboarding/equipo');
   });
 
   it('goes home after an onboarding GitLab link', () => {
@@ -380,7 +392,7 @@ describe('GitLinkCallbackPageComponent', () => {
     create('abc.GITLAB');
 
     expect(patchOnboardingClaims).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/desktop-setup');
+    expect(navigate).toHaveBeenCalledWith('/onboarding/equipo');
     expect(rememberNotice).not.toHaveBeenCalled();
     // The provider redirect skipped the wizard's own exit: the student tour is queued here.
     expect(queueAfterOnboarding).toHaveBeenCalled();

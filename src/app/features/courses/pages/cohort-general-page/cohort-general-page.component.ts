@@ -81,6 +81,8 @@ import {
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
+import { TourPracticeUnitComponent } from '../../../student-tour/ui/tour-practice-unit/tour-practice-unit.component';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
@@ -142,6 +144,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    TourPracticeUnitComponent,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
@@ -306,6 +309,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
+        }
+        <!-- The practice unit of the student tour: drawn only while it runs, saved nowhere. -->
+        @if (isStudent() && tourState.practiceUnit() && cohortId(); as courseId) {
+          <app-tour-practice-unit [courseId]="courseId" />
         }
         @if (hasNoVisibleRoadmaps()) {
           <generic-empty-state
@@ -583,6 +590,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
 })
 export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
+  protected readonly tourState = inject(StudentTourState);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

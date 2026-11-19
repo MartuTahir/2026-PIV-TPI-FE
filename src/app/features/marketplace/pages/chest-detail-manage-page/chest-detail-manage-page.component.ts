@@ -41,6 +41,7 @@ import {
   ChestStatus,
   formatProbability,
   isCoinsPrize,
+  isXpPrize,
 } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
@@ -254,10 +255,12 @@ export class ChestDetailManagePageComponent {
         id: `prize-${prize.prizeId}`,
         prizeId: prize.prizeId,
         name: this.prizeLabel(prize),
-        type: isCoinsPrize(prize)
-          ? this.i18n.t('marketplace.chests.coinsPrize.type')
-          : this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
-        value: formatCoinAmount(this.i18n, prize.itemValue),
+        type: this.prizeTypeText(prize),
+        value:
+          prize.itemValue == null
+            ? this.i18n.t('marketplace.chests.manage.noCoinValue')
+            : formatCoinAmount(this.i18n, prize.itemValue),
+        hasCoinValue: prize.itemValue != null,
         probability: this.probabilityText(prize.probability),
       })),
     ]),
@@ -322,9 +325,16 @@ export class ChestDetailManagePageComponent {
     return itemIconOf(prize.itemType, prize, prize);
   }
 
-  /** Name of a prize in the active language; a coins prize is named by its amount. */
+  /** Name of a prize in the active language; a coins or XP prize is named by its amount. */
   protected prizeLabel(prize: ChestPrizeResponse): string {
     return chestPrizeLabel(prize, prize.name, this.i18n);
+  }
+
+  /** Type column: "Monedas", "XP" or the item type. */
+  private prizeTypeText(prize: ChestPrizeResponse): string {
+    if (isCoinsPrize(prize)) return this.i18n.t('marketplace.chests.coinsPrize.type');
+    if (isXpPrize(prize)) return this.i18n.t('marketplace.chests.xpPrize.type');
+    return this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`);
   }
 
   /** "Peso 25 · 25 % del sorteo", or that a rarity with weight 0 never comes out. */

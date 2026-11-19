@@ -40,6 +40,8 @@ import { AccountPreferencesComponent } from '../account-preferences/account-pref
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
 import { CoursePillMenuComponent } from '../course-pill-menu/course-pill-menu.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { coursePlaceOf } from './student-course-pill/student-course-place';
+import { StudentCoursePillComponent } from './student-course-pill/student-course-pill.component';
 import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -75,6 +77,7 @@ export interface TopbarUser {
     CoursePillMenuComponent,
     NotificationBellComponent,
     NoticeDotComponent,
+    StudentCoursePillComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,6 +198,10 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+  /** The course pill is the student's course picker in the store and the backpack only. */
+  protected readonly showCoursePill = computed(
+    () => this.isStudent() && coursePlaceOf(this.currentUrl()) !== null,
+  );
   /** Rapid character customization shortcut for teachers. */
   protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
   /** The student edits the character in the harbor, which only opens on a desktop. */

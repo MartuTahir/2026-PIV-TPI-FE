@@ -381,6 +381,12 @@ export interface MotorAttemptResult {
    * result is hidden from the student. Absent on Motor versions that do not send it.
    */
   accountingRejection?: MotorLiquidationRejection | null;
+  /**
+   * Why the attempt earns no coins or XP: `ALREADY_APPROVED` when the student already holds a
+   * definitive approval of the challenge. Null when rewards were not suppressed or while the result
+   * is hidden; absent on Motor versions that do not send it.
+   */
+  rewardsSuppressionReason?: 'ALREADY_APPROVED' | null;
 }
 
 /** Newest Accounting liquidation confirmation Motor keeps for an attempt (Motor #491). */

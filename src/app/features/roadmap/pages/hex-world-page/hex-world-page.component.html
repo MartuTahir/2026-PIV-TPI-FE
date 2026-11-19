@@ -897,7 +897,11 @@
         } @else if (chestStatus() && !chestStatus()!.available) {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
           <p class="hud-hint">
-            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            @if (chestStatus()?.showCountdown !== false) {
+              {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            } @else {
+              {{ 'chestGame.cooldownHidden' | t }}
+            }
           </p>
         } @else {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>

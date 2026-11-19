@@ -164,12 +164,22 @@ let nextId = 0;
                       {{ 'attemptItems.outcome.spent' | t }}
                     </generic-badge>
                   }
-                } @else {
+                } @else if (items.isLoading()) {
+                  <!-- A failed read leaves the state unknown: no badge, as for a reserved item. -->
                   <generic-skeleton class="badge-placeholder" variant="text" [lines]="1" />
                 }
               </li>
             }
           </ul>
+          @if (items.error()) {
+            <!-- Without the inventory a spent item reads like a reserved one: say so. -->
+            <p class="state-unknown" role="status">
+              {{ 'attemptItems.stateUnknown' | t }}
+              <generic-button variant="ghost" size="sm" (click)="items.reload()">
+                {{ 'attemptItems.retry' | t }}
+              </generic-button>
+            </p>
+          }
         </div>
       </div>
       <generic-confirm-modal

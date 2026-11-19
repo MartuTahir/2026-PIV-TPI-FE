@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
@@ -79,6 +80,11 @@ describe('StudentHomeComponent', () => {
       of({ classesGiven: 0, absences: 0 }),
   );
   const getMyItems = vi.fn((_id: string): Observable<{ items: never[] }> => of({ items: [] }));
+  /** What the route says about `?tour=`, and the tour the home starts. */
+  let tourParam: string | null = null;
+  const startIfPending = vi.fn((_hasCourses: boolean): boolean => false);
+  const startTour = vi.fn();
+  let navigateSpy: ReturnType<typeof vi.spyOn>;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
@@ -93,6 +99,13 @@ describe('StudentHomeComponent', () => {
           provide: AuthService,
           useValue: { currentUser },
         },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap(tourParam ? { tour: tourParam } : {}) },
+          },
+        },
+        { provide: StudentTourService, useValue: { startIfPending, start: startTour } },
         {
           provide: OrganizationScopedStorageService,
           useValue: {
@@ -138,6 +151,8 @@ describe('StudentHomeComponent', () => {
         },
       ],
     });
+    // Before the first render: the tour hook runs right after it.
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(StudentHomeComponent);
     fixture.componentRef.setInput('cohorts', cohorts);
     fixture.detectChanges();
@@ -153,6 +168,51 @@ describe('StudentHomeComponent', () => {
     pendingCourseIds.set(new Set());
     getMyHistory.mockClear();
     getMyItems.mockClear();
+    tourParam = null;
+    startIfPending.mockReset();
+    startIfPending.mockReturnValue(false);
+    startTour.mockClear();
+  });
+
+  describe('the student tour', () => {
+    const courses = [cohort('cohort-1', 'Programación 5')];
+
+    it('starts when the wizard queued it, and not twice', async () => {
+      startIfPending.mockReturnValue(true);
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startIfPending).toHaveBeenCalledWith(true);
+      expect(startTour).not.toHaveBeenCalled();
+    });
+
+    it('starts with ?tour=1, read from the route, and leaves the URL clean', async () => {
+      tourParam = '1';
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(true);
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    it('tells the tour whether the student has courses', async () => {
+      tourParam = '1';
+      render([]);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(false);
+    });
+
+    it('stays quiet without the queue and without ?tour=1', async () => {
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).not.toHaveBeenCalled();
+    });
   });
 
   describe('with an enrollment still pending', () => {

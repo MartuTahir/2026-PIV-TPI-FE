@@ -720,6 +720,12 @@ app-github-link-page .step-heading .tpi-t-title {
   font-weight: 700;
 }
 
+/* The kit's tooltips (the items of the backpack, say) would cover the card of the student tour. */
+body.student-tour-open [role='tooltip'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Student tour (driver.js): its popover lives on <body>, so it is themed here with kit tokens. */
 .driver-popover.student-tour {
   box-sizing: border-box;

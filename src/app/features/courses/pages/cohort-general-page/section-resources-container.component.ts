@@ -107,7 +107,9 @@ const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
 /** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
 function opensThroughCourses(content: CourseContent): boolean {
-  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+  return (
+    content.type === 'FILE' || content.type === 'HTML_INTERACTIVE' || content.type === 'GITHUB_REPO'
+  );
 }
 
 /** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
@@ -890,7 +892,7 @@ export class SectionResourcesContainerComponent {
     const theoryNodes = unit.activities.filter(a => a.type === 'theory');
     for (const content of this.contents()) {
       const node = theoryNodes.find(n =>
-        content.type === 'FILE'
+        content.type === 'FILE' || content.type === 'HTML_INTERACTIVE'
           ? n.contentId === content.id
           : !!content.externalUrl && n.resourceUrl === content.externalUrl,
       );
@@ -933,7 +935,7 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Reads the section's files again after a change, from whichever read supplies them. */
-  private reloadContents(): void {
+  protected reloadContents(): void {
     if (this.usesSharedContents()) {
       this.contentsChanged.emit();
     } else {
@@ -951,11 +953,14 @@ export class SectionResourcesContainerComponent {
     this.i18n.lang();
     return this.contents().map(content => {
       const htmlPage = isHtmlPage(content);
-      const richContentFormat = htmlPage
-        ? 'html'
-        : contentPreviewKindOf(content) === 'markdown'
-          ? 'markdown'
-          : undefined;
+      const richContentFormat =
+        content.type === 'HTML_INTERACTIVE'
+          ? 'interactive'
+          : htmlPage
+            ? 'html'
+            : contentPreviewKindOf(content) === 'markdown'
+              ? 'markdown'
+              : undefined;
       return {
         id: content.id,
         courseSectionId: content.courseSectionId,
@@ -1104,6 +1109,14 @@ export class SectionResourcesContainerComponent {
     // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
     const resource = this.resources().find(item => item.id === contentId);
     if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'interactive') {
+      const tree = this.router.createUrlTree(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
+      return;
+    }
     const sectionId = resource.courseSectionId ?? this.courseSectionId();
     const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
     const sectionTitle = this.sectionTitle().trim() || undefined;
@@ -1163,7 +1176,15 @@ export class SectionResourcesContainerComponent {
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
-    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    // Roadmap progress is only an access restriction for the student viewing the course. Editors
+    // and professors may open course materials even when the corresponding reading is locked.
+    if (
+      this.cohortFacade?.isStudent() === true &&
+      rows.length > 0 &&
+      rows.every(entry => entry.info?.state === 'blocked')
+    ) {
+      return;
+    }
     const sectionId = content.courseSectionId ?? this.courseSectionId();
     const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
     const sectionTitle = this.sectionTitle().trim() || undefined;
@@ -1175,6 +1196,14 @@ export class SectionResourcesContainerComponent {
           sectionTitle,
         },
       });
+      return;
+    }
+    if (content.type === 'HTML_INTERACTIVE') {
+      const tree = this.router.createUrlTree(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
     const previewKind = contentPreviewKindOf(content);

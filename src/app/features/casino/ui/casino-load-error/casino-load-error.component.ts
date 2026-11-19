@@ -10,9 +10,10 @@ import { CasinoErrorKind, casinoErrorKind } from '../../data-access/casino.servi
 export type CasinoLoadErrorKind = CasinoErrorKind | 'unavailable';
 
 /**
- * A casino screen that could not load: a denied course (403), a room that is gone (404), a course
- * without a casino (the 404 of the rooms list) or any
- * other failure. Only the last two offer a retry; the way out is the link the screen passes.
+ * A casino screen that could not load: a denied course (403), a course with the game room turned
+ * off (403 `casino-disabled-for-course`), a room that is gone (404), a course without a casino (the
+ * 404 of the rooms list) or any other failure. Only the last two offer a retry; the way out is the
+ * link the screen passes.
  */
 @Component({
   selector: 'app-casino-load-error',
@@ -47,7 +48,7 @@ export class CasinoLoadErrorComponent {
   readonly retry = output<void>();
 
   protected readonly kind = computed(() => this.as() ?? casinoErrorKind(this.error()));
-  /** A denied course or a missing room stays that way; anything else may be retried. */
+  /** A denied course, a disabled game room or a missing room stays that way; anything else may be retried. */
   protected readonly retryable = computed(
     () => this.kind() === 'generic' || this.kind() === 'unavailable',
   );

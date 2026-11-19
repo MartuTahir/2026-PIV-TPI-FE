@@ -15,6 +15,7 @@ export const environment = {
   gradingPlanEnabled: true,
   // Same as environment.ts, so the preview compiles against the same Environment shape.
   chestCoinPrizesEnabled: true,
+  chestXpPrizesEnabled: true,
   // Mock AI credits template in the publish form while tpi-market keeps `market.ai-credits.enabled`
   // off: the professor can walk the form, nothing is saved. Remove it when that flag is turned on.
   aiCreditsMockEnabled: true,

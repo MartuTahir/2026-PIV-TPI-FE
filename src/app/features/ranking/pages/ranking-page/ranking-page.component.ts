@@ -32,8 +32,8 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
-  GenericPagination,
   GenericIcon,
+  GenericPagination,
   GenericProgress,
   GenericSearchField,
   GenericSegmented,
@@ -109,6 +109,7 @@ import {
 } from '../../ui/ranking-course-picker/ranking-course-picker.component';
 import { RankingGroupDetailComponent } from '../../ui/ranking-group-detail/ranking-group-detail.component';
 import { RankingGroupsComponent } from '../../ui/ranking-groups/ranking-groups.component';
+import { RankingPlaceComponent } from '../../ui/ranking-place/ranking-place.component';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
@@ -197,6 +198,8 @@ interface Line {
   standing: Standing;
   /** Dictionary key of the criterion that settled the XP tie of the row; null when not tied. */
   tiebreakKey: string | null;
+  /** The place is shared with a neighbour (same XP, no criterion settled it). */
+  shared: boolean;
   /** Row as the adapter sent it, already trimmed by role; the detail renders it as is. */
   row: RankingRow | RankingAnonRow;
 }
@@ -263,13 +266,6 @@ function compareLines(
 
   return dir === 'asc' ? cmp : -cmp;
 }
-
-/** Dictionary key of the title of the own-position card, by the zone the student is in. */
-const ME_TITLE: Record<Standing, string> = {
-  promo: 'ranking.page.meTitle.promo',
-  regular: 'ranking.page.meTitle.regular',
-  risk: 'ranking.page.meTitle.risk',
-};
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
@@ -366,8 +362,8 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
-    GenericPagination,
     GenericIcon,
+    GenericPagination,
     GenericProgress,
     GenericSearchField,
     GenericSegmented,
@@ -389,6 +385,7 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     RankingPodium3dComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
+    RankingPlaceComponent,
     RankingDetailComponent,
     TPipe,
   ],
@@ -636,9 +633,9 @@ export class RankingPageComponent {
       });
     const columns: CsvColumn<ExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
+      { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
       { key: 'lastName', header: t('ranking.page.export.lastName') },
       { key: 'name', header: t('ranking.page.export.firstName') },
-      { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
       { key: 'level', header: t('ranking.page.col.level') },
       { key: 'xp', header: t('ranking.page.col.xp') },
       { key: 'score', header: t('ranking.page.col.score') },
@@ -1107,6 +1104,7 @@ export class RankingPageComponent {
           ...line,
           position,
           tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
+          shared: false,
           row: { ...line.row, position, tiebreak },
         };
       });
@@ -1118,36 +1116,6 @@ export class RankingPageComponent {
   private readonly allRows = computed<(RankingRow | RankingAnonRow)[]>(() =>
     this.lines().map(line => line.row),
   );
-
-  /** XP or Score the student needs to reach the position above (own-position card). */
-  protected readonly meGap = computed<PositionGap | null>(() => {
-    const m = this.me();
-    if (this.configuredStudentView()?.hiddenFields?.includes('XP')) return null;
-    return m ? positionGap(m.row, this.allRows(), this.currentOrder()) : null;
-  });
-
-  /**
-   * Bar of the own-position card: own primary metric against the metric of the position above.
-   * Only compare metrics when the place above has a higher value. Position also depends on
-   * promotion requirements, so this is a comparison, never an amount needed to move up.
-   */
-  protected readonly meBar = computed<{ target: number; done: boolean } | null>(() => {
-    const m = this.me();
-    const gap = this.meGap();
-    if (!m || !gap) return null;
-    if (gap.kind !== 'behind') return null;
-    if (this.currentOrder() === 'SCORE') {
-      const score = m.row.avgScore ?? 0;
-      return {
-        target: Math.min(100, Math.round((score + (gap.score ?? 0)) * 10) / 10),
-        done: false,
-      };
-    }
-    return { target: m.xp + (gap.xp ?? 0), done: false };
-  });
-
-  /** Dictionary key of the own-position card title; only read while `me()` is set. */
-  protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
   /**
    * Search or state narrow the list: the podium and the cutoff marks no longer stand for the
@@ -1694,14 +1662,14 @@ export class RankingPageComponent {
     const t = (key: string): string => this.i18n.t(key);
     const metric = this.currentOrder() === 'SCORE' ? 'score' : 'xp';
     return [
-      { key: 'pos', header: '#', sortable: true, align: 'center', width: '4rem' },
-      { key: 'name', header: t('ranking.page.col.staffStudent'), sortable: true },
+      { key: 'pos', header: '#', sortable: true, align: 'center', width: '7rem' },
       {
         key: 'fileNumber',
         header: t('ranking.page.col.fileNumber'),
         sortable: true,
         priority: 'secondary',
       },
+      { key: 'name', header: t('ranking.page.col.staffStudent'), sortable: true },
       { key: 'level', header: t('ranking.page.col.level'), sortable: true, align: 'right' },
       { key: 'xp', header: t('ranking.page.col.' + metric), sortable: true, align: 'right' },
       { key: 'badges', header: t('ranking.page.col.badges'), sortable: true, align: 'right' },
@@ -1734,6 +1702,8 @@ export class RankingPageComponent {
         key: this.keyOf(line),
         cut: null,
         pos: line.position,
+        shared: line.shared,
+        tiebreak: line.tiebreakKey,
         name: line.label,
         fileNumber: line.fileNumber ?? null,
         level: line.level,
@@ -1769,7 +1739,7 @@ export class RankingPageComponent {
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     return [
-      { key: 'pos', header: '#', align: 'center', width: '4rem' },
+      { key: 'pos', header: '#', align: 'center', width: '7rem' },
       { key: 'name', header: t('ranking.page.col.student') },
       { key: 'level', header: t('ranking.page.col.level'), align: 'right', priority: 'secondary' },
       {
@@ -1811,6 +1781,8 @@ export class RankingPageComponent {
       const row: GenericTableRow = {
         key,
         pos: line.position,
+        shared: line.shared,
+        tiebreak: line.tiebreakKey,
         name: line.label,
         level: line.level,
         xp: this.currentOrder() === 'SCORE' ? line.avgScore : line.xp,
@@ -1950,7 +1922,8 @@ export class RankingPageComponent {
       coursePlace: r.position,
       percentile: r.percentile,
       standing: standingOf(r),
-      tiebreakKey: r.tiebreak ? TIEBREAK_KEY[r.tiebreak] : null,
+      tiebreakKey: r.tiebreak && r.tiebreak !== 'shared' ? TIEBREAK_KEY[r.tiebreak] : null,
+      shared: r.tiebreak === 'shared',
       row: r,
     };
   }

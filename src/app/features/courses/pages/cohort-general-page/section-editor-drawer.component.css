@@ -9,22 +9,17 @@
   display: none;
 }
 
-.editor-section {
+.block {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--tpi-surface) 60%, transparent);
 }
 
-.editor-section legend {
-  padding: 0 var(--space-1);
-  font-size: var(--fs-small);
+.block-title {
+  margin: 0;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--tpi-primary);
+  color: var(--tpi-text);
 }
 
 .group-content {
@@ -37,9 +32,8 @@
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
+  padding: 0;
+  border: 0;
 }
 
 .group-selection legend {
@@ -65,6 +59,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 

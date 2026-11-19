@@ -5,6 +5,7 @@ import {
   ChestPrizeValues,
   chestEditorWeights,
   isChestEditorCoinsPrize,
+  isChestEditorXpPrize,
   parseChestRarityWeight,
 } from './chest-editor-form';
 import { ChestEditorPrizeItem } from './chest-editor-prizes';
@@ -110,8 +111,12 @@ export function chestRaritiesView(
   return { columns, summary };
 }
 
-/** Coins a prize is worth: its amount for a coins prize, the value of its offer otherwise. */
+/**
+ * Coins a prize is worth: its amount for a coins prize, 0 for an XP prize (tpi-market counts it as
+ * 0 in the average return), the value of its offer otherwise.
+ */
 function prizeValue(prize: ChestEditorPrize, values: ChestPrizeValues): number {
   if (isChestEditorCoinsPrize(prize)) return prize.coinAmount ?? 0;
+  if (isChestEditorXpPrize(prize)) return 0;
   return prize.sourceOfferId == null ? 0 : (values.get(prize.sourceOfferId) ?? 0);
 }
