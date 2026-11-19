@@ -341,7 +341,7 @@
 /* The wizard's empty quiz (Figma 2.8a): a dashed frame, solid red once a question is needed (2.8d). */
 .wizard-empty {
   display: block;
-  padding-block: 3rem;
+  padding-block: 1.5rem;
   border: 1px dashed var(--tpi-border);
   border-radius: var(--tpi-radius-md);
 }
@@ -379,4 +379,24 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md);
   font-size: var(--fs-small);
+}
+
+/* Title above the text, both small: the kit draws them inline in one paragraph. It has no slot for
+   that, so this reaches its markup. */
+.wizard-empty ::ng-deep p {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.wizard-empty ::ng-deep p > b {
+  font-size: var(--fs-body);
+}
+
+/* In the wizard the questions card also holds the score and «Cómo se responde», and the page
+   scrolls, so the card cannot clip them (it would also break the sticky footer). */
+.quiz-page.is-embedded .quiz-panel {
+  overflow: visible;
 }

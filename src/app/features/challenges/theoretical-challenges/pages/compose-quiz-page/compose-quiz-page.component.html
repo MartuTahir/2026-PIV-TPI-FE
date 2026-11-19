@@ -222,6 +222,52 @@
     }
 
     @if (step() === 'compose' || embedded()) {
+      <!-- In the wizard the score and «Cómo se responde» close the questions card; elsewhere they sit under it. -->
+      <ng-template #scoreFooter>
+        <app-quiz-score-footer
+          [wizard]="wizard()"
+          [totalCents]="totalCents()"
+          [fullScore]="fullScore()"
+          [withinTolerance]="sumWithinTolerance()"
+          [totalLabel]="totalLabel()"
+          [fullScoreLabel]="fullScoreLabel()"
+          [canSplit]="selected().length > 0"
+          [navigationOptions]="navigationOptions()"
+          [navigation]="navigation()"
+          [randomOrder]="randomOrder()"
+          [randomOrderHint]="randomOrderHint()"
+          [showCorrection]="showCorrection()"
+          [drawMode]="randomDraw()"
+          [drawAvailable]="drawBlocked() !== 'wizard'"
+          [drawDisabled]="drawBlocked() !== null"
+          [drawHelp]="(drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t"
+          [canSave]="canSave()"
+          [blockedReason]="
+            wizard()
+              ? (contentProblem()?.text ?? null)
+              : embedded()
+                ? null
+                : (problem()?.text ?? null)
+          "
+          [blockedPosition]="embedded() ? null : (problem()?.position ?? null)"
+          [submitError]="submitError()"
+          [reviewHidden]="embedded()"
+          [exitHidden]="embedded()"
+          (split)="splitPointsEvenly()"
+          (drawModeChange)="onRandomDrawChange($event)"
+          (navigationChange)="onNavigationChange($event)"
+          (randomOrderChange)="onRandomOrderChange($event)"
+          (showCorrectionChange)="onShowCorrectionChange($event)"
+          (review)="goToStep(1)"
+          (jump)="jumpToQuestion($event)"
+          (exit)="leaveEdit()"
+        >
+          @if (wizard()) {
+            <ng-container [ngTemplateOutlet]="drawPanel" />
+          }
+        </app-quiz-score-footer>
+      </ng-template>
+
       <div class="workspace">
         <section class="quiz-panel" aria-labelledby="quiz-questions-title">
           <header class="quiz-head">
@@ -476,52 +522,16 @@
               </div>
             }
           </ng-template>
+          @if (wizard()) {
+            <ng-container [ngTemplateOutlet]="scoreFooter" />
+          }
         </section>
       </div>
 
       <!-- The score of the quiz and how the student moves through it, next to the save. -->
-      <app-quiz-score-footer
-        [wizard]="wizard()"
-        [totalCents]="totalCents()"
-        [fullScore]="fullScore()"
-        [withinTolerance]="sumWithinTolerance()"
-        [totalLabel]="totalLabel()"
-        [fullScoreLabel]="fullScoreLabel()"
-        [canSplit]="selected().length > 0"
-        [navigationOptions]="navigationOptions()"
-        [navigation]="navigation()"
-        [randomOrder]="randomOrder()"
-        [randomOrderHint]="randomOrderHint()"
-        [showCorrection]="showCorrection()"
-        [drawMode]="randomDraw()"
-        [drawAvailable]="drawBlocked() !== 'wizard'"
-        [drawDisabled]="drawBlocked() !== null"
-        [drawHelp]="(drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t"
-        [canSave]="canSave()"
-        [blockedReason]="
-          wizard()
-            ? (contentProblem()?.text ?? null)
-            : embedded()
-              ? null
-              : (problem()?.text ?? null)
-        "
-        [blockedPosition]="embedded() ? null : (problem()?.position ?? null)"
-        [submitError]="submitError()"
-        [reviewHidden]="embedded()"
-        [exitHidden]="embedded()"
-        (split)="splitPointsEvenly()"
-        (drawModeChange)="onRandomDrawChange($event)"
-        (navigationChange)="onNavigationChange($event)"
-        (randomOrderChange)="onRandomOrderChange($event)"
-        (showCorrectionChange)="onShowCorrectionChange($event)"
-        (review)="goToStep(1)"
-        (jump)="jumpToQuestion($event)"
-        (exit)="leaveEdit()"
-      >
-        @if (wizard()) {
-          <ng-container [ngTemplateOutlet]="drawPanel" />
-        }
-      </app-quiz-score-footer>
+      @if (!wizard()) {
+        <ng-container [ngTemplateOutlet]="scoreFooter" />
+      }
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
       @if (audienceSaveFailed()) {
