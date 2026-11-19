@@ -607,8 +607,8 @@ export class CourseNotebookPageComponent {
       )
       .subscribe({
         next: sectionId => this.openMaterial(contentId, sectionId),
-        // Without the section the viewer still opens the material of the course itself.
-        error: () => this.openMaterial(contentId, null),
+        // Without the section the viewer would not find a file of a unit: say it here instead.
+        error: () => this.sourceActionFailed.set(true),
       });
   }
 
