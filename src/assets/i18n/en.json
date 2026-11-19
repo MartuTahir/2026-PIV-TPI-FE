@@ -20071,7 +20071,7 @@
         }
       },
       "search": "Search",
-      "searchPlaceholder": "Student number or institutional email",
+      "searchPlaceholder": "Name or institutional email",
       "status": {
         "label": "Invitation status",
         "all": "All statuses",
@@ -23540,6 +23540,7 @@
         "withdrawn": "Participant withdrawn successfully.",
         "roleUpdated": "Role updated successfully",
         "exported": "Participants exported successfully.",
+        "exportIncomplete": "The list changed while it was being exported and the file would be incomplete. Export again.",
         "reactivated": "Participant reactivated successfully.",
         "groupAdded": "Added to the group {{ group }}.",
         "groupRemoved": "Removed from the group {{ group }}."
