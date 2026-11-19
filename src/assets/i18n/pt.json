@@ -43288,6 +43288,20 @@
     "bundle": {
       "title": "Calibrar com o seu agente de IA",
       "intro": "Siga os quatro passos: seu agente de IA prepara o arquivo e aqui o revisamos antes de criar qualquer coisa.",
+      "target": {
+        "label": "O que você quer calibrar?",
+        "course": "O curso inteiro",
+        "hint": "Escolha o curso inteiro ou um desafio pelo nome. Com essa escolha se prepara o pacote para a sua IA e se revisa e carrega o arquivo.",
+        "currentCourse": "Calibrando: o curso inteiro",
+        "currentChallenge": "Calibrando: desafio «{{name}}»",
+        "group": "O que você está calibrando",
+        "mismatch": {
+          "challengeForChallenge": "Este arquivo é para o desafio «{{file}}» e você está calibrando «{{chosen}}».",
+          "courseForChallenge": "Este arquivo é para o curso inteiro e você está calibrando o desafio «{{chosen}}».",
+          "challengeForCourse": "Este arquivo é para o desafio «{{file}}» e você está calibrando o curso inteiro.",
+          "fix": "Escolha acima o que você quer calibrar, ou baixe o pacote para isso e peça à sua IA que monte o arquivo de novo."
+        }
+      },
       "download": "Baixar pacote para o meu agente de IA",
       "downloading": "Baixando…",
       "downloadError": "Não conseguimos baixar o pacote. Tente novamente em alguns minutos.",

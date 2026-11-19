@@ -116,6 +116,8 @@
       [scope]="scope.platform ? 'platform' : 'course'"
       [courseId]="scope.platform ? '' : id"
       [canWrite]="canAuthor()"
+      [challengeId]="challengeId()"
+      [courseName]="courseName()"
     />
 
     @if (readOnly()) {

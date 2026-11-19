@@ -9,6 +9,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
 import { fakePlatformFlow, fakePlatformScope } from '../../data-access/platform-flow.testing';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import { fakeCourseChallenges } from '../../data-access/course-challenges-api.testing';
 import { BundleLoaderComponent } from './bundle-loader.component';
 
 const FILE_TEXT = JSON.stringify({ schema_version: 2, dimensions: [] });
@@ -39,6 +41,7 @@ describe('BundleLoaderComponent for the platform', () => {
         provideRouter([]),
         { provide: CALIBRATION_SCOPE, useValue: fakePlatformScope(flow) },
         { provide: CourseCalibrationBundleService, useValue: course },
+        { provide: CourseChallengesCalibrationService, useValue: fakeCourseChallenges() },
         { provide: ExportService, useValue: exporter },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn() } },
       ],
@@ -54,6 +57,8 @@ describe('BundleLoaderComponent for the platform', () => {
     page.download();
     expect(flow.downloadPackage).toHaveBeenCalled();
     expect(course.downloadPackage).not.toHaveBeenCalled();
+    // The platform has a single target: nothing to choose.
+    expect(page.choosesTarget()).toBe(false);
     expect(exporter.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'calibration-package.zip');
   });
 

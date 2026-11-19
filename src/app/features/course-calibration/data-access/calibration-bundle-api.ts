@@ -15,6 +15,18 @@ import {
 import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-calibration-api';
 
 /**
+ * What the teacher chose to calibrate: the whole course or one challenge of it. The choice rules
+ * over what the file says about itself, and a file for another target is answered with 422.
+ */
+export type BundleTarget = { challengeId: string } | 'COURSE';
+
+/** @returns the query the server reads the chosen target from (nothing when none was chosen) */
+function targetParams(target: BundleTarget | undefined): Record<string, string> | undefined {
+  if (!target) return undefined;
+  return target === 'COURSE' ? { kind: 'COURSE' } : { challenge_id: target.challengeId };
+}
+
+/**
  * The bundle the teacher's agent builds: download the package that explains it, check the file
  * (nothing is saved) and load it as a draft. The JSON goes out with the casing the agent wrote, so
  * the wire options skip the case converter.
@@ -23,27 +35,51 @@ import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-cali
 export class CourseCalibrationBundleService {
   private readonly http = inject(HttpGenericService);
 
-  /** The zip the agent reads to build a bundle (`GET /calibration-package`). */
-  downloadPackage(courseId: string, challengeId?: string): Observable<Blob> {
+  /**
+   * The zip the agent reads to build a bundle (`GET /calibration-package`). The names go along so
+   * the package already says which course and challenge it is for.
+   */
+  downloadPackage(
+    courseId: string,
+    challengeId?: string,
+    names?: { courseName?: string; challengeTitle?: string },
+  ): Observable<Blob> {
+    const params: Record<string, string> = {};
+    if (challengeId) params['challenge_id'] = challengeId;
+    if (names?.courseName) params['course_name'] = names.courseName;
+    if (challengeId && names?.challengeTitle) params['challenge_title'] = names.challengeTitle;
     return this.http.getBlob(`${coursePath(courseId)}/calibration-package`, {
       ...QUIET_WIRE,
-      params: challengeId ? { challengeId } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
   }
 
-  /** Checks the bundle and returns its errors and warnings with their paths. Saves nothing. */
-  validate(courseId: string, bundle: unknown): Observable<BundleValidation> {
+  /**
+   * Checks the bundle against what the teacher chose to calibrate and returns its errors and
+   * warnings with their paths. Saves nothing.
+   */
+  validate(
+    courseId: string,
+    bundle: unknown,
+    target?: BundleTarget,
+  ): Observable<BundleValidation> {
     return this.http.post<BundleValidation>(
       `${coursePath(courseId)}/calibration-bundles:validate`,
       bundle,
-      QUIET_WIRE,
+      { ...QUIET_WIRE, params: targetParams(target) },
     );
   }
 
   /** Loads the bundle as a draft; the key makes a retry replay the same draft. */
-  create(courseId: string, bundle: unknown, idempotencyKey: string): Observable<BundleCreated> {
+  create(
+    courseId: string,
+    bundle: unknown,
+    idempotencyKey: string,
+    target?: BundleTarget,
+  ): Observable<BundleCreated> {
     return this.http.post<BundleCreated>(`${coursePath(courseId)}/calibration-bundles`, bundle, {
       ...QUIET_WIRE,
+      params: targetParams(target),
       headers: new HttpHeaders({
         'Idempotency-Key': idempotencyKey,
         'X-Request-Id': crypto.randomUUID(),

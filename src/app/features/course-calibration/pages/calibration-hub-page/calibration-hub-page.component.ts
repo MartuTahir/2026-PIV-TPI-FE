@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -37,6 +38,7 @@ import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
@@ -102,7 +104,14 @@ export type HubStatus =
 })
 export class CalibrationHubPageComponent {
   readonly scope = inject(CALIBRATION_SCOPE);
+  /** `?challengeId=` of the route: the challenge the teacher came from, already chosen to load. */
+  readonly challengeId = input<string | undefined>(undefined);
   private readonly router = inject(Router);
+  private readonly cohortContext = inject(CohortContextFacade);
+  /** The course's name, for the package of the agent (empty on the platform). */
+  readonly courseName = computed(() =>
+    this.scope.platform ? '' : (this.cohortContext.cohort()?.courseBaseName ?? ''),
+  );
   private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
 
   protected readonly help = CALIBRATION_HELP;

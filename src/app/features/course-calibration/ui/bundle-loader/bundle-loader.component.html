@@ -3,6 +3,24 @@
     <h3 id="bundle-loader-title">{{ 'calibrationFlow.bundle.title' | t }}</h3>
     <p class="muted">{{ 'calibrationFlow.bundle.intro' | t }}</p>
 
+    @if (choosesTarget()) {
+      <div class="target">
+        <generic-select
+          variant="listbox"
+          [label]="'calibrationFlow.bundle.target.label' | t"
+          [options]="targetOptions()"
+          [value]="choice()"
+          [disabled]="!canWrite() || checking() || creating() || downloading()"
+          (valueChange)="pickTarget($event)"
+        />
+        <p class="muted">{{ 'calibrationFlow.bundle.target.hint' | t }}</p>
+        <p class="target-current" role="status">
+          <generic-icon name="map" [size]="16" />
+          <strong>{{ targetSummary() }}</strong>
+        </p>
+      </div>
+    }
+
     <ol class="steps" [attr.aria-label]="'calibrationFlow.bundle.stepsLabel' | t">
       @for (n of steps; track n) {
         <li

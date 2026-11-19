@@ -43245,6 +43245,20 @@
     "bundle": {
       "title": "Calibrate with your AI agent",
       "intro": "Follow the four steps: your AI agent prepares the file and we check it here before creating anything.",
+      "target": {
+        "label": "What do you want to calibrate?",
+        "course": "The whole course",
+        "hint": "Choose the whole course or one challenge by its name. That choice sets the package for your AI and what is checked and loaded.",
+        "currentCourse": "Calibrating: the whole course",
+        "currentChallenge": "Calibrating: challenge “{{name}}”",
+        "group": "What you are calibrating",
+        "mismatch": {
+          "challengeForChallenge": "This file is for the challenge “{{file}}” and you are calibrating “{{chosen}}”.",
+          "courseForChallenge": "This file is for the whole course and you are calibrating the challenge “{{chosen}}”.",
+          "challengeForCourse": "This file is for the challenge “{{file}}” and you are calibrating the whole course.",
+          "fix": "Choose above what you want to calibrate, or download the package for it and ask your AI to build the file again."
+        }
+      },
       "download": "Download the package for my AI agent",
       "downloading": "Downloading…",
       "downloadError": "We could not download the package. Try again in a few minutes.",
