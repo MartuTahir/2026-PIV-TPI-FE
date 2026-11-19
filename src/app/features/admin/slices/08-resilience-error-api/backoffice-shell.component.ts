@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericBackLink, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -44,9 +44,14 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
+  imports: [GenericBackLink, GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
+    @if (!isHome()) {
+      <div class="back-to-home">
+        <generic-back-link [link]="homeLink()" [label]="'admin.backoffice.nav.backToHome' | t" />
+      </div>
+    }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
         <generic-nav-tabs
@@ -80,6 +85,10 @@ export class BackofficeShellComponent {
   );
   private readonly routePrefix = computed(() => organizationPathPrefix(this.url()));
   private readonly featurePath = computed(() => stripOrganizationRoutePrefix(this.url()));
+  readonly isHome = computed(
+    () => this.featurePath() === '/admin' || this.featurePath() === '/admin/',
+  );
+  readonly homeLink = computed(() => this.scopeRoute('/admin'));
 
   private scopeRoute(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);

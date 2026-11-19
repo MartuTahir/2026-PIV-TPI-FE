@@ -15,6 +15,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import {
+  GenericBackLink,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -31,6 +32,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -131,6 +136,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     CourseImportRunComponent,
     StudentCoursesComponent,
     SurveyModalComponent,
+    GenericBackLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -235,6 +241,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
+        @if (showBackToHome()) {
+          <div class="back-to-home">
+            <generic-back-link
+              [link]="backofficeHomeLink()"
+              [label]="'admin.backoffice.nav.backToHome' | t"
+            />
+          </div>
+        }
         <header class="page-header">
           <div class="page-titles">
             <h1>{{ 'courses.list.title' | t }}</h1>
@@ -688,6 +702,13 @@ export class CourseListPageComponent implements LeaveConfirmable {
    */
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
+  );
+  readonly showBackToHome = computed(() => {
+    const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
+    return role === 'ADMIN' || role === 'MANAGER';
+  });
+  readonly backofficeHomeLink = computed(() =>
+    scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin'),
   );
 
   /** Cohorts shown on the student cards: active and archived ones. */
