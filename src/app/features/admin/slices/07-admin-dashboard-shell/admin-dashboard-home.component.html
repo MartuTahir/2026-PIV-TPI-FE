@@ -224,6 +224,7 @@
                         variant="secondary"
                         size="sm"
                         [routerLink]="scopePath('/admin/ai-consumption/credits')"
+                        [queryParams]="selectedCourse() ? { courseId: selectedCourse() } : null"
                       >
                         {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
                       </a>
