@@ -41,6 +41,14 @@ import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
+  AiCreditsPoolView,
+  MAX_AI_CREDITS_PACKAGES,
+  aiCreditsBlockOf,
+  aiCreditsPackagesOf,
+  aiCreditsReserveOf,
+} from '../../data-access/ai-credits-reserve';
+import {
+  AiCreditsPublishSubmit,
   BaseTemplate,
   BoostConfiguration,
   CatalogOfferConfiguration,
@@ -78,13 +86,10 @@ import {
 } from '../../data-access/offer-price';
 import {
   cohortPublicationCutoff,
+  publicationExpiryForDisplay,
   remainingPublicationMinutes,
 } from '../../data-access/cohort-publication-cutoff';
-import {
-  formatPublicationExpiry,
-  isPublicationExpired,
-  publicationState,
-} from '../../data-access/offer-publication';
+import { isPublicationExpired, publicationState } from '../../data-access/offer-publication';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
@@ -130,6 +135,19 @@ function withOneDecimal(value: string): string {
 }
 
 /**
+ * The key of a preview line that has a singular and a plural: `<base>One` for exactly one,
+ * `<base>Many` otherwise. The field text is compared as a number, and one that is not a number
+ * takes the plural.
+ *
+ * @param base key under `marketplace.offerForm`, without the `One`/`Many` suffix
+ * @param count text of the field that holds the count
+ * @returns the key to translate
+ */
+function pluralKey(base: string, count: string): string {
+  return `${base}${Number(count) === 1 ? 'One' : 'Many'}`;
+}
+
+/**
  * A date as the picker's value: `yyyy-MM-ddTHH:mm` in local time, like `datetime-local`.
  * @param date the instant to write
  * @returns the local date and time down to the minute
@@ -157,11 +175,14 @@ type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
 
 const STEP_IDS: readonly StepId[] = ['template', 'general', 'pricing', 'mechanics'];
 
+/** Digits the packages field takes: as many as the most packages a quota may hold. */
+const MAX_PACKAGES_DIGITS = String(MAX_AI_CREDITS_PACKAGES).length;
+
 /** Fields of each step, in the order they appear: validation, focus and server errors follow it. */
 const STEP_FIELDS: Record<StepId, readonly string[]> = {
   template: ['templateId'],
   general: ['customName', 'customDescription'],
-  pricing: ['coinPrice', 'totalStock', 'publicationDurationMinutes', 'active'],
+  pricing: ['coinPrice', 'totalStock', 'packages', 'publicationDurationMinutes', 'active'],
   mechanics: [
     'charges',
     'applicableChallenges',
@@ -187,6 +208,7 @@ function cardOf(
   description: string | undefined,
   type: ItemType,
   tier: number,
+  unavailableReason?: string,
 ): TemplateCard {
   return {
     id,
@@ -196,6 +218,7 @@ function cardOf(
     tone: TYPE_TONES[type],
     kind: TYPE_KINDS[type],
     tier,
+    unavailableReason,
   };
 }
 
@@ -340,18 +363,35 @@ let nextLegendGroup = 0;
                     {{ coinPriceFeedback() }}
                   </p>
                 </div>
-                <generic-input
-                  [label]="'marketplace.offerForm.unitsLabel' | t"
-                  type="text"
-                  inputmode="numeric"
-                  [placeholder]="'marketplace.offerForm.noLimit' | t"
-                  [hint]="'marketplace.offerForm.optional' | t"
-                  [value]="totalStock()"
-                  (valueChange)="onStockChange($event)"
-                  (keydown)="onStockKeydown($event)"
-                  (paste)="onStockPaste($event)"
-                  [error]="stockError()"
-                />
+                @if (aiCreditsCreate()) {
+                  <!-- No stock of its own: LLM reserves these packages, and Mercado sells them. -->
+                  <generic-input
+                    [label]="'marketplace.offerForm.packagesLabel' | t"
+                    type="text"
+                    inputmode="numeric"
+                    class="tpi-num"
+                    [appCodeField]="digitChar"
+                    [maxlength]="packagesMaxDigits"
+                    [required]="true"
+                    [hint]="'marketplace.offerForm.packagesHint' | t: { max: maxPackagesText }"
+                    [value]="packages()"
+                    (valueChange)="onIntFieldChange('packages', packages, $event)"
+                    [error]="visibleError('packages', packagesRawError())"
+                  />
+                } @else if (!(isEdit() && itemType() === 'AI_CREDITS')) {
+                  <generic-input
+                    [label]="'marketplace.offerForm.unitsLabel' | t"
+                    type="text"
+                    inputmode="numeric"
+                    [placeholder]="'marketplace.offerForm.noLimit' | t"
+                    [hint]="'marketplace.offerForm.optional' | t"
+                    [value]="totalStock()"
+                    (valueChange)="onStockChange($event)"
+                    (keydown)="onStockKeydown($event)"
+                    (paste)="onStockPaste($event)"
+                    [error]="stockError()"
+                  />
+                }
                 <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
                   <legend class="duration-heading">
                     <span [id]="legendId('4')">
@@ -408,7 +448,7 @@ let nextLegendGroup = 0;
                     </generic-card>
                   }
                 </fieldset>
-                @if (!isExpired()) {
+                @if (!isExpired() && !aiCreditsCreate()) {
                   <div class="active-field tpi-full">
                     <div class="active-row">
                       <generic-switch
@@ -429,6 +469,10 @@ let nextLegendGroup = 0;
                   </div>
                 }
               </div>
+
+              @if (aiCreditsCreate()) {
+                <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+              }
 
               @if (isExpired()) {
                 <generic-callout tone="warning" [title]="'marketplace.offerForm.expiredTitle' | t">
@@ -594,8 +638,9 @@ let nextLegendGroup = 0;
                           tone="info"
                           [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
                         >
-                          {{ 'marketplace.offerForm.aiCreditsPool' | t }}
+                          {{ aiCreditsPoolText() }}
                         </generic-callout>
+                        <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
                       }
                     }
                     @default {
@@ -711,7 +756,12 @@ let nextLegendGroup = 0;
           @if (footerError(); as message) {
             <span class="footer-err" role="alert">{{ message }}</span>
           }
-          <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
+          <generic-button
+            class="next"
+            type="submit"
+            variant="primary"
+            [disabled]="saving() || publishBlocked()"
+          >
             {{ nextLabel() }}
             @if (!isLastStep()) {
               <!-- ui-kit#103: no arrow-right icon -->
@@ -752,6 +802,17 @@ let nextLegendGroup = 0;
         }
       </app-offer-preview>
     </div>
+
+    <!-- AI credits: what the reserve would take from the course, or why it cannot be made. -->
+    <ng-template #aiCreditsReserveNotice>
+      @if (aiCreditsBlockMessage(); as message) {
+        <generic-callout tone="danger" [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t">
+          {{ message }}
+        </generic-callout>
+      } @else if (aiCreditsReserveNote(); as note) {
+        <p class="note" role="status" aria-live="polite">{{ note }}</p>
+      }
+    </ng-template>
 
     <!-- Challenge scope and exam flag: shared by shields and XP/coin boosts. -->
     <ng-template #challengeScopeFields>
@@ -828,9 +889,16 @@ export class OfferFormComponent {
    * the pool notice says that instead of "saved paused".
    */
   readonly aiCreditsSimulated = input(false);
+  /**
+   * What the course pool allows an AI credits package: the credits left to reserve and whether the
+   * course may sell them. `null` while unknown, which blocks nothing.
+   */
+  readonly aiCreditsPool = input<AiCreditsPoolView | null>(null);
   /** The professor left the editor from the first step. */
   readonly cancelled = output<void>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
+  /** A new AI credits package: published in three steps, with the packages LLM reserves. */
+  readonly aiCreditsPublish = output<AiCreditsPublishSubmit>();
 
   readonly isEdit = computed(() => this.mode() === 'edit');
 
@@ -846,8 +914,7 @@ export class OfferFormComponent {
       publicationState(this.initialValue()!, this.now()) === 'EXPIRED',
   );
   readonly publicationExpiry = computed(() =>
-    formatPublicationExpiry(
-      this.format,
+    this.formatExpiry(
       this.initialValue()?.publicationExpiresAt ?? this.initialValue()?.publicationExpiredAt,
     ),
   );
@@ -931,9 +998,22 @@ export class OfferFormComponent {
           ]
         : [];
     }
-    // A new offer starts on shape 1, so every template is drawn with it.
+    // A new offer starts on shape 1, so every template is drawn with it. The AI credits type is
+    // offered only while the course may sell credits.
+    const noSales =
+      this.aiCreditsPool()?.salesEnabled === false
+        ? this.i18n.t('marketplace.offerForm.aiCreditsSalesDisabled')
+        : undefined;
     return this.templates().map(t =>
-      cardOf(this.i18n, t.templateId, t.name, t.description, t.itemType, 1),
+      cardOf(
+        this.i18n,
+        t.templateId,
+        t.name,
+        t.description,
+        t.itemType,
+        1,
+        t.itemType === 'AI_CREDITS' ? noSales : undefined,
+      ),
     );
   });
 
@@ -991,6 +1071,8 @@ export class OfferFormComponent {
   protected readonly maxNameLength = MAX_NAME_LENGTH;
   protected readonly fieldLength = MARKET_FIELD_LENGTH;
   protected readonly digitChar = DIGIT_CHAR;
+  protected readonly packagesMaxDigits = MAX_PACKAGES_DIGITS;
+  protected readonly maxPackagesText = this.format.number(MAX_AI_CREDITS_PACKAGES);
   protected readonly decimalChar = DECIMAL_CHAR;
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
@@ -1027,6 +1109,8 @@ export class OfferFormComponent {
       : '';
   });
   readonly totalStock = signal('');
+  /** AI credits only: packages LLM reserves for the offer. Never sent to Mercado as stock. */
+  readonly packages = signal('');
   /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
   readonly stockNotice = signal('');
   /** Keyboard duration fields retain the exact accepted text. */
@@ -1213,7 +1297,9 @@ export class OfferFormComponent {
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim();
-        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
+        return c
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryShield', c)}`, { n: c })
+          : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
@@ -1226,7 +1312,9 @@ export class OfferFormComponent {
         if (this.boostMode() === 'TTL' && minutes) {
           mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
         } else if (this.boostMode() === 'PER_EXAM' && attempts) {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
+          mode = this.i18n.t(`marketplace.offerForm.${pluralKey('summaryAttempts', attempts)}`, {
+            n: attempts,
+          });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1237,7 +1325,9 @@ export class OfferFormComponent {
       }
       case 'LIFE': {
         const l = this.livesGranted().trim();
-        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
+        return l
+          ? this.i18n.t(`marketplace.offerForm.${pluralKey('summaryLife', l)}`, { n: l })
+          : '';
       }
       case 'AI_CREDITS': {
         const c = this.creditsQuantity().trim();
@@ -1259,7 +1349,10 @@ export class OfferFormComponent {
     () => this.pricingRevealed() || this.touchedFields().has('coinPrice'),
   );
   readonly previewShowsStock = computed(
-    () => this.pricingRevealed() || this.touchedFields().has('totalStock'),
+    () =>
+      this.pricingRevealed() ||
+      this.touchedFields().has('totalStock') ||
+      this.touchedFields().has('packages'),
   );
 
   /** Preview: the effect shows once mechanics was reached or one of its fields was touched. */
@@ -1289,9 +1382,13 @@ export class OfferFormComponent {
     const offer = this.initialValue();
     const unitsSold = offer?.unitsSold ?? 0;
     const rawStock = this.totalStock().trim();
+    // An AI credits offer has no stock of its own: its packages are what the card tells.
+    const aiPackages = this.aiCreditsCreate();
     // Only a stock that passed validation is drawn; anything else is flagged, never guessed.
-    const stockInvalid = !!rawStock && !!this.totalStockRawError();
-    const totalStock = rawStock && !stockInvalid ? Number(rawStock) : undefined;
+    const stockInvalid = aiPackages
+      ? !!this.packages().trim() && !!this.packagesRawError()
+      : !!rawStock && !!this.totalStockRawError();
+    const totalStock = rawStock && !stockInvalid && !aiPackages ? Number(rawStock) : undefined;
     const view = toCatalogOfferView(
       this.i18n,
       {
@@ -1304,6 +1401,7 @@ export class OfferFormComponent {
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
+        packagesAvailable: aiPackages ? (this.packagesCount() ?? undefined) : undefined,
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
@@ -1576,6 +1674,80 @@ export class OfferFormComponent {
         });
   });
 
+  /** A new AI credits package: its stock is the packages LLM reserves, asked for here. */
+  readonly aiCreditsCreate = computed(() => !this.isEdit() && this.itemType() === 'AI_CREDITS');
+
+  /** The packages typed, once they are a valid amount. */
+  readonly packagesCount = computed(() => aiCreditsPackagesOf(this.packages()));
+
+  /** Required whole number from 1 to the quota ceiling. */
+  readonly packagesRawError = computed(() => {
+    this.i18n.lang();
+    if (!this.aiCreditsCreate()) return '';
+    const raw = this.packages().trim();
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.packagesRequired');
+    return this.packagesCount() !== null
+      ? ''
+      : this.i18n.t('marketplace.offerForm.error.packagesInvalid', {
+          max: this.format.number(MAX_AI_CREDITS_PACKAGES),
+        });
+  });
+
+  /** Credits the typed package size and packages would take out of the course pool. */
+  readonly aiCreditsReserve = computed(() =>
+    aiCreditsReserveOf(aiCreditsPackageOf(this.creditsQuantity()), this.packagesCount()),
+  );
+
+  /** What stops an AI credits publication: a course that cannot sell credits or too big a reserve. */
+  readonly aiCreditsBlock = computed(() =>
+    this.aiCreditsCreate()
+      ? aiCreditsBlockOf(
+          this.aiCreditsPool() ?? { distributable: null, salesEnabled: undefined },
+          this.aiCreditsReserve(),
+        )
+      : null,
+  );
+
+  /** The live message of {@link aiCreditsBlock}, in the active language. */
+  readonly aiCreditsBlockMessage = computed(() => {
+    this.i18n.lang();
+    switch (this.aiCreditsBlock()) {
+      case 'salesDisabled':
+        return this.i18n.t('marketplace.offerForm.aiCreditsSalesDisabled');
+      case 'exceeds':
+        return this.i18n.t('marketplace.offerForm.aiCreditsReserveExceeds', {
+          reserve: this.format.number(this.aiCreditsReserve() ?? 0),
+          available: this.format.number(this.aiCreditsPool()?.distributable ?? 0),
+        });
+      default:
+        return '';
+    }
+  });
+
+  /** How much the course has to give and, once the amounts are valid, how much this takes. */
+  readonly aiCreditsPoolText = computed(() => {
+    this.i18n.lang();
+    const distributable = this.aiCreditsPool()?.distributable;
+    return distributable === null || distributable === undefined
+      ? this.i18n.t('marketplace.offerForm.aiCreditsPool')
+      : this.i18n.t('marketplace.offerForm.aiCreditsPoolAvailable', {
+          available: this.format.number(distributable),
+        });
+  });
+
+  readonly aiCreditsReserveNote = computed(() => {
+    this.i18n.lang();
+    const reserve = this.aiCreditsReserve();
+    return reserve === null || this.aiCreditsBlock()
+      ? ''
+      : this.i18n.t('marketplace.offerForm.aiCreditsReserveInfo', {
+          reserve: this.format.number(reserve),
+        });
+  });
+
+  /** "Publicar" waits while the reserve cannot be made; the message above says why. */
+  readonly publishBlocked = computed(() => this.isLastStep() && this.aiCreditsBlock() !== null);
+
   readonly isValid = computed(
     () =>
       !this.templateIdError() &&
@@ -1583,6 +1755,7 @@ export class OfferFormComponent {
       !this.customDescriptionRawError() &&
       !this.coinPriceRawError() &&
       !this.totalStockRawError() &&
+      !this.packagesRawError() &&
       !this.publicationDurationRawError() &&
       !this.chargesRawError() &&
       !this.applicableChallengesRawError() &&
@@ -1601,6 +1774,7 @@ export class OfferFormComponent {
     customDescription: this.customDescriptionRawError(),
     coinPrice: this.coinPriceRawError(),
     totalStock: this.totalStockRawError(),
+    packages: this.packagesRawError(),
     publicationDurationMinutes: this.publicationDurationRawError(),
     charges: this.chargesRawError(),
     applicableChallenges: this.applicableChallengesRawError(),
@@ -1624,6 +1798,7 @@ export class OfferFormComponent {
       this.customDescription(),
       this.coinPrice(),
       this.totalStock(),
+      this.packages(),
       this.publicationDays(),
       this.publicationHours(),
       this.publicationMinutes(),
@@ -1848,15 +2023,22 @@ export class OfferFormComponent {
     });
   }
 
+  /**
+   * A deadline as the form shows it: one that reaches the cohort's exclusive cutoff reads as
+   * the last minute on sale, the same instant `cohortDeadlineText` shows.
+   */
+  private formatExpiry(expiresAt: string | Date | null | undefined): string {
+    const shown = publicationExpiryForDisplay(expiresAt, this.cohortEndDate());
+    return shown ? this.formatDurationDate(shown) : '';
+  }
+
   private expiryAfter(minutes: number): string {
-    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
-    const instant = this.now().getTime() + minutes * 60000;
-    return this.formatDurationDate(new Date(Math.min(instant, cutoff?.getTime() ?? instant)));
+    return this.formatExpiry(new Date(this.now().getTime() + minutes * 60000));
   }
 
   private balanceExpiry(): string {
     return this.active() && this.initialValue()?.publicationExpiresAt
-      ? formatPublicationExpiry(this.format, this.initialValue()?.publicationExpiresAt)
+      ? this.formatExpiry(this.initialValue()?.publicationExpiresAt)
       : this.active()
         ? this.expiryAfter(this.initialValue()?.publicationRemainingMinutes ?? 0)
         : this.i18n.t('marketplace.offerForm.duration.fromActivation');
@@ -2135,6 +2317,13 @@ export class OfferFormComponent {
       this.formSubmit.emit(this.buildUpdateRequest());
       return;
     }
+    const packages = this.packagesCount();
+    if (this.aiCreditsCreate() && !this.aiCreditsSimulated() && packages !== null) {
+      // Enter can submit while the button is disabled: the reserve check holds here too.
+      if (this.aiCreditsBlock()) return;
+      this.aiCreditsPublish.emit({ request: this.buildPublishRequest(), packages });
+      return;
+    }
     this.formSubmit.emit(this.buildPublishRequest());
   }
 
@@ -2227,7 +2416,12 @@ export class OfferFormComponent {
       customName: this.customName().trim(),
       customDescription: this.customDescription().trim() || undefined,
       coinPrice: Number(this.coinPrice()),
-      totalStock: this.totalStock().trim() ? Number(this.totalStock()) : undefined,
+      // An AI credits offer is unlimited in Mercado: its real limit is the LLM quota.
+      totalStock: this.aiCreditsCreate()
+        ? null
+        : this.totalStock().trim()
+          ? Number(this.totalStock())
+          : undefined,
       active: this.active(),
       publicationDurationMinutes: this.publicationDuration(),
       configuration: this.buildConfiguration(),

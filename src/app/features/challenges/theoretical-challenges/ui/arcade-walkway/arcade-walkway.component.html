@@ -749,6 +749,7 @@
          Focus moves in when it opens and back to the scene when it closes (Esc closes it). -->
     <section
       #dialogBox
+      arcadeQuestionDialog
       class="dialog question-dialog"
       [class.meadow-panel]="art().key === 'MEADOW'"
       [class.space-panel]="art().key === 'SPACE'"
@@ -773,119 +774,25 @@
       "
       tabindex="-1"
       (keydown.escape)="closeDialog()"
-    >
-      @if (art().key === 'JAPAN' && !isLongQuestion(dialog.question)) {
-        <span class="japan-compact-interior" aria-hidden="true"></span>
-        <span class="japan-compact-header" aria-hidden="true"></span>
-        <span class="japan-compact-rails" aria-hidden="true"></span>
-        <span class="japan-compact-footer" aria-hidden="true"></span>
-      }
-      @if (art().key === 'JAPAN') {
-        <img
-          class="japan-art-preload"
-          src="/assets/theoretical-challenges/arcade/japan/shrine/ui/question_panel_no_skip.png"
-          alt=""
-          hidden
-        />
-      }
-      @if (art().key === 'SPACE') {
-        <app-arcade-space-frame />
-      }
-      @if (art().key === 'MEADOW') {
-        <app-arcade-meadow-frame />
-      }
-      @if (art().key === 'PIRATE_ISLAND') {
-        <app-arcade-pirate-frame />
-      }
-      <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
-      <h3 class="dialog-ribbon" aria-hidden="true">
-        {{
-          'theoretical.arcade.walkway.questionRibbon'
-            | t: { number: dialog.index + 1, total: questions().length }
-        }}
-      </h3>
-      <img class="dialog-portrait" [src]="character(dialog.index).portrait" alt="" />
-      <div class="dialog-body">
-        <!-- Only the question scrolls: "Entregar" stays in sight under it, on the right. -->
-        <div class="dialog-scroll">
-          <app-theory-question-answer
-            [itemVersionId]="dialog.question.itemVersionId"
-            [index]="dialog.index + 1"
-            [statement]="dialog.question.statement"
-            [type]="dialog.question.type"
-            [payload]="dialog.question.payload"
-            [points]="dialog.question.points"
-            [disabled]="disabled() || dialog.review"
-            [toggleSelected]="true"
-            [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
-            [response]="answers()[dialog.question.itemVersionId]"
-            (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
-          />
-        </div>
-      </div>
-      <!-- "Entregar" closes the question. In the review the same board has its options off (the
-             tick marks the right ones): the state says how it went and the buttons walk the
-             questions. -->
-      <div class="dialog-actions" [class.review-bar]="dialog.review">
-        @if (dialog.review) {
-          <!-- The board already marks every option: the verdict is only said to screen readers. -->
-          <span class="review-status visually-hidden" aria-live="polite">
-            {{ reviewView()?.status }}
-          </span>
-        }
-        @if (!dialog.review && skipWarning() === dialog.index) {
-          <p class="skip-warning" role="alert">
-            {{ 'theoretical.arcade.walkway.skipWarning' | t }}
-          </p>
-          <!-- ui-kit#323 -->
-          <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
-            {{ 'theoretical.arcade.walkway.skipBack' | t }}
-          </button>
-          <!-- ui-kit#323 -->
-          <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
-            {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
-          </button>
-        } @else {
-          @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
-            <!-- ui-kit#323 -->
-            <button
-              type="button"
-              class="pixel-button skip"
-              [attr.title]="
-                navigation() === 'FREE' ? ('theoretical.arcade.walkway.skipFreeHint' | t) : null
-              "
-              (click)="skipQuestion()"
-            >
-              {{ 'theoretical.arcade.walkway.skip' | t }}
-            </button>
-          }
-        }
-        @for (action of dialogActions(dialog.review); track action) {
-          @if (skipWarning() !== dialog.index || dialog.review) {
-            <!-- ui-kit#323 -->
-            <button
-              type="button"
-              class="pixel-button"
-              [class.review-previous]="action === 'previous'"
-              [class.review-next]="action === 'next'"
-              [class.review-close]="action === 'close'"
-              [disabled]="dialogActionOff(action, dialog.index)"
-              [attr.aria-label]="dialog.review ? (dialogActionLabel(action) | t) : null"
-              [attr.title]="dialog.review ? (dialogActionLabel(action) | t) : null"
-              (click)="runDialogAction(action)"
-            >
-              @if (dialog.review && action === 'previous') {
-                <span aria-hidden="true">◀</span>
-              } @else if (dialog.review && action === 'next') {
-                <span aria-hidden="true">▶</span>
-              } @else {
-                {{ dialogActionLabel(action) | t }}
-              }
-            </button>
-          }
-        }
-      </div>
-    </section>
+      [scene]="art().key"
+      [question]="dialog.question"
+      [index]="dialog.index"
+      [total]="questions().length"
+      [review]="dialog.review"
+      [japanCompact]="art().key === 'JAPAN' && !isLongQuestion(dialog.question)"
+      [portrait]="character(dialog.index).portrait"
+      [disabled]="disabled()"
+      [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
+      [response]="answers()[dialog.question.itemVersionId]"
+      [answered]="isAnswered(dialog.question.itemVersionId)"
+      [skipWarning]="skipWarning() === dialog.index"
+      [freeNavigation]="navigation() === 'FREE'"
+      [reviewStatus]="reviewView()?.status ?? null"
+      (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
+      (skipped)="skipQuestion()"
+      (skipCancelled)="cancelSkip()"
+      (action)="runDialogAction($event)"
+    ></section>
   }
 
   @if (deliveryPhase(); as phase) {
@@ -905,7 +812,7 @@
         art().key === 'PIRATE_ISLAND' ||
         art().key === 'JAPAN'
       "
-      [attr.data-scene]="art().key"
+      [scene]="art().key"
       tabindex="-1"
       [class.art]="art().sign.art !== undefined"
       [phase]="phase"
@@ -1057,7 +964,7 @@
         art().key === 'PIRATE_ISLAND' ||
         art().key === 'JAPAN'
       "
-      [attr.data-scene]="art().key"
+      [scene]="art().key"
       class="finish-sign"
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
@@ -1075,6 +982,7 @@
       [itemsLoading]="itemsLoading()"
       [awaitingReview]="awaitingReview()"
       [pendingCount]="reviewPendingCount()"
+      [correctionVisible]="correctionVisible()"
       [hasCourse]="hasCourse()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"

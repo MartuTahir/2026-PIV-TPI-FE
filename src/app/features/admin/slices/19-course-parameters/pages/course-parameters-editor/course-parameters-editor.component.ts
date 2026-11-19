@@ -21,6 +21,7 @@ import {
   GenericSegmentedOption,
   GenericPageLoading,
   GenericTextarea,
+  GenericLabelInfo,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -30,6 +31,7 @@ import {
   backofficeErrorText,
   backofficeFieldErrorText,
 } from '../../../08-resilience-error-api';
+import { parameterCode } from '../../../01-parameters-catalog/data-access/global-parameter.model';
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { createParameterValueDraft } from '../../../02-parameter-mutation/data-access/parameter-value-draft';
 import { ParameterValueEditorComponent } from '../../../02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component';
@@ -93,6 +95,7 @@ function hasBlankField(value: unknown): boolean {
     GenericSegmented,
     GenericPageLoading,
     GenericTextarea,
+    GenericLabelInfo,
     ParameterValueComponent,
     ParameterValueEditorComponent,
     TPipe,
@@ -165,8 +168,17 @@ function hasBlankField(value: unknown): boolean {
             <li class="item">
               <div class="item-head">
                 <div class="item-name">
+                  <!-- A dynamic key is its micro's technical id: shown apart, not as a code. -->
                   <h3 class="item-title">{{ parameter.name }}</h3>
-                  <span class="item-key">{{ parameter.key }}</span>
+                  @if (codeOf(parameter.key); as code) {
+                    <span class="item-key">{{ code }}</span>
+                  } @else {
+                    <generic-label-info
+                      [label]="parameter.name"
+                      [text]="parameter.key"
+                      [buttonLabel]="'admin.courseParameters.technicalKey' | t"
+                    />
+                  }
                 </div>
                 <div class="item-badges">
                   @if (isInactive(parameter)) {
@@ -319,6 +331,8 @@ export class CourseParametersEditorComponent {
     this.loaded.hasValue() ? this.loaded.value() : [],
   );
   protected readonly loading = computed(() => this.loaded.isLoading() && !this.loaded.hasValue());
+  /** `PAR-`/`SYS-` code shown under a name; empty for a dynamic key. */
+  protected readonly codeOf = parameterCode;
   protected readonly loadFailed = computed(() => this.loaded.error() !== undefined);
   protected readonly canEdit = computed(() => !this.readOnly() && this.api.writable !== false);
 

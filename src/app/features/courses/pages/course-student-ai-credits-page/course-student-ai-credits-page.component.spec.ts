@@ -11,7 +11,16 @@ import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import type { CreditEconomyStudentScope } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import type { StudentCreditPosition } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import { MANAGED_FROZEN_POSITION } from '../../../../shared/ai-credits/testing/credit-economy-v2.fixtures';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
@@ -28,8 +37,21 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   let http: HttpTestingController;
   let params: Subject<ParamMap>;
   const canWrite = signal(false);
+  /** The V2 position, driven by each test; none read means the V1 screen alone. */
+  let position: ReturnType<typeof positionResource>;
+  let positionScope: (() => CreditEconomyStudentScope | undefined) | undefined;
+  function positionResource(): ReturnType<
+    typeof fakeHttpResource<StudentCreditPosition | undefined>
+  > & {
+    set: (value: StudentCreditPosition | undefined) => void;
+  } {
+    const resource = fakeHttpResource<StudentCreditPosition | undefined>(undefined);
+    return { ...resource, set: resource.value.set };
+  }
   beforeEach(async () => {
     canWrite.set(false);
+    position = positionResource();
+    positionScope = undefined;
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -77,6 +99,17 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         {
           provide: CourseAiConsumptionService,
           useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
+        },
+        {
+          provide: CreditEconomyV2Service,
+          useValue: {
+            studentPositionResource: (
+              scope: () => CreditEconomyStudentScope | undefined,
+            ): typeof position => {
+              positionScope = scope;
+              return position;
+            },
+          },
         },
       ],
     }).compileComponents();
@@ -129,6 +162,45 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     await settle();
     expect(text()).toContain('Reserva sin cargo contabilizado');
     http.expectNone(req => req.url === DETAIL);
+  });
+  it('reads the V2 position of the student on the route and shows its breakdown below V1, without commerce', async () => {
+    tick();
+    expect(positionScope?.()).toEqual({
+      cohortId: student.course_cohort_id,
+      studentId: student.student_id,
+    });
+    request(DETAIL).flush(student);
+    flushHistory();
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await settle();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Origen de los créditos');
+    expect(text()).toContain('Docente · Compra directa');
+    expect(text()).toContain('Compras en el Mercado');
+    expect(host.querySelector('app-student-credit-economy a')).toBeNull();
+    // The V1 figures stay on screen next to the V2 breakdown.
+    expect(host.querySelector('app-course-credit-financial')).not.toBeNull();
+  });
+  it('keeps the V1 screen when the V2 economy is not enabled, and stops asking for it', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    position.error.set(
+      new HttpErrorResponse({ status: 404, error: { code: 'ROUTE_NOT_FOUND', status: 404 } }),
+    );
+    await settle();
+    // A course without a V2 economy shows nothing of it: no permanent notice.
+    expect(text()).not.toContain('Origen de los créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-financial'),
+    ).not.toBeNull();
+    fixture.componentInstance.refreshPosition();
+    expect(position.reload).not.toHaveBeenCalled();
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.componentInstance.refreshPosition();
+    expect(position.reload).toHaveBeenCalledTimes(1);
   });
   it('takes a professor who can write to the Credits list with this student chosen', async () => {
     canWrite.set(true);

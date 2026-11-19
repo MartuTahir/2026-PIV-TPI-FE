@@ -1,0 +1,13 @@
+change: issue-353-market-catalog-lookups
+status: implemented
+phases:
+  proposal: done
+  specs: done
+  design: done
+  tasks: done
+  apply: done
+  verify: pending # npm run verify runs in the pre-push hook
+  archive: pending
+mode: interactive
+delivery_strategy: single-pr
+size_exception: false

@@ -153,19 +153,28 @@ import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance
             [searchable]="false"
             [pageSize]="pageSize()"
           >
-            <ng-template genericTableCell="status" let-row>
-              @if (classOf(row.id); as item) {
-                <span class="cell">
+            <ng-template genericTableCell="date" let-row>
+              <span class="date-status">
+                <span>{{ row.date }}</span>
+                @if (classOf(row.id); as item) {
                   <span class="marks" role="img" [attr.aria-label]="cellLabel(item)">
                     @if (baseOf(item.id); as base) {
-                      <app-attendance-status-chip [letter]="base.letter" [color]="base.color" />
+                      <app-attendance-status-chip
+                        [letter]="base.letter"
+                        [color]="base.color"
+                        [name]="base.name"
+                      />
                     }
                     @for (tag of tagsOf(item.id); track tag.id) {
-                      <app-attendance-status-chip [letter]="tag.letter" [color]="tag.color" />
+                      <app-attendance-status-chip
+                        [letter]="tag.letter"
+                        [color]="tag.color"
+                        [name]="tag.name"
+                      />
                     }
                   </span>
-                </span>
-              }
+                }
+              </span>
             </ng-template>
           </generic-table>
 
@@ -193,6 +202,14 @@ import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance
     </section>
   `,
   styles: `
+    .date-status {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
     .loading {
       display: grid;
     }
@@ -345,18 +362,17 @@ export class AttendanceStudentPageComponent {
     {
       key: 'date',
       header: this.i18n.t('courses.attendance.mine.columns.date'),
-      width: '10%',
+      width: '40%',
     },
     {
       key: 'method',
       header: this.i18n.t('courses.attendance.mine.columns.method'),
       width: '15%',
     },
-    { key: 'status', header: this.i18n.t('courses.attendance.mine.columns.status'), width: '15%' },
     {
       key: 'observation',
       header: this.i18n.t('courses.attendance.mine.columns.observation'),
-      width: '60%',
+      width: '45%',
     },
   ]);
 

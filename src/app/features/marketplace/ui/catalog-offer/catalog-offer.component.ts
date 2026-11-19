@@ -18,6 +18,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
@@ -90,7 +91,12 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         } @else if (soldOut()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
-            {{ 'marketplace.shop.soldOut' | t }}
+            {{
+              (offer().kind === 'ai-token'
+                ? 'marketplace.shop.aiCreditsSoldOut'
+                : 'marketplace.shop.soldOut'
+              ) | t
+            }}
           </generic-button>
         } @else if (unavailable()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
@@ -116,7 +122,19 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         }
       } @else if (!readOnly()) {
-        @if (canToggle()) {
+        @if (offer().awaitingPool) {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="busy()"
+            [ariaLabel]="finishLabel()"
+            (click)="finishPublish.emit(offer().id)"
+          >
+            {{
+              (busy() ? 'marketplace.shop.finishingPublish' : 'marketplace.shop.finishPublish') | t
+            }}
+          </generic-button>
+        } @else if (canToggle()) {
           <generic-button
             variant="ghost"
             size="sm"
@@ -173,7 +191,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              {{ offer().price }}
+              {{ priceText() }}
             </dd>
           </div>
           <div>
@@ -220,7 +238,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
             <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
-              <span class="tpi-num">{{ offer().price }}</span>
+              <span class="tpi-num">{{ priceText() }}</span>
             </dd>
           </div>
           <div>
@@ -243,6 +261,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
 })
 export class CatalogOfferComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
@@ -293,6 +312,9 @@ export class CatalogOfferComponent {
     this.toggleActive.emit(this.offer().id);
   }
 
+  /** An AI credits offer paused without its quota: the professor wants to finish publishing it. */
+  readonly finishPublish = output<number>();
+
   /** Open the offer in the editor. */
   readonly edit = output<number>();
 
@@ -306,6 +328,8 @@ export class CatalogOfferComponent {
     soldOut: false,
     unavailable: false,
   }));
+  /** Price grouped by thousands with the system number locale, as the student's shop card does. */
+  protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);
@@ -317,6 +341,11 @@ export class CatalogOfferComponent {
       this.offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate',
     );
     return this.i18n.t('marketplace.shop.toggleAria', { action, name: this.offer().name });
+  });
+  /** Names the "finish publishing" button after its offer, so every card's button is distinct. */
+  protected readonly finishLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.shop.finishPublishAria', { name: this.offer().name });
   });
   /**
    * Names the buy button after its offer and, while disabled for lack of coins,

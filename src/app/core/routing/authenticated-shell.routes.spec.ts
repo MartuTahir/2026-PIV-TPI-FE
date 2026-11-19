@@ -1,16 +1,21 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, Router, Routes, provideRouter } from '@angular/router';
+import { Route, Router, Routes, UrlSegment, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
   backofficeEntryGuard,
   teacherPanelOutsideBackofficeGuard,
 } from './authenticated-shell.routes';
+import { gatesGuard } from '../guards/gates.guard';
+import { adminToAcademicSummaryGuard } from '../../features/admin/slices/16-teacher-panel/teacher-panel.routes';
 import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
+import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { TokenStoreService } from '../services/token-store.service';
 
@@ -247,13 +252,17 @@ function teacherPanelRoutes(): Routes {
   const backofficePanel: Routes = [
     {
       path: 'reports/teacher',
-      canMatch: [permissionGuard('openTeacherPanel')],
+      canMatch: [adminToAcademicSummaryGuard, permissionGuard('openTeacherPanel')],
       component: BlankPage,
       data: { where: 'backoffice' },
     },
     {
       path: 'reports/teacher/:courseId',
-      canMatch: [permissionGuard('viewTeacherPanel')],
+      canMatch: [
+        adminToAcademicSummaryGuard,
+        permissionGuard('openTeacherPanel'),
+        permissionGuard('viewTeacherPanel'),
+      ],
       component: BlankPage,
       data: { where: 'backoffice' },
     },
@@ -331,7 +340,26 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
   });
 
   it('keeps the Backoffice staff on the panel inside the Backoffice shell', async () => {
-    // GIVEN: an ADMIN, who opens the Backoffice
+    // GIVEN: a GESTOR, who opens the Backoffice
+    const gestor: Account = {
+      roles: ['GESTOR'],
+      permissions: ['users.users.write', 'backoffice.reports.read'],
+    };
+
+    // WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      gestor,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('backoffice');
+  });
+
+  it('never opens the panel to an ADMIN, who reads its courses from the academic summary', async () => {
+    // GIVEN: an ADMIN with the course report code
     const admin: Account = { permissions: ['users.users.write', 'backoffice.reports.read'] };
 
     // WHEN
@@ -341,9 +369,25 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
       teacherPanelRoutes(),
     );
 
-    // THEN
-    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
-    expect(openedIn()).toBe('backoffice');
+    // THEN: neither the Backoffice panel nor the professor one; without the summary, the dashboard
+    expect(url).toBe('/o/slug-a/dashboard');
+  });
+
+  it('takes an ADMIN that reads the academic summary to the summary of the course of the link', async () => {
+    // GIVEN: an ADMIN with the codes of the academic summary
+    const admin: Account = {
+      permissions: ['users.users.write', 'backoffice.reports.read', 'backoffice.overview.read'],
+    };
+
+    // WHEN: it follows an old link to the panel of a course
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      admin,
+      teacherPanelRoutes(),
+    );
+
+    // THEN: the summary of that course, inside the organization of the link
+    expect(url).toBe('/o/slug-a/admin/reports/academic-summary?courseId=CURS-1');
   });
 
   it('sends a STUDENT, who holds no report code, to the dashboard', async () => {
@@ -395,5 +439,54 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
     // THEN: whose guard answers the professor with the 404
     expect(url).toBe('/o/slug-a/admin/users');
     expect(openedIn()).toBe('not-found');
+  });
+});
+
+describe('ONBOARDING_SCREEN_ROUTE', () => {
+  const segments = (url: string): UrlSegment[] =>
+    url.split('/').map(path => new UrlSegment(path, {}));
+
+  it('serves the wizard outside the navbar shell, behind the same session guards', () => {
+    expect(ONBOARDING_SCREEN_ROUTE.children?.map(route => route.path)).toEqual(['onboarding']);
+    expect(ONBOARDING_SCREEN_ROUTE.canActivate).toEqual(AUTHENTICATED_SHELL_ROUTE.canActivate);
+    expect(ONBOARDING_SCREEN_ROUTE.component).not.toBe(AUTHENTICATED_SHELL_ROUTE.component);
+  });
+
+  it('leaves the OAuth return to the navbar shell', () => {
+    const wizard = ONBOARDING_SCREEN_ROUTE.children![0];
+    const matches = wizard.canMatch![0] as (route: Route, segments: UrlSegment[]) => boolean;
+
+    expect(matches(wizard, segments('onboarding/github'))).toBe(true);
+    expect(matches(wizard, segments('onboarding'))).toBe(true);
+    expect(matches(wizard, segments('onboarding/github/callback'))).toBe(false);
+
+    const shellPaths = AUTHENTICATED_SHELL_ROUTE.children?.map(route => route.path) ?? [];
+    expect(shellPaths).toContain('onboarding');
+    expect(shellPaths).toContain('vinculacion/callback');
+  });
+});
+
+describe('desktop-setup route', () => {
+  const gated = (): Route | undefined =>
+    AUTHENTICATED_SHELL_ROUTE.children?.find(
+      child => child.canActivate?.some(guard => guard === gatesGuard) && child.path === '',
+    );
+
+  it('sits under the gatesGuard parent of the shell, outside onboarding', () => {
+    const desktopSetup = gated()?.children?.find(child => child.path === 'desktop-setup');
+
+    expect(desktopSetup).toBeDefined();
+    expect(
+      ONBOARDING_SCREEN_ROUTE.children?.some(child => child.path === 'desktop-setup'),
+    ).toBeFalsy();
+    expect(
+      AUTHENTICATED_SHELL_ROUTE.children?.some(child => child.path === 'desktop-setup'),
+    ).toBeFalsy();
+  });
+
+  it('is not guarded by the onboardingGuard, so the two guards cannot send each other around', () => {
+    const desktopSetup = gated()?.children?.find(child => child.path === 'desktop-setup');
+
+    expect(desktopSetup?.canActivate ?? []).not.toContain(onboardingGuard);
   });
 });

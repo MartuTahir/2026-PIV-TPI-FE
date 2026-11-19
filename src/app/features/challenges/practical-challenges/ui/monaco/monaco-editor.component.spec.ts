@@ -5,11 +5,19 @@ import { beforeEach, expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MonacoEditorComponent } from './monaco-editor.component';
-
+import { MONACO_LOADER } from './monaco-loader';
 import monaco from './monaco-setup';
 
+const loadMonacoMock = vi.fn<() => Promise<typeof monaco>>();
+
+/** The editor is created once Monaco loaded: the component's own load resolves first. */
+const monacoReady = (): Promise<unknown> => loadMonacoMock();
+
 beforeEach(() => {
-  TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  loadMonacoMock.mockReset().mockResolvedValue(monaco);
+  TestBed.configureTestingModule({
+    providers: [provideSpanishI18n(), { provide: MONACO_LOADER, useValue: loadMonacoMock }],
+  });
 });
 
 const mocked = { updateOptions: vi.fn(), setModelLanguage: vi.fn() };
@@ -19,6 +27,21 @@ const layoutEvents = (): Record<string, () => { dispose: () => void }> => ({
   onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
   onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
   onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
+});
+
+describe('MonacoEditorComponent download failure', () => {
+  it('shows the fallback message when Monaco cannot be downloaded', async () => {
+    loadMonacoMock.mockRejectedValueOnce(new Error('download failed'));
+
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const fallback = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
+      expect(fallback).not.toBeNull();
+      expect(fallback?.textContent).toContain('No se pudo cargar el editor');
+    });
+  });
 });
 
 describe('MonacoEditorComponent reactive options', () => {
@@ -42,10 +65,11 @@ describe('MonacoEditorComponent reactive options', () => {
     vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
-  it('keeps Tab indenting after Escape and toggles Tab focus only with Control+M', () => {
+  it('keeps Tab indenting after Escape and toggles Tab focus only with Control+M', async () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('tabFocusHint', 'Tab moves the focus');
     fixture.detectChanges();
+    await monacoReady();
     const element = fixture.nativeElement as HTMLElement;
     const host = element.querySelector<HTMLElement>('.monaco-host')!;
     const status = (): string =>
@@ -80,19 +104,21 @@ describe('MonacoEditorComponent reactive options', () => {
     host.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true }));
     expect(mocked.updateOptions).not.toHaveBeenCalled();
   });
-  it('unlocks the existing editor after a file is opened from the read-only empty state', () => {
+  it('unlocks the existing editor after a file is opened from the read-only empty state', async () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
+    await monacoReady();
     mocked.updateOptions.mockClear();
     fixture.componentRef.setInput('readOnly', false);
     fixture.detectChanges();
     expect(mocked.updateOptions).toHaveBeenCalledWith({ readOnly: false });
   });
 
-  it('changes the model language after initialization when another file is selected', () => {
+  it('changes the model language after initialization when another file is selected', async () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.detectChanges();
+    await monacoReady();
     mocked.setModelLanguage.mockClear();
     fixture.componentRef.setInput('language', 'java');
     fixture.detectChanges();
@@ -157,19 +183,20 @@ describe('MonacoEditorComponent selection action', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const create = (
+  const create = async (
     canAct: (selection: { text: string }) => boolean = () => true,
-  ): ComponentFixture<MonacoEditorComponent> => {
+  ): Promise<ComponentFixture<MonacoEditorComponent>> => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('value', source);
     fixture.componentRef.setInput('selectionActionLabel', 'Marcar como hueco');
     fixture.componentRef.setInput('canActOnSelection', canAct);
     fixture.detectChanges();
+    await monacoReady();
     return fixture;
   };
 
-  it('shows one button above an accepted selection and emits it when pressed', () => {
-    const fixture = create();
+  it('shows one button above an accepted selection and emits it when pressed', async () => {
+    const fixture = await create();
     const emitted: unknown[] = [];
     fixture.componentInstance.selectionAction.subscribe(selection => emitted.push(selection));
 
@@ -200,8 +227,8 @@ describe('MonacoEditorComponent selection action', () => {
     expect(fixture.componentInstance.actionSelection()).toBeNull();
   });
 
-  it('keeps the menu hidden for a selection the parent rejects or an empty one', () => {
-    const fixture = create(selection => selection.text !== 'i < n');
+  it('keeps the menu hidden for a selection the parent rejects or an empty one', async () => {
+    const fixture = await create(selection => selection.text !== 'i < n');
 
     selected = { start: 4, end: 9 };
     onSelection?.();
@@ -211,8 +238,8 @@ describe('MonacoEditorComponent selection action', () => {
     expect(fixture.componentInstance.actionSelection()).toBeNull();
   });
 
-  it('replaces a fragment through the editor so the change can be undone', () => {
-    const fixture = create();
+  it('replaces a fragment through the editor so the change can be undone', async () => {
+    const fixture = await create();
 
     fixture.componentInstance.replaceRange(4, 9, '/*@blank id=blank-1@*/');
 
@@ -222,11 +249,12 @@ describe('MonacoEditorComponent selection action', () => {
     expect(editor.pushUndoStop).toHaveBeenCalledTimes(2);
   });
 
-  it('highlights every fragment that matches the pattern', () => {
+  it('highlights every fragment that matches the pattern', async () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('value', source);
     fixture.componentRef.setInput('highlightPattern', /i/);
     fixture.detectChanges();
+    await monacoReady();
 
     expect(editor.addContentWidget).not.toHaveBeenCalled();
     expect(decorations.set).toHaveBeenLastCalledWith([
@@ -329,18 +357,19 @@ describe('MonacoEditorComponent line marks', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const create = (): ComponentFixture<MonacoEditorComponent> => {
+  const create = async (): Promise<ComponentFixture<MonacoEditorComponent>> => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('value', 'a\nb\nc\nd');
     fixture.componentRef.setInput('pickLineNumbers', true);
     fixture.componentRef.setInput('lineMarks', [{ from: 2, to: 3, label: 'Bug 1' }]);
     fixture.componentRef.setInput('pendingLine', 4);
     fixture.detectChanges();
+    await monacoReady();
     return fixture;
   };
 
-  it('draws the marked lines with their tag and the pending line', () => {
-    create();
+  it('draws the marked lines with their tag and the pending line', async () => {
+    await create();
 
     const marked = ranges.set.mock.lastCall?.[0] as { options: { isWholeLine: boolean } }[];
     expect(marked).toHaveLength(1);
@@ -360,10 +389,11 @@ describe('MonacoEditorComponent line marks', () => {
     expect(widget.getPosition()).toEqual({ preference: { top: 20, left: 478 } });
   });
 
-  it('keeps the tags on their line when the editor scrolls after the marks arrive late', () => {
+  it('keeps the tags on their line when the editor scrolls after the marks arrive late', async () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('value', 'a\nb\nc\nd');
     fixture.detectChanges();
+    await monacoReady();
 
     fixture.componentRef.setInput('lineMarks', [{ from: 2, to: 3, label: 'Bug 1' }]);
     fixture.detectChanges();
@@ -378,8 +408,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.top).toBe('5px');
   });
 
-  it('colors a mark and its tag by its tone, warning when it has none', () => {
-    const fixture = create();
+  it('colors a mark and its tag by its tone, warning when it has none', async () => {
+    const fixture = await create();
     const classesOf = (): { className: string; linesDecorationsClassName: string }[] =>
       (
         ranges.set.mock.lastCall?.[0] as {
@@ -406,8 +436,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.textContent).toBe('Falla');
   });
 
-  it('keeps every visible tag on its own tracked mark', () => {
-    const fixture = create();
+  it('keeps every visible tag on its own tracked mark', async () => {
+    const fixture = await create();
     editor.addOverlayWidget.mockClear();
     tracked = [
       { startLineNumber: 1, endLineNumber: 1 },
@@ -429,8 +459,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.top).toBe('40px');
   });
 
-  it('zooms the tag with the code and points at the line numbers it picks', () => {
-    const fixture = create();
+  it('zooms the tag with the code and points at the line numbers it picks', async () => {
+    const fixture = await create();
     const tag = (
       editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
     ).getDomNode();
@@ -443,8 +473,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect((fixture.nativeElement as HTMLElement).classList).toContain('pick-lines');
   });
 
-  it('keeps the tag while its line is partly visible and brings it back in place', () => {
-    create();
+  it('keeps the tag while its line is partly visible and brings it back in place', async () => {
+    await create();
     const tag = (
       editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
     ).getDomNode();
@@ -466,8 +496,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.left).toBe('478px');
   });
 
-  it('highlights the line whose number the pointer is over, and nothing over the text', () => {
-    create();
+  it('highlights the line whose number the pointer is over, and nothing over the text', async () => {
+    await create();
     const hovered = (): unknown[] => hover.set.mock.lastCall?.[0] as unknown[];
 
     onMouseMove?.({
@@ -496,8 +526,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(hover.clear).toHaveBeenCalled();
   });
 
-  it('emits a line number clicked in the gutter and nothing for a click in the text', () => {
-    const fixture = create();
+  it('emits a line number clicked in the gutter and nothing for a click in the text', async () => {
+    const fixture = await create();
     const clicked: number[] = [];
     fixture.componentInstance.lineNumberClick.subscribe(line => clicked.push(line));
 
@@ -514,8 +544,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(clicked).toEqual([3]);
   });
 
-  it('tells where an edit moved the marks, but not on a whole new text', () => {
-    const fixture = create();
+  it('tells where an edit moved the marks, but not on a whole new text', async () => {
+    const fixture = await create();
     const moved: unknown[] = [];
     fixture.componentInstance.lineMarksChange.subscribe(spans => moved.push(spans));
 
@@ -533,8 +563,8 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.top).toBe('40px');
   });
 
-  it('says after every edit whether it can undo and redo, and does both through the text model', () => {
-    const fixture = create();
+  it('says after every edit whether it can undo and redo, and does both through the text model', async () => {
+    const fixture = await create();
     const states: unknown[] = [];
     fixture.componentInstance.historyChange.subscribe(state => states.push(state));
 

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -104,7 +105,9 @@ export class PracticalAuthoringPanelComponent {
   readonly panelId = 'practical-authoring-copilot-panel';
   readonly titleId = 'practical-authoring-copilot-title';
 
-  readonly instruction = signal('');
+  /** Instruction the page already knows, e.g. the contents of a recovery unit; the professor can edit it. */
+  readonly initialInstruction = input('');
+  readonly instruction = linkedSignal(() => this.initialInstruction());
   readonly instructionMaxLength = PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS;
   readonly instructionTooLong = computed(
     () => this.instruction().trim().length > this.instructionMaxLength,

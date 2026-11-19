@@ -46,7 +46,6 @@ import {
   toScaffoldPreviewRequest,
 } from '../../data-access/component-add.wire';
 import { WebStackOption } from '../../data-access/technology-selection.models';
-import { NO_STACK_VALUE } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { GitLocalCloneComponent } from '../../ui/git-local-clone/git-local-clone.component';
@@ -253,6 +252,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    /** The saved limits fit the profile: the page shows no raised-limit notice. */
+    limitsRaised: signal(false),
     cards: signal([]),
     cardErrors: signal({}),
     suitesUnsupported: signal(false),
@@ -2057,12 +2058,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const button = (testId: string): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 
-    it('hides the back-to-content button the dialog replaces', async () => {
+    it('goes back to «Contenido» without saving, so the wizard is never a dead end (#2736)', async () => {
       openFromContent();
       await fixture.whenStable();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
 
+      const exit = button('exit-without-saving');
       expect(fixture.componentInstance.opensFromContent()).toBe(true);
-      expect(button('exit-without-saving')).toBeNull();
+      expect(exit?.textContent?.trim()).toBe('Volver a «Contenido»');
+      exit?.click();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        RETURN_URL + '?editedChallenge=challenge-1',
+      );
     });
 
     it('asks whether to stay or leave once the commit lands', () => {
@@ -3179,6 +3191,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('refactoring baseline (starter validation)', () => {
+    // A Java draft carries its pom.xml: the preview refuses a project without its descriptor.
     const renderRefactoring = (
       files = [
         { path: 'Main.java', content: 'class Main {}' },
@@ -3187,6 +3200,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           content: 'class PrivateTest {}',
         },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ],
     ): void => {
       api.challenge.hasValue = (): boolean => true;
@@ -3733,7 +3747,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps a reused baseline current after a documentation-only save', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3757,7 +3774,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps the preview enabled after an unsaved source edit', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3840,6 +3860,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           content: 'class PrivateTest {}',
         },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(typeof previewSignature).toBe('string');
     });
@@ -3866,6 +3887,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
           content: 'class MainTest {}',
         },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -3878,6 +3900,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
           content: 'class MainTest {}',
         },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(previewSignature).toBe(
         draftFilesSignature([
@@ -3886,6 +3909,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
             path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
             content: 'class MainTest {}',
           },
+          { path: 'pom.xml', content: '<project />' },
         ]),
       );
     });
@@ -4047,7 +4071,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
-      renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
+      renderRefactoring([
+        { path: 'README.md', content: '# Calc' },
+        { path: 'pom.xml', content: '<project />' },
+      ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
@@ -4063,6 +4090,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -6563,11 +6591,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
         if (!found) throw new Error('the add-component dialog is not rendered');
         return found;
       };
-      const technologySelect = (): HTMLSelectElement => {
-        const found = dialogRoot().querySelector<HTMLSelectElement>('generic-select select');
-        if (!found) throw new Error('no technology select');
+      const technologyRadio = (id: string): HTMLInputElement => {
+        const found = dialogRoot().querySelector<HTMLInputElement>(
+          `input[name="component-add-technology"][value="${id}"]`,
+        );
+        if (!found) throw new Error(`no technology "${id}"`);
         return found;
       };
+      const pickedTechnology = (): string | undefined =>
+        dialogRoot().querySelector<HTMLInputElement>(
+          'input[name="component-add-technology"]:checked',
+        )?.value;
       const addButton = (): HTMLButtonElement => {
         const found = [...dialogRoot().querySelectorAll('button')].find(candidate =>
           candidate.textContent?.includes('Agregar'),
@@ -6597,12 +6631,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         fixture.componentInstance.openComponentAdd();
         fixture.detectChanges();
+        technologyRadio('csharp').click();
+        fixture.detectChanges();
         const aspnet = dialogRoot().querySelector<HTMLInputElement>(
-          `app-web-stack-selector input[value="${ASPNET.id}"]`,
+          `app-web-stack-chips input[value="${ASPNET.id}"]`,
         );
         aspnet?.click();
         fixture.detectChanges();
-        expect(technologySelect().value).toBe('csharp');
+        expect(pickedTechnology()).toBe('csharp');
         addButton().click();
         fixture.detectChanges();
         expect(fixture.componentInstance.componentAddOpen()).toBe(false);
@@ -6614,15 +6650,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
           technologyId: 'csharp',
           stackId: ASPNET.id,
         });
+        // A component added with a stack is an HTTP service for the limit, before the save.
+        expect(store.addedComponents().map(component => component.httpService)).toEqual([true]);
 
         fixture.componentInstance.openComponentAdd();
         fixture.detectChanges();
 
-        expect(technologySelect().value).toBe('java');
-        const checked = dialogRoot().querySelector<HTMLInputElement>(
-          'app-web-stack-selector input[type="radio"]:checked',
-        );
-        expect(checked?.value).toBe(NO_STACK_VALUE);
+        expect(pickedTechnology()).toBe('java');
+        // Java has no stack on offer here, and the C# pick of the first add is not remembered.
+        expect(dialogRoot().querySelector('app-web-stack-chips')).toBeNull();
 
         addButton().click();
         const intent = vi.mocked(store.preview).mock.calls[1][0];
@@ -6768,7 +6804,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(toast.show).toHaveBeenCalledWith(
           'warning',
           expect.any(String),
-          expect.stringContaining('Quitá el segundo servicio'),
+          expect.stringContaining('máximo de servicios HTTP'),
           8000,
         );
       });
@@ -7161,7 +7197,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(toast.show).toHaveBeenCalledWith(
         'warning',
         expect.any(String),
-        expect.stringContaining('Quitá el segundo servicio'),
+        expect.stringContaining('máximo de servicios HTTP'),
         8000,
       );
     });
@@ -8256,6 +8292,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(
         component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content,
       ).not.toContain('- id: frontend');
+    });
+
+    it('offers the Java sample over a graded frontend whose backend lives in components/api', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: 'components/api' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+        { path: 'components/api/pom.xml', content: '<project/>' },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(composed, { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      expect(component.sampleAvailable()).toBe(true);
+      await component.loadSample();
+
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain('components/api/pom.xml');
+      expect(loaded.some(path => path.startsWith('components/api/src/main/java/'))).toBe(true);
+      expect(loaded.some(path => path.startsWith('src/'))).toBe(false);
+      const grading =
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content ?? '';
+      expect(grading).toContain('- id: frontend');
+      const points = [...grading.matchAll(/^\s*points:\s*(\d+)/gm)].map(match => Number(match[1]));
+      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
     });
 
     it('does not offer the Java sample when the evaluation selects only the frontend, and says why', async () => {

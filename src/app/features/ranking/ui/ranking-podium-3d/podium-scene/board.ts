@@ -228,6 +228,32 @@ export function buildBoard(): Board {
           context.fillRect(px(0.3), y + px(CUT) - px(0.07), width - px(0.6), px(0.025));
           y += px(CUT);
         }
+        if (row.hidden) {
+          const mid = y + px(ROW) / 2;
+          context.fillStyle = '#7a6a4c';
+          context.textAlign = 'left';
+          context.font = `800 ${px(0.3)}px ${family}`;
+          context.fillText(String(row.position), px(COL.place), mid);
+          // The compact API omits distant metrics. Draw blurred markers across every column.
+          context.save();
+          context.filter = `blur(${px(0.045)}px)`;
+          context.fillStyle = 'rgba(91, 74, 51, 0.55)';
+          for (const [center, width] of [
+            [col.name + 0.72, 1.45],
+            [col.level, 0.38],
+            [col.badges, 0.38],
+            [col.mandatory, 0.48],
+            ...(withPercentile ? [[COL_WITH_PERCENTILE.percentile, 0.38]] : []),
+            [COL.points - 0.42, 0.72],
+          ]) {
+            context.fillRect(px(center - width / 2), mid - px(0.08), px(width), px(0.16));
+          }
+          context.restore();
+          y += px(ROW);
+          context.fillStyle = 'rgba(94, 60, 32, 0.18)';
+          context.fillRect(px(0.3), y - px(0.012), width - px(0.6), px(0.012));
+          continue;
+        }
         if (row.isMe) {
           context.fillStyle = '#f6d878';
           context.fillRect(px(0.14), y + px(0.03), width - px(0.28), px(ROW) - px(0.06));
@@ -235,6 +261,16 @@ export function buildBoard(): Board {
         context.fillStyle = STANDING_COLOR[row.standing];
         context.fillRect(px(0.14), y + px(0.03), px(0.09), px(ROW) - px(0.06));
         const mid = y + px(ROW) / 2;
+        const blurred = (
+          field: NonNullable<RankingPodiumListRow['blurredFields']>[number],
+        ): boolean => !row.isMe && !!row.blurredFields?.includes(field);
+        const blurMark = (center: number, markWidth: number): void => {
+          context.save();
+          context.filter = `blur(${px(0.045)}px)`;
+          context.fillStyle = 'rgba(91, 74, 51, 0.55)';
+          context.fillRect(px(center - markWidth / 2), mid - px(0.08), px(markWidth), px(0.16));
+          context.restore();
+        };
         context.fillStyle = row.isMe ? '#5a3a00' : '#3b2f22';
         context.textAlign = 'left';
         context.font = `800 ${px(0.3)}px ${family}`;
@@ -242,28 +278,41 @@ export function buildBoard(): Board {
         const unit = row.metric === 'score' ? texts.score : texts.xp;
         context.textAlign = 'right';
         context.font = `800 ${px(0.28)}px ${family}`;
-        context.fillText(`${row.value ?? '—'} ${unit}`, px(COL.points), mid);
+        if (blurred('XP')) blurMark(COL.points - 0.42, 0.72);
+        else context.fillText(`${row.value ?? '—'} ${unit}`, px(COL.points), mid);
         context.textAlign = 'center';
         context.font = `700 ${px(0.27)}px ${family}`;
-        context.fillText(row.level === null ? '—' : String(row.level), px(col.level), mid);
-        context.fillText(String(row.badges), px(col.badges), mid);
-        context.fillText(`${Math.round(row.mandatoryPct)} %`, px(col.mandatory), mid);
-        if (withPercentile) {
+        if (blurred('LEVEL')) blurMark(col.level, 0.38);
+        else context.fillText(row.level === null ? '—' : String(row.level), px(col.level), mid);
+        if (blurred('BADGES')) blurMark(col.badges, 0.38);
+        else context.fillText(row.badges == null ? '—' : String(row.badges), px(col.badges), mid);
+        if (blurred('STATE')) blurMark(col.mandatory, 0.48);
+        else
           context.fillText(
-            row.percentile === null ? '—' : String(row.percentile),
-            px(COL_WITH_PERCENTILE.percentile),
+            row.mandatoryPct == null ? '—' : `${Math.round(row.mandatoryPct)} %`,
+            px(col.mandatory),
             mid,
           );
+        if (withPercentile) {
+          if (blurred('PERCENTILE')) blurMark(COL_WITH_PERCENTILE.percentile, 0.38);
+          else
+            context.fillText(
+              row.percentile === null ? '—' : String(row.percentile),
+              px(COL_WITH_PERCENTILE.percentile),
+              mid,
+            );
         }
         context.textAlign = 'left';
         context.font = `${row.isMe ? 800 : 600} ${px(0.29)}px ${family}`;
         const room = px(col.level - 0.55 - col.name);
-        const name = row.label;
-        context.font = `600 ${px(0.23)}px ${family}`;
-        const lines = wrapLines(context, name, room, 2);
-        lines.forEach((line, index) =>
-          context.fillText(line, px(COL.name), mid + (index - (lines.length - 1) / 2) * px(0.27)),
-        );
+        if (blurred('NAME')) blurMark(col.name + 0.72, 1.45);
+        else {
+          context.font = `600 ${px(0.23)}px ${family}`;
+          const lines = wrapLines(context, row.label, room, 2);
+          lines.forEach((line, index) =>
+            context.fillText(line, px(COL.name), mid + (index - (lines.length - 1) / 2) * px(0.27)),
+          );
+        }
         y += px(ROW);
         context.fillStyle = 'rgba(94, 60, 32, 0.18)';
         context.fillRect(px(0.3), y - px(0.012), width - px(0.6), px(0.012));

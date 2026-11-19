@@ -1,0 +1,100 @@
+<generic-section-card
+  [title]="'aiCredits.economy.marketPools.title' | t"
+  [headingLevel]="2"
+  [description]="'aiCredits.economy.marketPools.description' | t"
+>
+  <div class="block">
+    <!-- Cohort figures as llm-service authorizes them: nothing is subtracted here. -->
+    <div class="balance-metrics">
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.total' | t"
+        [amount]="amount('total')"
+        [exactOnlyWhenFractional]="true"
+      />
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.committed' | t"
+        [amount]="amount('market')"
+        [exactOnlyWhenFractional]="true"
+      />
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.free' | t"
+        [amount]="amount('distributable')"
+        [exactOnlyWhenFractional]="true"
+      />
+    </div>
+    <p class="meta">{{ 'aiCredits.economy.marketPools.freeHint' | t }}</p>
+
+    @switch (detail().kind) {
+      @case ('loading') {
+        <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+        <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+      }
+      @case ('forbidden') {
+        <generic-callout tone="info" density="compact">
+          {{ 'aiCredits.economy.marketPools.forbidden' | t }}
+        </generic-callout>
+      }
+      @case ('unauthenticated') {
+        <generic-callout tone="info" density="compact">
+          {{ 'aiCredits.economy.marketPools.unauthenticated' | t }}
+        </generic-callout>
+      }
+      @case ('failed') {
+        <generic-callout tone="danger" density="compact">
+          <p>{{ 'aiCredits.economy.marketPools.failed' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'aiCredits.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @case ('ready') {
+        @if (page(); as current) {
+          <generic-table
+            rowKey="id"
+            [columns]="columns()"
+            [rows]="rows()"
+            [searchable]="false"
+            [pageSize]="rows().length || 1"
+            [caption]="'aiCredits.economy.marketPools.tableCaption' | t"
+            [emptyMessage]="'aiCredits.economy.marketPools.empty' | t"
+          >
+            <ng-template genericTableCell="kind" let-row>{{ row.kindKey | t }}</ng-template>
+            <ng-template genericTableCell="state" let-row>
+              <generic-badge size="sm" [tone]="row.open ? 'success' : 'neutral'">
+                {{ row.stateKey | t }}
+              </generic-badge>
+            </ng-template>
+            <ng-template genericTableCell="replenishable" let-row>
+              {{ row.replenishableKey | t }}
+            </ng-template>
+          </generic-table>
+          <!-- Also past the first page, so a page left out of range can always go back. -->
+          @if (current.total > pageSizeOptions[0] || current.offset > 0) {
+            <generic-pagination
+              [page]="pageIndex()"
+              (pageChange)="goTo($event, current.limit)"
+              [total]="current.total"
+              [pageSize]="current.limit"
+              (pageSizeChange)="goTo(0, $event)"
+              [pageSizeOptions]="pageSizeOptions"
+              [noun]="'aiCredits.economy.marketPools.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+            />
+          }
+          <p class="meta">{{ 'aiCredits.economy.marketPools.statesHint' | t }}</p>
+        }
+      }
+      @default {
+        <generic-callout tone="info" density="compact">
+          {{ 'aiCredits.economy.marketPools.detailPending' | t }}
+        </generic-callout>
+      }
+    }
+  </div>
+</generic-section-card>

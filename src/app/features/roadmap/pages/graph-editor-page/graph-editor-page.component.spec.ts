@@ -213,6 +213,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           addSection: vi.fn(),
           syncSections: vi.fn(),
           ensureOpen: vi.fn(),
+          filterByGroup: vi.fn(),
           reload: vi.fn(),
           loadMaterials: vi.fn(),
           materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
@@ -886,6 +887,26 @@ describe('GraphEditorPageComponent roadmap context', () => {
       roadmap: null,
       node: null,
     });
+  });
+
+  it('filters the nodes by the commission in the address, even with a single roadmap', () => {
+    mount({ group: 'group-1' });
+    const store = TestBed.inject(RoadmapStore);
+
+    expect(store.filterByGroup).toHaveBeenLastCalledWith('group-1');
+  });
+
+  it('shows the whole roadmap without a commission, and clears the filter on leaving', () => {
+    const { view } = mount({ group: 'group-1' });
+    const store = TestBed.inject(RoadmapStore);
+
+    view.destroy();
+
+    expect(store.filterByGroup).toHaveBeenLastCalledWith(null);
+    TestBed.resetTestingModule();
+
+    mount({});
+    expect(TestBed.inject(RoadmapStore).filterByGroup).toHaveBeenLastCalledWith(null);
   });
 });
 

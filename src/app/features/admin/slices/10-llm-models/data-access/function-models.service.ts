@@ -13,24 +13,44 @@ import {
 } from './chat-stream';
 import {
   BackupEntry,
+  BulkCourseFunctionPolicyChange,
+  BulkCourseFunctionPolicyRemoval,
+  BulkFunctionPolicyImpact,
   ChatModerationChain,
   CourseAgentSetting,
   CourseAssignment,
+  CourseFunctionPolicy,
+  EmbeddingReindexEstimate,
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
+  FunctionMode,
+  FunctionPolicy,
+  FunctionPolicyChange,
+  FunctionPolicyHistoryEntry,
+  FunctionPolicyImpact,
   LlmFunction,
   PersonalKeyActivation,
+  PersonalKeyActivationOptions,
+  PersonalKeyStudentCap,
+  PersonalKeyTerms,
   PersonalKeyUse,
   SingleAssignment,
   TutorChain,
 } from './function-models.models';
+import { CourseAiFunction } from '../../../../courses/data-access/personal-key-row.models';
 
 /** Platform-wide assignments of llm-service, through the Gateway. */
 export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
+
+/** Per-function availability policies of the organization (ADR-032), through the Gateway. */
+export const FUNCTION_POLICIES_BASE = '/llm/function-policies';
+
+/** The data terms in force for a personal key. */
+const PERSONAL_KEY_TERMS_URL = '/llm/personal-keys/terms';
 
 /** Functions with a single platform model, without backups or calibration. */
 type SingleFunction =
@@ -60,6 +80,8 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
 /** Only the Tutor, the Code agent and the Evaluator chain backups; the other functions have a principal only. */
 const hasBackups = (fn: LlmFunction): boolean =>
   fn === 'TUTOR' || fn === 'CODE_AGENT' || fn === 'EVALUATOR';
+
+const policyPath = (fn: LlmFunction): string => `${FUNCTION_POLICIES_BASE}/${fn.toLowerCase()}`;
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -285,11 +307,11 @@ export class FunctionModelsService {
   }
 
   /**
-   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   * Remove the global course agent model, leaving it off.
    *
    * @returns completes when the Agent has no model of its own
    */
-  inheritAgentFromTutor(): Observable<void> {
+  removeAgentModel(): Observable<void> {
     return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
   }
 
@@ -534,7 +556,247 @@ export class FunctionModelsService {
   }
 
   /**
-   * Whether the course @agente answers the mentions of the course channel and the forums.
+   * "Reindexar al activar": how many chunks the course would re-embed with the new embedding key.
+   * Quiet: the drawer says a failed read itself.
+   *
+   * @param courseId course (cohort) id
+   * @param when whether to fetch (only where the embedding use is on screen with keys)
+   * @returns the size of the index and the model it is tied to now
+   */
+  embeddingReindexEstimateResource(
+    courseId: () => string | undefined,
+    when: () => boolean,
+  ): HttpResourceRef<EmbeddingReindexEstimate | undefined> {
+    return this.http.resource<EmbeddingReindexEstimate>(() => {
+      const id = courseId();
+      return id && when()
+        ? { url: `${coursePath(id)}/personal-keys/embedding/reindex-estimate`, context: quiet() }
+        : undefined;
+    });
+  }
+
+  /**
+   * "Estado de la IA del curso": read only, the screen shows a load failure itself.
+   *
+   * @param courseId course (cohort) id
+   * @returns how each AI function stands in the course for the teacher looking at it
+   */
+  courseAiFunctionsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<readonly CourseAiFunction[]> {
+    return this.http.resource<readonly CourseAiFunction[]>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/ai-functions`, context: quiet() } : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<CourseAiFunction> },
+    ) as HttpResourceRef<readonly CourseAiFunction[]>;
+  }
+
+  /**
+   * The card shows a load failure itself, so it raises no toast.
+   *
+   * @param when whether to fetch (only an ADMIN with `manageAiModels` reads the policies)
+   * @returns the policy of every function of the organization; a function without a row is not listed
+   */
+  policiesResource(when: () => boolean): HttpResourceRef<readonly FunctionPolicy[]> {
+    return this.http.resource<readonly FunctionPolicy[]>(
+      () => (when() ? { url: FUNCTION_POLICIES_BASE, context: quiet() } : undefined),
+      { defaultValue: [], parse: itemsOf<FunctionPolicy> },
+    ) as HttpResourceRef<readonly FunctionPolicy[]>;
+  }
+
+  /** Lists the active course exceptions for one function. */
+  coursePoliciesResource(
+    fn: () => LlmFunction | undefined,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<readonly CourseFunctionPolicy[]> {
+    return this.http.resource<readonly CourseFunctionPolicy[]>(
+      () => {
+        const target = fn();
+        return target && when()
+          ? { url: `${policyPath(target)}/courses`, context: quiet() }
+          : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<CourseFunctionPolicy> },
+    ) as HttpResourceRef<readonly CourseFunctionPolicy[]>;
+  }
+
+  /** Reads one course exception, or skips the request until the editor is opened. */
+  coursePolicyResource(
+    fn: () => LlmFunction | undefined,
+    courseId: () => string | undefined,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<CourseFunctionPolicy | undefined> {
+    return this.http.resource<CourseFunctionPolicy>(() => {
+      const target = fn();
+      const course = courseId();
+      return target && course && when()
+        ? { url: `${policyPath(target)}/courses/${encodeURIComponent(course)}`, context: quiet() }
+        : undefined;
+    });
+  }
+
+  /** Saves a full policy exception for a course. */
+  saveCoursePolicy(
+    fn: LlmFunction,
+    courseId: string,
+    change: FunctionPolicyChange & { readonly version: number },
+    idempotencyKey: string,
+  ): Observable<CourseFunctionPolicy> {
+    return this.http.put<CourseFunctionPolicy>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}`,
+      change,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Simulates a mode change in a single course. */
+  coursePolicyImpact(
+    fn: LlmFunction,
+    courseId: string,
+    mode: FunctionMode,
+  ): Observable<FunctionPolicyImpact> {
+    return this.http.get<FunctionPolicyImpact>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}/impact`,
+      { params: { mode }, context: quiet() },
+    );
+  }
+
+  /** Removes a course exception or schedules its removal. */
+  removeCoursePolicy(
+    fn: LlmFunction,
+    courseId: string,
+    body: {
+      readonly reason: string;
+      readonly effectiveAt?: string;
+      readonly version: number;
+      readonly acknowledgeDependents?: boolean;
+    },
+  ): Observable<CourseFunctionPolicy> {
+    const options = { body, context: quiet() };
+    return this.http.delete<CourseFunctionPolicy>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}`,
+      options,
+    );
+  }
+
+  /** Atomically applies one exception to several courses. */
+  saveCoursePolicies(
+    fn: LlmFunction,
+    change: BulkCourseFunctionPolicyChange,
+    idempotencyKey: string,
+  ): Observable<{ readonly items: readonly CourseFunctionPolicy[] }> {
+    const { courseIds, ...body } = change;
+    return this.http.put<{ readonly items: readonly CourseFunctionPolicy[] }>(
+      `${policyPath(fn)}/courses`,
+      { ...body, course_ids: courseIds },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Atomically removes exceptions from several courses. */
+  removeCoursePolicies(
+    fn: LlmFunction,
+    change: BulkCourseFunctionPolicyRemoval,
+    idempotencyKey: string,
+  ): Observable<{ readonly items: readonly CourseFunctionPolicy[] }> {
+    const { courseIds, ...body } = change;
+    return this.http.post<{ readonly items: readonly CourseFunctionPolicy[] }>(
+      `${policyPath(fn)}/courses/removals`,
+      { ...body, course_ids: courseIds },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Simulates a mode change for a set of courses before applying it. */
+  bulkCoursePolicyImpact(
+    fn: LlmFunction,
+    courseIds: readonly string[],
+    mode: FunctionMode,
+  ): Observable<BulkFunctionPolicyImpact> {
+    return this.http
+      .post<{
+        readonly total: FunctionPolicyImpact;
+        readonly perCourse?: BulkFunctionPolicyImpact['perCourse'];
+      }>(`${policyPath(fn)}/courses/impact`, { course_ids: courseIds, mode }, { context: quiet() })
+      .pipe(map(({ total, perCourse }) => ({ ...total, perCourse })));
+  }
+
+  /**
+   * Changes the mode and the fallback of a function. `ORGANIZATION` applies at once; the other
+   * modes take the effective date of the body (+7 days when omitted). The screen explains a
+   * failure (`LLM_FUNCTION_POLICY_INVALID`, `LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED`), so it
+   * raises no toast.
+   *
+   * @param fn the function
+   * @param change the new mode, fallback and reason
+   * @param idempotencyKey key of this submission
+   * @returns the resulting policy
+   */
+  savePolicy(
+    fn: LlmFunction,
+    change: FunctionPolicyChange,
+    idempotencyKey: string,
+  ): Observable<FunctionPolicy> {
+    return this.http.put<FunctionPolicy>(policyPath(fn), change, idempotent(idempotencyKey));
+  }
+
+  /**
+   * What changing a function to `mode` would do, before saving. A failure only leaves the dialog
+   * without numbers, so it raises no toast.
+   *
+   * @param fn the function
+   * @param mode the mode to simulate
+   * @returns courses, dependent functions and teacher keys the change reaches
+   */
+  policyImpact(fn: LlmFunction, mode: FunctionMode): Observable<FunctionPolicyImpact> {
+    return this.http.get<FunctionPolicyImpact>(`${policyPath(fn)}/impact`, {
+      params: { mode },
+      context: quiet(),
+    });
+  }
+
+  /**
+   * Cancels the scheduled change of a function. The policy row stays: the back clears the pending
+   * fields and records `CANCELLED` in the history.
+   *
+   * @param fn the function
+   * @returns the policy without a pending change
+   */
+  cancelPendingPolicy(fn: LlmFunction): Observable<FunctionPolicy> {
+    return this.http.delete<FunctionPolicy>(`${policyPath(fn)}/pending`, { context: quiet() });
+  }
+
+  /**
+   * @param fn the function, or `undefined` to skip the read
+   * @param when whether to fetch
+   * @returns the insert-only history of the function's policy
+   */
+  policyHistoryResource(
+    fn: () => LlmFunction | undefined,
+    when: () => boolean = () => true,
+    courseId: () => string | null = () => null,
+  ): HttpResourceRef<readonly FunctionPolicyHistoryEntry[]> {
+    return this.http.resource<readonly FunctionPolicyHistoryEntry[]>(
+      () => {
+        const target = fn();
+        const course = courseId();
+        return target && when()
+          ? {
+              url: course
+                ? `${policyPath(target)}/courses/${encodeURIComponent(course)}/history`
+                : `${policyPath(target)}/history`,
+              context: quiet(),
+            }
+          : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<FunctionPolicyHistoryEntry> },
+    ) as HttpResourceRef<readonly FunctionPolicyHistoryEntry[]>;
+  }
+
+  /**
+   * Whether students can chat with the course agent about course material.
    * On when the course never turned it off.
    *
    * @param courseId the course, or `undefined` to skip the read
@@ -550,7 +812,7 @@ export class FunctionModelsService {
   }
 
   /**
-   * Turns the course @agente on or off.
+   * Turns the course agent chat on or off.
    *
    * @param courseId the course
    * @param enabled whether it answers in the course
@@ -566,17 +828,59 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param use generator or tutor
    * @param modelDeploymentId registered chat model of one of my keys
+   * @param options the terms version I accept, the optional student cap and the replace confirmation
    * @returns the activation as it stays
    */
   activatePersonalKey(
     courseId: string,
     use: PersonalKeyUse,
     modelDeploymentId: string,
+    options: PersonalKeyActivationOptions,
   ): Observable<PersonalKeyActivation> {
     return this.http.put<PersonalKeyActivation>(
       `${coursePath(courseId)}/personal-keys/${use}`,
-      { modelDeploymentId },
+      { modelDeploymentId, ...options },
       { context: quiet() },
+    );
+  }
+
+  /**
+   * The terms of use of the data of a personal key, in force now.
+   *
+   * @returns the version to accept and its text
+   */
+  personalKeyTerms(): Observable<PersonalKeyTerms> {
+    return this.http.get<PersonalKeyTerms>(PERSONAL_KEY_TERMS_URL, { context: quiet() });
+  }
+
+  /**
+   * Changes the per-student cap of my activation (only its owner; not for the generator or
+   * authoring).
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @param cap the new cap; a `null` amount removes it
+   * @returns the activation as it stays
+   */
+  updatePersonalKeyStudentCap(
+    courseId: string,
+    use: PersonalKeyUse,
+    cap: PersonalKeyStudentCap,
+  ): Observable<PersonalKeyActivation> {
+    return this.http.patch<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/student-cap`,
+      cap,
+      { context: quiet() },
+    );
+  }
+
+  /**
+   * @param when whether to fetch (only a teacher with personal keys needs the terms)
+   * @returns the data terms in force; a teacher accepts their version to activate a key
+   */
+  personalKeyTermsResource(when: () => boolean): HttpResourceRef<PersonalKeyTerms | undefined> {
+    return this.http.resource<PersonalKeyTerms>(() =>
+      when() ? { url: PERSONAL_KEY_TERMS_URL, context: quiet() } : undefined,
     );
   }
 

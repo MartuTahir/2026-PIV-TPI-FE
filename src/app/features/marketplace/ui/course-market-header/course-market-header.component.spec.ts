@@ -53,7 +53,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   it('uses the course selector with the real course name', async () => {
-    await render('Programaci\u00f3n IV');
+    await render('Programaci\u00f3n IV', { showInventory: false });
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
       'Vitrina \u00b7 Programaci\u00f3n IV',
     );
@@ -62,10 +62,21 @@ describe('CourseMarketHeaderComponent', () => {
     );
   });
 
+  it('leaves the course picker to the topbar pill for students', async () => {
+    await render('Curso uno', {
+      courses: [
+        { id: 'c-1', name: 'Curso uno' },
+        { id: 'c-2', name: 'Curso dos' },
+      ],
+    });
+
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+  });
+
   it('switches real courses while keeping the current market section', async () => {
     await render(
       'Curso uno',
-      { courses: [{ id: 'c-2', name: 'Curso dos' }] },
+      { courses: [{ id: 'c-2', name: 'Curso dos' }], showInventory: false },
       '/courses/c-1/market/catalog',
     );
     const dropdown = fixture.debugElement
@@ -87,6 +98,7 @@ describe('CourseMarketHeaderComponent', () => {
 
   it('names the current course on the trigger and lists only the other courses', async () => {
     await render(null, {
+      showInventory: false,
       courses: [
         { id: 'c-1', name: 'Curso uno' },
         { id: 'c-2', name: 'Curso dos' },
@@ -100,7 +112,7 @@ describe('CourseMarketHeaderComponent', () => {
   });
 
   it('waits for the courses before showing the course switcher', async () => {
-    await render('Curso uno', { coursesLoading: true });
+    await render('Curso uno', { coursesLoading: true, showInventory: false });
     expect(element().querySelector('app-course-switcher')).toBeNull();
 
     fixture.componentRef.setInput('coursesLoading', false);
@@ -228,7 +240,7 @@ describe('CourseMarketHeaderComponent', () => {
         'Vitrina',
         'Catálogo',
         'Subastas',
-        'Metas colaborativas',
+        'Metas colectivas',
         'Cofres',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([

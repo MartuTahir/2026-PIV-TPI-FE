@@ -28,6 +28,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
   ExperienceModifier,
@@ -35,7 +36,7 @@ import {
   isStreakBonus,
   isStreakBoost,
 } from '../../data-access/attempt-feedback.models';
-import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
+import { buildOutcomeXpBar, formatSignedOutcomeXp } from '../../data-access/xp-bar.rules';
 import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { XpBarComponent, XpBarTarget } from '../xp-bar/xp-bar.component';
 
@@ -86,17 +87,49 @@ export class ResultOutcomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
 
+  /** Draws the section of the AI-use evaluation, whose texts the host projects into it. */
+  readonly aiEvaluation = input(false);
+  readonly teacherPreview = input(false);
+  readonly aiOpen = signal(true);
+  protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
+
   readonly breakdown = input<ResultBreakdown | null>(null);
   readonly verdict = input<string | null>(null);
   readonly score = input<number | null>(null);
   readonly maxScore = input<number | null>(null);
   readonly experience = input<number | null>(null);
+  readonly rewardsSuppressionReason = input<string | null>(null);
   readonly maxExperience = input<number | null>(null);
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
   readonly rectified = input(false);
+  readonly originalCriteriaTotal = computed(() => {
+    const result = this.breakdown();
+    if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
+    const rows = result.rows.filter(row => row.state !== 'notApplicable' && row.weight !== 0);
+    if (
+      !rows.length ||
+      rows.some(row => row.state !== 'graded' || row.contribution === null || row.weight === null)
+    )
+      return null;
+    const weight = rows.reduce((total, row) => total + (row.weight ?? 0), 0);
+    if (Math.abs(weight - 100) > 0.1) return null;
+    return Math.round(rows.reduce((total, row) => total + (row.contribution ?? 0), 0) * 100) / 100;
+  });
+  readonly gradeAdjustment = computed(() => {
+    const original = this.originalCriteriaTotal();
+    const score = this.score();
+    if (original === null || score === null) return null;
+    const delta = Math.round((score - original) * 100) / 100;
+    return {
+      original: this.regional.number(original, '1.0-2'),
+      adjustment: `${delta > 0 ? '+' : ''}${this.regional.number(delta, '1.0-2')}`,
+      final: this.regional.number(score, '1.0-2'),
+    };
+  });
   readonly breakdownLoading = input(false);
   readonly breakdownFailed = input(false);
+  readonly ruleGraded = input(false);
   readonly labelsLoading = input(false);
   readonly labelsFailed = input(false);
   /** Reproduces the bar animation when the review tab comes into view. */
@@ -109,6 +142,7 @@ export class ResultOutcomeComponent {
   readonly retryLabels = output<void>();
 
   readonly selectedCriterionId = signal<string | null>(null);
+  readonly markedCriterionId = signal<string | null>(null);
   readonly activeBoostId = signal<string | null>(null);
   private readonly activeBoostRequest = signal<{ id: string; seq: number } | null>(null);
   readonly focusRowRequest = signal<{ id: string; seq: number } | null>(null);
@@ -132,6 +166,7 @@ export class ResultOutcomeComponent {
   private readonly attemptResetEffect = effect(() => {
     this.animationKey();
     this.selectedCriterionId.set(null);
+    this.markedCriterionId.set(null);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
     this.focusRowRequest.set(null);
@@ -190,7 +225,9 @@ export class ResultOutcomeComponent {
 
   readonly coinsText = computed(() => {
     const coins = this.coins();
-    return coins === null || coins <= 0 ? null : `+${this.regional.number(coins, '1.0-0')}`;
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-0');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
   });
 
   /** The backend's final award: the result field, else the breakdown total. */
@@ -277,7 +314,9 @@ export class ResultOutcomeComponent {
     ),
   );
 
-  readonly boostsLocked = computed(() => this.failed() && this.boosts().length === 0);
+  readonly boostsLocked = computed(
+    () => this.failed() && this.boosts().length === 0 && this.adjustmentLines().length === 0,
+  );
 
   readonly adjustmentLines = computed<AdjustmentView[]>(() => {
     this.i18n.lang();
@@ -289,16 +328,28 @@ export class ResultOutcomeComponent {
     }));
   });
 
+  readonly modifiersNetNegative = computed(() => {
+    const boostsXp = this.boosts().reduce((sum, boost) => sum + boost.xp, 0);
+    const adjustmentsXp = this.adjustmentLines().reduce((sum, item) => sum + item.xp, 0);
+    return boostsXp + adjustmentsXp < 0;
+  });
+
   readonly boostSubtotal = computed(() => {
     const boosts = this.boosts();
-    if (boosts.length === 0) return this.failed() ? '—' : null;
-    const total = boosts.reduce((sum, boost) => sum + boost.xp, 0);
-    return total > 0 ? `+${this.formatXp(total)} XP` : null;
+    const adjustments = this.adjustmentLines();
+    if (boosts.length === 0 && adjustments.length === 0) return this.failed() ? '—' : null;
+    const boostsXp = boosts.reduce((sum, boost) => sum + boost.xp, 0);
+    const adjustmentsXp = adjustments.reduce((sum, item) => sum + item.xp, 0);
+    const net = boostsXp + adjustmentsXp;
+    if (net === 0) {
+      return adjustments.length > 0 ? `${this.formatXp(0)} XP` : null;
+    }
+    return `${this.signedXp(net)} XP`;
   });
 
   readonly boostsSummary = computed(() => {
     this.i18n.lang();
-    const count = this.boosts().length;
+    const count = this.boosts().length + this.adjustmentLines().length;
     if (count > 0) {
       return this.t(count === 1 ? 'boosts.activeOne' : 'boosts.activeMany', {
         count: this.regional.number(count, '1.0-0'),
@@ -320,16 +371,37 @@ export class ResultOutcomeComponent {
     const total = this.awardedExperience();
     if (criteria === null || total === null) return null;
     const boosts = this.boosts().reduce((sum, boost) => sum + boost.xp, 0);
-    if (boosts === 0) {
+    const adjustments = this.adjustmentLines().reduce((sum, item) => sum + item.xp, 0);
+    const adjSign = adjustments < 0 ? '−' : '+';
+    const adjAbs = this.formatXp(Math.abs(adjustments));
+    const totalText = this.formatXp(total);
+    if (boosts === 0 && adjustments === 0) {
       return this.t('boosts.formulaNoBoosts', {
         criteria: this.formatXp(criteria),
-        total: this.formatXp(total),
+        total: totalText,
       });
     }
-    return this.t('boosts.formula', {
+    if (boosts === 0) {
+      return this.t('boosts.formulaAdjustment', {
+        criteria: this.formatXp(criteria),
+        sign: adjSign,
+        adjustments: adjAbs,
+        total: totalText,
+      });
+    }
+    if (adjustments === 0) {
+      return this.t('boosts.formula', {
+        criteria: this.formatXp(criteria),
+        boosts: this.formatXp(boosts),
+        total: totalText,
+      });
+    }
+    return this.t('boosts.formulaBoostsAdjustment', {
       criteria: this.formatXp(criteria),
       boosts: this.formatXp(boosts),
-      total: this.formatXp(total),
+      sign: adjSign,
+      adjustments: adjAbs,
+      total: totalText,
     });
   });
 
@@ -337,6 +409,7 @@ export class ResultOutcomeComponent {
     if (target.kind === 'boost') {
       this.boostsOpen.set(true);
       this.selectedCriterionId.set(null);
+      this.markedCriterionId.set(null);
       this.activeBoostId.set(target.id);
       this.activeBoostRequest.set({ id: target.id, seq: ++this.focusSeq });
       return;
@@ -344,12 +417,14 @@ export class ResultOutcomeComponent {
     this.criteriaOpen.set(true);
     this.activeBoostId.set(null);
     this.activeBoostRequest.set(null);
-    this.selectedCriterionId.set(target.id);
+    this.selectedCriterionId.set(null);
+    this.markedCriterionId.set(target.id);
     this.focusRowRequest.set({ id: target.id, seq: ++this.focusSeq });
   }
 
   onCriterionToggled(rowId: string | null): void {
     this.selectedCriterionId.set(rowId);
+    this.markedCriterionId.set(rowId);
   }
 
   private modifierLabel(modifier: ExperienceModifier): string {
@@ -363,6 +438,27 @@ export class ResultOutcomeComponent {
         });
       case 'CAP':
         return this.i18n.t('practicalReview.resultSummary.capAdjustment', { delta });
+      case 'RETRY_PENALTY': {
+        const occurrences = modifier.occurrences;
+        const penaltyPercent = modifier.penaltyPercent;
+        if (typeof occurrences === 'number' && typeof penaltyPercent === 'number') {
+          return this.t('boosts.retryPenalty', {
+            count: count(occurrences),
+            unit: this.t(occurrences === 1 ? 'boosts.retryOne' : 'boosts.retryOther'),
+            percent: this.regional.number(penaltyPercent, '1.0-2'),
+          });
+        }
+        return this.t('boosts.retryPenaltySimple');
+      }
+      case 'LIFE_LOSS_PENALTY':
+      case 'RECOVERY_PENALTY': {
+        const key = modifier.type === 'LIFE_LOSS_PENALTY' ? 'lifeLossPenalty' : 'recoveryPenalty';
+        return typeof modifier.penaltyPercent === 'number'
+          ? this.t(`boosts.${key}`, {
+              percent: this.regional.number(modifier.penaltyPercent, '1.0-2'),
+            })
+          : this.t(`boosts.${key}Simple`);
+      }
       case 'DAILY_GOAL':
         return this.i18n.t('practicalReview.resultSummary.dailyGoalBonus', {
           count: count(modifier.streakLength),
@@ -387,8 +483,7 @@ export class ResultOutcomeComponent {
   }
 
   private signedXp(value: number): string {
-    const formatted = this.formatXp(value);
-    return value > 0 ? `+${formatted}` : formatted;
+    return formatSignedOutcomeXp(this.regional, value);
   }
 
   private experienceRow(row: BreakdownRow): number | null {

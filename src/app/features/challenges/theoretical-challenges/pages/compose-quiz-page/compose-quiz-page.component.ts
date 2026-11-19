@@ -61,6 +61,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -374,6 +375,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -441,6 +443,30 @@ export class ComposeQuizPageComponent {
     return this.withHostCourse(readChallengeAuthoringContext(map));
   });
 
+  /**
+   * Embedded in the challenge steps, the address of that page asking it to reopen «Contenido»
+   * (its `resume=content`); null on the quiz's own page.
+   */
+  private hostResumeUrl(): string | null {
+    if (!this.embedded()) return null;
+    const tree = this.router.parseUrl(this.router.url);
+    tree.queryParams = { ...tree.queryParams, resume: 'content' };
+    return this.router.serializeUrl(tree);
+  }
+
+  /** The history link's query: embedded, its way back is the step the professor left, not the quiz page. */
+  protected readonly historyQuery = computed<ChallengeAuthoringContext>(() => {
+    const context = this.authoringContext();
+    const returnUrl = this.hostResumeUrl();
+    return returnUrl ? { ...context, returnUrl, returnTo: 'content' } : context;
+  });
+
+  /** Embedded, the browser back from the history lands on «Contenido» too, not on the first step. */
+  protected leaveForHistory(): void {
+    const returnUrl = this.hostResumeUrl();
+    if (returnUrl) this.location?.replaceState(returnUrl, '', this.location.getState());
+  }
+
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
 
   /** HU110: the categories are those of the course of the context; none outside a course. */
@@ -507,6 +533,20 @@ export class ComposeQuizPageComponent {
   readonly hostCourseCohortId = input<string | null>(null);
   /** Embedded: the challenge the page that holds the composer is writing, for "Crear con IA". */
   readonly hostChallenge = input<AiQuizContext | null>(null);
+  /** Documents the generator should start with, e.g. the contents of the section being recovered. */
+  readonly suggestedDocumentIds = input<readonly string[]>([]);
+  /** Titles of those documents, to match when the generator catalog uses other ids. */
+  readonly suggestedDocumentNames = input<readonly string[]>([]);
+  /** Opens «Crear con IA» once the course allows it, for the guided recovery flow. */
+  readonly autoOpenAi = input(false);
+  /** Whether the AI dialog builds its request by itself, for the guided recovery flow. */
+  readonly autoGenerateAi = input(false);
+  /** Whether the section contents behind the suggested material are already loaded. */
+  readonly suggestedDocumentsReady = input(true);
+  /** Backoff for automatic retries of the AI request; empty keeps the manual retry only. */
+  readonly aiRetryDelaysMs = input<readonly number[]>([]);
+  /** Every automatic retry of the AI request failed. */
+  readonly aiRetryExhausted = output<void>();
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
@@ -629,6 +669,12 @@ export class ComposeQuizPageComponent {
   );
   /** The quiz as it was loaded to edit; null when composing a new one. */
   private editSeed: QuizEditSeed | null = null;
+  /**
+   * The course the loaded quiz belongs to. The backend fixes it at creation and refuses an edit that sends
+   * another one, so the course of the page (a node of another course) never travels in its place. Undefined
+   * when the read does not say (an older backend): the course of the page goes, as before.
+   */
+  private editCohortId: string | null | undefined = undefined;
   readonly currentContentId = computed(() => {
     this.editLoad();
     return this.editSeed?.contentId;
@@ -638,6 +684,13 @@ export class ComposeQuizPageComponent {
 
   /** Whether the "Crear con IA" dialog is open. */
   readonly aiQuizOpen = signal(false);
+  private autoOpenAiHandled = false;
+  private readonly autoOpenAiWhenReady = effect(() => {
+    if (this.autoOpenAiHandled || !this.autoOpenAi() || this.aiQuizOpen()) return;
+    if (!this.canCreateAiQuiz()) return;
+    this.autoOpenAiHandled = true;
+    untracked(() => this.aiQuizOpen.set(true));
+  });
   private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
     initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });
@@ -1487,6 +1540,7 @@ export class ComposeQuizPageComponent {
   openForEdit(challengeId: string | undefined): void {
     this.editSubscription?.unsubscribe();
     this.editSeed = null;
+    this.editCohortId = undefined;
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     if (!challengeId || !UUID_PATTERN.test(challengeId)) {
@@ -1505,6 +1559,7 @@ export class ComposeQuizPageComponent {
           return;
         }
         this.editSeed = seed;
+        this.editCohortId = quiz.courseCohortId;
         this.gradeScale.set(gradeScaleOf(seed.preserved.gradeScale));
         const { openAttempts: open, submittedAttempts: submitted } = quiz;
         this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
@@ -1679,6 +1734,11 @@ export class ComposeQuizPageComponent {
     this.addItems([...this.bankChecked().values()]);
     this.bankChecked.set(new Map());
     this.bankOpen.set(false);
+  }
+
+  /** Unmarks every bank question, on every page; nothing is added. */
+  clearBankChecked(): void {
+    this.bankChecked.set(new Map());
   }
 
   onBankCheck(item: TheoryItemSummary, checked: boolean): void {
@@ -2260,6 +2320,8 @@ export class ComposeQuizPageComponent {
         return (
           saved !== undefined &&
           selection.kind === 'bank' &&
+          // A question edited in place keeps its version until saved: its pending write is the change.
+          !selection.request &&
           selection.key === saved.key &&
           selection.item.itemVersionId === saved.item.itemVersionId &&
           selection.pointsInput === saved.pointsInput
@@ -2735,7 +2797,10 @@ export class ComposeQuizPageComponent {
                     randomOrder: randomOrder || drawCount !== null,
                     showCorrection,
                     drawCount,
-                    courseCohortId: context.courseCohortId,
+                    courseCohortId:
+                      this.editCohortId === undefined
+                        ? context.courseCohortId
+                        : (this.editCohortId ?? undefined),
                   }),
                   questionEdits: copyEdits.map(write => ({
                     itemId: write.itemId,
@@ -3134,6 +3199,7 @@ export class ComposeQuizPageComponent {
     this.step.set('compose');
     this.selected.set([]);
     this.editSeed = null;
+    this.editCohortId = undefined;
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.submitting.set(false);

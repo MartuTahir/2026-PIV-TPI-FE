@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { catchError, forkJoin, map, of } from 'rxjs';
 
@@ -77,6 +77,7 @@ import {
   nextWidgetSize,
   parseWidgetLayout,
 } from '../../data-access/home-widgets';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
@@ -120,6 +121,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -130,6 +132,7 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly tour = inject(StudentTourService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -155,6 +158,19 @@ export class StudentHomeComponent {
   protected readonly atEnd = signal(true);
 
   constructor() {
+    afterNextRender(() => {
+      const hasCourses = this.cohorts().length > 0;
+      if (this.tour.startIfPending(hasCourses)) return;
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL. It is
+      // read from the route: on a hard load `router.url` is not set yet when the page first renders.
+      if (this.route.snapshot.queryParamMap.get('tour') !== '1') return;
+      void this.router.navigate([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      this.tour.start(hasCourses);
+    });
     // The arrows only show when the row overflows, and each one dims at its end.
     // A resize changes the cards per view, so it is watched too.
     afterRenderEffect(onCleanup => {
@@ -207,9 +223,14 @@ export class StudentHomeComponent {
    * approval, that it does. Such a course has no level, lives or XP to show yet.
    */
   protected datesOf(course: StudentCourse): string {
-    return this.statsService.pendingCourseIds()?.has(course.id)
+    return this.isPending(course)
       ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
       : course.period;
+  }
+
+  /** The enrollment still waits for approval: the student is not a member of the course yet. */
+  protected isPending(course: StudentCourse): boolean {
+    return this.statsService.pendingCourseIds()?.has(course.id) === true;
   }
 
   protected progressOf(course: StudentCourse): number {

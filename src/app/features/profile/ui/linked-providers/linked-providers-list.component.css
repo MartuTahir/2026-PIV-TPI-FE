@@ -44,3 +44,36 @@ generic-card {
   display: block;
   width: 100%;
 }
+
+/* Bare list (onboarding): one bordered row per provider, name on the left, action on the right. */
+.provider-list.rows {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.rows .provider-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface-subtle);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.rows .provider-status strong {
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.rows .provider-status span {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* The same width for Vincular and Desvincular, so the buttons line up down the list. */
+.rows .provider-row > generic-button {
+  flex: none;
+  width: 6rem;
+}

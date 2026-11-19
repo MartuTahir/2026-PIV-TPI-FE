@@ -1,35 +1,44 @@
 <div class="actions">
+  @if (showCoursePill()) {
+    <app-student-course-pill />
+  }
   @if (hasOrganizationContext()) {
-    @if (hasChat()) {
-      <generic-popover
-        [triggerLabel]="
-          unreadTotal() > 0
-            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
-            : (chat.labelKey | t)
-        "
-        [panelLabel]="'chat.panel.title' | t"
-        placement="bottom"
-        alignment="end"
-        [width]="384"
-        [closeOnOutsideClick]="!chatExpanded()"
-        [closeOnFocusOut]="!chatExpanded()"
-        [open]="chatPanel.isOpen()"
-        (openChange)="onChatOpenChange($event)"
-      >
-        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
-          <generic-icon name="chat" [size]="18" />
-          @if (unreadTotal() > 0) {
-            <generic-badge tone="danger" size="sm" appCountBubble corner>
-              {{ unreadLabel() }}
-            </generic-badge>
-          }
-        </span>
-        <div class="chat-panel-host">
-          <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
-        </div>
-      </generic-popover>
-    }
-    <app-notification-bell [routePrefix]="routePrefix()" />
+    <!-- Messages and notifications go together: the student tour points at both at once. -->
+    <div class="inbox">
+      @if (hasChat()) {
+        <generic-popover
+          [triggerLabel]="
+            unreadTotal() > 0
+              ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+              : (chat.labelKey | t)
+          "
+          [panelLabel]="'chat.panel.title' | t"
+          placement="bottom"
+          alignment="end"
+          [width]="384"
+          [closeOnOutsideClick]="!chatExpanded()"
+          [closeOnFocusOut]="!chatExpanded()"
+          [open]="chatPanel.isOpen()"
+          (openChange)="onChatOpenChange($event)"
+        >
+          <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+            <generic-icon name="chat" [size]="18" />
+            @if (unreadTotal() > 0) {
+              <generic-badge tone="danger" size="sm" appCountBubble corner>
+                {{ unreadLabel() }}
+              </generic-badge>
+            }
+          </span>
+          <div class="chat-panel-host">
+            <!-- The chat panel arrives while the browser is idle, so the first opening is not a wait. -->
+            @defer (when chatPanel.isOpen(); prefetch on idle) {
+              <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
+            }
+          </div>
+        </generic-popover>
+      }
+      <app-notification-bell [routePrefix]="routePrefix()" />
+    </div>
   }
 
   <div class="account" #account>

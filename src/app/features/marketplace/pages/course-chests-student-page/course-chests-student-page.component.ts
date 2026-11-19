@@ -35,6 +35,7 @@ import {
   ChestStudentView,
   OrderChestReward,
   isCoinsPrize,
+  isXpPrize,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
@@ -265,6 +266,14 @@ export class CourseChestsStudentPageComponent {
   readonly wonCoins = computed(() => {
     const prize = this.wonPrize();
     return prize != null && isCoinsPrize(prize);
+  });
+  /**
+   * The drawn prize is XP: Roadmap adds it to the student's progress a few seconds later (DEC-033).
+   * The header shows no XP, so nothing is read again for it.
+   */
+  readonly wonXp = computed(() => {
+    const prize = this.wonPrize();
+    return prize != null && isXpPrize(prize);
   });
 
   /** Balance the drawn coins should leave: the one before the opening, minus the price, plus them. */
@@ -520,9 +529,12 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(
       this.wonCoins()
         ? `${won} ${this.i18n.t('marketplace.chests.student.coinsCreditedSoon')}`
-        : won,
+        : this.wonXp()
+          ? `${won} ${this.i18n.t('marketplace.chests.student.xpCreditedSoon')}`
+          : won,
     );
-    if (!this.lifeNotCredited()) {
+    // XP does not go to the wallet of the header, so it does not fly there.
+    if (!this.lifeNotCredited() && !this.wonXp()) {
       this.walletFlight.fly({
         kind: this.prizeKind(prize),
         tier: prize.iconShape ?? 1,

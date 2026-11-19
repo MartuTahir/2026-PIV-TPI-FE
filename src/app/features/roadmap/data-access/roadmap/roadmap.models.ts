@@ -226,6 +226,9 @@ export interface Activity {
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
+  // False while the node's challenge is still a draft: the teacher's switch can be on, the node waits
+  // for the publication. Absent means published.
+  challengePublished?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -272,6 +275,25 @@ export type EditableActivity = Activity & { type: NodeType };
 /** Narrows an activity to one the front may draw or edit; a boundary (or an untyped node) is not. */
 export function isEditableActivity(node: Activity): node is EditableActivity {
   return !isBoundaryNode(node) && node.type !== undefined;
+}
+
+/** Nodes teachers and students count as learning objectives; life-recovery nodes are a utility. */
+export function isCountableActivity(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
+/**
+ * Student completion metric, same rule as the backend's `completion_countable` (roadmap #478):
+ * boundaries never count and a recovery utility counts only while the enrollment has a recovery
+ * pending, whatever its status, so progress and health totals agree.
+ */
+export function isCountableStudentActivity(
+  node: Pick<Activity, 'boundary' | 'livesPolicy'>,
+  recoveryPending: boolean | null | undefined,
+): boolean {
+  if (isBoundaryNode(node)) return false;
+  if (node.livesPolicy !== 'RECOVERY') return true;
+  return recoveryPending === true;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */
@@ -503,6 +525,22 @@ export function activitiesOf(sections: readonly Section[]): Activity[] {
   return withSubsections(sections).flatMap(section => section.activities);
 }
 
+/** Learning objectives in a roadmap, excluding system boundaries and recovery utilities. */
+export function countableActivityCountOf(sections: readonly Section[]): number {
+  return activitiesOf(sections).filter(isCountableActivity).length;
+}
+
+/**
+ * Nodes and units, zones included, whose rule asks for a minimum XP above zero (HU-58). A rule
+ * with only XP draws no arrow, so the prerequisites count adds these to the connections.
+ */
+export function minXpRuleCountOf(sections: readonly Section[]): number {
+  const asksXp = (owner: { rule?: RuleGroup }): boolean => (owner.rule?.minXp ?? 0) > 0;
+  return (
+    withSubsections(sections).filter(asksXp).length + activitiesOf(sections).filter(asksXp).length
+  );
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
@@ -663,6 +701,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The node's challenge is not published yet (the node itself is on).
+  | 'challenge_not_published'
   // Courses date restriction window is not met (T-49.12).
   | 'date_restricted'
   | 'exam_date_restricted'
@@ -688,6 +728,8 @@ export interface MissingRule {
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Whether this node belongs in the student's completion counters (backend HU-14). */
+  completionCountable?: boolean;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
@@ -716,6 +758,11 @@ export interface Progress {
    * {@link freeLivesOf}, which falls back to the balance.
    */
   freeLives?: number;
+  /**
+   * Whether the enrollment needs a recovery node now (backend `recovery_pending`). Decides whether
+   * recovery nodes count in completion totals. Absent when the backend does not report it.
+   */
+  recoveryPending?: boolean;
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */

@@ -1,10 +1,11 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -12,6 +13,11 @@ import { GenericConfirmModal } from '@2026-p4-fe/ui';
 import { ToastService } from '../../../../core/services/toast.service';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import {
+  AUCTION_DETAIL_POLL_MS,
+  AUCTION_SETTLING_POLL_MS,
+} from '../../data-access/auction-live-refresh';
+import { CHANGE_FLASH_MS } from '../../data-access/market-change-flash';
 import {
   AuctionBidResponse,
   AuctionBidWithdrawalResponse,
@@ -1045,6 +1051,353 @@ describe('AuctionDetailStudentPageComponent', () => {
         'marketplace.studentAuctions.bidErrorTitle',
         'marketplace.studentAuctions.bidErrorDetail',
       );
+    });
+  });
+
+  describe('background refresh', () => {
+    /** Opens the auction under fake timers, so its poll ticks when the test moves the clock. */
+    const openPolling = (auctionId: string): void => {
+      vi.useFakeTimers();
+      auctionResource.value.set(auctions.find(auction => auction.id === auctionId));
+      fixture = TestBed.createComponent(AuctionDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'course-prog4');
+      fixture.componentRef.setInput('auctionId', auctionId);
+      fixture.detectChanges();
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+      rankingResource.isLoading.set(false);
+    });
+
+    it('reads the auction, its ranking and the own bid again on every tick', () => {
+      openPolling('auc-1');
+      const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+      getOwnBid.mockClear();
+      auctionResource.reload.mockClear();
+      rankingResource.reload.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+      expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+      expect(getOwnBid).toHaveBeenCalledTimes(1);
+      expect(getOwnBid).toHaveBeenLastCalledWith('course-prog4', 'auc-1');
+    });
+
+    it('skips a tick while the auction or the ranking is still being read', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      auctionResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      auctionResource.isLoading.set(false);
+      rankingResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(auctionResource.reload).not.toHaveBeenCalled();
+    });
+
+    describe('a change brought by a background read', () => {
+      const flashed = (): string[] =>
+        Array.from(host().querySelectorAll('[data-flash="true"]')).map(el => el.className);
+      let announce: MockInstance<LiveAnnouncer['announce']>;
+
+      beforeEach(() => {
+        // The student leads with 60 over the 50 of the auction.
+        vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(ownBid({ amount: 60 })));
+        announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      });
+
+      it('tints nothing and says nothing on the first load', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
+
+      it('tints the leading bid and the banner, and tells the student they were outbid', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+
+        expect(host().querySelector('.bid-card .tile')?.getAttribute('data-flash')).toBe('true');
+        expect(host().querySelector('.ranking-card .banner')?.getAttribute('data-flash')).toBe(
+          'true',
+        );
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.ranking.announce.outbid',
+          'polite',
+        );
+
+        // The next read brings nothing new: nothing is said again.
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+        expect(announce).toHaveBeenCalledTimes(1);
+      });
+
+      const myEntry = {
+        position: 1,
+        displayName: 'Student',
+        amount: 60,
+        placedAt: '2026-10-24T12:00:00',
+        isMe: true,
+      };
+      const leading: AuctionRanking = {
+        mode: 'VISIBLE',
+        totalBidders: 1,
+        myPosition: 1,
+        myAmount: 60,
+        myPlacedAt: '2026-10-24T12:00:00',
+        missingToLead: 0,
+        entries: [myEntry],
+      };
+      function pollFromFirstPlace(): void {
+        rankingResource.value.set(leading);
+        openPolling('auc-1');
+        auctionResource.value.set({ ...auctions[0], bestBid: 60 });
+        fixture.detectChanges();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      }
+
+      it.each(['ranking', 'detail'])(
+        'announces the new leader price when %s lands first',
+        first => {
+          const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+          pollFromFirstPlace();
+          const rank = (): void =>
+            rankingResource.value.set({
+              ...leading,
+              totalBidders: 2,
+              myPosition: 2,
+              entries: [
+                { ...myEntry, displayName: 'Competitor', amount: 135, isMe: false },
+                { ...myEntry, position: 2 },
+              ],
+            });
+          const detail = (): void => auctionResource.value.set({ ...auctions[0], bestBid: 135 });
+          for (const update of first === 'ranking' ? [rank, detail] : [detail, rank]) {
+            update();
+            fixture.detectChanges();
+          }
+          expect(announce).toHaveBeenCalledTimes(1);
+          expect(
+            translate.mock.calls.filter(([key]) => key.endsWith('ranking.announce.outbid')),
+          ).toEqual([['marketplace.studentAuctions.ranking.announce.outbid', { n: '135' }]]);
+          expect(host().querySelector('.ranking-card li.row')?.getAttribute('data-flash')).toBe(
+            'true',
+          );
+        },
+      );
+
+      it.each(['ranking', 'detail'])('keeps private rankings quiet when %s lands first', first => {
+        pollFromFirstPlace();
+        const rank = (): void =>
+          rankingResource.value.set({
+            ...leading,
+            totalBidders: null,
+            myPosition: null,
+            missingToLead: null,
+            entries: [{ ...myEntry, position: null }],
+          });
+        const detail = (): void =>
+          auctionResource.value.set({
+            ...auctions[0],
+            bestBid: undefined,
+            inFinalPhase: true,
+            status: 'EVALUATING_WINNER',
+          });
+        for (const update of first === 'ranking' ? [rank, detail] : [detail, rank]) {
+          update();
+          fixture.detectChanges();
+          expect(announce).not.toHaveBeenCalled();
+        }
+        expect(
+          host().querySelector('.clock-card app-auction-time')?.getAttribute('data-flash'),
+        ).toBe('true');
+      });
+
+      it('announces a confirmed rank change once detail recovers from a failed poll', () => {
+        const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+        pollFromFirstPlace();
+        auctionResource.error.set(new HttpErrorResponse({ status: 500 }));
+        fixture.detectChanges();
+        rankingResource.value.set({
+          ...leading,
+          myPosition: 2,
+          totalBidders: 2,
+          entries: [
+            { ...myEntry, displayName: 'Competitor', amount: 135, isMe: false },
+            { ...myEntry, position: 2 },
+          ],
+        });
+        fixture.detectChanges();
+        expect(announce).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 135 });
+        auctionResource.error.set(undefined);
+        fixture.detectChanges();
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(translate).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.ranking.announce.outbid',
+          { n: '135' },
+        );
+      });
+
+      it('ends the tint after the fade', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 55 });
+        fixture.detectChanges();
+        expect(flashed()).toContain('tile');
+
+        vi.advanceTimersByTime(CHANGE_FLASH_MS);
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+      });
+
+      it('does not tint a change read by the student, outside the poll', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        // A read the page asked for itself (after the student's own bid), not a poll tick.
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
+
+      it('says nothing when a background read of the ranking fails and then recovers', () => {
+        // The ranking reports first place; the visible fallback would say outbid.
+        rankingResource.value.set({
+          mode: 'VISIBLE',
+          totalBidders: 3,
+          myPosition: 1,
+          myAmount: 60,
+          myPlacedAt: '2026-10-24T12:00:00',
+          missingToLead: 0,
+          entries: [],
+        });
+        openPolling('auc-1');
+        auctionResource.value.set({ ...auctions[0], bestBid: 135 });
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        rankingResource.error.set(new HttpErrorResponse({ status: 503 }));
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        rankingResource.error.set(undefined);
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
+    });
+
+    it('stops reading an auction that no longer changes, and keeps reading one being settled', () => {
+      openPolling('auc-1');
+      const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+
+      for (const status of [
+        'CANCELLED',
+        'MARKED_DESERTED',
+        'CLOSED',
+        'FAILED_SETTLEMENT',
+      ] as const) {
+        auctionResource.value.set({ ...auctions[0], status });
+        auctionResource.reload.mockClear();
+        rankingResource.reload.mockClear();
+        getOwnBid.mockClear();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        expect(auctionResource.reload).not.toHaveBeenCalled();
+        expect(rankingResource.reload).not.toHaveBeenCalled();
+        expect(getOwnBid).not.toHaveBeenCalled();
+      }
+
+      auctionResource.value.set({ ...auctions[0], status: 'EVALUATING_WINNER' });
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps quiet when the background read of the own bid fails', () => {
+      openPolling('auc-1');
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      mockToast.error.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('refreshes every 1500 ms while in settlement status, and keeps 5000 ms when open', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      // In OPEN status, 1500 ms does not trigger reload; 5000 ms does.
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS - AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+      auctionResource.reload.mockClear();
+
+      // In EVALUATING_WINNER, polls every 1500 ms
+      auctionResource.value.set({ ...auctions[0], status: 'EVALUATING_WINNER' });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes every 1500 ms when OPEN but end time has passed', () => {
+      openPolling('auc-1');
+      auctionResource.reload.mockClear();
+
+      auctionResource.value.set({
+        ...auctions[0],
+        status: 'OPEN',
+        endsAt: new Date(Date.now() - 1000).toISOString(),
+      });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('triggers immediate balance refresh when an auction reaches a terminal state', () => {
+      openPolling('auc-1');
+      fixture.detectChanges();
+      mockHeaderData.reloadAccount.mockClear();
+
+      auctionResource.value.set({ ...auctions[0], status: 'CLOSED' });
+      fixture.detectChanges();
+
+      expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh the balance for an auction that is already settled when it loads', () => {
+      vi.useFakeTimers();
+      auctionResource.value.set({ ...auctions[0], status: 'CLOSED' });
+      fixture = TestBed.createComponent(AuctionDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'course-prog4');
+      fixture.componentRef.setInput('auctionId', 'auc-1');
+      mockHeaderData.reloadAccount.mockClear();
+      fixture.detectChanges();
+
+      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
     });
   });
 

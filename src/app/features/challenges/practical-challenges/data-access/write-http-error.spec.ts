@@ -406,6 +406,9 @@ describe('compositionFailureKey', () => {
     ['https://errors.example/composition-conflict', 'conflict'],
     ['composition-version-unsupported', 'versionUnsupported'],
     ['execution-function-required', 'functionRequired'],
+    ['STACK_UNAVAILABLE', 'stackUnavailable'],
+    ['FRONTEND_KIND_NOT_SUPPORTED', 'frontendNotSupported'],
+    ['frontend-kind-unavailable', 'frontendUnavailable'],
   ])('maps %s to its own text', (code, slug) => {
     const key = compositionFailureKey(code);
     expect(key).toBe(`technologySelector.failure.${slug}`);

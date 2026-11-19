@@ -1,3 +1,9 @@
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings/system-settings.models';
+import { SystemSettingsService } from '../../../../core/config/system-settings/system-settings.service';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -54,12 +60,53 @@ describe('CatalogOfferComponent', () => {
     );
   }
 
-  beforeEach(() =>
-    TestBed.configureTestingModule({
+  /** Renders the offer with another price, as the professor's catalog draws it. */
+  function renderPriced(coinPrice: number, view: 'cards' | 'list'): HTMLElement {
+    fixture = TestBed.createComponent(CatalogOfferComponent);
+    fixture.componentRef.setInput(
+      'offer',
+      toCatalogOfferView(i18n, { ...OFFER, coinPrice }, 'ACTIVE'),
+    );
+    fixture.componentRef.setInput('view', view);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  let settings: SystemSettingsStub;
+
+  beforeEach(() => {
+    settings = createSystemSettingsStub();
+    return TestBed.configureTestingModule({
       imports: [CatalogOfferComponent],
-      providers: [provideSpanishI18n()],
-    }).compileComponents(),
-  );
+      providers: [provideSpanishI18n(), { provide: SystemSettingsService, useValue: settings }],
+    }).compileComponents();
+  });
+
+  describe('price grouping', () => {
+    it('groups the thousands of the price in the cards view', () => {
+      const root = renderPriced(5000, 'cards');
+
+      expect(root.querySelector('app-shop-card .price')?.textContent).toContain('5.000');
+    });
+
+    it('groups the thousands of the price in the list view', () => {
+      const root = renderPriced(5000, 'list');
+
+      expect(root.querySelector('.row .price')?.textContent).toContain('5.000');
+    });
+
+    it('leaves a price under one thousand as it is', () => {
+      expect(renderPriced(300, 'list').querySelector('.row .price')?.textContent).toContain('300');
+    });
+
+    it('follows the number locale of the system settings', () => {
+      settings.settings.set({ ...DEFAULT_SYSTEM_SETTINGS, numberLocale: 'en-US' });
+
+      expect(renderPriced(5000, 'list').querySelector('.row .price')?.textContent).toContain(
+        '5,000',
+      );
+    });
+  });
 
   describe('cards view (professor)', () => {
     it('draws the same shop card as the student, with the offer facts', () => {

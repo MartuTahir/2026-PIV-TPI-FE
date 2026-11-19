@@ -102,6 +102,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'date_restricted',
   'origin_unavailable',
   'challenge_unavailable',
+  'challenge_not_published',
   'unknown',
 ]);
 
@@ -449,7 +450,11 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId, withoutItems ? [] : (pending.items ?? []));
+    if (withoutItems) {
+      this.begin(pending.command, studentId, [], undefined, true);
+    } else {
+      this.begin(pending.command, studentId, pending.items ?? []);
+    }
   }
 
   /**
@@ -499,6 +504,7 @@ export class ChallengeAttemptService {
     studentId: string,
     entryItems: readonly EntryItem[] = [],
     known?: { eligibility: ChallengeEligibility | null },
+    declineItems = false,
   ): void {
     command.entering?.();
     this._opening.set(true);
@@ -537,6 +543,9 @@ export class ChallengeAttemptService {
             nodeId: command.nodeId,
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
+            // Only an explicit «Entrar sin ítems» says it: otherwise the Motor reserves the
+            // equipped items as before.
+            ...(declineItems ? { useItems: false } : {}),
           };
           this.request = { challengeId, payload, entryItems };
           if (gateFirst) {
@@ -902,7 +911,7 @@ export class ChallengeAttemptService {
       this.watchDeparture();
       return;
     }
-    this.showOpenFailure(error, command.courseId, command.challengeId);
+    this.showOpenFailure(error, command.courseId, command.challengeId, command.silentRefusal);
   }
 
   /**
@@ -987,9 +996,16 @@ export class ChallengeAttemptService {
    * Motor error shows the message the silenced global toast would have; a network error, the
    * generic one.
    */
-  private showOpenFailure(error: unknown, courseId?: string, challengeId?: string): void {
+  private showOpenFailure(
+    error: unknown,
+    courseId?: string,
+    challengeId?: string,
+    silentRefusal = false,
+  ): void {
     if (error instanceof ApiError && error.problem.code === CHALLENGE_NOT_AVAILABLE_FOR_STUDENT) {
       this._notAvailable.set({ challengeId: challengeId ?? '' });
+      // The intro shows the refusal on its own screen; every other entry point says it here.
+      if (!silentRefusal) this.toast.info(this.i18n.t('challengeAudience.restrictedLocked'));
       return;
     }
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
@@ -1005,6 +1021,9 @@ export class ChallengeAttemptService {
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
   private describeOpenFailure(error: unknown, courseId?: string): string {
+    if (error instanceof ApiError && error.problem.code === CHALLENGE_NOT_AVAILABLE_FOR_STUDENT) {
+      return this.i18n.t('challengeAudience.restrictedLocked');
+    }
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
       return this.gateRefusalText(reason, courseId);

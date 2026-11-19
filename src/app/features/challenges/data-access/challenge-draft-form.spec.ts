@@ -428,8 +428,9 @@ describe('createChallengeDraftForm with the real selection store', () => {
     });
 
     it('offers only the technologies the chosen modality takes, as the catalogue publishes it', () => {
+      // SQL alone is a choice the author can make from any modality while nothing is ticked.
       choose('REFACTORING');
-      expect(offeredIds()).toEqual(['java']);
+      expect(offeredIds()).toEqual(['java', 'sql-query']);
 
       choose('SQL_QUERY');
       expect(offeredIds()).toEqual(['sql-query']);
@@ -438,14 +439,16 @@ describe('createChallengeDraftForm with the real selection store', () => {
       expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
 
       choose(ALGORITHMS);
-      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript']);
+      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
     });
 
     it('treats SQL as the technology of the query and of the inline modalities, not of the rest', () => {
-      for (const type of [ALGORITHMS, 'BUG_FIXING', 'REFACTORING']) {
-        choose(type);
-        expect(offeredIds()).not.toContain('sql-query');
-      }
+      // A project modality offers SQL only alone (or as the H2 of Java): once another language is
+      // ticked, it goes away.
+      choose(ALGORITHMS);
+      tick('csharp');
+      expect(offeredIds()).not.toContain('sql-query');
+      untick('csharp');
       for (const type of ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION']) {
         choose(type);
         expect(offeredIds()).toContain('sql-query');
@@ -480,10 +483,10 @@ describe('createChallengeDraftForm with the real selection store', () => {
         fakeLanguageCatalog().options.set(withAngular());
 
         choose(ALGORITHMS);
-        expect(offeredIds()).toEqual(['java', 'angular']);
+        expect(offeredIds()).toEqual(['java', 'angular', 'sql-query']);
 
         choose('BUG_FIXING');
-        expect(offeredIds()).toEqual(['java']);
+        expect(offeredIds()).toEqual(['java', 'sql-query']);
 
         choose('SQL_QUERY');
         expect(offeredIds()).toEqual(['sql-query']);
@@ -521,9 +524,11 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
     it('brings the H2 database in only next to Java, where the SQL entry stands for it', () => {
       choose(ALGORITHMS);
+      tick('csharp');
       expect(offeredIds()).not.toContain('sql-query');
       expect(offeredIds()).not.toContain('h2');
 
+      untick('csharp');
       tick('java');
 
       expect(offeredIds()).toContain('sql-query');

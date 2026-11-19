@@ -251,6 +251,32 @@
                 />
               }
 
+              @if (courseId() && aiRows().length > 0) {
+                <app-grading-key-chip
+                  [key]="gradingKey()"
+                  [loading]="keyLoading()"
+                  [failed]="keyFailed()"
+                  [editable]="canManageKey()"
+                  (manage)="keyDrawerOpen.set(true)"
+                />
+              }
+              @if (keyCalloutOpen()) {
+                <generic-callout
+                  tone="info"
+                  [title]="'rubricAuthoring.gradingKey.callout.title' | t"
+                >
+                  <p>{{ 'rubricAuthoring.gradingKey.callout.body' | t }}</p>
+                  <generic-button
+                    action
+                    variant="secondary"
+                    size="sm"
+                    (click)="keyDrawerOpen.set(true)"
+                  >
+                    {{ 'rubricAuthoring.gradingKey.chip.useMine' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+
               @if (aiOffered()) {
                 <div class="group-add">
                   <generic-button
@@ -438,6 +464,16 @@
       [subtitle]="'rubricAuthoring.gradingPlan.promptDrawer.subtitle' | t"
       [closeLabel]="'common.actions.close' | t"
     >
+      @if (courseId() && aiRows().length > 0) {
+        <app-grading-key-chip
+          class="prompt-key"
+          [key]="gradingKey()"
+          [loading]="keyLoading()"
+          [failed]="keyFailed()"
+          [editable]="canManageKey()"
+          (manage)="keyDrawerOpen.set(true)"
+        />
+      }
       @if (showReview() || showDraftPreview()) {
         <app-grading-plan-prompt
           [showTitle]="false"
@@ -460,6 +496,14 @@
         <p class="drawer-note">{{ 'rubricAuthoring.gradingPlan.promptDrawer.empty' | t }}</p>
       }
     </generic-drawer>
+
+    @if (canManageKey()) {
+      <app-grading-key-drawer
+        [(open)]="keyDrawerOpen"
+        [courseId]="courseId()!"
+        (activated)="keyActivated()"
+      />
+    }
 
     <!-- The simulation lives in its own drawer, mounted once: moving a score never rebuilds it. -->
     <generic-drawer

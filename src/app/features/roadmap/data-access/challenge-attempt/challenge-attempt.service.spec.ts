@@ -516,9 +516,36 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         success: true,
         timestamp: '2026-10-11T00:00:00Z',
       });
-      httpTesting
-        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
-        .flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+      // The Motor reserves the equipped items unless the opening says not to use them.
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'NORMAL',
+        use_items: false,
+      });
+      attempt.flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    it('asks the attempt with the default item use when the student enters with the items', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      service.open(command);
+      passPrecheck();
+
+      service.confirmEntry();
+
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'NORMAL',
+      });
+      attempt.flush({ attempt_id: 'att-9', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
     });
 
     it('answers only the question of the screen that enters without items', () => {
@@ -1186,11 +1213,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
   }
 
-  it('keeps a start refused as outside the audience for its screen, without a global toast', () => {
-    openConfirmed(theoretical);
-    skipTheGate();
-    const errorsBeforeMotor = toastError.mock.calls.length;
+  const RESTRICTED_TOAST =
+    'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.';
 
+  /** The Motor refuses the start as outside the audience (403, the code the front reads). */
+  function refuseAsOutsideAudience(): void {
     httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
       {
         type: '/errors/challenge-not-available-for-student',
@@ -1200,9 +1227,28 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       },
       { status: 403, statusText: 'Forbidden' },
     );
+  }
+
+  it('tells a start refused as outside the audience with the same notice on every screen', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    refuseAsOutsideAudience();
 
     expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastInfo).toHaveBeenCalledWith(RESTRICTED_TOAST);
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+  });
+
+  it('leaves the notice to the introduction when the command says it shows the refusal itself', () => {
+    openConfirmed({ ...theoretical, silentRefusal: true });
+    skipTheGate();
+
+    refuseAsOutsideAudience();
+
+    expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastInfo).not.toHaveBeenCalledWith(RESTRICTED_TOAST);
   });
 
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
@@ -1586,6 +1632,27 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       httpTesting.expectNone(gateUrl);
       httpTesting.expectOne(intentos);
       expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a student outside the audience on the preparing screen with the audience text', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/challenge-not-available-for-student',
+          title: 'Challenge not available',
+          status: 403,
+          code: 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBe(
+        'Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.',
+      );
+      expect(toastError).not.toHaveBeenCalled();
     });
 
     it('shows a refusal on the preparing screen, with no toast, and retries only the Motor call', async () => {

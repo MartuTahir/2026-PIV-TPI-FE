@@ -1,9 +1,18 @@
+import type { RetentionClass } from '../../../core/models/llm-retention.model';
 import type { StudentKeyPracticeMode } from '../../courses/data-access/student-key-policy.models';
 
-/** Provider an organization admits for a student's own key. */
+/**
+ * Provider an organization admits for a student's own key. The id is dynamic (any provider the
+ * admin enabled), so nothing here lists providers: the list comes from the backend.
+ */
 export interface AssistantKeyProvider {
   readonly provider: string;
   readonly label: string;
+  readonly providerLabel?: string;
+  /** The least favorable retention of the provider's models; a missing value is read as UNKNOWN. */
+  readonly retentionClass?: RetentionClass;
+  /** Present only when the key format is validated for the provider (for example `sk-`). */
+  readonly keyPrefix?: string;
 }
 
 /** Why the last use of a stored key failed; `null` while the key works. */
@@ -18,6 +27,10 @@ export type AssistantKeyPriority = 1 | 2;
 /** A stored key as llm-service returns it: only the mask, never the key. */
 export interface AssistantKeyItem {
   readonly provider: string;
+  /** Name to show; absent in the answer of a PUT, where the admitted list names it. */
+  readonly providerLabel?: string;
+  /** `false` when the provider is no longer offered: the key is kept and deletable, never used. */
+  readonly offered?: boolean;
   readonly maskedKey: string;
   readonly status: AssistantKeyStatus;
   readonly priority: AssistantKeyPriority;
@@ -69,7 +82,12 @@ export type AssistantKeyErrorReason = (typeof ASSISTANT_KEY_ERROR_REASONS)[numbe
 export type AssistantKeySource = 'STUDENT_PRIMARY' | 'STUDENT_BACKUP' | 'SYSTEM' | 'NONE';
 
 export type SkippedKeyReason =
-  'provider_not_admitted' | 'no_model_for_function' | 'suspended' | 'failing' | 'quota_cooldown';
+  | 'provider_not_admitted'
+  | 'no_model_for_function'
+  | 'suspended'
+  | 'failing'
+  | 'quota_cooldown'
+  | 'retention_not_allowed';
 
 export interface SkippedKey {
   readonly provider: string;
@@ -90,7 +108,12 @@ export interface AssistantKeyCourseView {
 
 export interface AssistantKeyCourse {
   readonly courseId: string;
+  /** The mode in force today: `SYSTEM_ONLY` when no level can use a student's key. */
   readonly practiceMode: StudentKeyPracticeMode;
+  /** The mode the teacher set; differs from `practiceMode` when BYOK is useless in the course. */
+  readonly configuredPracticeMode?: StudentKeyPracticeMode;
+  /** `false`: no key of the student can be used in this course, so none is offered for it. */
+  readonly byokAvailable?: boolean;
   readonly admittedProviders: readonly string[];
   readonly levels: readonly AssistantKeyCourseLevel[];
 }
@@ -101,4 +124,27 @@ export interface AssistantKeyCourseLevel {
   readonly provider: string | null;
   readonly skippedKeys: readonly SkippedKey[];
   readonly unavailableReason: EffectiveReason | null;
+  /** `false`: this level never uses the student's key (function off, no moderator, teacher key). */
+  readonly byokApplicable?: boolean;
+}
+
+/** Provider id of the student's ChatGPT account (Codex): connected by device login, never by API key. */
+export const CHATGPT_CODEX_PROVIDER = 'chatgpt-codex';
+
+/** `POST .../chatgpt-codex/device-authorization` answer. */
+export interface ChatGptCodexDeviceAuthorization {
+  /** Opaque, single use. Never shown, logged or stored outside memory. */
+  readonly loginHandle: string;
+  readonly userCode: string;
+  readonly verificationUri: string;
+  readonly intervalSeconds: number;
+  readonly expiresAt: string;
+}
+
+export type ChatGptCodexPollStatus = 'PENDING' | 'CONNECTED';
+
+/** `POST .../chatgpt-codex/device-authorization/poll` answer; `key` only when `CONNECTED`. */
+export interface ChatGptCodexPoll {
+  readonly status: ChatGptCodexPollStatus;
+  readonly key?: AssistantKeyItem;
 }

@@ -1,6 +1,9 @@
 :host {
   display: block;
   min-width: 0;
+
+  /* Long answers: the title scrolls away with the page instead of floating over them, as in the attempt review. */
+  --page-head-position: static;
 }
 
 .rectify-page {

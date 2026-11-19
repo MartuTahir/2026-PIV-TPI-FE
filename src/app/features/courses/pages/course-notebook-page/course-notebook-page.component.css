@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+.notebook {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+
+  /* The page fills the window under the course header and tabs; it never goes under 36rem. */
+  block-size: max(36rem, calc(100dvh - 15rem));
+  margin-block-start: var(--space-3);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.sources {
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-inline-end: 1px solid var(--tpi-border);
+}
+
+.chat {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.notebook.is-narrow {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.narrow-bar {
+  display: flex;
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--tpi-border);
+}
+
+.rename {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

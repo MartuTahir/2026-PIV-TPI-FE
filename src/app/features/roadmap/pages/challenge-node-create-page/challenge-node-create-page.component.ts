@@ -18,25 +18,28 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, type UrlTree } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericCheckbox,
   GenericCoinCounter,
   GenericConfirmModal,
   GenericDataList,
   type GenericDataItem,
   GenericDateTimeField,
-  GenericIcon,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
   GenericIconPickerPreview,
+  GenericModal,
   GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
+  GenericTooltip,
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
@@ -55,6 +58,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
@@ -84,7 +88,7 @@ import { ChallengeAuthoringService } from '../../../challenges/practical-challen
 import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
-import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import {
   TechnologyPickRow,
   technologyPickRows,
@@ -100,6 +104,7 @@ import type {
   Challenge,
   ChallengeDifficulty,
   ChallengeType,
+  ChallengeVersion,
   CreateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
 import {
@@ -111,20 +116,32 @@ import {
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
+  disabledReasonOf,
   type ExecutionFunction,
   type TechnologyKind,
+  type WebStackOption,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
-import type { TechnologyBlockCode } from '../../../challenges/practical-challenges/data-access/selection-compatibility';
+import {
+  stackCarriedDatabase,
+  type StackDatabase,
+  type TechnologyBlockCode,
+} from '../../../challenges/practical-challenges/data-access/selection-compatibility';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
-import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
+import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
+import {
+  stackCompatibilityReasonOf,
+  stackFullNameOf,
+  stackUnavailableReasonOf,
+} from '../../../challenges/practical-challenges/ui/web-stack-shared/web-stack-shared';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
+import { theoryItemTypeLabel } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type ChallengeAuthoringContext,
@@ -171,12 +188,15 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryService } from '../../data-access/recovery/recovery.service';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
-  type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
 import {
   addDraftLeaf,
@@ -213,6 +233,15 @@ import {
 import type { EditorResult } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
+import {
+  countQuestionTypes,
+  formatReviewPoints,
+  questionTypeTone,
+  reviewContentStatus,
+  reviewRuleRows,
+  reviewTimeLimit,
+} from './challenge-review-summary';
 
 /**
  * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
@@ -220,6 +249,8 @@ import { ICON_KEY_LABEL } from '../../ui/labels';
  */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
+/** The guided recovery only asks for the type, the generated content and the final review. */
+const RECOVERY_STEPS: readonly ChallengeNodeStep[] = ['challenge', 'content', 'review'];
 /** Steps a challenge the teacher already has does not go through. */
 const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['content'];
 
@@ -303,7 +334,6 @@ interface TechnologyRow {
    * says so instead of what it would run as, and never offers the backend or frontend choice.
    */
   readonly inline: boolean;
-  readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
   readonly picked: boolean;
@@ -342,9 +372,11 @@ interface ReviewStat {
   readonly label: string;
   readonly value: number;
   readonly of?: string;
-  /** A line icon of the kit, coloured by `tone`: what passing, a retry and XP look like. */
+  /**
+   * A line icon of the kit: what passing, a retry and XP look like. It keeps the kit's colour: the
+   * stat's `tone` paints the value, and a red «0» retries would read as an error.
+   */
   readonly icon: GenericIconName;
-  readonly tone: 'pass' | 'retry' | 'xp';
 }
 
 /** A kind of store item the challenge allows, drawn with its sprite. */
@@ -354,8 +386,17 @@ interface ReviewItem {
 }
 
 /** What is already saved, so a retry continues from the step that failed instead of repeating it. */
+/**
+ * What the page keeps of the challenge it saved or opened: a challenge created here, or the
+ * proposal of a recovery review, read from its catalog entry and its latest version.
+ */
+type SavedChallenge = Pick<
+  Challenge,
+  'id' | 'type' | 'status' | 'title' | 'description' | 'difficulty'
+>;
+
 interface Progress {
-  readonly challenge: Challenge | null;
+  readonly challenge: SavedChallenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
   /**
@@ -387,6 +428,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
     ChallengeDefinitionCardComponent,
@@ -394,21 +436,24 @@ const NOTHING_SAVED: Progress = {
     ComposeQuizPageComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericCheckbox,
     GenericCoinCounter,
     GenericConfirmModal,
     GenericDataList,
     GenericDateTimeField,
-    GenericIcon,
     GenericIconPicker,
     GenericIconPickerPreview,
+    GenericModal,
     GenericPageLoading,
+    OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericStatusIcon,
     GenericSwitch,
+    GenericTooltip,
     GenericBadge,
     GenericButtonStyle,
     GenericDataValue,
@@ -427,7 +472,7 @@ const NOTHING_SAVED: Progress = {
     TPipe,
     TechnologyIconComponent,
     WebStackCatalogNoticeComponent,
-    WebStackSelectorComponent,
+    WebStackChipsComponent,
   ],
   // The shared form and «Contenido» read the technologies picked for a practical challenge.
   providers: [TechnologySelectionStore],
@@ -469,6 +514,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly permissions = inject(PermissionsService);
   readonly teaching = inject(TeachingOptionsService);
   readonly store = inject(RoadmapStore);
+  private readonly recoveryService = inject(RecoveryService);
+  private readonly recoveryStore = inject(RecoveryStore);
+  private readonly contentService = inject(CourseContentService);
   private readonly nodeDrafts = inject(NodeDraftStorage);
   readonly pool = inject(ChallengePoolStore);
   private readonly roadmapParameters = inject(CourseParametersStore);
@@ -480,6 +528,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeId = input<string>();
   readonly recoveryOnly = input<string>();
   readonly recoveryRemaining = input<string>();
+  /** Query `recoveryJobId`: the page reviews an automatic recovery instead of creating a node. */
+  readonly recoveryJobId = input<string>();
+  /** Resto de recuperaciones de una importación: `jobId:sectionId:MODALITY,...`. */
+  readonly recoveryQueue = input<string>();
+  /** Query `recoveryChallengeId`: the draft chosen in the drawer, reviewed instead of a new one. */
+  readonly recoveryChallengeId = input<string>();
+  /** Query `recoveryGenerate`: the guided recovery flow, which prefills the challenge from the unit. */
+  readonly recoveryGenerate = input<string>();
+  /** Query `recoveryType`: the modality the recovery batch chose for this unit. */
+  readonly recoveryType = input<string>();
   readonly resumeNodeDraft = input<string>();
   readonly stepStart = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
@@ -507,6 +565,171 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const id = this.nodeUnitId();
     return id ? this.store.sectionById(id) : undefined;
   });
+  /** Contents of the Courses section behind the section card, read only for the guided recovery flow. */
+  private readonly sectionContents = this.contentService.listContentsBySection(
+    () => this.cohortId(),
+    () => {
+      const sectionId = this.unit()?.courseSectionId;
+      return sectionId ? [sectionId] : [];
+    },
+  );
+  readonly recoveryContents = computed<readonly CourseContent[]>(() => {
+    const sectionId = this.unit()?.courseSectionId;
+    if (!sectionId || this.sectionContents.error()) return [];
+    return this.sectionContents.value()?.[sectionId] ?? [];
+  });
+  /** The section contents are read before the automatic preset picks the material to use. */
+  readonly recoveryContentsReady = computed(() => {
+    if (!this.unit()?.courseSectionId) return true;
+    return !this.sectionContents.isLoading();
+  });
+  readonly recoveryIsGuided = computed(
+    () => this.recoveryOnly() === '1' && this.recoveryGenerate() === '1',
+  );
+  /** Retries of the AI request while the teacher keeps the recovery review open. */
+  readonly recoveryRetryDelays = computed<readonly number[]>(() =>
+    this.recoveryJobId() ? [30_000, 120_000, 300_000] : [],
+  );
+  private recoveryGenerationReported = false;
+  /**
+   * How the review of a recovery job starts: waiting for the job, generating a new proposal, or
+   * reviewing one that already exists (the job's pending proposal or the draft chosen in the
+   * drawer). Nothing is generated while it waits, so opening a review never discards a proposal.
+   */
+  readonly recoveryStart = signal<'pending' | 'generate' | 'review'>('pending');
+  /** Challenge the review opens instead of generating one. */
+  readonly recoveryProposalId = signal<string | null>(null);
+  /** The guided review generates its proposal: the AI opens and runs only then. */
+  readonly recoveryGenerates = computed(
+    () => this.recoveryIsGuided() && this.recoveryStart() === 'generate',
+  );
+  private readonly decideRecoveryStart = effect(() => {
+    if (this.recoveryStart() !== 'pending') return;
+    const jobId = this.recoveryJobId();
+    const chosen = this.recoveryChallengeId();
+    if (!jobId) {
+      this.recoveryStart.set('generate');
+      return;
+    }
+    if (chosen) {
+      untracked(() => this.openRecoveryProposal(chosen));
+      return;
+    }
+    if (!this.recoveryStore.jobsSettled()) return;
+    const job = this.recoveryStore.jobs().find(candidate => candidate.id === jobId);
+    untracked(() => {
+      if (job?.status === 'READY_FOR_REVIEW' && job.currentChallengeId) {
+        this.openRecoveryProposal(job.currentChallengeId);
+        return;
+      }
+      this.recoveryStart.set('generate');
+      this.recoveryStore.beginGeneration(jobId);
+    });
+  });
+  /**
+   * Contents of the section the automatic recovery may use: its ready files, videos and links.
+   * Repositories stay out of the automatic generation; the manual generator still lists them.
+   */
+  private readonly recoveryMaterials = computed(() =>
+    this.recoveryContents().filter(
+      content => content.status === 'READY' && content.type !== 'GITHUB_REPO',
+    ),
+  );
+  readonly recoverySuggestedDocumentIds = computed(() =>
+    this.recoveryMaterials().map(content => content.id),
+  );
+  readonly recoverySuggestedDocumentNames = computed(() =>
+    this.recoveryMaterials().flatMap(content => [
+      content.title,
+      ...(content.fileName ? [content.fileName] : []),
+      // The generator names a video "Video <url>"; a link may keep its address as the name.
+      ...(content.externalUrl ? [content.externalUrl] : []),
+      ...(content.type === 'VIDEO_EXTERNAL' && content.externalUrl
+        ? [`Video ${content.externalUrl}`]
+        : []),
+    ]),
+  );
+  private readonly recoverySectionName = computed(() => this.unit()?.name ?? '');
+  private readonly recoveryTopics = computed(() =>
+    this.recoveryMaterials()
+      .map(content => content.title)
+      .join(', '),
+  );
+  readonly recoveryGeneratedTitle = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    return this.i18n
+      .t('recoveryRequired.generatedTitle', { unit: section })
+      .slice(0, NODE_NAME_MAX_LENGTH)
+      .trim();
+  });
+  readonly recoveryGeneratedDescription = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    const topics = this.recoveryTopics() || this.i18n.t('recoveryRequired.noTopics');
+    return this.i18n
+      .t('recoveryRequired.generatedDescription', { unit: section, topics })
+      .slice(0, NODE_DESCRIPTION_MAX_LENGTH)
+      .trim();
+  });
+  readonly recoveryPracticalInstruction = computed(() => {
+    const section = this.recoverySectionName();
+    if (!section) return '';
+    const topics = this.recoveryTopics() || this.i18n.t('recoveryRequired.noTopics');
+    return this.i18n
+      .t('recoveryRequired.practicalInstruction', { unit: section, topics })
+      .slice(0, 1_000)
+      .trim();
+  });
+  private recoveryPrefilled = false;
+  private readonly prefillGuidedRecovery = effect(() => {
+    if (this.recoveryPrefilled || !this.recoveryIsGuided()) return;
+    const unit = this.unit();
+    if (!unit) return;
+    this.recoveryPrefilled = true;
+    untracked(() => {
+      if (!this.form.title().trim()) this.form.title.set(this.recoveryGeneratedTitle());
+      if (!this.form.description().trim())
+        this.form.description.set(this.recoveryGeneratedDescription());
+    });
+  });
+
+  /**
+   * Types the recovery offers. The practical one is shown but disabled while its automatic flow
+   * does not exist yet; the type still travels in the job so the control is ready when it returns.
+   */
+  readonly recoveryTypeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'THEORETICAL', label: this.i18n.t('recovery.modality.theoretical') },
+      {
+        value: 'PRACTICAL',
+        label: this.i18n.t('recovery.modality.practical'),
+        disabled: true,
+      },
+    ];
+  });
+
+  /**
+   * Changes the recovery type from the first step. The practical type is disabled while its
+   * automatic flow is hidden; an existing practical job can still move to the theoretical one.
+   * @param value the type chosen
+   */
+  setRecoveryType(value: string): void {
+    const type = value === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL';
+    if (this.saving() || type === this.form.type() || type === 'PRACTICAL') return;
+    if (!this.recoveryJobId()) {
+      this.form.type.set(type);
+      return;
+    }
+    // A ready proposal is saved before the modality changes; an empty one is just discarded.
+    if (this.contentStepValid()) {
+      this.openRecoveryChange();
+      return;
+    }
+    this.regenerateRecovery('OTHER', false);
+  }
+
   readonly loading = computed(
     () => this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error',
   );
@@ -551,30 +774,29 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Steps.
   readonly step = signal<ChallengeNodeStep>('challenge');
-  readonly stepIndex = computed(() => STEPS.indexOf(this.step()));
+  /** The steps this flow shows: the guided recovery hides the Motor rules and the node course. */
+  private readonly wizardSteps = computed<readonly ChallengeNodeStep[]>(() =>
+    this.recoveryIsGuided() ? RECOVERY_STEPS : STEPS,
+  );
+  readonly stepIndex = computed(() => this.wizardSteps().indexOf(this.step()));
   /** Steps reached so far: a later one opens only once the ones before it are valid. */
   private readonly reached = signal(0);
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    return STEPS.map((id, index) => ({
+    return this.wizardSteps().map((id, index) => ({
       id,
-      label:
-        id === 'rules' && (this.source() !== 'new' || !!this.nodeId())
-          ? this.i18n.t(
-              this.ruleScope() === 'node'
-                ? 'challengeNodeCreate.scope.nodeTitle'
-                : 'challengeNodeCreate.scope.challengeTitle',
-            )
-          : this.i18n.t('challengeNodeCreate.steps.' + id),
+      label: this.stepLabel(id),
       locked: this.skipped(id) || (!this.nodeId() && index > this.reached()),
     }));
   });
   /** The step the page asks for a value it still lacks; null when every step is valid. */
   private readonly firstInvalidStep = computed<ChallengeNodeStep | null>(() => {
-    if (!this.challengeStepValid()) return 'challenge';
-    if (this.ownsChallenge() && !this.rulesStepValid()) return 'rules';
-    if (!this.courseStepValid()) return 'course';
-    if (!this.skipped('content') && !this.contentStepValid()) return 'content';
+    for (const step of this.wizardSteps()) {
+      if (step === 'review' || this.skipped(step)) continue;
+      // An existing challenge keeps the rules it already has; the page never edits them.
+      if (step === 'rules' && !this.ownsChallenge()) continue;
+      if (!this.stepValid(step)) return step;
+    }
     return null;
   });
 
@@ -817,7 +1039,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly quizChallenge = computed((): AiQuizContext => ({
     title: this.nodeName(),
     description: descriptionToPlain(this.form.description()).trim(),
-    difficulty: this.form.difficulty(),
+    // The recovery preset draws each question's difficulty; the challenge level must not force them.
+    difficulty: this.recoveryIsGuided() ? null : this.form.difficulty(),
   }));
   /** «Teórico · Medio» under the node preview: what students will open. */
   readonly previewMeta = computed(() => {
@@ -843,7 +1066,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.source() === 'existing'
       ? !!this.existing() ||
         (!!this.nodeId() && !!this.existingId() && this.existingId() === this.node()?.challengeId)
-      : this.form.definitionValid() && !this.nodeNameError(),
+      : this.form.definitionValid() && (this.recoveryIsGuided() || !this.nodeNameError()),
   );
   /**
    * The challenge already exists in the Motor (it was created to generate its practical content):
@@ -1165,8 +1388,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
   /**
-   * The node is an exam (roadmap `EXAM`): it waits only for whole units, takes no lives and the
-   * roadmap asks it for a time per attempt, which a new challenge sets in «Reglas».
+   * The node is an exam (roadmap `EXAM`): it takes no lives and the roadmap asks it for a time per
+   * attempt, which a new challenge sets in «Reglas». Its prerequisites are free, like any challenge's:
+   * whole units, single nodes, both, or none (then it goes after the previous node).
    */
   readonly examMode = signal(false);
   /** An existing challenge skips «Reglas», so there is no time to give an exam. */
@@ -1176,13 +1400,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** An exam without time per attempt: the roadmap refuses it. */
   readonly examTimeMissing = computed(
     () => this.examOn() && !this.form.settings().timeLimitMinutes,
-  );
-  /**
-   * An exam without units: it would fall back to «after the previous node», a node rule an exam
-   * does not take. It waits for at least one whole unit instead.
-   */
-  readonly examUnitsMissing = computed(
-    () => this.examOn() && this.prerequisiteUnitIds().length === 0,
   );
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1212,14 +1429,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** The tree the finder offers: an exam waits only for whole units, so their nodes are left out. */
-  readonly prerequisiteTree = computed(() => {
-    const sections = this.prerequisiteOptions().sections;
-    if (!this.examOn()) return sections;
-    const unitsOnly = (list: readonly PrerequisiteSection[]): PrerequisiteSection[] =>
-      list.map(section => ({ ...section, nodes: [], sections: unitsOnly(section.sections) }));
-    return unitsOnly(sections);
-  });
+  /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
+  readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
   /** What the student has to finish first, in the order it was chosen. */
   readonly prerequisiteSummary = computed(() => {
     this.i18n.lang();
@@ -1259,12 +1470,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : '';
   });
   readonly courseStepValid = computed(
-    () =>
-      !this.countError() &&
-      !this.windowError() &&
-      !this.fromError() &&
-      !this.examTimeMissing() &&
-      !this.examUnitsMissing(),
+    () => !this.countError() && !this.windowError() && !this.fromError() && !this.examTimeMissing(),
   );
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
@@ -1305,6 +1511,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly contentStepValid = computed(() => {
     if (this.source() === 'existing') return true;
+    // The recovery review never saves an empty proposal: the last step stays locked until the
+    // generated content is added and valid.
+    if (this.recoveryIsGuided()) return this.contentReady();
     if (this.nodeId() && this.form.type() === 'PRACTICAL') return true;
     if (this.nodeId()) {
       const composer = this.composer();
@@ -1317,23 +1526,50 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.contentState() !== 'unsaved'
     );
   });
-  /** What the review says about the content, with the figures of a configured quiz. */
+  /**
+   * What the review says about the content: its state and the figures of a configured quiz. A quiz
+   * that draws says how many each student gets, so the review does not read as a fixed quiz.
+   */
   readonly reviewContent = computed(() => {
     this.i18n.lang();
-    const state = this.contentState();
     const composer = this.composer();
-    // A quiz that draws says how many each student gets, so the review does not read as a fixed quiz.
-    if (state === 'configured' && composer?.randomDraw()) {
-      return this.i18n.t('challengeNodeCreate.review.content.configuredDraw', {
-        draw: composer.drawAmount(),
-        count: this.quizQuestionCount(),
-        total: composer.totalLabel(),
-      });
-    }
-    return this.i18n.t('challengeNodeCreate.review.content.' + state, {
+    // Within the rounding tolerance the quiz is worth the full score, as the composer shows it.
+    const cents = composer
+      ? composer.sumWithinTolerance()
+        ? composer.fullScore()
+        : composer.totalCents()
+      : 0;
+    return reviewContentStatus((key, params) => this.i18n.t(key, params), {
+      state: this.contentState(),
       count: this.quizQuestionCount(),
-      total: composer?.totalLabel() ?? '',
+      draw: composer?.randomDraw() ? composer.drawAmount() : null,
+      total: formatReviewPoints(cents, this.i18n.locale()),
     });
+  });
+  /** The kinds of question of the quiz, with how many of each, the most used first, each in its colour. */
+  readonly reviewQuestionTypes = computed(() => {
+    this.i18n.lang();
+    const selection = this.composer()?.selected() ?? [];
+    return countQuestionTypes(selection).map(({ type, count }) => ({
+      label: this.i18n.t('challengeNodeCreate.review.quiz.questionType', {
+        type: theoryItemTypeLabel(this.i18n, type),
+        count,
+      }),
+      tone: questionTypeTone(type),
+    }));
+  });
+  /** How the student moves through the quiz and whether the correction is shown at the end. */
+  readonly reviewQuizMode = computed(() => {
+    this.i18n.lang();
+    const composer = this.composer();
+    if (!composer) return [];
+    const key = 'challengeNodeCreate.review.quiz.';
+    return [
+      this.i18n.t(
+        key + (composer.navigation() === 'FREE' ? 'navigationFree' : 'navigationForward'),
+      ),
+      this.i18n.t(key + (composer.showCorrection() ? 'correctionShown' : 'correctionHidden')),
+    ];
   });
 
   // ---- 4b. A practical challenge: its modality and technologies, then generated in its editor.
@@ -1378,6 +1614,83 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .sort((a, b) => TECHNOLOGY_KIND_ORDER.indexOf(a.kind) - TECHNOLOGY_KIND_ORDER.indexOf(b.kind))
       .map(row => this.technologyRowView(row)),
   );
+  /**
+   * The web stacks a technology row offers as chips: the platform's own, minus what the pick rules block
+   * for the current selection and what the platform does not offer, so nothing invalid can be ticked.
+   * The chips only show while the row's technology is picked. The stack already chosen stays drawn even
+   * when the platform stops offering it or the pick rules block it, so the author sees what the pick
+   * carries and can change it ({@link chosenStackNotice} says why); the store already forgets a chosen
+   * stack the modality does not admit.
+   */
+  readonly stackChoices = computed<Readonly<Record<string, readonly WebStackOption[]>>>(() => {
+    const blocks = this.form.selection.stackBlocks();
+    const chosen = this.form.selection.chosenStackId();
+    const byTechnology: Record<string, WebStackOption[]> = {};
+    for (const stack of this.form.selection.offeredStacks()) {
+      if (stack.id !== chosen && (!stack.available || blocks[stack.id] != null)) continue;
+      (byTechnology[stack.technologyId] ??= []).push(stack);
+    }
+    return byTechnology;
+  });
+  /**
+   * The chosen stack while it no longer fits: the platform stopped offering it, or the pick rules block
+   * it. It names the row it belongs to and says, in words, which stack it is and why, so its chip is
+   * never the only sign that it must be changed. Null while the chosen stack still fits, or with none.
+   */
+  readonly chosenStackNotice = computed<{
+    readonly technologyId: string;
+    readonly text: string;
+  } | null>(() => {
+    this.i18n.lang();
+    const id = this.form.selection.chosenStackId();
+    const stack = this.form.selection.offeredStacks().find(option => option.id === id);
+    if (!stack) return null;
+    const name = stackFullNameOf(this.i18n, stack);
+    if (!stack.available) {
+      return {
+        technologyId: stack.technologyId,
+        text: this.i18n.t('webStackChips.chosenUnavailable', {
+          name,
+          reason: stackUnavailableReasonOf(this.i18n, stack),
+        }),
+      };
+    }
+    const block = this.form.selection.stackBlocks()[stack.id];
+    if (block == null) return null;
+    return {
+      technologyId: stack.technologyId,
+      text: this.i18n.t('webStackChips.chosenBlocked', {
+        name,
+        reason: stackCompatibilityReasonOf(this.i18n, stack, block),
+      }),
+    };
+  });
+  /**
+   * The database the chosen stack carries and the stack's name: the row that stands for that database is
+   * drawn ticked and cannot be unticked while the stack is chosen.
+   */
+  private readonly pinnedDatabase = computed<{
+    readonly kind: StackDatabase;
+    readonly stack: string;
+  } | null>(() => {
+    this.i18n.lang();
+    const id = this.form.selection.chosenStackId();
+    const stack =
+      id == null ? undefined : this.form.selection.stackOptions().find(s => s.id === id);
+    const kind = stackCarriedDatabase(stack);
+    return stack && kind ? { kind, stack: stackFullNameOf(this.i18n, stack) } : null;
+  });
+  /** Value of the row whose reason the live line reads out: the last one the user reached. */
+  private readonly reasonRow = signal<string | null>(null);
+  /** The reason of the last row the user reached, in a polite live region under the rows. */
+  readonly technologyFeedback = computed(() => {
+    const value = this.reasonRow();
+    if (value == null) return '';
+    const rows = [...this.technologyRows(), ...this.queryRows()];
+    return rows.find(row => row.value === value)?.reason ?? '';
+  });
+  /** SQL alone asked from a modality that does not take it: the question waits for an answer. */
+  readonly sqlConfirmOpen = signal(false);
   /** The database of the pick: SQL, which next to Java is the H2 persistence of the project. */
   readonly queryRows = computed<TechnologyRow[]>(() =>
     this.technologyPick()
@@ -1399,43 +1712,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const inline =
       this.form.selection.singleTechnology() &&
       !this.form.selection.notStandaloneIds().includes(row.id);
-    // Under an inline modality a language is the one file the student reads and never runs: its
-    // text says so instead of how it would run. SQL has its own text (it does not move the modality),
-    // every other language reads the default one.
-    const inlineTexts = 'challengeNodeCreate.content.practical.inlineTechnologies.';
-    const inlineKey = this.i18n.has(inlineTexts + row.id)
-      ? inlineTexts + row.id
-      : inlineTexts + 'default';
-    const descriptionKey = row.persistence
-      ? 'technologySelector.h2Description'
-      : inline
-        ? inlineKey
-        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
-    const disabled = blockedByModality || blocked != null || row.state !== 'available';
+    // The database the chosen stack carries stays ticked and cannot be unticked: the stack brings it.
+    // The H2 row is the persistence of the project; the SQLite one is the SQL row, which stays a
+    // presentation of what the stack already carries and never enters the selection.
+    const pinned = this.pinnedDatabase();
+    const pinnedHere =
+      pinned != null &&
+      !inline &&
+      ((pinned.kind === 'h2' && row.persistence) ||
+        (pinned.kind === 'sqlite' && row.kind === 'neutral'))
+        ? pinned
+        : null;
+    const pins = pinnedHere != null;
+    const disabled = pins || blockedByModality || blocked != null || row.state !== 'available';
+    const shownLabel =
+      pinnedHere?.kind === 'sqlite' ? this.i18n.t('technologySelector.sqliteName') : label;
+    const shownKind: TechnologyKind = pins ? 'persistence' : row.kind;
     return {
       value: row.id,
       toggleId: row.toggleId,
       iconId: row.iconId,
-      label,
-      kind: row.kind,
+      label: shownLabel,
+      kind: shownKind,
       kindLabel: this.i18n.t(
-        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + row.kind,
+        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + shownKind,
       ),
       inline,
-      description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
-      reason: blockedByModality
-        ? ''
-        : row.state !== 'available'
-          ? this.technologyRowReason(row)
-          : blocked != null
-            ? this.blockReason(blocked)
-            : '',
-      picked: row.checked,
+      reason: pinnedHere
+        ? this.i18n.t('technologySelector.pinnedByStack', { stack: pinnedHere.stack })
+        : blockedByModality
+          ? ''
+          : row.state !== 'available'
+            ? this.technologyRowReason(row)
+            : blocked != null
+              ? this.blockReason(blocked)
+              : '',
+      picked: row.checked || pins,
       disabled,
-      radio: [{ value: row.id, label, disabled }],
+      radio: [{ value: row.id, label: shownLabel, disabled }],
     };
   }
   /** Why the current pick leaves no room for the row, in words; empty when it does not. */
@@ -1633,9 +1950,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.step() === 'content' && !this.nodeId() && !this.composesQuiz() && !this.contentReady(),
   );
   /** The footer's action: it names the generation while it runs, and goes on otherwise. */
-  readonly nextLabelKey = computed(() =>
-    this.generating() ? 'challengeNodeCreate.content.practical.generating' : 'common.actions.next',
-  );
+  readonly nextLabelKey = computed(() => {
+    if (this.generating()) return 'challengeNodeCreate.content.practical.generating';
+    if (this.recoveryIsGuided() && this.step() === 'content') return 'recovery.actions.review';
+    return 'common.actions.next';
+  });
   /** Why «Contenido» cannot go on yet, once the teacher tried: a practical challenge still to generate or save. */
   readonly contentError = computed(() => {
     this.i18n.lang();
@@ -1668,6 +1987,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private awaitingContent = false;
 
   // ---- 5. Review: the node as students will meet it, then what the challenge and the node keep.
+  /**
+   * Whether the review banner names the node: only when the page title does not, as on an edited
+   * node, whose title is «Editar nodo». A new one is named once, by the page title.
+   */
+  readonly reviewShowsName = computed(
+    () => this.nodeName() !== '' && this.pageTitle() !== this.nodeName(),
+  );
   readonly reviewTypeLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('teacherCatalog.types.' + (this.existing()?.type ?? this.form.type()));
@@ -1691,19 +2017,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         value: Number(this.form.approvalThreshold()),
         of: `/ ${settings.maxScore}`,
         icon: 'check',
-        tone: 'pass',
       },
       {
         label: t('challengeNodeCreate.review.retries'),
         value: Number(this.form.retries()),
         icon: 'heart',
-        tone: 'retry',
       },
       {
         label: t('challengeNodeCreate.review.statXp'),
         value: settings.xp ?? this.defaultXp(),
         icon: 'star',
-        tone: 'xp',
       },
     ];
   });
@@ -1712,6 +2035,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * while the challenge keeps the platform amount, which this page cannot know.
    */
   readonly reviewCoins = computed(() => this.form.settings().coins);
+  /** The generated description, as plain text, so the recovery review shows what the AI wrote. */
+  readonly reviewDescription = computed(() => descriptionToPlain(this.form.description()).trim());
   /** The rest of the challenge's rules; items and AI show as icons and badges. */
   readonly reviewChallenge = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -1731,15 +2056,26 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             },
           ]
         : [];
+    // A new challenge tells its grading rules here; an existing one lists them in its own scope list.
+    const retries = Number.parseInt(this.form.retries(), 10);
+    const rules =
+      this.source() === 'new' && !this.nodeId()
+        ? reviewRuleRows(settings, Number.isNaN(retries) ? null : retries, t)
+        : [];
     return [
       ...practical,
-      {
-        label: t('challengeNodeCreate.review.timeLimit'),
-        value: settings.timeLimitMinutes
-          ? t('challengeNodeCreate.review.minutes', { count: settings.timeLimitMinutes })
-          : t('challengeNodeCreate.review.noLimit'),
-      },
+      ...(this.recoveryIsGuided() && this.reviewDescription()
+        ? [
+            {
+              label: t('challengeNodeCreate.review.description'),
+              value: this.reviewDescription(),
+              wide: true,
+            },
+          ]
+        : []),
+      { label: t('challengeNodeCreate.review.timeLimit'), value: reviewTimeLimit(settings, t) },
       { key: 'ai', label: t('challengeNodeCreate.review.ai'), value: '-' },
+      ...rules,
       // A row of its own, so its items sit side by side and every column keeps its alignment.
       { key: 'items', label: t('challengeNodeCreate.review.items'), value: '-', wide: true },
     ];
@@ -1933,19 +2269,68 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- Leaving.
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
+  /** What the recovery footer asked for: keep the proposal, change its type or publish it. */
+  private recoveryAction: 'draft' | 'draft-change' | 'publish' = 'draft';
+  /** La recuperación práctica ya abrió el editor/copiloto una vez en esta visita. */
+  private recoveryPracticalOpened = false;
   /**
    * Anything typed, chosen or composed that differs from what the page opened with: a pristine page leaves
    * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
    * challenge, so keeping it is no change.
    */
-  readonly hasUnsavedChanges = computed(
-    () =>
-      this.progress() !== NOTHING_SAVED ||
-      !!this.form.title().trim() ||
-      this.existingId() !== (this.node()?.challengeId ?? '') ||
-      this.composer()?.hasUnsavedComposition() === true,
+  private readonly initialNodeEdit = signal<string | null>(null);
+  private readonly initialChallengeEdit = signal<string | null>(null);
+
+  private nodeEditState(): string {
+    return JSON.stringify({
+      icon: this.iconKey(),
+      mandatory: this.isMandatory(),
+      visible: this.publishVisible(),
+      lives: this.livesMode(),
+      window: this.hasWindow(),
+      from: this.availableFrom(),
+      until: this.availableUntil(),
+      retries: this.nodeRetries(),
+      timeLimit: this.nodeTimeLimit(),
+      difficulty: this.nodeDifficulty(),
+      ai: this.nodeAi(),
+      aiRoles: this.nodeAiRoles(),
+      aiRolesReset: this.nodeAiRolesReset(),
+      aiInherited: this.nodeAiInherited(),
+      aiTutor: this.nodeAiTutor(),
+      effects: this.nodeEffects(),
+      effectsInherited: this.nodeEffectsInherited(),
+      effectsReset: this.nodeEffectsReset(),
+      rule: this.ruleDraft(),
+      exam: this.examMode(),
+    });
+  }
+
+  /**
+   * Leaving now leaves behind a challenge already created as a draft, without its node (#2736): the
+   * confirmation says it stays in the challenge catalog, where it can be edited or archived.
+   */
+  readonly leaveMessageKey = computed(() =>
+    this.progress().challenge && !this.progress().nodeId
+      ? 'challengeNodeCreate.leaveDraft'
+      : 'challengeForm.unsavedLeave.description',
   );
 
+  readonly hasUnsavedChanges = computed(() => {
+    if (this.progress() !== NOTHING_SAVED || this.composer()?.hasUnsavedComposition() === true) {
+      return true;
+    }
+    if (this.nodeId()) {
+      const nodeBaseline = this.initialNodeEdit();
+      const challengeBaseline = this.initialChallengeEdit();
+      return (
+        (nodeBaseline !== null && this.nodeEditState() !== nodeBaseline) ||
+        (challengeBaseline !== null && this.challengeSnapshot() !== challengeBaseline) ||
+        this.existingId() !== (this.node()?.challengeId ?? '')
+      );
+    }
+    return !!this.form.title().trim() || this.existingId() !== '';
+  });
   private hydratedNodeId: string | null = null;
 
   constructor() {
@@ -2011,6 +2396,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+        this.initialNodeEdit.set(this.nodeEditState());
+        this.initialChallengeEdit.set(null);
       });
     });
     effect(() => {
@@ -2036,6 +2423,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.form.approvalThreshold.set(String(version.approvalThreshold));
         this.form.loadSettings(version.settings);
         this.editSnapshot = this.challengeSnapshot();
+        this.initialChallengeEdit.set(this.challengeSnapshot());
         this.loadedChallengeId.set(id);
       });
     });
@@ -2171,6 +2559,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   ngOnInit(): void {
     if (!this.permissions.can('authorChallenges')) this.source.set('existing');
     if (this.recoveryOnly() === '1') this.livesMode.set('RECOVERY');
+    // The generation starts in `decideRecoveryStart`, once the job's state is known.
+    if (this.recoveryJobId()) this.recoveryGenerationReported = false;
+    if (this.recoveryIsGuided()) {
+      this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
+      // The review is where the AI runs: the page opens on «Contenido» and the last step stays
+      // locked until the generated questions are added.
+      const contentIndex = this.wizardSteps().indexOf('content');
+      if (contentIndex > 0) {
+        this.reached.update(reached => Math.max(reached, contentIndex));
+        this.step.set('content');
+      }
+    }
     const type = this.type();
     if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
     const prerequisiteId = this.prerequisiteId();
@@ -2222,8 +2622,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   generatePractical(): void {
     if (this.saving()) return;
-    const invalid = (['challenge', 'rules', 'course'] as const).find(
-      step => !this.skipped(step) && !this.stepValid(step),
+    const invalid = this.wizardSteps().find(
+      step =>
+        step !== 'content' && step !== 'review' && !this.skipped(step) && !this.stepValid(step),
     );
     if (invalid) {
       this.show(invalid);
@@ -2277,6 +2678,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       returnUrl: resumeUrl,
       returnTo: 'content',
       nodeUnitId: this.unit()?.id,
+      ...(this.recoveryIsGuided() && this.recoveryPracticalInstruction()
+        ? { copilotInstruction: this.recoveryPracticalInstruction() }
+        : {}),
       ...this.usesAiToSend(),
     };
     const { commands, queryParams } = challengeAuthoringDestination({
@@ -2317,9 +2721,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return resumeUrl;
   }
 
-  /** Session key of this page's draft: one per course and unit. */
+  /** Session key of this page's draft: one per course, unit and flow (a recovery has its own). */
   private draftKey(): string {
-    return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}`;
+    const flow = this.recoveryIsGuided()
+      ? `recovery-${this.recoveryJobId() ?? this.recoveryType() ?? 'guided'}`
+      : 'node';
+    return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}:${flow}`;
   }
 
   /** Keeps the whole page in the browser session; false when the browser refuses to. */
@@ -2402,7 +2809,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
     this.lastItemEffects = draft.lastItemEffects;
-    this.reached.set(Math.max(draft.reached, STEPS.indexOf('content')));
+    this.reached.set(Math.max(draft.reached, Math.max(0, this.wizardSteps().indexOf('content'))));
     this.progress.set(draft.progress);
     this.step.set('content');
   }
@@ -2594,9 +3001,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
   back(): void {
+    const steps = this.wizardSteps();
     let index = this.stepIndex() - 1;
-    while (index > 0 && this.skipped(STEPS[index])) index -= 1;
-    if (index >= 0) this.show(STEPS[index]);
+    while (index > 0 && this.skipped(steps[index])) index -= 1;
+    if (index >= 0) this.show(steps[index]);
   }
 
   /** A step this challenge does not go through: an existing one skips its rules and content. */
@@ -2607,6 +3015,48 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** A radio picked for a single-language modality: the selection replaces the pick with it. */
   pickTechnology(id: string | undefined): void {
     if (id) this.form.selection.toggle(id, true);
+  }
+
+  /**
+   * Ticks or unticks a row. SQL alone, asked from a modality that does not take it (a project one), is a
+   * change of modality, so it asks first instead of ticking something the backend would then refuse.
+   */
+  toggleTechnologyRow(row: TechnologyRow, checked: boolean): void {
+    if (checked && this.movesToSqlQuery(row)) {
+      this.sqlConfirmOpen.set(true);
+      return;
+    }
+    this.form.selection.toggle(row.toggleId, checked);
+  }
+
+  /** Answer «Cambiar a solo SQL»: the modality becomes the SQL query, SQL is picked and the move is said. */
+  confirmSqlAlone(): void {
+    this.sqlConfirmOpen.set(false);
+    const sql = this.form.selection.options().find(option => option.kind === 'neutral');
+    if (!sql) return;
+    const from = this.form.practicalType();
+    const to = String(PracticalChallengeType.SqlQuery);
+    this.form.chooseModality(to);
+    this.form.selection.toggle(sql.id, true);
+    this.form.selection.typeMoved.set({ from, to });
+  }
+
+  /** Answer «Cancelar»: nothing changes. */
+  cancelSqlAlone(): void {
+    this.sqlConfirmOpen.set(false);
+  }
+
+  /** Remembers the row the user reached, so its reason is read out by the live line. */
+  noteReason(row: TechnologyRow): void {
+    if (row.reason) this.reasonRow.set(row.value);
+  }
+
+  /** Whether ticking this row means SQL alone under a modality that does not take SQL. */
+  private movesToSqlQuery(row: TechnologyRow): boolean {
+    if (row.kind !== 'neutral' || row.picked || this.form.selection.singleTechnology())
+      return false;
+    const sql = this.form.selection.options().find(option => option.id === row.toggleId);
+    return sql != null && disabledReasonOf(sql, this.form.practicalType()) !== null;
   }
 
   /** Hands the function picked to the selection, which asks the backend again. */
@@ -2637,15 +3087,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));
   }
 
-  /** An exam waits only for whole units: turning it on drops the challenges already chosen. */
+  /** Turning the exam on keeps the prerequisites already chosen, units and nodes alike. */
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
-    if (on) {
-      this.prerequisiteIds.update(ids =>
-        ids.filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
-      );
-    }
   }
 
   setIconKey(value: string): void {
@@ -2664,7 +3109,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Jumps to a step the stepper offers (reached and not locked). */
   goTo(index: number): void {
-    const target = STEPS[index];
+    const target = this.wizardSteps()[index];
     if (!target || (!this.nodeId() && index > this.reached())) return;
     this.show(target);
   }
@@ -2679,10 +3124,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.focusFirstInvalidField();
       return;
     }
+    const steps = this.wizardSteps();
     let index = this.stepIndex() + 1;
-    while (index < STEPS.length - 1 && this.skipped(STEPS[index])) index += 1;
+    if (index >= steps.length) return;
+    while (index < steps.length - 1 && this.skipped(steps[index])) index += 1;
     this.reached.update(reached => Math.max(reached, index));
-    this.show(STEPS[index]);
+    this.show(steps[index]);
   }
 
   /**
@@ -2835,12 +3282,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { ...editedNodeFromEditor(result, current), replaceBoundaries: true },
       result,
       () => {
-        if (this.source() === 'replacement' || changedChallenge || generalSaved) {
+        if (this.source() === 'replacement' || changedChallenge) {
           this.finishEditedNode();
-        } else if (this.generalEdited()) {
+        } else if (this.generalEdited() && !generalSaved) {
           this.saveEditedChallenge();
         } else {
-          this.finishEditedNode();
+          // The quiz is saved on its own: editing only questions never opens the general rules.
+          this.saveEditedQuiz();
         }
       },
       error =>
@@ -2940,13 +3388,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const composer = this.composer();
-    if (composer && composer.editLoad() !== 'ready') {
-      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
-      this.show('content');
-      return;
-    }
+    // Nothing to write leaves at once, also when the quiz could not load (a node of someone else's challenge).
     if (this.form.type() !== 'THEORETICAL' || !composer?.hasUnsavedComposition()) {
       this.finishEditedNode();
+      return;
+    }
+    if (composer.editLoad() !== 'ready') {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+      this.show('content');
       return;
     }
     this.awaitingContent = true;
@@ -3134,6 +3583,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.openPracticalEditor();
       return;
     }
+    if (this.recoveryJobId()) {
+      // La recuperación práctica se revisa en el editor/copiloto antes de guardar la propuesta.
+      if (this.progress().challenge?.type === 'PRACTICAL' && !this.recoveryPracticalOpened) {
+        this.recoveryPracticalOpened = true;
+        this.openPracticalEditor();
+        return;
+      }
+      this.saveContent();
+      return;
+    }
     if (this.nodeId() && this.source() === 'replacement') {
       this.saveEditedNode(true);
       return;
@@ -3142,12 +3601,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private saveNode(): void {
+    if (this.recoveryJobId()) {
+      this.saveContent();
+      return;
+    }
     const unitId = this.unit()?.id;
     if (this.progress().nodeId || !unitId) {
       this.saveContent();
       return;
     }
-    const dto = this.nodeDto();
+    let dto = this.nodeDto();
     // A retry after a reload, or a second click, may find the node a previous attempt created:
     // reusing it keeps the flow going instead of failing with a duplicate name.
     const existing = this.existingNodeOf(unitId, dto);
@@ -3166,7 +3629,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.writeDraft();
       this.saveContent();
     };
+    // Assigned below: a refusal of an enabled node for a draft challenge posts it once more, off.
+    let add: (body: NewActivity) => void = () => undefined;
     const failed = (error?: unknown): void => {
+      // A Roadmap without tpi-roadmap#491 still refuses an enabled node for a draft challenge
+      // (#2864). The node is then created off once: `finish` publishes the challenge and enables
+      // the node, as the teacher asked. A Roadmap that keeps the node waiting never gets here.
+      if (dto.available === true && this.isChallengeNotPublished(error)) {
+        dto = { ...dto, available: false };
+        add(dto);
+        return;
+      }
       if (!this.isDuplicateNodeName(error)) {
         this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
         return;
@@ -3187,37 +3660,45 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       );
     };
     // Recovery nodes never carry prerequisites.
-    const ids =
-      this.recoveryOnly() === '1'
-        ? []
-        : this.examOn()
-          ? this.prerequisiteUnitIds()
-          : this.prerequisiteIds();
+    const ids = this.recoveryOnly() === '1' ? [] : this.prerequisiteIds();
     // The page says «added» itself when everything is saved: the store stays silent.
     const silent = { silent: true };
-    if (this.recoveryOnly() === '1') {
-      this.store.addActivityAt(unitId, dto, '__end', created, failed, undefined, silent);
-    } else if (ids.length === 0) {
-      this.store.addActivityAfterPrevious(unitId, dto, created, failed, silent);
-    } else {
-      this.store.addActivityAt(
-        unitId,
-        dto,
-        '__end',
-        created,
-        failed,
-        // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
-        ruleGroup(
-          this.prerequisiteMode(),
-          ids.map(id =>
-            this.prerequisiteById().get(id)?.kind === 'section'
-              ? { elementId: id, elementType: 'SECTION' as const }
-              : ruleLeaf(id),
+    add = body => {
+      if (this.recoveryOnly() === '1') {
+        this.store.addActivityAt(unitId, body, '__end', created, failed, undefined, silent);
+      } else if (ids.length === 0) {
+        this.store.addActivityAfterPrevious(unitId, body, created, failed, silent);
+      } else {
+        this.store.addActivityAt(
+          unitId,
+          body,
+          '__end',
+          created,
+          failed,
+          // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
+          ruleGroup(
+            this.prerequisiteMode(),
+            ids.map(id =>
+              this.prerequisiteById().get(id)?.kind === 'section'
+                ? { elementId: id, elementType: 'SECTION' as const }
+                : ruleLeaf(id),
+            ),
           ),
-        ),
-        silent,
-      );
-    }
+          silent,
+        );
+      }
+    };
+    add(dto);
+  }
+
+  /** A Roadmap without tpi-roadmap#491 refused an enabled node because its challenge is a draft. */
+  private isChallengeNotPublished(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) return false;
+    const failure = error as { backendCode?: unknown; code?: unknown };
+    return (
+      failure.backendCode === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' ||
+      failure.code === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED'
+    );
   }
 
   /**
@@ -3262,7 +3743,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   onContentSaved(): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
-    if (this.nodeId()) {
+    if (this.nodeId() && !this.recoveryJobId()) {
       this.finishEditedNode();
       return;
     }
@@ -3322,9 +3803,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),
-      // A new challenge is a draft while it is being written: the node is born not startable, and
-      // the course enables it once the challenge is published and the teacher asked for it.
-      available: this.source() === 'existing' ? this.publishVisible() : false,
+      // The node is created with the teacher's intent: a new challenge is a draft, and the roadmap
+      // keeps the node waiting until the challenge is published.
+      available: this.publishVisible(),
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
@@ -3342,6 +3823,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private finish(): void {
     const nodeId = this.progress().nodeId;
     const challengeId = this.progress().challenge?.id ?? this.nodeChallengeId(nodeId);
+    if (this.recoveryJobId()) {
+      if (!challengeId) {
+        this.fail(this.i18n.t('recovery.saveFailed'));
+        return;
+      }
+      if (this.recoveryAction === 'publish') {
+        this.publishRecoveryAndLeave(challengeId);
+      } else {
+        this.saveRecoveryDraftAndContinue(challengeId, this.recoveryAction === 'draft-change');
+      }
+      return;
+    }
     if (!nodeId || !challengeId) {
       this.leaveToCourse();
       return;
@@ -3357,6 +3850,273 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     this.leaveWithChallenge(challengeId);
+  }
+
+  /** El front agotó los reintentos automáticos de generación. */
+  onRecoveryGenerationExhausted(): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId || this.recoveryGenerationReported) return;
+    this.recoveryGenerationReported = true;
+    this.recoveryStore.generationFailed(jobId, 'recovery.generation-failed');
+    this.toast.error(this.i18n.t('recovery.generationExhausted'));
+  }
+
+  /** Modal de «Regenerar» (mismo tipo). */
+  readonly recoveryRegenerateOpen = signal(false);
+  /** Modal de «Cambiar» (otro tipo). */
+  readonly recoveryChangeOpen = signal(false);
+
+  /** Abre el modal de regeneración. */
+  openRecoveryRegenerate(): void {
+    this.recoveryRegenerateOpen.set(true);
+  }
+
+  /** Abre el modal de cambio de tipo. */
+  openRecoveryChange(): void {
+    this.recoveryChangeOpen.set(true);
+  }
+
+  /**
+   * Regenerar: guarda el borrador y sigue en revisión, o descarta y genera otra propuesta.
+   * @param keepCurrent true para guardar la propuesta actual antes de regenerar
+   */
+  confirmRecoveryRegenerate(keepCurrent: boolean): void {
+    this.recoveryRegenerateOpen.set(false);
+    this.recoveryAction = 'draft';
+    if (!keepCurrent) {
+      this.regenerateRecovery('SAME', false);
+      return;
+    }
+    this.submit();
+  }
+
+  /**
+   * Cambiar: guarda el borrador y cambia de tipo, o descarta y cambia.
+   * @param keepCurrent true para guardar la propuesta actual antes de cambiar
+   */
+  confirmRecoveryChange(keepCurrent: boolean): void {
+    this.recoveryChangeOpen.set(false);
+    if (!keepCurrent) {
+      this.regenerateRecovery('OTHER', false);
+      return;
+    }
+    this.recoveryAction = 'draft-change';
+    this.submit();
+  }
+
+  /** Guarda la propuesta y sigue en la pantalla de revisión con una propuesta nueva. */
+  saveRecoveryDraft(): void {
+    if (this.saving()) return;
+    this.recoveryAction = 'draft';
+    this.submit();
+  }
+
+  /** Publica el desafío y crea o amplía la recuperación de la sección. */
+  publishRecovery(): void {
+    if (this.saving()) return;
+    this.recoveryAction = 'publish';
+    this.submit();
+  }
+
+  private saveRecoveryDraftAndContinue(challengeId: string, changeType: boolean): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.recoveryService.saveDraft(jobId, challengeId, this.form.title()).subscribe({
+      next: job => {
+        this.recoveryStore.reload();
+        this.leaveConfirmed = true;
+        this.clearDraft();
+        this.toast.success(this.i18n.t('recovery.savedForReview'));
+        if (changeType) {
+          this.regenerateRecovery('OTHER', true, false);
+          return;
+        }
+        this.restartRecoveryReview(job.modality);
+      },
+      error: () => this.fail(this.i18n.t('recovery.saveFailed')),
+    });
+  }
+
+  private regenerateRecovery(
+    mode: 'SAME' | 'OTHER',
+    keepCurrent: boolean,
+    finishSaving = true,
+  ): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.recoveryService.regenerate(jobId, mode, keepCurrent).subscribe({
+      next: job => {
+        this.recoveryStore.reload();
+        if (finishSaving) this.leaveConfirmed = true;
+        this.clearDraft();
+        this.restartRecoveryReview(job.modality);
+      },
+      error: () => this.fail(this.i18n.t('recovery.regenerateFailed')),
+    });
+  }
+
+  /**
+   * Vuelve a abrir la revisión con un estado limpio para la nueva propuesta. Pasa por la página
+   * del curso sin cambiar la URL visible para forzar una instancia nueva del componente (no F5).
+   * @param modality modalidad con la que se genera la próxima propuesta
+   */
+  private restartRecoveryReview(modality: string): void {
+    const target = this.router.parseUrl(this.router.url);
+    // The next review generates a new proposal: the draft chosen for this one stays behind.
+    const { recoveryChallengeId: _reviewed, ...queryParams } = target.queryParams;
+    target.queryParams = {
+      ...queryParams,
+      recoveryType: modality,
+      recoveryAttempt: String(Date.now()),
+    };
+    this.reopenRecoveryReview(target);
+  }
+
+  /**
+   * Reviews a proposal that already exists: the composer opens it for editing, and saving or
+   * publishing works on that challenge instead of creating another one.
+   * @param challengeId proposal to review
+   */
+  private openRecoveryProposal(challengeId: string): void {
+    this.recoveryProposalId.set(challengeId);
+    this.recoveryStart.set('review');
+    const quiet = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    // The catalog entry carries the identity; the title and description live in the versions.
+    forkJoin({
+      catalog: this.challenges.getChallenge(challengeId, quiet),
+      versions: this.challenges.getChallengeVersions(challengeId, quiet),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ catalog, versions }) => {
+          const latest = versions.reduce<ChallengeVersion | undefined>(
+            (newest, version) =>
+              !newest || version.versionNumber > newest.versionNumber ? version : newest,
+            undefined,
+          );
+          const challenge: SavedChallenge = {
+            id: catalog.id,
+            type: catalog.type,
+            status: catalog.status,
+            title: latest?.title ?? '',
+            description: latest?.description ?? null,
+            difficulty: latest?.difficulty ?? this.form.difficulty(),
+          };
+          this.progress.update(progress => ({ ...progress, challenge }));
+          // The proposal names itself: the section's generated title is not written over it.
+          this.recoveryPrefilled = true;
+          if (challenge.title) this.form.title.set(challenge.title);
+          if (challenge.description) this.form.description.set(challenge.description);
+        },
+        error: () => this.fail(this.i18n.t('recovery.genericError')),
+      });
+  }
+
+  /**
+   * Opens `target` (another recovery review on the same route) with a fresh instance of the page.
+   * Angular reuses the component when only the query params change, which would keep `saving`,
+   * the generation flags and the prefill of the previous job. So it goes through the course page
+   * first, without changing the visible URL.
+   * @param target review to open
+   */
+  private reopenRecoveryReview(target: UrlTree): void {
+    const exit = this.router.parseUrl(this.exitUrl());
+    void this.router
+      .navigateByUrl(exit, { skipLocationChange: true })
+      .then(() => this.router.navigateByUrl(target))
+      .finally(() => this.saving.set(false));
+  }
+
+  private publishRecoveryAndLeave(challengeId: string): void {
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.challenges
+      .getChallenge(challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: current =>
+          current.status === 'PUBLISHED'
+            ? this.publishRecoveryJob(challengeId)
+            : this.requestRecoveryPublication(challengeId, current.type),
+        error: () => this.requestRecoveryPublication(challengeId),
+      });
+  }
+
+  private requestRecoveryPublication(challengeId: string, type?: ChallengeType): void {
+    this.challenges
+      .updateChallengeStatus(
+        challengeId,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        type ?? this.progress().challenge?.type,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.publishRecoveryJob(challengeId),
+        error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+      });
+  }
+
+  private publishRecoveryJob(challengeId: string): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.recoveryService.publish(jobId, challengeId, this.form.title()).subscribe({
+      next: () => {
+        this.leaveConfirmed = true;
+        this.clearDraft();
+        this.recoveryStore.reload();
+        this.store.reload();
+        this.toast.success(this.i18n.t('recovery.published'));
+        this.leaveToNextRecovery();
+      },
+      error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+    });
+  }
+
+  private leaveRecovery(): void {
+    this.saving.set(false);
+    void this.router.navigateByUrl(this.exitUrl());
+  }
+
+  /** Después de publicar: abre la siguiente recuperación de la importación, o vuelve al curso. */
+  private leaveToNextRecovery(): void {
+    const queue = this.recoveryQueue();
+    if (!queue) {
+      this.leaveRecovery();
+      return;
+    }
+    const [next, ...remaining] = queue.split(',');
+    const [jobId, sectionId, modality] = (next ?? '').split(':');
+    const cohortId = this.cohortId();
+    if (!jobId || !sectionId || !modality || !cohortId) {
+      this.leaveRecovery();
+      return;
+    }
+    this.leaveConfirmed = true;
+    this.clearDraft();
+    const target = this.router.parseUrl(
+      `/courses/${encodeURIComponent(cohortId)}/general/challenge/new`,
+    );
+    const roadmapId = this.roadmapId();
+    const group = this.group();
+    target.queryParams = {
+      nodeUnitId: sectionId,
+      ...(roadmapId ? { roadmapId } : {}),
+      ...(group ? { group } : {}),
+      recoveryOnly: '1',
+      recoveryGenerate: '1',
+      recoveryJobId: jobId,
+      recoveryType: modality,
+      recoveryAttempt: String(Date.now()),
+      ...(remaining.length > 0 ? { recoveryQueue: remaining.join(',') } : {}),
+      returnUrl: this.exitUrl(),
+    };
+    this.reopenRecoveryReview(target);
   }
 
   /** Challenge of a node already stored, for a page reopened without its draft. */
@@ -3549,6 +4309,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (step === 'course') return this.courseStepValid();
     if (step === 'content') return this.contentStepValid();
     return true;
+  }
+
+  /** Label of a step: the recovery flow names the first one «Tipo» and hides the Motor's rules. */
+  private stepLabel(step: ChallengeNodeStep): string {
+    if (this.recoveryIsGuided()) return this.i18n.t('recovery.steps.' + step);
+    if (step === 'rules' && (this.source() !== 'new' || !!this.nodeId())) {
+      return this.i18n.t(
+        this.ruleScope() === 'node'
+          ? 'challengeNodeCreate.scope.nodeTitle'
+          : 'challengeNodeCreate.scope.challengeTitle',
+      );
+    }
+    return this.i18n.t('challengeNodeCreate.steps.' + step);
   }
 
   private show(step: ChallengeNodeStep): void {

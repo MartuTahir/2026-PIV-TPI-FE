@@ -37,6 +37,7 @@ import {
   PrerequisiteMode,
   RuleGroup,
   isEditableActivity,
+  countableActivityCountOf,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -50,6 +51,7 @@ import {
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
+import { spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -102,6 +104,11 @@ export function groupChoicesOf(err: unknown): GroupOption[] | null {
   );
   // No valid group to offer is not "pick a group": the student would be left with an empty picker.
   return groups.length > 0 ? groups : null;
+}
+
+/** A plain 400 from a roadmap read means the route id is malformed; group-selection 400s are handled separately. */
+function isMissingRoadmap(err: unknown): boolean {
+  return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -293,6 +300,11 @@ export interface SaveFailureOptions {
  */
 export interface AddActivityOptions {
   silent?: boolean;
+  /**
+   * Calls `onOk` only once the roadmap reload has finished (or failed), so a following add at
+   * `'__end'` reads the refreshed list and computes the next `sort_order`. Off by default.
+   */
+  awaitReload?: boolean;
 }
 
 /** Identity of one progress read: the fields that make the store ask for it again. */
@@ -646,6 +658,29 @@ export class RoadmapStore {
     this.reload();
   }
 
+  /** Opens the course from a roadmap already read by the same navigation. */
+  openWithRoadmap(courseCohortId: string, roadmap: Roadmap, roadmapId: string | null = null): void {
+    this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
+      this.materialsRequest?.unsubscribe();
+      this.materialsSeq++;
+      this._chosenGroupId.set(null);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    this._groupSelection.set(roadmap.groupSelection ?? null);
+    this._roadmap.set(roadmap);
+    this._roadmapMissing.set(false);
+    this._roadmapStatus.set('ready');
+    this.selection?.select(courseCohortId, roadmapId);
+  }
+
   /**
    * Opens the course only if it is not the one already open: lets several widgets of one page ask
    * for the same course without each one clearing and refetching the roadmap.
@@ -857,8 +892,8 @@ export class RoadmapStore {
             this._roadmapStatus.set('group-required');
             return;
           }
-          this._roadmapMissing.set(isNotFound(err));
-          this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
+          this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });
   }
@@ -877,6 +912,20 @@ export class RoadmapStore {
     this._chosenGroupId.set(groupId);
     this._roadmapStatus.set('loading');
     this.reload();
+  }
+
+  /**
+   * Staff only: reads the open roadmap with just the units one commission sees, so a course with
+   * a single roadmap can still be looked at per commission. The backend keeps the hidden units for
+   * the teacher. `null` goes back to the whole roadmap. The current roadmap stays on screen while
+   * the filtered one loads, and every later reload keeps the filter until it is cleared.
+   */
+  filterByGroup(groupId: string | null): void {
+    // The «all commissions» option of the picker is an empty string: it means no filter.
+    const next = groupId === '' ? null : groupId;
+    if (next === this._chosenGroupId()) return;
+    this._chosenGroupId.set(next);
+    if (this.courseCohortId()) this.reload();
   }
 
   /**
@@ -1262,6 +1311,23 @@ export class RoadmapStore {
           : undefined
         : undefined;
 
+    // With `awaitReload` the caller continues only after the list is fresh; otherwise it continues
+    // right away, as it always did.
+    const reloadThen = (done: () => void): void => {
+      if (!options.awaitReload) {
+        this.reload();
+        done();
+        return;
+      }
+      let called = false;
+      const once = (): void => {
+        if (called) return;
+        called = true;
+        done();
+      };
+      this.reload(once, once);
+    };
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
@@ -1347,15 +1413,17 @@ export class RoadmapStore {
       )
       .subscribe({
         next: ({ chained, created }) => {
-          this.reload();
-          if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk(created);
+          reloadThen(() => {
+            if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+            onOk(created);
+          });
         },
         error: err => {
           if (isContentLinkFailure(err)) {
-            this.reload();
-            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
-            onOk();
+            reloadThen(() => {
+              this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+              onOk();
+            });
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
@@ -1598,8 +1666,22 @@ export class RoadmapStore {
     );
   });
 
-  /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
-  readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
+  /**
+   * Whether the roadmap has at least one challenge a failed attempt can cost a life on. Until it
+   * does, a recovery node has nothing to recover and the warning stays out of the way.
+   */
+  readonly hasLifeSpendingChallenge = computed(() =>
+    withSubsections(this.sections()).some(section => section.activities.some(spendsLives)),
+  );
+
+  /**
+   * Whether the open roadmap still owes the teacher a recovery node in some unit, once the roadmap
+   * has a challenge that can spend a life. The list itself keeps every unit: the warning asks for
+   * one recovery node per unit, not only in the units that already have a challenge.
+   */
+  readonly needsRecoveryNode = computed(
+    () => this.hasLifeSpendingChallenge() && this.sectionsMissingRecovery().length > 0,
+  );
 
   removeActivity(
     sectionId: string,
@@ -2370,10 +2452,7 @@ export class RoadmapStore {
       map(roadmap => ({
         ...course,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce(
-          (n, s) => n + s.activities.filter(isEditableActivity).length,
-          0,
-        ),
+        nodes: countableActivityCountOf(roadmap.sections),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       // A course without a roadmap yet is really empty; any other failure is not "0 units".

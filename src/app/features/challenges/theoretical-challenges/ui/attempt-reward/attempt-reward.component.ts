@@ -11,6 +11,13 @@ import {
 } from '../../data-access/attempt-summary';
 import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
+import { ItemArt, itemArt } from '../../../../accounting/data-access/item-art';
+import {
+  EconomicAccountNow,
+  EconomicBlockStatus,
+  EconomicItemSummary,
+  spentBreakdownItems,
+} from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ItemRow, itemRowsOf } from '../../data-access/item-rows';
 import { RegionalFormatService } from '../../../../../core/format';
@@ -57,6 +64,12 @@ interface RewardView {
    * waiting, so the line says they could not be confirmed instead of "not confirmed yet".
    */
   coinsUnconfirmed: boolean;
+  coinsStatus?: EconomicBlockStatus;
+  livesStatus?: EconomicBlockStatus;
+  livesDelta?: number | null;
+  itemsStatus?: EconomicBlockStatus;
+  breakdownItems?: readonly EconomicItemSummary[];
+  accountNow?: EconomicAccountNow | null;
 }
 
 /**
@@ -109,31 +122,47 @@ interface RewardView {
                   </span>
                   {{ 'attemptResult.reward.livesLabel' | t }}
                 </dt>
-                @if (v.livesNow !== null) {
-                  <dd class="res-v">
-                    @if (v.maxLives !== null && v.maxLives <= MAX_DRAWN_HEARTS) {
-                      <generic-progress
-                        [hearts]="true"
-                        [value]="v.livesNow"
-                        [max]="v.maxLives"
-                        [label]="'attemptResult.reward.livesLabel' | t"
-                        size="sm"
-                      />
-                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
-                    } @else if (v.maxLives !== null) {
-                      <!-- Too many to draw one heart each: the number alone, so the row stays in its card. -->
-                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
-                    } @else {
-                      <span class="res-num">{{ v.livesNow }}</span>
-                    }
+                @if (v.livesStatus === 'UNKNOWN') {
+                  <dd class="hint">{{ 'attemptResult.reward.notVerifiable' | t }}</dd>
+                } @else if (v.livesStatus === 'PENDING') {
+                  <dd class="hint">{{ 'attemptResult.reward.confirming' | t }}</dd>
+                } @else {
+                  @if (
+                    v.livesStatus === 'CONFIRMED' &&
+                    v.livesDelta !== null &&
+                    v.livesDelta !== undefined
+                  ) {
+                    <dd class="res-num">{{ signed(v.livesDelta) }}</dd>
+                  }
+                  @if (v.livesNow !== null) {
+                    <dd class="res-v">
+                      @if (v.accountNow) {
+                        <span class="hint">{{ 'attemptResult.reward.accountNowLabel' | t }}</span>
+                      }
+                      @if (v.maxLives !== null && v.maxLives <= MAX_DRAWN_HEARTS) {
+                        <generic-progress
+                          [hearts]="true"
+                          [value]="v.livesNow"
+                          [max]="v.maxLives"
+                          [label]="'attemptResult.reward.livesLabel' | t"
+                          size="sm"
+                        />
+                        <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                      } @else if (v.maxLives !== null) {
+                        <!-- Too many to draw one heart each: the number alone, so the row stays in its card. -->
+                        <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                      } @else {
+                        <span class="res-num">{{ v.livesNow }}</span>
+                      }
+                    </dd>
+                  }
+                  <dd class="hint lives-hint">
+                    {{
+                      'attemptResult.reward.lives.' +
+                        (v.lifeOutcome === 'shielded' ? 'unchanged' : v.lifeOutcome) | t
+                    }}
                   </dd>
                 }
-                <dd class="hint lives-hint">
-                  {{
-                    'attemptResult.reward.lives.' +
-                      (v.lifeOutcome === 'shielded' ? 'unchanged' : v.lifeOutcome) | t
-                  }}
-                </dd>
               </div>
               <div class="res coins">
                 <dt class="res-k">
@@ -142,7 +171,13 @@ interface RewardView {
                   </span>
                   {{ 'attemptResult.reward.coinsLabel' | t }}
                 </dt>
-                @if (v.coins === null) {
+                @if (v.coinsStatus === 'UNKNOWN') {
+                  <dd class="hint">{{ 'attemptResult.reward.notVerifiable' | t }}</dd>
+                } @else if (v.coinsStatus === 'PENDING') {
+                  <dd class="hint">{{ 'attemptResult.reward.confirming' | t }}</dd>
+                } @else if (v.coinsStatus === 'CONFIRMED' && v.coins !== null) {
+                  <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
+                } @else if (v.coins === null) {
                   <dd class="hint">
                     {{
                       (v.coinsUnconfirmed
@@ -157,6 +192,14 @@ interface RewardView {
                   <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
+                }
+                @if (v.accountNow && v.accountNow.totalBalance !== null) {
+                  <dd class="hint">
+                    {{
+                      'attemptResult.reward.accountNowBalance'
+                        | t: { balance: v.accountNow.totalBalance }
+                    }}
+                  </dd>
                 }
                 @if (coinBoost(); as boost) {
                   <dd class="hint">{{ 'attemptResult.reward.coinBoost' | t: boost }}</dd>
@@ -223,7 +266,40 @@ interface RewardView {
             </dl>
             <div class="items-col">
               <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>
-              @if (itemsLoading()) {
+              @if (v.itemsStatus === 'UNKNOWN') {
+                <p class="status">{{ 'attemptResult.reward.notVerifiable' | t }}</p>
+              } @else if (v.itemsStatus === 'PENDING') {
+                <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+              } @else if (v.itemsStatus === 'CONFIRMED') {
+                @if ((v.breakdownItems ?? []).length === 0) {
+                  <p class="status items-none">{{ 'attemptResult.reward.items.none' | t }}</p>
+                } @else {
+                  <ul class="lines items">
+                    @for (item of v.breakdownItems ?? []; track item.itemInstanceId) {
+                      @let art = breakdownItemArt(item);
+                      <li class="res item">
+                        <span class="res-ico" aria-hidden="true">
+                          <generic-item-icon
+                            [kind]="art.kind"
+                            [tier]="art.tier"
+                            [variant]="art.variant ?? 'default'"
+                            [size]="26"
+                          />
+                        </span>
+                        <span class="item-name">
+                          {{ item.itemName ?? item.itemType ?? item.itemInstanceId }}
+                        </span>
+                        <p class="hint">
+                          {{
+                            'attemptResult.reward.items.netSpent'
+                              | t: { count: item.netChargesSpent }
+                          }}
+                        </p>
+                      </li>
+                    }
+                  </ul>
+                }
+              } @else if (itemsLoading()) {
                 <p class="status">{{ 'attemptResult.reward.items.loading' | t }}</p>
               } @else if (!items()) {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
@@ -647,6 +723,12 @@ export class AttemptRewardComponent {
         maxLives: step.maxLives ?? null,
         coinsUnavailable: false,
         coinsUnconfirmed: step.reason === 'unconfirmed',
+        coinsStatus: step.coinsStatus,
+        livesStatus: step.livesStatus,
+        livesDelta: step.livesDelta,
+        itemsStatus: step.itemsStatus,
+        breakdownItems: spentBreakdownItems(step.breakdownItems),
+        accountNow: step.accountNow,
       };
     }
     if (step?.kind !== 'settled' && step?.kind !== 'nothing') return null;
@@ -668,6 +750,12 @@ export class AttemptRewardComponent {
           maxLives: step.maxLives,
           coinsUnavailable: step.coinsUnavailable === true,
           coinsUnconfirmed: false,
+          coinsStatus: step.coinsStatus,
+          livesStatus: step.livesStatus,
+          livesDelta: step.livesDelta,
+          itemsStatus: step.itemsStatus,
+          breakdownItems: spentBreakdownItems(step.breakdownItems),
+          accountNow: step.accountNow,
         }
       : {
           coins: 0,
@@ -680,6 +768,12 @@ export class AttemptRewardComponent {
           maxLives: step.maxLives,
           coinsUnavailable: step.coinsUnavailable === true,
           coinsUnconfirmed: false,
+          coinsStatus: step.coinsStatus,
+          livesStatus: step.livesStatus,
+          livesDelta: step.livesDelta,
+          itemsStatus: step.itemsStatus,
+          breakdownItems: spentBreakdownItems(step.breakdownItems),
+          accountNow: step.accountNow,
         };
   });
 
@@ -748,6 +842,13 @@ export class AttemptRewardComponent {
   readonly itemRows = computed<ItemRow[]>(() =>
     itemRowsOf(this.items()?.consumed ?? [], this.view()?.lifeOutcome === 'shielded'),
   );
+
+  protected breakdownItemArt(item: EconomicItemSummary): ItemArt {
+    return itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {
+      shape: item.iconShape ?? undefined,
+      variant: item.iconVariant ?? undefined,
+    });
+  }
 
   /**
    * Formats a gain with its sign, e.g. "+50".
