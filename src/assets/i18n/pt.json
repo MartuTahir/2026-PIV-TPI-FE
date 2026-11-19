@@ -17654,6 +17654,66 @@
           "description": "Assistente que guia o docente para montar a calibração do avaliador."
         }
       },
+      "team": {
+        "title": "Equipe de avaliação e calibração",
+        "lede": "Os modelos que corrigem o uso de IA dos alunos e ajudam os docentes a calibrar. Valem para todos os cursos da organização.",
+        "members": {
+          "evaluator": {
+            "name": "Avaliador principal",
+            "role": "Corrige o uso de IA de cada tentativa. É o modelo que a calibração certifica."
+          },
+          "evaluator_b": {
+            "name": "Segundo avaliador",
+            "role": "Corrige a mesma tentativa separadamente, sem ver o principal, para contrastar a nota. Convém que seja de outra família de modelos."
+          },
+          "evaluator_arbiter": {
+            "name": "Árbitro",
+            "role": "Só intervém onde os dois avaliadores não coincidem de nível: escolhe um citando uma regra ou declara dúvida."
+          },
+          "calibration_copilot": {
+            "name": "Copiloto de calibração",
+            "role": "Conversa com o docente e propõe mudanças na calibração do curso dele."
+          }
+        },
+        "credential": "Credencial",
+        "model": "Modelo",
+        "pickCredential": "Escolha uma credencial",
+        "pickModel": "Escolha um modelo",
+        "noModelAssigned": "Sem modelo atribuído",
+        "noModelsInCredential": "Esta credencial não tem modelos de chat registrados.",
+        "limits": {
+          "loaded": "Limites carregados",
+          "missing": "Sem limites carregados",
+          "load": "Carregar limites",
+          "missingHint": "Sem os limites do modelo não é possível dimensionar o que se envia a ele."
+        },
+        "sameFamily": {
+          "title": "Mesma família do avaliador principal",
+          "body": "Dois modelos da mesma família tendem a errar igual, e o contraste vale menos. Dá para salvar, mas convém escolher um de outra família."
+        },
+        "principal": {
+          "changeNote": "Muda-se propondo outro modelo no cartão Avaliador, e segue a calibração. Quando muda, as calibrações que o certificaram são suspensas.",
+          "change": "Mudar o avaliador principal"
+        },
+        "save": "Salvar",
+        "readOnly": "Você pode ver a equipe, mas só um administrador pode alterá-la.",
+        "loadError": "Não foi possível carregar a equipe",
+        "loadErrorBody": "Tente novamente em instantes.",
+        "retry": "Tentar de novo",
+        "saved": "{{ name }} foi salvo.",
+        "saveFailed": "Não foi possível salvar {{ name }}.",
+        "confirm": {
+          "title": "Mudar {{ name }}",
+          "recalibrate": "Os docentes dos cursos com calibração vigente vão receber um aviso para recalibrar.",
+          "action": "Mudar",
+          "copilotNote": "A mudança vale a partir da próxima conversa do copiloto."
+        },
+        "empty": {
+          "title": "Ainda não há credenciais",
+          "body": "Adicione uma credencial com um modelo de chat para montar a equipe.",
+          "action": "Ir para Provedores"
+        }
+      },
       "policy": {
         "title": "Credenciais e limites",
         "lede": "Decida como esta função é coberta na sua organização. A mudança para «A organização» é imediata; as demais têm data efetiva e aviso.",

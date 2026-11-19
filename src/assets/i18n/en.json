@@ -17654,6 +17654,66 @@
           "description": "Assistant that guides the teacher to build the calibration of the evaluator."
         }
       },
+      "team": {
+        "title": "Evaluation and calibration team",
+        "lede": "The models that grade students' AI use and help teachers calibrate. They apply to every course of the organization.",
+        "members": {
+          "evaluator": {
+            "name": "Main evaluator",
+            "role": "Grades the AI use of every attempt. It is the model that calibration certifies."
+          },
+          "evaluator_b": {
+            "name": "Second evaluator",
+            "role": "Grades the same attempt separately, without seeing the main one, to cross-check its grade. It should come from a different model family."
+          },
+          "evaluator_arbiter": {
+            "name": "Arbiter",
+            "role": "Steps in only where the two evaluators disagree on level: it picks one citing a rule or declares doubt."
+          },
+          "calibration_copilot": {
+            "name": "Calibration copilot",
+            "role": "Talks with the teacher and suggests changes to their course calibration."
+          }
+        },
+        "credential": "Credential",
+        "model": "Model",
+        "pickCredential": "Choose a credential",
+        "pickModel": "Choose a model",
+        "noModelAssigned": "No model assigned",
+        "noModelsInCredential": "This credential has no registered chat models.",
+        "limits": {
+          "loaded": "Limits loaded",
+          "missing": "No limits loaded",
+          "load": "Load limits",
+          "missingHint": "Without the model limits, what is sent to it cannot be sized."
+        },
+        "sameFamily": {
+          "title": "Same family as the main evaluator",
+          "body": "Two models of the same family tend to make the same mistakes, so the cross-check is worth less. You can save it, but a different family is better."
+        },
+        "principal": {
+          "changeNote": "It is changed by proposing another model on the Evaluator card, and it follows calibration. When it changes, the calibrations that certified it are suspended.",
+          "change": "Change the main evaluator"
+        },
+        "save": "Save",
+        "readOnly": "You can see the team, but only an administrator can change it.",
+        "loadError": "The team could not be loaded",
+        "loadErrorBody": "Try again in a moment.",
+        "retry": "Retry",
+        "saved": "{{ name }} was saved.",
+        "saveFailed": "{{ name }} could not be saved.",
+        "confirm": {
+          "title": "Change {{ name }}",
+          "recalibrate": "Teachers of courses with a valid calibration will receive a notice to recalibrate.",
+          "action": "Change",
+          "copilotNote": "The change applies from the copilot's next conversation."
+        },
+        "empty": {
+          "title": "No credentials yet",
+          "body": "Add a credential with a chat model to build the team.",
+          "action": "Go to Providers"
+        }
+      },
       "policy": {
         "title": "Credentials and limits",
         "lede": "Decide how this function is covered in your organization. The change to \"Organization\" is immediate; the others have an effective date and a notice.",
