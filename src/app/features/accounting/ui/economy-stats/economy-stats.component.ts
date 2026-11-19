@@ -81,6 +81,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
               <generic-progress
                 class="xp-bar"
                 size="sm"
+                tone="primary"
                 [value]="course().currentXp"
                 [max]="course().levelXp"
                 [ariaLabel]="xpBarLabel()"

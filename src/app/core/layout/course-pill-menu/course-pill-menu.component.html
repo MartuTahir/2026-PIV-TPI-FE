@@ -27,6 +27,7 @@
         @if (stats) {
           @if (hasXp()) {
             <generic-xp-bar
+              tone="primary"
               [currentXp]="stats.currentXp ?? 0"
               [levelXp]="stats.levelXp ?? 1"
               [level]="stats.level"
