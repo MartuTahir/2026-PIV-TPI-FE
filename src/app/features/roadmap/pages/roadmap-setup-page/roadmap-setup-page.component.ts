@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -22,8 +29,12 @@ import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-
 import {
   type CourseRoadmap,
   ROADMAP_NAME_MAX_LENGTH,
+  roadmapErrorKey,
 } from '../../data-access/course-roadmaps/course-roadmaps.models';
-import { groupUncoveredMessage } from '../../data-access/course-roadmaps/course-roadmaps-error-message';
+import {
+  groupUncoveredMessage,
+  managementErrorKey,
+} from '../../data-access/course-roadmaps/course-roadmaps-error-message';
 import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 
 interface Draft {
@@ -67,7 +78,7 @@ export class RoadmapSetupPageComponent {
   });
   readonly id = computed(() => this.courseId().get('id') ?? '');
   readonly list = this.service.listResource(this.id, { quiet: true });
-  readonly settings = this.service.settingsResource(this.id);
+  readonly settings = this.service.settingsResource(this.id, { quiet: true });
   readonly groups = this.groupService.listGroups(() => this.id(), { quiet: true });
   readonly mode = signal('shared');
   readonly drafts = signal<Draft[]>([{ name: '', all: true, groupIds: [] }]);
@@ -77,15 +88,49 @@ export class RoadmapSetupPageComponent {
   readonly failureMessage = signal('');
   readonly initialized = signal(false);
   private readonly multipleAllowedAfterSave = signal(false);
+  private readonly multipleRejected = signal(false);
   readonly existing = computed(() => (this.list.hasValue() ? this.list.value() : []));
   readonly groupList = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
   /** A failed first read is an error with a retry, never an endless spinner. */
-  readonly loadFailed = computed(() => !!this.list.error() || !!this.groups.error());
+  readonly loadFailed = computed(
+    () => !!this.list.error() || !!this.groups.error() || !!this.settings.error(),
+  );
+  /** Policy must be known before the page can offer any mutation. */
+  readonly ready = computed(
+    () =>
+      this.list.hasValue() &&
+      this.groups.hasValue() &&
+      this.settings.hasValue() &&
+      !this.loadFailed() &&
+      !this.list.isLoading() &&
+      !this.groups.isLoading() &&
+      !this.settings.isLoading(),
+  );
+  /** New drafts cannot bypass an existing course's multiplicity policy. */
+  readonly canAdd = computed(
+    () =>
+      this.ready() &&
+      !this.multipleRejected() &&
+      (this.existing().length === 0 ||
+        this.multipleAllowedAfterSave() ||
+        (this.settings.hasValue() && this.settings.value().multipleRoadmapsAllowed)),
+  );
+  /** Already-created drafts may finish assignment without creating another roadmap. */
+  readonly creationBlocked = computed(
+    () =>
+      this.multipleRejected() ||
+      (this.existing().length > 0 &&
+        this.settings.hasValue() &&
+        !this.settings.value().multipleRoadmapsAllowed &&
+        !this.multipleAllowedAfterSave() &&
+        this.drafts().some(draft => !draft.created)),
+  );
 
   /** Retries only the reads that failed. */
   retryLoad(): void {
     if (this.list.error()) this.list.reload();
     if (this.groups.error()) this.groups.reload();
+    if (this.settings.error()) this.settings.reload();
   }
   readonly uncovered = computed(() =>
     this.groupList().filter(
@@ -99,9 +144,13 @@ export class RoadmapSetupPageComponent {
   constructor() {
     // New courses start with one shared roadmap; the commission mode seeds one draft per group.
     this.mode.set(this.existing().length ? 'add' : 'shared');
+    effect(() => {
+      if (!this.ready() || this.creationBlocked()) this.confirmOpen.set(false);
+    });
   }
 
   setMode(mode: string): void {
+    if (!this.ready() || this.creationBlocked() || this.saving()) return;
     this.mode.set(mode);
     if (mode === 'groups' && !this.initialized() && this.groups.hasValue()) {
       this.drafts.set(
@@ -121,6 +170,7 @@ export class RoadmapSetupPageComponent {
     this.nameErrors.update(errors => errors.map((error, i) => (i === index ? '' : error)));
   }
   add(): void {
+    if (!this.canAdd() || this.saving()) return;
     this.drafts.update(rows => [...rows, { name: '', all: false, groupIds: [] }]);
   }
 
@@ -178,12 +228,27 @@ export class RoadmapSetupPageComponent {
     );
   }
   askConfirm(): void {
-    if (!this.validateNames()) return;
+    if (
+      !this.ready() ||
+      this.creationBlocked() ||
+      this.saving() ||
+      this.uncovered().length ||
+      !this.validateNames()
+    )
+      return;
     this.confirmOpen.set(true);
   }
   async save(): Promise<void> {
     const courseId = this.id();
-    if (this.saving() || !courseId) return;
+    if (
+      this.saving() ||
+      !courseId ||
+      !this.ready() ||
+      this.creationBlocked() ||
+      this.uncovered().length ||
+      !this.validateNames()
+    )
+      return;
     this.confirmOpen.set(false);
     this.saving.set(true);
     this.failure.set(false);
@@ -213,13 +278,22 @@ export class RoadmapSetupPageComponent {
       }
       await this.router.navigate(['/roadmap/teacher/course', courseId, 'roadmaps']);
     } catch (error: unknown) {
+      if (
+        error instanceof RoadmapApiError &&
+        roadmapErrorKey(error.code) === 'courseRoadmaps.errors.multipleNotAllowed'
+      ) {
+        this.multipleRejected.set(true);
+      }
       this.drafts.set([...this.drafts()]);
       this.failureMessage.set(
         (error instanceof RoadmapApiError
           ? groupUncoveredMessage(error.code, error.params, this.groupList(), (key, params) =>
               this.i18n.t(key, params),
             )
-          : undefined) ?? '',
+          : undefined) ??
+          (error instanceof RoadmapApiError
+            ? this.i18n.t(managementErrorKey(error.code, error.status))
+            : ''),
       );
       this.failure.set(true);
     } finally {

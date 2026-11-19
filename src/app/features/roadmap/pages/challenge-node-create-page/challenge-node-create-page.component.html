@@ -764,6 +764,10 @@
                         </div>
                       }
 
+                      <!-- Why the last row the user reached cannot be picked: the tooltip is for the mouse,
+                           this line is for assistive technology and keyboard. -->
+                      <p class="cn-tech-feedback" aria-live="polite">{{ technologyFeedback() }}</p>
+
                       <!-- The SQL row also stands for the project's H2 database: unticking Java
                            takes it out, and the row says so instead of disappearing silently. -->
                       @if (form.selection.h2RemovedWithJava()) {
@@ -814,18 +818,9 @@
                         </div>
                       }
 
-                      <!-- The web stack of the backend, when the platform offers any: what runs it
-                           and where it persists, or nothing specific. -->
+                      <!-- The web stacks are chips inside the row of their technology; what is left to say
+                           about the catalog (loading, failed, empty) goes under the rows. -->
                       @if (offersStacks()) {
-                        @if (form.selection.offeredStacks().length) {
-                          <app-web-stack-selector
-                            [stacks]="form.selection.offeredStacks()"
-                            [value]="form.selection.chosenStackId()"
-                            [reasons]="form.selection.stackBlocks()"
-                            [disabled]="saving() || (challengeLocked() && !nodeId())"
-                            (chosen)="form.selection.chooseStack($event)"
-                          />
-                        }
                         <app-web-stack-catalog-notice
                           class="cn-catalog-notice"
                           [state]="form.selection.stacksState()"
@@ -835,29 +830,43 @@
                       }
                     </div>
 
-                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, enabled once
-                         picked; picked alone it appears when the backend asks for it, and next to
-                         another technology it is always there), and what it is for. -->
+                    <!-- One technology: the pick (its reason in a tooltip, and in the live line when it
+                         is blocked), what it runs as (JavaScript: its choice, enabled once picked;
+                         picked alone it appears when the backend asks for it, and next to another
+                         technology it is always there) and, once it is picked, its web stacks. -->
                     <ng-template #technologyRow let-row>
                       <div class="cn-tech-row" [class.is-picked]="row.picked">
-                        <div class="cn-tech-pick">
-                          <app-technology-icon [technologyId]="row.iconId" />
-                          @if (form.selection.singleTechnology()) {
-                            <generic-radio-group
-                              name="cnTechnology"
-                              [options]="row.radio"
-                              [value]="form.selection.selection()[0]"
-                              (valueChange)="pickTechnology($event)"
-                            />
-                          } @else {
-                            <generic-checkbox
-                              [label]="row.label"
-                              [checked]="row.picked"
-                              [disabled]="row.disabled || saving() || challengeLocked()"
-                              (checkedChange)="form.selection.toggle(row.toggleId, $event)"
-                            />
-                          }
-                        </div>
+                        <generic-tooltip
+                          [text]="row.reason"
+                          [disabled]="!row.reason"
+                          [describe]="false"
+                        >
+                          <div
+                            class="cn-tech-pick"
+                            [attr.role]="row.reason ? 'group' : null"
+                            [attr.tabindex]="row.reason ? 0 : null"
+                            [attr.aria-label]="row.reason ? row.label + '. ' + row.reason : null"
+                            (focusin)="noteReason(row)"
+                            (mouseenter)="noteReason(row)"
+                          >
+                            <app-technology-icon [technologyId]="row.iconId" />
+                            @if (form.selection.singleTechnology()) {
+                              <generic-radio-group
+                                name="cnTechnology"
+                                [options]="row.radio"
+                                [value]="form.selection.selection()[0]"
+                                (valueChange)="pickTechnology($event)"
+                              />
+                            } @else {
+                              <generic-checkbox
+                                [label]="row.label"
+                                [checked]="row.picked"
+                                [disabled]="row.disabled || saving() || challengeLocked()"
+                                (checkedChange)="toggleTechnologyRow(row, $event)"
+                              />
+                            }
+                          </div>
+                        </generic-tooltip>
                         <div class="cn-tech-kind">
                           @if (
                             row.kind === 'dual' &&
@@ -882,14 +891,42 @@
                             </generic-badge>
                           }
                         </div>
-                        <div class="cn-tech-copy">
-                          <p class="cn-tech-description">{{ row.description }}</p>
-                          @if (row.reason) {
-                            <p class="cn-tech-reason">{{ row.reason }}</p>
+                        @if (row.picked && offersStacks()) {
+                          @if (stackChoices()[row.value]; as stacks) {
+                            <div class="cn-tech-stacks">
+                              <app-web-stack-chips
+                                [stacks]="stacks"
+                                [value]="form.selection.chosenStackId()"
+                                [label]="'webStackSelector.legend' | t"
+                                [disabled]="saving() || (challengeLocked() && !nodeId())"
+                                (chosen)="form.selection.chooseStack($event)"
+                              />
+                              <!-- The chosen stack the platform stopped offering says so in words. -->
+                              @if (chosenStackNotice(); as notice) {
+                                @if (notice.technologyId === row.value) {
+                                  <p
+                                    class="cn-tech-stack-notice"
+                                    role="status"
+                                    data-testid="cn-chosen-stack-unavailable"
+                                  >
+                                    {{ notice.text }}
+                                  </p>
+                                }
+                              }
+                            </div>
                           }
-                        </div>
+                        }
                       </div>
                     </ng-template>
+                    <generic-confirm-modal
+                      [open]="sqlConfirmOpen()"
+                      [title]="'technologySelector.sqlConfirm.title' | t"
+                      [message]="'technologySelector.sqlConfirm.body' | t"
+                      [confirmLabel]="'technologySelector.sqlConfirm.confirm' | t"
+                      [cancelLabel]="'technologySelector.sqlConfirm.cancel' | t"
+                      (confirmed)="confirmSqlAlone()"
+                      (cancelled)="cancelSqlAlone()"
+                    />
                     @if (form.pendingType(); as replacement) {
                       <generic-callout
                         tone="warning"

@@ -124,141 +124,7 @@
           @switch (tab.id) {
             @case ('summary') {
               @if (view() === 'ready') {
-                <app-result-outcome
-                  [teacherPreview]="isTeacher"
-                  [breakdown]="breakdown()"
-                  [rectified]="!!current()?.rectification"
-                  [provisional]="breakdown()?.provisional === true"
-                  [verdict]="current()?.verdict ?? null"
-                  [score]="attemptScore() ?? current()?.score ?? null"
-                  [maxScore]="maxScore()"
-                  [experience]="current()?.experience ?? null"
-                  [rewardsSuppressionReason]="current()?.rewardsSuppressionReason ?? null"
-                  [maxExperience]="current()?.maxExperience ?? null"
-                  [coins]="coins()"
-                  [experienceBreakdown]="current()?.experienceBreakdown ?? null"
-                  [breakdownLoading]="breakdownLoading()"
-                  [breakdownFailed]="breakdownFailed()"
-                  [labelsLoading]="llmCriteria.isLoading()"
-                  [labelsFailed]="!!llmCriteria.error()"
-                  [animationActive]="activeTab() === 'summary' && view() === 'ready'"
-                  [animationKey]="attemptId()"
-                  (retryBreakdown)="reloadBreakdown()"
-                  (retryLabels)="llmCriteria.reload()"
-                >
-                  @if (attemptId(); as id) {
-                    <app-attempt-life
-                      outcomeLives
-                      [summary]="true"
-                      [inline]="true"
-                      [courseId]="current()?.courseId ?? null"
-                      [staffView]="isTeacher"
-                      [studentId]="current()?.studentId ?? null"
-                      [attemptId]="id"
-                      [ready]="view() === 'ready'"
-                      [startedAt]="current()?.startedAt ?? null"
-                      [completedAt]="current()?.completedAt ?? null"
-                      [approved]="current()?.verdict === 'PASSED'"
-                      [expectedRevision]="expectedResultRevision()"
-                      [lifeOutcome]="lifeOutcomeState()"
-                      [accountNow]="breakdownAccountNow()"
-                    />
-                  }
-                </app-result-outcome>
-
-                <div class="summary-facts">
-                  @if (summaryAttempt(); as attempt) {
-                    <span data-testid="summary-attempt">
-                      {{ 'attemptResult.attempt.kpi.attempt' | t }}:
-                      <strong>{{ attempt.number ?? '—' }}</strong>
-                      @if (attempt.total !== null) {
-                        <span>
-                          {{ 'attemptResult.attempt.kpi.ofTotal' | t: { total: attempt.total } }}
-                        </span>
-                      }
-                      @if (attempt.leftText; as left) {
-                        <span>· {{ left }}</span>
-                      }
-                    </span>
-                  }
-                  <span>
-                    {{
-                      (attemptScore() !== null
-                        ? 'practicalReview.metrics.attempt.label'
-                        : 'practicalReview.metrics.original.label'
-                      ) | t
-                    }}
-                  </span>
-                  @if (summaryDuration(); as span) {
-                    <span>
-                      {{ 'attemptResult.attempt.kpi.time' | t }}:
-                      <strong>{{ span }}</strong>
-                    </span>
-                  }
-                  @if (summaryLimit(); as limit) {
-                    <span>
-                      {{ 'attemptResult.attempt.kpi.limit' | t }}:
-                      <strong>{{ limit }}</strong>
-                    </span>
-                  }
-                  @if (deliveredAt(); as when) {
-                    <span>
-                      {{ 'practicalReview.delivery.submittedAt' | t }}
-                      <strong>{{ when }}</strong>
-                    </span>
-                  }
-                  @if (penaltyOriginalScore(); as original) {
-                    <span>{{ 'practicalReview.metrics.attempt.penalized' | t: { original } }}</span>
-                  }
-                  @if (!earnedCoins()) {
-                    <span class="summary-coins">
-                      @if (coinsStatus() === 'UNKNOWN') {
-                        {{ 'attemptResult.reward.notVerifiable' | t }}
-                      } @else if (coinsStatus() === 'PENDING') {
-                        {{ 'attemptResult.reward.confirming' | t }}
-                      } @else if (coins() === 0) {
-                        {{ 'attemptResult.attempt.earned.noCoins' | t }}
-                      } @else {
-                        {{ 'attemptResult.reward.notConfirmed' | t }}
-                      }
-                    </span>
-                  }
-                  @if (itemsStatus() === 'PENDING') {
-                    <span>{{ 'attemptResult.reward.items.pending' | t }}</span>
-                  }
-                </div>
-
-                @if (summaryConsumedItems(); as items) {
-                  @if (items.length > 0) {
-                    <generic-disclosure
-                      [title]="'attemptResult.reward.items.heading' | t"
-                      [count]="items.length"
-                      icon="bag"
-                      flush
-                    >
-                      <ul class="earned-chips">
-                        @for (item of items; track item.id) {
-                          <li
-                            class="earned-chip"
-                            [class.is-xp]="item.art.kind === 'xp-boost'"
-                            [class.is-coins]="item.art.kind === 'coins-boost'"
-                            [class.is-shield]="item.art.kind === 'shield'"
-                          >
-                            <generic-item-icon
-                              [kind]="item.art.kind"
-                              [tier]="item.art.tier"
-                              [variant]="item.art.variant ?? 'default'"
-                              [size]="22"
-                              aria-hidden="true"
-                            />
-                            {{ item.name ?? (item.nameKey | t) }}
-                          </li>
-                        }
-                      </ul>
-                    </generic-disclosure>
-                  }
-                }
-
+                <ng-container [ngTemplateOutlet]="scoreSummary" />
                 @if (isSqlReview()) {
                   <ng-container [ngTemplateOutlet]="reviewMarkContent" />
                 }
@@ -267,6 +133,23 @@
                     {{ 'practicalReview.tabs.markNoticeBody' | t }}
                   </generic-callout>
                 }
+                <div class="tab-actions">
+                  @if (hasReview()) {
+                    <generic-button variant="primary" (click)="selectTab('review')">
+                      {{ 'practicalReview.tabs.openTechnical' | t }}
+                    </generic-button>
+                  }
+                  @if (hasDelivery()) {
+                    <generic-button variant="primary" (click)="selectTab('technical')">
+                      {{
+                        (isTeacher
+                          ? 'practicalReview.teacher.openDelivery'
+                          : 'practicalReview.tabs.openSubmission'
+                        ) | t
+                      }}
+                    </generic-button>
+                  }
+                </div>
               }
             }
             @case ('review') {
@@ -359,7 +242,7 @@
           }
         }
         @if (
-          (view() === 'hidden' || view() === 'notCorrected') &&
+          (view() === 'hidden' || view() === 'notCorrected' || view() === 'awaitingAi') &&
           !(tab.id === 'technical' && canInspectSubmission()) &&
           tab.id !== 'telemetry'
         ) {
@@ -367,19 +250,24 @@
             [title]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.title'
-                : correctionError()
-                  ? 'practicalReview.states.correctionError.title'
-                  : 'practicalReview.states.notCorrected.title'
+                : view() === 'awaitingAi'
+                  ? 'practicalReview.states.awaitingAi.title'
+                  : correctionError()
+                    ? 'practicalReview.states.correctionError.title'
+                    : 'practicalReview.states.notCorrected.title'
               ) | t
             "
             [description]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.body'
-                : correctionError()
-                  ? correctionErrorKnown()
-                    ? 'practicalReview.states.correctionError.reasons.' + correctionError()?.reason
-                    : 'practicalReview.states.correctionError.body'
-                  : 'practicalReview.states.notCorrected.body'
+                : view() === 'awaitingAi'
+                  ? 'practicalReview.states.awaitingAi.body'
+                  : correctionError()
+                    ? correctionErrorKnown()
+                      ? 'practicalReview.states.correctionError.reasons.' +
+                        correctionError()?.reason
+                      : 'practicalReview.states.correctionError.body'
+                    : 'practicalReview.states.notCorrected.body'
               ) | t
             "
           />
@@ -412,6 +300,193 @@
       </section>
     }
   }
+
+  <ng-template #scoreSummary>
+    <generic-card class="summary-card-shell" padding="md" [fill]="true">
+      <div class="summary-card">
+        <!-- The same head as the verdict card of the review tab: symbol, small label, big verdict. -->
+        <div class="summary-heading">
+          @if (current()?.verdict === 'PASSED' || current()?.verdict === 'FAILED') {
+            <span class="summary-status" [class.is-failed]="current()?.verdict === 'FAILED'">
+              <generic-status-icon
+                [tone]="current()?.verdict === 'PASSED' ? 'success' : 'danger'"
+                [size]="26"
+                appearance="solid"
+              />
+            </span>
+          }
+          <div class="summary-heading-copy">
+            <h3 class="summary-eyebrow">{{ 'attemptResult.result' | t }}</h3>
+            @if (breakdown()?.provisional) {
+              <generic-badge
+                tone="gold"
+                size="sm"
+                [explanation]="'practicalReview.provisional.body' | t"
+              >
+                {{ 'practicalReview.provisional.badge' | t }}
+              </generic-badge>
+            }
+            @if (current()?.verdict === 'PASSED' || current()?.verdict === 'FAILED') {
+              <p class="summary-verdict">
+                {{
+                  (current()?.verdict === 'PASSED'
+                    ? 'practicalReview.outcome.verdict.passed'
+                    : 'practicalReview.outcome.verdict.failed'
+                  ) | t
+                }}
+              </p>
+            }
+          </div>
+        </div>
+
+        <!-- The four figures: big value, its unit, and a small line that keeps its height. -->
+        <div
+          class="summary-kpis"
+          role="group"
+          [attr.aria-label]="'attemptResult.attempt.title' | t"
+        >
+          @for (kpi of summaryKpis(); track kpi.key) {
+            <generic-stat
+              class="summary-kpi"
+              appearance="plain"
+              size="display"
+              [attr.data-kpi]="kpi.key"
+              [label]="kpi.label"
+              [value]="kpi.value"
+              [of]="kpi.of"
+              [hint]="kpi.hint"
+              [tone]="kpi.tone"
+            />
+          }
+        </div>
+        @if (penaltyOriginalScore(); as original) {
+          <p class="summary-note">
+            {{ 'practicalReview.metrics.attempt.penalized' | t: { original } }}
+          </p>
+        }
+
+        <!-- What the attempt earned. A value that is zero or does not apply stays, dimmed, so the
+             row keeps its shape. -->
+        <div
+          class="summary-earned"
+          [class.has-items]="(summaryConsumedItems()?.length ?? 0) > 0"
+          [class.has-lives]="!!attemptId()"
+          role="group"
+          [attr.aria-label]="'attemptResult.attempt.earned.label' | t"
+        >
+          <span class="summary-earned-label">{{ 'attemptResult.attempt.earned.label' | t }}</span>
+          <span class="earned-item earned-xp" [class.is-empty]="!earnedXp()">
+            <generic-item-icon kind="xp" [size]="22" aria-hidden="true" />
+            @if (earnedXp(); as xp) {
+              <strong class="earned-value">{{ xp }}</strong>
+            } @else if (current()?.experience === 0) {
+              <span>{{ 'attemptResult.attempt.earned.noXp' | t }}</span>
+            } @else {
+              <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
+            }
+          </span>
+          <span class="earned-item earned-coins" [class.is-empty]="!earnedCoins()">
+            <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+            @if (earnedCoins(); as amount) {
+              <strong class="earned-value">{{ amount }}</strong>
+              <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
+            } @else if (coinsStatus() === 'UNKNOWN') {
+              <span>{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+            } @else if (coinsStatus() === 'PENDING') {
+              <span>{{ 'attemptResult.reward.confirming' | t }}</span>
+            } @else if (coins() === 0) {
+              <span>{{ 'attemptResult.attempt.earned.noCoins' | t }}</span>
+            } @else {
+              <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
+            }
+          </span>
+          @if (attemptId(); as id) {
+            <app-attempt-life
+              class="earned-lives"
+              [summary]="true"
+              [inline]="true"
+              [inlineBalance]="true"
+              [courseId]="current()?.courseId ?? null"
+              [staffView]="isTeacher"
+              [studentId]="current()?.studentId ?? null"
+              [attemptId]="id"
+              [ready]="view() === 'ready'"
+              [startedAt]="current()?.startedAt ?? null"
+              [completedAt]="current()?.completedAt ?? null"
+              [approved]="current()?.verdict === 'PASSED'"
+              [expectedRevision]="expectedResultRevision()"
+              [lifeOutcome]="lifeOutcomeState()"
+              [accountNow]="breakdownAccountNow()"
+            />
+          }
+          <div class="earned-items" [attr.aria-label]="'attemptResult.reward.items.heading' | t">
+            @if (summaryConsumedItems(); as items) {
+              @if (items.length === 0) {
+                <span class="earned-item is-empty">
+                  <generic-icon name="inbox" [size]="18" aria-hidden="true" />
+                  {{ 'attemptResult.attempt.earned.noItems' | t }}
+                </span>
+              } @else {
+                <span class="summary-earned-label">
+                  {{ 'attemptResult.reward.items.heading' | t }}
+                </span>
+                <ul class="earned-chips">
+                  @for (item of items; track item.id) {
+                    <li
+                      class="earned-chip"
+                      [class.is-xp]="item.art.kind === 'xp-boost'"
+                      [class.is-coins]="item.art.kind === 'coins-boost'"
+                      [class.is-shield]="item.art.kind === 'shield'"
+                    >
+                      <generic-item-icon
+                        [kind]="item.art.kind"
+                        [tier]="item.art.tier"
+                        [variant]="item.art.variant ?? 'default'"
+                        [size]="22"
+                        aria-hidden="true"
+                      />
+                      {{ item.name ?? (item.nameKey | t) }}
+                    </li>
+                  }
+                </ul>
+              }
+            } @else if (itemsStatus() === 'UNKNOWN') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.notVerifiable' | t }}
+              </span>
+            } @else if (itemsStatus() === 'PENDING') {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.items.pending' | t }}
+              </span>
+            } @else {
+              <span class="earned-item is-empty">
+                {{ 'attemptResult.reward.items.unavailable' | t }}
+              </span>
+            }
+          </div>
+        </div>
+
+        @if (current()?.experience !== 0 && summaryXpBar().segments.length > 0) {
+          <app-xp-bar
+            class="summary-xp-bar"
+            [segments]="summaryXpBar().segments"
+            [groups]="summaryXpBar().groups"
+            [fillPercent]="summaryXpBar().fillPercent"
+            [ariaLabel]="summaryXpBar().ariaLabel"
+            [animationActive]="activeTab() === 'summary' && view() === 'ready'"
+            [animationKey]="attemptId()"
+            [interactive]="panels().some(panel => panel.id === 'review')"
+            [showLegend]="false"
+            (segmentActivated)="navigateToReviewTarget($event)"
+          />
+        } @else if (current()?.experience !== 0 && summaryXpBar().discrepancy; as discrepancy) {
+          <p class="bar-note" role="status" data-testid="summary-reward-discrepancy">
+            {{ discrepancy }}
+          </p>
+        }
+      </div>
+    </generic-card>
+  </ng-template>
 
   <ng-template #reviewMarkContent>
     @if (reviewMark.error()) {
@@ -460,11 +535,13 @@
       </generic-empty-state>
     }
     @case ('notCorrected') {}
+    @case ('awaitingAi') {}
     @case ('hidden') {}
     @case ('lifePending') {}
     @case ('lifeUnconfirmed') {}
     @case ('ready') {}
   }
+
   <ng-template #feedbackContent>
     @if (inlineResult(); as inline) {
       <div class="block feedback subsection">
@@ -721,6 +798,49 @@
           (retry)="retryRefactoringCorrection()"
         />
       }
+      <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
+      <app-result-outcome
+        [teacherPreview]="isTeacher"
+        [breakdown]="breakdown()"
+        [rectified]="!!current()?.rectification"
+        [verdict]="current()?.verdict ?? null"
+        [score]="current()?.score ?? null"
+        [maxScore]="maxScore()"
+        [experience]="current()?.experience ?? null"
+        [rewardsSuppressionReason]="current()?.rewardsSuppressionReason ?? null"
+        [maxExperience]="current()?.maxExperience ?? null"
+        [coins]="coins()"
+        [experienceBreakdown]="current()?.experienceBreakdown ?? null"
+        [breakdownLoading]="breakdownLoading() || correctionLoading()"
+        [breakdownFailed]="breakdownFailed()"
+        [ruleGraded]="ruleGraded()"
+        [labelsLoading]="llmCriteria.isLoading()"
+        [labelsFailed]="!!llmCriteria.error()"
+        [animationActive]="activeTab() === 'review' && view() === 'ready'"
+        [animationKey]="attemptId()"
+        [pendingTarget]="pendingOutcomeTarget()"
+        (retryBreakdown)="reloadBreakdown()"
+        (retryLabels)="llmCriteria.reload()"
+      >
+        @if (attemptId(); as id) {
+          <app-attempt-life
+            outcomeLives
+            [summary]="true"
+            [inline]="true"
+            [courseId]="current()?.courseId ?? null"
+            [staffView]="isTeacher"
+            [studentId]="current()?.studentId ?? null"
+            [attemptId]="id"
+            [ready]="view() === 'ready'"
+            [startedAt]="current()?.startedAt ?? null"
+            [completedAt]="current()?.completedAt ?? null"
+            [approved]="current()?.verdict === 'PASSED'"
+            [expectedRevision]="expectedResultRevision()"
+            [lifeOutcome]="lifeOutcomeState()"
+            [accountNow]="breakdownAccountNow()"
+          />
+        }
+      </app-result-outcome>
       <div class="ai-disclosure">
         <generic-disclosure
           id="ai-evaluation-section"

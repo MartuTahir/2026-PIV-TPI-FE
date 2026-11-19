@@ -24,6 +24,7 @@ import {
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
+  GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -49,8 +50,10 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from '../../data-access/catalog-manage.models';
+import { mapOffer } from '../../data-access/catalog-manage.service';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
+import { OfferPicker } from '../../data-access/offer-picker';
 import {
   itemIconOf,
   LOT_ICON_CHOICE_AVAILABLE,
@@ -98,6 +101,9 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 let nextGoalFormId = 0;
 
+/** Reward offers the select lists for a search; more matches ask the professor to refine it. */
+export const GOAL_REWARD_PICKER_SIZE = 20;
+
 /** How often the offers' expiry is re-evaluated while the form stays open. */
 const OFFER_CLOCK_TICK_MS = 30000;
 
@@ -125,6 +131,7 @@ function parseAmount(raw: string): number | undefined {
     GenericDateTimeField,
     GenericInput,
     GenericRadioGroup,
+    GenericSearchField,
     GenericSegmented,
     GenericSelect,
     GenericSwitch,
@@ -281,7 +288,21 @@ function parseAmount(raw: string): number | undefined {
                 </div>
 
                 @if (rewardItemSource() === 'offer') {
-                  @if (offerSelectOptions().length === 0) {
+                  @if (offersLoadFailed()) {
+                    <generic-callout
+                      tone="danger"
+                      [live]="true"
+                      [title]="'marketplace.goals.manage.form.offersLoadFailed' | t"
+                    >
+                      <generic-button variant="ghost" size="sm" (click)="rewardPicker()?.reload()">
+                        {{ 'marketplace.manage.retry' | t }}
+                      </generic-button>
+                    </generic-callout>
+                  } @else if (offersLoadingFirst()) {
+                    <p class="help-text" role="status">
+                      {{ 'marketplace.goals.manage.form.offersLoading' | t }}
+                    </p>
+                  } @else if (noEligibleOffers()) {
                     <generic-callout
                       tone="warning"
                       [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
@@ -293,14 +314,32 @@ function parseAmount(raw: string): number | undefined {
                         [required]="true"
                         [tip]="'marketplace.goals.manage.form.tips.selectOffer' | t"
                       />
+                      <!-- The server searches the offers; the select lists the first matches. -->
+                      @if (!submitting() && !hasContributions()) {
+                        <generic-search-field
+                          [label]="'marketplace.goals.manage.form.offerSearchLabel' | t"
+                          [placeholder]="'marketplace.goals.manage.form.offerSearchPlaceholder' | t"
+                          [clearLabel]="'marketplace.goals.manage.form.offerSearchClear' | t"
+                          [value]="rewardPicker()?.term() ?? ''"
+                          (valueChange)="onOfferSearch($event)"
+                        />
+                      }
                       <generic-select
                         [label]="'marketplace.goals.manage.form.selectOffer' | t"
                         [labelHidden]="true"
                         [options]="offerSelectOptions()"
                         [hint]="offerSelectHint()"
                         [disabled]="submitting() || hasContributions()"
-                        [(value)]="selectedOfferIdStr"
+                        [value]="selectedOfferIdStr()"
+                        (valueChange)="onOfferSelected($event)"
                       />
+                      @if (offerNoMatch()) {
+                        <p class="help-text" role="status">
+                          {{ 'marketplace.goals.manage.form.offerNoMatch' | t }}
+                        </p>
+                      } @else if (offerRefineHint(); as hint) {
+                        <p class="help-text" role="status">{{ hint }}</p>
+                      }
                     </div>
                     @if (offerStatusNotice()) {
                       <generic-callout
@@ -881,7 +920,15 @@ export class GoalFormComponent {
   readonly courseId = input.required<string>();
   readonly initialGoal = input<GoalProfessorView | null | undefined>(null);
   readonly templates = input<BaseTemplate[]>([]);
-  readonly courseOffers = input<CourseCatalogManageOffer[]>([]);
+  /**
+   * The offers that can be a goal reward, searched and paged by the server
+   * (`purpose=GOAL_REWARD`, tpi-market#353). The page owns the request.
+   */
+  readonly rewardPicker = input<OfferPicker | null>(null);
+  /** The live offer the stored reward came from, read by id; `null` when there is none. */
+  readonly storedOffer = input<CourseCatalogManageOffer | null>(null);
+  /** The stored reward's offer no longer exists (the read by id answered 404). */
+  readonly storedOfferMissing = input(false);
   readonly submitting = input(false);
 
   /** Submit button last pressed: while `submitting`, that button shows the busy text. */
@@ -1011,16 +1058,97 @@ export class GoalFormComponent {
     );
   });
 
-  // Eligible offers and templates conforming to CA2 / D28 (only SHIELD and PER_EXAM boosts)
-  readonly eligibleOffers = computed(() =>
-    this.courseOffers().filter(offer => {
-      const mode =
-        offer.configuration && 'boostMode' in offer.configuration
-          ? offer.configuration.boostMode
-          : undefined;
-      return isRewardItemAllowed(offer.itemType, mode);
-    }),
+  /**
+   * The offers the server answered for the current search (`purpose=GOAL_REWARD`, tpi-market#353):
+   * shields and `PER_EXAM` boosts only (CA2 / D28), so nothing is filtered here.
+   */
+  private readonly pageOffers = computed<CourseCatalogManageOffer[]>(() =>
+    (this.rewardPicker()?.offers() ?? []).map(raw =>
+      // An offer without configuration still gets its option instead of breaking the select.
+      mapOffer({ ...raw, configuration: raw.configuration ?? {} }),
+    ),
   );
+
+  /**
+   * The offer picked in the select, as it was when picked: a later search may leave it out of the
+   * answered page, and it must stay selected and previewed.
+   */
+  private readonly pickedOffer = signal<CourseCatalogManageOffer | null>(null);
+
+  /** The selected reward offer: from the visible page, else as picked, else the stored one. */
+  readonly selectedOffer = computed<CourseCatalogManageOffer | undefined>(() => {
+    const id = Number(this.selectedOfferIdStr());
+    if (!id) return undefined;
+    return (
+      this.pageOffers().find(offer => offer.id === id) ??
+      [this.pickedOffer(), this.storedOffer()].find(offer => offer?.id === id) ??
+      undefined
+    );
+  });
+
+  /** The options of the select: the visible page, plus the selected offer when it is not on it. */
+  private readonly listedOffers = computed<CourseCatalogManageOffer[]>(() => {
+    const page = this.pageOffers();
+    const selected = this.selectedOffer();
+    return selected && !page.some(offer => offer.id === selected.id) ? [selected, ...page] : page;
+  });
+
+  /** Picks an offer of the select and keeps it as it is now (see {@link pickedOffer}). */
+  protected onOfferSelected(value: string): void {
+    this.selectedOfferIdStr.set(value);
+    const id = Number(value);
+    const offer = this.pageOffers().find(candidate => candidate.id === id);
+    if (offer) this.pickedOffer.set(offer);
+  }
+
+  /** The search of the reward offers; it reaches the server once the typing stops. */
+  protected onOfferSearch(term: string): void {
+    this.rewardPicker()?.term.set(term);
+  }
+
+  /** The first answer of the reward offers is still on its way. */
+  protected readonly offersLoadingFirst = computed(
+    () => !!this.rewardPicker()?.loading() && this.rewardPicker()?.total() === undefined,
+  );
+
+  /**
+   * The reward offers could not be read. The form says so with its own words and a retry: a
+   * backend `detail` never reaches the professor (AGENTS.md FORBIDDEN #12).
+   */
+  protected readonly offersLoadFailed = computed(() => !!this.rewardPicker()?.error());
+
+  /**
+   * The course has no offer that can be a reward: the server found none without a search, and no
+   * stored reward is selected. Not while a request runs (the total may be the one of a search).
+   */
+  protected readonly noEligibleOffers = computed(() => {
+    const picker = this.rewardPicker();
+    return (
+      !picker?.loading() &&
+      (picker?.total() ?? 0) === 0 &&
+      (picker?.unfiltered() ?? true) &&
+      this.selectedOffer() === undefined &&
+      this.missingStoredOfferId() === undefined
+    );
+  });
+
+  /** "Se muestran 20 de 35": the server found more offers than the select lists. */
+  protected readonly offerRefineHint = computed(() => {
+    const picker = this.rewardPicker();
+    const total = picker?.total() ?? 0;
+    if (!picker || total <= picker.size) return '';
+    this.i18n.lang();
+    return this.i18n.t('marketplace.goals.manage.form.offerRefine', {
+      shown: picker.offers().length,
+      total,
+    });
+  });
+
+  /** A search that matches nothing: said under the select, which keeps the selected offer. */
+  protected readonly offerNoMatch = computed(() => {
+    const picker = this.rewardPicker();
+    return !!picker && !picker.loading() && !picker.unfiltered() && picker.total() === 0;
+  });
 
   // A template reward is always saved as a PER_EXAM boost (see the reward payload), whatever the
   // template's own default mode, so only its item type decides whether it can be a reward.
@@ -1052,7 +1180,7 @@ export class GoalFormComponent {
       kind: TYPE_KINDS[itemType],
     });
     if (this.rewardItemSource() === 'offer') {
-      const offer = this.eligibleOffers().find(o => o.id === Number(this.selectedOfferIdStr()));
+      const offer = this.selectedOffer();
       return offer
         ? item(
             offer.itemType,
@@ -1487,17 +1615,16 @@ export class GoalFormComponent {
 
   private readonly offerStates = computed(() => {
     const now = this.now();
-    return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
+    return new Map(this.listedOffers().map(offer => [offer.id, publicationState(offer, now)]));
   });
 
   /**
-   * Offer the stored reward points at when it is no longer in the course catalog.
-   * Derived from the goal, not from the selection, so it stays pickable.
+   * Offer the stored reward points at when it is no longer in the course catalog: the page read
+   * it by id and got a 404. Derived from the goal, not from the selection, so it stays pickable.
    */
   private readonly missingStoredOfferId = computed(() => {
     const id = this.initialGoal()?.rewardItem?.sourceOfferId;
-    if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
-    return id;
+    return id && this.storedOfferMissing() ? id : undefined;
   });
 
   readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
@@ -1512,13 +1639,8 @@ export class GoalFormComponent {
           : '';
       return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
     };
-    const eligible = this.eligibleOffers();
-    // Stable partition: active offers first, the rest keep the catalog order.
-    const ordered = [
-      ...eligible.filter(offer => states.get(offer.id) === 'ACTIVE'),
-      ...eligible.filter(offer => states.get(offer.id) !== 'ACTIVE'),
-    ];
-    const options: GenericSelectOption[] = ordered.map(offer => ({
+    // The server lists active offers first; the selected one leads when the search left it out.
+    const options: GenericSelectOption[] = this.listedOffers().map(offer => ({
       value: String(offer.id),
       label: label(offer),
     }));

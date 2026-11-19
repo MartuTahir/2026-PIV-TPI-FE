@@ -21,6 +21,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericStat,
+  GenericStatusIcon,
   GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
@@ -149,6 +152,7 @@ import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
+import { XpBarComponent, XpBarTarget } from '../../ui/xp-bar/xp-bar.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
@@ -176,6 +180,7 @@ export type ReviewView =
   | 'loading'
   | 'error'
   | 'notCorrected'
+  | 'awaitingAi'
   | 'hidden'
   | 'lifePending'
   | 'lifeUnconfirmed'
@@ -273,6 +278,17 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
  * never opens, creates or resumes an attempt.
  */
 /** One figure of the result card: a big value with its unit and a small line under it. */
+interface SummaryKpi {
+  readonly key: 'score' | 'time' | 'attempt' | 'delivered';
+  readonly label: string;
+  readonly value: string;
+  /** Unit or total next to the value ("/ 100", "min", "de 3"); empty when it has none. */
+  readonly of: string;
+  /** Line under the value; a blank one keeps the height so the four columns stay level. */
+  readonly hint: string;
+  readonly tone: 'success' | 'danger' | 'neutral';
+}
+
 @Component({
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
@@ -288,12 +304,15 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericDisclosure,
     GenericItemIcon,
     GenericIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
+    GenericStat,
+    GenericStatusIcon,
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
@@ -302,6 +321,7 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     AiUsageFeedbackComponent,
     GradingFeedbackComponent,
     ResultOutcomeComponent,
+    XpBarComponent,
     FindingsListComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
@@ -509,6 +529,9 @@ export class PracticalReviewPageComponent {
     root.querySelector<HTMLElement>('#ai-usage-feedback-title')?.focus({ preventScroll: true });
   }
 
+  readonly pendingOutcomeTarget = signal<(XpBarTarget & { readonly seq: number }) | null>(null);
+  private outcomeTargetSeq = 0;
+
   readonly summaryXpBar = computed(() => {
     this.i18n.lang();
     return buildOutcomeXpBar({
@@ -521,6 +544,17 @@ export class PracticalReviewPageComponent {
       regional: this.regional,
     });
   });
+
+  navigateToReview(): void {
+    if (this.panels().some(panel => panel.id === 'review') && this.activeTab() !== 'review') {
+      this.selectTab('review');
+    }
+  }
+
+  navigateToReviewTarget(target: XpBarTarget): void {
+    this.pendingOutcomeTarget.set({ ...target, seq: ++this.outcomeTargetSeq });
+    this.navigateToReview();
+  }
 
   syncSelectedCriterion(id: string | null): void {
     this.selectedCriterionId.set(id);
@@ -1010,6 +1044,8 @@ export class PracticalReviewPageComponent {
       }
       case 'hidden':
         return 'hidden';
+      case 'awaitingAi':
+        return 'awaitingAi';
       default:
         return 'notCorrected';
     }
@@ -1022,7 +1058,7 @@ export class PracticalReviewPageComponent {
    */
   private readonly resultPending = computed(() => {
     const view = this.view();
-    return view === 'notCorrected' || view === 'lifePending';
+    return view === 'notCorrected' || view === 'awaitingAi' || view === 'lifePending';
   });
 
   /**
@@ -1196,8 +1232,21 @@ export class PracticalReviewPageComponent {
   reloadInlineReview(): void {
     this.inlineReviewResource.reload();
   }
+  /**
+   * Whether the challenge is an SQL query, read by the teacher too. Its grade comes from the pinned
+   * key, whether the answer lives in the row or in Git, so there is no Git correction to wait for.
+   */
+  readonly isSqlChallenge = computed(() => {
+    const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
+    return (
+      challenge?.id === this.challengeId() &&
+      challenge?.language === 'SQL' &&
+      challenge.type === ChallengeType.SqlQuery
+    );
+  });
   private readonly inlineResultId = computed(() =>
-    this.canInspectSubmission() && (this.isInline() || this.isSqlReview())
+    this.canInspectSubmission() &&
+    (this.isInline() || this.isSqlReview() || (this.isTeacher && this.isSqlChallenge()))
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
@@ -1996,8 +2045,15 @@ export class PracticalReviewPageComponent {
       this.studentReviews.isLoading() ||
       this.codeReviews.isLoading(),
   );
+  /**
+   * Whether the grade comes from fixed rules (bug hunting, completion, SQL) instead of a technical
+   * correction. Such an attempt never has one, so its missing correction is not a failed read.
+   */
+  readonly ruleGraded = computed(
+    () => this.inlineAnswer() || this.isSqlChallenge() || !!this.inlineResult(),
+  );
   readonly breakdownFailed = computed(
-    () => !!this.llmCriteria.error() || !!this.correctionFailure(),
+    () => !!this.llmCriteria.error() || (!!this.correctionFailure() && !this.ruleGraded()),
   );
   /** Code-review read failure, kept out of the academic breakdown: the grade stays visible. */
   readonly reviewsFailure = computed(() => {
@@ -2181,6 +2237,93 @@ export class PracticalReviewPageComponent {
   });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
 
+  /**
+   * The four figures of the result card: grade, time, attempt and delivery. Each reads as a big
+   * value with its unit and a small line under it, and keeps that line (a blank one) so the four
+   * columns stay level.
+   */
+  readonly summaryKpis = computed<readonly SummaryKpi[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
+    const blank = '\u00A0';
+    const result = this.current();
+    const verdict = result?.verdict ?? null;
+    const decided = verdict === 'PASSED' || verdict === 'FAILED';
+    const score = this.attemptScore() ?? this.originalScore();
+    const minimum = this.breakdown()?.passingThreshold ?? null;
+    const minimumText = minimum === null ? null : this.regional.number(minimum, '1.0-2');
+    let gradeHint = blank;
+    if (decided) {
+      const passed = verdict === 'PASSED';
+      gradeHint =
+        minimumText === null
+          ? t(passed ? 'passed' : 'failed')
+          : t(passed ? 'passedMin' : 'failedMin', { min: minimumText });
+    }
+
+    const parts = durationParts(result?.resolutionDurationSeconds);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    let time = { value: '—', unit: '' };
+    if (parts && parts.hours > 0) {
+      time = {
+        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
+        unit: t('unitHours'),
+      };
+    } else if (parts) {
+      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    }
+    const limit = this.summaryLimit();
+
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    const total = used !== null && left !== null ? used + left : null;
+    const number = this.attemptNumber();
+    const submitted = result?.submittedAt ? new Date(result.submittedAt) : null;
+    const delivery = submitted && !Number.isNaN(submitted.getTime()) ? submitted : null;
+
+    return [
+      {
+        key: 'score',
+        // The grade after the retry penalty, or, when the history has not it, the original one.
+        label: this.i18n.t(
+          this.attemptScore() !== null
+            ? 'practicalReview.metrics.attempt.label'
+            : 'practicalReview.metrics.original.label',
+        ),
+        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
+        of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
+        hint: gradeHint,
+        tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
+      },
+      {
+        key: 'time',
+        label: t('time'),
+        value: time.value,
+        of: time.unit,
+        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        tone: 'neutral',
+      },
+      {
+        key: 'attempt',
+        label: t('attempt'),
+        value: number === null ? '—' : String(number),
+        of: total === null ? '' : t('ofTotal', { total }),
+        hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
+        tone: 'neutral',
+      },
+      {
+        key: 'delivered',
+        label: t('delivered'),
+        // The whole date as every other date of the screen; the clock goes in the line under it.
+        value: delivery ? this.regional.date(delivery) : '—',
+        of: '',
+        hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
+        tone: 'neutral',
+      },
+    ];
+  });
+
   /** What the student earned with this attempt; null when there is nothing (or nothing confirmed). */
   readonly earnedXp = computed(() => {
     const xp = this.current()?.experience;
@@ -2254,26 +2397,6 @@ export class PracticalReviewPageComponent {
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
-  /**
-   * The attempt number, the total of the challenge, and how many attempts remain: the student
-   * needs them to know whether another attempt is still possible.
-   */
-  readonly summaryAttempt = computed(() => {
-    this.i18n.lang();
-    const number = this.attemptNumber();
-    const used = this.attemptsUsed();
-    const left = this.attemptsLeft();
-    return {
-      number,
-      total: used !== null && left !== null ? used + left : null,
-      leftText:
-        left === null
-          ? null
-          : left > 0
-            ? this.i18n.t('attemptResult.attempt.kpi.leftCount', { count: left })
-            : this.i18n.t('attemptResult.attempt.kpi.noneLeft'),
-    };
-  });
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
@@ -2329,6 +2452,7 @@ export class PracticalReviewPageComponent {
       loading: 'practicalReview.states.loading',
       error: 'practicalReview.states.error.title',
       notCorrected: 'practicalReview.states.notCorrected.title',
+      awaitingAi: 'practicalReview.states.awaitingAi.title',
       hidden: 'practicalReview.states.hidden.title',
       lifePending: 'practicalReview.states.lifePending.title',
       lifeUnconfirmed: 'practicalReview.states.lifeUnconfirmed.title',
