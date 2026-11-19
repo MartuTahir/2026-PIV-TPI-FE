@@ -242,7 +242,7 @@
           }
         }
         @if (
-          (view() === 'hidden' || view() === 'notCorrected') &&
+          (view() === 'hidden' || view() === 'notCorrected' || view() === 'awaitingAi') &&
           !(tab.id === 'technical' && canInspectSubmission()) &&
           tab.id !== 'telemetry'
         ) {
@@ -250,19 +250,24 @@
             [title]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.title'
-                : correctionError()
-                  ? 'practicalReview.states.correctionError.title'
-                  : 'practicalReview.states.notCorrected.title'
+                : view() === 'awaitingAi'
+                  ? 'practicalReview.states.awaitingAi.title'
+                  : correctionError()
+                    ? 'practicalReview.states.correctionError.title'
+                    : 'practicalReview.states.notCorrected.title'
               ) | t
             "
             [description]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.body'
-                : correctionError()
-                  ? correctionErrorKnown()
-                    ? 'practicalReview.states.correctionError.reasons.' + correctionError()?.reason
-                    : 'practicalReview.states.correctionError.body'
-                  : 'practicalReview.states.notCorrected.body'
+                : view() === 'awaitingAi'
+                  ? 'practicalReview.states.awaitingAi.body'
+                  : correctionError()
+                    ? correctionErrorKnown()
+                      ? 'practicalReview.states.correctionError.reasons.' +
+                        correctionError()?.reason
+                      : 'practicalReview.states.correctionError.body'
+                    : 'practicalReview.states.notCorrected.body'
               ) | t
             "
           />
@@ -530,6 +535,7 @@
       </generic-empty-state>
     }
     @case ('notCorrected') {}
+    @case ('awaitingAi') {}
     @case ('hidden') {}
     @case ('lifePending') {}
     @case ('lifeUnconfirmed') {}
