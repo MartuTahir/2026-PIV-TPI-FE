@@ -1,0 +1,143 @@
+:host {
+  display: contents;
+}
+
+.small {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--accent-primary);
+  font-family: var(--font-retro);
+  font-size: var(--wz-retro-8);
+  color: var(--accent-primary);
+}
+
+/* Terminal commands must wrap inside the card instead of creating a horizontal scrollbar. */
+generic-code-block {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+generic-code-block ::ng-deep .tpi-code-block pre {
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.s3c {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 860px;
+  margin: 0 auto auto;
+}
+
+.s3c-cmd,
+.s3c-cols {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.s2-sec {
+  display: grid;
+  gap: 10px;
+}
+
+.s2-sec h3 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  color: var(--text-primary);
+}
+
+.req {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.req li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.req generic-icon {
+  margin-top: 3px;
+  color: var(--accent-primary);
+}
+
+.s3c-cmd {
+  display: grid;
+  gap: 8px;
+}
+
+.s3c-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.s3c-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s3c-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+
+.s3c-steps b {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+}
+
+.s3c-steps small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+@media (width <= 960px) {
+  .s3c-cols,
+  .req {
+    grid-template-columns: 1fr;
+  }
+}
