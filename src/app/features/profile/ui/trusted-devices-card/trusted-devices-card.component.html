@@ -1,20 +1,20 @@
-<generic-card>
-  <section class="stack" aria-labelledby="trusted-devices-title" [attr.aria-busy]="busy()">
-    <div class="title-row">
-      <h2 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h2>
-      <app-help-hint [topic]="help.trustedDevices" />
-      @if (list()) {
-        <generic-button
-          class="revoke-all"
-          variant="secondary"
-          size="sm"
-          [disabled]="busy() || rows().length === 0"
-          (click)="askAll()"
-        >
-          {{ 'profile.trustedDevices.revokeAll' | t }}
-        </generic-button>
-      }
-    </div>
+<section class="srow" aria-labelledby="trusted-devices-title" [attr.aria-busy]="busy()">
+  <div class="srow-label">
+    <h3 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h3>
+    <app-help-hint [topic]="help.trustedDevices" />
+  </div>
+  <div class="srow-body body">
+    @if (list()) {
+      <generic-button
+        class="revoke-all"
+        variant="secondary"
+        size="sm"
+        [disabled]="busy() || rows().length === 0"
+        (click)="askAll()"
+      >
+        {{ 'profile.trustedDevices.revokeAll' | t }}
+      </generic-button>
+    }
 
     @if (loadFailed() && !list()) {
       <generic-callout tone="danger" [title]="'profile.trustedDevices.loadErrorTitle' | t">
@@ -171,8 +171,8 @@
         </ul>
       }
     }
-  </section>
-</generic-card>
+  </div>
+</section>
 
 <generic-confirm-modal
   destructive

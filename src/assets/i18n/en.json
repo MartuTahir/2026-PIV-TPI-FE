@@ -6500,7 +6500,8 @@
     "tabs": {
       "account": "My account",
       "appearance": "Appearance and color",
-      "security": "Security and session"
+      "security": "Security and session",
+      "connections": "Connections"
     },
     "professor": {
       "title": "Access for your team",
@@ -6577,11 +6578,22 @@
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
     },
+    "connections": {
+      "unused": "Unused",
+      "keyMeta": "{{ mask }} · added on {{ date }}",
+      "aiKeys": {
+        "title": "AI keys",
+        "add": "Add key",
+        "manage": "Manage keys",
+        "personal": "Your personal AI keys are used only in the courses where you turn them on."
+      }
+    },
     "appearance": {
       "title": "Personalization and appearance",
-      "lead": "Choose the visual modes of the platform. They are saved in this browser.",
-      "style": "Experience style",
-      "theme": "Visual theme",
+      "lead": "Choose how the platform looks. It is saved in this browser and applied instantly.",
+      "style": "Style",
+      "theme": "Theme",
+      "accessibility": "Accessibility",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "dyslexia": "Dyslexia mode",
@@ -6589,11 +6601,13 @@
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
       "palettes": "Recommended palettes",
-      "preview": "Preview of key zones:",
+      "preview": "Preview",
       "zoneButton": "Button",
       "zoneSidebar": "Sidebar",
       "zoneFocus": "Focus",
-      "freePicker": "Free picker · 2D spectrum",
+      "zoneSidebarItem": "Home",
+      "zoneFocusField": "Type…",
+      "freePicker": "Or your own color (code)",
       "spectrum": "Colour spectrum",
       "hue": "Spectrum hue",
       "hex": "Colour hex code",
@@ -6615,7 +6629,9 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in.",
-      "lead": "Manage the password of your institutional account."
+      "lead": "Manage the password of your institutional account.",
+      "accessTitle": "Account access",
+      "sessionTitle": "Session"
     },
     "notificationPreferences": {
       "title": "Access request notifications",
@@ -6669,7 +6685,9 @@
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
-      "othersEmpty": "You have no other open sessions."
+      "othersEmpty": "You have no other open sessions.",
+      "noun": "sessions",
+      "othersCount": "{{ count }} sessions"
     },
     "terms": {
       "title": "Terms and conditions",
@@ -7471,7 +7489,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -7520,7 +7538,8 @@
         "save": "Save key",
         "rotate": "Replace key",
         "delete": "Delete",
-        "makePrimary": "Make primary"
+        "makePrimary": "Make primary",
+        "cancel": "Cancel"
       },
       "deleteConfirm": {
         "title": "Delete the key",
@@ -7642,6 +7661,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
         "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
+      },
+      "codex": {
+        "title": "Connect your ChatGPT account",
+        "lead": "If you have ChatGPT Plus or Pro, you can use the Codex models in the assistant without creating an API key. You will authorize access on the ChatGPT page with a code.",
+        "connectedAs": "Your ChatGPT account is connected ({{ mask }}).",
+        "consent": {
+          "extra": "Your account's access tokens are stored encrypted, only for the assistant in your practice work. You can disconnect it any time by deleting it from your saved keys."
+        },
+        "actions": {
+          "connect": "Connect with ChatGPT",
+          "reconnect": "Reconnect ChatGPT",
+          "cancel": "Cancel",
+          "newCode": "Get a new code",
+          "retry": "Try again",
+          "dismiss": "Got it",
+          "disconnect": "Disconnect"
+        },
+        "steps": {
+          "title": "Follow these steps",
+          "open": "Open the ChatGPT page",
+          "openLink": "Open the ChatGPT page",
+          "newTab": "(opens in a new tab)",
+          "signIn": "Sign in with your ChatGPT Plus or Pro account. It is your personal account: you do not need to create an API key.",
+          "code": "Enter this code",
+          "codeLabel": "Verification code",
+          "copy": "Copy code",
+          "copied": "Code copied",
+          "copyError": "Could not copy: select the code and copy it by hand.",
+          "confirm": "Confirm access and come back to this tab. The connection completes on its own."
+        },
+        "status": {
+          "starting": "Requesting a code from ChatGPT…",
+          "waiting": "Waiting for you to authorize access…",
+          "timeLeft": "The code expires in",
+          "timeExpired": "Expired",
+          "connected": "Done! Your ChatGPT account is connected."
+        },
+        "errors": {
+          "expired": "The code expired or is no longer valid. Get a new one.",
+          "startFailed": "We could not get a code from ChatGPT. Try again in a few minutes.",
+          "pollFailed": "We lost the connection while waiting for your authorization. Try again.",
+          "inProgress": {
+            "seconds": "A ChatGPT connection is already in progress. Try again in {{ count }} s.",
+            "minutes": "A ChatGPT connection is already in progress. Try again in {{ count }} min.",
+            "unknown": "A ChatGPT connection is already in progress. Wait a few minutes and try again."
+          },
+          "generic": "We could not connect your ChatGPT account. Try again."
+        },
+        "stepper": {
+          "consent": "Accept",
+          "authorize": "Authorize",
+          "done": "Done"
+        }
+      },
+      "providers": {
+        "title": "AI providers"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "connected": "Connected",
+        "idle": "Not connected"
+      },
+      "count": "{{ connected }} of {{ total }} connected",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "provider": {
+        "method": {
+          "account": "Sign in",
+          "key": "API key"
+        },
+        "status": {
+          "connected": "Connected",
+          "idle": "Not connected"
+        },
+        "connect": "Connect",
+        "manage": "Manage",
+        "connectAria": "Connect {{ provider }}",
+        "manageAria": "Manage {{ provider }}"
+      },
+      "empty": {
+        "title": "No providers match this filter",
+        "text": "Try another filter to see your providers.",
+        "clear": "Clear filters"
+      },
+      "drawer": {
+        "close": "Close",
+        "stored": "Saved key: {{ mask }}"
       }
     }
   },
@@ -12013,7 +12123,7 @@
       "practice": {
         "title": "Practice challenge",
         "backHome": "Back to home",
-        "banner": "Practice — it does not count toward your course. It gives no XP or coins and costs no lives.",
+        "backCourse": "Back to the course",
         "resultNote": "In a real challenge, passing earns you XP and coins. Nothing was credited here: it is only so you can get to know the screen.",
         "restart": "Try again"
       },
@@ -16332,7 +16442,12 @@
           "subtitle": "Quick access to indicator and reporting dashboards",
           "all": "View all",
           "view": "View dashboard",
-          "previewUnavailable": "Preview data is not available."
+          "previewUnavailable": "Preview data is not available.",
+          "economy": {
+            "coinsEarned": "Issued",
+            "coinsSpent": "Consumed",
+            "coinsReserved": "Reserved"
+          }
         },
         "updatedAt": "Updated {{ time }}"
       },
@@ -19230,6 +19345,7 @@
     "stepper": {
       "account": "Your account",
       "security": "Security",
+      "equipment": "Equipment",
       "repositories": "Repositories",
       "style": "Your style"
     },
@@ -19239,6 +19355,9 @@
       },
       "security": {
         "title": "Two-step verification"
+      },
+      "equipment": {
+        "title": "Get your computer ready"
       },
       "repositories": {
         "title": "Link a provider"
@@ -19317,6 +19436,10 @@
         "arcadeHint": "Pixels, color and a flying robot.",
         "sober": "Sober",
         "soberHint": "Simple and distraction-free."
+      },
+      "equipment": {
+        "body": "Download now, at home and on a good connection, what you need for the practical challenges. Open the app with this command.",
+        "continue": "Continue to the platform"
       },
       "repositories": {
         "body": "One is enough. Use the account with the same email as your invitation."
@@ -33552,6 +33675,10 @@
         "label": "Identifier",
         "hint": "Lowercase letters, numbers and hyphens. It cannot repeat the identifier of another component."
       },
+      "displayName": {
+        "label": "Display name (optional)",
+        "hint": "Readable name the student sees, for example “Students API”. Up to 60 characters. Leave it empty to use the identifier."
+      },
       "rootPath": {
         "label": "Root folder",
         "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
@@ -33566,6 +33693,8 @@
       "errors": {
         "required": "Fill in this field.",
         "invalidName": "Use only lowercase letters, numbers and hyphens, for example “java-backend”.",
+        "displayNameTooLong": "The display name can have at most 60 characters.",
+        "displayNameInvalid": "The display name cannot contain line breaks, tabs or other control characters.",
         "invalidRoot": "Use a relative folder of letters, numbers, dots, hyphens and slashes, without “..”.",
         "nameTaken": "A component with this identifier already exists. Choose another one.",
         "rootTaken": "Another component already uses this folder or one inside it. Choose another one.",
@@ -45501,9 +45630,23 @@
     "previous": "Back",
     "done": "Let's play!",
     "close": "Close tour",
+    "skip": "Skip",
+    "practiceUnit": {
+      "title": "Practice unit",
+      "badge": "Practice",
+      "status": "Practice",
+      "theory": {
+        "name": "Practice theory challenge",
+        "detail": "Theory · gives no XP or coins"
+      },
+      "practical": {
+        "name": "Practice hands-on challenge",
+        "detail": "Hands-on · gives no XP or coins"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Welcome to AulaQuest!",
+        "title": "Welcome to {{ name }}!",
         "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
       },
       "homeCourses": {
@@ -45545,6 +45688,19 @@
       "courseNav": {
         "title": "More in the course",
         "body": "Your progress, the ranking and the community are here."
+      },
+      "theory": {
+        "title": "Enter the practice theory challenge",
+        "body": "This is how you enter a challenge: tap its name in the unit. It is only practice, it gives no XP or coins."
+      },
+      "theoryDone": {
+        "title": "You finished the practice challenge!",
+        "body": "That is how a theory challenge is solved. Go back to your course to continue with the practical one.",
+        "action": "Back to the course"
+      },
+      "practical": {
+        "title": "Now, the practice hands-on challenge",
+        "body": "You solve it in the desktop app, with the computer you already set up. Tap its name to see how to open it."
       },
       "goShop": {
         "title": "Let's go to the shop",

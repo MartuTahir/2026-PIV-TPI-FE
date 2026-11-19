@@ -6500,7 +6500,8 @@
     "tabs": {
       "account": "Mi cuenta",
       "appearance": "Apariencia y color",
-      "security": "Seguridad y sesión"
+      "security": "Seguridad y sesión",
+      "connections": "Conexiones"
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -6577,11 +6578,22 @@
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
     },
+    "connections": {
+      "unused": "Sin usar",
+      "keyMeta": "{{ mask }} · agregada el {{ date }}",
+      "aiKeys": {
+        "title": "Claves de IA",
+        "add": "Agregar clave",
+        "manage": "Administrar claves",
+        "personal": "Tus claves de IA personales se usan solo en los cursos donde las habilitás."
+      }
+    },
     "appearance": {
       "title": "Personalización y apariencia",
-      "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
-      "style": "Estilo de experiencia",
-      "theme": "Tema visual",
+      "lead": "Elegí cómo se ve la plataforma. Se guarda en este navegador y se aplica al instante.",
+      "style": "Estilo",
+      "theme": "Tema",
+      "accessibility": "Accesibilidad",
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "dyslexia": "Modo dislexia",
@@ -6589,11 +6601,13 @@
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "accentSoberNote": "El estilo Sobrio usa su propia paleta. Tu color queda guardado y se ve en el estilo Arcade.",
       "palettes": "Paletas recomendadas",
-      "preview": "Previsualización de zonas clave:",
+      "preview": "Vista previa",
       "zoneButton": "Botón",
       "zoneSidebar": "Sidebar",
       "zoneFocus": "Foco",
-      "freePicker": "Selector libre · Espectro 2D",
+      "zoneSidebarItem": "Inicio",
+      "zoneFocusField": "Escribí…",
+      "freePicker": "O un color propio (código)",
       "spectrum": "Espectro de color",
       "hue": "Tono del espectro",
       "hex": "Código hexadecimal de color",
@@ -6615,7 +6629,9 @@
       "manageSessions": "Administrar sesiones",
       "mustChangeTitle": "Actualizá tu contraseña",
       "mustChange": "Te pedimos actualizar tu contraseña para asegurar tu cuenta antes del próximo ingreso.",
-      "lead": "Gestioná la contraseña de tu cuenta institucional."
+      "lead": "Gestioná la contraseña de tu cuenta institucional.",
+      "accessTitle": "Acceso a la cuenta",
+      "sessionTitle": "Sesión"
     },
     "notificationPreferences": {
       "title": "Notificaciones de solicitudes de acceso",
@@ -6669,7 +6685,9 @@
       "device": "Dispositivo",
       "actions": "Acciones",
       "othersTitle": "Otras sesiones",
-      "othersEmpty": "No tenés otras sesiones abiertas."
+      "othersEmpty": "No tenés otras sesiones abiertas.",
+      "noun": "sesiones",
+      "othersCount": "{{ count }} sesiones"
     },
     "terms": {
       "title": "Términos y condiciones",
@@ -7471,7 +7489,7 @@
     },
     "assistantKey": {
       "title": "Mi key de IA",
-      "intro": "Podés usar tu propia key de IA, del proveedor que ofrezca tu organización, en el asistente del IDE cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "intro": "Conectá el proveedor que quieras usar en el asistente del IDE. Tus datos de acceso se guardan cifrados y nunca se vuelven a mostrar.",
       "loading": "Cargando tu key de IA",
       "retry": "Reintentar",
       "loadError": "No pudimos cargar tu key de IA.",
@@ -7520,7 +7538,8 @@
         "save": "Guardar key",
         "rotate": "Reemplazar key",
         "delete": "Eliminar",
-        "makePrimary": "Hacer principal"
+        "makePrimary": "Hacer principal",
+        "cancel": "Cancelar"
       },
       "deleteConfirm": {
         "title": "Eliminar la key",
@@ -7642,6 +7661,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} puede guardar lo que se le envía, pero no es visible para el dueño de la key.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} puede guardar lo que se le envía y mostrarlo a quien administra la cuenta. Usá una key tuya, no de otra persona.",
         "UNKNOWN": "No sabemos cómo {{ provider }} retiene lo que se le envía. Usá solo una key tuya y no envíes datos que no quieras compartir."
+      },
+      "codex": {
+        "title": "Conectar tu cuenta de ChatGPT",
+        "lead": "Si tenés ChatGPT Plus o Pro, podés usar los modelos de Codex en el asistente sin crear una key de API. Vas a autorizar el acceso en la página de ChatGPT con un código.",
+        "connectedAs": "Tu cuenta de ChatGPT está conectada ({{ mask }}).",
+        "consent": {
+          "extra": "Se guardan los tokens de acceso de tu cuenta, cifrados, solo para el asistente de tus prácticas. Podés desconectarla cuando quieras eliminándola de tus keys guardadas."
+        },
+        "actions": {
+          "connect": "Conectar con ChatGPT",
+          "reconnect": "Reconectar ChatGPT",
+          "cancel": "Cancelar",
+          "newCode": "Generar otro código",
+          "retry": "Reintentar",
+          "dismiss": "Entendido",
+          "disconnect": "Desconectar"
+        },
+        "steps": {
+          "title": "Seguí estos pasos",
+          "open": "Abrí la página de ChatGPT",
+          "openLink": "Abrir la página de ChatGPT",
+          "newTab": "(se abre en una pestaña nueva)",
+          "signIn": "Iniciá sesión con tu cuenta de ChatGPT Plus o Pro. Es tu cuenta personal: no hace falta crear una key de API.",
+          "code": "Ingresá este código",
+          "codeLabel": "Código de verificación",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "copyError": "No se pudo copiar: seleccioná el código y copialo a mano.",
+          "confirm": "Confirmá el acceso y volvé a esta pestaña. La conexión se completa sola."
+        },
+        "status": {
+          "starting": "Pidiendo un código a ChatGPT…",
+          "waiting": "Esperando que autorices el acceso…",
+          "timeLeft": "El código vence en",
+          "timeExpired": "Vencido",
+          "connected": "¡Listo! Tu cuenta de ChatGPT quedó conectada."
+        },
+        "errors": {
+          "expired": "El código venció o ya no es válido. Generá uno nuevo.",
+          "startFailed": "No pudimos pedir el código a ChatGPT. Probá de nuevo en unos minutos.",
+          "pollFailed": "Perdimos la conexión mientras esperábamos tu autorización. Probá de nuevo.",
+          "inProgress": {
+            "seconds": "Ya hay una conexión con ChatGPT en curso. Volvé a intentar en {{ count }} s.",
+            "minutes": "Ya hay una conexión con ChatGPT en curso. Volvé a intentar en {{ count }} min.",
+            "unknown": "Ya hay una conexión con ChatGPT en curso. Esperá unos minutos y volvé a intentar."
+          },
+          "generic": "No pudimos conectar tu cuenta de ChatGPT. Probá de nuevo."
+        },
+        "stepper": {
+          "consent": "Aceptar",
+          "authorize": "Autorizar",
+          "done": "Listo"
+        }
+      },
+      "providers": {
+        "title": "Proveedores de IA"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "connected": "Conectados",
+        "idle": "Sin conectar"
+      },
+      "count": "{{ connected }} de {{ total }} conectados",
+      "view": {
+        "label": "Vista",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "provider": {
+        "method": {
+          "account": "Iniciar sesión",
+          "key": "Key de API"
+        },
+        "status": {
+          "connected": "Conectado",
+          "idle": "Sin conectar"
+        },
+        "connect": "Conectar",
+        "manage": "Administrar",
+        "connectAria": "Conectar {{ provider }}",
+        "manageAria": "Administrar {{ provider }}"
+      },
+      "empty": {
+        "title": "No hay proveedores en este filtro",
+        "text": "Probá con otro filtro para ver tus proveedores.",
+        "clear": "Limpiar filtros"
+      },
+      "drawer": {
+        "close": "Cerrar",
+        "stored": "Key guardada: {{ mask }}"
       }
     }
   },
@@ -12013,7 +12123,7 @@
       "practice": {
         "title": "Desafío de práctica",
         "backHome": "Volver al inicio",
-        "banner": "Práctica — no cuenta para tu cursada. No suma XP ni monedas ni gasta vidas.",
+        "backCourse": "Volver al curso",
         "resultNote": "En un desafío real, aprobar te da XP y monedas. Acá no se acreditó nada: es solo para que conozcas la pantalla.",
         "restart": "Volver a intentar"
       },
@@ -16332,7 +16442,12 @@
           "subtitle": "Acceso directo a dashboards de indicadores y reportes",
           "all": "Ver todos",
           "view": "Ver dashboard",
-          "previewUnavailable": "No hay datos de vista previa disponibles."
+          "previewUnavailable": "No hay datos de vista previa disponibles.",
+          "economy": {
+            "coinsEarned": "Emitidas",
+            "coinsSpent": "Consumidas",
+            "coinsReserved": "Reservadas"
+          }
         },
         "updatedAt": "Actualizado {{ time }}"
       },
@@ -19230,6 +19345,7 @@
     "stepper": {
       "account": "Tu cuenta",
       "security": "Seguridad",
+      "equipment": "Equipo",
       "repositories": "Repositorios",
       "style": "Tu estilo"
     },
@@ -19239,6 +19355,9 @@
       },
       "security": {
         "title": "Doble verificación"
+      },
+      "equipment": {
+        "title": "Prepará tu equipo"
       },
       "repositories": {
         "title": "Vinculá un proveedor"
@@ -19317,6 +19436,10 @@
         "arcadeHint": "Pixel, color y un robot que vuela.",
         "sober": "Sobrio",
         "soberHint": "Simple y sin distracciones."
+      },
+      "equipment": {
+        "body": "Descargá ahora, en tu casa y con buena conexión, lo que necesitás para los desafíos prácticos. Abrí la app con este comando.",
+        "continue": "Continuar a la plataforma"
       },
       "repositories": {
         "body": "Con uno alcanza. Usá la cuenta con el mismo mail de tu invitación."
@@ -33552,6 +33675,10 @@
         "label": "Identificador",
         "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
       },
+      "displayName": {
+        "label": "Nombre visible (opcional)",
+        "hint": "Nombre legible que verá el alumno, por ejemplo “API de alumnos”. Hasta 60 caracteres. Si lo dejás vacío se usa el identificador."
+      },
       "rootPath": {
         "label": "Carpeta raíz",
         "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
@@ -33566,6 +33693,8 @@
       "errors": {
         "required": "Completá este campo.",
         "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "displayNameTooLong": "El nombre visible puede tener como máximo 60 caracteres.",
+        "displayNameInvalid": "El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.",
         "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
         "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
         "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
@@ -45501,9 +45630,23 @@
     "previous": "Anterior",
     "done": "¡A jugar!",
     "close": "Cerrar recorrido",
+    "skip": "Saltar",
+    "practiceUnit": {
+      "title": "Unidad de prueba",
+      "badge": "Práctica",
+      "status": "Práctica",
+      "theory": {
+        "name": "Desafío teórico de prueba",
+        "detail": "Teórico · no suma XP ni monedas"
+      },
+      "practical": {
+        "name": "Desafío práctico de prueba",
+        "detail": "Práctico · no suma XP ni monedas"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "¡Bienvenido a AulaQuest!",
+        "title": "¡Bienvenido a {{ name }}!",
         "body": "Acá aprendés jugando. Soy tu guía: te muestro lo básico en un minuto."
       },
       "homeCourses": {
@@ -45545,6 +45688,19 @@
       "courseNav": {
         "title": "Más del curso",
         "body": "Acá están tu progreso, el ranking y la comunidad."
+      },
+      "theory": {
+        "title": "Entrá al desafío teórico de prueba",
+        "body": "Así se entra a un desafío: tocá su nombre en la unidad. Es solo práctica, no suma XP ni monedas."
+      },
+      "theoryDone": {
+        "title": "¡Terminaste el desafío de prueba!",
+        "body": "Así se resuelve un desafío teórico. Volvé a tu curso para seguir con el práctico.",
+        "action": "Volver al curso"
+      },
+      "practical": {
+        "title": "Ahora, el desafío práctico de prueba",
+        "body": "Se resuelve en la app de escritorio, con el equipo que ya preparaste. Tocá su nombre para ver cómo abrirla."
       },
       "goShop": {
         "title": "Vamos a la tienda",
