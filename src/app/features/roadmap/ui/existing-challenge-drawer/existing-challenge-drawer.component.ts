@@ -7,6 +7,7 @@ import {
   linkedSignal,
   model,
   output,
+  signal,
   untracked,
 } from '@angular/core';
 
@@ -17,6 +18,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericOptionCards,
+  GenericPagination,
   GenericSegmented,
   GenericSpinner,
   type GenericOptionCard,
@@ -24,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   ChallengePoolChoices,
@@ -33,6 +36,12 @@ import type {
 
 /** Filter values offered by the drawer's type switch. */
 type ExistingChallengeFilter = 'ALL' | ChallengePoolType;
+
+/** Default number of challenges per drawer page (fits ~8 compact 63 px rows). */
+const DEFAULT_PAGE_SIZE = 8;
+
+/** Page size choices offered by the drawer paginator. */
+const PAGE_SIZE_OPTIONS: number[] = [8, 16, 32];
 
 const DIFFICULTY_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
   easy: 'BASIC',
@@ -57,19 +66,24 @@ function normalizeSearchText(value: string): string {
 @Component({
   selector: 'app-existing-challenge-drawer',
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
     GenericOptionCards,
+    GenericPagination,
     GenericSegmented,
     GenericSpinner,
     OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './existing-challenge-drawer.component.html',
-  styleUrl: './existing-challenge-drawer.component.css',
+  styleUrls: [
+    '../../../../shared/ui/table-pager/table-pager.css',
+    './existing-challenge-drawer.component.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExistingChallengeDrawerComponent {
@@ -137,9 +151,45 @@ export class ExistingChallengeDrawerComponent {
     });
   });
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
+
+  /**
+   * Zero-based page index shown in the drawer. Lands on the page containing `value()` when
+   * opened (or when the pool becomes ready), and resets to page 0 when filters change.
+   */
+  protected readonly page = linkedSignal<{ open: boolean; ready: boolean }, number>({
+    source: () => ({ open: this.open(), ready: this.status() === 'ready' }),
+    computation: (next, previous) => {
+      if (!next.open || !next.ready) return 0;
+      if (!previous || !previous.source.open || !previous.source.ready) {
+        return untracked(() => this.pageOfValue());
+      }
+      return previous.value;
+    },
+  });
+
+  protected readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredItems().length / this.pageSize())),
+  );
+
+  protected readonly currentPage = computed(() => Math.min(this.page(), this.totalPages() - 1));
+
+  protected readonly pagedItems = computed<readonly ChallengePoolItem[]>(() => {
+    const size = this.pageSize();
+    const start = this.currentPage() * size;
+    return this.filteredItems().slice(start, start + size);
+  });
+
+  protected readonly showPager = computed(
+    () =>
+      this.status() === 'ready' &&
+      this.filteredItems().length > Math.min(this.pageSize(), PAGE_SIZE_OPTIONS[0]),
+  );
+
   protected readonly challengeOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return this.filteredItems().map(item => ({
+    return this.pagedItems().map(item => ({
       value: item.challengeId,
       title: item.title,
       description: this.formatMeta(item),
@@ -148,10 +198,28 @@ export class ExistingChallengeDrawerComponent {
 
   protected readonly canConfirm = computed(() => this.status() === 'ready' && !!this.pending());
 
+  protected setQuery(value: string): void {
+    if (value === this.query()) return;
+    this.query.set(value);
+    this.page.set(0);
+  }
+
   protected setFilter(value: string): void {
-    if (value === 'ALL' || value === 'THEORETICAL' || value === 'PRACTICAL') {
-      this.filter.set(value);
-    }
+    if (value !== 'ALL' && value !== 'THEORETICAL' && value !== 'PRACTICAL') return;
+    if (value === this.filter()) return;
+    this.filter.set(value);
+    this.page.set(0);
+  }
+
+  protected setPage(nextPage: number): void {
+    const last = Math.max(0, this.totalPages() - 1);
+    this.page.set(Math.min(Math.max(0, nextPage), last));
+  }
+
+  protected setPageSize(size: number): void {
+    if (!Number.isInteger(size) || size < 1) return;
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   protected selectChallenge(challengeId: string | undefined): void {
@@ -167,6 +235,14 @@ export class ExistingChallengeDrawerComponent {
     if (!this.canConfirm() || !selectedId) return;
     this.chosen.emit(selectedId);
     this.open.set(false);
+  }
+
+  private pageOfValue(): number {
+    const current = this.value();
+    if (!current) return 0;
+    const index = this.items().findIndex(item => item.challengeId === current);
+    if (index < 0) return 0;
+    return Math.floor(index / this.pageSize());
   }
 
   private formatMeta(item: ChallengePoolItem): string {

@@ -14,7 +14,8 @@
       [labelHidden]="true"
       [placeholder]="'challengeNodeCreate.existingDrawer.searchPlaceholder' | t"
       [disabled]="status() !== 'ready'"
-      [(value)]="query"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
     />
 
     <generic-segmented
@@ -58,6 +59,27 @@
             [value]="pending() ?? undefined"
             (valueChange)="selectChallenge($event)"
           />
+          @if (showPager()) {
+            <div class="pager-row">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="currentPage()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                [total]="filteredItems().length"
+                [noun]="'challengeNodeCreate.existingDrawer.pagination.noun' | t"
+                [showingLabel]="'challengeNodeCreate.existingDrawer.pagination.showing' | t"
+                [ofLabel]="'challengeNodeCreate.existingDrawer.pagination.of' | t"
+                [pageSizeLabel]="'challengeNodeCreate.existingDrawer.pagination.pageSize' | t"
+                [navLabel]="'challengeNodeCreate.existingDrawer.pagination.nav' | t"
+                [previousLabel]="'challengeNodeCreate.existingDrawer.pagination.previous' | t"
+                [nextLabel]="'challengeNodeCreate.existingDrawer.pagination.next' | t"
+                [pageLabel]="'challengeNodeCreate.existingDrawer.pagination.page' | t"
+                (pageChange)="setPage($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
+          }
         }
       }
     }

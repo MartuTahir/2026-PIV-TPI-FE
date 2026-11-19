@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -10,6 +11,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericOptionCards,
+  GenericPagination,
   GenericSegmented,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -372,5 +374,346 @@ describe('ExistingChallengeDrawerComponent', () => {
     typeSearch(fixture, 'inexistente');
     expect(fixture.debugElement.query(By.directive(GenericOptionCards))).toBeNull();
     expect(rootOf(fixture).textContent).toContain('No hay desafíos con ese nombre.');
+  });
+
+  function buildPool(count: number): ChallengePoolItem[] {
+    return Array.from({ length: count }, (_, index) => {
+      const number = index + 1;
+      const padded = String(number).padStart(2, '0');
+      return {
+        challengeId: `ch-${number}`,
+        type: index < Math.ceil(count / 2) ? 'THEORETICAL' : 'PRACTICAL',
+        title: `Desafío ${padded}`,
+        difficulty: 'MEDIUM',
+        authorId: 'author-1',
+      };
+    });
+  }
+
+  function pagerOf(fixture: ComponentFixture<DrawerHostComponent>): GenericPagination | null {
+    const debugEl = fixture.debugElement.query(By.directive(GenericPagination));
+    return debugEl ? (debugEl.componentInstance as GenericPagination) : null;
+  }
+
+  function clickPageButton(
+    fixture: ComponentFixture<DrawerHostComponent>,
+    pageNumber: number,
+  ): void {
+    const button = rootOf(fixture).querySelector<HTMLButtonElement>(
+      `generic-pagination button[aria-label="Página ${pageNumber}"]`,
+    )!;
+    button.click();
+    fixture.detectChanges();
+  }
+
+  it('paginates 20 items into 3 pages of 8, 8, and 4 with translated labels and page-size options [8, 16, 32]', async () => {
+    const fixture = await createHost({ items: buildPool(20) });
+
+    const pagerRow = rootOf(fixture).querySelector('.drawer-body .pager-row');
+    expect(pagerRow).not.toBeNull();
+    const cardsEl = rootOf(fixture).querySelector('.drawer-body generic-option-cards');
+    expect(cardsEl?.nextElementSibling).toBe(pagerRow);
+
+    const pager = pagerOf(fixture)!;
+    expect(pager).not.toBeNull();
+    expect(pager.pageSize()).toBe(8);
+    expect(pager.pageSizeOptions()).toEqual([8, 16, 32]);
+    expect(pager.total()).toBe(20);
+    expect(pager.pages()).toBe(3);
+    expect(pager.current()).toBe(0);
+
+    const pagerText = pagerRow!.textContent ?? '';
+    expect(pagerText).toContain('Mostrando');
+    expect(pagerText).toContain('1–8');
+    expect(pagerText).toContain('de');
+    expect(pagerText).toContain('20');
+    expect(pagerText).toContain('desafíos');
+    expect(
+      rootOf(fixture).querySelector('generic-pagination nav')?.getAttribute('aria-label'),
+    ).toBe('Paginación de desafíos existentes desafíos');
+
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-1',
+      'ch-2',
+      'ch-3',
+      'ch-4',
+      'ch-5',
+      'ch-6',
+      'ch-7',
+      'ch-8',
+    ]);
+
+    clickPageButton(fixture, 2);
+    expect(pager.current()).toBe(1);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-9',
+      'ch-10',
+      'ch-11',
+      'ch-12',
+      'ch-13',
+      'ch-14',
+      'ch-15',
+      'ch-16',
+    ]);
+
+    clickPageButton(fixture, 3);
+    expect(pager.current()).toBe(2);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-17',
+      'ch-18',
+      'ch-19',
+      'ch-20',
+    ]);
+  });
+
+  it('supports changing page size and resets to page 1', async () => {
+    const fixture = await createHost({ items: buildPool(20) });
+
+    clickPageButton(fixture, 2);
+    expect(pagerOf(fixture)!.current()).toBe(1);
+
+    pagerOf(fixture)!.pickPageSize('16');
+    fixture.detectChanges();
+
+    expect(pagerOf(fixture)!.pageSize()).toBe(16);
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(pagerOf(fixture)!.pages()).toBe(2);
+    expect(radioInputs(fixture)).toHaveLength(16);
+
+    clickPageButton(fixture, 2);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-17',
+      'ch-18',
+      'ch-19',
+      'ch-20',
+    ]);
+
+    pagerOf(fixture)!.pickPageSize('32');
+    fixture.detectChanges();
+    expect(pagerOf(fixture)).not.toBeNull();
+    expect(radioInputs(fixture)).toHaveLength(20);
+  });
+
+  it('resets to page 1 when the search query or type filter changes', async () => {
+    const fixture = await createHost({ items: buildPool(20) });
+
+    clickPageButton(fixture, 2);
+    expect(pagerOf(fixture)!.current()).toBe(1);
+
+    typeSearch(fixture, 'Desafío 1');
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(pagerOf(fixture)!.total()).toBe(10);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-10',
+      'ch-11',
+      'ch-12',
+      'ch-13',
+      'ch-14',
+      'ch-15',
+      'ch-16',
+      'ch-17',
+    ]);
+
+    clickPageButton(fixture, 2);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-18', 'ch-19']);
+
+    typeSearch(fixture, '');
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-1',
+      'ch-2',
+      'ch-3',
+      'ch-4',
+      'ch-5',
+      'ch-6',
+      'ch-7',
+      'ch-8',
+    ]);
+
+    clickPageButton(fixture, 3);
+    expect(pagerOf(fixture)!.current()).toBe(2);
+
+    const [allBtn, theoreticalBtn, practicalBtn] = filterButtons(fixture);
+    theoreticalBtn.click();
+    fixture.detectChanges();
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(pagerOf(fixture)!.total()).toBe(10);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-1',
+      'ch-2',
+      'ch-3',
+      'ch-4',
+      'ch-5',
+      'ch-6',
+      'ch-7',
+      'ch-8',
+    ]);
+
+    clickPageButton(fixture, 2);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual(['ch-9', 'ch-10']);
+
+    practicalBtn.click();
+    fixture.detectChanges();
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-11',
+      'ch-12',
+      'ch-13',
+      'ch-14',
+      'ch-15',
+      'ch-16',
+      'ch-17',
+      'ch-18',
+    ]);
+
+    clickPageButton(fixture, 2);
+    allBtn.click();
+    fixture.detectChanges();
+    expect(pagerOf(fixture)!.current()).toBe(0);
+  });
+
+  it('keeps pending selection across page changes and still confirms it', async () => {
+    const fixture = await createHost({ items: buildPool(20), value: null });
+    const host = fixture.componentInstance;
+
+    const [, confirmBtn] = footerButtons(fixture);
+    expect(confirmBtn.disabled()).toBe(true);
+
+    const thirdRadio = radioInputs(fixture)[2];
+    thirdRadio.click();
+    thirdRadio.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(confirmBtn.disabled()).toBe(false);
+
+    clickPageButton(fixture, 2);
+    expect(radioInputs(fixture).some(input => input.checked)).toBe(false);
+    expect(confirmBtn.disabled()).toBe(false);
+
+    clickPageButton(fixture, 1);
+    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-3');
+
+    clickPageButton(fixture, 3);
+    expect(confirmBtn.disabled()).toBe(false);
+    footerNativeButtons(fixture)[1].click();
+    fixture.detectChanges();
+
+    expect(host.onChosen).toHaveBeenCalledExactlyOnceWith('ch-3');
+    expect(host.open()).toBe(false);
+  });
+
+  it('opens on the page containing the already-chosen value and resets when reopened without one', async () => {
+    const fixture = await createHost({ open: false, items: buildPool(20), value: 'ch-18' });
+    const host = fixture.componentInstance;
+
+    host.open.set(true);
+    fixture.detectChanges();
+
+    expect(pagerOf(fixture)!.current()).toBe(2);
+    expect(radioInputs(fixture).map(input => input.value)).toEqual([
+      'ch-17',
+      'ch-18',
+      'ch-19',
+      'ch-20',
+    ]);
+    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-18');
+
+    // Searching while opened on a deep page still resets to page 1.
+    typeSearch(fixture, 'Desafío 1');
+    expect(pagerOf(fixture)!.current()).toBe(0);
+
+    footerNativeButtons(fixture)[0].click();
+    fixture.detectChanges();
+
+    host.value.set('ch-10');
+    host.open.set(true);
+    fixture.detectChanges();
+    expect(pagerOf(fixture)!.current()).toBe(1);
+    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-10');
+
+    footerNativeButtons(fixture)[0].click();
+    fixture.detectChanges();
+
+    host.value.set(null);
+    host.open.set(true);
+    fixture.detectChanges();
+    expect(pagerOf(fixture)!.current()).toBe(0);
+    expect(radioInputs(fixture).some(input => input.checked)).toBe(false);
+  });
+
+  it('keeps arrow-key radio navigation scoped to the visible page', async () => {
+    const fixture = await createHost({ items: buildPool(20) });
+
+    const page1Radios = radioInputs(fixture);
+    expect(page1Radios).toHaveLength(8);
+
+    page1Radios[7].focus();
+    page1Radios[7].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-1');
+    expect(pagerOf(fixture)!.current()).toBe(0);
+
+    radioInputs(fixture)[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+    );
+    fixture.detectChanges();
+
+    expect(radioInputs(fixture).find(input => input.checked)?.value).toBe('ch-8');
+    expect(pagerOf(fixture)!.current()).toBe(0);
+  });
+
+  it('hides the pager in loading, error, empty, single-page, and no-results states', async () => {
+    const fixture = await createHost({ status: 'loading', items: buildPool(20) });
+    const host = fixture.componentInstance;
+    expect(pagerOf(fixture)).toBeNull();
+
+    host.status.set('error');
+    fixture.detectChanges();
+    expect(pagerOf(fixture)).toBeNull();
+
+    host.status.set('empty');
+    host.items.set([]);
+    fixture.detectChanges();
+    expect(pagerOf(fixture)).toBeNull();
+
+    host.status.set('ready');
+    host.items.set(buildPool(8));
+    fixture.detectChanges();
+    expect(pagerOf(fixture)).toBeNull();
+
+    host.items.set(buildPool(20));
+    fixture.detectChanges();
+    expect(pagerOf(fixture)).not.toBeNull();
+
+    typeSearch(fixture, 'inexistente');
+    expect(pagerOf(fixture)).toBeNull();
+
+    typeSearch(fixture, '');
+    expect(pagerOf(fixture)).not.toBeNull();
+  });
+
+  it('announces page changes politely via AnnouncePaginationDirective', async () => {
+    vi.useFakeTimers();
+    try {
+      const announce = vi.fn().mockResolvedValue(undefined);
+      await TestBed.configureTestingModule({
+        imports: [DrawerHostComponent],
+        providers: [provideSpanishI18n(), { provide: LiveAnnouncer, useValue: { announce } }],
+      }).compileComponents();
+
+      const fixture = TestBed.createComponent(DrawerHostComponent);
+      fixture.componentInstance.items.set(buildPool(20));
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(announce).not.toHaveBeenCalled();
+
+      clickPageButton(fixture, 2);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(announce).toHaveBeenCalledExactlyOnceWith('Mostrando 9–16 de 20 desafíos', 'polite');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
