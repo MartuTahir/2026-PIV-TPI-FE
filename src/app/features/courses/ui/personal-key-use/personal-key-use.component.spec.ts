@@ -610,6 +610,48 @@ describe('PersonalKeyUseComponent', () => {
       expect(buttons(host)).not.toContain('Volver a la IA de la organización');
     });
 
+    it('underOrganization_theOptionNamesTheOrganizationModel_andTheButtonGoesBackToIt', () => {
+      const host = render({
+        effectiveMode: 'ORGANIZATION',
+        platformModel: 'opencode-fede · big-pickle',
+        row: row({ state: 'mine', activation: activation() }),
+      });
+
+      expect(host.querySelector('.opt-title')?.textContent?.trim()).toBe('IA de la organización');
+      expect(host.textContent).toContain('opencode-fede · big-pickle');
+      expect(buttons(host)).toContain('Volver a la IA de la organización');
+      expect(host.querySelector('[data-part="stop-hint"]')).toBeNull();
+    });
+
+    it('underTeacherKeyOnly_theOwnerTurnsOffTheKey_andIsToldTheFunctionStaysUnavailable', () => {
+      const host = render({
+        effectiveMode: 'TEACHER_KEY_ONLY',
+        platformModel: 'opencode-fede · big-pickle',
+        row: row({ state: 'mine', activation: activation(), summary: 'Usa tu key: Mi Groq' }),
+      });
+
+      const text = host.textContent ?? '';
+      expect(host.querySelector('.opt-title')?.textContent?.trim()).toBe('Sin key del docente');
+      expect(text).not.toContain('IA de la organización');
+      expect(text).not.toContain('opencode-fede');
+      expect(buttons(host)).toContain('Desactivar mi key');
+      expect(buttons(host)).not.toContain('Volver a la IA de la organización');
+      expect(host.querySelector('[data-part="stop-hint"]')?.textContent).toContain(
+        'queda no disponible',
+      );
+    });
+
+    it('underTeacherKeyOnly_aManagerTurnsOffAnotherTeachersKey_notTheirOwn', () => {
+      const host = render({
+        effectiveMode: 'TEACHER_KEY_ONLY',
+        isManager: true,
+        row: row({ state: 'other', activation: activation({ mine: false }) }),
+      });
+
+      expect(buttons(host)).toContain('Desactivar la key');
+      expect(buttons(host)).not.toContain('Desactivar mi key');
+    });
+
     it('aForbiddenAnswerIsExplainedInTheDrawer', () => {
       const host = render({
         isManager: true,

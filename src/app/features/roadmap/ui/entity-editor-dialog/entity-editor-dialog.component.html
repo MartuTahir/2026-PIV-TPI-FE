@@ -764,6 +764,18 @@
                     <generic-icon name="sort" [size]="16" />
                     {{ 'entityEditor.challengePicker.change' | t }}
                   </generic-button>
+                  <!-- The detail page is where a DRAFT is published; the catalog that linked it was retired. -->
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [href]="'/challenges/' + challengeId()"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <generic-icon name="link" [size]="16" />
+                    {{ 'entityEditor.challengePicker.openDetail' | t }}
+                  </a>
                   @if (chosenQuizEdit(); as availability) {
                     <app-quiz-edit-action
                       [availability]="availability"

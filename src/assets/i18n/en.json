@@ -1158,8 +1158,8 @@
     },
     "profile": {
       "title": "Set up my computer",
-      "lead": "Download at home what you need for the practical challenges.",
-      "action": "Set up my computer"
+      "lead": "Before your first practical challenge, follow a step-by-step guide to what you need to install and set up on your computer.",
+      "action": "View the setup guide"
     }
   },
   "practicalEnvironment": {
@@ -1625,7 +1625,11 @@
       "short_functions": "Short and simple functions",
       "single_responsibility": "Single responsibility",
       "student_tests": "Tests written by the student",
-      "text_count": "Text count in the project"
+      "text_count": "Text count in the project",
+      "aiPending": "The AI is still grading this criterion",
+      "aiNextAttempt": "Next attempt: {{ time }}",
+      "strengths": "What is going well",
+      "improvements": "What to improve"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
@@ -2442,7 +2446,25 @@
       "errors": {
         "generic": "Try again in a few minutes."
       }
-    }
+    },
+    "provisional": {
+      "badge": "Provisional grade",
+      "body": "The AI part is still being graded; the grade updates by itself."
+    },
+    "aiRetry": {
+      "action": "Retry the AI now",
+      "busy": "Retrying…",
+      "region": "AI grading",
+      "done": "Request sent: the AI is grading now and the grade updates by itself.",
+      "error": "The AI retry could not be requested. Try again in a moment."
+    },
+    "gradedWith": {
+      "personal": "Graded with: your key ({{ model }})",
+      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
+      "organization": "Graded with: organization key ({{ model }})",
+      "unknownModel": "model not reported"
+    },
+    "aiNotes": "AI notes for the teacher"
   },
   "challengeForm": {
     "titleCheck": {
@@ -5673,6 +5695,7 @@
       "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}».",
       "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
@@ -5768,6 +5791,7 @@
       "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
       "duplicateValue": "Another badge already has this name or the same criterion and value.",
       "streakName": "Consistency · {{ value }} days",
+      "streakNameOne": "Consistency · {{ value }} day",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
@@ -5884,6 +5908,7 @@
       "wallet": "Inventory",
       "resources": "Wallet",
       "backpack": "Backpack",
+      "gameRooms": "Game Room",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -6763,7 +6788,6 @@
       "title": "Account activity",
       "last": "Last access",
       "memberSince": "Member since",
-      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {
@@ -6798,7 +6822,9 @@
     },
     "details": {
       "title": "Profile details",
-      "subtitle": "Optional information about you that you can fill in and change.",
+      "subtitle": "Optional information you can fill in and change. It is edited in a side panel.",
+      "drawerTitle": "Edit details",
+      "drawerSubtitle": "Everything is optional. What you fill in shows on your profile.",
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
@@ -7697,13 +7723,15 @@
     "unidentifiedStudent": "We could not identify the student",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
-    "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
+    "restrictedLocked": "This challenge is only enabled for some students of the course. If you think this is a mistake, check with your teacher.",
     "action": "Audience",
+    "actionTooltip": "Choose which students can start this challenge",
+    "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
     "modifiedBy": "Modified by {{ name }} on {{ date }}",
     "modifiedAt": "Modified on {{ date }}",
     "modifiedNobody": "Unchanged since it was created",
     "drawerTitle": "Who can take it",
-    "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can.",
+    "drawerDescription": "Pick the groups and students who can start this challenge, or leave it on All students.",
     "continue": "Continue",
     "cancel": "Cancel"
   },
@@ -9287,7 +9315,12 @@
         "leader": "Leading bid",
         "yourBid": "Your bid",
         "noBid": "You haven't bid in this auction yet.",
-        "place": "Place {{ n }}"
+        "place": "Place {{ n }}",
+        "announce": {
+          "outbid": "You were outbid. The leading bid is now {{ n }} coins.",
+          "leading": "You're back in first place.",
+          "position": "You're now in place {{ position }} of {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Bid",
@@ -10318,6 +10351,7 @@
           "amount": "Amount",
           "placedAt": "Date and time",
           "statusHeader": "Status",
+          "newBid": "New bid",
           "status": {
             "WINNING": "Winning",
             "ACTIVE": "Current",
@@ -12216,6 +12250,8 @@
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "noSectionMaterialTitle": "This section has no material that AI can read",
+      "noSectionMaterial": "The recovery only uses the contents of this section, whether documents, repositories, videos or links. Add readable material or wait for it to finish processing.",
       "progressLabel": "Progress of the quiz creation",
       "steps": {
         "requesting": "Sending the request",
@@ -12227,6 +12263,9 @@
       },
       "cancel": "Cancel",
       "cancelHint": "If you cancel, the generator keeps working on the request and you can pick it up from \"Your requests\".",
+      "autoPreparing": "Preparing a proposal from the section contents…",
+      "autoAdjusting": "The material ran short; adjusting the number of questions…",
+      "autoRetry": "Retry",
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
@@ -17008,6 +17047,55 @@
         "unexpected": "Something went wrong. Try again."
       },
       "providers": {
+        "limits": {
+          "section": "Limits for calibration",
+          "load": "Load limits",
+          "loadFor": "Load limits of {{ model }}",
+          "clear": "Remove manually loaded limits",
+          "clearFor": "Remove manually loaded limits of {{ model }}",
+          "clearing": "Removing…",
+          "state": {
+            "provider": "Provider limits ✓",
+            "manual": "Loaded by hand by an admin",
+            "missing": "No certified limits: it cannot be used for calibration"
+          },
+          "title": "Load model limits",
+          "intro": "The provider does not publish these values and calibration needs them to build requests. Load them by hand from its documentation.",
+          "window": "Context window (tokens)",
+          "windowHint": "How much text the model accepts per request. Look it up in the provider's documentation; for example, deepseek-v4.1-flash: 1,000,000.",
+          "tokenizer": "Tokenizer",
+          "tokenizerHint": "Defines how tokens are counted. If unsure, pick the generic one; the OpenAI ones only for models of that family.",
+          "tokenizerPlaceholder": "Choose a tokenizer",
+          "reason": "Reason",
+          "reasonHint": "Why you load these values and where they come from (for example, a link to the documentation).",
+          "save": "Save limits",
+          "saving": "Saving…",
+          "clearTitle": "Remove the limits of {{ model }}",
+          "clearBody": "The model goes back to having no certified limits and cannot be used for calibration until they are loaded again.",
+          "tokenizers": {
+            "generic": "Generic (recommended for non-OpenAI models such as deepseek or claude)",
+            "o200k": "Modern OpenAI (GPT-OSS, GPT-4o)",
+            "cl100k": "Classic OpenAI (GPT-4, GPT-3.5)"
+          },
+          "errors": {
+            "windowRequired": "Enter the context window.",
+            "windowInteger": "It must be a whole number of tokens.",
+            "windowRange": "It must be between {{ min }} and {{ max }} tokens.",
+            "tokenizerRequired": "Choose a tokenizer.",
+            "reasonRequired": "Tell us the reason.",
+            "reasonShort": "The reason needs at least {{ reasonMin }} characters.",
+            "reasonLong": "The reason allows up to {{ reasonMax }} characters.",
+            "badRequest": "The data is not valid. Check it and try again.",
+            "forbidden": "You do not have permission to load limits.",
+            "notFound": "The model no longer exists. We refreshed the list.",
+            "providerPublishes": "The provider already publishes this value; there is no need to load it.",
+            "failed": "We could not save the change. Try again."
+          },
+          "toast": {
+            "saved": "Limits of {{ model }} loaded",
+            "cleared": "Limits of {{ model }} removed"
+          }
+        },
         "reorderHint": "The order is only visual and saved in this browser; it does not set usage priority.",
         "title": "LLM providers",
         "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
@@ -17523,6 +17611,24 @@
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
           "action": "Add a provider"
+        },
+        "practicalGrader": {
+          "title": "Admitted for grading",
+          "lede": "Models teachers can use with their own key to grade practical challenges.",
+          "emptyMeansAny": "If the list is empty, teachers can use any chat model to grade.",
+          "noneMarked": "No model marked: any chat model is admitted.",
+          "loadError": "The list could not be loaded",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Retry",
+          "empty": {
+            "title": "No models yet",
+            "body": "Add a provider with a chat model to mark it.",
+            "action": "Go to Providers"
+          },
+          "readOnly": "Read only: saving the list needs catalog write permission.",
+          "save": "Save list",
+          "saved": "List saved",
+          "saveFailed": "The list could not be saved"
         }
       },
       "policy": {
@@ -17572,6 +17678,7 @@
           "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
           "label": "Backup with the organization API key",
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "scheduledReadOnly": "A scheduled change does not modify the fallback or its cap: the current settings remain in effect. To change them, apply the change “Now”.",
           "subtitle": "What happens if the teacher API key fails.",
           "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
           "infoLabel": "How the backup works",
@@ -17656,24 +17763,6 @@
           "reason": "Reason: {{ reason }}",
           "open": "View history",
           "hide": "Hide history"
-        },
-        "fallbackUsage": {
-          "title": "Organization backup usage",
-          "lede": "How much the organization answered as a backup when a teacher's key could not, per course and function.",
-          "filterFunction": "Function",
-          "filterFrom": "From",
-          "filterTo": "To",
-          "allFunctions": "All functions",
-          "columnFunction": "Function",
-          "columnCourse": "Course",
-          "columnPeriod": "Period",
-          "columnCalls": "Backup calls",
-          "columnSpent": "Spent (USD)",
-          "columnCap": "Cap (USD)",
-          "noCap": "No cap",
-          "empty": "There was no backup usage in the chosen range.",
-          "loadError": "The backup usage report could not be loaded.",
-          "capReached": "Cap reached"
         },
         "who": {
           "title": "API credential",
@@ -18442,6 +18531,8 @@
           "note": "Students with at least one attempt in each week.",
           "weekColumn": "Week",
           "chartCaption": "Active students per week",
+          "studentsOne": "{{ count }} student",
+          "studentsMany": "{{ count }} students",
           "participation": {
             "caption": "Participation in the last full week ({{ date }})",
             "active": "With activity",
@@ -21200,7 +21291,7 @@
           "aiOff": "The course AI is disabled.",
           "publishTitle": "Publication",
           "publishSwitch": "Publish the challenges on import",
-          "publishHint": "With the switch off the challenges stay unpublished and their nodes disabled: you publish them later from the editor."
+          "publishHint": "With the switch off the challenges stay unpublished: their nodes are created but stay closed to students until you publish them from the editor."
         }
       }
     },
@@ -24562,6 +24653,11 @@
         "using": "Turning on…",
         "stop": "Stop using my key",
         "stopOther": "Go back to the organization AI",
+        "teacherOnlyTitle": "Without a teacher key",
+        "teacherOnlyNoKey": "In this mode only a teacher's key answers: without an active key, the function is unavailable.",
+        "stopTeacherOnly": "Turn off my key",
+        "stopTeacherOnlyOther": "Turn off the key",
+        "stopTeacherOnlyHint": "The function stays unavailable in the course until a teacher turns on their key.",
         "stopping": "Saving…",
         "platform": "Uses the organization AI.",
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
@@ -24628,6 +24724,7 @@
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…",
+        "notAllowedForGrading": "This model is no longer allowed for grading; pick another",
         "embeddingDimensions": "The model must give 768-dimension vectors.",
         "embeddingReindex": "Activating it reindexes the course documents with your key, which uses your provider balance.",
         "embeddingLexical": "While it reindexes, the tutor searches by text.",
@@ -25155,6 +25252,8 @@
         "loadTitle": "Could not load",
         "load": "Check the connection and try again.",
         "generic": "The operation could not be completed. Try again.",
+        "providerLimitsUnavailable": "The chosen model has no limits loaded: ask an administrator to load them in AI → Providers.",
+        "providerLimitsLink": "Load the limits",
         "startFailed": "We could not start the calibration. Check the chosen rubric and Golden Set and try again.",
         "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
@@ -26248,6 +26347,7 @@
     },
     "aiPolicy": {
       "reason": {
+        "courseAiDisabled": "AI is turned off for this course in Courses.",
         "off": "This function is disabled for this course.",
         "teacherKey": "A teacher’s key must be activated in this course.",
         "teacherKeyWithFallback": "A teacher’s key must be activated in this course. The organization’s fallback only covers failures of an active key."
@@ -28707,6 +28807,7 @@
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
       "challenge_unavailable": "This node's challenge is no longer available",
+      "challenge_not_published": "This challenge is not published yet",
       "date_restricted": "Available on {{ date }}",
       "exam_date_restricted": "Available on {{ date }} at {{ time }}",
       "lives_available": "Unlocks when you run out of lives."
@@ -29269,6 +29370,7 @@
       "confirmSelection": "Confirm selection",
       "selectionNotice": "The selection does not change until you confirm it.",
       "change": "Change challenge",
+      "openDetail": "View and publish",
       "editOriginal": "Edit original challenge",
       "confirmedShort": "Confirmed",
       "typeLabel": "Practical",
@@ -29897,6 +29999,7 @@
   "courseBuilder": {
     "unavailable": "Not available",
     "challengeUnavailable": "Challenge archived: pick another",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "available": "Available",
     "mandatory": "Mandatory",
     "optional": "Optional",
@@ -29934,6 +30037,7 @@
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "notAvailable": "Not available: students do not see it",
+    "challengeNotPublished": "Waiting for the challenge to be published",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
     "resourceOnlyBadge": "Resource without node",
@@ -30649,6 +30753,7 @@
     "date_restricted": "This challenge is not open on this date yet",
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
     "challenge_unavailable": "This node's challenge is no longer available",
+    "challenge_not_published": "This challenge is not published yet",
     "lives_available": "It can only be taken when you have no lives left"
   },
   "attemptEntry": {
@@ -32253,6 +32358,59 @@
       "CRITERION_NOT_APPLICABLE": "An active criterion does not apply to this language and is left out.",
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
+    },
+    "gradingKey": {
+      "chip": {
+        "personal": "Graded by: your key ({{ model }})",
+        "other": "Graded by: another teacher's key in the course",
+        "organization": "Graded by: the organization key",
+        "useMine": "Use my key",
+        "change": "Change",
+        "loading": "Looking up which key grades…",
+        "unknown": "We could not tell which key grades.",
+        "region": "Key that grades the AI evaluations"
+      },
+      "issue": {
+        "suspended": "Your key is suspended: the organization key grades.",
+        "unavailable": "Your key is not available: the organization key grades.",
+        "notAllowed": "The model of your key is no longer allowed for grading: the organization key grades."
+      },
+      "callout": {
+        "title": "The organization key grades the AI evaluations",
+        "body": "You can use your own key to grade them, without leaving the editor."
+      },
+      "drawer": {
+        "title": "Grading key",
+        "subtitle": "Choose the key and the model that grade the AI evaluations of this course.",
+        "step": "Step {{ current }} of {{ total }}",
+        "keyLabel": "Your key",
+        "noKeys": "You have not added any key yet.",
+        "keysLoadError": "We could not load your keys. Try again.",
+        "addKey": "Add a key",
+        "modelLabel": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelsLoading": "Looking up the models of your key…",
+        "modelsError": "We could not query the models of this key.",
+        "noModels": "This key offers no model admitted for grading.",
+        "termsTitle": "Terms of use of the data",
+        "termsLoading": "Loading the terms…",
+        "termsError": "We could not load the terms. Try again.",
+        "accept": "I have read and accept the terms",
+        "next": "Next",
+        "back": "Back",
+        "activate": "Activate for this course",
+        "activating": "Activating…",
+        "activated": "Your key is now active for grading",
+        "keyAdded": "Your key was added"
+      },
+      "errors": {
+        "notAllowed": "This model is not allowed for grading; pick another.",
+        "termsChanged": "The terms changed. Read them again and accept them to continue.",
+        "replaceTitle": "Another teacher already activated their key in this course",
+        "replaceBody": "If you continue, your key replaces theirs for grading.",
+        "replace": "Replace their key",
+        "generic": "We could not activate your key. Try again."
+      }
     },
     "gradingPlan": {
       "title": "Evaluation plan",
@@ -38090,7 +38248,8 @@
             "late": "Late",
             "score": "Average score",
             "noData": "No data",
-            "untitled": "Practical {{ number }}"
+            "untitled": "Practical {{ number }}",
+            "ai": "AI grading"
           },
           "noData": {
             "title": "No submissions yet",
@@ -38103,6 +38262,11 @@
           "forbidden": {
             "title": "You do not have access to the practicals",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "ai": {
+            "pending": "{{ count }} with AI pending",
+            "reviewRequired": "{{ count }} waiting for your review",
+            "keyFallbacks": "Your key failed {{ count }} times"
           }
         }
       },
@@ -41569,7 +41733,85 @@
     "goToRecovery": "Go to the recovery node",
     "backToRoadmap": "Back to the roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Life recovery",
+    "drawerTitle": "Life recovery",
+    "drawerSubtitle": "The challenges of this section rotate when the student has already completed the active one or after a recovery attempt.",
+    "pendingSection": "Pending recovery",
+    "rotationSection": "Section challenges",
+    "pendingReview": "Review pending",
+    "empty": "There are no recovery challenges in this section yet.",
+    "newChallenge": "New challenge",
+    "review": "Review",
+    "saveDraft": "Save as draft",
+    "publishAndCreate": "Publish and create recovery",
+    "regenerate": "Regenerate",
+    "change": "Change",
+    "regenerateTitle": "Regenerate the proposal",
+    "regenerateBody": "You can save the current proposal as a draft before generating another one.",
+    "saveDraftRegenerate": "Save as draft",
+    "confirmRegenerate": "Confirm",
+    "changeTitle": "Change the recovery type",
+    "changeBody": "A proposal of the other modality is generated. You can save the current one as a draft or discard it.",
+    "saveAndChange": "Save as draft and change",
+    "discardAndChange": "Discard and change",
+    "regenerateFailed": "The proposal could not be regenerated. Try again.",
+    "generationExhausted": "The recovery could not be generated after several attempts. The section keeps the review pending.",
+    "retryExhausted": "The recovery could not be generated after several attempts.",
+    "reviewPending": "A recovery is pending review.",
+    "savedForReview": "Proposal saved. It is pending review.",
+    "published": "Recovery published.",
+    "saveFailed": "The recovery proposal could not be saved.",
+    "publishFailed": "The recovery could not be published. Try again.",
+    "genericError": "The recovery could not be completed.",
+    "activate": "Activate",
+    "resume": "Resume",
+    "defer": "Defer for now",
+    "retry": "Retry",
+    "active": "Active",
+    "rotation": "In rotation",
+    "draft": "Draft",
+    "steps": {
+      "challenge": "Type",
+      "content": "Content",
+      "review": "Review"
+    },
+    "type": {
+      "title": "Recovery type",
+      "label": "Modality",
+      "hint": "The automatic recovery creates a theoretical quiz from the section contents. The automatic practical one will be available later.",
+      "rules": "AI chooses the material, the number of questions (5 to 10), the types and the difficulties. You only review the result."
+    },
+    "actions": {
+      "review": "Review proposal",
+      "reviewBlocked": "Add the generated questions to continue."
+    },
+    "reviewStep": {
+      "next": "When published, the challenge is published and the section recovery is created or extended.",
+      "rulesTitle": "Fixed recovery rules",
+      "rulesBody": "The node is mandatory, does not consume lives and has no prerequisites. Publishing creates or extends the section recovery."
+    },
+    "modality": {
+      "theoretical": "Theoretical",
+      "practical": "Practical"
+    },
+    "status": {
+      "queued": "Queued",
+      "generating": "Generating recovery…",
+      "review": "Review pending",
+      "draftSaved": "Draft saved",
+      "deferred": "Deferred for now",
+      "publishing": "Publishing recovery…",
+      "failed": "Could not generate"
+    }
+  },
   "recoveryRequired": {
+    "short": "{{ count }} sections need a recovery node",
+    "shortAction": "Create",
+    "generatedTitle": "Recovery: {{ unit }}",
+    "generatedDescription": "Recovery challenge for “{{ unit }}”. Contents: {{ topics }}.",
+    "practicalInstruction": "Create the practical recovery challenge for “{{ unit }}” from these contents: {{ topics }}. Include the statement, the starter code, the tests and the rubric.",
+    "noTopics": "the section contents",
     "createHeading": "New recovery node",
     "manualHeading": "New recovery node in “{{ unit }}”",
     "created": "{{ count }} recovery nodes created",
@@ -43231,6 +43473,7 @@
     },
     "review": {
       "name": "Name",
+      "description": "Description",
       "type": "Type",
       "difficulty": "Difficulty",
       "threshold": "Passing grade",
@@ -44918,6 +45161,289 @@
       "unavailable": "I cannot answer from here right now. Try again later.",
       "blocked": "I could not process that message. Check it and try again.",
       "failed": "Your message could not be sent. Try again."
+    }
+  },
+  "casino": {
+    "title": "Game Room",
+    "picker": {
+      "subtitle": "Pick a course to see its game rooms.",
+      "loading": "Loading your courses",
+      "region": "Your courses",
+      "emptyTitle": "You have no active courses",
+      "emptyDescription": "Once you have an active course, its game rooms will show up here.",
+      "toCourses": "Go to my courses",
+      "enter": "View rooms",
+      "enterAria": "View the rooms of {{ name }}"
+    },
+    "rooms": {
+      "subtitleStaff": "The rooms you created in this course, its bank and the casino summary.",
+      "subtitleStudent": "The published rooms of this course and what you need to join.",
+      "back": "Pick another course",
+      "listTitle": "Rooms",
+      "region": "Rooms of the course",
+      "loading": "Loading the rooms",
+      "emptyStaffTitle": "This course has no rooms yet",
+      "emptyStaffDescription": "Once you create a roulette, blackjack or truco room it will show up here.",
+      "emptyStudentTitle": "There are no published rooms",
+      "emptyStudentDescription": "Once your teacher publishes a room it will show up here.",
+      "detail": "View details",
+      "detailAria": "View the details of {{ name }}",
+      "openNow": "Open now",
+      "closedNow": "Closed now",
+      "noun": "rooms",
+      "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} rooms)"
+    },
+    "detail": {
+      "back": "Rooms of the course",
+      "loading": "Loading the room"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "paused": "Paused"
+    },
+    "game": {
+      "roulette": "Roulette",
+      "blackjack": "Blackjack",
+      "truco": "Truco"
+    },
+    "error": {
+      "forbiddenTitle": "You have no access to the rooms of this course",
+      "forbiddenDescription": "Game rooms are only visible to the teaching staff and the enrolled students of the course.",
+      "notFoundTitle": "We could not find this room",
+      "notFoundDescription": "It may have been paused or removed. Go back to the list of rooms.",
+      "genericTitle": "We could not load the Game Room",
+      "genericDescription": "Check your connection and try again.",
+      "retry": "Retry",
+      "unavailableTitle": "The casino is not available in this course",
+      "unavailableDescription": "The course may not have the casino enabled yet. Try again later."
+    },
+    "bank": {
+      "title": "Course bank",
+      "loading": "Loading the bank",
+      "budget": "Budget",
+      "balance": "Balance",
+      "reserved": "Reserved for bets in play",
+      "available": "Available for new bets",
+      "refill": "Automatic refill",
+      "refillWeek": "Every Monday, up to the budget",
+      "refillCohort": "No automatic refill",
+      "maxNetWinDay": "Maximum win per student per day",
+      "maxNetWinWeek": "Maximum win per student per week",
+      "missingTitle": "This course has no bank yet",
+      "missingDescription": "Without a bank no room can be published and no bet can be taken.",
+      "loadFailed": "We could not load the bank. Try again.",
+      "configure": "Set up bank",
+      "topUp": "Top up",
+      "configTitle": "Set up the bank",
+      "configSubtitle": "Budget, automatic refill and win caps per student.",
+      "topUpTitle": "Top up the bank",
+      "topUpSubtitle": "Adds coins to the balance, even above the budget.",
+      "budgetHint": "When the bank is created, the balance starts at this value.",
+      "capHint": "Empty: no cap.",
+      "topUpAmount": "Coins to add",
+      "save": "Save bank",
+      "topUpConfirm": "Top up bank",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "saved": "Bank set up",
+      "toppedUp": "Bank topped up",
+      "errors": {
+        "required": "Fill in this field.",
+        "integer": "Enter a whole number, without decimals.",
+        "min": "It must be 1 or more."
+      }
+    },
+    "summary": {
+      "title": "Casino summary",
+      "hint": "Totals since the course opened its casino.",
+      "loading": "Loading the summary",
+      "buyIns": "Coins that came in",
+      "payouts": "Coins that were cashed out",
+      "netIssuance": "Net issuance (cash-outs minus buy-ins)",
+      "sessions": "Game sessions",
+      "rounds": "Rounds played",
+      "loadFailed": "We could not load the summary. Try again."
+    },
+    "groups": {
+      "general": "General",
+      "buyIn": "Buy-in and cash-out",
+      "bets": "Bets",
+      "betTypes": "Bet types and payouts",
+      "table": "Table",
+      "payouts": "Payouts",
+      "rules": "Rules",
+      "times": "Timing",
+      "match": "Match",
+      "stake": "Stake",
+      "waits": "Waiting times"
+    },
+    "config": {
+      "game": "Game",
+      "schedule": "Schedule",
+      "sessionsPerDay": "Sessions per day per student",
+      "idleTimeout": "Closed when idle for",
+      "buyIn": "Buy-in",
+      "minBuyIn": "Minimum buy-in",
+      "maxBuyIn": "Maximum buy-in",
+      "maxCashOut": "Maximum cash-out per session",
+      "bet": "Bet per round",
+      "betPerSpin": "Bet per spin",
+      "minBet": "Minimum bet",
+      "maxBet": "Maximum bet",
+      "maxBetPerSpin": "Maximum bet per spin",
+      "seats": "Seats per table",
+      "decks": "Decks",
+      "blackjackPayout": "Blackjack payout",
+      "allowDouble": "Doubling allowed",
+      "allowSplit": "Splitting allowed",
+      "allowInsurance": "Insurance allowed",
+      "dealerHitsSoft17": "Dealer hits on soft 17",
+      "bettingWindow": "Time to bet",
+      "turnTimeout": "Time per turn",
+      "mode": "Mode",
+      "points": "Points of the match",
+      "withFlor": "Played with flor",
+      "stake": "Stake per player",
+      "commission": "Table commission",
+      "waitSeconds": "Wait to fill the table",
+      "disconnectTolerance": "Disconnection tolerance"
+    },
+    "betType": {
+      "straight": "Straight up",
+      "red": "Red",
+      "black": "Black",
+      "even": "Even",
+      "odd": "Odd",
+      "low": "Low (1 to 18)",
+      "high": "High (19 to 36)",
+      "dozen": "Dozen",
+      "column": "Column"
+    },
+    "payout": {
+      "threeToTwo": "3 to 2",
+      "sixToFive": "6 to 5"
+    },
+    "mode": {
+      "oneVsOne": "1 vs 1",
+      "twoVsTwo": "2 vs 2",
+      "threeVsThree": "3 vs 3"
+    },
+    "value": {
+      "coinOne": "{{ n }} coin",
+      "coinOther": "{{ n }} coins",
+      "coinRange": "{{ min }} to {{ max }} coins",
+      "chipOne": "{{ n }} chip",
+      "chipOther": "{{ n }} chips",
+      "chipRange": "{{ min }} to {{ max }} chips",
+      "secondOne": "{{ n }} second",
+      "secondOther": "{{ n }} seconds",
+      "minuteOne": "{{ n }} minute",
+      "minuteOther": "{{ n }} minutes",
+      "yes": "Yes",
+      "no": "No",
+      "noLimit": "No limit",
+      "schedule": "From {{ from }} to {{ to }}",
+      "allDay": "All day",
+      "points": "To {{ n }} points",
+      "percent": "{{ n }}%",
+      "payout": "Pays {{ n }} to 1",
+      "payoutWithCap": "Pays {{ n }} to 1, up to {{ max }} per spin"
+    },
+    "errors": {
+      "versionConflict": "Someone else changed the room while you were editing it. What you typed is still here: reload the room to take its latest version and save again.",
+      "bankInsufficient": "The course bank does not cover the maximum payout of this room. Top up the bank or lower the maximum bet.",
+      "bankNotConfigured": "The course has no bank yet. Set it up on the rooms list before publishing.",
+      "stateConflict": "The room does not allow that action in its current status. Reload the page to see where it stands.",
+      "roomNotFound": "The room no longer exists. Go back to the rooms list.",
+      "gameNotAvailable": "That game is not available yet.",
+      "invalidField": "Check \"{{ field }}\": the value is not valid.",
+      "invalid": "Some values are not valid. Check the form.",
+      "forbidden": "You are not allowed to do this in this course.",
+      "generic": "We could not complete the action. Try again."
+    },
+    "actions": {
+      "create": "Create room",
+      "edit": "Edit",
+      "publish": "Publish",
+      "pause": "Pause",
+      "delete": "Delete",
+      "working": "One moment…",
+      "deleteTitle": "Delete the room \"{{ name }}\"?",
+      "deleteMessage": "The room stops being available and cannot be recovered.",
+      "deleteConfirm": "Delete room",
+      "cancel": "Cancel",
+      "published": "Room published",
+      "paused": "Room paused",
+      "deleted": "Room deleted",
+      "created": "Room created as a draft",
+      "saved": "Changes saved"
+    },
+    "form": {
+      "createTitle": "New room",
+      "editTitle": "Edit room",
+      "createSubtitle": "Pick the game and a template, then adjust anything you want. The room stays a draft until you publish it.",
+      "editSubtitle": "Changes do not affect the sessions that are already open.",
+      "loading": "Loading the form",
+      "game": "Game",
+      "template": "Template",
+      "templateHint": "Changing the game or the template replaces the values of the form.",
+      "difficulty": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard"
+      },
+      "name": "Room name",
+      "opensAt": "Opens at",
+      "closesAt": "Closes at",
+      "scheduleHint": "Leave both times empty to keep it open all day.",
+      "hour": "Hour",
+      "minute": "Minutes",
+      "unit": {
+        "coins": "coins",
+        "chips": "chips",
+        "seconds": "seconds",
+        "percent": "%"
+      },
+      "hint": {
+        "seats": "From 1 to 5.",
+        "decks": "From 1 to 8.",
+        "bettingWindow": "From 5 to 120 seconds.",
+        "commission": "From 0 to 50%.",
+        "waitSeconds": "From 30 to 3600 seconds.",
+        "disconnectTolerance": "From 30 to 600 seconds.",
+        "stake": "It is also the buy-in of each player."
+      },
+      "flor": {
+        "label": "Flor",
+        "yes": "With flor",
+        "no": "Without flor"
+      },
+      "betTypes": {
+        "hint": "Leave the payout empty to not offer that bet type. The maximum is optional.",
+        "payoutOf": "{{ type }}: pays (to 1)",
+        "maxBetOf": "{{ type }}: maximum per spin"
+      },
+      "save": "Save changes",
+      "create": "Create room",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "reload": "Reload the room",
+      "errors": {
+        "required": "Fill in this field.",
+        "blank": "Fill in this field.",
+        "maxLength": "Use up to 150 characters.",
+        "integer": "Enter a whole number, without decimals.",
+        "min": "It must be 1 or more.",
+        "range": "It is outside the allowed range.",
+        "belowMin": "It cannot be lower than the minimum.",
+        "belowBuyIn": "It cannot be lower than the maximum buy-in.",
+        "pair": "Fill in both the opening and the closing, or leave both empty.",
+        "noTypes": "Enable at least one bet type: set its payout.",
+        "typeCap": "It must be between the minimum bet and the maximum per spin."
+      },
+      "clearSchedule": "Remove schedule"
     }
   },
   "studentTour": {

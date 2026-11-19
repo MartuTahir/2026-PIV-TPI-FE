@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ModelLimitsFields } from './capability-limits.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { KeyFunds } from '../../17-ai-consumption/data-access/ai-consumption.models';
 
@@ -42,7 +43,7 @@ export interface ProviderProtocol {
 export type ModelKind = 'chat' | 'embedding' | 'moderation';
 
 /** A model registered for a provider (up to 3 per provider). */
-export interface ProviderModel {
+export interface ProviderModel extends ModelLimitsFields {
   readonly id: string;
   readonly modelId: string;
   readonly kind: ModelKind;

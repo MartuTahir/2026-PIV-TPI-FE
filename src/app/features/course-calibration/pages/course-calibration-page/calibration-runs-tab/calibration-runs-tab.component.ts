@@ -23,6 +23,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   CalibrationErrorCode,
@@ -47,6 +48,7 @@ const START_ERRORS: Partial<Record<CalibrationErrorCode, string>> = {
   CALIBRATION_VERSIONS_NOT_PUBLISHED: 'courses.calibration.errors.versionsNotPublished',
   CALIBRATION_MODEL_NOT_SELECTED: 'courses.calibration.errors.modelNotSelected',
   CALIBRATION_GOLDEN_SET_INCOMPLETE: 'courses.calibration.errors.goldenSetIncomplete',
+  PROVIDER_LIMITS_UNAVAILABLE: 'courses.calibration.errors.providerLimitsUnavailable',
 };
 
 /**
@@ -79,6 +81,7 @@ export class CalibrationRunsTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
@@ -95,6 +98,8 @@ export class CalibrationRunsTabComponent {
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
 
   /** 404 means "no active calibration": it is a state, not an error. */
+  readonly limitsMissing = signal(false);
+  readonly canLoadLimits = computed(() => this.permissions.can('manageAiProviders'));
   readonly activeMissing = computed(() => isNotFound(this.active.error()));
   readonly activeFailed = computed(() => !!this.active.error() && !this.activeMissing());
 
@@ -156,6 +161,7 @@ export class CalibrationRunsTabComponent {
     }
     this.starting.set(true);
     this.startError.set(null);
+    this.limitsMissing.set(false);
     const courseId = this.courseId();
     this.startKeys
       .send(`${rubricId}|${goldenSetId}`, key =>
@@ -172,6 +178,7 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
+          this.limitsMissing.set(calibrationErrorCode(failure) === 'PROVIDER_LIMITS_UNAVAILABLE');
           this.startError.set(
             this.rejectionText(failure, START_ERRORS, 'courses.calibration.errors.startFailed'),
           );

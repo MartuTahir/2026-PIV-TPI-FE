@@ -4,6 +4,8 @@
  * `docs/app_doc/student-feedback-contract.md` and its DTOs; Motor types from its attempt DTOs.
  */
 
+import { GradedWith } from './code-review.models';
+
 /** The engine's dimensions; `CUSTOM_CRITERIA` only exists for rubrics with a criteria block. */
 export const DIMENSION_TYPES = [
   'CORRECTNESS',
@@ -187,6 +189,10 @@ export interface GradingPlanItemResult {
   score?: number | string | null;
   exactContribution?: number | string | null;
   contribution?: number | string | null;
+  /** The AI has not graded this item yet and a background retry is scheduled. */
+  aiPending?: boolean | null;
+  /** When the next background AI attempt runs; null once the retries are exhausted. */
+  nextAttemptAt?: string | null;
 }
 
 /** Global breakdown of a correction graded with a grading plan. */
@@ -201,6 +207,8 @@ export interface GradingPlanResult {
   /** Whether a grade equal to the threshold passes. */
   thresholdInclusive?: boolean | null;
   failedMinimumItemIds?: string[] | null;
+  /** The grade is provisional: it was published without the AI criteria still pending. */
+  provisional?: boolean | null;
   items?: GradingPlanItemResult[] | null;
 }
 
@@ -246,6 +254,8 @@ export interface Correction {
   gradingPlan?: GradingPlanResult | null;
   /** Whether every minimum of the grading plan was met, as the back computed it. */
   requiredMinimumsMet?: boolean | null;
+  /** Which key graded the AI criteria; Practical sends it to teachers only, at the root. */
+  gradedWith?: GradedWith | null;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;
@@ -528,6 +538,8 @@ export interface MotorReviewCorrection {
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
   rubric?: CorrectionRubric | null;
+  /** Breakdown of the grading plan, with its provisional flag and pending AI items. */
+  gradingPlan?: GradingPlanResult | null;
   submittedSha?: string | null;
   evaluatedAt?: string | null;
 }

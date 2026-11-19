@@ -2,13 +2,17 @@ import { HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Injector,
+  Signal,
+  computed,
+  effect,
   inject,
   runInInjectionContext,
+  signal,
   type ResourceRef,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, of } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
@@ -18,7 +22,12 @@ import {
   ChallengeAudience,
   ChallengeAudienceSelection,
   ChallengeEligibility,
+  ChallengeEligibilityBatch,
+  ChallengeEligibilityBatchRequest,
+  ChallengeEligibilityItem,
   SaveChallengeAudienceRequest,
+  hasPicks,
+  isRestricted,
 } from './challenge-audience.models';
 
 /**
@@ -32,20 +41,26 @@ export class ChallengeAudienceService {
   private readonly injector = inject(Injector);
 
   /**
-   * Replaces the audience of a challenge. An empty selection means every student.
+   * Replaces the audience of a challenge. `ALL` means every student; `RESTRICTED` with nobody
+   * picked is refused here, before any request, so no caller can turn it into "everyone".
    * @param challengeId the challenge
-   * @param selection the groups and students that may start it
+   * @param selection the mode and the groups and students that may start it
    * @param quiet true when the caller shows the failure itself, so the global toast stays silent
-   * @returns the audience the backend stored
+   * @returns the audience the backend stored; an error, with no request, when restricted and empty
    */
   saveAudience(
     challengeId: string,
     selection: ChallengeAudienceSelection,
     quiet = false,
   ): Observable<ChallengeAudience> {
+    if (isRestricted(selection) && !hasPicks(selection)) {
+      return throwError(() => new Error('audience: restricted with nobody picked'));
+    }
+    const restricted = isRestricted(selection);
     const body: SaveChallengeAudienceRequest = {
-      groups: [...selection.groups],
-      students: [...selection.students],
+      mode: selection.mode,
+      groups: restricted ? [...selection.groups] : [],
+      students: restricted ? [...selection.students] : [],
     };
     return this.httpService.put<ChallengeAudience, SaveChallengeAudienceRequest>(
       audiencePath(challengeId),
@@ -94,6 +109,67 @@ export class ChallengeAudienceService {
       }),
     );
   }
+
+  /**
+   * Asks, in one request, whether the student asking may start each of these challenges.
+   * @param challengeIds the challenges of one screen
+   * @returns one answer per challenge; the caller decides what a failure blocks (nothing, here)
+   */
+  getEligibilityBatch(challengeIds: readonly string[]): Observable<ChallengeEligibilityItem[]> {
+    const body: ChallengeEligibilityBatchRequest = { challengeIds: [...challengeIds] };
+    return this.httpService
+      .post<ChallengeEligibilityBatch, ChallengeEligibilityBatchRequest>(
+        `${CONTENTS_PATH}/eligibility`,
+        body,
+        { context: skipErrorToast() },
+      )
+      .pipe(map(batch => batch.items));
+  }
+
+  /**
+   * The challenges of a screen that the student may not start. It asks once per distinct list of
+   * ids while the screen lives, and asks nothing for an empty list (teachers, who are not checked).
+   * A failed read blocks nothing: the set stays empty and the refusal at the attempt still applies.
+   * Must be called in an injection context (a component field), where its effect is owned.
+   * @param challengeIds the challenge ids of the screen; empty when the viewer is not checked
+   * @returns the ids the student may not start
+   */
+  restrictedChallenges(challengeIds: () => readonly string[]): Signal<ReadonlySet<string>> {
+    const ids = computed(() => [...new Set(challengeIds())].sort(), { equal: sameIds });
+    const restricted = signal<ReadonlySet<string>>(new Set());
+    effect(onCleanup => {
+      const list = ids();
+      if (list.length === 0) {
+        restricted.set(new Set());
+        return;
+      }
+      // error-toast-exempt: the batch only adds the lock; a failed read blocks nothing, and the refusal at the attempt still says it.
+      const subscription = this.getEligibilityBatch(list).subscribe({
+        next: items =>
+          restricted.set(
+            // A refusal without a reason means the challenge is missing or not the student's: not a lock.
+            new Set(
+              items
+                .filter(item => !item.eligible && item.reason === 'NOT_IN_AUDIENCE')
+                .map(item => item.challengeId),
+            ),
+          ),
+        error: () => restricted.set(new Set()),
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+    return restricted.asReadonly();
+  }
+}
+
+/**
+ * Whether two sorted id lists are the same, so the batch is not asked again for the same screen.
+ * @param a one list
+ * @param b the other list
+ * @returns true when both hold the same ids in the same order
+ */
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 /**

@@ -233,6 +233,19 @@ describe('CalibrationRunsTabComponent', () => {
     expect(component.starting()).toBe(false);
   });
 
+  it('missingModelLimitsAreExplainedAndTheAdminGetsTheLink', () => {
+    const host = render();
+    runs['start'].mockReturnValue(throwError(() => conflict('PROVIDER_LIMITS_UNAVAILABLE')));
+
+    component.start();
+    fixture.detectChanges();
+
+    expect(component.startError()).toBe('courses.calibration.errors.providerLimitsUnavailable');
+    expect(component.limitsMissing()).toBe(true);
+    // The test user holds no admin capability here, so the text shows without the link.
+    expect(host.querySelector('.limits-link') !== null).toBe(component.canLoadLimits());
+  });
+
   it('aStartFailureWithoutACodeSaysTheStartFailedNeverTheServerText', () => {
     render();
     runs['start'].mockReturnValue(throwError(() => problem(500)));

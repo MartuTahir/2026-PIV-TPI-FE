@@ -87,6 +87,13 @@
 
   @if (isTeacher) {
     <app-pending-correction-bar [attemptId]="attemptId()" />
+    <app-ai-grading-status
+      [gradedWith]="gradedWith()"
+      [canRetry]="canRetryAi()"
+      [busy]="aiRetryBusy()"
+      [state]="aiRetryState()"
+      (retry)="retryAiNow()"
+    />
   }
 
   @if (current()) {
@@ -170,6 +177,7 @@
                   [criteria]="gradingCriteria()"
                   [showCriteria]="!criteriaInTable()"
                   [editable]="isTeacher"
+                  [showAiNotes]="isTeacher"
                   [busy]="feedbackBusy()"
                   [error]="feedbackError()"
                   [files]="filesList()"
@@ -342,6 +350,15 @@
           }
           <div class="summary-heading-copy">
             <h3 class="summary-eyebrow">{{ 'attemptResult.result' | t }}</h3>
+            @if (breakdown()?.provisional) {
+              <generic-badge
+                tone="gold"
+                size="sm"
+                [explanation]="'practicalReview.provisional.body' | t"
+              >
+                {{ 'practicalReview.provisional.badge' | t }}
+              </generic-badge>
+            }
             @if (current()?.verdict === 'PASSED' || current()?.verdict === 'FAILED') {
               <p class="summary-verdict">
                 {{

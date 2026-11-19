@@ -96,7 +96,14 @@
       </p>
       <app-calibration-context-panel [courseId]="courseId()" [goldenSetId]="goldenSetId()" />
       @if (startError(); as error) {
-        <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
+        <generic-callout tone="danger" [live]="true">
+          {{ error }}
+          @if (limitsMissing() && canLoadLimits()) {
+            <a class="limits-link" routerLink="/admin/llm/providers">
+              {{ 'courses.calibration.errors.providerLimitsLink' | t }}
+            </a>
+          }
+        </generic-callout>
       }
       <div class="actions">
         <generic-button

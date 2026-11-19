@@ -502,6 +502,40 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
+    it('shows which key graded from the Practical correction', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        criteria: [
+          { criterion_id: 'quality', label: 'Quality', source: 'NON_DETERMINISTIC', score: 80 },
+        ],
+      });
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush({
+        attempt_id: 'a1',
+        status: 'COMPLETED',
+        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradedWith()).toEqual({
+        credentialScope: 'PERSONAL',
+        modelId: 'gpt-x',
+        fallbackReason: null,
+      });
+    });
+
+    it('does not read the Practical correction when no criterion was graded by the AI', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      http.expectNone(PRACTICAL('a1', 'correction'));
+      expect(fixture.componentInstance.gradedWith()).toBeNull();
+    });
+
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
       await openTeacher();
       await answerDelivery();
@@ -1651,6 +1685,34 @@ describe('PracticalReviewPageComponent', () => {
     // The table already shows the result, so the technical block adds nothing and is not drawn.
     expect(text()).not.toContain('practicalReview.technical.title');
     expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
+  });
+
+  it('shows the provisional badge while an AI item is pending', async () => {
+    await openReady(
+      [],
+      review(
+        { criteria: [{ criterion_id: 'design', label: 'Design', score: 80 }] },
+        {
+          correction: {
+            ...correction(),
+            grading_plan: {
+              provisional: true,
+              items: [
+                { item_id: 'design', source: 'DETERMINISTIC' },
+                { item_id: 'quality', source: 'NON_DETERMINISTIC', ai_pending: true },
+              ],
+            },
+          },
+        },
+      ),
+    );
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+
+    expect(fixture.componentInstance.breakdown()?.provisional).toBe(true);
+    expect(text()).toContain('practicalReview.provisional.badge');
   });
 
   it('keeps the legacy text of the correction out of the student view', async () => {

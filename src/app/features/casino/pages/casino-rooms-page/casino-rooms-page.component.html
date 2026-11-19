@@ -1,0 +1,184 @@
+<section class="casino-page">
+  <generic-page-header
+    [title]="'casino.title' | t"
+    [subtitle]="
+      courseName() ??
+      ((staff() ? 'casino.rooms.subtitleStaff' : 'casino.rooms.subtitleStudent') | t)
+    "
+    backLink="/game-rooms"
+    [backLabel]="'casino.rooms.back' | t"
+  >
+    @if (staff() && !denied()) {
+      <a actions genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">
+        {{ 'casino.actions.create' | t }}
+      </a>
+    }
+  </generic-page-header>
+
+  @if (denied(); as kind) {
+    <!-- A course the person may not open, or one without a casino: nothing of it is shown. -->
+    <app-casino-load-error
+      [as]="kind"
+      backLink="/game-rooms"
+      [backLabel]="'casino.rooms.back' | t"
+      (retry)="reloadRooms()"
+    />
+  } @else {
+    @if (staff()) {
+      <div class="grid">
+        <generic-card [fill]="true">
+          <section class="panel" aria-labelledby="casino-bank-title">
+            <generic-title id="casino-bank-title" [level]="2">
+              {{ 'casino.bank.title' | t }}
+            </generic-title>
+            @if (bank()) {
+              <generic-data-list [items]="bankFacts()" />
+              <div class="actions">
+                <generic-button variant="secondary" size="sm" (click)="openBank('config')">
+                  {{ 'casino.bank.configure' | t }}
+                </generic-button>
+                <generic-button variant="secondary" size="sm" (click)="openBank('topUp')">
+                  {{ 'casino.bank.topUp' | t }}
+                </generic-button>
+              </div>
+            } @else if (bankMissing()) {
+              <generic-empty-state
+                appearance="plain"
+                [title]="'casino.bank.missingTitle' | t"
+                [description]="'casino.bank.missingDescription' | t"
+              >
+                <generic-button action variant="primary" size="sm" (click)="openBank('config')">
+                  {{ 'casino.bank.configure' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else if (bankError()) {
+              <generic-callout tone="danger">
+                {{ 'casino.bank.loadFailed' | t }}
+                <generic-button action variant="ghost" size="sm" (click)="reloadBank()">
+                  {{ 'casino.error.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else {
+              <div role="status" [attr.aria-label]="'casino.bank.loading' | t">
+                <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+              </div>
+            }
+          </section>
+        </generic-card>
+
+        <generic-card [fill]="true">
+          <section class="panel" aria-labelledby="casino-summary-title">
+            <generic-title id="casino-summary-title" [level]="2">
+              {{ 'casino.summary.title' | t }}
+            </generic-title>
+            @if (summary()) {
+              <generic-text [muted]="true">{{ 'casino.summary.hint' | t }}</generic-text>
+              <generic-data-list [items]="summaryFacts()" />
+            } @else if (summaryError()) {
+              <generic-callout tone="danger">
+                {{ 'casino.summary.loadFailed' | t }}
+                <generic-button action variant="ghost" size="sm" (click)="reloadSummary()">
+                  {{ 'casino.error.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else {
+              <div role="status" [attr.aria-label]="'casino.summary.loading' | t">
+                <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+              </div>
+            }
+          </section>
+        </generic-card>
+      </div>
+    }
+
+    <section class="section" aria-labelledby="casino-rooms-title">
+      <generic-title id="casino-rooms-title" [level]="2">
+        {{ 'casino.rooms.listTitle' | t }}
+      </generic-title>
+
+      @if (roomsPage(); as page) {
+        @if (page.content.length === 0) {
+          <generic-empty-state
+            [title]="
+              (staff() ? 'casino.rooms.emptyStaffTitle' : 'casino.rooms.emptyStudentTitle') | t
+            "
+            [description]="
+              (staff()
+                ? 'casino.rooms.emptyStaffDescription'
+                : 'casino.rooms.emptyStudentDescription'
+              ) | t
+            "
+          >
+            @if (staff()) {
+              <a action genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">
+                {{ 'casino.actions.create' | t }}
+              </a>
+            }
+          </generic-empty-state>
+        } @else {
+          <ul
+            class="grid"
+            [attr.aria-label]="'casino.rooms.region' | t"
+            [attr.aria-busy]="loading() || null"
+          >
+            @for (room of page.content; track room.roomId) {
+              <li>
+                <app-casino-room-card [room]="room" [link]="roomLink(room)" />
+              </li>
+            }
+          </ul>
+
+          @if (page.page.totalElements > pageSizeOptions[0]) {
+            <generic-pagination
+              appAnnouncePagination
+              class="pagination"
+              [noun]="'casino.rooms.noun' | t"
+              [summaryText]="
+                'casino.rooms.pageInfo'
+                  | t
+                    : {
+                        page: page.page.number + 1,
+                        pages: page.page.totalPages,
+                        total: page.page.totalElements,
+                      }
+              "
+              [navLabel]="'common.pagination.nav' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [total]="page.page.totalElements"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              [page]="pageIndex()"
+              (pageChange)="pageIndex.set($event)"
+              (pageSizeChange)="setPageSize($event)"
+            />
+          }
+        }
+      } @else if (roomsError(); as failure) {
+        <app-casino-load-error [error]="failure" (retry)="reloadRooms()" />
+      } @else {
+        <div class="grid" role="status" [attr.aria-label]="'casino.rooms.loading' | t">
+          @for (placeholder of [0, 1, 2]; track placeholder) {
+            <generic-skeleton variant="card" aria-hidden="true" />
+          }
+        </div>
+      }
+    </section>
+  }
+</section>
+
+@if (staff()) {
+  <app-casino-bank-drawer
+    [(open)]="bankOpen"
+    [mode]="bankMode()"
+    [bank]="bank()"
+    [saving]="bankSaving()"
+    [error]="bankSaveError()"
+    (configured)="configureBank($event)"
+    (toppedUp)="topUpBank($event)"
+  />
+}
