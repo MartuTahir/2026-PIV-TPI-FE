@@ -92,6 +92,7 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
   template: `
     <generic-card
       padding="md"
+      [fill]="fillHeight()"
       appIntegrityCapture
       [integrityItemVersionId]="itemVersionId()"
       [integritySnapshot]="response()"
@@ -453,6 +454,7 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
     '(pointerdown)': 'rememberPressed($event)',
     '(click)': 'clearRepeated($event)',
     '(keydown)': 'clearSelectedWithKeyboard($event)',
+    '[class.fill-height]': 'fillHeight()',
   },
   styleUrls: ['./theory-question-answer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -481,6 +483,9 @@ export class TheoryQuestionAnswerComponent {
 
   /** True once the attempt was submitted: the answer can no longer change. */
   readonly disabled = input(false);
+
+  /** Stretches the card to the height of its container (the classic stepper). Off: it hugs its content. */
+  readonly fillHeight = input(false);
 
   /** Let the selected radio be cleared in place, without a separate clear action. */
   readonly toggleSelected = input(false);
