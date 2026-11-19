@@ -147,7 +147,7 @@ describe('CalibrationCopilotPageComponent', () => {
 
   function setUp(options: FakeStoreOptions = {}, challengeId?: string): void {
     store = fakeStore(options);
-    if (!options.showIntro) sessionStorage.setItem('copilot-intro:session-1', 'seen');
+    if (!options.showIntro) localStorage.setItem('copilot-intro:session-1', 'seen');
     catalog = fakeSkillsResource(CATALOG);
     courseSkills = fakeSkillsResource(CATALOG);
     TestBed.configureTestingModule({
@@ -187,7 +187,7 @@ describe('CalibrationCopilotPageComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    sessionStorage.clear();
+    localStorage.clear();
   });
 
   /** A proposal of the focus stage: one criterion with its weight, not yet in the draft. */
@@ -207,15 +207,32 @@ describe('CalibrationCopilotPageComponent', () => {
     created_at: '2026-11-19T10:00:00Z',
   };
 
-  it('shows the first step once, names the team, and can be skipped for the rest of the session', () => {
-    setUp({ showIntro: true, session: sessionView({ stage: 'FOCUS' }) });
+  it('shows the first step above the guide in a new session, names the team, and remembers it was closed', () => {
+    setUp({
+      showIntro: true,
+      session: sessionView({ stage: 'SCOPE', turns: [turnView()] }),
+    });
     expect(text()).toContain('calibrationCopilot.intro.title');
     expect(text()).toContain('calibrationCopilot.intro.team');
     expect(buttonWith('calibrationCopilot.intro.skip')).toBeDefined();
+    expect(root(fixture).querySelector('.layout')).not.toBeNull();
     buttonWith('calibrationCopilot.intro.skip')?.click();
     fixture.detectChanges();
     expect(text()).not.toContain('calibrationCopilot.intro.title');
-    expect(sessionStorage.getItem('copilot-intro:session-1')).toBe('seen');
+    expect(localStorage.getItem('copilot-intro:session-1')).toBe('seen');
+  });
+
+  it('does not show the first step past the first stage', () => {
+    setUp({ showIntro: true, session: sessionView({ stage: 'SUMMARY' }) });
+    expect(text()).not.toContain('calibrationCopilot.intro.title');
+  });
+
+  it('does not show the first step in a conversation already started', () => {
+    setUp({
+      showIntro: true,
+      session: sessionView({ stage: 'SCOPE', turns: [turnView({ author: 'TEACHER' })] }),
+    });
+    expect(text()).not.toContain('calibrationCopilot.intro.title');
   });
 
   it('keeps "Continuar" disabled while a proposal of the stage is pending, with its explanation', () => {
