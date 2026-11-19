@@ -38699,7 +38699,15 @@
           "changeColumnMonth": "Change vs. previous month",
           "changeColumnYear": "Change vs. previous year",
           "monthColumn": "Month",
-          "yearColumn": "Year"
+          "yearColumn": "Year",
+          "noDataMonth": {
+            "title": "No XP in these months yet",
+            "description": "Once you earn XP, you will see it here month by month."
+          },
+          "noDataYear": {
+            "title": "No XP in these years yet",
+            "description": "Once you earn XP, you will see it here year by year."
+          }
         },
         "error": {
           "title": "We couldn't load the summary",

@@ -244,6 +244,17 @@ export class CohortXpTimelineComponent {
     ];
   });
 
+  protected readonly emptyStateReason = computed(() => {
+    const u = this.periodUnit();
+    if (this.showFilters() && u === 'year') {
+      return 'noDataYear';
+    }
+    if (this.showFilters() && u === 'month') {
+      return 'noDataMonth';
+    }
+    return 'noData';
+  });
+
   protected readonly periodColumnKey = computed(() => {
     const u = this.periodUnit();
     if (u === 'year') {

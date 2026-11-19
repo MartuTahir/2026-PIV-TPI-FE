@@ -38836,7 +38836,15 @@
           "changeColumnMonth": "Variação vs. mês anterior",
           "changeColumnYear": "Variação vs. ano anterior",
           "monthColumn": "Mês",
-          "yearColumn": "Ano"
+          "yearColumn": "Ano",
+          "noDataMonth": {
+            "title": "Ainda não há XP nestes meses",
+            "description": "Quando você somar XP, vai ver aqui mês a mês."
+          },
+          "noDataYear": {
+            "title": "Ainda não há XP nestes anos",
+            "description": "Quando você somar XP, vai ver aqui ano a ano."
+          }
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",

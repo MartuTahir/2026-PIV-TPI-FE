@@ -69,8 +69,10 @@
       @if (hasBeenOpened()) {
         @if (showFilters() && displayPoints().length === 0) {
           <generic-empty-state
-            [title]="'dashboards.course.summary.xp.noData.title' | t"
-            [description]="'dashboards.course.summary.xp.noData.description' | t"
+            [title]="'dashboards.course.summary.xp.' + emptyStateReason() + '.title' | t"
+            [description]="
+              'dashboards.course.summary.xp.' + emptyStateReason() + '.description' | t
+            "
           />
         } @else if (showFilters() && viewMode() === 'table') {
           <div class="xp-figma-table-wrap">
