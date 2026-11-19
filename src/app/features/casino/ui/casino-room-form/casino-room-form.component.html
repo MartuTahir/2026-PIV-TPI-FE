@@ -60,9 +60,9 @@
           <div class="block">
             <h3 class="block-title">
               <span>{{ 'casino.form.template' | t }}</span>
-              <generic-label-info
-                [label]="'casino.form.template' | t"
-                [text]="'casino.form.tips.template' | t"
+              <app-help-hint
+                [title]="'casino.form.template' | t"
+                [steps]="['casino.form.tips.template' | t]"
               />
             </h3>
             <generic-option-cards
@@ -82,30 +82,44 @@
         @case ('room') {
           <div class="block">
             <div class="name-row">
-              <generic-input
-                [label]="'casino.form.name' | t"
-                [labelInfo]="'casino.form.tips.name' | t"
-                [maxlength]="nameMaxLength"
-                [hint]="nameCount()"
-                [error]="errorOf('name')"
-                [formField]="roomForm.name"
-              />
-              <generic-input
-                inputmode="numeric"
-                [appWholeNumber]="limits.sessionsPerDay[1]"
-                [label]="'casino.form.sessionsPerDay' | t"
-                [labelInfo]="'casino.form.tips.sessionsPerDay' | t"
-                [error]="errorOf('sessionsPerDay')"
-                [formField]="roomForm.sessionsPerDay"
-              />
+              <div class="field">
+                <generic-input
+                  [label]="'casino.form.name' | t"
+                  [maxlength]="nameMaxLength"
+                  [hint]="nameCount()"
+                  [error]="errorOf('name')"
+                  [formField]="roomForm.name"
+                />
+                <app-help-hint
+                  class="field-hint"
+                  appHelpHintBesideTitle="label"
+                  [title]="'casino.form.name' | t"
+                  [steps]="['casino.form.tips.name' | t]"
+                />
+              </div>
+              <div class="field">
+                <generic-input
+                  inputmode="numeric"
+                  [appWholeNumber]="limits.sessionsPerDay[1]"
+                  [label]="'casino.form.sessionsPerDay' | t"
+                  [error]="errorOf('sessionsPerDay')"
+                  [formField]="roomForm.sessionsPerDay"
+                />
+                <app-help-hint
+                  class="field-hint"
+                  appHelpHintBesideTitle="label"
+                  [title]="'casino.form.sessionsPerDay' | t"
+                  [steps]="['casino.form.tips.sessionsPerDay' | t]"
+                />
+              </div>
             </div>
           </div>
           <div class="block">
             <h3 class="block-title">
               <span>{{ 'casino.form.scheduleBlock' | t }}</span>
-              <generic-label-info
-                [label]="'casino.form.scheduleBlock' | t"
-                [text]="'casino.form.tips.schedule' | t"
+              <app-help-hint
+                [title]="'casino.form.scheduleBlock' | t"
+                [steps]="['casino.form.tips.schedule' | t]"
               />
             </h3>
             <div class="schedule">
@@ -153,9 +167,9 @@
             <div class="block">
               <h3 class="block-title">
                 <span>{{ 'casino.form.buyInBlock' | t }}</span>
-                <generic-label-info
-                  [label]="'casino.form.buyInBlock' | t"
-                  [text]="'casino.form.tips.buyIn' | t"
+                <app-help-hint
+                  [title]="'casino.form.buyInBlock' | t"
+                  [steps]="['casino.form.tips.buyIn' | t]"
                 />
               </h3>
               <div class="fields-3">
@@ -167,9 +181,9 @@
             <div class="block">
               <h3 class="block-title">
                 <span>{{ 'casino.form.betsBlock' | t }}</span>
-                <generic-label-info
-                  [label]="'casino.form.betsBlock' | t"
-                  [text]="'casino.form.tips.bets' | t"
+                <app-help-hint
+                  [title]="'casino.form.betsBlock' | t"
+                  [steps]="['casino.form.tips.bets' | t]"
                 />
               </h3>
               <div class="fields-3">
@@ -190,9 +204,9 @@
           <div class="block">
             <h3 class="block-title">
               <span>{{ 'casino.form.timesBlock' | t }}</span>
-              <generic-label-info
-                [label]="'casino.form.timesBlock' | t"
-                [text]="'casino.form.tips.times' | t"
+              <app-help-hint
+                [title]="'casino.form.timesBlock' | t"
+                [steps]="['casino.form.tips.times' | t]"
               />
             </h3>
             <div
@@ -223,23 +237,23 @@
                   <div class="bet-row bet-head">
                     <span class="bet-head-cell">
                       {{ 'casino.form.betTable.type' | t }}
-                      <generic-label-info
-                        [label]="'casino.form.betTable.type' | t"
-                        [text]="'casino.form.tips.betType' | t"
+                      <app-help-hint
+                        [title]="'casino.form.betTable.type' | t"
+                        [steps]="['casino.form.tips.betType' | t]"
                       />
                     </span>
                     <span class="bet-head-cell">
                       {{ 'casino.form.betTable.payout' | t }}
-                      <generic-label-info
-                        [label]="'casino.form.betTable.payout' | t"
-                        [text]="'casino.form.tips.payout' | t"
+                      <app-help-hint
+                        [title]="'casino.form.betTable.payout' | t"
+                        [steps]="['casino.form.tips.payout' | t]"
                       />
                     </span>
                     <span class="bet-head-cell">
                       {{ 'casino.form.betTable.cap' | t }}
-                      <generic-label-info
-                        [label]="'casino.form.betTable.cap' | t"
-                        [text]="'casino.form.tips.cap' | t"
+                      <app-help-hint
+                        [title]="'casino.form.betTable.cap' | t"
+                        [steps]="['casino.form.tips.cap' | t]"
                       />
                     </span>
                   </div>
@@ -287,9 +301,9 @@
                   <div class="seg-field">
                     <span class="seg-label">
                       {{ 'casino.config.blackjackPayout' | t }}
-                      <generic-label-info
-                        [label]="'casino.config.blackjackPayout' | t"
-                        [text]="'casino.form.tips.blackjackPayout' | t"
+                      <app-help-hint
+                        [title]="'casino.config.blackjackPayout' | t"
+                        [steps]="['casino.form.tips.blackjackPayout' | t]"
                       />
                     </span>
                     <generic-segmented
@@ -309,9 +323,9 @@
                         [label]="'casino.config.' + play | t"
                         [(checked)]="roomForm[play]().value"
                       />
-                      <generic-label-info
-                        [label]="'casino.config.' + play | t"
-                        [text]="'casino.form.tips.' + play | t"
+                      <app-help-hint
+                        [title]="'casino.config.' + play | t"
+                        [steps]="['casino.form.tips.' + play | t]"
                       />
                     </div>
                   }
@@ -325,9 +339,9 @@
                   <div class="seg-field">
                     <span class="seg-label">
                       {{ 'casino.config.mode' | t }}
-                      <generic-label-info
-                        [label]="'casino.config.mode' | t"
-                        [text]="'casino.form.tips.mode' | t"
+                      <app-help-hint
+                        [title]="'casino.config.mode' | t"
+                        [steps]="['casino.form.tips.mode' | t]"
                       />
                     </span>
                     <generic-segmented
@@ -339,9 +353,9 @@
                   <div class="seg-field">
                     <span class="seg-label">
                       {{ 'casino.config.points' | t }}
-                      <generic-label-info
-                        [label]="'casino.config.points' | t"
-                        [text]="'casino.form.tips.points' | t"
+                      <app-help-hint
+                        [title]="'casino.config.points' | t"
+                        [steps]="['casino.form.tips.points' | t]"
                       />
                     </span>
                     <generic-segmented
@@ -353,9 +367,9 @@
                   <div class="seg-field">
                     <span class="seg-label">
                       {{ 'casino.form.flor.label' | t }}
-                      <generic-label-info
-                        [label]="'casino.form.flor.label' | t"
-                        [text]="'casino.form.tips.withFlor' | t"
+                      <app-help-hint
+                        [title]="'casino.form.flor.label' | t"
+                        [steps]="['casino.form.tips.withFlor' | t]"
                       />
                     </span>
                     <generic-segmented
@@ -424,15 +438,22 @@
 
 <!-- A whole-number field: it refuses what passes its maximum while it is typed. -->
 <ng-template #numberInput let-item>
-  <generic-input
-    inputmode="numeric"
-    [appWholeNumber]="maxOf(item)"
-    [label]="item.label | t"
-    [labelInfo]="item.tip | t"
-    [coin]="item.unit === 'coins'"
-    [unit]="item.unit && item.unit !== 'coins' ? ('casino.form.unit.' + item.unit | t) : ''"
-    [hint]="hintOf(item)"
-    [error]="errorOf(item.key)"
-    [formField]="numberField(item.key)"
-  />
+  <div class="field">
+    <generic-input
+      inputmode="numeric"
+      [appWholeNumber]="maxOf(item)"
+      [label]="item.label | t"
+      [coin]="item.unit === 'coins'"
+      [unit]="item.unit && item.unit !== 'coins' ? ('casino.form.unit.' + item.unit | t) : ''"
+      [hint]="hintOf(item)"
+      [error]="errorOf(item.key)"
+      [formField]="numberField(item.key)"
+    />
+    <app-help-hint
+      class="field-hint"
+      appHelpHintBesideTitle="label"
+      [title]="item.label | t"
+      [steps]="[item.tip | t]"
+    />
+  </div>
 </ng-template>

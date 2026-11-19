@@ -134,6 +134,23 @@
   grid-template-columns: minmax(0, 16rem);
 }
 
+/* A field with the standard help laid right after its label (the kit label has no slot for it). */
+.field {
+  position: relative;
+  min-width: 0;
+}
+
+.field-hint {
+  position: absolute;
+  visibility: hidden;
+  margin-left: var(--space-1);
+}
+
+/* The hint follows the text of the label, not the " *" the kit adds after it (`.tpi-req::after`). */
+.field:has(label.tpi-req) > .field-hint {
+  margin-left: calc(var(--space-1) + 0.75rem);
+}
+
 .fields-2 > *,
 .fields-3 > *,
 .quad > * {

@@ -22,7 +22,6 @@ import {
   GenericDataItem,
   GenericDataList,
   GenericInput,
-  GenericLabelInfo,
   GenericOptionCard,
   GenericOptionCards,
   GenericSegmented,
@@ -35,6 +34,7 @@ import {
 
 import { FieldErrors, focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { WholeNumberFieldDirective } from '../../../../core/ui/whole-number-field/whole-number-field.directive';
 import { CASINO_HELP_TOPICS } from '../../help-topics';
@@ -146,7 +146,7 @@ const GAME_COLOR: Record<CasinoGame, string> = {
     GenericCallout,
     GenericDataList,
     GenericInput,
-    GenericLabelInfo,
+    HelpHintBesideTitleDirective,
     GenericOptionCards,
     GenericSegmented,
     GenericStepper,
