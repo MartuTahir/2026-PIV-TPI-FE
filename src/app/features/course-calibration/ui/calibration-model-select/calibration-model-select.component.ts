@@ -46,9 +46,17 @@ export class CalibrationModelSelectComponent {
   readonly valueChange = output<string>();
   readonly retry = output<void>();
 
-  protected readonly selectOptions = computed<GenericSelectOption[]>(() =>
-    this.options().map(item => ({ value: item.id, label: item.label })),
-  );
+  /** The default model is marked "recomendado", so the person sees which one to leave alone. */
+  protected readonly selectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.options().map(item => ({
+      value: item.id,
+      label:
+        item.id === this.defaultId()
+          ? this.i18n.t('calibrationFlow.model.recommended', { name: item.label })
+          : item.label,
+    }));
+  });
 
   protected readonly hint = computed(() => {
     this.i18n.lang();

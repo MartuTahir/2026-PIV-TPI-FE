@@ -170,9 +170,14 @@
                 <generic-icon [name]="option.icon" [size]="20" />
               </span>
               <span class="option-text">
-                <strong class="option-title">
-                  {{ 'calibrationFlow.hub.options.' + option.id + '.title' | t }}
-                </strong>
+                <span class="option-heading">
+                  <strong class="option-title">
+                    {{ 'calibrationFlow.hub.options.' + option.id + '.title' | t }}
+                  </strong>
+                  @if (option.id === 'launch') {
+                    <app-glossary-hint term="calibrar" />
+                  }
+                </span>
                 <span class="muted">
                   {{ 'calibrationFlow.hub.options.' + option.id + '.description' | t }}
                 </span>

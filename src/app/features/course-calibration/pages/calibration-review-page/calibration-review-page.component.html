@@ -34,7 +34,10 @@
   } @else {
     <section class="block" aria-labelledby="review-dimensions-title">
       <p>{{ 'calibrationFlow.review.summaryCases' | t: { count: cases().length } }}</p>
-      <h3 id="review-dimensions-title">{{ 'calibrationFlow.review.dimensionsTitle' | t }}</h3>
+      <div class="title-row">
+        <h3 id="review-dimensions-title">{{ 'calibrationFlow.review.dimensionsTitle' | t }}</h3>
+        <app-glossary-hint term="criterio" />
+      </div>
       @if (dimensions().length === 0) {
         <generic-callout tone="warning" role="status">
           {{ 'calibrationFlow.review.noDimensions' | t }}
@@ -88,7 +91,10 @@
 
     @if (!platform()) {
       <section class="block" aria-labelledby="review-skills-title">
-        <h3 id="review-skills-title">{{ 'calibrationFlow.review.guidelinesTitle' | t }}</h3>
+        <div class="title-row">
+          <h3 id="review-skills-title">{{ 'calibrationFlow.review.guidelinesTitle' | t }}</h3>
+          <app-glossary-hint term="pauta" />
+        </div>
         <p>{{ 'calibrationFlow.review.guidelinesHelp' | t }}</p>
         @if (skillsPending()) {
           <generic-callout tone="warning" role="status">
@@ -165,9 +171,17 @@
 
     <section class="block" aria-labelledby="review-cases-title">
       <p>{{ 'calibrationFlow.review.correctFile' | t }}</p>
-      <h3 id="review-cases-title">
-        {{ 'calibrationFlow.review.casesTitle' | t: { count: cases().length } }}
-      </h3>
+      <div class="title-row">
+        <h3 id="review-cases-title">
+          {{ 'calibrationFlow.review.casesTitle' | t: { count: cases().length } }}
+        </h3>
+        <app-glossary-hint term="caso_de_referencia" />
+      </div>
+      <p class="terms">
+        <span class="terms-label">{{ 'calibrationFlow.glossary.inThisPanel' | t }}</span>
+        <app-glossary-hint term="grilla_de_casos" showName />
+        <app-glossary-hint term="caso_mixto" showName />
+      </p>
       @if (doubtfulCount() > 0) {
         <p class="muted">
           {{ 'calibrationFlow.review.doubtfulFirst' | t: { count: doubtfulCount() } }}

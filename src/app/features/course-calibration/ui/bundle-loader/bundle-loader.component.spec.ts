@@ -8,6 +8,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
+import { CalibrationGlossaryService, GlossaryTerm } from '../../data-access/calibration-glossary';
 import { BundleCreated, BundleValidation } from '../../data-access/calibration-bundle.models';
 import { llmProblem } from '../../data-access/calibration-error.testing';
 import { BundleLoaderComponent } from './bundle-loader.component';
@@ -67,6 +68,17 @@ describe('BundleLoaderComponent', () => {
         { provide: CourseCalibrationBundleService, useValue: api },
         { provide: ExportService, useValue: exporter },
         { provide: ToastService, useValue: toast },
+        {
+          provide: CalibrationGlossaryService,
+          useValue: {
+            term: (id: string) => (): GlossaryTerm => ({
+              id,
+              name: id,
+              brief: `brief ${id}`,
+              extended: id,
+            }),
+          },
+        },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -75,6 +87,19 @@ describe('BundleLoaderComponent', () => {
     fixture.componentRef.setInput('courseId', 'c1');
     fixture.detectChanges();
     element = fixture.nativeElement as HTMLElement;
+  });
+
+  it('explains loading the file and calibrating with the glossary, beside their steps', () => {
+    const hints = [...element.querySelectorAll('.step app-glossary-hint')];
+
+    expect(hints.map(hint => hint.closest('.step')?.querySelector('strong')?.textContent)).toEqual([
+      'calibrationFlow.bundle.step3.title',
+      'calibrationFlow.bundle.step4.title',
+    ]);
+    expect(hints.map(hint => hint.querySelector('button')?.getAttribute('aria-label'))).toEqual([
+      'calibrationFlow.glossary.helpLabel',
+      'calibrationFlow.glossary.helpLabel',
+    ]);
   });
 
   it('downloads the package for the agent and says so when it fails', () => {

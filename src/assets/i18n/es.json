@@ -42986,7 +42986,8 @@
         "courseAssigned": "asignado al curso",
         "platformActive": "en uso en tu organización",
         "candidate": "candidato"
-      }
+      },
+      "recommended": "{{ name }} (recomendado)"
     },
     "retire": {
       "action": "Dar de baja",
@@ -43708,6 +43709,11 @@
         "serverInvalid": "Revisá este campo: no se aceptó.",
         "weightTotalServer": "Los pesos tienen que sumar 100."
       }
+    },
+    "glossary": {
+      "helpLabel": "Ayuda: {{ name }}",
+      "seeMore": "Ver más",
+      "inThisPanel": "En esta sección:"
     }
   },
   "contentNodeCreate": {

@@ -42986,7 +42986,8 @@
         "courseAssigned": "assigned to the course",
         "platformActive": "in use in your organization",
         "candidate": "candidate"
-      }
+      },
+      "recommended": "{{ name }} (recommended)"
     },
     "retire": {
       "action": "Retire",
@@ -43708,6 +43709,11 @@
         "serverInvalid": "Check this field: it was not accepted.",
         "weightTotalServer": "The weights must add up to 100."
       }
+    },
+    "glossary": {
+      "helpLabel": "Help: {{ name }}",
+      "seeMore": "See more",
+      "inThisPanel": "In this section:"
     }
   },
   "contentNodeCreate": {

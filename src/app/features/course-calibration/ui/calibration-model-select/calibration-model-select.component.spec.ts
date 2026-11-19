@@ -33,10 +33,23 @@ describe('CalibrationModelSelectComponent', () => {
     const select = host().querySelector('select')!;
     expect(host().textContent).toContain('Modelo para la calibración');
     expect([...select.options].map(option => option.textContent?.trim())).toEqual(
-      expect.arrayContaining(['anthropic · claude-a', 'openai · gpt-b']),
+      expect.arrayContaining(['anthropic · claude-a (recomendado)', 'openai · gpt-b']),
     );
     expect(select.value).toBe('d1');
     expect(host().textContent).toContain('Si no lo cambiás, se usa anthropic · claude-a.');
+  });
+
+  it('marks only the default model as recommended', () => {
+    set({ options: OPTIONS, value: 'd2', defaultId: 'd1' });
+    const labels = [...host().querySelectorAll('select option')].map(option =>
+      option.textContent?.trim(),
+    );
+    expect(labels).toEqual(['anthropic · claude-a (recomendado)', 'openai · gpt-b']);
+  });
+
+  it('marks none as recommended when there is no default model', () => {
+    set({ options: OPTIONS, value: '', defaultId: '' });
+    expect(host().textContent).not.toContain('(recomendado)');
   });
 
   it('asks to choose when there is no default model', () => {

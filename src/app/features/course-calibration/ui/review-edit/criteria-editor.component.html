@@ -1,7 +1,15 @@
 <section class="editor" [attr.aria-labelledby]="'criteria-editor-title'">
   <header class="head">
-    <h3 id="criteria-editor-title">{{ 'calibrationFlow.edit.criteria.title' | t }}</h3>
+    <div class="title-row">
+      <h3 id="criteria-editor-title">{{ 'calibrationFlow.edit.criteria.title' | t }}</h3>
+      <app-glossary-hint term="criterio" />
+    </div>
     <p class="muted">{{ 'calibrationFlow.edit.criteria.help' | t }}</p>
+    <p class="terms">
+      <span class="terms-label">{{ 'calibrationFlow.glossary.inThisPanel' | t }}</span>
+      <app-glossary-hint term="peso" showName />
+      <app-glossary-hint term="niveles" showName />
+    </p>
   </header>
 
   <p
@@ -135,6 +143,12 @@
       @if (message('/dimensions/' + at + '/levels'); as order) {
         <generic-callout tone="danger" [live]="true">{{ order }}</generic-callout>
       }
+      <p class="terms">
+        <span class="terms-label">{{ 'calibrationFlow.glossary.inThisPanel' | t }}</span>
+        <app-glossary-hint term="conducta" showName />
+        <app-glossary-hint term="ejemplo_de_nivel" showName />
+        <app-glossary-hint term="nota_de_referencia" showName />
+      </p>
       @for (level of levels; track level) {
         <fieldset class="level">
           <legend>{{ 'calibrationFlow.review.level.' + level | t }}</legend>

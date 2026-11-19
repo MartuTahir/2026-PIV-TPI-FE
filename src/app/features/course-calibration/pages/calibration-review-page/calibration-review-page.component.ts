@@ -49,6 +49,7 @@ import {
 } from '../../ui/review-case-card/review-case-card.component';
 import { ReviewCaseEditorComponent } from '../../ui/review-edit/case-editor.component';
 import { ReviewCriteriaEditorComponent } from '../../ui/review-edit/criteria-editor.component';
+import { GlossaryHintComponent } from '../../ui/glossary-hint/glossary-hint.component';
 
 /** A dimension of the draft's rubric with its weight and its three levels. */
 interface DimensionView extends ReviewDimension {
@@ -94,6 +95,7 @@ export interface NumberedCase {
 @Component({
   selector: 'app-calibration-review-page',
   imports: [
+    GlossaryHintComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
