@@ -26,7 +26,13 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
     ArcadeSpaceFrameComponent,
   ],
   templateUrl: './arcade-delivery-sign.component.html',
-  styleUrl: './arcade-delivery-sign.component.css',
+  styleUrls: [
+    './arcade-space-panel.css',
+    './arcade-meadow-panel.css',
+    './arcade-delivery-sign.component.css',
+    './arcade-delivery-sign.scenes.css',
+    './arcade-delivery-sign.scenes-japan.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.role]': "phase() === 'confirm' ? 'alertdialog' : 'status'",

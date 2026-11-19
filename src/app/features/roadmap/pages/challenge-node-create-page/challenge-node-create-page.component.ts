@@ -473,6 +473,8 @@ const NOTHING_SAVED: Progress = {
     '../../../challenges/pages/challenge-create-page/challenge-create-page.cards.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.overrides.css',
     './challenge-node-create-page.component.css',
+    './challenge-node-create-page.practical.css',
+    './challenge-node-create-page.review.css',
   ],
   encapsulation: ViewEncapsulation.None,
   // One task in the whole window: the course header and tabs step aside and the page fits the
