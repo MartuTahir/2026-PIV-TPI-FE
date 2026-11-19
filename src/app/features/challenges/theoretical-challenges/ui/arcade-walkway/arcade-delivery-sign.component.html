@@ -7,7 +7,7 @@
 @if (pirate()) {
   <app-arcade-pirate-frame />
 }
-<h3 id="delivery-sign-title" class="sign-title">{{ titleKey() | t }}</h3>
+<h3 arcadeSignTitle id="delivery-sign-title" class="sign-title">{{ titleKey() | t }}</h3>
 @switch (phase()) {
   @case ('confirm') {
     <div class="sign-body">
@@ -29,6 +29,7 @@
     <div class="sign-actions">
       @if (themedActions()) {
         <button
+          arcadeSignButton
           type="button"
           genericButton
           variant="secondary"
@@ -40,6 +41,7 @@
           {{ 'arcadeWalkway.exitCancel' | t }}
         </button>
         <button
+          arcadeSignButton
           type="button"
           genericButton
           variant="primary"
@@ -61,6 +63,7 @@
         <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
         <!-- ui-kit#323 -->
         <button
+          arcadeSignButton
           type="button"
           class="sign-button secondary"
           (keydown)="$event.stopPropagation()"
@@ -70,6 +73,7 @@
         </button>
         <!-- ui-kit#323 -->
         <button
+          arcadeSignButton
           type="button"
           class="sign-button"
           (keydown)="$event.stopPropagation()"
@@ -103,6 +107,7 @@
     <div class="sign-actions">
       @if (themedActions()) {
         <button
+          arcadeSignButton
           type="button"
           genericButton
           variant="primary"
@@ -116,6 +121,7 @@
       } @else {
         <!-- ui-kit#323 -->
         <button
+          arcadeSignButton
           type="button"
           class="sign-button"
           (keydown)="$event.stopPropagation()"

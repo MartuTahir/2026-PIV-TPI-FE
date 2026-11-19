@@ -201,14 +201,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       @case ('ready') {
         <div class="evidence-page">
           @if (summary(); as data) {
-            <app-evidence-summary-header
-              [summary]="data"
-              [embedded]="embedded()"
-              [studentName]="studentName()"
-              [timeRange]="selectedRange()"
-              [attemptLabel]="attemptLabel()"
-              (flagClicked)="onFlagClicked($event)"
-            />
+            @if (!embedded()) {
+              <app-evidence-summary-header
+                [summary]="data"
+                [embedded]="embedded()"
+                [studentName]="studentName()"
+                [timeRange]="selectedRange()"
+                [attemptLabel]="attemptLabel()"
+                (flagClicked)="onFlagClicked($event)"
+              />
+            }
             <generic-tabs idPrefix="professor-review" [tabs]="tabs()" [(activeId)]="activeTab" />
             <section
               class="evidence-tab"

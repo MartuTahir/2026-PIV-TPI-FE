@@ -29,7 +29,7 @@ export interface ChestSpinRound {
 export interface RouletteTile {
   readonly name: string;
   readonly rarity: ChestRarity;
-  /** Sprite of the prize: its item type's, or `coin` for a coins prize. */
+  /** Sprite of the prize: its item type's, `coin` for a coins prize or `xp` for an XP prize. */
   readonly kind: ItemKind;
   readonly iconShape?: number | null;
   readonly iconVariant?: string | null;

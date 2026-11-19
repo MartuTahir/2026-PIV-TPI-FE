@@ -266,6 +266,23 @@ describe('ChestsViewComponent', () => {
       expect(root.querySelector('.won-note')?.textContent).toContain('todavía no se acreditaron');
     });
 
+    it('notes that XP reaches the progress later, with no balance notice (DEC-033)', () => {
+      const xp: OrderChestReward = {
+        ...WON,
+        rewardKind: 'XP',
+        xpAmount: 1500,
+        itemType: undefined,
+        itemValue: undefined,
+        rewardName: '1.500 XP',
+      };
+      render({ selected: CHEST, wonPrize: xp });
+
+      expect(root.querySelector('.won-text')?.textContent).toContain('1.500 XP');
+      expect(root.querySelector('.won-note')?.textContent).toContain(
+        'El XP se suma a tu progreso en unos segundos.',
+      );
+    });
+
     it('offers to retry the prize of a confirmed order', () => {
       render({ selected: CHEST, confirmedPending: true });
       const retried = vi.fn();

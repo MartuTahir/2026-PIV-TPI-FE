@@ -267,6 +267,7 @@ describe('HttpChestGame', () => {
 
     const result = await promise;
     expect(result).toEqual({
+      showCountdown: true,
       enabled: true,
       rewardCoins: 3,
       available: false,
@@ -274,6 +275,27 @@ describe('HttpChestGame', () => {
       nextAvailableAt: '2026-11-01T12:30:00Z',
       expiresAt: null,
     });
+  });
+
+  it('preserves a hidden countdown from the snake_case student response', async () => {
+    const promise = service.getStatus('course-101');
+    const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/status');
+    req.flush({
+      success: true,
+      data: {
+        enabled: true,
+        reward_coins: 2,
+        available: false,
+        cooldown_remaining_seconds: 1500,
+        next_available_at: null,
+        expires_at: null,
+        show_countdown: false,
+      },
+    });
+    const result = await promise;
+    expect(result.showCountdown).toBe(false);
+    expect(result.available).toBe(false);
+    expect(result.cooldownRemainingSeconds).toBe(1500);
   });
 
   it('close is a no-op that produces no network requests', () => {

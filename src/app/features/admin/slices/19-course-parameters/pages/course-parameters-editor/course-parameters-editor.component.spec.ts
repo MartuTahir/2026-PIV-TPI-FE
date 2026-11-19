@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericLabelInfo } from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -193,6 +196,25 @@ describe('CourseParametersEditorComponent', () => {
       expect(text()).toContain('Máximo de reintentos');
       expect(text()).toContain('PAR-13');
       expect(text()).toContain('Vidas iniciales y máximo');
+    });
+
+    it('shows a parameter of a micro by its name, with its technical key behind an info button', async () => {
+      port.loaded = of([
+        { ...PAR_13, key: 't08.coin_grants.max_amount', name: 'Tope de monedas por ajuste' },
+      ]);
+      await render();
+
+      expect(text()).toContain('Tope de monedas por ajuste');
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
+      expect(host.querySelector('.item-key')).toBeNull();
+      const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+        GenericLabelInfo | undefined;
+      expect(info?.text()).toBe('t08.coin_grants.max_amount');
+      expect(host.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+        'Clave técnica de Tope de monedas por ajuste',
+      );
+      // Nothing focusable inside the heading: the button sits beside it.
+      expect(host.querySelector('.item-title [tabindex], .item-title button')).toBeNull();
     });
 
     it('tells a value inherited from the system from a customized one', async () => {

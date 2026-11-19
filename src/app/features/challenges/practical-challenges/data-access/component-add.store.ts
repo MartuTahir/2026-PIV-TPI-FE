@@ -7,7 +7,11 @@ import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { TemplateRefExpectation } from './challenge-authoring.models';
-import { ComponentAddIntent, ExistingComponentRef } from './component-add.models';
+import {
+  ComponentAddIntent,
+  ExistingComponentRef,
+  countHttpServices,
+} from './component-add.models';
 import {
   CAPABILITIES_ENDPOINT,
   CompositionCapabilitiesWire,
@@ -16,6 +20,7 @@ import {
   toAddTechnologies,
   toCompositionWarnings,
   toExistingComponents,
+  toHttpServicesLimit,
   toInitialPreviewRequest,
   toScaffoldPreviewRequest,
   toWebStacks,
@@ -84,6 +89,19 @@ export class ComponentAddStore {
       this.pending(),
     ),
   );
+
+  /** Most components a composition may hold, or null while the capability model was not read. */
+  readonly maxComponents = computed(() =>
+    this.capabilities.hasValue() ? this.capabilities.value().maxComponents : null,
+  );
+
+  /** Most HTTP services a composition may hold; null when the backend does not publish a limit. */
+  readonly maxHttpServices = computed(() =>
+    toHttpServicesLimit(this.capabilities.hasValue() ? this.capabilities.value() : undefined),
+  );
+
+  /** HTTP services the composition holds, counting the components added and not saved yet. */
+  readonly httpServiceCount = computed(() => countHttpServices(this.existing()));
 
   /**
    * What the composition read warns about before the save that publishes it, with the component

@@ -42,11 +42,12 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students the courses, the store, the wallet and the backpack, in menu order', () => {
+  it('gives students the courses, the store, the game rooms, the wallet and the backpack, in menu order', () => {
     // Mis cursos is the student's home: the courses and the summary widgets.
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses/market',
+      '/game-rooms',
       '/accounting',
       '/accounting/inventory',
     ]);
@@ -56,8 +57,8 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the home and the courses: the rest are tabs of each course', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
+  it('gives professors the home, the courses and the game rooms: the rest are tabs of each course', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses', '/game-rooms']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
@@ -65,13 +66,14 @@ describe('shell navigation', () => {
     expect(primaryPaths('ADMIN')).toEqual([
       '/admin',
       '/admin/users',
-      '/admin/parameters',
+      '/courses',
       '/admin/llm/providers',
       '/admin/ai-consumption',
       '/admin/alerts',
       '/admin/reports/builder',
+      '/admin/parameters',
     ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([]);
   });
 
   it('gives managers only the home, the users and the courses', () => {
@@ -98,7 +100,7 @@ describe('shell navigation', () => {
     expect(
       NAVIGATION_BY_ROLE.GESTOR.primary.find(item => item.path === '/admin/users')?.labelKey,
     ).toBe('admin.backoffice.sections.users');
-    expect(pathsOf(navigationForRole('ADMIN', all))[1]).toEqual(['/courses']);
+    expect(pathsOf(navigationForRole('ADMIN', all))[1]).toEqual([]);
   });
 
   it('builds the session navigation as the rail does, also without Backoffice access', () => {
@@ -125,8 +127,11 @@ describe('shell navigation', () => {
       ['readUsers', 'manageWhitelist'].includes(capability),
     );
 
-    expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users']);
-    expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual(['/admin']);
+    expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users', '/courses']);
+    expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual([
+      '/admin',
+      '/courses',
+    ]);
   });
 
   it('adds granted Backoffice destinations to a role navigation by permission', () => {

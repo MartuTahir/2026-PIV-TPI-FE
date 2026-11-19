@@ -20,8 +20,7 @@ HTTP fields, Challenges/Courses module, feature flags or duplicate-node rules ch
   and nested subsections. Nested sections are identified by the existing picker
   parent path, not by a new contract alias or a guessed section type.
 - Picking a challenge already linked anywhere in the open roadmap shows an
-  informational callout naming its existing node. Editing the linked node itself
-  does not show this notice. Existing retry/reuse and selection behavior is kept;
+  informational callout naming its existing node. When editing, only the edited node is excluded: its own unique link does not show a notice, but a link to another node still does. Existing retry/reuse and selection behavior is kept;
   this is disclosure, not a new uniqueness rule or a mutation.
 
 ## Automated checks
@@ -53,3 +52,14 @@ The notice is informational and introduces no request, so it does not silence or
 repeat the global HTTP-error channel. No new styling or generic UI is introduced.
 
 The Portuguese Roadmap material label uses the same `roadmapLabels.material.video` key as Spanish and English. The previous `VIDEO_EXTERNAL` translation key mismatch was also confirmed in develop `3900fb4442` before this correction. The linked-challenge notice regression mounts the actual page template so it checks rendered copy, not only computed state.
+
+## Review follow-up
+
+The linked-node lookup excludes only the current node ID, including when that node
+appears before another match in the roadmap. Regressions cover editing with an
+unlocked identity, keeping the node's own unique link, and retaining a warning for
+a shared challenge. No save or creation is triggered by the notice.
+
+For manual QA, repeat the notice check while editing a node: select a challenge
+linked to a different node, then return to the original unique challenge. Confirm
+the notice names the other node and disappears for the unique original link.

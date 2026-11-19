@@ -56,8 +56,15 @@ generic-card {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface-subtle);
   border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-card);
+}
+
+.rows .provider-status strong {
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
 }
 
 .rows .provider-status span {
@@ -65,6 +72,8 @@ generic-card {
   font-size: var(--fs-small);
 }
 
+/* The same width for Vincular and Desvincular, so the buttons line up down the list. */
 .rows .provider-row > generic-button {
-  width: auto;
+  flex: none;
+  width: 6rem;
 }

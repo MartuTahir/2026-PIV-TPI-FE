@@ -14,6 +14,18 @@ import { GenericIcon, type GenericIconName } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { StackBlockCode } from '../../data-access/selection-compatibility';
 import { WebStackOption } from '../../data-access/technology-selection.models';
+import {
+  ARROW_STEPS,
+  DEFAULT_STACK_GLYPH,
+  NO_STACK_GLYPH,
+  brandOf,
+  codeOf,
+  persistenceNameOf,
+  stackSummaryOf,
+  stackCompatibilityReasonOf,
+  stackTitleOf,
+  stackUnavailableReasonOf,
+} from '../web-stack-shared/web-stack-shared';
 
 /**
  * Value of the card that clears the choice. The backend never publishes a stack id shaped like
@@ -21,49 +33,6 @@ import { WebStackOption } from '../../data-access/technology-selection.models';
  * null.
  */
 export const NO_STACK_VALUE = '__no_stack__';
-
-/** Glyph of the card that clears the choice: it names no stack of its own. */
-const NO_STACK_GLYPH: GenericIconName = 'minus';
-
-/** Glyph of a stack whose framework is missing or one the screen draws no brand mark for. */
-const DEFAULT_STACK_GLYPH: GenericIconName = 'terminal';
-
-/**
- * Brand mark of each framework family, so the two stacks the platform offers are told apart at a
- * glance. The kit card only takes a `GenericIconName`, and its glyph set carries no brand marks, so
- * the marks are drawn as images next to the card title.
- */
-const FRAMEWORK_BRANDS: Readonly<Record<string, string>> = {
-  spring_boot: 'assets/icons/spring.svg',
-  aspnet_core: 'assets/icons/dotnet.svg',
-};
-
-/** Copy of each framework the screen names, by its wire code. */
-const FRAMEWORK_KEYS: Readonly<Record<string, string>> = {
-  spring_boot: 'webStackSelector.framework.springBoot',
-  aspnet_core: 'webStackSelector.framework.aspNetCore',
-};
-
-/** Copy of a persistence the platform publishes no database for. */
-const NO_PERSISTENCE_KEY = 'webStackSelector.persistence.none';
-
-/** Copy of each persistence the screen names; `none` is a value the backend publishes, not a gap. */
-const PERSISTENCE_KEYS: Readonly<Record<string, string>> = {
-  none: NO_PERSISTENCE_KEY,
-  jpa_h2: 'webStackSelector.persistence.jpaH2',
-  efcore_sqlite: 'webStackSelector.persistence.efcoreSqlite',
-};
-
-/** Copy of a persistence the screen does not name yet: it never falls back to the wire code. */
-const UNKNOWN_PERSISTENCE_KEY = 'webStackSelector.persistence.unspecified';
-
-/** Keys that move the choice, and the option they move it to. */
-const ARROW_STEPS: Readonly<Record<string, number>> = {
-  ArrowDown: 1,
-  ArrowRight: 1,
-  ArrowUp: -1,
-  ArrowLeft: -1,
-};
 
 /** One card of the group: a stack, or the card that clears the choice. */
 interface WebStackCard {
@@ -78,16 +47,6 @@ interface WebStackCard {
   readonly disabled: boolean;
   /** Why the platform does not offer the card; read under the description, never guessed. */
   readonly disabledReason: string | null;
-}
-
-/**
- * Wire code of a framework or a persistence, as the backend spells it: `spring-boot` and
- * `spring_boot` name the same stack, so the separators do not matter here.
- * @param value the value the stack publishes, or null when it publishes none
- * @returns the code to look up; empty when there is no value
- */
-function codeOf(value: string | null): string {
-  return (value ?? '').trim().toLowerCase().replaceAll('-', '_');
 }
 
 /** Distinguishes the ids of the selectors on one page; two of them would share ids and radios. */
@@ -312,8 +271,8 @@ export class WebStackSelectorComponent {
           value: stack.id,
           title: this.titleOf(stack),
           description: compact ? this.compactSummaryOf(stack) : this.summaryOf(stack),
-          brand: this.brandOf(stack),
-          glyph: this.brandOf(stack) ? null : DEFAULT_STACK_GLYPH,
+          brand: brandOf(stack),
+          glyph: brandOf(stack) ? null : DEFAULT_STACK_GLYPH,
           disabled: !stack.available || blocked != null || this.disabled(),
           disabledReason: !stack.available
             ? this.reasonOf(stack)
@@ -382,15 +341,12 @@ export class WebStackSelectorComponent {
    * stack that publishes none reads as its language.
    */
   private titleOf(stack: WebStackOption): string {
-    return this.frameworkName(stack.framework) ?? stack.technology;
+    return stackTitleOf(this.i18n, stack);
   }
 
   /** Language and persistence in words, so the author compares stacks without reading codes. */
   private summaryOf(stack: WebStackOption): string {
-    return this.i18n.t('webStackSelector.summary', {
-      language: stack.technology,
-      persistence: this.persistenceName(stack.persistence),
-    });
+    return stackSummaryOf(this.i18n, stack);
   }
 
   /**
@@ -406,45 +362,21 @@ export class WebStackSelectorComponent {
    * Name of the framework, or null when the stack has none or the screen does not know its code
    * yet: the title then falls back to the language, and the wire code is never shown.
    */
-  private frameworkName(framework: string | null): string | null {
-    const key = FRAMEWORK_KEYS[codeOf(framework)];
-    return key ? this.i18n.t(key) : null;
-  }
 
   /** Name of the persistence, in words; an absent value is no database, never an empty label. */
   private persistenceName(persistence: string | null): string {
-    const code = codeOf(persistence);
-    if (!code) return this.i18n.t(NO_PERSISTENCE_KEY);
-    return this.i18n.t(PERSISTENCE_KEYS[code] ?? UNKNOWN_PERSISTENCE_KEY);
+    return persistenceNameOf(this.i18n, persistence);
   }
 
   /** Brand mark of the stack, by the framework family that identifies it; null when none does. */
-  private brandOf(stack: WebStackOption): string | null {
-    return FRAMEWORK_BRANDS[codeOf(stack.framework)] ?? null;
-  }
 
-  /**
-   * Why the platform does not offer the stack. The backend sends a code, so it is translated here;
-   * a code this screen does not know yet reads as a generic "not available now".
-   */
+  /** Why the platform does not offer the stack, shared with the screens that draw it as a chip. */
   private reasonOf(stack: WebStackOption): string {
-    const code = stack.reasonCode;
-    if (!code) return this.i18n.t('webStackSelector.notOffered');
-    const key = `webStackSelector.reasons.${code}`;
-    return this.i18n.has(key) ? this.i18n.t(key) : this.i18n.t('webStackSelector.unavailable');
+    return stackUnavailableReasonOf(this.i18n, stack);
   }
 
-  /**
-   * Why the stack contradicts the current pick, in words: the language it runs is not the one the
-   * author chose, or the project already uses a database this stack does not carry.
-   * @param stack the stack the card draws
-   * @param code the reason derived from the current selection
-   * @returns the translated reason
-   */
+  /** Why the stack contradicts the current pick, shared with the screens that draw it as a chip. */
   private compatibilityReasonOf(stack: WebStackOption, code: StackBlockCode): string {
-    const key = `webStackSelector.compatibility.${code}`;
-    return this.i18n.has(key)
-      ? this.i18n.t(key, { technology: stack.technology })
-      : this.i18n.t('webStackSelector.unavailable');
+    return stackCompatibilityReasonOf(this.i18n, stack, code);
   }
 }

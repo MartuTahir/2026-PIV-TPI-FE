@@ -243,6 +243,7 @@ function deleteCohortErrorKey(status: number): string {
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
           [initialCourseBaseId]="current.courseBaseId"
+          [initialCasinoEnabled]="current.casinoEnabled === true"
           [courseBases]="subjects()"
           [courseBasesUnavailable]="!!subjectsResource.error()"
           [courseBasesLoading]="subjectsResource.isLoading()"
