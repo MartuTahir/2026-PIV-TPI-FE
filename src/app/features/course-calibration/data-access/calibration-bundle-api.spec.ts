@@ -61,9 +61,36 @@ describe('calibration bundle (wire contract)', () => {
 
     const request = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-package');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('challengeId')).toBe('ch-2');
+    expect(request.request.params.get('challenge_id')).toBe('ch-2');
+    expect(request.request.params.has('challengeId')).toBe(false);
     expect(request.request.responseType).toBe('blob');
     request.flush(new Blob(['zip']));
+  });
+
+  it('sends the chosen challenge when validating and when creating', () => {
+    service.validate('c1', { schema_version: 2 }, { challengeId: 'ch-2' }).subscribe();
+    const check = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    expect(check.request.params.get('challenge_id')).toBe('ch-2');
+    expect(check.request.params.has('kind')).toBe(false);
+    check.flush({ valid: true, errors: [], warnings: [] });
+
+    service.create('c1', { schema_version: 2 }, 'key-1', { challengeId: 'ch-2' }).subscribe();
+    const create = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles');
+    expect(create.request.params.get('challenge_id')).toBe('ch-2');
+    create.flush({});
+  });
+
+  it('says the whole course was chosen with kind COURSE and sends nothing when nothing was chosen', () => {
+    service.validate('c1', {}, 'COURSE').subscribe();
+    const whole = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    expect(whole.request.params.get('kind')).toBe('COURSE');
+    expect(whole.request.params.has('challenge_id')).toBe(false);
+    whole.flush({ valid: true, errors: [], warnings: [] });
+
+    service.validate('c1', {}).subscribe();
+    const none = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    expect(none.request.params.keys()).toEqual([]);
+    none.flush({ valid: true, errors: [], warnings: [] });
   });
 
   it('reads the errors of a 422 with their paths and ignores anything else', () => {
@@ -79,6 +106,29 @@ describe('calibration bundle (wire contract)', () => {
   it('reads the errors of an ApiError too (a problem+json answer)', () => {
     const failure = llmProblem(422, { errors: [{ path: '/dimensions/0', message: 'falta' }] });
     expect(bundleIssuesOf(failure)).toEqual([{ path: '/dimensions/0', message: 'falta' }]);
+  });
+
+  it('reads the field errors of the create answer, with the two destinations of a file for another target', () => {
+    const failure = llmProblem(422, {
+      errors: [
+        {
+          field: '/challenge_id',
+          code: 'BUNDLE_TARGET_MISMATCH',
+          params: { message: 'otro destino', file_kind: 'CHALLENGE', file_challenge_id: 'ch-1' },
+        },
+        { field: '/dimensions/0', code: 'REQUIRED', params: { message: 'falta' } },
+      ],
+    });
+
+    expect(bundleIssuesOf(failure)).toEqual([
+      {
+        path: '/challenge_id',
+        message: 'otro destino',
+        code: 'BUNDLE_TARGET_MISMATCH',
+        params: { file_kind: 'CHALLENGE', file_challenge_id: 'ch-1' },
+      },
+      { path: '/dimensions/0', message: 'falta', code: 'REQUIRED' },
+    ]);
   });
 
   it('reads what the draft selected, quietly', () => {

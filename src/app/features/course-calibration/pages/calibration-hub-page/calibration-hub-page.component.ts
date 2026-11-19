@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -100,6 +101,8 @@ export type HubStatus =
 })
 export class CalibrationHubPageComponent {
   readonly scope = inject(CALIBRATION_SCOPE);
+  /** `?challengeId=` of the route: the challenge the teacher came from, already chosen to load. */
+  readonly challengeId = input<string | undefined>(undefined);
   private readonly router = inject(Router);
   private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
 

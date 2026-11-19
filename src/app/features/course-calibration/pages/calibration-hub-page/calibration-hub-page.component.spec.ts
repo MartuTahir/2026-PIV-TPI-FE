@@ -187,6 +187,19 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().querySelector('.current')?.textContent).toContain('Entrega TP1 · v2');
   });
 
+  it('passes the challenge of the route to the loader, already chosen; without it the course is', () => {
+    create({ state: 'active' });
+    const loader = (): BundleLoaderComponent =>
+      fixture.debugElement.query(By.directive(BundleLoaderComponent)).componentInstance;
+    expect(loader().choice()).toBe('course');
+
+    fixture.componentRef.setInput('challengeId', 'ch-7');
+    fixture.detectChanges();
+
+    expect(loader().choice()).toBe('ch-7');
+    expect(host().querySelector('.target-current')?.textContent).not.toContain('ch-7');
+  });
+
   describe('last run next to the active calibration', () => {
     const withLastRun = (state: string): void => {
       create({ state: 'active', lastRunState: state });

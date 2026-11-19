@@ -15,6 +15,11 @@ export interface BundleIssue {
   params?: {
     criterion?: string;
     missing?: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+    /** `BUNDLE_TARGET_MISMATCH`: what the file is for and what the teacher chose, by id. */
+    file_kind?: 'COURSE' | 'CHALLENGE';
+    file_challenge_id?: string | null;
+    target_kind?: 'COURSE' | 'CHALLENGE';
+    target_challenge_id?: string | null;
   };
 }
 
@@ -39,13 +44,24 @@ export function bundleIssuesOf(failure: unknown): BundleIssue[] {
   const raw = (failure as { error?: { errors?: unknown } } | null)?.error?.errors;
   const errors = Array.isArray(raw) ? raw : failureAnswer(failure)?.body?.['errors'];
   if (!Array.isArray(errors)) return [];
-  return errors.filter(
-    (item): item is BundleIssue =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof (item as BundleIssue).path === 'string' &&
-      typeof (item as BundleIssue).message === 'string',
-  );
+  return errors.flatMap((item: unknown): BundleIssue[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const issue = item as Record<string, unknown>;
+    if (typeof issue['path'] === 'string' && typeof issue['message'] === 'string') {
+      return [item as BundleIssue];
+    }
+    // The ProblemDetail of the create endpoint: `field`, `code` and the message inside `params`.
+    const { message, ...params } = (issue['params'] ?? {}) as Record<string, unknown>;
+    if (typeof issue['field'] !== 'string' || typeof message !== 'string') return [];
+    return [
+      {
+        path: issue['field'],
+        message,
+        ...(typeof issue['code'] === 'string' ? { code: issue['code'] } : {}),
+        ...(Object.keys(params).length > 0 ? { params: params as BundleIssue['params'] } : {}),
+      },
+    ];
+  });
 }
 
 /** What a draft of calibration selected (`GET /calibration-drafts/{id}/resources`). */

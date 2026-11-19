@@ -5,6 +5,7 @@ import {
   DestroyRef,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -19,6 +20,8 @@ import {
   GenericDisclosure,
   GenericIcon,
   GenericImportButton,
+  GenericSelect,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -33,13 +36,24 @@ import { describeBundleErrors } from '../../data-access/bundle-errors';
 import { describeIssuePlace } from '../../data-access/bundle-issue-place';
 import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
+import {
+  BundleTarget,
+  CourseCalibrationBundleService,
+} from '../../data-access/calibration-bundle-api';
 import {
   BundleIssue,
   bundleIssuesOf,
   BundleValidation,
 } from '../../data-access/calibration-bundle.models';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import { toChallengeRows } from '../../data-access/course-challenges.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
+
+/** The choice of "the whole course"; a challenge is chosen by its id, which is a UUID. */
+const WHOLE_COURSE = 'course';
+
+/** The error the server gives when the file is for another target than the one chosen. */
+const TARGET_MISMATCH = 'BUNDLE_TARGET_MISMATCH';
 
 /** One error or warning of the file in the teacher's words, with how to fix it. */
 interface IssueRow {
@@ -82,6 +96,7 @@ function isCoverageIssue(issue: BundleIssue): boolean {
     GenericDisclosure,
     GenericIcon,
     GenericImportButton,
+    GenericSelect,
     TPipe,
   ],
   templateUrl: './bundle-loader.component.html',
@@ -107,6 +122,57 @@ export class BundleLoaderComponent {
   readonly courseId = input<string>('');
   /** Whoever cannot write cannot create drafts: the loader is then only informative. */
   readonly canWrite = input(true);
+  /** The challenge the teacher came from, already chosen; without it the whole course is. */
+  readonly challengeId = input<string | undefined>(undefined);
+
+  private readonly challenges = inject(CourseChallengesCalibrationService);
+  private readonly challengeList = this.challenges.challengesResource(() =>
+    this.scope() === 'course' && this.courseId() ? this.courseId() : undefined,
+  );
+  private readonly challengeTitles = this.challenges.titlesResource(() =>
+    this.scope() === 'course' && this.courseId() ? this.courseId() : undefined,
+  );
+  /** What the teacher chose to calibrate: the whole course, or the id of one challenge. */
+  readonly choice = linkedSignal(() => this.challengeId() || WHOLE_COURSE);
+  /** The challenges of the course by name, to choose one and to name them in a message. */
+  private readonly challengeNames = computed(
+    () =>
+      new Map(
+        toChallengeRows(
+          this.challengeList.value()?.challenges ?? [],
+          this.challengeTitles.value() ?? new Map(),
+        ).map(row => [row.challengeId, row.name]),
+      ),
+  );
+  /** Only a course chooses what to calibrate: the platform has a single target. */
+  readonly choosesTarget = computed(() => this.scope() === 'course');
+  readonly targetOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const names = this.challengeNames();
+    const chosen = this.choice();
+    // A challenge that came in the route is offered even while the list is still loading.
+    const ids = chosen === WHOLE_COURSE || names.has(chosen) ? [...names.keys()] : [chosen, ...names.keys()];
+    return [
+      { value: WHOLE_COURSE, label: this.i18n.t('calibrationFlow.bundle.target.course') },
+      ...ids.map(id => ({ value: id, label: this.nameOfChallenge(id) })),
+    ];
+  });
+  /** "Calibrando: …", in the teacher's words, shown from the choice to the end of the flow. */
+  readonly targetSummary = computed(() => {
+    this.i18n.lang();
+    const chosen = this.choice();
+    return chosen === WHOLE_COURSE
+      ? this.i18n.t('calibrationFlow.bundle.target.currentCourse')
+      : this.i18n.t('calibrationFlow.bundle.target.currentChallenge', {
+          name: this.nameOfChallenge(chosen),
+        });
+  });
+  /** What the server is told: nothing for the platform, "course" or the challenge for a course. */
+  private readonly target = computed<BundleTarget | undefined>(() => {
+    if (!this.choosesTarget()) return undefined;
+    const chosen = this.choice();
+    return chosen === WHOLE_COURSE ? 'COURSE' : { challengeId: chosen };
+  });
 
   readonly fileName = signal('');
   readonly downloading = signal(false);
@@ -145,6 +211,18 @@ export class BundleLoaderComponent {
       .criteria.filter(name => name !== '')
       .join(', '),
   );
+
+  /**
+   * @param value what the teacher picked: the whole course or a challenge. A file checked against
+   *   the other target says nothing about this one, so it is forgotten with the package.
+   */
+  pickTarget(value: string | null): void {
+    if (!value || value === this.choice() || this.checking() || this.creating()) return;
+    this.choice.set(value);
+    this.reset();
+    this.downloaded.set(false);
+    this.downloadFailed.set(false);
+  }
 
   /** Downloads the zip the teacher gives to their AI agent. */
   download(): void {
@@ -264,14 +342,25 @@ export class BundleLoaderComponent {
   private download$(): Observable<Blob> {
     return this.flow && this.scope() === 'platform'
       ? this.flow.downloadPackage()
-      : this.api.downloadPackage(this.courseId());
+      : this.api.downloadPackage(this.courseId(), this.chosenChallengeId());
+  }
+
+  /** @returns the challenge the teacher chose, or undefined for the whole course */
+  private chosenChallengeId(): string | undefined {
+    const chosen = this.choice();
+    return chosen === WHOLE_COURSE ? undefined : chosen;
+  }
+
+  /** @returns the name of a challenge of the course, or the words for one nobody named */
+  private nameOfChallenge(id: string): string {
+    return this.challengeNames().get(id) || this.i18n.t('calibrationFlow.challenges.unnamed');
   }
 
   /** @returns the check of the scope */
   private validate$(): Observable<BundleValidation> {
     return this.flow && this.scope() === 'platform'
       ? this.flow.validateBundle(this.bundle())
-      : this.api.validate(this.courseId(), this.bundle());
+      : this.api.validate(this.courseId(), this.bundle(), this.target());
   }
 
   /** @returns the creation of the scope, with the route of the review it opens */
@@ -289,7 +378,7 @@ export class BundleLoaderComponent {
       );
     }
     const courseId = this.courseId();
-    return this.api.create(courseId, this.bundle(), key).pipe(
+    return this.api.create(courseId, this.bundle(), key, this.target()).pipe(
       map(created => ({
         commands: [
           '/courses',
@@ -363,6 +452,10 @@ export class BundleLoaderComponent {
     const criteria = criteriaOfBundle(this.bundle());
     const groups = new Map<string, IssueGroup>();
     for (const issue of issues) {
+      if (issue.code === TARGET_MISMATCH) {
+        this.addMismatch(groups, issue, t);
+        continue;
+      }
       const explained = explainBundleIssue(issue.path, criteria);
       const group = groups.get(explained.group.id) ?? {
         id: explained.group.id,
@@ -385,6 +478,42 @@ export class BundleLoaderComponent {
       groups.set(explained.group.id, group);
     }
     return [...groups.values()];
+  }
+
+  /**
+   * The file is for another target than the chosen one: says both by their names, not by their ids.
+   */
+  private addMismatch(
+    groups: Map<string, IssueGroup>,
+    issue: BundleIssue,
+    t: (text: { key: string; params?: Record<string, string | number> }) => string,
+  ): void {
+    const fileChallenge = issue.params?.file_challenge_id ?? '';
+    const chosen = this.choice();
+    const forCourse = issue.params?.file_kind === 'COURSE' || !fileChallenge;
+    const which = forCourse
+      ? 'courseForChallenge'
+      : chosen === WHOLE_COURSE
+        ? 'challengeForCourse'
+        : 'challengeForChallenge';
+    const group = groups.get('target') ?? {
+      id: 'target',
+      label: t({ key: 'calibrationFlow.bundle.target.group' }),
+      items: [],
+      technical: [],
+    };
+    group.items.push({
+      title: t({
+        key: `calibrationFlow.bundle.target.mismatch.${which}`,
+        params: {
+          file: fileChallenge ? this.nameOfChallenge(fileChallenge) : '',
+          chosen: chosen === WHOLE_COURSE ? '' : this.nameOfChallenge(chosen),
+        },
+      }),
+      fix: t({ key: 'calibrationFlow.bundle.target.mismatch.fix' }),
+    });
+    group.technical.push({ path: this.technicalPlace(issue.path), message: issue.message });
+    groups.set('target', group);
   }
 
   /** A param that is a key of the dictionaries (a level) is translated; the rest stay as they are. */

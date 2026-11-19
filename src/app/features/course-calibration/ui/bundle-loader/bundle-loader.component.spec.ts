@@ -10,6 +10,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
 import { BundleCreated, BundleValidation } from '../../data-access/calibration-bundle.models';
 import { llmProblem } from '../../data-access/calibration-error.testing';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import { fakeCourseChallenges } from '../../data-access/course-challenges-api.testing';
 import { BundleLoaderComponent } from './bundle-loader.component';
 
 const CREATED: BundleCreated = {
@@ -62,9 +64,26 @@ describe('BundleLoaderComponent', () => {
     TestBed.configureTestingModule({
       imports: [BundleLoaderComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n({
+          'calibrationFlow.bundle.target.currentChallenge': 'Calibrando: desafío «{{ name }}»',
+          'calibrationFlow.bundle.target.mismatch.challengeForChallenge':
+            'Este archivo es para el desafío «{{ file }}» y estás calibrando «{{ chosen }}»',
+          'calibrationFlow.bundle.target.mismatch.courseForChallenge':
+            'Este archivo es para el curso completo y estás calibrando el desafío «{{ chosen }}»',
+          'calibrationFlow.bundle.target.mismatch.challengeForCourse':
+            'Este archivo es para el desafío «{{ file }}» y estás calibrando el curso completo',
+          'calibrationFlow.challenges.unnamed': 'Desafío sin nombre',
+        }),
         provideRouter([]),
         { provide: CourseCalibrationBundleService, useValue: api },
+        {
+          provide: CourseChallengesCalibrationService,
+          useValue: fakeCourseChallenges([
+            { id: 'ch-1', title: 'Búsqueda binaria' },
+            { id: 'ch-2', title: 'Recursión' },
+            { id: 'ch-3' },
+          ]),
+        },
         { provide: ExportService, useValue: exporter },
         { provide: ToastService, useValue: toast },
       ],
@@ -79,7 +98,7 @@ describe('BundleLoaderComponent', () => {
 
   it('downloads the package for the agent and says so when it fails', () => {
     page.download();
-    expect(api.downloadPackage).toHaveBeenCalledWith('c1');
+    expect(api.downloadPackage).toHaveBeenCalledWith('c1', undefined);
     expect(exporter.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'calibration-package.zip');
 
     api.downloadPackage.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
@@ -294,7 +313,7 @@ describe('BundleLoaderComponent', () => {
   it('creates the draft with a key and opens its review (201)', async () => {
     await load();
     page.create();
-    expect(api.create).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), expect.any(String));
+    expect(api.create).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), expect.any(String), 'COURSE');
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
@@ -368,5 +387,187 @@ describe('BundleLoaderComponent', () => {
     await load();
     page.create();
     expect(api.create).not.toHaveBeenCalled();
+  });
+
+  describe('what the teacher calibrates', () => {
+    const optionLabels = (): string[] => page.targetOptions().map(option => option.label);
+
+    it('offers the whole course and each challenge by its name, never by its id', () => {
+      expect(optionLabels()).toEqual([
+        'calibrationFlow.bundle.target.course',
+        'Búsqueda binaria',
+        'Recursión',
+        'Desafío sin nombre',
+      ]);
+      expect(page.targetOptions().map(option => option.label).join(' ')).not.toContain('ch-');
+      expect(page.targetSummary()).toBe('calibrationFlow.bundle.target.currentCourse');
+      expect(element.querySelector('generic-select')).not.toBeNull();
+    });
+
+    it('comes preselected when the teacher arrives from a challenge, and says it all along', () => {
+      fixture.componentRef.setInput('challengeId', 'ch-2');
+      fixture.detectChanges();
+
+      expect(page.choice()).toBe('ch-2');
+      expect(page.targetSummary()).toBe('Calibrando: desafío «Recursión»');
+      expect(element.textContent).toContain('Calibrando: desafío «Recursión»');
+      expect(element.textContent).not.toContain('ch-2');
+    });
+
+    it('offers a challenge of the route even when the list does not have it', () => {
+      fixture.componentRef.setInput('challengeId', 'ch-9');
+      fixture.detectChanges();
+
+      expect(page.targetOptions().map(option => option.value)).toContain('ch-9');
+    });
+
+    it('downloads, checks and loads against the chosen challenge', async () => {
+      page.pickTarget('ch-1');
+
+      page.download();
+      expect(api.downloadPackage).toHaveBeenCalledWith('c1', 'ch-1');
+      await load();
+      expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), { challengeId: 'ch-1' });
+      page.create();
+      expect(api.create).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), expect.any(String), {
+        challengeId: 'ch-1',
+      });
+    });
+
+    it('tells the server the whole course was chosen when a challenge is dropped', async () => {
+      page.pickTarget('ch-1');
+      page.pickTarget('course');
+
+      await load();
+      expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), 'COURSE');
+    });
+
+    it('forgets the file and the package when the choice changes: it was checked for another target', async () => {
+      page.download();
+      await load();
+      expect(page.valid()).toBe(true);
+
+      page.pickTarget('ch-2');
+
+      expect(page.valid()).toBe(false);
+      expect(page.hasFile()).toBe(false);
+      expect(page.downloaded()).toBe(false);
+      expect(page.step()).toBe(1);
+    });
+
+    it('does not change the choice while the file is being created', async () => {
+      await load();
+      page.creating.set(true);
+
+      page.pickTarget('ch-2');
+
+      expect(page.choice()).toBe('course');
+      expect(page.valid()).toBe(true);
+    });
+
+    it('names both destinations when the file is for another challenge', async () => {
+      page.pickTarget('ch-2');
+      api.validate.mockReturnValue(
+        of({
+          valid: false,
+          errors: [
+            {
+              path: '/challenge_id',
+              code: 'BUNDLE_TARGET_MISMATCH',
+              message: 'otro destino',
+              params: {
+                file_kind: 'CHALLENGE',
+                file_challenge_id: 'ch-1',
+                target_kind: 'CHALLENGE',
+                target_challenge_id: 'ch-2',
+              },
+            },
+          ],
+          warnings: [],
+        }),
+      );
+
+      await load();
+
+      const [group] = page.errorGroups();
+      expect(group.id).toBe('target');
+      expect(group.label).toBe('calibrationFlow.bundle.target.group');
+      expect(group.items[0].title).toBe(
+        'Este archivo es para el desafío «Búsqueda binaria» y estás calibrando «Recursión»',
+      );
+      expect(group.items[0].fix).toContain('target.mismatch.fix');
+      expect(page.valid()).toBe(false);
+      expect(element.textContent).not.toContain('ch-1');
+    });
+
+    it('says it when the file is for the whole course and a challenge is chosen, and the other way', async () => {
+      page.pickTarget('ch-1');
+      api.validate.mockReturnValue(
+        of({
+          valid: false,
+          errors: [
+            {
+              path: '/kind',
+              code: 'BUNDLE_TARGET_MISMATCH',
+              message: 'otro destino',
+              params: { file_kind: 'COURSE', file_challenge_id: null },
+            },
+          ],
+          warnings: [],
+        }),
+      );
+      await load();
+      expect(page.errorGroups()[0].items[0].title).toBe(
+        'Este archivo es para el curso completo y estás calibrando el desafío «Búsqueda binaria»',
+      );
+
+      page.pickTarget('course');
+      api.validate.mockReturnValue(
+        of({
+          valid: false,
+          errors: [
+            {
+              path: '/kind',
+              code: 'BUNDLE_TARGET_MISMATCH',
+              message: 'otro destino',
+              params: { file_kind: 'CHALLENGE', file_challenge_id: 'ch-3' },
+            },
+          ],
+          warnings: [],
+        }),
+      );
+      await load();
+      expect(page.errorGroups()[0].items[0].title).toBe(
+        'Este archivo es para el desafío «Desafío sin nombre» y estás calibrando el curso completo',
+      );
+    });
+
+    it('shows the same message when the server finds the mismatch on create (422)', async () => {
+      page.pickTarget('ch-2');
+      await load();
+      api.create.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: {
+                errors: [
+                  {
+                    path: '/challenge_id',
+                    code: 'BUNDLE_TARGET_MISMATCH',
+                    message: 'otro destino',
+                    params: { file_kind: 'CHALLENGE', file_challenge_id: 'ch-1' },
+                  },
+                ],
+              },
+            }),
+        ),
+      );
+
+      page.create();
+
+      expect(page.valid()).toBe(false);
+      expect(page.errorGroups()[0].id).toBe('target');
+    });
   });
 });
