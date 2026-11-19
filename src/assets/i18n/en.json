@@ -23095,6 +23095,13 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "dataGroup": "Details",
+      "nameLabel": "Name",
+      "descriptionLabel": "Description (optional)",
+      "accessGroup": "Visibility and access",
+      "visibilityLabel": "Visibility",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Hidden",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "descriptionSection": "Description",
@@ -41285,13 +41292,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Edit {{ name }}",
-    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
     "tabs": {
-      "identity": "Identity",
-      "rules": "Rules"
+      "general": "General",
+      "rules": "Prerequisites",
+      "content": "Content and appearance"
     },
     "map": {
       "title": "Map",
@@ -41299,14 +41306,12 @@
       "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
     },
     "visibility": {
-      "title": "Visibility",
-      "summary": "Filter by group or commission and by date.",
       "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
       "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
       "groupsLegend": "Groups that see the section"
     },
     "rules": {
-      "title": "Unit rules",
+      "title": "Prerequisites (optional)",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
       "empty": "There are no other units to choose from yet.",

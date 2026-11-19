@@ -23095,6 +23095,13 @@
       "saveErrorTitle": "Não foi possível salvar a seção",
       "identification": "Identificação",
       "identificationHint": "Principais informações exibidas no conteúdo do curso.",
+      "dataGroup": "Dados",
+      "nameLabel": "Nome",
+      "descriptionLabel": "Descrição (opcional)",
+      "accessGroup": "Visibilidade e acesso",
+      "visibilityLabel": "Visibilidade",
+      "visibilityVisible": "Visível",
+      "visibilityHidden": "Oculta",
       "summary": "Resumo",
       "summaryHelp": "Texto curto exibido no cabeçalho da seção.",
       "descriptionSection": "Descripción",
@@ -40306,13 +40313,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar seção",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "general": "Geral",
+      "rules": "Pré-requisitos",
+      "content": "Conteúdo e aparência"
     },
     "map": {
       "title": "Mapa",
@@ -40320,14 +40327,12 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Se você não marcar nenhum, todos os grupos do roadmap poderão vê-la. As datas se aplicam aos grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Pré-requisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher.",
