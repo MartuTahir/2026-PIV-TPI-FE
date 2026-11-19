@@ -81,6 +81,27 @@ describe('ReviewSubmissionService', () => {
     expect(req.request.method).toBe('GET');
   });
 
+  it('parses the automatic grade from the student submission', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.getSubmission(() => 'attempt-1'));
+    resource.value();
+    TestBed.tick();
+    const req = http.expectOne('/api/practical-challenge/attempts/attempt-1/review-submission');
+    req.flush({
+      submission_id: 's-1',
+      status: 'SUBMITTED',
+      comments: [],
+      grade: { quality: 50, source: 'AUTOMATIC', graded_at: '2026-01-02T00:00:00Z' },
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(resource.value()?.grade).toEqual({
+      quality: 50,
+      source: 'AUTOMATIC',
+      gradedAt: '2026-01-02T00:00:00Z',
+    });
+  });
+
   it('reads the teacher submission projection, never the student one', () => {
     const resource = TestBed.runInInjectionContext(() => service.getTeacherSubmission('attempt-1'));
     resource.value();

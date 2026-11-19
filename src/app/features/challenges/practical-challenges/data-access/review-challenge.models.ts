@@ -253,6 +253,12 @@ export interface VpcrReviewCommentResponse {
   readonly suggestedFix: string | null;
 }
 
+export interface VpcrReviewSubmissionGrade {
+  readonly quality: number | string | null;
+  readonly source: string | null;
+  readonly gradedAt: string | null;
+}
+
 export interface VpcrReviewSubmissionResponse {
   readonly id: string | null;
   readonly submissionId: string | null;
@@ -262,6 +268,7 @@ export interface VpcrReviewSubmissionResponse {
   readonly submittedAt: string | null;
   readonly status: string | null;
   readonly comments: readonly VpcrReviewCommentResponse[];
+  readonly grade?: VpcrReviewSubmissionGrade | null;
 }
 
 export interface VpcrAuthoringForm {
