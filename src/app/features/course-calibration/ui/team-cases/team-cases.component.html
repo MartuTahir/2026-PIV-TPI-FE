@@ -52,7 +52,12 @@
               </span>
             </div>
 
-            <p class="how">{{ 'calibrationFlow.team.resolution.' + criterion.resolution | t }}</p>
+            <p class="how">
+              {{
+                'calibrationFlow.team.resolution.' + criterion.resolution
+                  | tOr: 'common.unknownValue'
+              }}
+            </p>
 
             <ul class="readings">
               @for (entry of readings(criterion); track entry.who) {
@@ -72,16 +77,7 @@
                   @if (arbiter.decision === 'CHOSEN') {
                     @let side =
                       'calibrationFlow.team.member.' + (arbiter.side ?? 'a').toLowerCase() | t;
-                    <span>
-                      @if (arbiter.rule) {
-                        {{
-                          'calibrationFlow.team.arbiterChoseByRule'
-                            | t: { side: side, rule: arbiter.rule }
-                        }}
-                      } @else {
-                        {{ 'calibrationFlow.team.arbiterChose' | t: { side: side } }}
-                      }
-                    </span>
+                    <span>{{ 'calibrationFlow.team.arbiterChose' | t: { side: side } }}</span>
                   } @else {
                     <span>{{ arbiter.reason || ('calibrationFlow.team.arbiterDoubt' | t) }}</span>
                   }

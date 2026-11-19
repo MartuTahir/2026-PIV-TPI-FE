@@ -1326,18 +1326,23 @@
       "repetition": "Repetición {{ number }}",
       "team": {
         "title": "Qué dijo el equipo evaluador",
-        "a": "Evaluador A",
-        "b": "Evaluador B",
+        "a": "Evaluador principal",
+        "b": "Segundo evaluador",
         "arbiter": "Árbitro",
         "level": "Nivel: {{ level }}",
         "noQuote": "Sin cita del alumno",
         "differ": "Difieren",
-        "rule": "Regla: {{ rule }}",
+        "rule": "Resolvió aplicando una regla de la rúbrica.",
         "reason": "Motivo: {{ reason }}",
         "decisions": {
-          "A": "Se quedó con A",
-          "B": "Se quedó con B",
+          "A": "Se quedó con el evaluador principal",
+          "B": "Se quedó con el segundo evaluador",
           "DOUBT": "Declaró duda"
+        },
+        "levels": {
+          "low": "Bajo",
+          "medium": "Medio",
+          "high": "Alto"
         }
       },
       "confirmAction": "Confirmar la nota de la IA",
@@ -17652,6 +17657,22 @@
         "CALIBRATION_COPILOT": {
           "name": "Copiloto de calibración",
           "description": "Asistente que guía al docente para armar la calibración del evaluador."
+        },
+        "unknownName": "Función de IA",
+        "EVALUATOR_B": {
+          "name": "Segundo evaluador"
+        },
+        "EVALUATOR_ARBITER": {
+          "name": "Árbitro"
+        },
+        "SOCIAL_MODERATION": {
+          "name": "Moderación social"
+        },
+        "SOCIAL_MODERATION_QUEUE": {
+          "name": "Cola de moderación social"
+        },
+        "SOCIAL_MODERATION_BATCH": {
+          "name": "Moderación social por lotes"
         }
       },
       "policy": {
@@ -17988,7 +18009,8 @@
           "count": "{{ count }} seleccionados",
           "clear": "Quitar selección"
         },
-        "customizeOne": "Personalizar"
+        "customizeOne": "Personalizar",
+        "unnamedCourse": "Curso sin nombre"
       }
     },
     "calibration": {
@@ -42689,7 +42711,11 @@
       "justificationPlaceholder": "Por qué este puntaje (opcional)"
     },
     "problems": {
-      "whereLevel": "{{ criterion }} · {{ level }}",
+      "whereLevel": {
+        "low": "{{ criterion }} · nivel bajo",
+        "medium": "{{ criterion }} · nivel medio",
+        "high": "{{ criterion }} · nivel alto"
+      },
       "whereCriterion": "{{ criterion }}",
       "whereCase": "Caso {{ n }}",
       "whereCaseCriterion": "Caso {{ n }} · {{ criterion }}",
@@ -43373,7 +43399,7 @@
     },
     "team": {
       "title": "Qué eligió cada evaluador",
-      "incomplete": "Equipo incompleto: se calibró solo con el evaluador A. Podés activar la calibración igual; para sumar al segundo evaluador y al árbitro, asignalos en los modelos del curso y recalibrá.",
+      "incomplete": "Equipo incompleto: se calibró solo con el evaluador principal. Podés activar la calibración igual; para sumar al segundo evaluador y al árbitro, asignalos en los modelos del curso y recalibrá.",
       "doubtSummary": "{{ n }} caso(s) quedaron en duda: el equipo no pudo decidir el nivel. Una duda no cuenta como acierto; revisala con la conversación.",
       "doubt": "Duda",
       "teacher": "Tu nivel",
@@ -43384,19 +43410,19 @@
         "high": "Alto"
       },
       "member": {
-        "a": "Evaluador A",
-        "b": "Evaluador B",
+        "a": "Evaluador principal",
+        "b": "Segundo evaluador",
         "arbiter": "Árbitro"
       },
       "resolution": {
-        "AGREED": "A y B eligieron el mismo nivel.",
-        "ARBITER_A": "A y B no coincidieron; el árbitro le dio la razón al evaluador A.",
-        "ARBITER_B": "A y B no coincidieron; el árbitro le dio la razón al evaluador B.",
-        "DOUBT": "A y B no coincidieron y el árbitro no pudo resolverlo: queda en duda."
+        "AGREED": "Los dos evaluadores eligieron el mismo nivel.",
+        "ARBITER_A": "Los evaluadores no coincidieron; el árbitro le dio la razón al evaluador principal.",
+        "ARBITER_B": "Los evaluadores no coincidieron; el árbitro le dio la razón al segundo evaluador.",
+        "DOUBT": "Los evaluadores no coincidieron y el árbitro no pudo resolverlo: queda en duda."
       },
-      "arbiterChose": "Le dio la razón a {{ side }}.",
-      "arbiterChoseByRule": "Le dio la razón a {{ side }}, según la regla «{{ rule }}».",
-      "byRule": "según la regla «{{ rule }}»",
+      "arbiterChose": "Se quedó con: {{ side }}.",
+      "arbiterChoseByRule": "Se quedó con: {{ side }}, según una regla de la rúbrica.",
+      "byRule": "según una regla de la rúbrica",
       "arbiterDoubt": "No pudo resolverlo."
     },
     "challenges": {
