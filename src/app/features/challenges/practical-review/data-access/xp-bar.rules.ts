@@ -2,7 +2,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort } from '../../../../core/i18n';
 
 import { breakdownColor } from '../ui/result-breakdown/breakdown-colors';
-import { XpBarGroup, XpBarSegment } from '../ui/xp-bar/xp-bar.component';
+import { XpBarGroup, XpBarPenalty, XpBarSegment } from '../ui/xp-bar/xp-bar.component';
 import {
   ExperienceModifier,
   MotorExperienceBreakdown,
@@ -38,6 +38,8 @@ export interface OutcomeXpBarModel {
   readonly segments: readonly XpBarSegment[];
   readonly groups: readonly XpBarGroup[];
   readonly fillPercent: number | null;
+  /** The negative adjustments, drawn as a last segment that takes XP back from the end. */
+  readonly penalty: XpBarPenalty | null;
   readonly ariaLabel: string;
   readonly discrepancy: string | null;
 }
@@ -320,13 +322,26 @@ export function buildOutcomeXpBar(params: {
 
   const hasValidMax =
     typeof maxExperience === 'number' && Number.isFinite(maxExperience) && maxExperience > 0;
+  // Penalties are drawn on top of everything earned: the bar first grows to the gross XP and the
+  // penalty then takes its share back from the end.
+  const penalty: XpBarPenalty | null =
+    segments.length > 0 && adjustmentsSum < 0
+      ? {
+          xp: Math.abs(adjustmentsSum),
+          name: t(i18n, 'bar.adjustments'),
+          xpText: formatSignedOutcomeXp(regional, adjustmentsSum),
+        }
+      : null;
+  const filledXp = penalty
+    ? segments.reduce((sum, segment) => sum + segment.xp, 0)
+    : awardedExperience;
   // Honest fallback: when maxExperience is absent or non-positive, leave fillPercent null (100%
   // track) instead of inventing a denominator.
   const fillPercent =
-    hasValidMax && awardedExperience !== null && Number.isFinite(awardedExperience)
-      ? awardedExperience <= 0
+    hasValidMax && filledXp !== null && Number.isFinite(filledXp)
+      ? filledXp <= 0
         ? 0
-        : Math.min(100, (awardedExperience / maxExperience) * 100)
+        : Math.min(100, (filledXp / maxExperience) * 100)
       : null;
 
   const parts = segments.map(
@@ -369,6 +384,7 @@ export function buildOutcomeXpBar(params: {
     segments,
     groups,
     fillPercent,
+    penalty,
     ariaLabel,
     discrepancy,
   };

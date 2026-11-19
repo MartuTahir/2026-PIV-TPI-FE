@@ -237,7 +237,9 @@ describe('buildOutcomeXpBar', () => {
       { key: 'criteria', label: 'Criterios', xp: 267, xpText: '267' },
       { key: 'adjustments', label: 'Ajustes', xp: -3, xpText: '−3' },
     ]);
-    expect(model.fillPercent).toBeCloseTo((264 / 267) * 100, 5);
+    // The bar grows to everything earned (267) and the penalty takes its 3 XP back from the end.
+    expect(model.fillPercent).toBeCloseTo(100, 5);
+    expect(model.penalty).toEqual({ xp: 3, name: 'Ajustes', xpText: '−3' });
     expect(model.ariaLabel).toContain('Ajustes: −3 XP');
     expect(model.ariaLabel).toContain('264 de 267 XP');
   });
@@ -290,5 +292,25 @@ describe('buildOutcomeXpBar', () => {
     expect(model.boosts[0].detail).toContain(
       'No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.',
     );
+  });
+
+  it('has no penalty and fills to the awarded XP when nothing is taken back', () => {
+    const { i18n, regional } = setup();
+    const model = buildOutcomeXpBar({
+      breakdown,
+      verdict: 'PASSED',
+      experience: 200,
+      experienceBreakdown: {
+        totalAwarded: 200,
+        rows: [{ rowId: 'dimension-CORRECTNESS', xpAwarded: 200 }],
+        modifiers: [],
+      },
+      maxExperience: 267,
+      i18n,
+      regional,
+    });
+
+    expect(model.penalty).toBeNull();
+    expect(model.fillPercent).toBeCloseTo((200 / 267) * 100, 5);
   });
 });

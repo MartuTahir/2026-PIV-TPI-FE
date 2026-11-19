@@ -42,6 +42,17 @@ export interface XpBarSegment {
   readonly striped: boolean;
 }
 
+/** The negative adjustments of the attempt, drawn as the last segment of the bar. */
+export interface XpBarPenalty {
+  /** Magnitude taken back, positive (43 for −43). */
+  readonly xp: number;
+  readonly name: string;
+  readonly xpText: string;
+}
+
+/** Id of the penalty segment, which is never a criterion or a boost. */
+const PENALTY_ID = '__penalty';
+
 /** One group label above the XP bar (Criterios / Boosts / Ajustes). */
 export interface XpBarGroup {
   readonly key: 'criteria' | 'boosts' | 'adjustments';
@@ -75,6 +86,8 @@ export class XpBarComponent {
   readonly segments = input.required<readonly XpBarSegment[]>();
   readonly groups = input<readonly XpBarGroup[]>([]);
   readonly fillPercent = input<number | null>(null);
+  /** Adjustments that take XP back from the end of the bar. */
+  readonly penalty = input<XpBarPenalty | null>(null);
   readonly ariaLabel = input('');
   readonly animationActive = input(false);
   readonly animationKey = input<string | null>(null);
@@ -83,6 +96,8 @@ export class XpBarComponent {
   readonly showLegend = input(true);
 
   readonly segmentActivated = output<XpBarTarget>();
+
+  protected readonly penaltyId = PENALTY_ID;
 
   readonly hoveredId = signal<string | null>(null);
   readonly focusedId = signal<string | null>(null);
@@ -94,19 +109,53 @@ export class XpBarComponent {
   readonly elapsedMs = signal<number | null>(null);
   readonly isBarAnimated = computed(() => this.elapsedMs() !== null);
 
+  private readonly positiveTotal = computed(() =>
+    this.segments().reduce((sum, segment) => sum + Math.max(0, segment.xp), 0),
+  );
+
+  /** Share of the fill the penalty takes back, in percent. */
+  readonly penaltyWidth = computed(() => {
+    const penalty = this.penalty();
+    const total = this.positiveTotal();
+    if (!penalty || total <= 0) return 0;
+    return Math.min(100, Math.max(0, (penalty.xp / total) * 100));
+  });
+
+  /** The penalty as a segment, for the active label. */
+  private readonly penaltySegment = computed<XpBarSegment | null>(() => {
+    const penalty = this.penalty();
+    return penalty
+      ? {
+          id: PENALTY_ID,
+          name: penalty.name,
+          xp: -penalty.xp,
+          xpText: penalty.xpText,
+          color: 'var(--tpi-danger)',
+          striped: false,
+        }
+      : null;
+  });
+
   /** The steps of the animation: segment by segment, each one after the previous one's label. */
   readonly timeline = computed<readonly XpBarStep[]>(() => {
     const segments = this.segments();
     const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.xp), 0);
     const fillScale = (this.fillPercent() ?? 100) / 100;
     let start = 0;
-    return segments.map(segment => {
+    const steps = segments.map(segment => {
       const share = total > 0 ? Math.max(0, segment.xp) / total : 1 / segments.length;
       const grow = Math.min(MAX_GROW_MS, Math.max(MIN_GROW_MS, share * fillScale * BAR_MS));
       const step = { start, grow };
       start += grow + HOLD_MS;
       return step;
     });
+    // The penalty is the last step: it takes its share back once everything earned is drawn.
+    if (this.penalty() && segments.length > 0) {
+      const share = this.penaltyWidth() / 100;
+      const grow = Math.min(MAX_GROW_MS, Math.max(MIN_GROW_MS, share * fillScale * BAR_MS));
+      steps.push({ start, grow });
+    }
+    return steps;
   });
 
   /** Length of the whole animation. */
@@ -131,8 +180,12 @@ export class XpBarComponent {
     if (elapsed === null) return null;
     const steps = this.timeline();
     const index = steps.findIndex(step => elapsed < step.start + step.grow + HOLD_MS);
-    return index < 0 ? null : (this.segments()[index]?.id ?? null);
+    if (index < 0) return null;
+    return index < this.segments().length ? (this.segments()[index]?.id ?? null) : PENALTY_ID;
   });
+
+  /** How much of the penalty is drawn (0-1); 1 when the bar is not animating. */
+  readonly penaltyReveal = computed(() => this.reveals()[this.segments().length] ?? 1);
 
   /**
    * How much each segment gets of the bar. Shares of a thousand, not the XP itself: flex-grow
@@ -143,6 +196,12 @@ export class XpBarComponent {
     return total > 0 ? (Math.max(0, segment.xp) / total) * 1000 : 1;
   }
 
+  /** How much of the labels row a group takes; the adjustments count by their magnitude. */
+  groupGrow(group: XpBarGroup): number {
+    if (group.key === 'adjustments') return Math.abs(group.xp);
+    return group.xp > 0 ? group.xp : 0;
+  }
+
   /**
    * What identifies this run: the attempt and the segments. A new array with the same segments is
    * the same run, so the effect that plays the animation does not restart on every re-render.
@@ -151,12 +210,13 @@ export class XpBarComponent {
     () =>
       `${this.animationKey() ?? ''}::${this.segments()
         .map(segment => segment.id)
-        .join(',')}`,
+        .join(',')}${this.penalty() ? `,${PENALTY_ID}` : ''}`,
   );
 
   readonly activeSegment = computed(() => {
     const activeId = this.hoveredId() ?? this.focusedId() ?? this.animatedId();
     if (!activeId) return null;
+    if (activeId === PENALTY_ID) return this.penaltySegment();
     return this.segments().find(segment => segment.id === activeId) ?? null;
   });
 
@@ -169,13 +229,20 @@ export class XpBarComponent {
     if (this.hoveredId() ?? this.focusedId()) return 'above';
     const id = this.animatedId();
     if (!id) return 'above';
-    const index = this.segments().findIndex(segment => segment.id === id);
+    const index =
+      id === PENALTY_ID
+        ? this.segments().length
+        : this.segments().findIndex(segment => segment.id === id);
     return index % 2 === 1 ? 'below' : 'above';
   });
 
   readonly activeSegmentCenter = computed(() => {
     const active = this.activeSegment();
     if (!active) return 50;
+    if (active.id === PENALTY_ID) {
+      const fillScale = (this.fillPercent() ?? 100) / 100;
+      return fillScale * (1 - this.penaltyWidth() / 100 / 2) * 100;
+    }
     const segments = this.segments();
     const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.xp), 0);
     if (total <= 0) return 50;
@@ -284,7 +351,7 @@ export class XpBarComponent {
   }
 
   activateSegment(segment: XpBarSegment): void {
-    if (!this.interactive()) return;
+    if (!this.interactive() || segment.id === PENALTY_ID) return;
     this.segmentActivated.emit({
       id: segment.id,
       kind: segment.striped ? 'boost' : 'criterion',

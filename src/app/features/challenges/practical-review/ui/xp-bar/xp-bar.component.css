@@ -54,6 +54,7 @@
 }
 
 .bar-fill {
+  position: relative;
   display: flex;
   gap: 0;
   width: 100%;
@@ -112,6 +113,30 @@
     var(--segment-color) 0 6px,
     color-mix(in srgb, var(--segment-color) 35%, transparent) 6px 12px
   );
+}
+
+/* What the adjustments take back: hatched danger, over the end of everything earned. */
+.segment.is-penalty {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  cursor: default;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--tpi-danger) 0 6px,
+    color-mix(in srgb, var(--tpi-danger) 35%, var(--tpi-surface)) 6px 12px
+  );
+  box-shadow: inset 1px 0 0 var(--tpi-bg);
+}
+
+.segment.is-penalty.is-active {
+  --segment-color: var(--tpi-danger);
+}
+
+.bar-fill.is-animated .segment.is-penalty {
+  clip-path: none;
+  transform: scaleX(var(--reveal, 1));
+  transform-origin: right;
 }
 
 /* The segment paints as far as the shared clock says (--reveal, 0 to 1), left to right. */
@@ -256,6 +281,14 @@
     135deg,
     var(--segment-color) 0 3px,
     color-mix(in srgb, var(--segment-color) 35%, transparent) 3px 6px
+  );
+}
+
+.chip-dot.is-penalty {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--tpi-danger) 0 3px,
+    color-mix(in srgb, var(--tpi-danger) 35%, var(--tpi-surface)) 3px 6px
   );
 }
 

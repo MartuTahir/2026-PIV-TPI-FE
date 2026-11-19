@@ -565,6 +565,7 @@ export class ResultOutcomeComponent {
   readonly segments = computed(() => this.xpBarModel().segments);
   readonly barGroups = computed(() => this.xpBarModel().groups);
   readonly fillPercent = computed(() => this.xpBarModel().fillPercent);
+  readonly penalty = computed(() => this.xpBarModel().penalty);
   readonly barAria = computed(() => this.xpBarModel().ariaLabel);
 
   private readonly hasUnappliedBoostModifier = computed(() =>

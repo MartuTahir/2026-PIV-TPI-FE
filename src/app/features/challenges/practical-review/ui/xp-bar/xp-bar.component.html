@@ -1,8 +1,8 @@
-<div class="bar-block" [class.is-alternating]="segments().length > 1">
+<div class="bar-block" [class.is-alternating]="segments().length + (penalty() ? 1 : 0) > 1">
   @if (groups().length > 0) {
     <div class="bar-labels" aria-hidden="true">
       @for (group of groups(); track group.key) {
-        <span class="bar-label" [style.flex-grow]="group.xp > 0 ? group.xp : 0">
+        <span class="bar-label" [style.flex-grow]="groupGrow(group)">
           {{ group.label }} · {{ group.xpText }} XP
         </span>
       }
@@ -21,7 +21,7 @@
           [style.--xp-label-left.%]="activeSegmentCenter()"
           [style.--segment-color]="active.color"
         >
-          @if (interactive()) {
+          @if (interactive() && active.id !== penaltyId) {
             <!-- ui-kit#501: replace with the interactive XP bar active-label action. -->
             <button
               type="button"
@@ -53,9 +53,11 @@
               <strong class="bar-active-xp num">
                 {{ active.striped ? '+' : '' }}{{ active.xpText }} XP
               </strong>
-              <span class="bar-active-note">
-                {{ 'practicalReview.outcome.bar.detailUnavailable' | t }}
-              </span>
+              @if (active.id !== penaltyId) {
+                <span class="bar-active-note">
+                  {{ 'practicalReview.outcome.bar.detailUnavailable' | t }}
+                </span>
+              }
             </span>
           }
         </p>
@@ -85,6 +87,16 @@
                 (blur)="onSegmentBlur($event)"
               ></button>
             }
+            @if (penalty()) {
+              <span
+                class="segment is-penalty"
+                aria-hidden="true"
+                [class.is-active]="activeSegment()?.id === penaltyId"
+                [style.width.%]="penaltyWidth()"
+                [style.--reveal]="penaltyReveal()"
+                (mouseenter)="onSegmentHover(penaltyId)"
+              ></span>
+            }
           </div>
         }
       </div>
@@ -105,6 +117,13 @@
           <strong class="chip-xp num">
             {{ segment.striped ? '+' : '' }}{{ segment.xpText }} XP
           </strong>
+        </li>
+      }
+      @if (penalty(); as penalty) {
+        <li class="chip">
+          <span class="chip-dot is-penalty" aria-hidden="true"></span>
+          <span class="chip-name">{{ penalty.name }}</span>
+          <strong class="chip-xp num">{{ penalty.xpText }} XP</strong>
         </li>
       }
     </ul>

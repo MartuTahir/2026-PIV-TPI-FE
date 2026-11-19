@@ -13,6 +13,8 @@ function render(inputs: {
   interactive?: boolean;
   animationActive?: boolean;
   animationKey?: string | null;
+  penalty?: { xp: number; name: string; xpText: string } | null;
+  showLegend?: boolean;
 }): ComponentFixture<XpBarComponent> {
   TestBed.configureTestingModule({
     imports: [XpBarComponent],
@@ -35,6 +37,9 @@ function render(inputs: {
   if (inputs.animationKey !== undefined) {
     fixture.componentRef.setInput('animationKey', inputs.animationKey);
   }
+  if (inputs.penalty !== undefined) fixture.componentRef.setInput('penalty', inputs.penalty);
+  if (inputs.showLegend !== undefined)
+    fixture.componentRef.setInput('showLegend', inputs.showLegend);
   fixture.detectChanges();
   return fixture;
 }
@@ -458,5 +463,31 @@ describe('XpBarComponent', () => {
     segment.dispatchEvent(new MouseEvent('mouseenter'));
     fixture.detectChanges();
     expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('Criterio 1');
+  });
+
+  it('draws the penalty as a last segment over the end of the bar and lists it in the legend', () => {
+    const fixture = render({
+      segments: sampleSegments,
+      fillPercent: 100,
+      penalty: { xp: 38, name: 'Ajustes', xpText: '−38' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const penalty = host.querySelector<HTMLElement>('.segment.is-penalty');
+    expect(penalty).not.toBeNull();
+    expect(penalty?.tagName).toBe('SPAN');
+    expect(penalty?.style.width).toBe('20%');
+    const chips = host.querySelectorAll('.legend .chip');
+    expect(chips).toHaveLength(3);
+    expect(chips[2].textContent).toContain('Ajustes');
+    expect(chips[2].textContent).toContain('−38 XP');
+    expect(chips[2].textContent).not.toContain('+');
+
+    const emitted: unknown[] = [];
+    fixture.componentInstance.segmentActivated.subscribe(target => emitted.push(target));
+    penalty?.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('−38 XP');
+    host.querySelector<HTMLElement>('[data-testid="bar-active"] .bar-active-static')?.click();
+    expect(emitted).toEqual([]);
   });
 });
