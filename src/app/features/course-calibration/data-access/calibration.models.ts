@@ -31,9 +31,9 @@ export function isDimension(value: unknown): value is Dimension {
 export const MAX_FINAL_MAE = 5;
 export const MAX_INDIVIDUAL_ERROR = 10;
 
-/** A Golden Set is published with 3 to 5 cases. */
+/** A Golden Set is published with 3 to 12 cases (llm-service `RubricBundle.MAX_CASES`). */
 export const MIN_CASES = 3;
-export const MAX_CASES = 5;
+export const MAX_CASES = 12;
 
 export type VersionState = 'DRAFT' | 'PUBLISHED' | 'SUPERSEDED';
 

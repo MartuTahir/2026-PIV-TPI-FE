@@ -53,7 +53,7 @@ interface PendingDelete {
 }
 
 /**
- * Golden Set tab: the course Golden Set versions (3 to 5 cases to publish), and how to start
+ * Golden Set tab: the course Golden Set versions (3 to 12 cases to publish), and how to start
  * one: empty, or as the next version of a published one.
  */
 // ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
