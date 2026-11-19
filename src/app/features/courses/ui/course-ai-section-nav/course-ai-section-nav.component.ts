@@ -6,10 +6,16 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 import { I18nPort } from '../../../../core/i18n';
 
 /**
- * The five sections of a course's AI area. Rubrics and test cases live inside Calibration, so
+ * The six sections of a course's AI area. Rubrics and test cases live inside Calibration, so
  * they have no section of their own.
  */
-export type CourseAiSection = 'providers' | 'models' | 'calibration' | 'credits' | 'consumption';
+export type CourseAiSection =
+  'providers' | 'models' | 'calibration' | 'student-keys' | 'credits' | 'consumption';
+
+/** Translation key of a section: the hyphenated id of "student keys" is camelCase. */
+function sectionKey(id: CourseAiSection): string {
+  return id === 'student-keys' ? 'studentKeys' : id;
+}
 
 /** Navigates between the course AI sections with links that preserve browser history. */
 @Component({
@@ -44,12 +50,13 @@ export class CourseAiSectionNavComponent {
       'providers',
       'models',
       'calibration',
+      'student-keys',
       'credits',
       'consumption',
     ];
     return sections.map(id => ({
       id,
-      label: this.i18n.t('courses.aiSections.' + id),
+      label: this.i18n.t('courses.aiSections.' + sectionKey(id)),
       href: this.router.serializeUrl(this.router.createUrlTree(this.link(id))),
     }));
   });
