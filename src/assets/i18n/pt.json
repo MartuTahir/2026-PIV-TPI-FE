@@ -10333,8 +10333,6 @@
           "templatesLoading": "Carregando modelos...",
           "templatesFailed": "Não conseguimos carregar os templates base.",
           "saveFailedTitle": "Não foi possível salvar o leilão",
-          "aiCreditsMockTitle": "O leilão é uma simulação: não foi salvo",
-          "aiCreditsMockDetail": "Os créditos de IA ainda não estão habilitados no servidor, então o leilão não aparece na lista.",
           "saveFallback": "Verifique os dados e tente novamente.",
           "notEditable": "Só podem ser editados os rascunhos e os leilões programados.",
           "errors": {

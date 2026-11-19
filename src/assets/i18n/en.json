@@ -10333,8 +10333,6 @@
           "templatesLoading": "Loading templates...",
           "templatesFailed": "We could not load the base templates.",
           "saveFailedTitle": "We could not save the auction",
-          "aiCreditsMockTitle": "The auction is a simulation: it was not saved",
-          "aiCreditsMockDetail": "AI credits are not enabled on the server yet, so the auction does not show in the list.",
           "saveFallback": "Check the details and try again.",
           "notEditable": "Only drafts and scheduled auctions can be edited.",
           "errors": {
