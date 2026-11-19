@@ -41288,8 +41288,6 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Si no marcás ninguno, la ven todos los grupos del roadmap. Las fechas aplican a los grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que ven la sección"
