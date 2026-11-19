@@ -429,6 +429,11 @@ export interface TinyMceEditorConfig {
       border-radius: 0;
       background: none;
     }
+    /* The flush head of the kit keeps 8px on each side, so its title sat inside the edge the fields
+       start at (TODO(ui-kit#401): drop once the kit lets a flush disclosure ask for no padding). */
+    .settings-editor.embedded ::ng-deep generic-disclosure .shell.flush > .head {
+      padding-inline: 0;
+    }
     .settings-editor.embedded .inherit-row {
       justify-items: end;
     }
