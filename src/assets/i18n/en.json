@@ -12706,6 +12706,8 @@
     },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
+    "optional": "optional",
+    "selectHint": "If you do not pick one, the platform uses its default stack.",
     "notOffered": "Not offered for this challenge type",
     "unavailable": "Not available now",
     "loading": "Loading the backend stacks…",
