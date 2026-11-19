@@ -1,13 +1,8 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import {
-  GenericCheckbox,
-  GenericConfirmModal,
-  GenericSegmented,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
-import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
+import { GenericCheckbox, GenericConfirmModal, GenericTooltip } from '@2026-p4-fe/ui';
+import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
@@ -54,6 +49,7 @@ import {
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
+import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
@@ -333,6 +329,7 @@ async function createPage(
           imports: [
             TechnologyIconComponent,
             WebStackChipsComponent,
+            WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
             GenericCheckbox,

@@ -133,6 +133,7 @@ import {
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
 import {
   stackCompatibilityReasonOf,
@@ -359,6 +360,8 @@ interface TechnologyRow {
    * says so instead of what it would run as, and never offers the backend or frontend choice.
    */
   readonly inline: boolean;
+  /** What the row is for, in a line; empty when there is no text for it. */
+  readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
   readonly picked: boolean;
@@ -515,6 +518,7 @@ const NOTHING_SAVED: Progress = {
     TechnologyIconComponent,
     WebStackCatalogNoticeComponent,
     WebStackChipsComponent,
+    WebStackSelectorComponent,
   ],
   // The shared form and «Contenido» read the technologies picked for a practical challenge.
   providers: [TechnologySelectionStore],
@@ -1909,6 +1913,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const shownLabel =
       pinnedHere?.kind === 'sqlite' ? this.i18n.t('technologySelector.sqliteName') : label;
     const shownKind: TechnologyKind = pins ? 'persistence' : row.kind;
+    const inlineTexts = 'challengeNodeCreate.content.practical.inlineTechnologies.';
+    const inlineKey = this.i18n.has(inlineTexts + row.id)
+      ? inlineTexts + row.id
+      : inlineTexts + 'default';
+    const descriptionKey = row.persistence
+      ? 'technologySelector.h2Description'
+      : inline
+        ? inlineKey
+        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     return {
       value: row.id,
       toggleId: row.toggleId,
@@ -1919,6 +1932,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + shownKind,
       ),
       inline,
+      description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
       reason: pinnedHere
         ? this.i18n.t('technologySelector.pinnedByStack', { stack: pinnedHere.stack })
         : blockedByModality
