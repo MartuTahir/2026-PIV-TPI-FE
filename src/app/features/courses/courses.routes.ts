@@ -1063,6 +1063,8 @@ export const COURSES_ROUTES: Routes = [
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
                 ],
+                // Edits of the review that are not saved ask before they are lost.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-review-page/calibration-review-page.component').then(
                     m => m.CalibrationReviewPageComponent,

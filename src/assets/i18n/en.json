@@ -43604,6 +43604,110 @@
       "errorTitle": "We could not load the course challenges",
       "errorBody": "Try again in a few seconds.",
       "retry": "Retry"
+    },
+    "edit": {
+      "status": {
+        "clean": "No changes",
+        "dirty": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "error": "Could not save"
+      },
+      "save": "Save (Ctrl+S)",
+      "saving": "Saving…",
+      "undo": "Undo the last change",
+      "discard": "Discard (Esc)",
+      "close": "Close",
+      "count": "{used} of {max} characters",
+      "reason": {
+        "invalid": "check the marked fields",
+        "otherSaving": "another save is in progress"
+      },
+      "problem": {
+        "stale": "This draft changed in another tab. Reload to see the latest; what you typed here is still on screen.",
+        "calibrated": "This draft was already calibrated and can no longer be edited.",
+        "invalid": "Some fields are out of bounds. Check the marked ones.",
+        "forbidden": "You do not have permission to edit this draft.",
+        "failed": "Could not save. Try again: what you typed is still on screen."
+      },
+      "conflict": {
+        "stale": "This draft changed in another tab or session.",
+        "calibrated": "This draft was already calibrated: you can look at it, but it is no longer editable.",
+        "reload": "Reload"
+      },
+      "calibrateBlocked": "Save or discard your changes to be able to calibrate.",
+      "leave": {
+        "title": "Leave without saving?",
+        "message": "You have unsaved changes in the review. If you leave, they are lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      },
+      "criteria": {
+        "title": "Edit the criteria",
+        "help": "Change the name, the description and the weight. The weights must add up to 100.",
+        "name": "Criterion name",
+        "weight": "Weight",
+        "description": "What this criterion evaluates",
+        "totalOk": "The weights add up to 100.",
+        "totalMissing": "The weights add up to {{ total }}: {{ diff }} short of 100.",
+        "totalOver": "The weights add up to {{ total }}: {{ diff }} over 100.",
+        "adjust": "Adjust to 100"
+      },
+      "levels": {
+        "summary": "Scores of the levels",
+        "problem": "Check the levels",
+        "edit": "Edit the levels",
+        "view": "View the levels",
+        "title": "Levels of “{{ name }}”",
+        "help": "Describe what is seen at each level and give an example. The low level's score must be lower than the medium's, and that one lower than the high's.",
+        "score": "Level score",
+        "scoreHint": "Between 0 and 100.",
+        "behavior": "What is observed",
+        "example": "Example"
+      },
+      "case": {
+        "title": "Edit case {{ n }}",
+        "hide": "Close the edit of case {{ n }}",
+        "help": "Fix the scores, the justification and the conversation. The whole case is saved together.",
+        "scores": "Reference scores",
+        "score": "Your score for “{{ name }}”",
+        "scoreHint": "Between 0 and 100.",
+        "changed": "Before {{ before }} ({{ diff }} points)",
+        "aiOnly": "The AI gave {{ ai }}",
+        "aiGap": "The AI gave {{ ai }} · {{ points }} points apart",
+        "reason": "Why that score for “{{ name }}”",
+        "turns": "Conversation: {{ count }} turns",
+        "editConversation": "Edit the conversation",
+        "viewConversation": "View the conversation"
+      },
+      "conversation": {
+        "title": "Conversation of case {{ n }}",
+        "help": "Between {{ min }} and {{ max }} turns, with at least one from the student and one from the tutor.",
+        "turn": "Turn {{ n }}",
+        "role": "Who speaks in turn {{ n }}",
+        "up": "Move turn {{ n }} up",
+        "down": "Move turn {{ n }} down",
+        "remove": "Remove turn {{ n }}",
+        "removeShort": "Remove",
+        "text": "Text of turn {{ n }}",
+        "add": "Add a turn",
+        "full": "The maximum of {{ max }} turns is reached."
+      },
+      "error": {
+        "required": "Fill in this field.",
+        "tooLong": "It is too long: the maximum is {{ max }} characters.",
+        "weightRange": "The weight must be above 0 and not over {{ max }}.",
+        "weightDecimals": "Use up to 2 decimals.",
+        "levelsOrder": "The low level's score must be lower than the medium's, and that one lower than the high's.",
+        "weightTotal": "The weights must add up to 100 (they add up to {{ total }} now).",
+        "score": "Enter a whole number from {{ min }} to {{ max }}.",
+        "turnCount": "The conversation needs between {{ min }} and {{ max }} turns.",
+        "roles": "The conversation needs at least one student turn and one tutor turn.",
+        "serverTooLong": "It is longer than allowed.",
+        "serverRange": "The value is out of bounds.",
+        "serverInvalid": "Check this field: it was not accepted.",
+        "weightTotalServer": "The weights must add up to 100."
+      }
     }
   },
   "contentNodeCreate": {
