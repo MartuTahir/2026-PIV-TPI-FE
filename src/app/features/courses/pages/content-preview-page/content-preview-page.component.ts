@@ -33,7 +33,11 @@ import {
   videoEmbedUrlOf,
   type ContentPreview,
 } from '../../data-access/content-preview';
-import { CourseContent, extensionOf } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  extensionOf,
+  formatFileSize,
+} from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewComponent } from '../../ui/content-preview/content-preview.component';
 import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
@@ -65,13 +69,6 @@ function fileKindKey(fileName: string | null): string {
     default:
       return 'courses.preview.kindFile';
   }
-}
-
-/** Size of a file as «48 KB» or «2,4 MB». */
-function fileSizeLabel(size: number): string {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
 
 /** Action on the file in flight, so its button is disabled while the signed URL arrives. */
@@ -112,7 +109,7 @@ type FileAction = 'open' | 'download';
         <header class="page-header">
           <div class="page-heading">
             <h1>{{ file.title }}</h1>
-            <p class="page-details">{{ details() }}</p>
+            <p class="page-details" [attr.title]="file.fileName">{{ details() }}</p>
           </div>
           <div class="page-actions">
             <app-mark-content-read
@@ -254,7 +251,7 @@ export class ContentPreviewPageComponent {
       // The kind and the size, as the design reads it: «PDF · 2,4 MB». The name is the title.
       return this.i18n.t('courses.preview.fileDetails', {
         kind: this.i18n.t(fileKindKey(content.fileName)),
-        size: fileSizeLabel(content.size),
+        size: formatFileSize(content.size).replace(',0 ', ' '),
       });
     }
     const details = contentDetails(this.i18n, content);

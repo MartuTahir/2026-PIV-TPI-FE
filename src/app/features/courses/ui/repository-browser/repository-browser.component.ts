@@ -129,10 +129,11 @@ import { ContentPreviewComponent } from '../content-preview/content-preview.comp
           @if (shown.previewable && shown.content !== null) {
             <!-- The same viewer as the file page: Markdown rendered, a CSV as a table, code as text. -->
             <app-content-preview
-              [preview]="previewOf(shown)"
+              [preview]="filePreview()"
               [title]="nameOf(shown.path)"
               [fileName]="shown.path"
               [showCopy]="true"
+              [linkBase]="shown.htmlUrl"
             />
           } @else {
             <generic-empty-state
@@ -213,9 +214,11 @@ export class RepositoryBrowserComponent {
     return entry.type !== 'DIRECTORY' && !this.isReadme() && entry.path === this.shownPath();
   }
 
-  protected previewOf(file: RepositoryFile): ContentPreview {
-    return repositoryFilePreview(file);
-  }
+  /** The open file ready for its viewer, read once per file and not on every render. */
+  protected readonly filePreview = computed((): ContentPreview => {
+    const file = this.file();
+    return file ? repositoryFilePreview(file) : { kind: 'none' };
+  });
 
   protected nameOf(path: string): string {
     return entryNameOf(path);

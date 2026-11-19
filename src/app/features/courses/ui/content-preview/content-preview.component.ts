@@ -84,6 +84,7 @@ const TABLE_PAGE_SIZE = 25;
         }
         <generic-code-block
           class="viewer"
+          [language]="fileName() ? '' : 'text'"
           [filename]="fileName()"
           [code]="text()"
           [showCopyButton]="showCopy()"
@@ -161,6 +162,12 @@ export class ContentPreviewComponent {
   readonly fileName = input('');
   /** Offers to copy the plain text, as the viewer of a repository file does. Off for other files. */
   readonly showCopy = input(false);
+  /**
+   * Address the relative links of a Markdown file resolve against. A repository file sets it to the
+   * file's page on GitHub, so `docs/guide.md` or `#setup` opens there in a new tab and never
+   * navigates the app to a route that does not exist. Empty: the links resolve against the app.
+   */
+  readonly linkBase = input('');
 
   /** A shell snippet reads as a terminal, as the design draws the commands of a lesson. */
   protected isShell(language: string): boolean {
@@ -208,7 +215,11 @@ export class ContentPreviewComponent {
     if (preview.kind !== 'markdown') return [];
     return renderMarkdown(preview.text, {
       hardLineBreaks: false,
-      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
+      links: {
+        baseUrl: this.document.baseURI,
+        newTabLabel: this.newTabLabel(),
+        relativeBase: this.linkBase() || undefined,
+      },
     });
   });
 

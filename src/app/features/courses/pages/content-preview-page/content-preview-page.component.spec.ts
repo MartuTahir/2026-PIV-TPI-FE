@@ -272,4 +272,39 @@ describe('ContentPreviewPageComponent', () => {
     expect(fixture.componentInstance.pendingAction()).toBeNull();
     expect(toastMessages()).toEqual([]);
   });
+
+  it('describes a file by its kind and size, keeping its name as a tooltip', async () => {
+    const details = (await open(DOCX.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe('Word · 2 KB');
+    expect(details?.getAttribute('title')).toBe('consigna.docx');
+  });
+
+  it.each([
+    [850, 'PDF · 850 B'],
+    [49_152, 'PDF · 48 KB'],
+    [1_048_500, 'PDF · 1023,9 KB'],
+    [2_516_582, 'PDF · 2,4 MB'],
+  ])('writes %i bytes as «%s»', async (size, expected) => {
+    service.contentsValue.set([{ ...PDF, size }]);
+
+    const details = (await open(PDF.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe(expected);
+  });
+
+  it.each([
+    ['planilla.xlsx', 'Excel'],
+    ['clase.pptx', 'PowerPoint'],
+    ['datos.csv', 'CSV'],
+    ['notas.txt', 'Texto'],
+    ['foto.jpeg', 'Imagen'],
+    ['raro.bin', 'Archivo'],
+  ])('names %s as «%s»', async (fileName, kind) => {
+    service.contentsValue.set([{ ...PDF, fileName }]);
+
+    const details = (await open(PDF.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe(kind + ' · 2 KB');
+  });
 });
