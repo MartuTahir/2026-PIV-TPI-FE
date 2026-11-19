@@ -184,6 +184,10 @@
   gap: 0.75rem;
   padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--tpi-border);
+  border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
+
+  /* A panel of the page's own tone inside the questions card. */
+  background: var(--tpi-bg);
 }
 
 .score-row {

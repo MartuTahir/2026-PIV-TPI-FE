@@ -179,7 +179,7 @@ app-challenge-node-create-page {
     padding: var(--space-4) var(--space-5);
     border: var(--border-width, 1px) solid var(--tpi-border);
     border-radius: var(--radius-card);
-    background: var(--tpi-bg);
+    background: var(--tpi-surface);
   }
 
   .cn-steps ol {
@@ -886,12 +886,6 @@ app-challenge-node-create-page {
 
   .cn-quiz.is-hidden {
     display: none;
-  }
-
-  /* Every card of a step, and the questions one, take the darker page tone (the stepper too). */
-  .cn-step .tpi-card,
-  .cn-quiz .quiz-panel {
-    background: var(--tpi-bg);
   }
 
   /* Some air under the card's description, so the figures and the first values do not touch it. */
