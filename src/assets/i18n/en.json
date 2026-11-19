@@ -42839,9 +42839,10 @@
       "calibrating": "Calibrating…",
       "problem": {
         "forbidden": "You do not have permission to calibrate in this course.",
-        "providerLimits": "The chosen model does not have its context window certified yet, so it cannot be used to calibrate.",
-        "noEvaluator": "The course has no evaluator assigned yet. Assign one and calibrate again.",
-        "failed": "We could not start the calibration. Retrying will not duplicate anything."
+        "providerLimits": "The model lacks the information needed for calibration. Ask an administrator to check its limits.",
+        "noEvaluator": "No evaluator is available. Ask an administrator to configure one for the course.",
+        "failed": "We could not start the calibration. Retrying will not duplicate anything.",
+        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings."
       },
       "caseTitle": "Case {{n}}",
       "unstable": "Unstable case",
@@ -42873,7 +42874,21 @@
         "forbidden": "You are not allowed to change the skills of this draft.",
         "failed": "We could not save the skills. Try again."
       },
-      "doubtfulFirst": "Doubtful cases come first ({{count}}): the model gave very different scores or differs a lot from your score."
+      "doubtfulFirst": "Doubtful cases come first ({{count}}): the model gave very different scores or differs a lot from your score.",
+      "summaryCases": "Cases to review: {{count}}",
+      "guidelinesTitle": "Evaluator guidelines",
+      "guidelinesHelp": "These are additional instructions. You can continue without adding any.",
+      "guidelinesPending": "You have unsaved guidelines. Save them before calibrating.",
+      "whatHappens": "The evaluator’s scores will be compared with the case scores. If approved, this calibration replaces the active one; otherwise, the current one remains active. You can follow the result on the progress page.",
+      "aiReady": "Course AI enabled",
+      "aiOff": "AI is disabled. Ask the course administrator to enable it in settings.",
+      "aiUnknown": "Course AI status could not be checked.",
+      "modelLoading": "Checking the calibration model…",
+      "modelUnknown": "The model could not be checked. Ask an administrator for help.",
+      "modelPresent": "A model is selected; its availability will be checked when calibration starts.",
+      "modelMissing": "No model is selected. Ask an administrator to configure one.",
+      "guidelinesSaved": "Guidelines saved",
+      "correctFile": "If you find a mistake, correct the original file and upload it again to create another draft."
     },
     "run": {
       "back": "Back",

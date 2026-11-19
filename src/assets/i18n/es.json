@@ -42839,9 +42839,10 @@
       "calibrating": "Calibrando…",
       "problem": {
         "forbidden": "No tenés permiso para calibrar en este curso.",
-        "providerLimits": "El modelo elegido todavía no tiene su ventana de contexto certificada, así que no se puede calibrar con él.",
-        "noEvaluator": "El curso todavía no tiene un evaluador asignado. Asignale uno y volvé a calibrar.",
-        "failed": "No pudimos iniciar la calibración. Si reintentás no se duplica nada."
+        "providerLimits": "El modelo no tiene los datos necesarios para calibrar. Pedile a administración que revise sus límites.",
+        "noEvaluator": "No hay evaluador disponible. Pedile a administración que lo configure para el curso.",
+        "failed": "No pudimos iniciar la calibración. Si reintentás no se duplica nada.",
+        "aiDisabled": "La IA del curso está desactivada. Pedile a quien administra el curso que la habilite en su configuración."
       },
       "caseTitle": "Caso {{n}}",
       "unstable": "Caso inestable",
@@ -42873,7 +42874,21 @@
         "forbidden": "No tenés permiso para cambiar las skills de este borrador.",
         "failed": "No pudimos guardar las skills. Probá de nuevo."
       },
-      "doubtfulFirst": "Primero van los casos dudosos ({{count}}): el modelo dio notas muy distintas o difiere mucho de tu nota."
+      "doubtfulFirst": "Primero van los casos dudosos ({{count}}): el modelo dio notas muy distintas o difiere mucho de tu nota.",
+      "summaryCases": "Casos para revisar: {{count}}",
+      "guidelinesTitle": "Pautas para el evaluador",
+      "guidelinesHelp": "Son indicaciones adicionales. Podés continuar sin agregar ninguna.",
+      "guidelinesPending": "Tenés pautas sin guardar. Guardalas antes de calibrar.",
+      "whatHappens": "Se compararán las notas de los casos con las del evaluador. Si aprueba, esta calibración reemplazará la activa; si no, la actual seguirá activa. Podrás ver el resultado en el seguimiento.",
+      "aiReady": "IA del curso habilitada",
+      "aiOff": "IA desactivada. Pedile a quien administra el curso que la habilite en su configuración.",
+      "aiUnknown": "No se pudo comprobar la IA del curso.",
+      "modelLoading": "Consultando el modelo para calibrar…",
+      "modelUnknown": "No se pudo comprobar el modelo. Pedile ayuda a administración.",
+      "modelPresent": "Hay un modelo elegido; su disponibilidad se comprobará al calibrar.",
+      "modelMissing": "No hay modelo elegido. Pedile a administración que configure uno.",
+      "guidelinesSaved": "Pautas guardadas",
+      "correctFile": "Si encontrás un error, corregí el archivo original y volvé a cargarlo para crear otro borrador."
     },
     "run": {
       "back": "Volver",

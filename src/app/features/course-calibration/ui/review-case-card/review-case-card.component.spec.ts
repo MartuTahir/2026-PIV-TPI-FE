@@ -49,6 +49,17 @@ describe('ReviewCaseCardComponent', () => {
     expect(rows[1].textContent).toContain('calibrationFlow.review.source.MODEL_ACCEPTED');
   });
 
+  it('shows a level only when the score exactly matches an anchor', () => {
+    const element = render(CASE);
+    fixture.componentRef.setInput('dimensions', [
+      { key: 'claridad', name: 'Claridad', levels: [{ level: 'high', score: 80 }] },
+      { key: 'autonomia', name: 'Autonomía', levels: [{ level: 'medium', score: 50 }] },
+    ]);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.review.level.high');
+    expect(element.textContent).not.toContain('calibrationFlow.review.level.medium');
+  });
+
   it('shows no rehearsal column and no highlight when the case came without one', () => {
     const element = render(CASE);
     expect(element.textContent).not.toContain('calibrationFlow.review.rehearsal');

@@ -26,6 +26,7 @@ import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { isDoubtful, ReviewCase } from '../../data-access/bundle-review';
+import { CalibrationModelsService } from '../../data-access/calibration-models';
 import { failureAnswer, LEVELS, RubricAnchor } from '../../data-access/calibration.models';
 import { SkillSelectionItem } from '../../data-access/calibration-bundle.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
@@ -48,7 +49,7 @@ interface DimensionView extends ReviewDimension {
 }
 
 /** What went wrong when calibrating, to say it in words by the button. */
-type RunProblem = 'forbidden' | 'providerLimits' | 'noEvaluator' | 'failed' | null;
+type RunProblem = 'forbidden' | 'providerLimits' | 'noEvaluator' | 'aiDisabled' | 'failed' | null;
 
 /** What went wrong choosing the skills of the draft, to say it in words by the picker. */
 export type SkillProblem = 'limit' | 'stale' | 'forbidden' | 'failed' | null;
@@ -88,6 +89,7 @@ export interface NumberedCase {
 })
 export class CalibrationReviewPageComponent {
   private readonly facade = inject(CohortContextFacade);
+  private readonly modelsApi = inject(CalibrationModelsService);
   private readonly bundleApi = inject(CourseCalibrationBundleService);
   private readonly rubricsApi = inject(CourseRubricsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
@@ -111,6 +113,8 @@ export class CalibrationReviewPageComponent {
 
   readonly platform = computed(() => this.scope() === 'platform' && this.flow !== null);
   readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
+  readonly models = this.modelsApi.modelsResource(() => this.courseId());
+  readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled);
   readonly canWrite = computed(() =>
     this.platform() ? (this.calibration?.canWriteCases() ?? false) : this.facade.canWrite(),
   );
@@ -229,8 +233,16 @@ export class CalibrationReviewPageComponent {
   readonly canApplySkills = computed(
     () => this.canWrite() && !this.savingSkills() && !this.uploading() && this.pickedChanged(),
   );
+  readonly skillsPending = computed(
+    () => this.pickedChanged() || this.savingSkills() || this.uploading(),
+  );
   readonly canCalibrate = computed(
-    () => this.canWrite() && this.cases().length > 0 && !this.calibrating() && !this.loading(),
+    () =>
+      this.canWrite() &&
+      this.cases().length > 0 &&
+      !this.calibrating() &&
+      !this.loading() &&
+      (this.platform() || (!this.skillsPending() && this.aiEnabled() !== false)),
   );
 
   reload(): void {
@@ -381,6 +393,11 @@ export class CalibrationReviewPageComponent {
     const answer = failureAnswer(failure);
     const code = answer?.body?.['code'];
     if (answer?.status === 403) return 'forbidden';
+    if (
+      answer?.status === 409 &&
+      (code === 'AI_DISABLED' || answer.body?.['error'] === 'ai_disabled')
+    )
+      return 'aiDisabled';
     if (answer?.status === 409 && code === 'PROVIDER_LIMITS_UNAVAILABLE') return 'providerLimits';
     if (answer?.status === 409 && code === 'CALIBRATED_PROVIDER_UNAVAILABLE') return 'noEvaluator';
     return 'failed';

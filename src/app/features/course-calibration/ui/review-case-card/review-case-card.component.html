@@ -16,14 +16,16 @@
       }
     </header>
 
-    <ol class="chat" [attr.aria-label]="'calibrationFlow.review.conversation' | t">
-      @for (message of transcript(); track message.position) {
-        <li [class.tutor]="message.role === 'TUTOR'">
-          <strong>{{ 'calibrationFlow.review.role.' + message.role | t }}</strong>
-          <span>{{ message.content }}</span>
-        </li>
-      }
-    </ol>
+    <generic-disclosure [title]="'calibrationFlow.review.conversation' | t" flush>
+      <ol class="chat" [attr.aria-label]="'calibrationFlow.review.conversation' | t">
+        @for (message of transcript(); track message.position) {
+          <li [class.tutor]="message.role === 'TUTOR'">
+            <strong>{{ 'calibrationFlow.review.role.' + message.role | t }}</strong>
+            <span>{{ message.content }}</span>
+          </li>
+        }
+      </ol>
+    </generic-disclosure>
 
     <ul
       class="scores"
@@ -37,6 +39,11 @@
               <dt>{{ 'calibrationFlow.review.reference' | t }}</dt>
               <dd>
                 {{ row.reference ?? '—' }}
+                @if (row.level) {
+                  <generic-badge size="sm" tone="neutral">
+                    {{ 'calibrationFlow.review.level.' + row.level | t }}
+                  </generic-badge>
+                }
                 <span class="origin">{{ row.sourceKey | t }}</span>
               </dd>
             </div>

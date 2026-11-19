@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCard } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -14,6 +14,7 @@ import {
 export interface ReviewDimension {
   key: string;
   name: string;
+  levels?: readonly { level: string; score: number | null }[];
 }
 
 /** One row of the card: a dimension with its reference score, where it comes from and the rehearsal. */
@@ -21,6 +22,7 @@ interface ScoreRow {
   key: string;
   name: string;
   reference: number | null;
+  level: string | null;
   sourceKey: string;
   rehearsal: number | null;
   doubtful: boolean;
@@ -35,7 +37,7 @@ interface ScoreRow {
  */
 @Component({
   selector: 'app-review-case-card',
-  imports: [GenericBadge, GenericCard, TPipe],
+  imports: [GenericBadge, GenericCard, GenericDisclosure, TPipe],
   templateUrl: './review-case-card.component.html',
   styleUrl: './review-case-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +60,10 @@ export class ReviewCaseCardComponent {
       key: dimension.key,
       name: dimension.name,
       reference: item.reference_scores[dimension.key] ?? null,
+      level:
+        dimension.levels?.find(
+          level => level.score !== null && level.score === item.reference_scores[dimension.key],
+        )?.level ?? null,
       sourceKey: scoreSourceKey(item.score_sources?.[dimension.key]),
       rehearsal: item.rehearsal_scores?.[dimension.key] ?? null,
       doubtful: doubtful.includes(dimension.key),

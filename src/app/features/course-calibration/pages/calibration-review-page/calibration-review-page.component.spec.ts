@@ -11,6 +11,7 @@ import {
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CalibrationModelsService } from '../../data-access/calibration-models';
 import { GoldenSetDetail, RubricVersion } from '../../data-access/calibration.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
 import { DraftResources } from '../../data-access/calibration-bundle.models';
@@ -101,6 +102,12 @@ describe('CalibrationReviewPageComponent', () => {
       imports: [CalibrationReviewPageComponent],
       providers: [
         provideFakeI18n(),
+        {
+          provide: CalibrationModelsService,
+          useValue: {
+            modelsResource: () => fakeResource({ default_deployment_id: 'model', items: [] }),
+          },
+        },
         provideRouter([]),
         {
           provide: CourseCalibrationBundleService,
@@ -224,6 +231,7 @@ describe('CalibrationReviewPageComponent', () => {
   it.each([
     ['PROVIDER_LIMITS_UNAVAILABLE', 'providerLimits'],
     ['CALIBRATED_PROVIDER_UNAVAILABLE', 'noEvaluator'],
+    ['AI_DISABLED', 'aiDisabled'],
   ])('reads the code of a 409 (%s), never its detail', (code, key) => {
     render();
     api.startRun.mockReturnValue(throwError(() => llmProblem(409, { code })));
@@ -243,6 +251,16 @@ describe('CalibrationReviewPageComponent', () => {
     TestBed.resetTestingModule();
     render(false);
     expect(page.canCalibrate()).toBe(false);
+  });
+
+  it('prevents calibration until selected guidelines are saved', () => {
+    render();
+    page.toggleSkill('a-skill', true);
+    expect(page.canCalibrate()).toBe(false);
+    page.calibrate();
+    expect(api.startRun).not.toHaveBeenCalled();
+    page.applySkills();
+    expect(page.canCalibrate()).toBe(true);
   });
 
   it('attaches a skill file to the draft and reads the selection again', () => {
