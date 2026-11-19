@@ -110,9 +110,9 @@
                       </span>
                     </td>
                     <td
-                      [class.xp-delta-positive]="!row.isCurrent && row.deltaTone === 'positive'"
-                      [class.xp-delta-negative]="!row.isCurrent && row.deltaTone === 'negative'"
-                      [class.xp-delta-muted]="row.isCurrent || row.deltaTone === 'neutral'"
+                      [class.xp-delta-positive]="row.deltaTone === 'positive'"
+                      [class.xp-delta-negative]="row.deltaTone === 'negative'"
+                      [class.xp-delta-muted]="row.deltaTone === 'neutral'"
                     >
                       {{ row.deltaText }}
                     </td>
