@@ -32273,7 +32273,8 @@
         "unconfirmed": "Could not be confirmed."
       },
       "xp": {
-        "none": "You did not earn XP in this attempt."
+        "none": "You did not earn XP in this attempt.",
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
       },
       "lives": {
         "lost": "You lost a life.",
