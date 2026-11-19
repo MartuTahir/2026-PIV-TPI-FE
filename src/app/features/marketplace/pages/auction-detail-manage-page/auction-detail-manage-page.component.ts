@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -36,7 +38,10 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
-import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
+import {
+  auctionDetailPollInterval,
+  auctionIsSettled,
+} from '../../data-access/auction-live-refresh';
 import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   formatAuctionDateTime,
@@ -391,6 +396,7 @@ export class AuctionDetailManagePageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
 
   protected readonly link = injectManageMarketLink();
 
@@ -627,31 +633,50 @@ export class AuctionDetailManagePageComponent {
     },
   });
 
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Clock of the page: ticks once a second so overdue detection and countdowns update. */
+  protected readonly now = signal(Date.now());
+
+  private readonly pollIntervalMs = computed(() => {
+    const a = this.auction();
+    return auctionDetailPollInterval(a?.status, a?.endsAt, this.now());
+  });
+
   constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+
     // The background read landed (or failed): the next reload is someone else's and locks again.
     effect(() => {
       if (!this.detail.isLoading()) untracked(() => this.backgroundRead.set(false));
     });
 
     // Students keep bidding and the auction may end while the professor looks at it: the detail
-    // and the bids are read again in the background. A tick is skipped while a command runs, while
+    // and the bids are read again in the background. While in a closing/settlement status it polls
+    // faster (1500 ms), otherwise 5000 ms. A tick is skipped while a command runs, while
     // a read is still in flight and once the auction is in a state that no longer changes.
-    pollEvery(
-      () => {
-        this.backgroundRead.set(true);
-        this.bidsBackgroundRead.set(true);
-        this.detail.reload();
-        this.bids.reload();
-      },
-      {
-        intervalMs: AUCTION_DETAIL_POLL_MS,
-        isBusy: () =>
-          auctionIsSettled(this.auction()?.status) ||
-          this.busy() ||
-          this.detail.isLoading() ||
-          this.bids.isLoading(),
-      },
-    );
+    effect(onCleanup => {
+      const intervalMs = this.pollIntervalMs();
+      const stop = pollEvery(
+        () => {
+          this.backgroundRead.set(true);
+          this.bidsBackgroundRead.set(true);
+          this.detail.reload();
+          this.bids.reload();
+        },
+        {
+          intervalMs,
+          injector: this.injector,
+          isBusy: () =>
+            auctionIsSettled(this.auction()?.status) ||
+            this.busy() ||
+            this.detail.isLoading() ||
+            this.bids.isLoading(),
+        },
+      );
+      onCleanup(stop);
+    });
   }
 
   /** The retry of the bids table: a read the professor asked for, so nothing in it is marked. */
