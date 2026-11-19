@@ -2241,7 +2241,7 @@ export class PracticalReviewPageComponent {
 
     const parts = durationParts(result?.resolutionDurationSeconds);
     const pad = (value: number): string => String(value).padStart(2, '0');
-    let time = { value: 'ΓÇö', unit: '' };
+    let time = { value: '—', unit: '' };
     if (parts && parts.hours > 0) {
       time = {
         value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
@@ -2268,7 +2268,7 @@ export class PracticalReviewPageComponent {
             ? 'practicalReview.metrics.attempt.label'
             : 'practicalReview.metrics.original.label',
         ),
-        value: score === null ? 'ΓÇö' : this.regional.number(score, '1.0-2'),
+        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
         of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
         hint: gradeHint,
         tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
@@ -2284,7 +2284,7 @@ export class PracticalReviewPageComponent {
       {
         key: 'attempt',
         label: t('attempt'),
-        value: number === null ? 'ΓÇö' : String(number),
+        value: number === null ? '—' : String(number),
         of: total === null ? '' : t('ofTotal', { total }),
         hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
         tone: 'neutral',
@@ -2293,7 +2293,7 @@ export class PracticalReviewPageComponent {
         key: 'delivered',
         label: t('delivered'),
         // The whole date as every other date of the screen; the clock goes in the line under it.
-        value: delivery ? this.regional.date(delivery) : 'ΓÇö',
+        value: delivery ? this.regional.date(delivery) : '—',
         of: '',
         hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
         tone: 'neutral',

@@ -1326,10 +1326,10 @@
     "tabs": {
       "summary": {
         "title": "Resumo",
-        "description": "Veja a nota e o resultado desta tentativa. Em Devolutiva você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
+        "description": "Veja a nota e o resultado desta tentativa. Em Revisão da entrega você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
       },
       "review": {
-        "title": "Devolutiva",
+        "title": "Revisão da entrega",
         "description": "Entenda o que foi corrigido e o que você pode melhorar. A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
       },
       "technical": {
@@ -1340,7 +1340,7 @@
       "openTechnical": "Ver revisão",
       "openSubmission": "Ver sua entrega",
       "markNotice": "Há uma marca docente para consultar",
-      "markNoticeBody": "Encontre o fundamento e o estado em Devolutiva. A marca não modifica sua nota.",
+      "markNoticeBody": "Encontre o fundamento e o estado em Revisão da entrega. A marca não modifica sua nota.",
       "runScope": "Estes dados descrevem os testes e os recursos de execução disponíveis; não medem quanto você trabalhou nem demonstram autoria.",
       "noRun": "Não há dados de execução publicados para esta tentativa. Isso não significa que os testes tenham falhado."
     },
