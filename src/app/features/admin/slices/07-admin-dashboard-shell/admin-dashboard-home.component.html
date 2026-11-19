@@ -127,9 +127,11 @@
                         >
                           @if (pendingRequestsCount() === 0) {
                             <generic-icon name="check" [size]="16" aria-hidden="true" />
+                            {{ 'admin.backoffice.home.attention.rows.requestsOk' | t }}
+                          } @else {
+                            {{ pendingRequestsCount() }}
+                            {{ 'admin.backoffice.home.attention.rows.requests' | t }}
                           }
-                          {{ pendingRequestsCount() }}
-                          {{ 'admin.backoffice.home.attention.rows.requests' | t }}
                         </span>
                         <span class="attention-meta">
                           {{ pendingRequestsMeta() }}
@@ -151,9 +153,11 @@
                       <span class="attention-title" [class.attention-ok]="activeAlertCount() === 0">
                         @if (activeAlertCount() === 0) {
                           <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          {{ 'admin.backoffice.home.attention.rows.alertsOk' | t }}
+                        } @else {
+                          {{ activeAlertCount() }}
+                          {{ 'admin.backoffice.home.attention.rows.alerts' | t }}
                         }
-                        {{ activeAlertCount() }}
-                        {{ 'admin.backoffice.home.attention.rows.alerts' | t }}
                       </span>
                       <span class="attention-meta">
                         {{ alertsSummaryMeta() }}
@@ -180,9 +184,11 @@
                         >
                           @if (sourcesState() === 'ready' && sourcesNeedingAttention() === 0) {
                             <generic-icon name="check" [size]="16" aria-hidden="true" />
+                            {{ 'admin.backoffice.home.attention.rows.ingestionOk' | t }}
+                          } @else {
+                            {{ sourcesState() === 'ready' ? sourcesNeedingAttention() : '—' }}
+                            {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
                           }
-                          {{ sourcesState() === 'ready' ? sourcesNeedingAttention() : '—' }}
-                          {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
                         </span>
                         <span class="attention-meta">
                           {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
