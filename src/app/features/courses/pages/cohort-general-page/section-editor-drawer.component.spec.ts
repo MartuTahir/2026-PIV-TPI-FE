@@ -181,6 +181,7 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
     fixture.detectChanges();
     const panel = fixture.nativeElement as HTMLElement;
     const input = panel.querySelector('.xp-field');
@@ -338,6 +339,7 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
     component.selecting.set(true);
     fixture.detectChanges();
 
@@ -398,13 +400,29 @@ describe('SectionEditorDrawerComponent', () => {
     expect(patchSectionSettings).not.toHaveBeenCalled();
   });
 
-  it('shows the data and access groups in one scroll, without tabs', () => {
+  it('opens on General, with Datos and Visibilidad y acceso, and keeps the rest in its own tabs', () => {
     const host = fixture.nativeElement as HTMLElement;
-
-    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]')).map(t => t.textContent?.trim());
+    expect(tabs).toEqual(['General', 'Prerrequisitos', 'Contenido y apariencia']);
+    expect(component.activeTab()).toBe('general');
     expect(
       Array.from(host.querySelectorAll('h3.group-title')).map(h => h.textContent?.trim()),
-    ).toEqual(['Datos', 'Visibilidad y acceso', 'Más opciones']);
+    ).toEqual(['Datos', 'Visibilidad y acceso']);
+    expect(host.querySelector('.xp-field')).toBeNull();
+  });
+
+  it('goes to the tab of the problem when saving fails', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    roadmapStoreStub.sections.mockReturnValue([{ id: 'unit-1', name: 'Unit', activities: [] }]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    component.setRuleMinXp('-5');
+    component.activeTab.set('content');
+    component.save();
+    expect(component.activeTab()).toBe('rules');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 
   it('shows group choices only when the selected roadmap has at least two groups', () => {

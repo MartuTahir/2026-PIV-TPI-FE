@@ -27,6 +27,8 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
+  GenericTabs,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -90,6 +92,9 @@ import {
 } from '../../../roadmap/ui/requirements-rule-panel/requirements-rule-panel.component';
 import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
+/** Tabs of the section drawer. */
+type SectionTab = 'general' | 'rules' | 'content';
+
 /**
  * Editor of a Courses section from the course content page: its settings, its map biome, the
  * group/date visibility filter and the unlock rules of the roadmap unit, in the same drawer the
@@ -105,6 +110,7 @@ import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
     GenericDrawer,
     GenericInput,
     GenericSelect,
+    GenericTabs,
     OverlayFocusDirective,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -155,6 +161,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
+  readonly activeTab = signal<SectionTab>('general');
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
@@ -173,6 +180,21 @@ export class SectionEditorDrawerComponent implements OnInit {
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
+  });
+
+  /** The part of the settings form the tab shows; Rules has none, it is the drawer's own. */
+  readonly editorPart = computed(() => {
+    const tab = this.activeTab();
+    return tab === 'rules' ? 'none' : tab;
+  });
+
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'general', label: this.i18n.t('sectionDrawer.tabs.general') },
+      { id: 'rules', label: this.i18n.t('sectionDrawer.tabs.rules') },
+      { id: 'content', label: this.i18n.t('sectionDrawer.tabs.content') },
+    ];
   });
 
   // --- Visibility (group / date) -------------------------------------------------------------
@@ -560,20 +582,26 @@ export class SectionEditorDrawerComponent implements OnInit {
     const draft = this.currentRuleDraft();
     if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
       this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      this.activeTab.set('rules');
       return;
     }
     const value = this.settingsEditor()?.collect();
-    if (!value) return;
+    if (!value) {
+      this.activeTab.set('general');
+      return;
+    }
     if (
       this.visibleFrom() &&
       this.visibleUntil() &&
       Date.parse(this.visibleFrom()) >= Date.parse(this.visibleUntil())
     ) {
       this.saveError.set(this.i18n.t('courses.restrictionEditor.errors.dateOrder'));
+      this.activeTab.set('general');
       return;
     }
     if (this.visibilityDirty() && !this.restrictionsLoaded) {
       this.saveError.set(this.i18n.t('sectionDrawer.visibility.loadError'));
+      this.activeTab.set('general');
       return;
     }
     this.saving.set(true);

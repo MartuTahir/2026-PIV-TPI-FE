@@ -135,48 +135,48 @@ export interface TinyMceEditorConfig {
 
         @if (embedded()) {
           <!-- In the drawer: flat groups, as in the design; the host fills the access group. -->
-          <section class="group" aria-labelledby="section-data-title">
-            <h3 id="section-data-title" class="group-title">
-              {{ 'courses.sectionEditor.dataGroup' | t }}
-            </h3>
-            <generic-input
-              [label]="'courses.sectionEditor.nameLabel' | t"
-              [required]="true"
-              [value]="title()"
-              [maxlength]="titleMaxLength"
-              [hint]="titleHint()"
-              [error]="titleError()"
-              [disabled]="saving()"
-              (valueChange)="updateTitle($event)"
-            />
-            <generic-textarea
-              [label]="'courses.sectionEditor.descriptionLabel' | t"
-              [hint]="'courses.sectionEditor.summaryHelp' | t"
-              [rows]="5"
-              [showCount]="true"
-              [maxLength]="descriptionMaxLength"
-              [disabled]="saving()"
-              [value]="description()"
-              [error]="descriptionError()"
-              (valueChange)="setDescription($event)"
-            />
-          </section>
+          <div class="part" [hidden]="!shows('general')">
+            <section class="group" aria-labelledby="section-data-title">
+              <h3 id="section-data-title" class="group-title">
+                {{ 'courses.sectionEditor.dataGroup' | t }}
+              </h3>
+              <generic-input
+                [label]="'courses.sectionEditor.nameLabel' | t"
+                [required]="true"
+                [value]="title()"
+                [maxlength]="titleMaxLength"
+                [hint]="titleHint()"
+                [error]="titleError()"
+                [disabled]="saving()"
+                (valueChange)="updateTitle($event)"
+              />
+              <generic-textarea
+                [label]="'courses.sectionEditor.descriptionLabel' | t"
+                [hint]="'courses.sectionEditor.summaryHelp' | t"
+                [rows]="5"
+                [showCount]="true"
+                [maxLength]="descriptionMaxLength"
+                [disabled]="saving()"
+                [value]="description()"
+                [error]="descriptionError()"
+                (valueChange)="setDescription($event)"
+              />
+            </section>
 
-          <section class="group" aria-labelledby="section-access-title">
-            <h3 id="section-access-title" class="group-title">
-              {{ 'courses.sectionEditor.accessGroup' | t }}
-            </h3>
-            <generic-select
-              [label]="'courses.sectionEditor.visibilityLabel' | t"
-              [options]="visibilityOptions()"
-              [value]="isVisible() ? 'visible' : 'hidden'"
-              [disabled]="saving()"
-              (valueChange)="isVisible.set($event === 'visible')"
-            />
-            <ng-content />
-          </section>
-
-          <h3 class="group-title">{{ 'courses.sectionEditor.moreOptions' | t }}</h3>
+            <section class="group" aria-labelledby="section-access-title">
+              <h3 id="section-access-title" class="group-title">
+                {{ 'courses.sectionEditor.accessGroup' | t }}
+              </h3>
+              <generic-select
+                [label]="'courses.sectionEditor.visibilityLabel' | t"
+                [options]="visibilityOptions()"
+                [value]="isVisible() ? 'visible' : 'hidden'"
+                [disabled]="saving()"
+                (valueChange)="isVisible.set($event === 'visible')"
+              />
+              <ng-content select="[sectionAccess]" />
+            </section>
+          </div>
         } @else {
           <generic-disclosure
             [title]="'courses.sectionEditor.identification' | t"
@@ -222,165 +222,168 @@ export interface TinyMceEditorConfig {
           </generic-disclosure>
         }
 
-        <generic-disclosure
-          [title]="'courses.sectionEditor.contentSection' | t"
-          [summary]="'courses.sectionEditor.contentSectionHint' | t"
-        >
-          <div class="group-content">
-            <generic-select
-              [label]="'courses.sectionEditor.format' | t"
-              [options]="formatOptions()"
-              [value]="contentFormat()"
-              [disabled]="saving()"
-              (valueChange)="setContentFormat($event)"
-            />
-            @if (contentFormat() === 'HTML') {
-              <div class="editor-mode-toolbar">
-                <label class="rich-text-label" for="section-content-editor">
-                  {{ 'courses.sectionEditor.content' | t }}
-                </label>
-                <generic-segmented
-                  size="sm"
-                  [label]="'courses.sectionEditor.editorMode' | t"
-                  [options]="editorModeOptions()"
-                  [value]="editorMode()"
-                  (valueChange)="setEditorMode($event)"
-                />
-              </div>
-              @if (editorMode() === 'code') {
+        <div class="part" [hidden]="!shows('content')">
+          <generic-disclosure
+            [title]="'courses.sectionEditor.contentSection' | t"
+            [summary]="'courses.sectionEditor.contentSectionHint' | t"
+          >
+            <div class="group-content">
+              <generic-select
+                [label]="'courses.sectionEditor.format' | t"
+                [options]="formatOptions()"
+                [value]="contentFormat()"
+                [disabled]="saving()"
+                (valueChange)="setContentFormat($event)"
+              />
+              @if (contentFormat() === 'HTML') {
+                <div class="editor-mode-toolbar">
+                  <label class="rich-text-label" for="section-content-editor">
+                    {{ 'courses.sectionEditor.content' | t }}
+                  </label>
+                  <generic-segmented
+                    size="sm"
+                    [label]="'courses.sectionEditor.editorMode' | t"
+                    [options]="editorModeOptions()"
+                    [value]="editorMode()"
+                    (valueChange)="setEditorMode($event)"
+                  />
+                </div>
+                @if (editorMode() === 'code') {
+                  <generic-textarea
+                    id="section-content-code-editor"
+                    [label]="'courses.sectionEditor.htmlCode' | t"
+                    [disabled]="saving()"
+                    [value]="contentHtml()"
+                    (valueChange)="contentHtml.set($event)"
+                    [rows]="14"
+                  />
+                } @else {
+                  <editor
+                    id="section-content-editor"
+                    licenseKey="gpl"
+                    [disabled]="saving()"
+                    [init]="editorConfig"
+                    [ngModel]="contentHtml()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="contentHtml.set($event)"
+                  />
+                }
+                <p class="field-help">
+                  {{
+                    (editorMode() === 'code'
+                      ? 'courses.sectionEditor.codeHelp'
+                      : 'courses.sectionEditor.descriptionHelp'
+                    ) | t
+                  }}
+                </p>
+              } @else {
                 <generic-textarea
-                  id="section-content-code-editor"
-                  [label]="'courses.sectionEditor.htmlCode' | t"
+                  id="section-content-editor"
+                  [label]="'courses.sectionEditor.content' | t"
                   [disabled]="saving()"
                   [value]="contentHtml()"
                   (valueChange)="contentHtml.set($event)"
-                  [rows]="14"
+                  [rows]="12"
                 />
-              } @else {
-                <editor
-                  id="section-content-editor"
-                  licenseKey="gpl"
-                  [disabled]="saving()"
-                  [init]="editorConfig"
-                  [ngModel]="contentHtml()"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="contentHtml.set($event)"
-                />
-              }
-              <p class="field-help">
-                {{
-                  (editorMode() === 'code'
-                    ? 'courses.sectionEditor.codeHelp'
-                    : 'courses.sectionEditor.descriptionHelp'
-                  ) | t
-                }}
-              </p>
-            } @else {
-              <generic-textarea
-                id="section-content-editor"
-                [label]="'courses.sectionEditor.content' | t"
-                [disabled]="saving()"
-                [value]="contentHtml()"
-                (valueChange)="contentHtml.set($event)"
-                [rows]="12"
-              />
-              <p class="field-help">
-                {{
-                  (contentFormat() === 'MARKDOWN'
-                    ? 'courses.sectionEditor.markdownHelp'
-                    : 'courses.sectionEditor.plainTextHelp'
-                  ) | t
-                }}
-              </p>
-            }
-          </div>
-        </generic-disclosure>
-
-        <generic-disclosure
-          [title]="'courses.sectionEditor.presentation' | t"
-          [summary]="'courses.sectionEditor.presentationHint' | t"
-        >
-          <div class="group-content">
-            <div class="settings-grid">
-              <generic-select
-                class="design-field"
-                [label]="'courses.sectionEditor.design' | t"
-                [options]="displayOptions()"
-                [value]="displayStyle()"
-                [disabled]="saving()"
-                (valueChange)="setDisplayStyle($event)"
-              />
-              <div class="color-field">
-                <generic-palette-picker
-                  [ariaLabel]="'courses.sectionEditor.accentColor' | t"
-                  [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
-                  [presets]="accentPresets()"
-                  [allowCustom]="false"
-                  [disabled]="saving()"
-                  [(value)]="accentColor"
-                />
-                <generic-button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="saving() || isDefaultAccent()"
-                  (click)="resetAccentColor()"
-                >
-                  {{ 'courses.sectionEditor.accentColorReset' | t }}
-                </generic-button>
-              </div>
-            </div>
-            <div class="switch-grid">
-              <generic-switch
-                [label]="'courses.sectionEditor.collapsible' | t"
-                [disabled]="saving()"
-                [checked]="collapsible()"
-                (checkedChange)="setCollapsible($event)"
-              />
-              <generic-switch
-                [label]="'courses.sectionEditor.collapsedByDefault' | t"
-                [disabled]="saving() || !collapsible()"
-                [checked]="collapsedByDefault()"
-                (checkedChange)="collapsedByDefault.set($event)"
-              />
-              <generic-switch
-                [label]="'courses.sectionEditor.showDescription' | t"
-                [disabled]="saving()"
-                [checked]="showDescription()"
-                (checkedChange)="showDescription.set($event)"
-              />
-              <generic-switch
-                [label]="'courses.sectionEditor.showActivityCount' | t"
-                [disabled]="saving()"
-                [checked]="showActivityCount()"
-                (checkedChange)="showActivityCount.set($event)"
-              />
-            </div>
-            <div class="inherit-row">
-              <generic-button
-                type="button"
-                variant="secondary"
-                size="sm"
-                [disabled]="saving() || inheriting() || subsectionCount() === 0"
-                (click)="inheritPresentation.emit(currentSettings().presentation)"
-              >
-                {{ 'courses.sectionEditor.inheritPresentation' | t }}
-              </generic-button>
-              <p class="field-help" aria-live="polite">
-                @if (inheritFeedback(); as feedback) {
-                  <span [class.inherit-error]="feedback.error">{{ feedback.text }}</span>
-                } @else {
+                <p class="field-help">
                   {{
-                    (subsectionCount() === 0
-                      ? 'courses.sectionEditor.inheritPresentationNoChildren'
-                      : 'courses.sectionEditor.inheritPresentationHint'
+                    (contentFormat() === 'MARKDOWN'
+                      ? 'courses.sectionEditor.markdownHelp'
+                      : 'courses.sectionEditor.plainTextHelp'
                     ) | t
                   }}
-                }
-              </p>
+                </p>
+              }
             </div>
-          </div>
-        </generic-disclosure>
+          </generic-disclosure>
+
+          <generic-disclosure
+            [title]="'courses.sectionEditor.presentation' | t"
+            [summary]="'courses.sectionEditor.presentationHint' | t"
+          >
+            <div class="group-content">
+              <div class="settings-grid">
+                <generic-select
+                  class="design-field"
+                  [label]="'courses.sectionEditor.design' | t"
+                  [options]="displayOptions()"
+                  [value]="displayStyle()"
+                  [disabled]="saving()"
+                  (valueChange)="setDisplayStyle($event)"
+                />
+                <div class="color-field">
+                  <generic-palette-picker
+                    [ariaLabel]="'courses.sectionEditor.accentColor' | t"
+                    [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
+                    [presets]="accentPresets()"
+                    [allowCustom]="false"
+                    [disabled]="saving()"
+                    [(value)]="accentColor"
+                  />
+                  <generic-button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="saving() || isDefaultAccent()"
+                    (click)="resetAccentColor()"
+                  >
+                    {{ 'courses.sectionEditor.accentColorReset' | t }}
+                  </generic-button>
+                </div>
+              </div>
+              <div class="switch-grid">
+                <generic-switch
+                  [label]="'courses.sectionEditor.collapsible' | t"
+                  [disabled]="saving()"
+                  [checked]="collapsible()"
+                  (checkedChange)="setCollapsible($event)"
+                />
+                <generic-switch
+                  [label]="'courses.sectionEditor.collapsedByDefault' | t"
+                  [disabled]="saving() || !collapsible()"
+                  [checked]="collapsedByDefault()"
+                  (checkedChange)="collapsedByDefault.set($event)"
+                />
+                <generic-switch
+                  [label]="'courses.sectionEditor.showDescription' | t"
+                  [disabled]="saving()"
+                  [checked]="showDescription()"
+                  (checkedChange)="showDescription.set($event)"
+                />
+                <generic-switch
+                  [label]="'courses.sectionEditor.showActivityCount' | t"
+                  [disabled]="saving()"
+                  [checked]="showActivityCount()"
+                  (checkedChange)="showActivityCount.set($event)"
+                />
+              </div>
+              <div class="inherit-row">
+                <generic-button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="saving() || inheriting() || subsectionCount() === 0"
+                  (click)="inheritPresentation.emit(currentSettings().presentation)"
+                >
+                  {{ 'courses.sectionEditor.inheritPresentation' | t }}
+                </generic-button>
+                <p class="field-help" aria-live="polite">
+                  @if (inheritFeedback(); as feedback) {
+                    <span [class.inherit-error]="feedback.error">{{ feedback.text }}</span>
+                  } @else {
+                    {{
+                      (subsectionCount() === 0
+                        ? 'courses.sectionEditor.inheritPresentationNoChildren'
+                        : 'courses.sectionEditor.inheritPresentationHint'
+                      ) | t
+                    }}
+                  }
+                </p>
+              </div>
+            </div>
+          </generic-disclosure>
+          <ng-content select="[sectionExtra]" />
+        </div>
 
         @if (!embedded()) {
           <div class="actions">
@@ -452,9 +455,13 @@ export interface TinyMceEditorConfig {
       display: grid;
       gap: 1rem;
     }
-    .group {
+    .group,
+    .part {
       display: grid;
       gap: 1rem;
+    }
+    .part[hidden] {
+      display: none;
     }
     .group-title {
       margin: 0;
@@ -511,6 +518,14 @@ export class SectionSettingsEditorComponent {
   readonly requestError = input('');
   /** Inside a drawer: it keeps the form only, and the host draws the single save/cancel footer. */
   readonly embedded = input(false);
+  /**
+   * Which part of the form a drawer shows now, one per tab. The rest stays in the DOM, hidden, so
+   * what was typed (and the rich text editor) survives a tab change.
+   */
+  readonly parts = input<'all' | 'general' | 'content' | 'none'>('all');
+  protected shows(part: 'general' | 'content'): boolean {
+    return this.parts() === 'all' || this.parts() === part;
+  }
   /** Subsections inside this one, at any depth: the presentation button needs at least one. */
   readonly subsectionCount = input(0);
   /** While the host copies the presentation to the subsections. */

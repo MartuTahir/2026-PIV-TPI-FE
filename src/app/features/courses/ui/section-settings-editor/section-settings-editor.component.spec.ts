@@ -79,7 +79,7 @@ describe('SectionSettingsEditorComponent', () => {
     const headings = Array.from(host.querySelectorAll('h3.group-title')).map(h =>
       h.textContent?.trim(),
     );
-    expect(headings).toEqual(['Datos', 'Visibilidad y acceso', 'Más opciones']);
+    expect(headings).toEqual(['Datos', 'Visibilidad y acceso']);
     expect(host.textContent).toContain('Visibilidad');
     expect(host.textContent).not.toContain('Visible para estudiantes');
 

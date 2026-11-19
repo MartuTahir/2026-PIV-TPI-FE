@@ -23097,7 +23097,6 @@
       "visibilityLabel": "Visibility",
       "visibilityVisible": "Visible",
       "visibilityHidden": "Hidden",
-      "moreOptions": "More options",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "descriptionSection": "Description",
@@ -41278,6 +41277,11 @@
     "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
+    "tabs": {
+      "general": "General",
+      "rules": "Prerequisites",
+      "content": "Content and appearance"
+    },
     "map": {
       "title": "Map",
       "biome": "Biome",
