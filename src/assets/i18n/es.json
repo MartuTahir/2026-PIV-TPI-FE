@@ -43075,6 +43075,21 @@
         }
       }
     },
+    "effect": {
+      "title": "Qué cambia tu paquete",
+      "caption": "Distancia a tus notas con y sin el paquete",
+      "with": "Con tu paquete",
+      "without": "Sin tu paquete",
+      "distance": "Distancia a tus notas",
+      "agreement": "Mismo nivel que vos",
+      "verdict": {
+        "ACERCA": "Tu paquete acerca al evaluador a tus notas: la distancia baja {{ gain }}.",
+        "SIN_EFECTO": "Tu paquete no está cambiando al evaluador: con y sin el paquete se aleja lo mismo de tus notas.",
+        "ALEJA": "Tu paquete aleja al evaluador de tus notas: la distancia sube {{ gain }}."
+      },
+      "notBlocking": "Podés activar la calibración igual. Para que el paquete cambie algo, revisá las instrucciones, las skills y las reglas, y recalibrá.",
+      "hint": "Se evaluaron los mismos casos dos veces, con el mismo equipo: una con tus instrucciones, skills y reglas, y otra solo con la rúbrica y sus anclas."
+    },
     "team": {
       "title": "Qué eligió cada evaluador",
       "incomplete": "Equipo incompleto: se calibró solo con el evaluador A. Podés activar la calibración igual; para sumar al segundo evaluador y al árbitro, asignalos en los modelos del curso y recalibrá.",

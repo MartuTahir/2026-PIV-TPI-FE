@@ -31,6 +31,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { EffectView } from '../../data-access/calibration-effect-view';
 import { TeamAttemptView } from '../../data-access/calibration-team-view';
 import {
   CriterionDifference,
@@ -44,6 +45,7 @@ import {
 } from '../../data-access/calibration.models';
 import { acceptedChanges, ScoreEditRow, toCorrections } from '../../data-access/score-edits';
 import { CALIBRATION_HELP } from '../../help-topics';
+import { EffectSummaryComponent } from '../effect-summary/effect-summary.component';
 import { ScoreEditorComponent } from '../score-editor/score-editor.component';
 import { TeamCasesComponent } from '../team-cases/team-cases.component';
 
@@ -74,6 +76,8 @@ export interface RunAttempt {
   rows: AttemptRow[];
   /** What A, B and the arbiter chose case by case; absent when the run did not use the team. */
   team?: TeamAttemptView | null;
+  /** What the package did to the evaluator (with and without it); absent when not measured. */
+  effect?: EffectView | null;
 }
 
 /** One score of one case in one criterion, as a run of the detail lists it. */
@@ -107,6 +111,7 @@ export interface ScoreEditsFailure {
 @Component({
   selector: 'app-run-detail-drawer',
   imports: [
+    EffectSummaryComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,

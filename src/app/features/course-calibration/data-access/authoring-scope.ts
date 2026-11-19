@@ -26,6 +26,7 @@ import {
   RubricVersion,
   isNotFound,
   RubricAnchors,
+  RunEffect,
   RunMetric,
   RunTeam,
   ScoreCorrection,
@@ -113,6 +114,8 @@ export interface RunNumbers {
   promotion: string | null;
   /** The evaluation team of the run, when it used one. */
   team?: RunTeam | null;
+  /** What the teacher's package did to the evaluator, when the run measured it. */
+  effect?: RunEffect | null;
 }
 
 /** The history of the scope as starts, whatever the server calls them. */
@@ -363,6 +366,7 @@ function courseCalibration(): CalibrationScope {
             byCriterion: [],
             promotion: null,
             team: answer.team ?? null,
+            effect: answer.effect ?? null,
           })),
         ),
     },

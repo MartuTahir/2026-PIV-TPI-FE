@@ -41960,6 +41960,21 @@
       "limit": "O curso atingiu o limite de regras vigentes. Retire uma antes de aprovar outra.",
       "copilotUnavailable": "Não foi possível preparar a regra porque o copiloto está indisponível. Tente novamente."
     },
+    "effect": {
+      "title": "O que o seu pacote muda",
+      "caption": "Distância das suas notas com e sem o pacote",
+      "with": "Com o seu pacote",
+      "without": "Sem o seu pacote",
+      "distance": "Distância das suas notas",
+      "agreement": "Mesmo nível que você",
+      "verdict": {
+        "ACERCA": "O seu pacote aproxima o avaliador das suas notas: a distância diminui {{ gain }}.",
+        "SIN_EFECTO": "O seu pacote não está mudando o avaliador: com e sem o pacote, ele fica igualmente longe das suas notas.",
+        "ALEJA": "O seu pacote afasta o avaliador das suas notas: a distância aumenta {{ gain }}."
+      },
+      "notBlocking": "Você pode ativar a calibração mesmo assim. Para o pacote mudar algo, revise as instruções, as skills e as regras, e recalibre.",
+      "hint": "Os mesmos casos foram avaliados duas vezes, com a mesma equipe: uma com as suas instruções, skills e regras, e outra só com a rubrica e suas âncoras."
+    },
     "team": {
       "title": "O que cada avaliador escolheu",
       "incomplete": "Equipe incompleta: a calibração rodou só com o avaliador A. Você pode ativá-la mesmo assim; para incluir o segundo avaliador e o árbitro, atribua-os nos modelos do curso e recalibre.",

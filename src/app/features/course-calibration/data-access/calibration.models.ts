@@ -340,6 +340,28 @@ export interface RunMetrics {
   metrics: RunMetric[];
   /** Only when the run used the evaluation team. */
   team?: RunTeam | null;
+  /** Only when the run measured what the teacher's package does (with and without it). */
+  effect?: RunEffect | null;
+}
+
+/** Which way the package moved the evaluator from the teacher's reference. */
+export type EffectVerdict = 'ACERCA' | 'SIN_EFECTO' | 'ALEJA';
+
+/** One measurement against the teacher's reference. */
+export interface EffectMeasurement {
+  /** The mean error of the final score against the reference, in points. */
+  distance: number;
+  /** The share (0 to 1) of scores at the level of the reference; absent without anchors. */
+  level_agreement?: number | null;
+}
+
+/** The same cases evaluated with and without the package (skills, instructions and rules). */
+export interface RunEffect {
+  with: EffectMeasurement;
+  without: EffectMeasurement;
+  /** Distance with the package minus distance without it: negative when it gets closer. */
+  difference: number;
+  verdict: EffectVerdict;
 }
 
 /** The level of an anchor of the rubric. */

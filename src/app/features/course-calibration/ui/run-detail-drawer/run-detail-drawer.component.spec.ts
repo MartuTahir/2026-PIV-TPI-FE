@@ -393,4 +393,26 @@ describe('RunDetailDrawerComponent', () => {
     // Activation lives in this drawer: there is no link to another run page.
     expect(document.body.querySelector('a[genericButton]')).toBeNull();
   });
+  it('shows what the package does to the evaluator only when the run measured it', () => {
+    show(detail());
+    expect(text()).not.toContain('Qué cambia tu paquete');
+
+    show(
+      detail({
+        runs: [
+          attempt('r1', {
+            effect: {
+              verdict: 'SIN_EFECTO',
+              warns: true,
+              withPackage: { distance: 6, agreementPercent: 50 },
+              withoutPackage: { distance: 6, agreementPercent: 50 },
+              gain: 0,
+            },
+          }),
+        ],
+      }),
+    );
+    expect(text()).toContain('Qué cambia tu paquete');
+    expect(text()).toContain('Tu paquete no está cambiando al evaluador');
+  });
 });

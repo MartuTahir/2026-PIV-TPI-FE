@@ -130,6 +130,9 @@
                     <strong>{{ pointsOrPending(attempt.maxError) }}</strong>
                   </span>
                 </span>
+                @if (attempt.effect; as effect) {
+                  <app-effect-summary [effect]="effect" />
+                }
                 @if (attempt.rows.length || attempt.byCriterion.length || attempt.team) {
                   <generic-disclosure [title]="'calibrationFlow.history.attemptDetail' | t" flush>
                     @if (attempt.rows.length) {
