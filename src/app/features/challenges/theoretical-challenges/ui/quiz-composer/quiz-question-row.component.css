@@ -129,6 +129,35 @@
   justify-content: flex-end;
 }
 
+/*
+ * The wizard draws no drag handle, so the grid has no column for it: the number, the statement,
+ * the points and the actions take the four columns. With the handle's column kept, the statement
+ * fell into the number's 2.25rem one and the points took all the room.
+ */
+:host(.is-menu) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+@container (width < 40rem) {
+  :host(.is-menu) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  :host(.is-menu) .question-content {
+    grid-column: 2 / -1;
+  }
+
+  :host(.is-menu) .points {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  :host(.is-menu) .row-actions {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
 .meta-line,
 .points-caption {
   color: var(--tpi-text-secondary);
