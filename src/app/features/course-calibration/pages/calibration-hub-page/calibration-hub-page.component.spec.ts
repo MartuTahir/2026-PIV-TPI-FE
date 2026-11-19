@@ -22,7 +22,6 @@ import { pendingJobStorage, readPendingJob, savePendingJob } from '../../data-ac
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
 import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher-rules-panel.component';
-import { VerificationCandidatesPanelComponent } from '../../ui/verification-candidates-panel/verification-candidates-panel.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { CourseChallengesSectionComponent } from '../../ui/course-challenges-section/course-challenges-section.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
@@ -37,11 +36,6 @@ class RulesStub {
   readonly canWrite = input(false);
   readonly dimensions = input([]);
   readonly changed = output<void>();
-}
-
-@Component({ selector: 'app-verification-candidates-panel', template: '' })
-class CandidatesStub {
-  readonly courseId = input('');
 }
 
 const resource = <T>(value: T | undefined) => ({
@@ -153,13 +147,9 @@ describe('CalibrationHubPageComponent', () => {
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
       remove: {
-        imports: [
-          CourseAiHeaderComponent,
-          TeacherRulesPanelComponent,
-          VerificationCandidatesPanelComponent,
-        ],
+        imports: [CourseAiHeaderComponent, TeacherRulesPanelComponent],
       },
-      add: { imports: [HeaderStub, RulesStub, CandidatesStub] },
+      add: { imports: [HeaderStub, RulesStub] },
     });
     beforeRender?.();
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
@@ -304,14 +294,12 @@ describe('CalibrationHubPageComponent', () => {
     );
   });
 
-  it('shows the teacher rules and the candidate cases to the course, and not to the platform', () => {
+  it('shows the teacher rules to the course, and not to the platform', () => {
     create();
     expect(host().querySelector('app-teacher-rules-panel')).not.toBeNull();
-    expect(host().querySelector('app-verification-candidates-panel')).not.toBeNull();
     TestBed.resetTestingModule();
     create({ platform: true });
     expect(host().querySelector('app-teacher-rules-panel')).toBeNull();
-    expect(host().querySelector('app-verification-candidates-panel')).toBeNull();
   });
 
   it('offers the file loader to the course and to the platform, each in its scope', () => {

@@ -120,11 +120,4 @@ describe('TeacherRulesService (wire contract)', () => {
     });
     call.flush({ rule: {}, version: 2, recalibration_required: true });
   });
-
-  it('reads the candidate cases of the course', () => {
-    service.candidates('c1').subscribe();
-    const call = http.expectOne(request => request.url.endsWith('/c1/verification-candidates'));
-    expect(call.request.method).toBe('GET');
-    call.flush({ items: [], missing_transcripts: 0, overflow: 0 });
-  });
 });

@@ -9,7 +9,6 @@ import {
   TeacherRuleDecisionRequest,
   TeacherRuleDecisionResponse,
   TeacherRuleList,
-  VerificationCandidateList,
 } from './teacher-rules.models';
 
 /**
@@ -51,14 +50,6 @@ export class TeacherRulesService {
     return this.http.post<TeacherRuleDecisionResponse>(
       `${coursePath(courseId)}/teacher-rules/${encodeURIComponent(ruleId)}/decision`,
       request,
-      { ...QUIET_WIRE, headers: notebookTraceHeaders() },
-    );
-  }
-
-  /** @returns the resolved cases that may check a calibration, and what keeps some out */
-  candidates(courseId: string): Observable<VerificationCandidateList> {
-    return this.http.get<VerificationCandidateList>(
-      `${coursePath(courseId)}/verification-candidates`,
       { ...QUIET_WIRE, headers: notebookTraceHeaders() },
     );
   }
