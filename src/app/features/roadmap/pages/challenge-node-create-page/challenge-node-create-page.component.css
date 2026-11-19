@@ -605,10 +605,23 @@ app-challenge-node-create-page {
     gap: var(--space-1);
   }
 
+  /*
+   * The three titles of the row (Modalidad, Stack, Cómo se ejecuta) come from three different
+   * components: they share one size, weight and line height, and the gap to what is under them,
+   * so the titles and the controls sit at the same heights.
+   */
+  .cn-practical-row .tpi-field > label,
+  .cn-practical-row .pick-title,
   .cn-runs-label {
     font-size: var(--fs-small);
     font-weight: 600;
+    line-height: 1.4;
     color: var(--tpi-text);
+  }
+
+  .cn-practical-row .tpi-field,
+  .cn-practical-row .pick {
+    gap: var(--space-1);
   }
 
   /* The catalog notice only takes room when it has something to say. */
