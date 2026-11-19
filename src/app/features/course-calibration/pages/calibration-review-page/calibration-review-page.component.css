@@ -54,6 +54,11 @@
   border: 1px solid var(--tpi-border);
 }
 
+.coverage-rows {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+}
+
 .checks {
   display: flex;
   flex-wrap: wrap;

@@ -43282,7 +43282,12 @@
       "modelPresent": "A model is selected; its availability will be checked when calibration starts.",
       "modelMissing": "No model is selected. Ask an administrator to configure one.",
       "guidelinesSaved": "Guidelines saved",
-      "correctFile": "If you find a mistake, correct the original file and upload it again to create another draft."
+      "correctFile": "If you find a mistake, correct the original file and upload it again to create another draft.",
+      "coverage": {
+        "incompleteTitle": "Incomplete coverage: with fewer than 6 cases the evaluator is not tested on every level.",
+        "missingTitle": "Some levels have no cases to test them: calibration cannot start yet.",
+        "blocked": "Calibrate stays disabled until each criterion has at least 2 cases on every level."
+      }
     },
     "run": {
       "back": "Back",
@@ -43402,7 +43407,9 @@
         "ARBITER_B": "A and B differed; the arbiter sided with evaluator B.",
         "DOUBT": "A and B differed and the arbiter could not settle it: it stays in doubt."
       },
-      "arbiterChose": "Sided with {{ side }}, by the rule:",
+      "arbiterChose": "Sided with {{ side }}.",
+      "arbiterChoseByRule": "Sided with {{ side }}, by the rule «{{ rule }}».",
+      "byRule": "by the rule «{{ rule }}»",
       "arbiterDoubt": "Could not settle it."
     },
     "challenges": {

@@ -25,6 +25,26 @@ export interface CriterionRef {
   key?: string;
 }
 
+/**
+ * The lines that say what one criterion lacks, one per level with cases missing ("Faltan 2 casos
+ * bajos en Claridad"). The same words serve the copilot, the bundle and the review of the draft.
+ *
+ * @param criterion the criterion's name, as the teacher knows it
+ * @param missing the cases missing per level
+ * @returns one translatable line per level that lacks cases; none when nothing is missing
+ */
+export function coverageLines(
+  criterion: string,
+  missing: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>> | undefined,
+): I18nText[] {
+  return (['LOW', 'MEDIUM', 'HIGH'] as const).flatMap(level => {
+    const count = missing?.[level] ?? 0;
+    return count > 0
+      ? [{ key: `calibrationCopilot.coverage.${level}`, params: { count, criterion } }]
+      : [];
+  });
+}
+
 /** Expand coverage issues into teacher-readable messages for each missing level. */
 export function describeBundleErrors(
   error: RubricBundleError,
@@ -38,19 +58,12 @@ export function describeBundleErrors(
     const wanted = error.params.criterion ?? '';
     const index = criteria.findIndex((item, at) => (item.key ?? keys[at]) === wanted);
     const criterion = criteria[index]?.name ?? '';
-    return (['LOW', 'MEDIUM', 'HIGH'] as const).flatMap(level => {
-      const count = error.params?.missing?.[level] ?? 0;
-      return count > 0
-        ? [
-            {
-              step: 'cases' as const,
-              index: 0,
-              where: { key: `${P}.whereAllCases` },
-              what: { key: `calibrationCopilot.coverage.${level}`, params: { count, criterion } },
-            },
-          ]
-        : [];
-    });
+    return coverageLines(criterion, error.params.missing).map(what => ({
+      step: 'cases' as const,
+      index: 0,
+      where: { key: `${P}.whereAllCases` },
+      what,
+    }));
   }
   return [describeBundleError(error, criteria)];
 }

@@ -25,6 +25,8 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
+import { coverageLines } from '../../data-access/bundle-errors';
+import { I18nText } from '../../data-access/bundle-draft';
 import { isDoubtful, ReviewCase } from '../../data-access/bundle-review';
 import { CalibrationModelsService } from '../../data-access/calibration-models';
 import { failureAnswer, LEVELS, RubricAnchor } from '../../data-access/calibration.models';
@@ -53,6 +55,18 @@ type RunProblem = 'forbidden' | 'providerLimits' | 'noEvaluator' | 'aiDisabled' 
 
 /** What went wrong choosing the skills of the draft, to say it in words by the picker. */
 export type SkillProblem = 'limit' | 'stale' | 'forbidden' | 'failed' | null;
+
+/** One criterion whose levels lack cases, with the lines that say what is missing. */
+export interface CoverageRow {
+  criterion: string;
+  lines: I18nText[];
+}
+
+/** The levels of the test cases, when they are not complete (`COMPLETE` and `UNKNOWN` show nothing). */
+export interface CoverageView {
+  status: 'INCOMPLETE' | 'MISSING';
+  rows: CoverageRow[];
+}
 
 /** The case with its number in the draft (its position there, whatever the order shown). */
 export interface NumberedCase {
@@ -200,6 +214,26 @@ export class CalibrationReviewPageComponent {
     return this.cases().filter(item => isDoubtful(item, keys)).length;
   });
   readonly skillCount = computed(() => this.resources.value()?.skill_version_ids?.length ?? 0);
+  /**
+   * The levels the cases lack, per criterion, in the names the teacher knows. A set without a
+   * rubric yet (`UNKNOWN`) and a complete one show nothing.
+   */
+  readonly coverage = computed<CoverageView | null>(() => {
+    const levels = this.goldenSetDetail.value()?.level_coverage;
+    if (levels?.status !== 'INCOMPLETE' && levels?.status !== 'MISSING') return null;
+    const names = new Map(this.dimensions().map(dimension => [dimension.key, dimension.name]));
+    const rows = levels.criteria
+      .map(gap => {
+        const criterion = names.get(gap.criterion) ?? gap.criterion;
+        return { criterion, lines: coverageLines(criterion, gap.missing) };
+      })
+      .filter(row => row.lines.length > 0);
+    return { status: levels.status, rows };
+  });
+  /** The backend rejects the calibration while a criterion lacks cases on some level. */
+  readonly coverageBlocks = computed(
+    () => this.goldenSetDetail.value()?.level_coverage?.status === 'MISSING',
+  );
 
   /** The draft (its selection) could not be read, or has nothing to calibrate yet. */
   readonly loading = computed(
@@ -242,6 +276,7 @@ export class CalibrationReviewPageComponent {
       this.cases().length > 0 &&
       !this.calibrating() &&
       !this.loading() &&
+      !this.coverageBlocks() &&
       (this.platform() || (!this.skillsPending() && this.aiEnabled() !== false)),
   );
 

@@ -43282,7 +43282,12 @@
       "modelPresent": "Hay un modelo elegido; su disponibilidad se comprobará al calibrar.",
       "modelMissing": "No hay modelo elegido. Pedile a administración que configure uno.",
       "guidelinesSaved": "Pautas guardadas",
-      "correctFile": "Si encontrás un error, corregí el archivo original y volvé a cargarlo para crear otro borrador."
+      "correctFile": "Si encontrás un error, corregí el archivo original y volvé a cargarlo para crear otro borrador.",
+      "coverage": {
+        "incompleteTitle": "Cobertura incompleta: con menos de 6 casos el evaluador no se prueba en todos los niveles.",
+        "missingTitle": "Faltan casos para probar todos los niveles: todavía no se puede calibrar.",
+        "blocked": "Calibrar queda deshabilitado hasta que cada criterio tenga al menos 2 casos de cada nivel."
+      }
     },
     "run": {
       "back": "Volver",
@@ -43402,7 +43407,9 @@
         "ARBITER_B": "A y B no coincidieron; el árbitro le dio la razón al evaluador B.",
         "DOUBT": "A y B no coincidieron y el árbitro no pudo resolverlo: queda en duda."
       },
-      "arbiterChose": "Le dio la razón a {{ side }}, según la regla:",
+      "arbiterChose": "Le dio la razón a {{ side }}.",
+      "arbiterChoseByRule": "Le dio la razón a {{ side }}, según la regla «{{ rule }}».",
+      "byRule": "según la regla «{{ rule }}»",
       "arbiterDoubt": "No pudo resolverlo."
     },
     "challenges": {

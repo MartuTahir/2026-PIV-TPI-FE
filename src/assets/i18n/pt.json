@@ -42262,7 +42262,9 @@
         "ARBITER_B": "A e B divergiram; o árbitro deu razão ao avaliador B.",
         "DOUBT": "A e B divergiram e o árbitro não conseguiu resolver: fica em dúvida."
       },
-      "arbiterChose": "Deu razão a {{ side }}, pela regra:",
+      "arbiterChose": "Deu razão a {{ side }}.",
+      "arbiterChoseByRule": "Deu razão a {{ side }}, pela regra «{{ rule }}».",
+      "byRule": "pela regra «{{ rule }}»",
       "arbiterDoubt": "Não conseguiu resolver."
     },
     "teacherRules": {
@@ -43323,7 +43325,12 @@
       "modelPresent": "Há um modelo escolhido; sua disponibilidade será verificada ao calibrar.",
       "modelMissing": "Não há modelo escolhido. Peça à administração para configurá-lo.",
       "guidelinesSaved": "Orientações salvas",
-      "correctFile": "Se encontrar um erro, corrija o arquivo original e envie novamente para criar outro rascunho."
+      "correctFile": "Se encontrar um erro, corrija o arquivo original e envie novamente para criar outro rascunho.",
+      "coverage": {
+        "incompleteTitle": "Cobertura incompleta: com menos de 6 casos o avaliador não é testado em todos os níveis.",
+        "missingTitle": "Faltam casos para testar todos os níveis: ainda não é possível calibrar.",
+        "blocked": "Calibrar fica desativado até que cada critério tenha pelo menos 2 casos de cada nível."
+      }
     },
     "run": {
       "back": "Voltar",

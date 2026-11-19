@@ -71,7 +71,7 @@ describe('TeamCasesComponent', () => {
       ],
     });
     expect(text()).toContain('Árbitro');
-    expect(text()).toContain('skill:bloom');
+    expect(text()).toContain('según la regla «skill:bloom»');
     expect(text()).toContain('Evaluador B');
   });
 

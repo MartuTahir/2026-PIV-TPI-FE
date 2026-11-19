@@ -66,7 +66,7 @@
                     ({{ row.teamFinal }})
                   }
                   @if (row.teamRule) {
-                    · {{ row.teamRule }}
+                    · {{ 'calibrationFlow.team.byRule' | t: { rule: row.teamRule } }}
                   }
                 </dd>
               </div>
