@@ -3610,7 +3610,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.saveContent();
       return;
     }
-    const dto = this.nodeDto();
+    let dto = this.nodeDto();
     // A retry after a reload, or a second click, may find the node a previous attempt created:
     // reusing it keeps the flow going instead of failing with a duplicate name.
     const existing = this.existingNodeOf(unitId, dto);
@@ -3629,7 +3629,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.writeDraft();
       this.saveContent();
     };
+    // Assigned below: a refusal of an enabled node for a draft challenge posts it once more, off.
+    let add: (body: NewActivity) => void = () => undefined;
     const failed = (error?: unknown): void => {
+      // A Roadmap without tpi-roadmap#491 still refuses an enabled node for a draft challenge
+      // (#2864). The node is then created off once: `finish` publishes the challenge and enables
+      // the node, as the teacher asked. A Roadmap that keeps the node waiting never gets here.
+      if (dto.available === true && this.isChallengeNotPublished(error)) {
+        dto = { ...dto, available: false };
+        add(dto);
+        return;
+      }
       if (!this.isDuplicateNodeName(error)) {
         this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
         return;
@@ -3653,29 +3663,42 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const ids = this.recoveryOnly() === '1' ? [] : this.prerequisiteIds();
     // The page says «added» itself when everything is saved: the store stays silent.
     const silent = { silent: true };
-    if (this.recoveryOnly() === '1') {
-      this.store.addActivityAt(unitId, dto, '__end', created, failed, undefined, silent);
-    } else if (ids.length === 0) {
-      this.store.addActivityAfterPrevious(unitId, dto, created, failed, silent);
-    } else {
-      this.store.addActivityAt(
-        unitId,
-        dto,
-        '__end',
-        created,
-        failed,
-        // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
-        ruleGroup(
-          this.prerequisiteMode(),
-          ids.map(id =>
-            this.prerequisiteById().get(id)?.kind === 'section'
-              ? { elementId: id, elementType: 'SECTION' as const }
-              : ruleLeaf(id),
+    add = body => {
+      if (this.recoveryOnly() === '1') {
+        this.store.addActivityAt(unitId, body, '__end', created, failed, undefined, silent);
+      } else if (ids.length === 0) {
+        this.store.addActivityAfterPrevious(unitId, body, created, failed, silent);
+      } else {
+        this.store.addActivityAt(
+          unitId,
+          body,
+          '__end',
+          created,
+          failed,
+          // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
+          ruleGroup(
+            this.prerequisiteMode(),
+            ids.map(id =>
+              this.prerequisiteById().get(id)?.kind === 'section'
+                ? { elementId: id, elementType: 'SECTION' as const }
+                : ruleLeaf(id),
+            ),
           ),
-        ),
-        silent,
-      );
-    }
+          silent,
+        );
+      }
+    };
+    add(dto);
+  }
+
+  /** A Roadmap without tpi-roadmap#491 refused an enabled node because its challenge is a draft. */
+  private isChallengeNotPublished(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) return false;
+    const failure = error as { backendCode?: unknown; code?: unknown };
+    return (
+      failure.backendCode === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' ||
+      failure.code === 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED'
+    );
   }
 
   /**
