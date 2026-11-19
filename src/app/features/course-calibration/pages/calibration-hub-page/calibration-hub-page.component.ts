@@ -49,6 +49,10 @@ interface HubOption {
   unavailable: string;
 }
 
+/** What the status card says: the calibration in use, and whether the last test went against it. */
+export type HubStatus =
+  'loading' | 'unknown' | 'active' | 'activeAfterFailed' | 'inactive' | 'inactiveAfterFailed';
+
 /**
  * Calibración, for a course (Curso → IA) and for the platform (Backoffice → IA): the state of the
  * calibration, the four ways to calibrate (by hand, with the platform AI, with another AI, or
@@ -101,6 +105,16 @@ export class CalibrationHubPageComponent {
     return !this.scope.platform && id ? { courseId: id, page: 0, size: 1 } : undefined;
   }, QUIET_WIRE);
   readonly latest = computed(() => this.lastRun.value()?.items[0] ?? null);
+  /** The newest test did not pass: it never replaces the calibration in use. */
+  private readonly lastNotApproved = computed(() => this.latest()?.state === 'FAILED');
+  /** What the status card says, from the state of the calibration and the newest test. */
+  readonly status = computed<HubStatus>(() => {
+    const state = this.state();
+    if (state === 'loading' || state === 'unknown') return state;
+    const failed = this.lastNotApproved();
+    if (state === 'active') return failed ? 'activeAfterFailed' : 'active';
+    return failed ? 'inactiveAfterFailed' : 'inactive';
+  });
   private readonly viewKey = this.scope.platform
     ? 'tpi.view.adminCalibration.hub'
     : 'tpi.view.courseCalibration.hub';
@@ -154,6 +168,11 @@ export class CalibrationHubPageComponent {
 
   private savedView(): ViewMode {
     return readPersistedViewMode(this.viewKey);
+  }
+
+  /** Asks again for the calibration in use, from the status card that could not tell it. */
+  retryState(): void {
+    this.scope.reloadState();
   }
 
   setView(mode: ViewMode): void {

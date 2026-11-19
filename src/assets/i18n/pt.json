@@ -41944,15 +41944,12 @@
       "intro": "Teste o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
       "current": "Calibração atual:",
       "currentUnnamed": "uma rubrica que já não aparece no curso",
-      "currentUnknown": "não foi possível consultar.",
-      "none": "Não existe calibração",
-      "noneHint": "monte uma com as opções abaixo.",
       "readOnlyTitle": "Somente leitura",
       "readOnlyBody": "Você pode ver as calibrações e o histórico, mas não criar rubricas nem lançar calibrações neste curso.",
       "pendingTitle": "Você tem uma proposta em andamento",
       "pendingBody": "A IA da organização está montando «{{ name }}». Você pode voltar a ela.",
       "resume": "Retomar",
-      "howTitle": "Como você quer montar a rubrica?",
+      "howTitle": "Outras formas de montar a rubrica",
       "viewLabel": "Como ver as opções",
       "viewCards": "Cartões",
       "viewList": "Lista",
@@ -41983,9 +41980,8 @@
           "action": "Abrir: lançar calibração"
         }
       },
-      "lastRun": "Última calibração:",
+      "lastRun": "Último teste:",
       "lastRunSee": "Ver o acompanhamento",
-      "lastRunKeepsActive": "A calibração ativa continua em vigor: esta execução é posterior e não a substitui.",
       "lastRunState": {
         "QUEUED": "na fila",
         "RUNNING": "em andamento",
@@ -41993,6 +41989,30 @@
         "FAILED": "não aprovada",
         "CANCELLED": "cancelada",
         "EXPIRED": "vencida"
+      },
+      "howHint": "Escolha a forma de trabalho que preferir.",
+      "status": {
+        "retry": "Tentar de novo",
+        "unknown": {
+          "title": "Não conseguimos consultar o estado",
+          "body": "Não sabemos qual calibração está em vigor. Tente a consulta de novo."
+        },
+        "active": {
+          "title": "É usada para avaliar",
+          "body": "O avaliador usa esta calibração para dar as notas."
+        },
+        "activeAfterFailed": {
+          "title": "O último teste não foi aprovado",
+          "body": "A calibração anterior continua ativa e é usada para avaliar."
+        },
+        "inactive": {
+          "title": "Ainda não há calibração",
+          "body": "Monte uma com os passos abaixo."
+        },
+        "inactiveAfterFailed": {
+          "title": "O último teste não foi aprovado",
+          "body": "Por isso ainda não há uma calibração ativa. Revise o resultado e tente de novo."
+        }
       }
     },
     "modes": {
@@ -42673,26 +42693,26 @@
     },
     "bundle": {
       "title": "Calibrar com o seu agente de IA",
-      "intro": "Baixe o pacote, entregue-o ao seu agente de IA e carregue aqui o arquivo que ele montar. Verificamos o arquivo antes de criar qualquer coisa.",
+      "intro": "Siga os quatro passos: seu agente de IA prepara o arquivo e aqui o revisamos antes de criar qualquer coisa.",
       "download": "Baixar pacote para o meu agente de IA",
       "downloading": "Baixando…",
       "downloadError": "Não conseguimos baixar o pacote. Tente novamente em alguns minutos.",
-      "upload": "Carregar arquivo",
+      "upload": "Escolher arquivo .json",
       "file": "Arquivo: {{name}}",
       "checking": "Verificando o arquivo…",
-      "readError": "Não conseguimos ler o arquivo.",
-      "notJson": "O arquivo não é um JSON válido. Peça ao seu agente que o gere de novo.",
+      "readError": "Não conseguimos ler o arquivo. Tente de novo ou escolha outro.",
+      "notJson": "Peça à sua IA que gere de novo o arquivo de calibração e escolha-o aqui.",
       "checkError": "Não conseguimos verificar o arquivo agora. Nada foi salvo.",
       "retryCheck": "Verificar de novo",
-      "errorsTitle": "O arquivo tem erros",
-      "errorsHint": "Copie os erros e passe-os ao seu agente para que ele os corrija.",
-      "copyErrors": "Copiar erros para o meu agente",
-      "copied": "Erros copiados",
-      "copyFailed": "Não conseguimos copiar os erros. Selecione-os e copie à mão.",
-      "clipboardHeader": "Corrija estes erros do arquivo de calibração e devolva-o completo:",
-      "warningsTitle": "Avisos: não impedem a criação do rascunho",
-      "validTitle": "O arquivo está certo",
-      "validBody": "Ele é criado como rascunho: ainda nada é calibrado.",
+      "errorsTitle": "Coisas para corrigir: {{count}}",
+      "errorsHint": "Peça à sua IA que as corrija e escolha o arquivo de novo.",
+      "copyErrors": "Copiar tudo para minha IA",
+      "copied": "Copiado. Já pode colar na sua IA.",
+      "copyFailed": "Não conseguimos copiar automaticamente. Verifique as permissões do navegador.",
+      "clipboardHeader": "Por favor, corrija o arquivo de calibração:",
+      "warningsTitle": "Avisos ({{count}}): não impedem criar o rascunho",
+      "validTitle": "O arquivo está pronto para criar o rascunho",
+      "validBody": "Revise o resumo e crie o rascunho. Ainda nada é calibrado.",
       "create": "Criar rascunho",
       "creating": "Criando rascunho…",
       "createError": "Não conseguimos criar o rascunho. Se tentar de novo, nada se duplica.",
@@ -42700,18 +42720,101 @@
       "forbidden": "Você não tem permissão para criar rascunhos de calibração neste curso.",
       "place": {
         "whole": "Arquivo inteiro",
-        "dimensions": "Dimensão",
+        "dimensions": "Critério",
         "golden_cases": "Caso",
-        "skills": "Skill",
+        "skills": "Orientação para o avaliador",
         "transcript": "Mensagem",
         "levels": "Níveis",
         "reference_scores": "Nota de referência",
         "score_source": "Origem da nota",
         "score_justifications": "Justificativa",
-        "rehearsal_scores": "Ensaio do modelo",
+        "rehearsal_scores": "Nota que a IA daria",
         "weight": "Peso",
-        "teacher_prompt": "Prompt do docente",
+        "teacher_prompt": "Instrução do docente",
         "schema_version": "Versão do arquivo"
+      },
+      "stepsLabel": "Passos para calibrar com seu agente de IA",
+      "step1": {
+        "title": "Baixe o pacote",
+        "body": "Traz as instruções e o material para seu agente."
+      },
+      "step2": {
+        "title": "Peça o arquivo à sua IA",
+        "body": "Compartilhe o pacote e peça o arquivo de calibração (.json)."
+      },
+      "step3": {
+        "title": "Carregue o arquivo",
+        "body": "Escolha o .json que sua IA montou, não o .zip."
+      },
+      "step4": {
+        "title": "Revise e calibre",
+        "body": "Crie o rascunho, revise-o e só então calibre."
+      },
+      "stepDone": "Passo concluído",
+      "downloaded": "Pacote baixado. Abra-o e siga as instruções para seu agente.",
+      "zoneLabel": "Arquivo de calibração",
+      "zoneTitle": "Arraste e solte o arquivo aqui",
+      "zoneHint": "O .json que sua IA montou para você (não o .zip do pacote).",
+      "remove": "Remover arquivo",
+      "chooseAnother": "Escolher outro arquivo",
+      "copyRequest": "Copiar pedido para minha IA",
+      "zipTitle": "Este é o ZIP do pacote",
+      "zipBody": "Esse arquivo é para sua IA. Escolha o .json que ela preparou para você.",
+      "notJsonTitle": "Não conseguimos ler este arquivo",
+      "notJsonTechnical": "O arquivo não é um JSON válido.",
+      "technical": "Ver detalhe técnico",
+      "technicalDetail": "Detalhe técnico",
+      "howToFix": "Como resolver:",
+      "copiedRequest": "Copiado. Já pode colar na sua IA.",
+      "clipboardFooter": "Devolva-me o arquivo .json completo.",
+      "clipboardRegenerate": "Por favor, gere de novo o arquivo de calibração como um JSON válido e devolva-me o arquivo .json completo.",
+      "summaryTitle": "O que você vai criar",
+      "summaryCriteria": "Critérios: {{count}}",
+      "summaryCases": "Casos de teste: {{count}}",
+      "summarySkills": "Orientações para o avaliador: {{count}}",
+      "createBlocked": "Corrija o que está marcado e escolha o arquivo de novo para criar o rascunho.",
+      "explain": {
+        "group": {
+          "file": "Em geral",
+          "case": "Caso {{n}}",
+          "criterion": "Critério {{name}}"
+        },
+        "level": {
+          "low": "baixo",
+          "medium": "médio",
+          "high": "alto"
+        },
+        "levelMissing": "Falta o nível {{level}} do critério {{criterion}}",
+        "levelField": {
+          "behavior": "No nível {{level}} de {{criterion}} falta descrever a conduta",
+          "example": "No nível {{level}} de {{criterion}} falta um exemplo",
+          "reference_score": "No nível {{level}} de {{criterion}} falta a nota de referência"
+        },
+        "levelFix": "Peça à sua IA que complete o nível {{level}} de {{criterion}} com a conduta e um exemplo.",
+        "levelsMissing": "Faltam os níveis do critério {{criterion}}",
+        "levelsFix": "Peça à sua IA que adicione os níveis baixo, médio e alto de {{criterion}}, cada um com sua conduta e um exemplo.",
+        "weight": "O peso do critério {{criterion}} não é válido",
+        "criterion": "Há algo para revisar no critério {{criterion}}",
+        "criterionFix": "Peça à sua IA que revise o critério {{criterion}} e gere o arquivo de novo.",
+        "scoreOf": "No caso {{n}} falta ou não é válida a sua nota em {{criterion}}",
+        "scoresMissing": "No caso {{n}} faltam as suas notas",
+        "scoreFix": "Indique que nota daria ao caso {{n}} em cada critério e peça à sua IA que a adicione.",
+        "rehearsal": "As notas que a IA daria no caso {{n}} não serão importadas",
+        "rehearsalFix": "Você pode continuar: não é preciso fazer nada.",
+        "transcript": "A conversa do caso {{n}} não é válida",
+        "transcriptFix": "Peça à sua IA que revise as mensagens do caso {{n}}: tem de haver mensagens do aluno e do tutor.",
+        "justification": "A justificativa de uma nota do caso {{n}} não é válida",
+        "justificationFix": "Peça à sua IA que revise as justificativas do caso {{n}}.",
+        "caseGeneric": "Há algo para revisar no caso {{n}}",
+        "caseFix": "Peça à sua IA que revise o caso {{n}} e gere o arquivo de novo.",
+        "criteria": "Há algo para revisar nos critérios",
+        "criteriaFix": "Peça à sua IA que revise os critérios do arquivo.",
+        "cases": "Há algo para revisar nos casos de teste",
+        "casesFix": "Peça à sua IA que revise os casos de teste do arquivo.",
+        "skills": "Há algo para revisar nas orientações para o avaliador",
+        "skillsFix": "Peça à sua IA que revise as orientações do arquivo.",
+        "generic": "Há algo para revisar no arquivo",
+        "genericFix": "Peça à sua IA que revise o arquivo e o gere de novo."
       }
     },
     "review": {
