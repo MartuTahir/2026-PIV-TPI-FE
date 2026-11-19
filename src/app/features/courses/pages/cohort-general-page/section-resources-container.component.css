@@ -141,7 +141,7 @@
  * Dependency focus, as in the teacher's list: while a node is hovered or focused, the rows it
  * needs are marked and the rest fade. A jump from a prerequisite chip marks only its destination.
  */
-.challenge-list li.dep-focus,
+.challenge-list li.dep-focus:not(.node-blocked),
 .challenge-list li[data-jump='true'] {
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);

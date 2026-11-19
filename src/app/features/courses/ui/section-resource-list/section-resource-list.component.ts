@@ -263,7 +263,7 @@ export interface ResourceEntry {
       padding: 0;
       list-style: none;
     }
-    li.dep-focus,
+    li.dep-focus:not(.resource-blocked),
     li[data-jump='true'] {
       border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
