@@ -7685,6 +7685,40 @@
         "bank": "Bank",
         "ai": "AI"
       },
+      "panel": {
+        "title": "Add questions",
+        "subtitle": "Pick as many as you want and add them to the challenge together.",
+        "close": "Close the questions panel",
+        "tabsLabel": "How to add questions",
+        "picked": "Picked ({{ count }})",
+        "pickedNone": "None yet",
+        "origin": {
+          "write": "Write",
+          "bank": "Bank",
+          "ai": "AI"
+        },
+        "removePicked": "Remove «{{ statement }}» from the picked ones",
+        "cancel": "Cancel",
+        "confirm": "Add to the challenge ({{ count }})",
+        "type": "Question type",
+        "typesHint": "{{ count }} types: {{ some }} and more.",
+        "writeHint": "It joins the list and the form is cleared.",
+        "written": "Added to the picked ones. The form is clear for the next one.",
+        "addQuestion": "Add this question",
+        "selectAll": "Select all",
+        "bankTotal": "{{ count }} questions in the bank",
+        "aiSummary": "{{ count }} drafts generated",
+        "aiAgain": "Change and generate others",
+        "drafts": "Drafts ({{ count }})",
+        "draftsHint": "Review them before adding them",
+        "draftBadge": "Draft",
+        "discard": {
+          "title": "Discard the picked questions?",
+          "message": "What you picked or wrote in this panel will not be added to the challenge.",
+          "confirm": "Discard",
+          "stay": "Keep picking"
+        }
+      },
       "points": "Points",
       "rowMenu": "Actions of question {{ position }}",
       "lockPoints": "Fix points",

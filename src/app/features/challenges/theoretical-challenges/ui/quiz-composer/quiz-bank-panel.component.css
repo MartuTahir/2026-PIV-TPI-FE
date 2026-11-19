@@ -218,3 +218,31 @@
   color: var(--tpi-danger);
   font-size: var(--fs-small);
 }
+
+.picker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.picker-total,
+.picker-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.bank-list.is-picker .row-head {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  row-gap: 0;
+}
+
+.bank-list.is-picker .picker-meta {
+  grid-column: 2;
+}
+
+.bank-list.is-picker .bank-row.is-checked {
+  border-color: var(--tpi-primary);
+}

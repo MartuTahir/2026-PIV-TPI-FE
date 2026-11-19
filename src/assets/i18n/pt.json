@@ -7685,6 +7685,40 @@
         "bank": "Banco",
         "ai": "IA"
       },
+      "panel": {
+        "title": "Adicionar perguntas",
+        "subtitle": "Some quantas quiser e adicione-as juntas ao desafio.",
+        "close": "Fechar o painel de perguntas",
+        "tabsLabel": "Como adicionar perguntas",
+        "picked": "Escolhidas ({{ count }})",
+        "pickedNone": "Nenhuma ainda",
+        "origin": {
+          "write": "Escrever",
+          "bank": "Banco",
+          "ai": "IA"
+        },
+        "removePicked": "Remover «{{ statement }}» das escolhidas",
+        "cancel": "Cancelar",
+        "confirm": "Adicionar ao desafio ({{ count }})",
+        "type": "Tipo de pergunta",
+        "typesHint": "{{ count }} tipos: {{ some }} e mais.",
+        "writeHint": "Entra na lista e o formulário fica vazio.",
+        "written": "Adicionada às escolhidas. O formulário ficou vazio para a próxima.",
+        "addQuestion": "Adicionar esta pergunta",
+        "selectAll": "Selecionar todas",
+        "bankTotal": "{{ count }} perguntas no banco",
+        "aiSummary": "{{ count }} rascunhos gerados",
+        "aiAgain": "Mudar e gerar outras",
+        "drafts": "Rascunhos ({{ count }})",
+        "draftsHint": "Revise-os antes de adicioná-los",
+        "draftBadge": "Rascunho",
+        "discard": {
+          "title": "Descartar as perguntas escolhidas?",
+          "message": "O que você escolheu ou escreveu neste painel não será adicionado ao desafio.",
+          "confirm": "Descartar",
+          "stay": "Continuar escolhendo"
+        }
+      },
       "points": "Pontos",
       "rowMenu": "Ações da pergunta {{ position }}",
       "lockPoints": "Fixar pontos",
