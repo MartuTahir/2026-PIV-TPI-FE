@@ -159,7 +159,7 @@ describe('ContentPreviewPageComponent', () => {
     const host = await open(PDF.id);
 
     expect(host.querySelector('h1')?.textContent).toContain('Guía de estudio');
-    expect(host.textContent).toContain('guia.pdf · Archivo · 2 KB');
+    expect(host.textContent).toContain('PDF · 2 KB');
     // A load shows its own error state, so it skips the global toast.
     expect(service.getDownloadUrl).toHaveBeenCalledWith(PDF.id, true, { quiet: true });
     expect(loadPreview).toHaveBeenCalledWith(

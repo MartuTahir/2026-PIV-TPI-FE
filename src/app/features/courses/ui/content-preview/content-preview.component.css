@@ -18,6 +18,17 @@ app-content-preview .viewer-empty {
   background: var(--bg-surface-alt);
 }
 
+/* The download icon sits in a light circle of the primary color, as the design draws it. */
+app-content-preview .viewer-empty generic-icon[icon] {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+}
+
 app-content-preview .viewer {
   display: block;
   width: 100%;
