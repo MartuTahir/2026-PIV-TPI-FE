@@ -2354,6 +2354,120 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     };
   });
 
+  // ---- 5b. The review of the new challenge wizard (Figma 2.9a–d): four blocks, one per step.
+  /** «Aprueba 60 · 250 XP» under the node's name in the map preview. */
+  readonly reviewMapLine = computed(() =>
+    this.i18n.t('challengeNodeCreate.reviewStep.mapLine', {
+      threshold: this.form.approvalThreshold(),
+      xp: this.form.settings().xp ?? this.defaultXp(),
+    }),
+  );
+  /** The rows of each block of the wizard's review, worded as each step asked for them. */
+  readonly reviewBlocks = computed(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
+    const r = (key: string, params?: I18nParams): string =>
+      t('challengeNodeCreate.review.' + key, params);
+    const s = (key: string, params?: I18nParams): string =>
+      t('challengeNodeCreate.reviewStep.' + key, params);
+    const yesNo = (value: boolean): string => r(value ? 'yes' : 'no');
+    const settings = this.form.settings();
+    const practical = this.form.type() === 'PRACTICAL';
+    const statement = this.reviewDescription();
+    const composer = this.composer();
+    const answer = (key: string): string => t('myQuiz.wizard.answer.' + key);
+    const from = this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : null;
+    const until = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : null;
+    const challenge: GenericDataItem[] = [
+      { label: r('name'), value: this.nodeName() },
+      { label: r('type'), value: this.reviewTypeLabel() },
+      { label: s('icon'), value: this.iconLabel() },
+      { label: s('statement'), value: statement || s('noStatement') },
+    ];
+    const rules: GenericDataItem[] = [
+      {
+        label: r('difficulty'),
+        value: s('difficultyXp', {
+          difficulty: this.reviewDifficultyLabel(),
+          xp: settings.xp ?? this.defaultXp(),
+        }),
+      },
+      {
+        label: r('threshold'),
+        value: s('thresholdOf', { value: this.form.approvalThreshold(), max: settings.maxScore }),
+      },
+      { label: s('lives'), value: this.livesLabel() },
+      { label: r('retries'), value: this.form.retries() },
+      { label: r('timeLimit'), value: reviewTimeLimit(settings, t) },
+      { label: r('ai'), value: this.reviewAi().join(' · ') || r('aiOff') },
+      {
+        label: r('items'),
+        value: settings.itemsAllowed
+          ? r('itemsCount', { count: this.itemEffects().length })
+          : s('itemsOff'),
+      },
+      ...(practical
+        ? [
+            {
+              label: r('rules.grading'),
+              value: t(`challengeSettings.options.gradingMode.${settings.gradingMode}`),
+            },
+          ]
+        : []),
+    ];
+    const course: GenericDataItem[] = [
+      { label: s('opens'), value: from ? this.regional.dateTime(from) : s('opensOnPublish') },
+      { label: s('closes'), value: until ? this.regional.dateTime(until) : s('noClose') },
+      { label: r('mandatory'), value: yesNo(this.isMandatory()) },
+      { label: t('challengeNodeCreate.course.visible'), value: yesNo(this.publishVisible()) },
+      {
+        label: s('prerequisites'),
+        value: this.prerequisiteIds().length ? this.prerequisiteLine() : r('afterPrevious'),
+      },
+      ...(this.examOn()
+        ? [{ label: t('challengeNodeCreate.course.examMode'), value: r('yes') }]
+        : []),
+    ];
+    const content: GenericDataItem[] = practical
+      ? [
+          { label: r('modality'), value: this.reviewPractical().modality },
+          { label: r('technologies'), value: this.reviewPractical().technologies },
+        ]
+      : [
+          { label: s('questions'), value: this.reviewContent().detail },
+          {
+            label: answer('navigation.label'),
+            value: answer(
+              (composer?.navigation() ?? 'FREE') === 'FREE'
+                ? 'navigation.free'
+                : 'navigation.forward',
+            ),
+          },
+          {
+            label: answer('order.label'),
+            value: answer(
+              composer?.randomOrder() || composer?.randomDraw() ? 'order.random' : 'order.same',
+            ),
+          },
+          {
+            label: answer('correction.label'),
+            value: answer(
+              composer?.showCorrection() === false ? 'correction.never' : 'correction.end',
+            ),
+          },
+        ];
+    return [
+      { step: 'challenge', rows: challenge },
+      { step: 'rules', rows: rules },
+      { step: 'course', rows: course },
+      { step: 'content', rows: content },
+    ] as const satisfies readonly { step: ChallengeNodeStep; rows: GenericDataItem[] }[];
+  });
+  /** «Cambiar» on a block of the review: back to its step, which is already reached. */
+  change(step: ChallengeNodeStep): void {
+    this.goTo(this.wizardSteps().indexOf(step));
+  }
+
   // ---- Saving.
   readonly saving = signal(false);
   /** Navigations the route guard held while a save was running; they settle when it ends. */
@@ -2381,6 +2495,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     if (this.nodeId()) return 'entityEditor.save';
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
+    // The wizard says what saving does (Figma 2.9a/b): the banner above switches it.
+    if (this.rulesInWizard()) {
+      return this.publishVisible()
+        ? 'challengeNodeCreate.reviewStep.create'
+        : 'challengeNodeCreate.reviewStep.saveDraft';
+    }
     return 'challengeNodeCreate.actions.save';
   });
 

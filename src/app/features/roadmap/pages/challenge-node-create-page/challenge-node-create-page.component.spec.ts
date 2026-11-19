@@ -4401,23 +4401,67 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     // The review grows with its cards too: on a short window none of them ends under the bar.
     page.step.set('review');
     fixture.detectChanges();
-    expect(host().querySelector('.cn-grid-review')).not.toBeNull();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
   });
 
-  it('reviews without edit buttons: the steps beside the title are the way back', () => {
+  it('reviews in four blocks, each with «Cambiar» back to its step (Figma 2.9a)', () => {
     reachQuizContent();
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- `reached` es private: TS no deja acceder por punto
+    page['reached'].set(4);
     page.step.set('review');
     fixture.detectChanges();
 
-    const labels = [
-      ...host().querySelectorAll('.cn-banner generic-button, .cn-grid-review generic-button'),
-    ].map(button => button.textContent?.trim());
-    expect(labels).toEqual([]);
-    expect(host().querySelector('.cn-banner-content generic-badge')?.textContent?.trim()).toBe(
-      page.reviewContent().label,
-    );
-    expect(host().querySelectorAll('.cn-steps button').length).toBe(page.steps().length);
+    const blocks = [...host().querySelectorAll('.cn-rv-block')];
+    expect(blocks.map(block => block.querySelector('h4')?.textContent?.trim())).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+    ]);
+    const rules = host().querySelector('[data-testid="review-rules"]');
+    const labels = [...(rules?.querySelectorAll('dt') ?? [])].map(dt => dt.textContent?.trim());
+    expect(labels.slice(0, 3)).toEqual(['Dificultad', 'Nota para aprobar', 'Vidas']);
+    expect(host().querySelector('.cn-grid-review')).toBeNull();
+
+    rules?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(page.step()).toBe('rules');
+  });
+
+  it('switches publishing from the review banner, with the save button worded to match (Figma 2.9a/b)', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+    const banner = (): Element | null => host().querySelector('[data-testid="review-publish"]');
+    const save = (): string | undefined =>
+      [...host().querySelectorAll('footer.cn-actions generic-button')].at(-1)?.textContent?.trim();
+
+    expect(banner()?.getAttribute('title')).toBe('Se publica al guardar');
+    expect(save()).toBe('Crear desafío');
+
+    banner()?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.publishVisible()).toBe(false);
+    expect(banner()?.getAttribute('title')).toBe('Queda en borrador');
+    expect(save()).toBe('Guardar borrador');
+  });
+
+  it('tells a failed save inside the review, once, with «Reintentar» (Figma 2.9d)', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.errorMessage.set('Ya existe un nodo con ese nombre.');
+    fixture.detectChanges();
+    const submit = vi.spyOn(page, 'submit').mockImplementation(() => undefined);
+
+    const error = host().querySelector('[data-testid="review-save-error"]');
+    expect(error?.getAttribute('title')).toBe('No pudimos crear el desafío');
+    expect(error?.textContent).toContain('Ya existe un nodo con ese nombre.');
+    expect(host().querySelectorAll('generic-callout[tone="danger"]').length).toBe(1);
+
+    error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    expect(submit).toHaveBeenCalled();
   });
 });
 

@@ -62,9 +62,10 @@
         </ol>
       </nav>
       <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
-        @if (errorMessage(); as message) {
+        <!-- The wizard's review tells a failed save inside its own card (Figma 2.9d). -->
+        @if (errorMessage() && !(rulesInWizard() && step() === 'review')) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
-            <p>{{ message }}</p>
+            <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
 
@@ -1496,260 +1497,377 @@
             }
 
             @case ('review') {
-              @if (source() !== 'new' || nodeId()) {
-                <generic-callout
-                  [tone]="ruleScope() === 'node' ? 'info' : 'warning'"
-                  [live]="false"
-                >
-                  {{
-                    (ruleScope() === 'node'
-                      ? 'challengeNodeCreate.scope.nodeTitle'
-                      : 'challengeNodeCreate.scope.challengeTitle'
-                    ) | t
-                  }}
-                </generic-callout>
-              }
-              <!-- The banner: the node as students will meet it on the map, and where its content
-                   stands. Named only when the page title does not name it; the steps above are the
-                   way back to change anything. -->
-              <generic-card>
-                <section
-                  class="cn-banner"
-                  [attr.aria-label]="'challengeNodeCreate.review.badgeTitle' | t"
-                >
-                  @if (!recoveryIsGuided()) {
-                    <div class="cn-hero-icon" aria-hidden="true">
-                      @for (key of [iconKey()]; track key) {
-                        <app-icon-3d
-                          class="cn-preview-icon"
-                          [iconKey]="key"
-                          [size]="72"
-                          [animated]="true"
-                        />
-                      }
-                    </div>
-                  }
-                  <!-- One low band, in columns: what the node is and where its content stands, what
-                       the quiz holds, and what saving does. They wrap under each other when narrow. -->
-                  <div class="cn-banner-col cn-banner-main">
-                    @if (reviewShowsName()) {
-                      <p class="cn-hero-name">{{ nodeName() }}</p>
-                    }
-                    <div class="cn-badges">
-                      <generic-badge tone="primary" appearance="soft" size="sm">
-                        {{ reviewTypeLabel() }}
-                      </generic-badge>
-                      <generic-badge tone="gold" appearance="soft" size="sm">
-                        {{ reviewDifficultyLabel() }}
-                      </generic-badge>
-                      @if (!recoveryIsGuided()) {
-                        <generic-badge
-                          [tone]="publishVisible() ? 'success' : 'neutral'"
-                          [appearance]="publishVisible() ? 'soft' : 'outline'"
-                          size="sm"
-                        >
-                          {{
-                            (publishVisible()
-                              ? 'challengeNodeCreate.review.visibleOnPublish'
-                              : 'challengeNodeCreate.review.hidden'
-                            ) | t
-                          }}
-                        </generic-badge>
-                      }
-                    </div>
-                    @if (source() === 'new') {
-                      <div class="cn-banner-content">
-                        <span class="cn-field-label">
-                          {{ 'challengeNodeCreate.review.contentLabel' | t }}
-                        </span>
-                        <generic-badge
-                          [tone]="reviewContent().tone"
-                          [appearance]="reviewContent().tone === 'neutral' ? 'outline' : 'soft'"
-                          size="sm"
-                        >
-                          {{ reviewContent().label }}
-                        </generic-badge>
-                        <span class="cn-content-detail">{{ reviewContent().detail }}</span>
-                      </div>
-                    }
-                  </div>
-                  <!-- What the quiz holds and how it is taken, once it has questions. -->
-                  @if (source() === 'new' && reviewQuestionTypes().length) {
-                    <div class="cn-banner-col cn-banner-quiz">
-                      <ul
-                        class="cn-question-types"
-                        [attr.aria-label]="'challengeNodeCreate.review.quiz.label' | t"
-                      >
-                        @for (type of reviewQuestionTypes(); track type.label) {
-                          <li>
-                            <generic-badge [tone]="type.tone" appearance="soft" size="sm">
-                              {{ type.label }}
-                            </generic-badge>
-                          </li>
-                        }
-                      </ul>
-                      <p class="cn-quiz-mode">{{ reviewQuizMode().join(' · ') }}</p>
-                    </div>
-                  }
-                  <p class="cn-banner-col cn-next">
-                    {{
-                      (recoveryIsGuided()
-                        ? 'recovery.reviewStep.next'
-                        : source() === 'existing' || nodeId()
-                          ? 'challengeNodeCreate.review.nextExisting'
-                          : publishVisible()
-                            ? 'challengeNodeCreate.review.nextNew'
-                            : 'challengeNodeCreate.review.nextNewDraft'
-                      ) | t
-                    }}
-                  </p>
-                </section>
-              </generic-card>
-
-              <div class="cn-grid cn-grid-review">
-                <!-- What the challenge keeps: the same in every course that uses it. -->
+              <!-- The new challenge wizard (Figma 2.9a–d): whether saving publishes it, the node as
+                   the map shows it, and one block per step with the way back to it. -->
+              @if (rulesInWizard()) {
                 <generic-section-card
-                  [title]="
-                    (source() !== 'new' || nodeId()
-                      ? 'challengeNodeCreate.scope.challengeTitle'
-                      : 'challengeNodeCreate.review.challengeTitle'
-                    ) | t
-                  "
-                  [description]="'challengeNodeCreate.review.challengeHint' | t"
+                  [title]="'challengeNodeCreate.reviewStep.title' | t"
+                  [description]="'challengeNodeCreate.reviewStep.hint' | t"
                   [headingLevel]="3"
-                  fill
                   stack
                 >
-                  <div class="cn-review-body">
-                    @if (source() === 'new' && !nodeId()) {
-                      <div class="cn-stats">
-                        @for (stat of reviewStats(); track stat.label) {
-                          <generic-stat
-                            appearance="plain"
-                            [label]="stat.label"
-                            [value]="stat.value"
-                            [of]="stat.of ?? ''"
-                            [icon]="stat.icon"
+                  <div class="cn-rv">
+                    @if (errorMessage(); as message) {
+                      <generic-callout
+                        tone="danger"
+                        data-testid="review-save-error"
+                        [title]="'challengeNodeCreate.reviewStep.errorTitle' | t"
+                      >
+                        <p>{{ message }}</p>
+                        <generic-button
+                          action
+                          variant="secondary"
+                          size="sm"
+                          [disabled]="saving()"
+                          (click)="submit()"
+                        >
+                          {{ 'common.actions.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    <generic-callout
+                      data-testid="review-publish"
+                      [tone]="publishVisible() ? 'success' : 'warning'"
+                      [live]="false"
+                      [title]="
+                        (publishVisible()
+                          ? 'challengeNodeCreate.reviewStep.publishTitle'
+                          : 'challengeNodeCreate.reviewStep.draftTitle'
+                        ) | t
+                      "
+                    >
+                      <p>
+                        {{
+                          (publishVisible()
+                            ? 'challengeNodeCreate.reviewStep.publishBody'
+                            : 'challengeNodeCreate.reviewStep.draftBody'
+                          ) | t
+                        }}
+                      </p>
+                      <generic-button
+                        action
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="saving()"
+                        (click)="setPublishVisible(!publishVisible())"
+                      >
+                        {{
+                          (publishVisible()
+                            ? 'challengeNodeCreate.reviewStep.toDraft'
+                            : 'challengeNodeCreate.reviewStep.toPublish'
+                          ) | t
+                        }}
+                      </generic-button>
+                    </generic-callout>
+
+                    <div class="cn-rv-layout">
+                      <section
+                        class="cn-rv-map"
+                        [attr.aria-label]="'challengeNodeCreate.review.badgeTitle' | t"
+                      >
+                        <p class="cn-rv-heading" aria-hidden="true">
+                          {{ 'challengeNodeCreate.review.badgeTitle' | t }}
+                        </p>
+                        <div class="cn-rv-icon" aria-hidden="true">
+                          @for (key of [iconKey()]; track key) {
+                            <app-icon-3d [iconKey]="key" [size]="160" [animated]="true" />
+                          }
+                        </div>
+                        <p class="cn-rv-name">{{ nodeName() }}</p>
+                        <p class="cn-rv-meta">{{ reviewMapLine() }}</p>
+                      </section>
+
+                      <div class="cn-rv-blocks">
+                        @for (block of reviewBlocks(); track block.step) {
+                          <section class="cn-rv-block" [attr.data-testid]="'review-' + block.step">
+                            <header class="cn-rv-block-head">
+                              <h4 class="cn-rv-heading">
+                                {{ 'challengeNodeCreate.steps.' + block.step | t }}
+                              </h4>
+                              <generic-button
+                                variant="quiet"
+                                size="sm"
+                                icon="edit"
+                                [disabled]="saving()"
+                                [ariaLabel]="
+                                  'challengeNodeCreate.reviewStep.changeLabel'
+                                    | t: { step: ('challengeNodeCreate.steps.' + block.step | t) }
+                                "
+                                (click)="change(block.step)"
+                              >
+                                {{ 'challengeNodeCreate.review.change' | t }}
+                              </generic-button>
+                            </header>
+                            <dl class="cn-rv-rows">
+                              @for (row of block.rows; track row.label) {
+                                <div class="cn-rv-row">
+                                  <dt>{{ row.label }}</dt>
+                                  <dd>{{ row.value }}</dd>
+                                </div>
+                              }
+                            </dl>
+                          </section>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </generic-section-card>
+              } @else {
+                @if (source() !== 'new' || nodeId()) {
+                  <generic-callout
+                    [tone]="ruleScope() === 'node' ? 'info' : 'warning'"
+                    [live]="false"
+                  >
+                    {{
+                      (ruleScope() === 'node'
+                        ? 'challengeNodeCreate.scope.nodeTitle'
+                        : 'challengeNodeCreate.scope.challengeTitle'
+                      ) | t
+                    }}
+                  </generic-callout>
+                }
+                <!-- The banner: the node as students will meet it on the map, and where its content
+                   stands. Named only when the page title does not name it; the steps above are the
+                   way back to change anything. -->
+                <generic-card>
+                  <section
+                    class="cn-banner"
+                    [attr.aria-label]="'challengeNodeCreate.review.badgeTitle' | t"
+                  >
+                    @if (!recoveryIsGuided()) {
+                      <div class="cn-hero-icon" aria-hidden="true">
+                        @for (key of [iconKey()]; track key) {
+                          <app-icon-3d
+                            class="cn-preview-icon"
+                            [iconKey]="key"
+                            [size]="72"
+                            [animated]="true"
                           />
                         }
                       </div>
-                      <!-- The reward on its own line, larger: the coin sprite does not sit with line icons. -->
-                      @if (reviewCoins() !== null) {
-                        <div class="cn-reward">
-                          <span class="cn-reward-label">
-                            {{ 'challengeNodeCreate.review.coins' | t }}
+                    }
+                    <!-- One low band, in columns: what the node is and where its content stands, what
+                       the quiz holds, and what saving does. They wrap under each other when narrow. -->
+                    <div class="cn-banner-col cn-banner-main">
+                      @if (reviewShowsName()) {
+                        <p class="cn-hero-name">{{ nodeName() }}</p>
+                      }
+                      <div class="cn-badges">
+                        <generic-badge tone="primary" appearance="soft" size="sm">
+                          {{ reviewTypeLabel() }}
+                        </generic-badge>
+                        <generic-badge tone="gold" appearance="soft" size="sm">
+                          {{ reviewDifficultyLabel() }}
+                        </generic-badge>
+                        @if (!recoveryIsGuided()) {
+                          <generic-badge
+                            [tone]="publishVisible() ? 'success' : 'neutral'"
+                            [appearance]="publishVisible() ? 'soft' : 'outline'"
+                            size="sm"
+                          >
+                            {{
+                              (publishVisible()
+                                ? 'challengeNodeCreate.review.visibleOnPublish'
+                                : 'challengeNodeCreate.review.hidden'
+                              ) | t
+                            }}
+                          </generic-badge>
+                        }
+                      </div>
+                      @if (source() === 'new') {
+                        <div class="cn-banner-content">
+                          <span class="cn-field-label">
+                            {{ 'challengeNodeCreate.review.contentLabel' | t }}
                           </span>
-                          <generic-coin-counter
-                            [count]="reviewCoins() ?? 0"
-                            size="md"
-                            [coinsLabel]="'challengeNodeCreate.review.coins' | t"
-                            [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
-                          />
+                          <generic-badge
+                            [tone]="reviewContent().tone"
+                            [appearance]="reviewContent().tone === 'neutral' ? 'outline' : 'soft'"
+                            size="sm"
+                          >
+                            {{ reviewContent().label }}
+                          </generic-badge>
+                          <span class="cn-content-detail">{{ reviewContent().detail }}</span>
                         </div>
                       }
-                      <generic-data-list [items]="reviewChallenge()" [columns]="2">
-                        <ng-template genericDataValue="items">
-                          @if (reviewItems().length) {
-                            <span class="cn-review-items">
-                              @for (item of reviewItems(); track item.kind) {
-                                <span class="cn-review-item">
-                                  <generic-item-icon [kind]="item.kind" [size]="20" />
-                                  {{ item.label }}
-                                </span>
-                              }
-                            </span>
-                          } @else {
-                            {{ 'challengeNodeCreate.review.none' | t }}
+                    </div>
+                    <!-- What the quiz holds and how it is taken, once it has questions. -->
+                    @if (source() === 'new' && reviewQuestionTypes().length) {
+                      <div class="cn-banner-col cn-banner-quiz">
+                        <ul
+                          class="cn-question-types"
+                          [attr.aria-label]="'challengeNodeCreate.review.quiz.label' | t"
+                        >
+                          @for (type of reviewQuestionTypes(); track type.label) {
+                            <li>
+                              <generic-badge [tone]="type.tone" appearance="soft" size="sm">
+                                {{ type.label }}
+                              </generic-badge>
+                            </li>
                           }
-                        </ng-template>
-                        <ng-template genericDataValue="ai">
-                          @if (reviewAi().length) {
-                            <span class="cn-review-chips">
-                              @for (use of reviewAi(); track use) {
-                                <generic-badge tone="primary" appearance="soft" size="sm">
-                                  {{ use }}
-                                </generic-badge>
-                              }
-                            </span>
-                          } @else {
-                            {{ 'challengeNodeCreate.review.aiOff' | t }}
-                          }
-                        </ng-template>
-                      </generic-data-list>
-                    } @else {
-                      <generic-data-list [items]="reviewChallenge()" [columns]="2" />
-                      <generic-data-list
-                        [items]="[
-                          {
-                            label: ('challengeNodeCreate.scope.approval' | t),
-                            value: form.approvalThreshold(),
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.rounding' | t),
-                            value: form.settings().scoreRounding,
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.grading' | t),
-                            value: form.settings().gradingMode,
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.timeout' | t),
-                            value: form.settings().onTimeLimit ?? '—',
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.maxItems' | t),
-                            value: form.settings().maxItemsPerAttempt ?? '—',
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.coins' | t),
-                            value: form.settings().coins ?? '—',
-                          },
-                        ]"
-                        [columns]="2"
-                      />
+                        </ul>
+                        <p class="cn-quiz-mode">{{ reviewQuizMode().join(' · ') }}</p>
+                      </div>
                     }
-                  </div>
-                </generic-section-card>
+                    <p class="cn-banner-col cn-next">
+                      {{
+                        (recoveryIsGuided()
+                          ? 'recovery.reviewStep.next'
+                          : source() === 'existing' || nodeId()
+                            ? 'challengeNodeCreate.review.nextExisting'
+                            : publishVisible()
+                              ? 'challengeNodeCreate.review.nextNew'
+                              : 'challengeNodeCreate.review.nextNewDraft'
+                        ) | t
+                      }}
+                    </p>
+                  </section>
+                </generic-card>
 
-                <!-- What only this course decides: when and how its students meet the challenge. -->
-                @if (!recoveryIsGuided()) {
+                <div class="cn-grid cn-grid-review">
+                  <!-- What the challenge keeps: the same in every course that uses it. -->
                   <generic-section-card
                     [title]="
                       (source() !== 'new' || nodeId()
-                        ? 'challengeNodeCreate.scope.nodeTitle'
-                        : 'challengeNodeCreate.review.nodeTitle'
+                        ? 'challengeNodeCreate.scope.challengeTitle'
+                        : 'challengeNodeCreate.review.challengeTitle'
                       ) | t
                     "
-                    [description]="'challengeNodeCreate.review.nodeHint' | t"
+                    [description]="'challengeNodeCreate.review.challengeHint' | t"
                     [headingLevel]="3"
                     fill
                     stack
                   >
                     <div class="cn-review-body">
-                      <generic-data-list [items]="reviewNode()" [columns]="2">
-                        <ng-template genericDataValue="nodes">
-                          <ul class="cn-unlock-list">
-                            @for (name of reviewUnlock().nodes; track $index) {
-                              <li>{{ name }}</li>
+                      @if (source() === 'new' && !nodeId()) {
+                        <div class="cn-stats">
+                          @for (stat of reviewStats(); track stat.label) {
+                            <generic-stat
+                              appearance="plain"
+                              [label]="stat.label"
+                              [value]="stat.value"
+                              [of]="stat.of ?? ''"
+                              [icon]="stat.icon"
+                            />
+                          }
+                        </div>
+                        <!-- The reward on its own line, larger: the coin sprite does not sit with line icons. -->
+                        @if (reviewCoins() !== null) {
+                          <div class="cn-reward">
+                            <span class="cn-reward-label">
+                              {{ 'challengeNodeCreate.review.coins' | t }}
+                            </span>
+                            <generic-coin-counter
+                              [count]="reviewCoins() ?? 0"
+                              size="md"
+                              [coinsLabel]="'challengeNodeCreate.review.coins' | t"
+                              [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
+                            />
+                          </div>
+                        }
+                        <generic-data-list [items]="reviewChallenge()" [columns]="2">
+                          <ng-template genericDataValue="items">
+                            @if (reviewItems().length) {
+                              <span class="cn-review-items">
+                                @for (item of reviewItems(); track item.kind) {
+                                  <span class="cn-review-item">
+                                    <generic-item-icon [kind]="item.kind" [size]="20" />
+                                    {{ item.label }}
+                                  </span>
+                                }
+                              </span>
+                            } @else {
+                              {{ 'challengeNodeCreate.review.none' | t }}
                             }
-                          </ul>
-                        </ng-template>
-                        <ng-template genericDataValue="units">
-                          <ul class="cn-unlock-list">
-                            @for (name of reviewUnlock().units; track $index) {
-                              <li>{{ name }}</li>
+                          </ng-template>
+                          <ng-template genericDataValue="ai">
+                            @if (reviewAi().length) {
+                              <span class="cn-review-chips">
+                                @for (use of reviewAi(); track use) {
+                                  <generic-badge tone="primary" appearance="soft" size="sm">
+                                    {{ use }}
+                                  </generic-badge>
+                                }
+                              </span>
+                            } @else {
+                              {{ 'challengeNodeCreate.review.aiOff' | t }}
                             }
-                          </ul>
-                        </ng-template>
-                      </generic-data-list>
+                          </ng-template>
+                        </generic-data-list>
+                      } @else {
+                        <generic-data-list [items]="reviewChallenge()" [columns]="2" />
+                        <generic-data-list
+                          [items]="[
+                            {
+                              label: ('challengeNodeCreate.scope.approval' | t),
+                              value: form.approvalThreshold(),
+                            },
+                            {
+                              label: ('challengeNodeCreate.scope.rounding' | t),
+                              value: form.settings().scoreRounding,
+                            },
+                            {
+                              label: ('challengeNodeCreate.scope.grading' | t),
+                              value: form.settings().gradingMode,
+                            },
+                            {
+                              label: ('challengeNodeCreate.scope.timeout' | t),
+                              value: form.settings().onTimeLimit ?? '—',
+                            },
+                            {
+                              label: ('challengeNodeCreate.scope.maxItems' | t),
+                              value: form.settings().maxItemsPerAttempt ?? '—',
+                            },
+                            {
+                              label: ('challengeNodeCreate.scope.coins' | t),
+                              value: form.settings().coins ?? '—',
+                            },
+                          ]"
+                          [columns]="2"
+                        />
+                      }
                     </div>
                   </generic-section-card>
-                } @else {
-                  <generic-callout tone="info" [title]="'recovery.reviewStep.rulesTitle' | t">
-                    <p>{{ 'recovery.reviewStep.rulesBody' | t }}</p>
-                  </generic-callout>
-                }
-              </div>
+
+                  <!-- What only this course decides: when and how its students meet the challenge. -->
+                  @if (!recoveryIsGuided()) {
+                    <generic-section-card
+                      [title]="
+                        (source() !== 'new' || nodeId()
+                          ? 'challengeNodeCreate.scope.nodeTitle'
+                          : 'challengeNodeCreate.review.nodeTitle'
+                        ) | t
+                      "
+                      [description]="'challengeNodeCreate.review.nodeHint' | t"
+                      [headingLevel]="3"
+                      fill
+                      stack
+                    >
+                      <div class="cn-review-body">
+                        <generic-data-list [items]="reviewNode()" [columns]="2">
+                          <ng-template genericDataValue="nodes">
+                            <ul class="cn-unlock-list">
+                              @for (name of reviewUnlock().nodes; track $index) {
+                                <li>{{ name }}</li>
+                              }
+                            </ul>
+                          </ng-template>
+                          <ng-template genericDataValue="units">
+                            <ul class="cn-unlock-list">
+                              @for (name of reviewUnlock().units; track $index) {
+                                <li>{{ name }}</li>
+                              }
+                            </ul>
+                          </ng-template>
+                        </generic-data-list>
+                      </div>
+                    </generic-section-card>
+                  } @else {
+                    <generic-callout tone="info" [title]="'recovery.reviewStep.rulesTitle' | t">
+                      <p>{{ 'recovery.reviewStep.rulesBody' | t }}</p>
+                    </generic-callout>
+                  }
+                </div>
+              }
             }
           }
 
