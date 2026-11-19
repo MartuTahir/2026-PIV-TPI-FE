@@ -43581,6 +43581,7 @@
           "nothingToAccept": "Nenhum caso tem notas do modelo para aceitar.",
           "notRetriable": "Esse caso não falhou nem ficou instável, então não precisa tentar de novo.",
           "invalid": "As notas não são válidas. Revise: inteiros de 0 a 100.",
+          "levelsMissing": "Com esta mudança os casos deixam de cobrir duas notas baixas, duas médias e duas altas por critério. Sua nota continua digitada: ajuste-a ou corrija outro caso para compensar e tente de novo.",
           "failed": "Não conseguimos aplicar a mudança. Nada foi criado em duplicidade: tente de novo."
         }
       }

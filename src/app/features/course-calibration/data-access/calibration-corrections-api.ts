@@ -109,7 +109,36 @@ export type CorrectionProblem =
   | 'nothingToAccept'
   | 'notRetriable'
   | 'invalid'
+  | 'levelsMissing'
   | 'failed';
+
+/** @returns whether a 422 body is the "the levels of some criterion are no longer covered" rule */
+function isLevelsMissing(body: Record<string, unknown> | null): boolean {
+  if (body?.['code'] === 'LEVELS_MISSING') return true;
+  const errors = body?.['errors'];
+  return (
+    Array.isArray(errors) &&
+    errors.some(entry => (entry as Record<string, unknown> | null)?.['code'] === 'LEVELS_MISSING')
+  );
+}
+
+/**
+ * @param failure the failure of a correction
+ * @returns the dimension the server says holds the invalid score, or null when it names none
+ */
+export function correctionInvalidField(failure: unknown): string | null {
+  const body = failureAnswer(failure)?.body;
+  const field = body?.['field'];
+  if (typeof field === 'string' && field) return field;
+  const errors = body?.['errors'];
+  if (Array.isArray(errors)) {
+    for (const entry of errors) {
+      const named = (entry as Record<string, unknown> | null)?.['field'];
+      if (typeof named === 'string' && named) return named;
+    }
+  }
+  return null;
+}
 
 /** @returns the problem a failed correction maps to */
 export function correctionProblem(failure: unknown): CorrectionProblem {
@@ -119,8 +148,9 @@ export function correctionProblem(failure: unknown): CorrectionProblem {
     case 403:
       return 'forbidden';
     case 400:
-    case 422:
       return 'invalid';
+    case 422:
+      return isLevelsMissing(answer.body) ? 'levelsMissing' : 'invalid';
     case 409:
       switch (code) {
         case 'CALIBRATION_RUN_NOT_FINISHED':

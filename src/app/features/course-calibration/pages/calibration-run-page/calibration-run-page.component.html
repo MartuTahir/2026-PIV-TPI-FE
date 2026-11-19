@@ -214,9 +214,11 @@
           }
 
           @if (problem(); as failure) {
-            <generic-callout tone="danger" [live]="true">
-              {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
-            </generic-callout>
+            @if (problemCaseId() === null) {
+              <generic-callout tone="danger" [live]="true">
+                {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
+              </generic-callout>
+            }
           }
 
           @for (row of cases(); track row.item.id) {
@@ -229,6 +231,8 @@
               [unstable]="row.unstable"
               [canWrite]="canWrite()"
               [busy]="busy()"
+              [problem]="problemCaseId() === row.item.id ? problem() : null"
+              [problemField]="problemCaseId() === row.item.id ? problemField() : null"
               (correct)="correctCase(row.item.id, $event)"
               (acceptModel)="acceptCase(row.item.id)"
               (retry)="retryCase(row.item.id)"
