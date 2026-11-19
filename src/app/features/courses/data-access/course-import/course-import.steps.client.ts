@@ -13,7 +13,7 @@ import {
   type Observable,
 } from 'rxjs';
 
-import { HttpGenericService, errorStatus, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, errorCode, errorStatus, skipErrorToast } from '../../../../core/http';
 import { pollUntil } from '../../../../core/http/polling';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
@@ -112,6 +112,19 @@ export class CoursePublishNotReadyError extends Error {
 }
 
 /**
+ * A practical challenge the Motor refuses to publish for a reason waiting will not fix: its template
+ * version is pending, its content is incomplete, or its freeze was rejected with another diagnostic.
+ * The publication is not repeated; the teacher fixes the challenge and publishes it again.
+ */
+export class CoursePublishRefusedError extends Error {
+  /** @param code the backend diagnostic or problem code that refused the publication */
+  constructor(readonly code: string) {
+    super('The challenge publication was refused');
+    this.name = 'CoursePublishRefusedError';
+  }
+}
+
+/**
  * The repository of a practical challenge could not be provisioned: the backend marked it FAILED and
  * it cannot be retried, or it failed again after the one retry the import makes.
  */
@@ -124,6 +137,12 @@ export class CoursePracticalProvisioningFailedError extends Error {
 
 /** Statuses that are an answer about the identity or the pace, not about the content. */
 const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
+
+/** Freeze diagnostic of a template whose provisioning has not finished: waiting can fix it. */
+const TEMPLATE_NOT_PROVISIONED = 'TEMPLATE_NOT_PROVISIONED';
+
+/** Code a freeze refusal carries when it has no diagnostic of its own. */
+const PUBLICATION_FREEZE_REJECTED = 'PUBLICATION_FREEZE_REJECTED';
 
 /**
  * One method per remote step of a course import. Each call takes the Idempotency-Key of its step (see
@@ -310,18 +329,35 @@ export class CourseImportStepsClient {
    * `ChallengesService.updateChallengeStatus`); when it is refused but the challenge is already
    * PUBLISHED (an earlier attempt got that far) the step is done.
    *
-   * A practical first waits for its repository (polling the provisioning status, retrying a
-   * retryable failure once) and keeps asking the Motor while it does not yet confirm the content,
-   * all under one deadline (`COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS`).
+   * A practical is published only once its repository is READY (see `awaitRepository`). A refusal
+   * that waiting can fix (the template is not provisioned yet) is asked again, up to the deadline
+   * (`COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS`); any other refusal stops at once.
    * @param challengeId the Motor challenge
-   * @param type its type, which decides whether a publication freeze is asked and whether to wait
-   * @throws CoursePublishNotReadyError when a practical cannot be published before the deadline
-   * @throws CoursePracticalProvisioningFailedError when its repository cannot be provisioned
+   * @param type its type, which decides whether a publication freeze is asked and whether it is retried
+   * @throws CoursePublishNotReadyError when a practical is still not provisioned at the deadline
+   * @throws CoursePublishRefusedError when the Motor refuses the publication for a reason waiting will not fix
    */
   publishChallenge(challengeId: string, type: ChallengeType): Observable<void> {
     return type === 'PRACTICAL'
       ? this.publishPractical(challengeId, type)
       : this.publishOnce(challengeId, type);
+  }
+
+  /**
+   * Waits until the repository of a practical challenge is READY: polls its provisioning status and
+   * retries a retryable failure once. Fails with `CoursePublishNotReadyError` at the deadline.
+   * @param challengeId the Motor challenge
+   * @throws CoursePracticalProvisioningFailedError when its repository cannot be provisioned
+   */
+  awaitRepository(challengeId: string): Observable<void> {
+    return this.awaitProvisioned(challengeId).pipe(
+      timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
+      catchError((error: unknown) =>
+        error instanceof TimeoutError
+          ? throwError(() => new CoursePublishNotReadyError(error))
+          : throwError(() => error),
+      ),
+    );
   }
 
   private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {
@@ -333,25 +369,21 @@ export class CourseImportStepsClient {
       );
   }
 
-  /** Waits for the repository, then publishes, retrying while the Motor does not confirm yet. */
+  /** Publishes a practical, asking again while its template is not provisioned, up to the deadline. */
   private publishPractical(challengeId: string, type: ChallengeType): Observable<void> {
-    return this.awaitProvisioned(challengeId).pipe(
-      switchMap(() =>
-        defer(() => this.publishOnce(challengeId, type)).pipe(
-          retry({
-            delay: (error: unknown, count: number) =>
-              error instanceof CoursePublishNotReadyError
-                ? timer(
-                    backoff(
-                      COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
-                      COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
-                      count - 1,
-                    ),
-                  )
-                : throwError(() => error),
-          }),
-        ),
-      ),
+    return defer(() => this.publishOnce(challengeId, type)).pipe(
+      retry({
+        delay: (error: unknown, count: number) =>
+          error instanceof CoursePublishNotReadyError
+            ? timer(
+                backoff(
+                  COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
+                  COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
+                  count - 1,
+                ),
+              )
+            : throwError(() => error),
+      }),
       timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
       catchError((error: unknown) =>
         error instanceof TimeoutError
@@ -413,19 +445,11 @@ export class CourseImportStepsClient {
     type: ChallengeType,
     error: unknown,
   ): Observable<void> {
-    const status = errorStatus(error);
-    const notReady =
-      type === 'PRACTICAL' &&
-      (error instanceof PublicationFreezeRejectedError ||
-        (status >= 400 && status < 500 && !NOT_A_CONTENT_REFUSAL.has(status)));
+    const refusal = type === 'PRACTICAL' ? practicalRefusalOf(error) : null;
     return this.challenges.getChallenge(challengeId, { context: skipErrorToast() }).pipe(
       map(current => current.status === 'PUBLISHED'),
       catchError(() => of(false)),
-      switchMap(published =>
-        published
-          ? of(undefined)
-          : throwError(() => (notReady ? new CoursePublishNotReadyError(error) : error)),
-      ),
+      switchMap(published => (published ? of(undefined) : throwError(() => refusal ?? error))),
     );
   }
 
@@ -435,4 +459,23 @@ export class CourseImportStepsClient {
   } {
     return { headers: { [IDEMPOTENCY_KEY_HEADER]: key }, context: skipErrorToast() };
   }
+}
+
+/**
+ * Classifies a refused publication of a practical. Waiting fixes a repository that is not READY yet
+ * (a 409 `challenge-provisioning`) and a template that is not provisioned yet (the freeze diagnostic
+ * TEMPLATE_NOT_PROVISIONED): those are `CoursePublishNotReadyError`. Any other refusal of the content
+ * or the template is `CoursePublishRefusedError`, which only the teacher can fix. Identity, pace and
+ * network or server failures are not refusals of the content: `null`, so they keep their own handling.
+ */
+function practicalRefusalOf(error: unknown): Error | null {
+  if (isChallengeProvisioningConflict(error)) return new CoursePublishNotReadyError(error);
+  if (error instanceof PublicationFreezeRejectedError) {
+    return error.diagnostics.includes(TEMPLATE_NOT_PROVISIONED)
+      ? new CoursePublishNotReadyError(error)
+      : new CoursePublishRefusedError(error.diagnostics[0] ?? PUBLICATION_FREEZE_REJECTED);
+  }
+  const status = errorStatus(error);
+  if (status < 400 || status >= 500 || NOT_A_CONTENT_REFUSAL.has(status)) return null;
+  return new CoursePublishRefusedError(errorCode(error) ?? `HTTP_${status}`);
 }
