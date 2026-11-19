@@ -63,14 +63,13 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericDrawer,
-  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
   GenericConfirmModal,
   GenericInput,
-  GenericMenuItem,
   GenericPageLoading,
+  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
@@ -137,6 +136,7 @@ import {
   sumToleranceCents,
   toCents,
 } from '../../data-access/quiz-points';
+import { canApproveQuestion } from '../../data-access/draft-review.rules';
 import { statementText } from '../../data-access/statement-code';
 import { formatWeight } from '../../data-access/weight-choices';
 import {
@@ -175,6 +175,11 @@ import { AiDraftReviewComponent } from '../../ui/ai-draft-review/ai-draft-review
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
+import {
+  AddPanelTab,
+  PickedLine,
+  QuizAddPanelComponent,
+} from '../../ui/quiz-composer/quiz-add-panel.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -303,6 +308,11 @@ interface EditorState {
   intoBank?: boolean;
   /** A question that could not be created, put back so the professor can fix it and send it again. */
   seed?: TheoryItemRequest;
+  /**
+   * Written in the «Escribir» tab of the wizard's «Agregar preguntas» panel (Figma 2.11a): the form
+   * is drawn in the panel, and the question waits in «Elegidas» instead of joining the quiz.
+   */
+  staged?: boolean;
 }
 
 /** The steps of the composition, in order. */
@@ -379,7 +389,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericCallout,
     GenericDisclosure,
     GenericDrawer,
-    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -388,6 +397,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericPageLoading,
     ItemCategoriesDrawerComponent,
     ItemCategoryPickerComponent,
+    GenericSelect,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
@@ -398,6 +408,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     RouterLink,
     TPipe,
     HelpHintComponent,
+    QuizAddPanelComponent,
     QuizBankPanelComponent,
     QuizQuestionRowComponent,
     QuizReviewStepComponent,
@@ -763,30 +774,150 @@ export class ComposeQuizPageComponent {
       this.aiQuizCohortId() !== undefined &&
       this.authoringCourseAi() === 'allowed',
   );
-  /** The ways to add questions, behind the wizard's «Agregar preguntas» (Figma 2.8a). */
-  readonly addMenuItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'write', label: this.i18n.t('myQuiz.wizard.add.write') },
-      { id: 'bank', label: this.i18n.t('myQuiz.wizard.add.bank') },
-      ...(this.canCreateAiQuiz()
-        ? [
-            {
-              id: 'ai',
-              label: this.i18n.t('myQuiz.wizard.add.ai'),
-              // One review at a time, as the button of the bar says.
-              disabled: this.aiDraft() !== null,
-            },
-          ]
-        : []),
-    ];
+  /** The wizard's «Agregar preguntas» panel (Figma 2.11) and its open tab. */
+  readonly addOpen = signal(false);
+  readonly addTab = signal<AddPanelTab>('write');
+  /**
+   * The IA tab was opened since the panel was: its form (and the read of the material) starts then,
+   * and stays while the professor moves to another tab, so a running request is not dropped.
+   */
+  readonly aiTabVisited = signal(false);
+  /** Closing the panel with questions picked asks first; the panel hides meanwhile. */
+  readonly addDiscardPending = signal(false);
+  /** Questions written in «Escribir», waiting in «Elegidas»: unique questions, as the editor's. */
+  readonly pickedDrafts = signal<DraftSelection[]>([]);
+  /** The AI drafts ticked in the panel, by id. */
+  readonly aiPicked = signal<ReadonlySet<string>>(new Set());
+  private readonly aiPicker = viewChild(AiDraftReviewComponent);
+  /** The AI drafts of the panel are being approved and brought into the bank. */
+  readonly addingPicked = computed(() => this.aiPicker()?.adding() ?? false);
+
+  /** «Elegidas»: what «Añadir al desafío» adds, with the tab it came from. */
+  readonly pickedLines = computed((): PickedLine[] => [
+    ...this.pickedDrafts().map(draft => ({
+      key: draft.key,
+      statement: statementText(draft.request.statement).trim(),
+      origin: 'write' as const,
+    })),
+    ...[...this.bankChecked().values()].map(item => ({
+      key: `bank-${item.itemVersionId}`,
+      statement: statementText(item.statement).trim(),
+      origin: 'bank' as const,
+    })),
+    ...(this.aiDraft()?.draft.questions ?? [])
+      .filter(question => this.aiPicked().has(question.id) && question.reviewStatus !== 'DISCARDED')
+      .map(question => ({
+        key: `ai-${question.id}`,
+        statement: question.statement,
+        origin: 'ai' as const,
+      })),
+  ]);
+
+  /** «Tipo de pregunta» of the «Escribir» tab: the same types as the editor's panel. */
+  readonly typeSelectOptions = computed<GenericSelectOption[]>(() =>
+    this.questionTypeChoices().map(choice => ({ value: choice.type, label: choice.title })),
+  );
+
+  /** «N tipos: verdadero o falso, respuesta corta, … y más.», from the real catalog. */
+  readonly typesHint = computed(() => {
+    const choices = this.questionTypeChoices();
+    return this.i18n.t('myQuiz.wizard.panel.typesHint', {
+      count: choices.length,
+      some: choices
+        .slice(0, 4)
+        .map(choice => choice.title.toLocaleLowerCase(this.i18n.locale()))
+        .join(', '),
+    });
   });
 
-  /** Opens what the «Agregar preguntas» entry names: the same editor, bank or AI dialog as the bar. */
-  onAddSelect(item: GenericMenuItem): void {
-    if (item.id === 'write') this.openNewQuestion();
-    else if (item.id === 'bank') this.bankOpen.set(true);
-    else if (item.id === 'ai') this.aiQuizOpen.set(true);
+  /** Opens the panel on «Escribir», with a blank question of the type Figma starts with. */
+  openAddPanel(): void {
+    this.addTab.set('write');
+    this.addOpen.set(true);
+    this.openStagedEditor();
+  }
+
+  private openStagedEditor(type?: TheoryItemType | null): void {
+    const types = this.questionTypeChoices().map(choice => choice.type);
+    const first =
+      type ?? (types.includes('MULTIPLE_CHOICE') ? 'MULTIPLE_CHOICE' : (types[0] ?? null));
+    this.openEditor({
+      key: null,
+      type: first,
+      visited: first ? [first] : [],
+      fieldErrors: {},
+      staged: true,
+    });
+  }
+
+  onAddTab(tab: AddPanelTab): void {
+    this.addTab.set(tab);
+    if (tab === 'ai') this.aiTabVisited.set(true);
+  }
+
+  /** The ✕ of «Elegidas»: it leaves the pick (a question created in the bank stays in the bank). */
+  removePicked(key: string): void {
+    if (key.startsWith('bank-')) {
+      const id = Number(key.slice('bank-'.length));
+      this.bankChecked.update(values => {
+        const next = new Map(values);
+        next.delete(id);
+        return next;
+      });
+    } else if (key.startsWith('ai-')) {
+      const id = key.slice('ai-'.length);
+      this.aiPicked.update(values => new Set([...values].filter(value => value !== id)));
+    } else {
+      this.pickedDrafts.update(list => list.filter(draft => draft.key !== key));
+    }
+  }
+
+  /** The panel's X, Esc or «Cancelar»: with something picked or written, it asks first. */
+  requestCloseAdd(): void {
+    if (!this.addOpen() || this.addingPicked()) return;
+    const written = this.editor()?.staged && this.editorForm()?.dirty();
+    if (this.pickedLines().length > 0 || written) {
+      this.addDiscardPending.set(true);
+      return;
+    }
+    this.closeAdd();
+  }
+
+  /** Closes the panel and drops what was picked; the AI request stays in the generator. */
+  closeAdd(): void {
+    this.addOpen.set(false);
+    this.addDiscardPending.set(false);
+    this.aiTabVisited.set(false);
+    this.pickedDrafts.set([]);
+    this.bankChecked.set(new Map());
+    this.aiPicked.set(new Set());
+    this.aiDraft.set(null);
+    if (this.editor()?.staged) this.closeEditor();
+  }
+
+  /**
+   * «Añadir al desafío»: the written and the bank questions join the quiz at once; the ticked AI
+   * drafts are approved and brought into the bank first, and the panel closes once they are in.
+   */
+  confirmPicked(): void {
+    const drafts = this.pickedDrafts();
+    const bankItems = [...this.bankChecked().values()];
+    if (drafts.length) this.updateSelections(list => [...list, ...drafts]);
+    if (bankItems.length) this.addItems(bankItems);
+    this.pickedDrafts.set([]);
+    this.bankChecked.set(new Map());
+    const picker = this.aiPicker();
+    if (picker && this.pickedLines().length > 0) {
+      picker.addPicked();
+      return;
+    }
+    this.closeAdd();
+  }
+
+  /** «Cambiar y generar otras»: back to the AI form; the drafts stay in the generator. */
+  regenerateAi(): void {
+    this.aiDraft.set(null);
+    this.aiPicked.set(new Set());
   }
 
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
@@ -849,6 +980,11 @@ export class ComposeQuizPageComponent {
   readonly editor = signal<EditorState | null>(null);
   /** Whether the editor gave way to the question asking to drop its unsaved edits. */
   readonly editorDiscardPending = signal(false);
+  /** The editor of the drawer; a question written in the wizard's panel is drawn there instead. */
+  readonly workspaceEditor = computed(() => {
+    const state = this.editor();
+    return state && !state.staged ? state : null;
+  });
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
   readonly editorOpen = computed(
     () =>
@@ -1133,7 +1269,7 @@ export class ComposeQuizPageComponent {
 
   // The bank panel shows a failed read in its own error state.
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    this.bankOpen()
+    this.bankOpen() || this.addOpen()
       ? withSkipErrorToast(
           bankPageRequest({
             type: this.bankType(),
@@ -1811,6 +1947,10 @@ export class ComposeQuizPageComponent {
   /** The generated questions arrive to be reviewed here; nothing joins the quiz yet. */
   onAiDraftGenerated(draft: AiQuizDraft): void {
     this.aiDraft.set(draft);
+    // Figma 2.11f: in the panel every draft that can be approved starts ticked.
+    this.aiPicked.set(
+      new Set(draft.draft.questions.filter(canApproveQuestion).map(question => question.id)),
+    );
   }
 
   /**
@@ -1831,6 +1971,7 @@ export class ComposeQuizPageComponent {
       this.toast.success(this.i18n.t('theoretical.aiQuiz.done.added', params));
     }
     this.aiDraft.set(null);
+    if (this.addOpen()) this.closeAdd();
   }
 
   /** The professor closed the review: the request stays in the generator, under "Tus pedidos". */
@@ -2148,6 +2289,23 @@ export class ComposeQuizPageComponent {
       });
       return;
     }
+    if (state.staged) {
+      // «Agregar esta pregunta»: it waits in «Elegidas», and the form is blank for the next one.
+      this.pickedDrafts.update(list => [
+        ...list,
+        {
+          kind: 'draft',
+          key: `draft-${++this.draftSequence}`,
+          type: state.type!,
+          request,
+          pointsInput: '',
+          locked: false,
+        },
+      ]);
+      this.openStagedEditor(state.type);
+      this.addedAndNext.set(this.pickedDrafts().length);
+      return;
+    }
     if (state.key === null) {
       const draft: DraftSelection = {
         kind: 'draft',
@@ -2218,8 +2376,15 @@ export class ComposeQuizPageComponent {
         next: item => {
           this.bankCreating.update(count => count - 1);
           if (this.challengeId() !== requestedChallengeId) return;
-          this.addItems([item]);
           this.bank.reload();
+          if (this.addOpen()) {
+            // From the panel's bank: the question waits in «Elegidas», ticked, as the bank's own.
+            this.bankChecked.update(values =>
+              new Map(values).set(item.itemVersionId, { ...item, usedInContents: 0 }),
+            );
+            return;
+          }
+          this.addItems([item]);
           if (closed) {
             this.toast.success(this.i18n.t('myQuiz.composer.addedToast'));
           } else {
@@ -2253,11 +2418,14 @@ export class ComposeQuizPageComponent {
   }
 
   closeEditor(): void {
+    // The bank's «Crear pregunta» opened over the panel: «Escribir» starts again blank behind it.
+    const backToPanel = this.addOpen() && this.editor() !== null && !this.editor()?.staged;
     this.bankCategoryIds.set([]);
     this.editor.set(null);
     this.editorProblems.set([]);
     this.editorDiscardPending.set(false);
     this.bankAdded.set('');
+    if (backToPanel) this.openStagedEditor();
   }
 
   /**
@@ -3266,6 +3434,9 @@ export class ComposeQuizPageComponent {
     this.previewErrors.set({});
     this.openPreviews.set(new Set());
     this.bankChecked.set(new Map());
+    this.addOpen.set(false);
+    this.pickedDrafts.set([]);
+    this.aiPicked.set(new Set());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
     this.closeEditor();

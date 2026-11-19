@@ -235,7 +235,7 @@
               <ng-content select="[quizHeadStart]" />
             </div>
             @if (wizard()) {
-              @if (selected().length > 0 || aiDraft()) {
+              @if (selected().length > 0) {
                 <div class="head-buttons">
                   <generic-view-toggle
                     class="view-toggle"
@@ -327,7 +327,8 @@
             </generic-callout>
           }
           <div class="quiz-list-frame">
-            @if (selected().length === 0 && !aiDraft()) {
+            <!-- In the wizard the AI drafts are reviewed in the «Agregar preguntas» panel. -->
+            @if (selected().length === 0 && (wizard() || !aiDraft())) {
               @if (wizard()) {
                 <!-- Figma 2.8a, and in red once «Siguiente» needs a question (2.8d). -->
                 <generic-empty-state
@@ -402,7 +403,7 @@
               </ol>
             }
             <!-- "Crear con IA": the generated questions, in this same list and scroll, after the quiz ones. -->
-            @if (aiDraft(); as draft) {
+            @if (!wizard() && aiDraft(); as draft) {
               @if (aiQuizCohortId(); as aiCohortId) {
                 <app-ai-draft-review
                   [cohortId]="aiCohortId"
@@ -561,16 +562,176 @@
   }
 </section>
 
-<!-- The wizard's «Agregar preguntas» (Figma 2.8a): the editor, the bank and the AI behind one button. -->
+<!-- The wizard's «Agregar preguntas» (Figma 2.8a): it opens the panel of Figma 2.11. -->
 <ng-template #addMenu>
-  <generic-dropdown
-    variant="primary"
-    size="sm"
-    [label]="'myQuiz.wizard.add.label' | t"
-    [items]="addMenuItems()"
-    (itemSelect)="onAddSelect($event)"
-  />
+  <generic-button variant="primary" size="sm" (click)="openAddPanel()">
+    <generic-icon name="plus" [size]="16" aria-hidden="true" />
+    {{ 'myQuiz.wizard.add.label' | t }}
+  </generic-button>
 </ng-template>
+
+@if (wizard()) {
+  <app-quiz-add-panel
+    [open]="addOpen() && !addDiscardPending()"
+    [tab]="addTab()"
+    (tabChange)="onAddTab($event)"
+    [aiAvailable]="canCreateAiQuiz()"
+    [picked]="pickedLines()"
+    [adding]="addingPicked()"
+    (closed)="requestCloseAdd()"
+    (confirm)="confirmPicked()"
+    (remove)="removePicked($event)"
+  >
+    <!-- Figma 2.11a / 2.11b: a unique question, as the editor's; it waits in «Elegidas». -->
+    <div addWrite class="add-write">
+      @if (editor(); as state) {
+        @if (state.staged) {
+          <generic-select
+            [required]="true"
+            [label]="'myQuiz.wizard.panel.type' | t"
+            [hint]="typesHint()"
+            [options]="typeSelectOptions()"
+            [value]="state.type ?? ''"
+            (valueChange)="chooseNewType($event)"
+          />
+          <ng-container
+            [ngTemplateOutlet]="editorForms"
+            [ngTemplateOutletContext]="{ $implicit: state }"
+          />
+          @if (editorProblems().length) {
+            <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
+              <ul class="editor-problems">
+                @for (problem of editorProblems(); track problem) {
+                  <li>{{ problem }}</li>
+                }
+              </ul>
+            </generic-callout>
+          }
+          <div class="add-write-foot">
+            <p class="add-write-hint" role="status">
+              {{
+                (addedAndNextCount()
+                  ? 'myQuiz.wizard.panel.written'
+                  : 'myQuiz.wizard.panel.writeHint'
+                ) | t
+              }}
+            </p>
+            @let steps = editorSteps();
+            @if (steps && steps.index > 0) {
+              <generic-button variant="secondary" size="sm" (click)="previousEditorStep()">
+                {{ 'theoryForm.steps.back' | t }}
+              </generic-button>
+            }
+            @if (steps && steps.index < steps.count - 1) {
+              <generic-button variant="secondary" size="sm" (click)="nextEditorStep()">
+                {{ 'theoryForm.steps.next' | t }}
+              </generic-button>
+            } @else {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="!editorReady() || editorCourseLoading()"
+                (click)="confirmEditor()"
+              >
+                {{ 'myQuiz.wizard.panel.addQuestion' | t }}
+              </generic-button>
+            }
+          </div>
+        }
+      }
+    </div>
+    <!-- Figma 2.11c: the bank, ticked; «Crear pregunta» writes into the bank as always. -->
+    <div addBank>
+      <app-quiz-bank-panel
+        [picker]="true"
+        [rows]="bankRows()"
+        [searchInput]="bankSearchInput()"
+        [typeOptions]="typeOptions()"
+        [typeValue]="selectedTypeValue()"
+        [categoryOptions]="categoryOptions()"
+        [categoryValue]="selectedCategoryValue()"
+        [subcategoryOptions]="subcategoryOptions()"
+        [subcategoryValue]="selectedSubcategoryValue()"
+        [loading]="bank.isLoading() && !lastBankPage()"
+        [refreshing]="bank.isLoading() && !!lastBankPage()"
+        [failed]="!!bank.error() && !lastBankPage()"
+        [empty]="bankIsEmpty()"
+        [hasFilters]="bankHasFilters()"
+        [page]="bankPage()"
+        [pageSize]="bankPageSize()"
+        [total]="bankTotal()"
+        [checkedCount]="bankChecked().size"
+        [gradeScale]="gradeScale()"
+        [creating]="bankCreating()"
+        [createError]="bankCreateError()"
+        (searchChange)="onBankSearchInput($event)"
+        (typeChange)="onTypeChange($event)"
+        (categoryChange)="onCategoryChange($event)"
+        (subcategoryChange)="onSubcategoryChange($event)"
+        (checkChange)="onBankCheck($event.item, $event.checked)"
+        (fitChange)="onBankFit($event)"
+        (pageChange)="goToBankPage($event)"
+        (pageSizeChange)="onBankPageSizeChange($event)"
+        (retry)="bank.reload()"
+        (clearFilters)="clearBankFilters()"
+        (create)="createFromBank()"
+        (manageCategories)="categoriesOpen.set(true)"
+      />
+    </div>
+    <!-- Figma 2.11d / 2.11f: the generation form of today, then its drafts to tick. -->
+    <div addAi>
+      @if (aiQuizCohortId(); as aiCohortId) {
+        @if (aiDraft(); as draft) {
+          <div class="ai-summary">
+            <span>
+              {{ 'myQuiz.wizard.panel.aiSummary' | t: { count: draft.draft.questions.length } }}
+            </span>
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [disabled]="addingPicked()"
+              (click)="regenerateAi()"
+            >
+              {{ 'myQuiz.wizard.panel.aiAgain' | t }}
+            </generic-button>
+          </div>
+          <app-ai-draft-review
+            layout="picker"
+            [cohortId]="aiCohortId"
+            [draft]="draft"
+            [(picked)]="aiPicked"
+            (draftChange)="aiDraft.set($event)"
+            (added)="onAiDraftAdded($event)"
+          />
+        } @else if (aiTabVisited()) {
+          <app-ai-quiz-dialog
+            [embedded]="true"
+            [open]="true"
+            [cohortId]="aiCohortId"
+            [context]="aiQuizContext()"
+            [suggestedDocumentIds]="suggestedDocumentIds()"
+            [suggestedDocumentNames]="suggestedDocumentNames()"
+            (generated)="onAiDraftGenerated($event)"
+            (reviewDraft)="onAiQuizReviewDraft($event)"
+          />
+        }
+      }
+    </div>
+  </app-quiz-add-panel>
+}
+
+@if (addDiscardPending()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.wizard.panel.discard.title' | t"
+    [message]="'myQuiz.wizard.panel.discard.message' | t"
+    [confirmLabel]="'myQuiz.wizard.panel.discard.confirm' | t"
+    [cancelLabel]="'myQuiz.wizard.panel.discard.stay' | t"
+    (confirmed)="closeAdd()"
+    (cancelled)="addDiscardPending.set(false)"
+  />
+}
 
 <!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
 <generic-drawer
@@ -637,7 +798,43 @@
   HU122: the question is written beside the panel of types, over the quiz that stays blurred
   behind; each type keeps its own form while the editor is open.
 -->
-@if (editor(); as state) {
+<!-- The forms of the editor: in the drawer below, or in the «Escribir» tab of the wizard's panel. -->
+<ng-template #editorForms let-state>
+  @if (state.type && !editorReady()) {
+    @if (editorLoadFailed()) {
+      <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+      <generic-button variant="ghost" size="sm" (click)="retryPreview(state.key)">
+        {{ 'myQuiz.preview.retry' | t }}
+      </generic-button>
+    } @else {
+      <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
+    }
+  }
+  <!--
+        A new opening builds the forms again from their seed; a type kept stays as it was. The
+        one-item @for is not an alias (@let would not do): tracking by session is what throws the
+        forms away when a new opening replaces an editor that was still open.
+      -->
+  @for (session of [state.session]; track session) {
+    @for (type of editorTypes(); track type) {
+      <div class="editor-slot" [hidden]="type !== state.type">
+        <app-theory-item-form
+          class="editor-form"
+          [type]="type"
+          [item]="
+            state.key === null ? (type === state.seed?.type ? editorSeed() : null) : editorItem()
+          "
+          [fieldErrors]="type === state.type ? state.fieldErrors : {}"
+          [key]="'editor-' + session + '-' + type"
+          [courseHasAi]="courseHasAi()"
+          (stepsChange)="recordEditorSteps(type, $event)"
+        />
+      </div>
+    }
+  }
+</ng-template>
+
+@if (workspaceEditor(); as state) {
   <app-question-workspace
     [open]="editorOpen()"
     [title]="editorTitle()"
@@ -654,42 +851,10 @@
     (keydown.meta.enter)="addAndNextShortcut($event)"
   >
     <ng-container ngProjectAs="[editor]">
-      @if (state.type && !editorReady()) {
-        @if (editorLoadFailed()) {
-          <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-          <generic-button variant="ghost" size="sm" (click)="retryPreview(state.key)">
-            {{ 'myQuiz.preview.retry' | t }}
-          </generic-button>
-        } @else {
-          <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
-        }
-      }
-      <!--
-        A new opening builds the forms again from their seed; a type kept stays as it was. The
-        one-item @for is not an alias (@let would not do): tracking by session is what throws the
-        forms away when a new opening replaces an editor that was still open.
-      -->
-      @for (session of [state.session]; track session) {
-        @for (type of editorTypes(); track type) {
-          <div class="editor-slot" [hidden]="type !== state.type">
-            <app-theory-item-form
-              class="editor-form"
-              [type]="type"
-              [item]="
-                state.key === null
-                  ? type === state.seed?.type
-                    ? editorSeed()
-                    : null
-                  : editorItem()
-              "
-              [fieldErrors]="type === state.type ? state.fieldErrors : {}"
-              [key]="'editor-' + session + '-' + type"
-              [courseHasAi]="courseHasAi()"
-              (stepsChange)="recordEditorSteps(type, $event)"
-            />
-          </div>
-        }
-      }
+      <ng-container
+        [ngTemplateOutlet]="editorForms"
+        [ngTemplateOutletContext]="{ $implicit: state }"
+      />
       @if (state.intoBank) {
         <!-- HU110: the question goes into the categories chosen here; none is fine. -->
         @if (courseCategories().length > 0) {
