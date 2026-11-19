@@ -1,5 +1,10 @@
-import { GradeScale, formatInScale } from './grade-scale';
-import { CorrectionSuggestion, CriterionScore, ReviewReason } from './manual-correction.models';
+import { GradeScale, formatInScale, toScaleCents } from './grade-scale';
+import {
+  CorrectionSuggestion,
+  CriterionScore,
+  PenaltyScore,
+  ReviewReason,
+} from './manual-correction.models';
 
 /** D24 (T-R3): one criterion of the breakdown, with its numbers already as text. */
 export interface CriterionScoreView {
@@ -9,7 +14,52 @@ export interface CriterionScoreView {
   readonly weight: string;
   /** The share of the criterion the answer meets, on 100, e.g. "80". */
   readonly score: string;
+  /** The same share as a number from 0 to 100, for the bar that draws it. */
+  readonly percent: number;
+  /**
+   * What the criterion gave and the most it gives, in points on the content's scale, e.g. "23,33"
+   * of "33,33". Worked out here only to show it: the back sends the weight and the score, never
+   * these points. Null when the question's points are not known.
+   */
+  readonly points: string | null;
+  readonly max: string | null;
   readonly justification: string;
+}
+
+/** One penalty the AI checked, with its numbers already as text. */
+export interface PenaltyScoreView {
+  readonly key: string;
+  readonly name: string;
+  /** The most it takes off, on 100 of the question, e.g. "30". */
+  readonly weight: string;
+  /** How much the answer breaks the rule, on 100, e.g. "50". */
+  readonly breach: string;
+  /** What it takes off, in points on the content's scale, as the back rounded them. */
+  readonly points: string;
+  /** The most it takes off, in points on the content's scale; null without the question's points. */
+  readonly max: string | null;
+  /** Whether it took anything off: a rule the answer keeps takes off nothing. */
+  readonly applied: boolean;
+  readonly justification: string;
+}
+
+/**
+ * The penalties of a suggestion by the rubric. Nothing is recalculated: each line and the final
+ * points are what the back sent, each rounded on its own, so they need not add up to the cent.
+ */
+export interface PenaltiesView {
+  /** What the rubric gave before the penalties, on the content's scale. */
+  readonly rubricPoints: string | null;
+  readonly rows: readonly PenaltyScoreView[];
+  /** What all of them took off, on the content's scale: the sum of the back's points. */
+  readonly taken: string;
+  /**
+   * Whether "rubric − taken = final" holds to the cent as shown. When each number was rounded on
+   * its own and the subtraction does not close, or the points stopped at 0, only the final shows.
+   */
+  readonly closes: boolean;
+  /** The penalties took off more than the rubric gave: the final points stopped at 0. */
+  readonly floored: boolean;
 }
 
 /**
@@ -36,9 +86,13 @@ export type SuggestionView =
       readonly kind: 'rubric';
       readonly met: boolean;
       readonly points: string;
+      /** The suggested points as a share of the question, 0 to 100, to draw them on a bar. */
+      readonly percent: number;
       readonly justification: string | null;
       /** D24 (T-R3): one row per weighted criterion; empty for a rubric of one text. */
       readonly criteria: readonly CriterionScoreView[];
+      /** The penalties of the question, or null when it has none; `points` is already net. */
+      readonly penalties: PenaltiesView | null;
     }
   | {
       readonly kind: 'terms';
@@ -89,12 +143,14 @@ const isUnclearReason = (reviewReason: string | null): boolean =>
  * @param suggestion the suggestion of the answer, if any
  * @param scale the scale the professor reads grades in
  * @param locale the language the points are written in, for the decimal separator
+ * @param maxPoints the question's points on 100, to write each criterion and penalty in points
  * @returns the case to show
  */
 export const suggestionView = (
   suggestion: CorrectionSuggestion | null | undefined,
   scale: GradeScale,
   locale?: string,
+  maxPoints?: number | null,
 ): SuggestionView => {
   if (!suggestion) {
     return { kind: 'none' };
@@ -107,7 +163,7 @@ export const suggestionView = (
     case 'NO_ORIGIN':
       return { kind: 'noMaterial' };
     case 'SUGGESTED':
-      return suggestedView(suggestion, scale, locale);
+      return suggestedView(suggestion, scale, locale, maxPoints ?? null);
     default:
       return REVIEW;
   }
@@ -116,7 +172,8 @@ export const suggestionView = (
 const suggestedView = (
   suggestion: CorrectionSuggestion,
   scale: GradeScale,
-  locale?: string,
+  locale: string | undefined,
+  maxPoints: number | null,
 ): SuggestionView => {
   const { aiOutcome, reviewReason, correct, suggestedPoints } = suggestion;
   if (aiOutcome === 'UNAVAILABLE') {
@@ -138,8 +195,16 @@ const suggestedView = (
         kind: 'rubric',
         met: correct,
         points,
+        // Points of the question: the bar fills over its maximum when known, else over 100.
+        percent: Math.min(
+          100,
+          Math.max(0, maxPoints ? (suggestedPoints / maxPoints) * 100 : suggestedPoints),
+        ),
         justification: suggestion.justification,
-        criteria: (suggestion.criteriaScores ?? []).map(each => criterionScoreView(each, locale)),
+        criteria: (suggestion.criteriaScores ?? []).map(each =>
+          criterionScoreView(each, scale, locale, maxPoints),
+        ),
+        penalties: penaltiesView(suggestion, scale, locale, maxPoints),
       };
     // A suggestion saved before D19 has no outcome: it comes from the terms.
     case 'NOT_APPLIED':
@@ -190,18 +255,95 @@ const termsView = (
 });
 
 /**
- * Writes one criterion of the breakdown as the professor reads it. Nothing is recalculated:
- * the suggested points already are the weighted total (D24).
+ * Writes one criterion of the breakdown as the professor reads it. Its points are worked out only
+ * to show them: the suggested points already are the weighted total (D24), never their sum here.
  * @param criterion the criterion as the service sends it
+ * @param scale the scale the professor reads grades in
  * @param locale the language the numbers are written in
- * @returns the criterion with its weight and score on 100, as text
+ * @param maxPoints the question's points on 100, if known
+ * @returns the criterion with its weight and score on 100 and its points on the scale, as text
  */
-const criterionScoreView = (criterion: CriterionScore, locale?: string): CriterionScoreView => ({
-  key: criterion.key,
-  name: criterion.name,
-  weight: formatOn100(criterion.weight, locale),
-  score: formatOn100(criterion.score * 100, locale),
-  justification: criterion.justification,
+const criterionScoreView = (
+  criterion: CriterionScore,
+  scale: GradeScale,
+  locale: string | undefined,
+  maxPoints: number | null,
+): CriterionScoreView => {
+  const max = maxPoints == null ? null : (criterion.weight / 100) * maxPoints;
+  return {
+    key: criterion.key,
+    name: criterion.name,
+    weight: formatOn100(criterion.weight, locale),
+    score: formatOn100(criterion.score * 100, locale),
+    percent: Math.min(100, Math.max(0, criterion.score * 100)),
+    points: max == null ? null : formatInScale(max * criterion.score, scale, locale),
+    max: max == null ? null : formatInScale(max, scale, locale),
+    justification: criterion.justification,
+  };
+};
+
+/** Below this the subtraction of the back's rounded points is taken as exact (one cent). */
+const ROUNDING = 0.005;
+
+/**
+ * The penalties of a suggestion by the rubric, as the professor reads them: what the rubric gave,
+ * what each penalty took off, and whether the points stopped at 0. Nothing is recalculated: the
+ * final points are `suggestedPoints`, already net.
+ * @param suggestion the suggestion of the answer
+ * @param scale the scale the professor reads grades in
+ * @param locale the language the numbers are written in
+ * @param maxPoints the question's points on 100, if known
+ * @returns the penalties, or null when the question has none
+ */
+const penaltiesView = (
+  suggestion: CorrectionSuggestion,
+  scale: GradeScale,
+  locale: string | undefined,
+  maxPoints: number | null,
+): PenaltiesView | null => {
+  const scores = suggestion.penaltyScores ?? [];
+  if (scores.length === 0) {
+    return null;
+  }
+  const rubricPoints = suggestion.rubricPoints ?? null;
+  const taken = scores.reduce((sum, each) => sum + each.deductionPoints, 0);
+  const final = suggestion.suggestedPoints;
+  // Compared in the cents the professor reads, so the line never shows a sum that does not add up.
+  const closes =
+    rubricPoints != null &&
+    final != null &&
+    toScaleCents(rubricPoints, scale) - toScaleCents(taken, scale) === toScaleCents(final, scale);
+  return {
+    rubricPoints: rubricPoints == null ? null : formatInScale(rubricPoints, scale, locale),
+    rows: scores.map(each => penaltyScoreView(each, scale, locale, maxPoints)),
+    taken: formatInScale(taken, scale, locale),
+    closes,
+    floored: rubricPoints != null && final === 0 && taken - rubricPoints > ROUNDING,
+  };
+};
+
+/**
+ * Writes one penalty as the professor reads it.
+ * @param penalty the penalty as the service sends it
+ * @param scale the scale the professor reads grades in
+ * @param locale the language the numbers are written in
+ * @param maxPoints the question's points on 100, if known
+ * @returns the penalty with its weight and breach on 100 and its points on the scale, as text
+ */
+const penaltyScoreView = (
+  penalty: PenaltyScore,
+  scale: GradeScale,
+  locale: string | undefined,
+  maxPoints: number | null,
+): PenaltyScoreView => ({
+  key: penalty.key,
+  name: penalty.name,
+  weight: formatOn100(penalty.weight, locale),
+  breach: formatOn100(penalty.breach * 100, locale),
+  points: formatInScale(penalty.deductionPoints, scale, locale),
+  max: maxPoints == null ? null : formatInScale((penalty.weight / 100) * maxPoints, scale, locale),
+  applied: penalty.deductionPoints > 0,
+  justification: penalty.justification,
 });
 
 /** A number on 100 with up to 2 decimals and no trailing zeros, e.g. "33,3" or "80". */

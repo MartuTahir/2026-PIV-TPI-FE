@@ -123,11 +123,11 @@ async function createFixture(
 }
 
 function rows(fixture: ComponentFixture<TermsHistoryComponent>): HTMLElement[] {
-  return Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('generic-list-item'));
+  return Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('.version-link'));
 }
 
 function clickRow(fixture: ComponentFixture<TermsHistoryComponent>, index: number): void {
-  rows(fixture)[index].querySelector<HTMLButtonElement>('button')?.click();
+  rows(fixture)[index].click();
   fixture.detectChanges();
 }
 
@@ -135,7 +135,7 @@ describe('TermsHistoryComponent', () => {
   it('shows an empty state when there is no version at all', async () => {
     const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
+    expect(textOf(fixture)).toContain('termsHistory.empty');
   });
 
   it('lists the current version first and then each retired one, by title only', async () => {
@@ -153,26 +153,24 @@ describe('TermsHistoryComponent', () => {
     expect(textOf(fixture)).not.toContain('Resumen de la vigente.');
   });
 
-  it('sums the current version into one plain count when everything fits on a page, with no pager', async () => {
+  it('shows no pager when everything fits on a page', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([ENTRY, { ...ENTRY, versionCode: 'v0' }]) }),
       current: fakeResource({ value: CURRENT_DOC }),
     });
     fixture.detectChanges();
     const root = elementOf(fixture);
-    expect(root.querySelector('.count')?.textContent).toContain('termsHistory.showingAll');
+    expect(rows(fixture)).toHaveLength(3);
     expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('says "one version" when there is only the current one', async () => {
+  it('lists just the current version when there is nothing retired', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([]) }),
       current: fakeResource({ value: CURRENT_DOC }),
     });
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('.count')?.textContent).toContain(
-      'termsHistory.showingOne',
-    );
+    expect(rows(fixture)).toHaveLength(1);
   });
 
   it('pages the retired versions only when they do not fit on one page', async () => {
@@ -184,7 +182,6 @@ describe('TermsHistoryComponent', () => {
     fixture.detectChanges();
     const root = elementOf(fixture);
     expect(root.querySelector('generic-pagination')).toBeTruthy();
-    expect(root.querySelector('.count')).toBeNull();
   });
 
   it('shows its error instead of freezing when the retired versions cannot be read', async () => {
@@ -225,8 +222,6 @@ describe('TermsHistoryComponent', () => {
     const fixture = await createFixture({ history: fakeResource({ value: historyPage([ENTRY]) }) });
     fixture.detectChanges();
     const root = elementOf(fixture);
-    expect(root.querySelector('generic-disclosure')?.getAttribute('summary')).toBeNull();
-    expect(root.querySelector('.tpi-disc-sum')).toBeNull();
     expect(root.querySelector('app-help-hint')).toBeTruthy();
   });
 
@@ -396,7 +391,7 @@ describe('TermsHistoryComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('puts accepting and withdrawing in the footer, to the left of "Close"', async () => {
+  it('puts Close first in the footer and the main action last, to its right', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([ENTRY]) }),
       current: fakeResource({ value: CURRENT_DOC }),
@@ -410,9 +405,9 @@ describe('TermsHistoryComponent', () => {
     const drawer = elementOf(fixture).querySelector('generic-drawer');
     const footer = Array.from(drawer?.querySelectorAll('.actions button') ?? []);
     expect(footer.map(button => button.textContent?.trim())).toEqual([
-      'termsHistory.accept',
-      'termsHistory.revoke',
       'termsHistory.close',
+      'termsHistory.revoke',
+      'termsHistory.accept',
     ]);
     // Same order as the upcoming version: what it says, what changed, then the text.
     const order = Array.from(

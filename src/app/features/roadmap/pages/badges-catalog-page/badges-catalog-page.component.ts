@@ -93,6 +93,7 @@ import {
   badgeDescription,
   badgeName,
   nodeRule,
+  ruleKey,
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -115,6 +116,7 @@ import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key'
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
+import { foldText } from '../../../../core/utils/fold-text';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 const DUPLICATE_RULE_KEY = 'badges.catalog.errors.duplicateRule';
@@ -180,15 +182,6 @@ const VIEW_KEY = 'tpi.view.roadmap.badges';
 const MINE_VIEW_KEY = 'tpi.view.roadmap.mybadges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
-
-/** Lower case and no accents, so «insignia» finds «Insignía» and «constancia» finds «Constancía». */
-function normalizeSearch(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 /** True when the badge is already gone: another tab or another teacher removed it (404). */
 function isNotFound(err: unknown): boolean {
@@ -451,7 +444,7 @@ export class BadgesCatalogPageComponent {
    */
   protected readonly visibleBadges = computed(() => {
     const lang = this.i18n.lang();
-    const wanted = normalizeSearch(this.query());
+    const wanted = foldText(this.query());
     const category = this.categoryFilter();
     const origin = this.originFilter();
     const direction = this.sort() === 'name-desc' ? -1 : 1;
@@ -462,7 +455,7 @@ export class BadgesCatalogPageComponent {
           (!category || badgeCategory(b) === category) &&
           (!origin || b.origin === origin) &&
           (!wanted ||
-            normalizeSearch(
+            foldText(
               [
                 badgeName(this.i18n, b),
                 badgeDescription(this.i18n, this.withNode(b)),
@@ -726,7 +719,7 @@ export class BadgesCatalogPageComponent {
     if (criterion === 'SPECIFIC_MANDATORY_NODE' && node) {
       return nodeRule(this.i18n, criterion, node);
     }
-    return this.i18n.t(`badges.rule.${criterion}`, {
+    return this.i18n.t(ruleKey(criterion, this.valueCriterion()), {
       value: this.valueCriterion() ?? '…',
       node: node?.name ?? '…',
     });
@@ -1073,7 +1066,10 @@ export class BadgesCatalogPageComponent {
       const name =
         savedBadge?.name ??
         (s.criterion === 'MAX_STREAK' && value !== null
-          ? this.i18n.t('badges.suggested.streakName', { value })
+          ? this.i18n.t(
+              value === 1 ? 'badges.suggested.streakNameOne' : 'badges.suggested.streakName',
+              { value },
+            )
           : defaultName);
       return {
         key: s.key,
@@ -1084,7 +1080,7 @@ export class BadgesCatalogPageComponent {
         value,
         max,
         valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
-        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
+        rule: this.i18n.t(ruleKey(s.criterion, value), { value: value ?? '…', node: '' }),
         exists: savedBadge !== undefined,
       };
     });

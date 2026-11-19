@@ -518,6 +518,15 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       expect(rows[1].textContent).toContain('2W1, 2W2');
     });
 
+    it('shows that a hidden roadmap is not visible to students', async () => {
+      await open([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+      const row = page().querySelectorAll('tbody tr')[1];
+      expect(row.textContent).toContain('Oculto a alumnos');
+      expect(row.textContent).toContain('Ningún alumno (oculto)');
+      expect(row.textContent).not.toContain('Todos los alumnos');
+    });
+
     it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
       const { visibleToAll: _all, groupIds: _ids, ...older } = PRACTICE;
       await open([PRIMARY, older]);
@@ -839,13 +848,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Hacer principal Práctico')).toBeUndefined();
   });
 
-  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+  it('rejects an OWN roadmap in the primary action without sending a write', async () => {
     await open([PRIMARY, OWN_PRACTICE]);
-    expect(control('Hacer principal Práctico')).toBeUndefined();
-
-    component().viewMode.set('cards');
+    component().makePrimary(OWN_PRACTICE);
     await settle();
-    expect(control('Hacer principal Práctico')).toBeUndefined();
+    http.expectNone(request => request.method !== 'GET');
+    expect(component().saving()).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   describe('clone dialog (T-71.3)', () => {

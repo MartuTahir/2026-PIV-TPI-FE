@@ -269,7 +269,10 @@
                     }}
                   </generic-badge>
                   <generic-badge size="sm" appearance="outline">
-                    {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
+                    {{
+                      'graphEditor.canvas.nodeCount'
+                        | t: { n: unit.countableNodeCount ?? unit.nodes.length }
+                    }}
                   </generic-badge>
                 </div>
                 @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {

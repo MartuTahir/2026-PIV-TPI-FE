@@ -5,14 +5,17 @@ import { Subscription, take } from 'rxjs';
 import { pollEvery } from '../../../core/utils/poll-every';
 
 import { OrderStatusStreamService } from './order-status-stream.service';
-import { OrderStatusEvent, isFinalOrderStatus } from './order-status.models';
+import { OrderStatusEvent, isSettledOrder } from './order-status.models';
 import { StudentOrdersService } from './student-orders.service';
 import { toOrderStatusEvent } from './student-orders.models';
 
 export const ORDER_POLL_INTERVAL_MS = 3000;
 export const ORDER_POLL_LIMIT = 60;
 
-/** Component-scoped tracker: bounded GET fallback also covers one-shot SSE servers. */
+/**
+ * Component-scoped tracker: bounded GET fallback also covers one-shot SSE servers. An AI credits
+ * order is followed past `CONFIRMED`, until LLM delivered its credits (or Mercado gave up).
+ */
 @Injectable()
 export class OrderTrackingService {
   private readonly queries = inject(StudentOrdersService);
@@ -47,7 +50,7 @@ export class OrderTrackingService {
     this.stop();
     this.event.set(initial);
     this.interrupted.set(false);
-    if (isFinalOrderStatus(initial.status)) return;
+    if (isSettledOrder(initial)) return;
     this.orderId.set(initial.orderId);
     this.stream = this.streams
       .watch(initial.orderId)
@@ -63,7 +66,7 @@ export class OrderTrackingService {
         },
         error: () => this.detail.reload(),
       });
-    if (isFinalOrderStatus(this.event()?.status ?? initial.status)) return;
+    if (isSettledOrder(this.event() ?? initial)) return;
     // Paused while the tab is hidden, and a tick is skipped while the previous read is pending,
     // so only reads that actually ran count towards the limit.
     this.stopPolling = pollEvery(
@@ -95,13 +98,15 @@ export class OrderTrackingService {
   }
 
   private accept(event: OrderStatusEvent): void {
-    if (
-      this.event()?.orderId !== event.orderId ||
-      isFinalOrderStatus(this.event()?.status ?? 'PROCESSING')
-    )
-      return;
-    this.event.set(event);
-    if (isFinalOrderStatus(event.status)) this.stop();
+    const current = this.event();
+    if (current?.orderId !== event.orderId || isSettledOrder(current)) return;
+    // The stream does not say what the order buys: keep what the start (or the detail) knew.
+    this.event.set({
+      ...event,
+      awaitsAiCredits: event.awaitsAiCredits === true || current.awaitsAiCredits === true,
+      aiCreditsDelivery: event.aiCreditsDelivery ?? current.aiCreditsDelivery,
+    });
+    if (isSettledOrder(this.event() ?? event)) this.stop();
   }
 
   private stop(): void {

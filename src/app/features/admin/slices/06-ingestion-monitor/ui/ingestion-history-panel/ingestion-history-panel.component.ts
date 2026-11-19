@@ -25,6 +25,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -34,6 +35,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { eventScope, IngestedEvent } from '../../data-access/ingestion-event.model';
@@ -45,7 +47,6 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
-  INGESTION_PAGE_SIZES,
   IngestionHistoryFilters,
   IngestionPeriodKey,
   IngestionSearch,
@@ -70,6 +71,9 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * the event in a drawer, in plain words, with its history: the errors of the same event before it
  * arrived fine. No identifier or technical name is shown.
  */
+/** Id of the "View detail" action of the row menu. */
+const VIEW_DETAIL_ACTION = 'view-detail';
+
 @Component({
   selector: 'app-ingestion-history-panel',
   standalone: true,
@@ -244,7 +248,18 @@ export class IngestionHistoryPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.history.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.history.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -277,6 +292,20 @@ export class IngestionHistoryPanelComponent {
     ];
   });
 
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: VIEW_DETAIL_ACTION,
+        label: this.i18n.t(`${MONITOR_KEY}.rowActions.viewDetail`),
+      },
+    ];
+  });
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.history.${key}`);
@@ -298,6 +327,11 @@ export class IngestionHistoryPanelComponent {
       id: event.id ?? `row-${index}`,
       receivedAt: event.receivedAt,
       receivedAtLabel: this.format.dateTime(event.receivedAt),
+      // The ⋮ of each row is named after its event and its moment: many rows share an event, and
+      // a screen reader must tell their menus apart (WCAG 2.4.6, 4.1.2).
+      actionsLabel: [eventLabel(event.eventType, this.i18n), this.format.dateTime(event.receivedAt)]
+        .filter(Boolean)
+        .join(' · '),
       sourceTeam: event.sourceTeam,
       sourceLabel: sourceLabel(event.sourceTeam, this.i18n),
       eventType: event.eventType,
@@ -393,6 +427,13 @@ export class IngestionHistoryPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
+  }
+
+  /** An action of the ⋮ menu of a row: only "View detail" opens the drawer. */
+  protected onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === VIEW_DETAIL_ACTION) {
+      this.open(event.row);
+    }
   }
 
   protected open(row: GenericTableRow): void {

@@ -1,7 +1,11 @@
 import type { AdminCreditAmount } from '../../../../../shared/ai-credits/data-access/ai-credit.models';
 import { hasCreditValue } from '../../../../../shared/ai-credits/data-access/ai-credit-format';
 
-import { AdminCreditBalance, CourseCreditFinance } from './admin-ai-credit.models';
+import {
+  AdminCreditBalance,
+  CourseCreditCosts,
+  CourseCreditFinance,
+} from './admin-ai-credit.models';
 import { formatUsd } from './decimal-usd';
 
 /**
@@ -59,4 +63,16 @@ export function creditBalanceIsZero(balance: AdminCreditBalance): boolean {
     const amount = balance[key];
     return !!amount && !hasCreditValue(amount.exactCredits) && !hasCreditValue(amount.usd);
   });
+}
+
+/**
+ * Whether a physical cost has no priced part at all: the service could not price some attempt
+ * (`costUsd` null) and what it did price adds up to nothing. Then the known part is not a cost of
+ * zero, so the screen names it as unpriced instead of writing `US$ 0,00`.
+ *
+ * @param costs costs of a group of attempts as the service sent them.
+ * @returns true when there is no amount to show.
+ */
+export function costIsUnpriced(costs: CourseCreditCosts): boolean {
+  return costs.costUsd === null && !hasCreditValue(costs.knownCostUsd);
 }

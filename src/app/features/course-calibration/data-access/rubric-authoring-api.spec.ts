@@ -4,13 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { PLATFORM_SCOPE } from './authoring-scope';
 import {
   authoringErrorCode,
   blockedUntilOf,
   bundleErrorsOf,
   RubricAuthoringService,
 } from './rubric-authoring-api';
-import { RubricBundle } from './rubric-authoring.models';
+import { AUTHORING_POLICY_MESSAGE_KEYS, RubricBundle } from './rubric-authoring.models';
 
 const dimensions = [{ key: 'claridad', name: 'Claridad', weight: 100, description: 'Explica.' }];
 const bundle: RubricBundle = { schema_version: 1, dimensions: [], golden_cases: [] };
@@ -46,6 +47,75 @@ describe('rubric authoring (wire contract)', () => {
       user_prompt: 'p',
       case_count: 3,
     });
+  });
+
+  it('reads the prompt saved with a rubric version, and a 404 as none saved', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt('c 1', 'v 1').subscribe(value => answers.push(value));
+    const read = http.expectOne('/api/llm/courses/c%201/rubrics/v%201/detailed-prompt');
+    expect(read.request.method).toBe('GET');
+    read.flush({
+      rubric_version_id: 'v 1',
+      detailed_prompt: 'Armá una rúbrica',
+      origin: 'EDITED',
+      approved_at: '2026-11-01T10:00:00Z',
+    });
+    service.detailedPrompt('c 1', 'v 2').subscribe(value => answers.push(value));
+    http
+      .expectOne('/api/llm/courses/c%201/rubrics/v%202/detailed-prompt')
+      .flush({ code: 'LLM_RESOURCE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    expect(answers).toEqual(['Armá una rúbrica', null]);
+
+    let failed = false;
+    service.detailedPrompt('c 1', 'v 3').subscribe({ error: () => (failed = true) });
+    http
+      .expectOne('/api/llm/courses/c%201/rubrics/v%203/detailed-prompt')
+      .flush({}, { status: 500, statusText: 'Error' });
+    expect(failed).toBe(true);
+  });
+
+  it('reads the prompt of an institutional template, approved or from before approval', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt(PLATFORM_SCOPE, 't 1').subscribe(value => answers.push(value));
+    const approved = http.expectOne('/api/llm/admin/rubric-templates/t%201/detailed-prompt');
+    expect(approved.request.method).toBe('GET');
+    approved.flush({
+      rubric_version_id: 't 1',
+      detailed_prompt: 'Texto aprobado',
+      source: 'APPROVED',
+      origin: 'EDITED',
+      approved_at: '2026-11-01T10:00:00Z',
+    });
+    service.detailedPrompt(PLATFORM_SCOPE, 't2').subscribe(value => answers.push(value));
+    http.expectOne('/api/llm/admin/rubric-templates/t2/detailed-prompt').flush({
+      rubric_version_id: 't2',
+      detailed_prompt: 'Texto del docente',
+      source: 'USER_PROMPT',
+    });
+    expect(answers).toEqual(['Texto aprobado', 'Texto del docente']);
+  });
+
+  it('reads a 404 on a template as none saved, and any other failure reaches the caller', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt(PLATFORM_SCOPE, 't3').subscribe(value => answers.push(value));
+    http
+      .expectOne('/api/llm/admin/rubric-templates/t3/detailed-prompt')
+      .flush({ code: 'LLM_RESOURCE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    expect(answers).toEqual([null]);
+
+    let failed = false;
+    service.detailedPrompt(PLATFORM_SCOPE, 't4').subscribe({ error: () => (failed = true) });
+    http
+      .expectOne('/api/llm/admin/rubric-templates/t4/detailed-prompt')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(failed).toBe(true);
+  });
+
+  it('reads the institutional Golden Sets for the admin', () => {
+    service.platformGoldenSets().subscribe();
+    http.expectOne('/api/llm/admin/golden-sets').flush({ items: [] });
+    service.platformGoldenSet('g 1').subscribe();
+    http.expectOne('/api/llm/admin/golden-sets/g%201').flush({ id: 'g 1', cases: [] });
   });
 
   it('validates what was pasted without saving', () => {
@@ -104,6 +174,47 @@ describe('rubric authoring (wire contract)', () => {
     expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
   });
 
+  it('asks for new cases of an institutional template on the admin routes', () => {
+    const cases = '/api/llm/admin/rubric-templates/t%2F1/golden-set-authoring';
+    service.previewCasesPrompt(PLATFORM_SCOPE, 't/1', 4).subscribe();
+    expect(http.expectOne(`${cases}/prompt-previews`).request.body).toEqual({ case_count: 4 });
+
+    service.casesExternalTemplate(PLATFORM_SCOPE, 't/1', 'p', 3).subscribe();
+    http.expectOne(`${cases}/external-templates`);
+
+    service.validateCasesExternal(PLATFORM_SCOPE, 't/1', 'texto').subscribe();
+    http.expectOne(`${cases}/external-validations`);
+
+    service
+      .requestCasesProposal(PLATFORM_SCOPE, 't/1', { user_prompt: 'p', case_count: 3 }, 'k5')
+      .subscribe();
+    expect(http.expectOne(`${cases}/proposals`).request.headers.get('Idempotency-Key')).toBe('k5');
+
+    service.casesProposal(PLATFORM_SCOPE, 't/1', 'x/1').subscribe();
+    expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
+  });
+
+  it('sends the model of the calibration with the confirmations', () => {
+    service
+      .confirm('c 1', { origin: 'MANUAL', rubric_name: 'TP2', bundle, deployment_id: 'd2' }, 'k6')
+      .subscribe();
+    expect(http.expectOne(`${base}/confirmations`).request.body).toMatchObject({
+      deployment_id: 'd2',
+    });
+    service
+      .confirmCases(
+        'c 1',
+        'v1',
+        { origin: 'MANUAL', name: 'N', golden_cases: [], deployment_id: 'd2' },
+        'k7',
+      )
+      .subscribe();
+    expect(
+      http.expectOne('/api/llm/courses/c%201/rubric-packs/v1/golden-set-confirmations').request
+        .body,
+    ).toMatchObject({ deployment_id: 'd2' });
+  });
+
   it('confirms everything in one request with the key of the review', () => {
     service
       .confirm('c 1', { origin: 'EXTERNAL_AI', rubric_name: 'TP2', user_prompt: 'p', bundle }, 'k3')
@@ -143,5 +254,18 @@ describe('authoring problems', () => {
     );
     expect(blockedUntilOf(failure(429, { retry_after: 60 }), 1_000)).toBe(61_000);
     expect(blockedUntilOf(failure(429, {}), 0)).toBeNull();
+  });
+
+  it('reads the policy codes of the authoring AI, whatever their status', () => {
+    expect(authoringErrorCode(failure(409, { code: 'LLM_FUNCTION_OFF' }))).toBe('LLM_FUNCTION_OFF');
+    expect(authoringErrorCode(failure(503, { code: 'LLM_TEACHER_KEY_UNAVAILABLE' }))).toBe(
+      'LLM_TEACHER_KEY_UNAVAILABLE',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FUNCTION_REQUIRES_TEACHER_KEY).toBe(
+      'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FALLBACK_CAP_REACHED).toBe(
+      'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    );
   });
 });

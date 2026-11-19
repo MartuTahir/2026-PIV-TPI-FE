@@ -37,6 +37,9 @@ import {
   StatusConfig,
 } from '../../../courses/ui/cohort-card/cohort-card.component';
 
+/** Status badge presentation without icon (tone and label), matching the vitrina badge style. */
+export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
+
 /**
  * Presentational card of the professor's "Vitrinas" screen: one cohort with
  * its status, offers summary as the key figure, a meta line (period, course
@@ -88,7 +91,14 @@ import {
               </span>
             }
           } @else {
-            <span class="vit-figure">{{ 'marketplace.misc.vitrina.noOffers' | t }}</span>
+            <span class="vit-figure">
+              {{
+                (enterMode()
+                  ? 'marketplace.misc.vitrina.noOffersStudent'
+                  : 'marketplace.misc.vitrina.noOffers'
+                ) | t
+              }}
+            </span>
           }
         } @else if (summary() === null) {
           <span aria-hidden="true">—</span>
@@ -191,7 +201,6 @@ import {
               [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
             >
               <span class="badge-content">
-                <generic-icon [name]="statusInfo().icon" [size]="14" />
                 <span class="badge-text">{{ statusInfo().label | t }}</span>
               </span>
             </generic-badge>
@@ -283,8 +292,8 @@ export class VitrinaCardComponent {
   /** The course color, read exactly as the course card of /courses does. */
   readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
 
-  /** The status badge of the course card of /courses (tone, icon and label). */
-  readonly statusInfo = computed<StatusConfig>(
+  /** The status badge of the course card of /courses (tone and label, rendered without icon). */
+  readonly statusInfo = computed<VitrinaStatusConfig>(
     () => STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT,
   );
   readonly statusLabel = computed(() => {

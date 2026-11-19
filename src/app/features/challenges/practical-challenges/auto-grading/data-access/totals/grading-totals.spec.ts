@@ -32,9 +32,21 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('gives the same weight 1 to every card, for any count', () => {
-    for (const n of [1, 2, 3, 6, 7, 33, 100]) {
-      expect(splitEvenly(n)).toEqual(Array.from({ length: n }, () => 1));
+  it('gives every card the same weight, 100 divided by the count rounded to 2 decimals', () => {
+    expect(splitEvenly(1)).toEqual([100]);
+    expect(splitEvenly(2)).toEqual([50, 50]);
+    expect(splitEvenly(3)).toEqual([33.33, 33.33, 33.33]);
+    expect(splitEvenly(7)).toEqual(Array.from({ length: 7 }, () => 14.29));
+    expect(splitEvenly(MAX_TESTS)).toEqual(Array.from({ length: MAX_TESTS }, () => 1));
+  });
+
+  it('shows in each card the same number as its effective percentage', () => {
+    for (const n of [1, 2, 3, 6, 7, 33, MAX_TESTS]) {
+      const weights = splitEvenly(n) ?? [];
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      for (const weight of weights) {
+        expect(effectivePercentage(weight, total)).toBe(weight);
+      }
     }
   });
 

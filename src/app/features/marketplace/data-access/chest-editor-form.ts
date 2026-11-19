@@ -1,7 +1,6 @@
-import { ItemIconVariant } from '@2026-p4-fe/ui';
-
 import { I18nPort } from '../../../core/i18n';
 import { chestIconOf } from './chest-icon';
+import type { ItemIconColor } from './item-icon';
 import { ChestEditorAction } from './chest-manage-display';
 import {
   ChestLimitPeriod,
@@ -14,12 +13,15 @@ import {
   ChestStatus,
   DEFAULT_CHEST_RARITY_WEIGHTS,
   isCoinsPrize,
+  isItemPrize,
+  isXpPrize,
   suggestRarity,
 } from './chest.models';
 import {
   MAX_CHEST_COIN_PRIZE,
   MAX_CHEST_PURCHASE_LIMIT,
   MAX_CHEST_RARITY_WEIGHT,
+  MAX_CHEST_XP_PRIZE,
 } from './market-input-limits';
 
 /**
@@ -40,15 +42,19 @@ export type ChestEditorStep = (typeof CHEST_EDITOR_STEPS)[number];
 
 /**
  * Representation of one prize entry in the editor state. An `ITEM` prize names its offer; a
- * `COINS` prize carries `coinAmount` and no offer (DEC-035 H6).
+ * `COINS` prize carries `coinAmount` and no offer (DEC-035 H6); an `XP` prize carries `xpAmount`
+ * and no offer (DEC-033). Coins and XP suggest their rarity from their amount, one XP judged as one
+ * coin ({@link chestPrizeSuggestionValue}).
  */
 export interface ChestEditorPrize {
   readonly id: number;
   /** `ITEM` when omitted. */
-  readonly kind?: 'ITEM' | 'COINS';
+  readonly kind?: 'ITEM' | 'COINS' | 'XP';
   readonly sourceOfferId: number | null;
   /** Coins a `COINS` prize gives. */
   readonly coinAmount?: number | null;
+  /** XP an `XP` prize gives. */
+  readonly xpAmount?: number | null;
   readonly rarity: ChestRarity;
   readonly suggestedRarity?: ChestRarity | null;
   readonly isCustomRarity?: boolean;
@@ -80,7 +86,7 @@ export interface ChestEditorFormValue {
   readonly limitMax: string;
   readonly limitPeriod: ChestLimitPeriod;
   readonly iconShape: number;
-  readonly iconVariant: ItemIconVariant;
+  readonly iconVariant: ItemIconColor;
   readonly rarityWeights: ChestEditorRarityWeights;
   readonly prizes: readonly ChestEditorPrize[];
 }
@@ -190,16 +196,37 @@ export function chestEditorFormFromResponse(chest: ChestResponse): ChestEditorFo
     iconShape: icon.shape,
     iconVariant: icon.variant,
     rarityWeights: chestEditorWeightsText(chest.rarityWeights),
-    prizes: chest.prizes.map((prize, index) => ({
-      id: index + 1,
-      ...(isCoinsPrize(prize)
-        ? { kind: 'COINS' as const, sourceOfferId: null, coinAmount: prize.coinAmount ?? null }
-        : { kind: 'ITEM' as const, sourceOfferId: prize.sourceOfferId }),
-      rarity: prize.rarity,
-      suggestedRarity: prize.suggestedRarity,
-      isCustomRarity: prize.rarity !== prize.suggestedRarity,
-    })),
+    prizes: chest.prizes.map((prize, index) => {
+      const kind = editorPrizeKind(prize);
+      // tpi-market sends no suggestion for XP: the editor suggests it from the amount, as it does
+      // when the prize is added.
+      const suggestedRarity =
+        prize.suggestedRarity ??
+        (kind.kind === 'XP' && kind.xpAmount != null && chest.coinPrice > 0
+          ? suggestRarity(kind.xpAmount, chest.coinPrice)
+          : null);
+      return {
+        id: index + 1,
+        ...kind,
+        rarity: prize.rarity,
+        suggestedRarity,
+        isCustomRarity: suggestedRarity == null || prize.rarity !== suggestedRarity,
+      };
+    }),
   };
+}
+
+/** The kind fields of a saved prize: its offer, its coins or its XP. */
+function editorPrizeKind(
+  prize: ChestPrizeResponse,
+): Pick<ChestEditorPrize, 'kind' | 'sourceOfferId' | 'coinAmount' | 'xpAmount'> {
+  if (isCoinsPrize(prize)) {
+    return { kind: 'COINS', sourceOfferId: null, coinAmount: prize.coinAmount ?? null };
+  }
+  if (isXpPrize(prize)) {
+    return { kind: 'XP', sourceOfferId: null, xpAmount: prize.xpAmount ?? null };
+  }
+  return { kind: 'ITEM', sourceOfferId: prize.sourceOfferId };
 }
 
 /**
@@ -233,16 +260,24 @@ export function chestEditorFormToRequest(
       epic: Number(form.rarityWeights.epic.trim()),
       legendary: Number(form.rarityWeights.legendary.trim()),
     },
-    // An item prize without an offer is left out; a coins prize carries its amount and no offer.
+    // An item prize without an offer is left out; a coins or XP prize carries its amount and no
+    // offer.
     prizes: form.prizes
-      .filter(p => isChestEditorCoinsPrize(p) || p.sourceOfferId != null)
-      .map((p): ChestPrizeRequest =>
-        isChestEditorCoinsPrize(p)
-          ? { rewardKind: 'COINS', coinAmount: p.coinAmount ?? undefined, rarity: p.rarity }
-          : { rewardKind: 'ITEM', sourceOfferId: p.sourceOfferId!, rarity: p.rarity },
-      ),
+      .filter(p => !isChestEditorItemPrize(p) || p.sourceOfferId != null)
+      .map(chestEditorPrizeRequest),
     ...(version !== undefined ? { version } : {}),
   };
+}
+
+/** The request of one prize the editor keeps. */
+function chestEditorPrizeRequest(p: ChestEditorPrize): ChestPrizeRequest {
+  if (isChestEditorCoinsPrize(p)) {
+    return { rewardKind: 'COINS', coinAmount: p.coinAmount ?? undefined, rarity: p.rarity };
+  }
+  if (isChestEditorXpPrize(p)) {
+    return { rewardKind: 'XP', xpAmount: p.xpAmount ?? undefined, rarity: p.rarity };
+  }
+  return { rewardKind: 'ITEM', sourceOfferId: p.sourceOfferId!, rarity: p.rarity };
 }
 
 /**
@@ -329,9 +364,11 @@ export function chestPrizeValues(
 ): ChestPrizeValues {
   const values = new Map<number, number>();
   for (const offer of offers) values.set(offer.id, offer.coinPrice);
-  // Coins prizes have no offer, so they are not keyed here.
+  // Coins and XP prizes have no offer, so they are not keyed here.
   for (const prize of savedPrizes) {
-    if (!isCoinsPrize(prize)) values.set(prize.sourceOfferId, prize.itemValue);
+    if (isItemPrize(prize) && prize.itemValue != null) {
+      values.set(prize.sourceOfferId, prize.itemValue);
+    }
   }
   return values;
 }
@@ -339,6 +376,16 @@ export function chestPrizeValues(
 /** Whether an editor prize is a coins prize (DEC-035 H6). */
 export function isChestEditorCoinsPrize(prize: Pick<ChestEditorPrize, 'kind'>): boolean {
   return prize.kind === 'COINS';
+}
+
+/** Whether an editor prize is an XP prize (DEC-033). */
+export function isChestEditorXpPrize(prize: Pick<ChestEditorPrize, 'kind'>): boolean {
+  return prize.kind === 'XP';
+}
+
+/** Whether an editor prize is an item of an offer, the default kind. */
+export function isChestEditorItemPrize(prize: Pick<ChestEditorPrize, 'kind'>): boolean {
+  return !isChestEditorCoinsPrize(prize) && !isChestEditorXpPrize(prize);
 }
 
 /**
@@ -352,6 +399,19 @@ export function parseChestCoinAmount(raw: string): number | null {
   if (!/^[0-9]+$/.test(trimmed)) return null;
   const amount = Number(trimmed);
   return amount >= 1 && amount <= MAX_CHEST_COIN_PRIZE ? amount : null;
+}
+
+/**
+ * XP a typed amount stands for, when it is a whole number from 1 to `MAX_CHEST_XP_PRIZE`
+ * (tpi-market `ChestLimits.MAX_XP_PRIZE`), or `null` otherwise.
+ * @param raw what the professor typed
+ * @returns the amount, or `null` when it is not a valid one
+ */
+export function parseChestXpAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return amount >= 1 && amount <= MAX_CHEST_XP_PRIZE ? amount : null;
 }
 
 /** The chest price when it is a valid one, or `null` while the professor is typing it. */
@@ -433,6 +493,42 @@ export function addChestEditorCoinsPrize(
 }
 
 /**
+ * Adds an XP prize, at the end, in the rarity its amount suggests for the current price, one XP
+ * judged as one coin, as a coins prize does (DEC-031, DEC-033). The suggestion only places the
+ * prize: XP still counts as 0 coins in the average return. The same amount can be added more than
+ * once. An amount out of range, or a chest that already has {@link MAX_CHEST_PRIZES}, leaves the
+ * form as it is.
+ * @param form the editor state
+ * @param amount XP the prize gives, 1 to `MAX_CHEST_XP_PRIZE`
+ * @returns the new editor state
+ */
+export function addChestEditorXpPrize(
+  form: ChestEditorFormValue,
+  amount: number,
+): ChestEditorFormValue {
+  if (form.prizes.length >= MAX_CHEST_PRIZES) return form;
+  if (parseChestXpAmount(String(amount)) == null) return form;
+  const price = validChestPrice(form);
+  const suggested = price != null ? suggestRarity(amount, price) : null;
+  const id = form.prizes.reduce((max, prize) => Math.max(max, prize.id), 0) + 1;
+  return {
+    ...form,
+    prizes: [
+      ...form.prizes,
+      {
+        id,
+        kind: 'XP',
+        sourceOfferId: null,
+        xpAmount: amount,
+        rarity: suggested ?? 'COMMON',
+        suggestedRarity: suggested,
+        isCustomRarity: false,
+      },
+    ],
+  };
+}
+
+/**
  * Removes one prize, by its editor id.
  * @param form the editor state
  * @param prizeId editor id of the prize
@@ -460,8 +556,24 @@ export function removeChestEditorOffer(
 }
 
 /**
- * Suggests again the rarity of every prize for the current price (DEC-031); a coins prize is judged
- * by its amount. A prize that follows
+ * Value a prize suggests its rarity from (DEC-031): the amount of a coins prize, the XP of an XP
+ * prize (one XP judged as one coin) or the value of the offer of an item prize.
+ * @param prize the editor prize
+ * @param values value of each offer, from {@link chestPrizeValues}
+ * @returns the value, or `undefined` when there is none to judge by
+ */
+export function chestPrizeSuggestionValue(
+  prize: ChestEditorPrize,
+  values: ChestPrizeValues,
+): number | undefined {
+  if (isChestEditorCoinsPrize(prize)) return prize.coinAmount ?? undefined;
+  if (isChestEditorXpPrize(prize)) return prize.xpAmount ?? undefined;
+  return prize.sourceOfferId == null ? undefined : values.get(prize.sourceOfferId);
+}
+
+/**
+ * Suggests again the rarity of every prize for the current price (DEC-031); a coins or XP prize is
+ * judged by its amount ({@link chestPrizeSuggestionValue}). A prize that follows
  * its suggestion moves with it; one whose rarity the professor picked keeps it and only updates
  * the suggestion. While the price is not a valid one, nothing changes.
  * @param form the editor state
@@ -476,11 +588,7 @@ export function resuggestChestRarities(
   if (price == null) return form;
   let changed = false;
   const prizes = form.prizes.map(prize => {
-    const value = isChestEditorCoinsPrize(prize)
-      ? (prize.coinAmount ?? undefined)
-      : prize.sourceOfferId == null
-        ? undefined
-        : values.get(prize.sourceOfferId);
+    const value = chestPrizeSuggestionValue(prize, values);
     if (value == null) return prize;
     const suggested = suggestRarity(value, price);
     const rarity = prize.isCustomRarity ? prize.rarity : suggested;

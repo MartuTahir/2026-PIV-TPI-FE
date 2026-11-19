@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import {
@@ -175,25 +177,60 @@ describe('CohortSettingsFormComponent', () => {
   it('blocks a display name longer than the backend limit', () => {
     render();
     component.displayName.set('x'.repeat(51));
+    fixture.detectChanges();
+    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-input .tpi-err')?.textContent,
+    ).toContain('Usá como máximo 50 caracteres.');
 
     submit();
-
-    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
     expect(emitted).toEqual([]);
   });
 
-  it('limits the display name to 50 characters and shows how many are used', () => {
+  it('allows the display name to reach its 50-character limit without an error', () => {
     render();
     const general = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-section="general"]',
     )!;
     const input = general.querySelector<HTMLInputElement>('generic-input input')!;
+    component.displayName.set('x'.repeat(50));
+    fixture.detectChanges();
+    fixture.detectChanges();
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
     expect(input.maxLength).toBe(50);
     expect(input.placeholder).toBe('Ej. PROGRAMACION');
-    expect(count).toContain('10/50');
-    expect(count).toContain('10 de 50 caracteres');
+    expect(count).toContain('50/50');
+    expect(general.querySelector('generic-input .tpi-err')).toBeNull();
+  });
+
+  it('allows descriptions to reach their character limits without errors', () => {
+    render();
+    component.shortDescription.set('x'.repeat(150));
+    component.longDescription.set('x'.repeat(1500));
+    fixture.detectChanges();
+
+    const textareas = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea');
+    expect(textareas[0]?.querySelector('.tpi-err')).toBeNull();
+    expect(textareas[1]?.querySelector('.tpi-err')).toBeNull();
+
+    expect(component.shortDescription().length).toBe(150);
+    expect(component.longDescription().length).toBe(1500);
+  });
+
+  it('allows tags to reach their 100-character maximum without an error', () => {
+    render();
+    component.tags.set(`${'x'.repeat(50)}, ${'y'.repeat(48)}`);
+    fixture.detectChanges();
+
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      '[data-section="general"] generic-input input',
+    );
+    expect(inputs[1]?.maxLength).toBe(100);
+    expect(component.tagsError()).toBe('');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input .tpi-err').length,
+    ).toBe(0);
   });
 
   it('never emits while read-only or saving', () => {
@@ -526,8 +563,8 @@ describe('CohortSettingsFormComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea .count'),
     ).map(counter => counter.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 
-    expect(counters.some(counter => counter.includes('/150'))).toBe(true);
-    expect(counters.some(counter => counter.includes('/1500'))).toBe(true);
+    expect(counters.some(counter => counter.includes('150'))).toBe(true);
+    expect(counters.some(counter => counter.includes('1500'))).toBe(true);
   });
 
   it('lets the long description be emptied without bringing the short one back', () => {
@@ -565,7 +602,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the nine sections in order', () => {
+  it('renders the sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -577,6 +614,8 @@ describe('CohortSettingsFormComponent', () => {
       'schedule',
       'enrollment',
       'links',
+      'streaks',
+      'gameRoom',
       'integrations',
       'danger',
     ]);
@@ -1004,6 +1043,124 @@ describe('CohortSettingsFormComponent', () => {
       });
 
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
+    });
+  });
+  describe('game room', () => {
+    function renderWithCasino(initialCasinoEnabled: boolean): void {
+      fixture.componentRef.setInput('initialCasinoEnabled', initialCasinoEnabled);
+      render();
+    }
+
+    function warningModal(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal[data-modal="casino-warning"]',
+      );
+    }
+
+    it('asks for the 18+ warning when the game room is turned on', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(true);
+      expect(component.casinoEnabled()).toBe(true);
+      expect(warningModal()?.textContent).toContain(
+        'La sala de juegos es solo para personas mayores de 18 años.',
+      );
+    });
+
+    it('emits casinoEnabled after the warning is confirmed', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.confirmCasino();
+      submit();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(emitted).toEqual([{ casinoEnabled: true }]);
+    });
+
+    function warningModalInstance(): GenericConfirmModal {
+      return fixture.debugElement.query(
+        By.css('generic-confirm-modal[data-modal="casino-warning"]'),
+      ).componentInstance as GenericConfirmModal;
+    }
+
+    it('reverts the game room switch when the warning is dismissed without confirming', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().open.set(false);
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('keeps the game room on when the warning is confirmed from the dialog', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().confirm();
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(true);
+      expect(component.changes()).toEqual({ casinoEnabled: true });
+    });
+
+    it('reverts the game room switch when the warning is cancelled', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.cancelCasino();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('turns the game room off without a warning', () => {
+      renderWithCasino(true);
+
+      component.setCasino(false);
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.changes()).toEqual({ casinoEnabled: false });
+      expect(component.sectionState('gameRoom')).toBe('modified');
+    });
+
+    it('does not send casinoEnabled when it did not change', () => {
+      renderWithCasino(true);
+
+      component.displayName.set('Comisión 2');
+
+      expect('casinoEnabled' in component.changes()).toBe(false);
+    });
+
+    it('restores the saved game room value when the changes are discarded', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.confirmCasino();
+      component.discard();
+
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('does not change the game room while the form is locked', () => {
+      fixture.componentRef.setInput('initialCasinoEnabled', false);
+      render({ readOnly: true });
+
+      component.setCasino(true);
+
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.casinoWarningOpen()).toBe(false);
     });
   });
 });

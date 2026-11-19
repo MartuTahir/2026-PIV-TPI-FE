@@ -20,7 +20,9 @@ describe('Practical attempt single-view opening', () => {
   let service: ChallengeAttemptService;
   let handoff: PracticalLaunchHandoff;
   let http: HttpTestingController;
-  let navigate: ReturnType<typeof vi.fn>;
+  let navigate: ReturnType<
+    typeof vi.fn<(commands: string[], extras?: unknown) => Promise<boolean>>
+  >;
   let events: Subject<NavigationStart>;
   const command: OpenAttemptCommand = {
     courseId: 'course',
@@ -38,7 +40,9 @@ describe('Practical attempt single-view opening', () => {
   };
   const created = { attempt_id: 'attempt', challenge_id: 'challenge', status: 'PROVISIONING' };
   beforeEach(() => {
-    navigate = vi.fn().mockResolvedValue(true);
+    navigate = vi
+      .fn<(commands: string[], extras?: unknown) => Promise<boolean>>()
+      .mockResolvedValue(true);
     events = new Subject<NavigationStart>();
     TestBed.configureTestingModule({
       providers: [
@@ -69,9 +73,18 @@ describe('Practical attempt single-view opening', () => {
   afterEach(() => http.verify());
   function open(): void {
     service.open(command);
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(gate).flush(eligible);
     service.confirmEntry();
   }
   it('opens the pending route immediately and replaces its parameter after navigation is confirmed', async () => {
+    navigate.mockImplementation((destination: string[]) => {
+      if (destination[1] === 'attempt') {
+        expect(handoff.launchedChallengeOf('attempt')).toBe('challenge');
+        expect(handoff.launchedChallengeOf('another-attempt')).toBeNull();
+      }
+      return Promise.resolve(true);
+    });
     open();
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges/practical/attempts', 'pending'],

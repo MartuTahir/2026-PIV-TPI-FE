@@ -19,6 +19,9 @@ export const GLOBAL_SCOPE: LlmScope = { kind: 'global' };
 /** The calling teacher's own keys ("Mis claves"). */
 export const MINE_SCOPE: LlmScope = { kind: 'mine' };
 
+/** Longest secret a key field accepts: room for a service-account JSON, not for an endless paste. */
+export const SECRET_MAX_LENGTH = 4096;
+
 /** A field an installed protocol asks for when adding a provider (`GET /llm/admin/providers`). */
 export interface CredentialField {
   readonly key: string;
@@ -170,6 +173,15 @@ export function toProviderProblem(failure: unknown): ProviderProblem {
       ? body.usages.filter((u): u is string => typeof u === 'string')
       : [],
   };
+}
+
+/**
+ * @param status HTTP status of a failed connection test
+ * @returns whether the provider refused the key (400/422); 401, 403, 404 and 429 are about the
+ *   session, the permission or the rate, and 5xx or a network error may be transient
+ */
+export function isKeyRefusal(status: number): boolean {
+  return status === 400 || status === 422;
 }
 
 /** @returns whether a protocol needs a key (ONNX local, for instance, does not) */

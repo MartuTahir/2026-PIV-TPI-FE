@@ -5,7 +5,7 @@ import {
   RefactoringPreview,
 } from './challenge-authoring.models';
 import { httpStatus } from './attempt-workspace.state';
-import type { LanguageDefinition } from './language-registry';
+import { COMPONENT_TESTS_ROOT, type LanguageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { WriteHttpError } from './write-http-error';
 
@@ -102,21 +102,30 @@ export function refactoringPreviewStatus(
 }
 
 /**
- * Whether the saved run was computed for the commits the editor is showing. A missing commit on
- * either side (headers not read, legacy response) is not treated as a mismatch.
+ * Whether the saved run is verifiably current for the editor. An identity hash decides when both
+ * sides have one. Without it, the known commits must both be present and match; a run with no
+ * identity hash and an unknown commit is not current instead of silently accepted.
  * @param baseline the saved run
  * @param mainCommitSha the current main commit, when known
  * @param testsCommitSha the current tests commit, when known
+ * @param savedSourceHash the editor template identity hash, when known
  * @returns whether the run still describes the current template
  */
 export function refactoringBaselineMatchesCommits(
-  baseline: Pick<RefactoringBaseline, 'templateCommitSha' | 'testsCommitSha'>,
+  baseline: Pick<RefactoringBaseline, 'templateCommitSha' | 'testsCommitSha' | 'sourceHash'>,
   mainCommitSha: string | null,
   testsCommitSha: string | null,
+  savedSourceHash: string | null = null,
 ): boolean {
-  if (mainCommitSha && baseline.templateCommitSha !== mainCommitSha) return false;
-  if (testsCommitSha && baseline.testsCommitSha !== testsCommitSha) return false;
-  return true;
+  if (baseline.sourceHash) {
+    return (
+      !!savedSourceHash &&
+      baseline.sourceHash === savedSourceHash &&
+      (!testsCommitSha || baseline.testsCommitSha === testsCommitSha)
+    );
+  }
+  if (!mainCommitSha || !testsCommitSha) return false;
+  return baseline.templateCommitSha === mainCommitSha && baseline.testsCommitSha === testsCommitSha;
 }
 
 /** Normalizes the stable code of a Practical write failure. */
@@ -282,6 +291,53 @@ const isLanguageSource = (path: string, language: LanguageDefinition): boolean =
   return language.extensions.some(extension => normalized.endsWith(`.${extension.toLowerCase()}`));
 };
 
+/** Whether a file is a production source, not a test and under the project root the backend checks. */
+const isProductionSource = (
+  file: WorkspaceFileDto,
+  language: LanguageDefinition,
+  backendRoot: string,
+): boolean => {
+  if (file.content.trim().length === 0) return false;
+  const path = normalizePath(file.path);
+  if (isRefactoringTestFile(path, language)) return false;
+  if (backendRoot) {
+    const root = normalizePath(backendRoot).replace(/\/+$/, '');
+    if (!root || !path.startsWith(`${root}/`)) return false;
+  }
+  return isLanguageSource(path, language);
+};
+
+/** Hidden-tests folder of the backend component, or null for a root-layout project. */
+const componentTestsRoot = (backendRoot: string): string | null => {
+  const root = normalizePath(backendRoot).replace(/\/+$/, '');
+  if (!root) return null;
+  const componentId = root.slice(root.lastIndexOf('/') + 1);
+  return componentId ? `${COMPONENT_TESTS_ROOT}${componentId}/` : null;
+};
+
+/** Whether a file is a private test source the backend accepts for the draft. */
+const isPrivateTestFile = (
+  file: WorkspaceFileDto,
+  language: LanguageDefinition,
+  backendRoot: string,
+): boolean => {
+  if (file.content.trim().length === 0) return false;
+  const path = normalizePath(file.path);
+  const privateRoot = language.privateTests ? `${normalizePath(language.privateTests)}/` : null;
+  const componentRoot = componentTestsRoot(backendRoot);
+  const underPrivateRoot =
+    (privateRoot !== null && path.startsWith(privateRoot)) ||
+    (componentRoot !== null && path.startsWith(componentRoot));
+  if (!underPrivateRoot) return false;
+  const lower = path.toLowerCase();
+  return language.extensions.some(extension => lower.endsWith(`.${extension.toLowerCase()}`));
+};
+
+/** Folder a missing private test should be reported in. */
+const privateTestsHint = (language: LanguageDefinition, backendRoot: string): string =>
+  componentTestsRoot(backendRoot) ??
+  (language.privateTests ? `${normalizePath(language.privateTests)}/` : 'tests/');
+
 /** The backend rejects absolute paths, drive prefixes, `..` segments and colons. */
 const isUnsafePreviewPath = (path: string): boolean => {
   const normalized = normalizePath(path);
@@ -305,6 +361,7 @@ const isUnsafePreviewPath = (path: string): boolean => {
 export function refactoringDraftPreviewProblem(
   files: readonly WorkspaceFileDto[],
   language: LanguageDefinition,
+  backendRoot = '',
 ): RefactoringPreviewIssue | null {
   if (files.length === 0 || files.length > REFACTORING_PREVIEW_MAX_FILES) {
     return { key: `${KEY}.previewLimits.files`, params: {} };
@@ -318,6 +375,25 @@ export function refactoringDraftPreviewProblem(
   if (unsafe) {
     return { key: `${KEY}.previewUnsafePath`, params: { path: unsafe.path } };
   }
+  const descriptor = normalizePath(
+    backendRoot ? `${backendRoot}/${language.descriptor}` : language.descriptor,
+  );
+  const hasDescriptor = files.some(
+    file => normalizePath(file.path) === descriptor && file.content.trim().length > 0,
+  );
+  if (language.descriptor && !hasDescriptor) {
+    return { key: `${KEY}.previewMissingDescriptor`, params: { path: descriptor } };
+  }
+  const requiredFiles = language.requiredDraftFiles ?? [];
+  const missingRequired = requiredFiles.find(
+    path =>
+      !files.some(
+        file => normalizePath(file.path) === normalizePath(path) && file.content.trim().length > 0,
+      ),
+  );
+  if (missingRequired) {
+    return { key: `${KEY}.previewMissingRequiredFile`, params: { path: missingRequired } };
+  }
   const nestedProductionTest = files.find(file => {
     const normalized = normalizePath(file.path).toLowerCase();
     return normalized.startsWith('src/main/') && normalized.includes('/tests/');
@@ -325,9 +401,16 @@ export function refactoringDraftPreviewProblem(
   if (nestedProductionTest) {
     return { key: `${KEY}.previewTestPath`, params: { path: nestedProductionTest.path } };
   }
-  return files.some(file => isLanguageSource(file.path, language))
-    ? null
-    : { key: `${KEY}.previewLimits.source`, params: {} };
+  if (!files.some(file => isProductionSource(file, language, backendRoot))) {
+    return { key: `${KEY}.previewLimits.source`, params: {} };
+  }
+  if (!files.some(file => isPrivateTestFile(file, language, backendRoot))) {
+    return {
+      key: `${KEY}.previewMissingPrivateTest`,
+      params: { path: privateTestsHint(language, backendRoot) },
+    };
+  }
+  return null;
 }
 
 /**
@@ -494,10 +577,17 @@ export function refactoringBaselineNotice(
         failing: baseline.failingTests.length,
       });
     case 'INVALID':
-      return notice(key, 'warning', 'INVALID', {});
+      return notice(key, 'warning', 'INVALID', {}, baselineReasonDetailKey(baseline));
     default:
-      return notice(key, 'error', 'FAILED', {});
+      return notice(key, 'error', 'FAILED', {}, baselineReasonDetailKey(baseline));
   }
+}
+
+/** Localized detail for the stable terminal category, or undefined for the legacy fallback. */
+function baselineReasonDetailKey(baseline: RefactoringBaseline): string | undefined {
+  const category = baseline.reasonCategory;
+  if (!category) return undefined;
+  return `${KEY}.reason.${category}`;
 }
 
 /** Uses app translations for preview outcomes instead of displaying backend-owned reason text. */
@@ -539,12 +629,13 @@ function notice(
   kind: RefactoringBaselineNotice['kind'],
   outcome: string,
   params: Record<string, string | number>,
+  detailKey?: string,
 ): RefactoringBaselineNotice {
   return {
     key,
     kind,
     titleKey: `${KEY}.title.${outcome}`,
-    detailKey: `${KEY}.body.${outcome}`,
+    detailKey: detailKey ?? `${KEY}.body.${outcome}`,
     params,
   };
 }

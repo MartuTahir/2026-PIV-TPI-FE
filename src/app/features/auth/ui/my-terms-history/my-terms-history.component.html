@@ -1,5 +1,12 @@
-<div class="with-hint">
-  <generic-disclosure [title]="'myTermsHistory.title' | t">
+<div class="srow">
+  <div class="srow-label">
+    <h3>{{ 'myTermsHistory.title' | t }}</h3>
+    <app-help-hint
+      [title]="'myTermsHistory.help.title' | t"
+      [steps]="['myTermsHistory.help.step1' | t]"
+    />
+  </div>
+  <div class="srow-body history">
     @if (historyResource.isLoading() && !historyResource.value()) {
       <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
     } @else if (historyResource.error()) {
@@ -11,32 +18,28 @@
       </generic-callout>
     } @else if (historyResource.value(); as historyPage) {
       @if (historyPage.content.length === 0) {
-        <generic-empty-state [description]="'myTermsHistory.empty' | t" />
+        <p class="count">{{ 'myTermsHistory.empty' | t }}</p>
       } @else {
         <ul class="events">
           @for (event of historyPage.content; track event.versionCode + event.occurredAt) {
             <li class="event">
-              <generic-badge class="kind" [tone]="tone(event.eventType)" size="sm">
-                {{ 'myTermsHistory.events.' + event.eventType | t }}
-              </generic-badge>
-              <span class="version">
-                {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
-              </span>
-              <time class="when" [attr.datetime]="event.occurredAt">
-                {{ event.occurredAt | localDateTime }}
-              </time>
+              {{ 'myTermsHistory.events.' + event.eventType | t }} ·
+              {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }} ·
+              <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | localDateTime }}</time>
             </li>
           }
         </ul>
         <!-- The pager only shows once there is more than a page: until then, just the count. -->
-        @if (historyPage.totalElements > pageSize) {
+        @if (historyPage.totalElements > pageSizeOptions[0]) {
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="page.set($event)"
+            (pageSizeChange)="setPageSize($event)"
             [total]="historyPage.totalElements"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [noun]="'myTermsHistory.noun' | t"
             [summaryText]="
               'myTermsHistory.showingRange'
@@ -67,11 +70,5 @@
         }
       }
     }
-  </generic-disclosure>
-  <app-help-hint
-    class="hint"
-    appHelpHintBesideTitle
-    [title]="'myTermsHistory.help.title' | t"
-    [steps]="['myTermsHistory.help.step1' | t]"
-  />
+  </div>
 </div>

@@ -1,11 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -22,6 +25,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -98,6 +102,7 @@ function periodOf(param: string): IngestionPeriodKey {
     GenericNavTabs,
     GenericSegmented,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     IngestionFailuresPanelComponent,
@@ -113,12 +118,14 @@ function periodOf(param: string): IngestionPeriodKey {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a refresh was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
@@ -141,26 +148,46 @@ export class IngestionMonitorPageComponent {
   readonly selectedPeriod = linkedSignal<IngestionPeriodKey>(() => periodOf(this.period()));
   /** Instant the period ends at; each refresh moves it to now. */
   private readonly now = signal(Date.now());
-  /** End of the period (exclusive), to the second, as the backend reads it. */
-  readonly to = computed(() => new Date(Math.floor(this.now() / 1000) * 1000).toISOString());
-  /** Start of the period, to the second; the whole history has a fixed start the requests replace. */
-  readonly from = computed(() => {
+
+  /** End of the preset period (exclusive), to the second, as the backend reads it. */
+  private readonly presetTo = computed(() =>
+    new Date(Math.floor(this.now() / 1000) * 1000).toISOString(),
+  );
+  /** Start of the preset period, to the second; the whole history has a fixed start the requests replace. */
+  private readonly presetFrom = computed(() => {
     const length = INGESTION_PERIODS[this.selectedPeriod()];
     return length === null
       ? ALL_HISTORY_FROM
-      : new Date(Date.parse(this.to()) - length).toISOString();
+      : new Date(Date.parse(this.presetTo()) - length).toISOString();
   });
+
+  /** End of the active period (exclusive). */
+  readonly to = this.presetTo;
+  /** Start of the active period (inclusive). */
+  readonly from = this.presetFrom;
 
   /** Source the lists are filtered by: the URL's at first, then the one the admin picks. */
   readonly sourceTeam = linkedSignal(() => this.source() || this.team());
+  /** Name of the filtered source, as the heading of the view says it; empty without a filter. */
+  readonly sourceName = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === '' ? '' : sourceLabel(team, this.i18n);
+  });
 
   readonly overviewResource = this.service.overviewResource(() => this.from());
+
+  private readonly overviewQueryKey = computed(() =>
+    JSON.stringify({
+      period: this.selectedPeriod(),
+    }),
+  );
 
   // Resource.value() throws while the resource is in error, and a failed reload is routine with
   // the polling: read it only through hasValue(). A reload of the same period, even a failed one,
   // keeps the last data; another period never shows the figures of the previous one.
   private readonly lastOverview = pageOfQuery<IngestionOverview>(
-    () => this.selectedPeriod(),
+    () => this.overviewQueryKey(),
     () => (this.overviewResource.hasValue() ? this.overviewResource.value() : undefined),
   );
 
@@ -248,23 +275,55 @@ export class IngestionMonitorPageComponent {
     }
   }
 
-  /** A source row asks for its failures or its events: that view opens filtered by it. */
+  /**
+   * A source row asks for its failures or its events: that view opens filtered by it, and the
+   * focus moves to its heading, which names the source, so the admin lands on the list.
+   *
+   * The source travels only in the URL and reaches `sourceTeam` when the navigation lands. Setting
+   * it here first would rerun the effect that writes the URL before the view changed, and its
+   * navigation to the sources view would cancel this one: the menu would seem to do nothing.
+   */
   protected onSourceAction(event: { sourceTeam: string; action: SourceAction }): void {
-    this.sourceTeam.set(event.sourceTeam);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: this.queryParams(event.action),
-    });
+    void this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParams: this.queryParams(event.action, event.sourceTeam),
+      })
+      .then(navigated => {
+        if (navigated) {
+          this.focusViewHeading();
+        }
+      });
   }
 
   // The defaults (sources, whole history, every source) are left out of the URL.
-  private queryParams(view: MonitorView): Record<string, string | null> {
+  private queryParams(
+    view: MonitorView,
+    source = this.sourceTeam(),
+  ): Record<string, string | null> {
     const period = this.selectedPeriod();
     return {
       view: VIEW_PARAM[view],
       period: period === DEFAULT_INGESTION_PERIOD ? null : period,
-      source: this.sourceTeam() || null,
+      source: source || null,
     };
+  }
+
+  /** Focuses the heading of the open view once it is rendered (rendering is asynchronous). */
+  private focusViewHeading(): void {
+    afterNextRender(
+      () => {
+        // The heading role lives inside `generic-title`, not on its host.
+        const heading = this.host.nativeElement.querySelector<HTMLElement>(
+          '#ingestion-view-title [role="heading"]',
+        );
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   // A tab in the background skips the refresh: nobody is looking at it.

@@ -14,10 +14,12 @@ import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-provide
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
+import { EvaluatorChangeNoticeHostComponent } from '../../../course-calibration/pages/evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
+import { StudentKeyPolicySectionComponent } from '../../ui/student-key-policy-section/student-key-policy-section.component';
 
 /** Course models and personal providers for the teacher; administrators manage platform models. */
 @Component({
@@ -29,8 +31,10 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
     GenericSkeleton,
     CourseAiHeaderComponent,
     CourseAiSectionNavComponent,
+    EvaluatorChangeNoticeHostComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
+    StudentKeyPolicySectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',
@@ -88,6 +92,14 @@ export class CohortAiSettingsPageComponent {
     const id = this.cohortId();
     return id ? { kind: 'course', courseId: id } : null;
   });
+
+  /** "Ir a Modelos LLM" from the removal of a key in use: the models page of the course. */
+  goToModels(): void {
+    const id = this.cohortId();
+    if (id) {
+      void this.router.navigate(['/courses', id, 'ai-consumption', 'models']);
+    }
+  }
 
   /** The course evaluator waits for the course calibration: open that page. */
   goToCalibration(): void {

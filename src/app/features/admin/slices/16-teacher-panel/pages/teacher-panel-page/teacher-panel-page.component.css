@@ -23,11 +23,6 @@
   gap: var(--space-1);
 }
 
-.context {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .course-selection-bar {
   display: flex;
   flex-wrap: wrap;
@@ -104,6 +99,20 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.student-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.student-email {
+  max-width: 20rem;
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header-actions {

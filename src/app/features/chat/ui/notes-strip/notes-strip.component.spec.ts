@@ -82,9 +82,9 @@ describe('NotesStripComponent', () => {
         { ...tiles[1], note: { ...tiles[1].note!, text } },
       ]);
       fixture.detectChanges();
-      expect(styleValue(element, '--note-tile-width')).toBe('calc(var(--space-6) * 2.31)');
-      expect(styleValue(element, '--note-tile-height')).toBe('calc(var(--space-6) * 3.1)');
-      expect(styleValue(element, '--note-bubble-height')).toBe('calc(var(--space-6) * 1.45)');
+      expect(styleValue(element, '--note-tile-width')).toBe('calc(var(--space-6) * 2.35)');
+      expect(styleValue(element, '--note-tile-height')).toBe('calc(var(--space-6) * 2.85)');
+      expect(styleValue(element, '--note-bubble-height')).toBe('calc(var(--space-6) * 1.15)');
       for (const tile of element.querySelectorAll('.note-tile')) {
         expect(tile.className).not.toMatch(/note-size-/);
         expect(styleValue(tile.parentElement!, 'flex')).toBe('0 0 var(--note-tile-width)');
@@ -114,7 +114,7 @@ describe('NotesStripComponent', () => {
       { ...tiles[1], note: { ...tiles[1].note!, text: 'x'.repeat(80) } },
     ]);
     fixture.detectChanges();
-    expect(styleValue(element, '--note-overlap')).toBe('calc(var(--space-2) * 1.25)');
+    expect(styleValue(element, '--note-overlap')).toBe('calc(var(--space-1) * 0.15)');
     const avatars = fixture.debugElement.queryAll(By.directive(GenericAvatar));
     expect(avatars.map(avatar => (avatar.componentInstance as GenericAvatar).size())).toEqual([
       'md',
@@ -226,12 +226,10 @@ describe('NotesStripComponent', () => {
     ]);
     expect(previews.map(preview => styleValue(preview, 'line-height'))).toEqual(['1.15', '1.15']);
     const text = element.querySelector('.note-preview-text')!;
-    expect(styleValue(text, '-webkit-line-clamp')).toBe('3');
+    expect(styleValue(text, '-webkit-line-clamp')).toBe('2');
     expect(styleValue(text, 'overflow-wrap')).toBe('anywhere');
     expect(styleValue(text, 'overflow')).toBe('hidden');
-    expect(styleValue(previews[0], 'padding')).toBe(
-      'calc(var(--space-1) * 0.5) calc(var(--space-1) * 0.7)',
-    );
+    expect(styleValue(previews[0], 'padding')).toBe('0.2rem 0.4rem');
     expect(styleValue(element.querySelector('.note-tile')!, 'min-height')).toBe(
       'calc(var(--space-3) * 4 - var(--space-1))',
     );

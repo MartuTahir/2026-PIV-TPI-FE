@@ -9,7 +9,34 @@ import { ItemType } from './catalog-manage.models';
  */
 export interface ItemIcon {
   readonly shape: number;
-  readonly variant: ItemIconVariant;
+  readonly variant: ItemIconColor;
+}
+
+/** A colour the professor mixed freely, `#rrggbb`; stored in the same `iconVariant` field. */
+export type ItemTint = `#${string}`;
+
+/** Colour of an item's icon: one of the kit's palettes or a free tint. */
+export type ItemIconColor = ItemIconVariant | ItemTint;
+
+const TINT_PATTERN = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Whether a colour is a free tint (`#rrggbb`) rather than one of the kit's palettes.
+ * @param value the stored or picked colour
+ * @returns true for a six-digit hex colour
+ */
+export function isItemTint(value: unknown): value is ItemTint {
+  return typeof value === 'string' && TINT_PATTERN.test(value);
+}
+
+/**
+ * Colour to draw from a stored value: a kit palette, a free tint (in lower case), or `default`.
+ * @param value `iconVariant` as the backend sends it
+ * @returns a colour the item icons can draw
+ */
+export function itemIconColorOf(value: unknown): ItemIconColor {
+  if (isItemIconVariant(value)) return value;
+  return isItemTint(value) ? (value.toLowerCase() as ItemTint) : 'default';
 }
 
 /** Icon fields as tpi-market sends them, after the case converter; absent on an older backend. */
@@ -31,10 +58,12 @@ export const MAX_ICON_SHAPE: Readonly<Record<ItemType, number>> = {
   LIFE: 3,
   BOOST_XP: 3,
   BOOST_COINS: 3,
+  // The kit draws one AI token whatever the tier.
+  AI_CREDITS: 1,
 };
 
 /** Kit colour that looks like each type's own artwork, so the picker leaves it out. */
-const LOOKALIKE_VARIANT: Readonly<Record<ItemType, ItemIconVariant>> = {
+const LOOKALIKE_VARIANT: Readonly<Partial<Record<ItemType, ItemIconVariant>>> = {
   SHIELD: 'azure',
   LIFE: 'crimson',
   BOOST_XP: 'amethyst',
@@ -46,6 +75,7 @@ const KIT_KINDS = {
   LIFE: 'heart',
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
+  AI_CREDITS: 'ai-token',
 } as const satisfies Record<ItemType, string>;
 
 function clampShape(value: number, max: number): number {
@@ -71,6 +101,8 @@ export function derivedIconShape(itemType: ItemType, config?: ItemIconStrength |
       const multiplier = config?.multiplier ?? 1;
       return multiplier <= 1.25 ? 1 : multiplier <= 1.75 ? 2 : 3;
     }
+    case 'AI_CREDITS':
+      return 1;
   }
 }
 
@@ -95,7 +127,7 @@ export function itemIconOf(
       : typeof shape === 'number'
         ? clampShape(shape, MAX_ICON_SHAPE[itemType])
         : derivedIconShape(itemType, config),
-    variant: isItemIconVariant(variant) ? variant : 'default',
+    variant: itemIconColorOf(variant),
   };
 }
 
@@ -110,3 +142,11 @@ export function pickableIconVariants(itemType: ItemType): readonly ItemIconVaria
     variant => variant !== LOOKALIKE_VARIANT[itemType],
   );
 }
+
+/**
+ * Whether an auction lot and a goal's template reward can take an icon of their own.
+ * TODO(backend): off until tpi-market stores it. Today it rejects `icon_shape`/`icon_variant` in
+ * an auction lot (400) and ignores them in a goal reward, so the forms neither offer nor send
+ * them: the lot and the reward keep the icon tpi-market derives. Turn on with the backend change.
+ */
+export const LOT_ICON_CHOICE_AVAILABLE = false as boolean;

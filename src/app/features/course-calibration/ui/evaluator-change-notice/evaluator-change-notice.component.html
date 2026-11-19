@@ -1,0 +1,49 @@
+<generic-callout tone="info" [title]="'calibrationFlow.notice.title' | t">
+  <p>
+    {{ 'calibrationFlow.notice.changedTo' | t }}
+    <strong>{{ notice().offered_model }}.</strong>
+  </p>
+  <p>
+    {{ 'calibrationFlow.notice.keptWith' | t }}
+    <strong>{{ notice().kept_model }}.</strong>
+  </p>
+  @if (canDecide()) {
+    <p class="hint" [id]="hintId">
+      {{
+        'calibrationFlow.notice.switchHint'
+          | t: { offered: notice().offered_model, kept: notice().kept_model }
+      }}
+    </p>
+  } @else {
+    <p class="hint">{{ 'calibrationFlow.notice.readOnly' | t }}</p>
+  }
+  @if (canDecide()) {
+    <div action class="actions">
+      <generic-button variant="secondary" size="sm" [disabled]="!!busy()" (click)="keep.emit()">
+        {{
+          busy() === 'KEEP'
+            ? ('calibrationFlow.notice.saving' | t)
+            : ('calibrationFlow.notice.keep' | t: { model: notice().kept_model })
+        }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="!!busy()"
+        [ariaDescribedBy]="hintId"
+        (click)="switchModel.emit()"
+      >
+        {{
+          busy() === 'SWITCH'
+            ? ('calibrationFlow.notice.saving' | t)
+            : ('calibrationFlow.notice.switch' | t: { model: notice().offered_model })
+        }}
+      </generic-button>
+    </div>
+  }
+</generic-callout>
+@if (error(); as key) {
+  <generic-callout tone="danger" density="compact">
+    <p>{{ key | t }}</p>
+  </generic-callout>
+}

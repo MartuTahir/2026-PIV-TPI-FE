@@ -352,6 +352,20 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('No pudimos cargar el detalle de este intento');
   });
 
+  it('shows the retry button inside the error state and reads the detail again', () => {
+    failed.set(true);
+    fixture.detectChanges();
+
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-empty-state button',
+    );
+    expect(retry).not.toBeNull();
+    reload.mockClear();
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the old failure out of sight under the page loading while a retry runs', () => {
     // Angular keeps error() during the retry until the new read settles.
     failed.set(true);
@@ -536,6 +550,66 @@ describe('IntegrityReviewDetailPageComponent', () => {
     );
     expect(reload).not.toHaveBeenCalled();
     expect(reloadQueue).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('leaves out of the timeline the input that changed nothing and the tab switch of 0 s (H-37)', () => {
+    const question = detail()!.questions[0];
+    const at = '2026-10-01T10:00:00.000Z';
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: [
+            {
+              ...value.questions[0],
+              events: [
+                ...value.questions[0].events,
+                {
+                  seq: 900,
+                  type: 'INPUT_DELTA',
+                  clientTs: at,
+                  data: { inserted: 0, deleted: 0, keystrokes: 0 },
+                },
+                { seq: 901, type: 'VISIBILITY_HIDDEN', clientTs: at, data: {} },
+              ],
+            },
+            ...value.questions.slice(1),
+          ],
+        },
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(question).toBeDefined();
+    expect(text).not.toContain('Escribió 0 caracteres sin tipear');
+    expect(text).not.toContain('Salió de la pestaña durante 0 s');
+  });
+
+  it('explains that the attempt annulment waits for the open answers to be corrected (H-56)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    buttonWith(host, 'Anular intento')!.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    const reason = dialog.querySelector('textarea')!;
+    reason.value = 'Copió de un apunte del curso';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    buttonWith(dialog, 'Confirmar')!.click();
+    fixture.detectChanges();
+    http
+      .expectOne(req => req.method === 'PATCH')
+      .flush(
+        { code: 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(
+      'Corregí primero las preguntas abiertas pendientes y volvé a anular el intento.',
+    );
+    expect(host.textContent).not.toContain('Actualizá la página');
     http.verify();
   });
 

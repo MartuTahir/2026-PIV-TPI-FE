@@ -28,6 +28,7 @@ import type {
 /** Told once when the catalog cannot be read (its requests skip the global toast). */
 const LOAD_ERROR_KEY = 'admin.courseCatalog.loadError';
 const LOAD_ERROR_MESSAGE =
+  // i18n-exempt: fallback while the dictionary loads (admin.courseCatalog.loadError)
   'No se pudieron cargar los cursos. Revisá tu conexión y recargá la página.';
 
 /** Cohorts asked per page: more than anyone runs at once, so most catalogs fit in one request. */
@@ -84,6 +85,10 @@ export class AdminCourseCatalogService {
   private readonly owner = computed(() =>
     this.permissions.can('pickTeacherPanelCourse') ? this.session.userId() : null,
   );
+  private readonly scopeKey = computed(() => {
+    const owner = this.owner();
+    return owner === null ? null : `${owner}|${this.session.scopeRevision()}`;
+  });
 
   readonly state: Signal<CourseCatalogState> = this.loadState.asReadonly();
 
@@ -115,13 +120,16 @@ export class AdminCourseCatalogService {
 
   constructor() {
     effect(onCleanup => {
-      const owner = this.owner();
+      const scope = this.scopeKey();
       this.attempt();
-      if (!this.requested() || owner === null) {
+      if (!this.requested() || scope === null) {
         untracked(() => this.reset());
         return;
       }
-      untracked(() => this.loadState.set('loading'));
+      untracked(() => {
+        this.loaded.set([]);
+        this.loadState.set('loading');
+      });
       const subscription = this.fetchAll().subscribe({
         next: cohorts => {
           this.loaded.set(cohorts);

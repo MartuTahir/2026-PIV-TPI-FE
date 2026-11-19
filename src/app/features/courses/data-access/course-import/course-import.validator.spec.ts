@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
-  COURSE_IMPORT_LIMITS,
   COURSE_IMPORT_TEXT_LIMITS,
   CourseImportDocument,
   CourseImportIssue,
@@ -213,24 +212,27 @@ describe('validateCourseImport', () => {
       expect(change('units', undefined).filter(issue => issue.path === 'units')).toEqual([]);
     });
 
-    it('refuses a value of the wrong type', () => {
-      expectIssue(change('cohort.tags', 'web'), 'cohort.tags', 'INVALID_TYPE');
-    });
-
-    it('refuses more than the allowed number of units', () => {
-      const units = Array.from({ length: COURSE_IMPORT_LIMITS.maxUnits + 1 }, (_, i) => ({
-        ref: `x${i}`,
+    it('accepts more units, sections and challenges than the old caps', () => {
+      const units = Array.from({ length: 40 }, (_, unitIndex) => ({
+        ref: `x${unitIndex}`,
         name: 'Unidad',
         isVisible: true,
-        sections: [],
-        challenges: [],
+        sections: Array.from({ length: 4 }, (_, sectionIndex) => ({
+          ref: `x${unitIndex}s${sectionIndex}`,
+          name: 'Seccion',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        })),
+        challenges: Array.from({ length: 3 }, (_, challengeIndex) => practical(challengeIndex)),
       }));
-      expectIssue(change('units', units), 'units', 'LIMIT_EXCEEDED');
+
+      expect(change('units', units).filter(issue => issue.code === 'LIMIT_EXCEEDED')).toEqual([]);
     });
 
-    it('refuses more than the allowed number of challenges', () => {
-      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
+    it('refuses a value of the wrong type', () => {
+      expectIssue(change('cohort.tags', 'web'), 'cohort.tags', 'INVALID_TYPE');
     });
   });
 
@@ -632,27 +634,35 @@ describe('validateCourseImport', () => {
         'INVALID_ENUM',
       );
     });
-
-    it('refuses more materials than the document allows', () => {
-      const materials = Array.from({ length: 501 }, (_, i) => ({
-        ref: `mm${i}`,
-        type: 'LINK',
-        title: 'Enlace',
-        url: 'https://example.com',
-      }));
-      expectIssue(change('units[0].sections[0].materials', materials), 'units', 'LIMIT_EXCEEDED');
-    });
   });
 
   describe('quizzes', () => {
-    it('refuses a quiz question with fewer than two options', () => {
+    it('refuses a quiz question with fewer than two options, with the minimum as its param', () => {
       expectIssue(
         change('units[0].sections[0].quizzes[0].questions[0].options', [
           { text: 'Solo', correct: true },
         ]),
         'units[0].sections[0].quizzes[0].questions[0].options',
-        'REQUIRED',
+        'TOO_FEW_OPTIONS',
       );
+      expect(
+        change('units[0].sections[0].quizzes[0].questions[0].options', [
+          { text: 'Solo', correct: true },
+        ]),
+      ).toEqual([
+        expect.objectContaining({
+          path: 'units[0].sections[0].quizzes[0].questions[0].options',
+          code: 'TOO_FEW_OPTIONS',
+          params: { min: 2 },
+        }),
+      ]);
+    });
+
+    it('reports a missing options list once, as REQUIRED', () => {
+      const issues = change('units[0].sections[0].quizzes[0].questions[0].options', undefined);
+      expect(issues.filter(issue => issue.path.endsWith('.options'))).toEqual([
+        expect.objectContaining({ code: 'REQUIRED' }),
+      ]);
     });
 
     it('refuses a quiz question with no correct option', () => {
@@ -766,11 +776,6 @@ describe('validateCourseImport', () => {
     it('accepts a null frontend and persistence', () => {
       expect(change('units[0].challenges[1].persistence', null)).toEqual([]);
     });
-
-    it('refuses more challenges than the document allows', () => {
-      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
-    });
   });
 
   describe('theoretical questions', () => {
@@ -778,7 +783,7 @@ describe('validateCourseImport', () => {
       expectIssue(
         change('units[0].challenges[0].questions[0].options', [{ text: 'A', correct: true }]),
         'units[0].challenges[0].questions[0].options',
-        'REQUIRED',
+        'TOO_FEW_OPTIONS',
       );
     });
 
@@ -806,7 +811,7 @@ describe('validateCourseImport', () => {
       expectIssue(
         change('units[0].challenges[0].questions[2].answer', ''),
         'units[0].challenges[0].questions[2].answer',
-        'REQUIRED',
+        'BLANK',
       );
     });
 
@@ -931,6 +936,141 @@ describe('validateCourseImport', () => {
         `${challenge}.persistence`,
         'INCOMPATIBLE_PRACTICAL_SETUP',
       );
+    });
+  });
+
+  describe('text characters', () => {
+    it('refuses a NUL character in a name with INVALID_CHARACTERS at its path', () => {
+      expect(change('units[0].name', 'Uni\u0000dad')).toEqual([
+        expect.objectContaining({ path: 'units[0].name', code: 'INVALID_CHARACTERS' }),
+      ]);
+    });
+
+    it('refuses an unpaired surrogate in a name', () => {
+      expect(change('units[0].name', 'Uni\uD800dad')).toEqual([
+        expect.objectContaining({ path: 'units[0].name', code: 'INVALID_CHARACTERS' }),
+      ]);
+      expect(change('units[0].name', 'Unidad\uDC00')).toEqual([
+        expect.objectContaining({ path: 'units[0].name', code: 'INVALID_CHARACTERS' }),
+      ]);
+    });
+
+    it('refuses other control characters, DEL included', () => {
+      expectIssue(change('units[0].name', 'Unidad\u0007x'), 'units[0].name', 'INVALID_CHARACTERS');
+      expectIssue(change('units[0].name', 'Unidad\u000Bx'), 'units[0].name', 'INVALID_CHARACTERS');
+      expectIssue(change('units[0].name', 'Unidad\u007Fx'), 'units[0].name', 'INVALID_CHARACTERS');
+    });
+
+    it('accepts tab, line feed and carriage return, and emoji made of valid pairs', () => {
+      expect(change('units[0].name', 'Unidad\tuno\r\nnueva 🚀 👩‍💻')).toEqual([]);
+    });
+
+    it('refuses control characters in an option text, a URL, an email and a reference', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[0].options[0].text', 'Op\u0001'),
+        'units[0].challenges[0].questions[0].options[0].text',
+        'INVALID_CHARACTERS',
+      );
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', 'https://example.com/\u0000'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_CHARACTERS',
+      );
+      expectIssue(
+        change('cohort.professors[0]', 'docente\u0000@example.edu'),
+        'cohort.professors[0]',
+        'INVALID_CHARACTERS',
+      );
+      expectIssue(change('units[0].ref', 'u\u00001'), 'units[0].ref', 'INVALID_CHARACTERS');
+    });
+
+    it('refuses control characters in a tag', () => {
+      expectIssue(change('cohort.tags', ['web\u001F']), 'cohort.tags[0]', 'INVALID_CHARACTERS');
+    });
+  });
+
+  describe('duplicate options', () => {
+    it('refuses a second option with the same text, compared trimmed and in lower case', () => {
+      const options = [
+        { text: 'Sí', correct: true },
+        { text: ' sí ', correct: false },
+        { text: 'No', correct: false },
+      ];
+      expect(change('units[0].challenges[0].questions[0].options', options)).toEqual([
+        expect.objectContaining({
+          path: 'units[0].challenges[0].questions[0].options[1].text',
+          code: 'DUPLICATE_OPTION',
+          params: { duplicateOf: 1 },
+        }),
+      ]);
+    });
+
+    it('accepts options with different texts', () => {
+      const options = [
+        { text: 'Sí', correct: true },
+        { text: 'Sí, siempre', correct: false },
+      ];
+      expect(change('units[0].challenges[0].questions[0].options', options)).toEqual([]);
+    });
+
+    it('refuses a repeated option in a quiz question too, at the second option text', () => {
+      const options = [
+        { text: 'A', correct: true },
+        { text: 'B', correct: false },
+        { text: ' a', correct: false },
+      ];
+      expect(change('units[0].sections[0].quizzes[0].questions[0].options', options)).toEqual([
+        expect.objectContaining({
+          path: 'units[0].sections[0].quizzes[0].questions[0].options[2].text',
+          code: 'DUPLICATE_OPTION',
+          params: { duplicateOf: 1 },
+        }),
+      ]);
+    });
+  });
+
+  describe('references, URLs and tags', () => {
+    it('compares references without case', () => {
+      expectIssue(
+        change('units[0].sections[0].ref', 'U1'),
+        'units[0].sections[0].ref',
+        'DUPLICATE_REF',
+      );
+    });
+
+    it('refuses a URL with user name or password', () => {
+      for (const url of ['https://user:pass@example.com/x', 'https://user@github.com/a/b']) {
+        expectIssue(
+          change('units[0].sections[0].materials[0].url', url),
+          'units[0].sections[0].materials[0].url',
+          'URL_WITH_CREDENTIALS',
+        );
+      }
+    });
+
+    it('accepts 20 tags and refuses 21 with the maximum as its param', () => {
+      const tags = (count: number): string[] => Array.from({ length: count }, (_, i) => `t${i}`);
+      const limits = (issues: readonly CourseImportIssue[]): CourseImportIssue[] =>
+        issues.filter(issue => issue.code === 'LIMIT_EXCEEDED');
+      expect(limits(change('cohort.tags', tags(20)))).toEqual([]);
+      expect(limits(change('cohort.tags', tags(21)))).toEqual([
+        expect.objectContaining({
+          path: 'cohort.tags',
+          params: { limit: 'tags', max: 20 },
+        }),
+      ]);
+    });
+  });
+
+  describe('blank text', () => {
+    it('gives BLANK, not REQUIRED, to a required name made of spaces', () => {
+      expect(change('units[0].name', '   ')).toEqual([
+        expect.objectContaining({ path: 'units[0].name', code: 'BLANK' }),
+      ]);
+    });
+
+    it('keeps REQUIRED for a required name that is missing', () => {
+      expectIssue(change('units[0].name', undefined), 'units[0].name', 'REQUIRED');
     });
   });
 

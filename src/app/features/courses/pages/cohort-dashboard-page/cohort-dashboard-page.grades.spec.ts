@@ -244,6 +244,23 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
   });
 
+  it('backgroundReloadFails_keepsTheNumbersOfTheLastGoodRead', async () => {
+    fixture.detectChanges();
+    practicalRead().flush(wirePractical('cohort-a'));
+    await settle();
+
+    loadGradebook.mockReturnValue(throwError(() => new Error('boom')));
+    (fixture.componentInstance as unknown as { grades: { reload(): void } }).grades.reload();
+    (fixture.componentInstance as unknown as { practical: { reload(): void } }).practical.reload();
+    await settle();
+    practicalRead().flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+    expect(summaryLine(practical())).toBe('Entregados: 96 de 120 · Tardías: 9');
+    expect(el().querySelector('app-error-state')).toBeNull();
+  });
+
   it('gradesBlock_losesTheCapability_isHiddenAtOnce', async () => {
     capabilities.set(new Set([GRADES]));
     fixture.detectChanges();

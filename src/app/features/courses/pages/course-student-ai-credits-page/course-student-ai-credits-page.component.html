@@ -21,9 +21,6 @@
         {{ 'common.actions.backTo' | t: { name: ('courseAiCredits.title' | t) } }}
       </a>
     }
-    <generic-button actions variant="secondary" (click)="refresh()">
-      {{ 'courseAiCredits.refresh' | t }}
-    </generic-button>
     <!-- The administration lives on the Credits list: it opens there with this student chosen. -->
     @if (context.canWrite() && context.cohortId(); as cohort) {
       <a
@@ -145,6 +142,13 @@
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />
       }
+      <!-- Only in MANAGED: the V2 breakdown by origin; it never replaces the figures above. -->
+      <app-student-credit-economy
+        [position]="position.hasValue() ? position.value() : undefined"
+        [error]="position.error()"
+        [description]="'aiCredits.economy.student.teacherDescription' | t"
+        (retry)="position.reload()"
+      />
       <app-course-credit-history
         [items]="historyCurrent() ? cursor.historyItems() : []"
         [loading]="!historyCurrent() || cursor.historyPage.isLoading()"

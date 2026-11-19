@@ -163,19 +163,6 @@ th[aria-sort='descending'] .th-sort-btn {
   min-width: 0;
 }
 
-.tiebreak {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text);
-  white-space: nowrap;
-}
-
 .muted {
   color: var(--tpi-text-secondary);
 }
@@ -216,6 +203,30 @@ th[aria-sort='descending'] .th-sort-btn {
   content: '';
   flex: 1;
   border-top: 2px dashed currentcolor;
+}
+
+.blurred {
+  filter: blur(5px);
+  user-select: none;
+}
+
+.hidden-metric {
+  display: inline-block;
+  width: 1.5rem;
+  height: 0.8em;
+  border-radius: var(--radius-sm, 0.25rem);
+  background: currentcolor;
+  opacity: 0.5;
+  filter: blur(5px);
+  user-select: none;
+}
+
+.hidden-metric-medium {
+  width: 2.5rem;
+}
+
+.hidden-metric-wide {
+  width: 3.5rem;
 }
 
 .visually-hidden {
@@ -351,13 +362,6 @@ th[aria-sort='descending'] .th-sort-btn {
 .rank-card.me {
   border-color: var(--tpi-primary);
   background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
-}
-
-/* How the course is split, with the tone of each zone. */
-.standing-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .rank-card-top {

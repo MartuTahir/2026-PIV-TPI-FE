@@ -11,6 +11,7 @@ import {
   WorkspaceWriteError,
 } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   DRAFT_STORAGE,
   DRAFT_VERSION,
@@ -133,6 +134,10 @@ describe('AttemptWorkspacePageComponent', () => {
         { provide: PracticalChallengesService, useValue: serviceStub },
         { provide: ViewportService, useValue: { isDesktop } },
         { provide: DRAFT_STORAGE, useValue: storage },
+        {
+          provide: AccountingApiService,
+          useValue: { myItemsResource: (): typeof resourceStub => ({ ...resourceStub }) },
+        },
       ],
     });
     fixture = TestBed.createComponent(AttemptWorkspacePageComponent);
@@ -286,6 +291,42 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(tutorPanel?.textContent).toContain('No se pudo enviar la consulta');
     });
 
+    const POLICY_CASES: readonly (readonly [number, string, string])[] = [
+      [409, 'LLM_FUNCTION_OFF', 'apagada'],
+      [409, 'LLM_FUNCTION_REQUIRES_TEACHER_KEY', 'todavía no está disponible'],
+      [429, 'LLM_TEACHER_KEY_STUDENT_CAP_REACHED', 'límite de uso'],
+      [429, 'LLM_FALLBACK_CAP_REACHED', 'límite de uso'],
+      [503, 'LLM_TEACHER_KEY_UNAVAILABLE', 'no está disponible'],
+      [409, 'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE', 'no está disponible'],
+    ];
+    for (const [status, code, text] of POLICY_CASES) {
+      it(`shows a neutral message, not the session or usage-limit one, for ${status} ${code}`, () => {
+        serviceStub.sendTutorMessage.mockReturnValue(
+          throwError(
+            () =>
+              new WorkspaceWriteError(status, 'policy', {
+                code,
+                type: undefined,
+                title: undefined,
+                detail: 'teacher@example.com key sk-secret',
+                retryAfter: undefined,
+              }),
+          ),
+        );
+        makeReady(files);
+        fixture.detectChanges();
+
+        fixture.componentInstance.onTutorQuestionSubmitted('Ayuda');
+        fixture.detectChanges();
+
+        const message = fixture.componentInstance.tutorError() ?? '';
+        expect(message).toContain(text);
+        expect(message).not.toContain('sesión del tutor');
+        expect(message).not.toContain('sk-secret');
+        expect(fixture.componentInstance.tutorUsageLimitReached()).toBe(false);
+      });
+    }
+
     it('keeps the submitted question and warns when the tutor usage limit is reached', () => {
       serviceStub.sendTutorMessage.mockReturnValue(
         throwError(() => new WorkspaceWriteError(429, 'usage limit reached')),
@@ -303,7 +344,7 @@ describe('AttemptWorkspacePageComponent', () => {
           .tutorMessages()
           .some(message => message.text === '¿Podés darme otra pista?' && message.from === 'me'),
       ).toBe(true);
-      expect(nativeText()).toContain('Límite de consultas alcanzado');
+      expect(nativeText()).toContain('El tutor no puede responder por ahora');
       expect(nativeText()).toContain('continuar resolviendo');
       expect(nativeText()).not.toContain('No se pudo enviar la consulta');
 
@@ -1000,7 +1041,7 @@ describe('AttemptWorkspacePageComponent', () => {
         makeSubmitted(files);
         fixture.detectChanges();
 
-        vi.advanceTimersByTime(3000 * 40);
+        vi.advanceTimersByTime(15 * 60 * 1000);
         fixture.detectChanges();
 
         expect(nativeText()).toContain('No pudimos obtener el resultado');

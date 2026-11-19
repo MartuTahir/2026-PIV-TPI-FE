@@ -17,6 +17,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
+  GenericPageLoading,
   GenericPopover,
   GenericRadioGroup,
   GenericRadioOption,
@@ -92,6 +93,7 @@ let nextAuthoringId = 0;
     GenericBadge,
     GenericButton,
     GenericIcon,
+    GenericPageLoading,
     GenericPopover,
     GenericRadioGroup,
     GenericSpinner,
@@ -110,12 +112,22 @@ let nextAuthoringId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="authoring" [attr.aria-labelledby]="titleId">
-      <header class="head">
-        <div class="titles">
-          <p class="eyebrow">
-            {{ 'inlineWorkbench.authoring.eyebrow' | t: { kind: kindLabel() } }}
-          </p>
-          <generic-title [level]="1" [attr.id]="titleId">{{ challengeTitle() }}</generic-title>
+      <header class="head-grid" [class.head-wide]="reading() || focusMode()">
+        <div class="head-main">
+          <div class="titles">
+            <p class="eyebrow">
+              {{ 'inlineWorkbench.authoring.eyebrow' | t: { kind: kindLabel() } }}
+            </p>
+            <generic-title [level]="1" [attr.id]="titleId">{{ challengeTitle() }}</generic-title>
+          </div>
+          <!-- Beside the title, so it stays on screen while the editor is expanded. ui-review: the frame of the kit GenericStepper below, not hand-built steps. -->
+          <nav class="steps" [attr.aria-label]="'inlineWorkbench.authoring.stepsLabel' | t">
+            <generic-stepper
+              [steps]="steps()"
+              [currentIndex]="phaseIndex()"
+              (stepClick)="goTo(phases[$event.index])"
+            />
+          </nav>
         </div>
         <div class="head-side">
           <generic-badge [tone]="readiness().tone" [appearance]="readiness().appearance" size="md">
@@ -127,17 +139,6 @@ let nextAuthoringId = 0;
         </div>
       </header>
 
-      @if (!focusMode()) {
-        <nav class="flow" [attr.aria-label]="'inlineWorkbench.authoring.stepsLabel' | t">
-          <generic-stepper
-            [steps]="steps()"
-            [currentIndex]="phaseIndex()"
-            (stepClick)="goTo(phases[$event.index])"
-          />
-          <p class="flow-hint">{{ phaseHint() }}</p>
-        </nav>
-      }
-
       <div class="layout" [class.layout-reading]="reading()" [class.layout-focus]="focusMode()">
         <div class="editor">
           <app-code-workbench
@@ -147,9 +148,12 @@ let nextAuthoringId = 0;
             [meta]="editorMeta()"
           >
             <div workbenchTools class="tools">
-              <!-- The tool that leaves a step always brings the professor back to it. -->
+              <!--
+                The only way between the two steps besides the stepper: it toggles the editor from
+                the code to the answer and back, and stands out from the other tools.
+              -->
               @if (phase() === 'code') {
-                <generic-button variant="ghost" size="sm" (click)="goTo('answer')">
+                <generic-button variant="secondary" size="sm" (click)="goTo('answer')">
                   <generic-icon [name]="isBugHunting() ? 'search' : 'cloze'" [size]="16" />
                   {{
                     (isBugHunting()
@@ -159,7 +163,7 @@ let nextAuthoringId = 0;
                   }}
                 </generic-button>
               } @else {
-                <generic-button variant="ghost" size="sm" (click)="goTo('code')">
+                <generic-button variant="secondary" size="sm" (click)="goTo('code')">
                   <generic-icon name="edit" [size]="16" />
                   {{ 'inlineWorkbench.tools.editCode' | t }}
                 </generic-button>
@@ -176,7 +180,25 @@ let nextAuthoringId = 0;
                 }}
               </generic-button>
             </div>
-            @if (phase() === 'code') {
+            @if (phase() === 'code' && editorWait(); as wait) {
+              <!-- The repository is not ready: the editor waits, the rest stays usable. -->
+              <div
+                class="monaco loading"
+                data-testid="editor-repository-wait"
+                [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+              >
+                @if (wait === 'loading') {
+                  <!-- Level 2: it comes right after the workbench h1, before the side panel h2. -->
+                  <generic-page-loading
+                    [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                    [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                    [level]="2"
+                  />
+                } @else {
+                  <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
+                }
+              </div>
+            } @else if (phase() === 'code') {
               <div class="monaco">
                 @defer {
                   <app-monaco-editor
@@ -359,12 +381,8 @@ let nextAuthoringId = 0;
           }
           {{ saveState() }}
         </p>
+        <!-- Moving between the steps lives in the editor toolbar; this bar only saves. -->
         <div class="actions">
-          @if (phase() !== 'code') {
-            <generic-button variant="ghost" (click)="previous()">
-              {{ 'common.actions.previous' | t }}
-            </generic-button>
-          }
           @if (issues().length > 0) {
             <generic-popover
               placement="top"
@@ -394,11 +412,6 @@ let nextAuthoringId = 0;
               </section>
             </generic-popover>
           }
-          @if (phase() === 'code') {
-            <generic-button variant="secondary" (click)="goTo('answer')">
-              {{ 'inlineWorkbench.actions.toAnswer' | t }}
-            </generic-button>
-          }
           <generic-button variant="primary" [disabled]="saving()" (click)="requestSave()">
             @if (saving()) {
               {{ 'common.actions.saving' | t }}
@@ -409,29 +422,31 @@ let nextAuthoringId = 0;
         </div>
       </div>
       <p class="tpi-sr-only" aria-live="polite">{{ announcement() }}</p>
-
-      <app-inline-statement-modal
-        [open]="statementOpen()"
-        [statement]="statement()"
-        [saving]="savingStatement()"
-        [error]="statementAttempted() ? statementError() : ''"
-        (save)="submitStatement($event)"
-        (closed)="statementOpen.set(false)"
-      />
-      <!-- ui-review: @let declares a template variable, it is not copy -->
-      @let editing = editedBlank();
-      <app-inline-blank-modal
-        [open]="!!editing"
-        [number]="editing?.number ?? 0"
-        [line]="editing?.line ?? 0"
-        [mode]="keyDraft().answerMode"
-        [correct]="editing?.correct ?? ''"
-        [alternatives]="editing?.alternatives ?? []"
-        (saved)="saveBlank($event)"
-        (removed)="deleteBlank()"
-        (closed)="editingBlank.set(null)"
-      />
     </section>
+
+    <!-- Outside the grid of the workbench: an empty modal host there adds a row gap under the bar. -->
+
+    <app-inline-statement-modal
+      [open]="statementOpen()"
+      [statement]="statement()"
+      [saving]="savingStatement()"
+      [error]="statementAttempted() ? statementError() : ''"
+      (save)="submitStatement($event)"
+      (closed)="statementOpen.set(false)"
+    />
+    <!-- ui-review: @let declares a template variable, it is not copy -->
+    @let editing = editedBlank();
+    <app-inline-blank-modal
+      [open]="!!editing"
+      [number]="editing?.number ?? 0"
+      [line]="editing?.line ?? 0"
+      [mode]="keyDraft().answerMode"
+      [correct]="editing?.correct ?? ''"
+      [alternatives]="editing?.alternatives ?? []"
+      (saved)="saveBlank($event)"
+      (removed)="deleteBlank()"
+      (closed)="editingBlank.set(null)"
+    />
   `,
   styleUrls: [
     '../inline-attempt-workbench/inline-attempt-workbench.component.css',
@@ -472,6 +487,11 @@ export class InlineAuthoringWorkbenchComponent {
    * when the page leaves it empty.
    */
   readonly saveLabel = input('');
+  /**
+   * Why the code editor holds a notice instead of Monaco: `loading` while the repository is being
+   * created, `unavailable` when it failed; null shows the editor.
+   */
+  readonly editorWait = input<'loading' | 'unavailable' | null>(null);
   /** Emits the edited code. */
   readonly sourceChange = output<string>();
   /** Emits the edited answer key. */
@@ -567,11 +587,6 @@ export class InlineAuthoringWorkbenchComponent {
       id: phase,
       label: this.i18n.t(`inlineWorkbench.authoring.steps.${phase}`),
     }));
-  });
-
-  readonly phaseHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`inlineWorkbench.authoring.stepHint.${this.phase()}`);
   });
 
   readonly instruction = computed(() => {
@@ -693,10 +708,6 @@ export class InlineAuthoringWorkbenchComponent {
     this.chosenPhase.set(phase);
     this.undoMarks.set(null);
     if (phase === 'answer') this.selectTab('answer');
-  }
-
-  previous(): void {
-    this.goTo(PHASES[Math.max(0, this.phaseIndex() - 1)]);
   }
 
   /**
@@ -934,19 +945,12 @@ export class InlineAuthoringWorkbenchComponent {
     return marked.source.slice(before.length, marked.source.length - after.length);
   }
 
+  /**
+   * A blank just marked opens its configuration right away, however the student answers: with
+   * options it needs its wrong ones, and written it is where the other accepted answers go.
+   */
   private afterMark(blankId: string): void {
-    if (this.keyDraft().answerMode === 'OPTIONS') {
-      // A blank with options needs its wrong ones: its configuration opens right away.
-      this.editingBlank.set(blankId);
-    } else {
-      afterNextRender(
-        () =>
-          this.announce('inlineWorkbench.authoring.blankCreated', {
-            n: blankNumbers(this.source()).get(blankId) ?? 0,
-          }),
-        { injector: this.injector },
-      );
-    }
+    this.editingBlank.set(blankId);
   }
 
   private announce(key: string, params?: Record<string, string | number>): void {

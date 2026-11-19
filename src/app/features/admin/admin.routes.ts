@@ -5,7 +5,11 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
-import { platformAuthoringScope } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+import {
+  platformAuthoringScope,
+  platformCalibrationScope,
+} from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+import { adminToAcademicSummaryGuard } from './slices/16-teacher-panel/teacher-panel.routes';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -97,6 +101,24 @@ export const ADMIN_ROUTES: Routes = [
       },
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
+        path: 'llm/models/:function',
+        // The function crumb comes from the page, after the section: Models LLM > <function>.
+        data: { breadcrumbHidden: true },
+        title: route =>
+          inject(I18nPort).t(
+            `admin.llm.functions.${route.paramMap.get('function')?.toUpperCase().replaceAll('-', '_')}.name`,
+          ),
+        canMatch: [permissionGuard('viewAiModels')],
+        // The tabs and the function switch change only params: the guard must ask on them too, or
+        // the unsaved edits of the Configuración tab would vanish with it.
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/llm-function-page/llm-function-page.component').then(
+            m => m.LlmFunctionPageComponent,
+          ),
+      },
+      {
         path: 'llm/models',
         canMatch: [permissionGuard('viewAiModels')],
         loadComponent: () =>
@@ -105,23 +127,27 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
-      // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
-      // model to calibrate, then starts the run; it replaced the profile and runs screens.
+      // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
+      // golden set) when it changed and starts the run with the chosen model as `deployment_id`;
+      // the global calibration target is never changed from here.
       {
         path: 'llm/golden-set',
         pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
         loadComponent: () =>
-          import('./slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component').then(
-            m => m.InstitutionalCalibrationHubPageComponent,
+          import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+            m => m.CalibrationHubPageComponent,
           ),
       },
       {
         path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformCalibrationScope()],
         loadComponent: () =>
-          import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
-            m => m.InstitutionalLaunchPageComponent,
+          import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
+            m => m.LaunchCalibrationPageComponent,
           ),
       },
       // The teacher's creation flow and new test cases, over the platform authoring (llm-service
@@ -264,15 +290,14 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen of a course; T02
-      // verifies cohort membership for each request, so a professor can only load their own courses.
-      // `reports/teacher` has no course yet: it also opens with only the organization-wide code
-      // (`backoffice.org-reports.read`, the panel of every course together), which a course never
-      // does, so that account is not left without the panel it can read (#1716).
-      // The page asks for the course, then goes to the next path.
+      // 16-teacher-panel (HU12), a screen of the course staff (PROFESSOR, GESTOR), never of the
+      // ADMIN (`openTeacherPanel` is closed to its role): an ADMIN that follows an old link lands on
+      // the academic summary of that course. `backoffice.reports.read` grants the screen of a
+      // course; T02 verifies cohort membership for each request. `reports/teacher` asks for the
+      // course, then goes to the next path.
       {
         path: 'reports/teacher',
-        canMatch: [permissionGuard('openTeacherPanel')],
+        canMatch: [adminToAcademicSummaryGuard, permissionGuard('openTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
@@ -280,13 +305,19 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'reports/teacher/:courseId',
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        // The entry too: it is what keeps the ADMIN out of the panel, whose course code it holds.
+        canMatch: [
+          adminToAcademicSummaryGuard,
+          permissionGuard('openTeacherPanel'),
+          permissionGuard('viewTeacherPanel'),
+        ],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),
       },
-      // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
+      // 22-academic-summary: consolidated course indicators for the ADMIN, who reads its courses
+      // here instead of in the teacher panel.
       {
         path: 'reports/academic-summary',
         canMatch: [permissionGuard('viewAcademicSummary')],

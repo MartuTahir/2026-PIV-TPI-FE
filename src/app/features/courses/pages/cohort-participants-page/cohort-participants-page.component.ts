@@ -35,6 +35,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -286,7 +287,7 @@ export class CohortParticipantsPageComponent {
   readonly page = signal<number>(0);
 
   /** Items per page. */
-  readonly pageSize = signal<number>(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Active participant being confirmed for status change (deactivate). */
   readonly statusModalParticipant = signal<CohortParticipant | null>(null);
@@ -308,6 +309,11 @@ export class CohortParticipantsPageComponent {
 
   /** In-flight indicator for reactivation mutation. */
   readonly isSubmittingReactivation = signal<boolean>(false);
+  /** The student and group of a removal that waits for its confirmation, or null. */
+  readonly pendingGroupRemoval = signal<{
+    participant: CohortParticipant;
+    group: CohortGroup;
+  } | null>(null);
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
@@ -975,6 +981,29 @@ export class CohortParticipantsPageComponent {
         }
       },
     });
+  }
+
+  /** Adding to a group goes straight; taking someone out of one waits for a confirmation. */
+  requestParticipantGroupChange(event: {
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }): void {
+    if (event.selected) {
+      this.onToggleParticipantGroup(event);
+      return;
+    }
+    this.pendingGroupRemoval.set({ participant: event.participant, group: event.group });
+  }
+
+  confirmGroupRemoval(): void {
+    const pending = this.pendingGroupRemoval();
+    this.pendingGroupRemoval.set(null);
+    if (pending) this.onToggleParticipantGroup({ ...pending, selected: false });
+  }
+
+  cancelGroupRemoval(): void {
+    this.pendingGroupRemoval.set(null);
   }
 
   onToggleParticipantGroup(event: {

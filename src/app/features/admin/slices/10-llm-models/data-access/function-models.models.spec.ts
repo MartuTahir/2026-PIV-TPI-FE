@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { ANTHROPIC_CARD, GROQ_CARD } from '../../09-llm-providers/data-access/llm-provider.fixture';
 import {
   choiceRef,
@@ -8,7 +10,14 @@ import {
   freeEvaluatorSlot,
   fitsKind,
   FUNCTIONS,
+  DEFAULT_AI_HOLD_HOURS,
+  DEFAULT_MODE_DELAY_DAYS,
+  FALLBACK_CAP_PERIODS,
+  FUNCTION_MODES,
+  modesOf,
+  SCHEDULED_MODES,
   holds,
+  isCodeAgentUnassigned,
   ModelChoice,
   recommendedFunctions,
   sameDraft,
@@ -16,6 +25,14 @@ import {
 } from './function-models.models';
 
 describe('function models', () => {
+  it('theCodeAgentWithoutAModelAnswers404Only', () => {
+    const http = (status: number): HttpErrorResponse => new HttpErrorResponse({ status });
+    expect(isCodeAgentUnassigned(http(404))).toBe(true);
+    expect(isCodeAgentUnassigned(http(409))).toBe(false);
+    expect(isCodeAgentUnassigned(http(500))).toBe(false);
+    expect(isCodeAgentUnassigned(null)).toBe(false);
+  });
+
   const discovered = {
     p1: [
       { modelId: 'llama-3.3-70b-versatile', kind: 'chat' as const },
@@ -27,6 +44,7 @@ describe('function models', () => {
     expect(FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
+      'CODE_AGENT',
       'MODERATOR',
       'EVALUATOR',
       'OPEN_ANSWER_GRADER',
@@ -40,6 +58,7 @@ describe('function models', () => {
     expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
+      'CODE_AGENT',
       'MODERATOR',
       'EVALUATOR',
       'OPEN_ANSWER_GRADER',
@@ -132,6 +151,14 @@ describe('function models', () => {
     expect(
       sameDraft({ principal: 'a', backups: ['b', 'c'] }, { principal: 'a', backups: ['c', 'b'] }),
     ).toBe(false);
+  });
+
+  it('courseChoicesOf_carriesTheProviderKeyOfAPlatformModel', () => {
+    const choices = courseChoicesOf([], {}, [
+      { id: 'd7', provider: 'anthropic', modelId: 'claude-haiku-5-5', state: 'ENABLED' },
+    ]);
+
+    expect(choices[0].providerKey).toBe('anthropic');
   });
 
   it('courseChoicesOf_namesThePlatformModelsByTheirKeyAndKnowsTheirKind', () => {
@@ -284,6 +311,29 @@ describe('function models', () => {
 
     it('isNullWhenTheThreeSlotsAreTaken', () => {
       expect(freeEvaluatorSlot([held('a', 1), held('b', 2)], held('active', 3))).toBeNull();
+    });
+  });
+
+  describe('function policy modes', () => {
+    it('offersTheThreeModesOrganizationFirst', () => {
+      expect(FUNCTION_MODES).toEqual(['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF']);
+    });
+
+    it('everyFunctionOffersTheThreeModes_theCodeAgentTakesTheTeacherKeyToo', () => {
+      expect(modesOf('CODE_AGENT')).toEqual(FUNCTION_MODES);
+      expect(modesOf('TUTOR')).toEqual(FUNCTION_MODES);
+      expect(modesOf('MODERATOR')).toEqual(FUNCTION_MODES);
+    });
+
+    it('schedulesEveryModeButOrganization_whichIsImmediate', () => {
+      expect(SCHEDULED_MODES).toEqual(['TEACHER_KEY_ONLY', 'OFF']);
+      expect(SCHEDULED_MODES).not.toContain('ORGANIZATION');
+    });
+
+    it('keepsTheDefaultsOfTheAddendum', () => {
+      expect(DEFAULT_MODE_DELAY_DAYS).toBe(7);
+      expect(DEFAULT_AI_HOLD_HOURS).toBe(72);
+      expect(FALLBACK_CAP_PERIODS).toEqual(['MONTH', 'WEEK', 'COURSE']);
     });
   });
 });

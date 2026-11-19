@@ -52,6 +52,31 @@ export function containsHtml(text: string): boolean {
   );
 }
 
+/**
+ * True when the text holds a control character other than tab, line feed or carriage return, or an
+ * unpaired UTF-16 surrogate: text the backend and the database refuse. Valid surrogate pairs (emoji)
+ * are fine. A loop over the code units, so no control character needs a regex escape.
+ */
+export function hasInvalidCharacters(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20) {
+      if (code !== 0x09 && code !== 0x0a && code !== 0x0d) return true;
+    } else if (code === 0x7f) {
+      return true;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next < 0xdc00 || next > 0xdfff) return true;
+      i += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Minimum options of a multiple choice question. */
+const MIN_OPTIONS = 2;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Languages a practical challenge may have a frontend with (the backend's catalog). */
 const FRONTEND_LANGUAGES: readonly string[] = ['JAVA', 'CSHARP'];
@@ -59,7 +84,6 @@ const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const GITHUB_HOSTS: readonly string[] = ['github.com', 'www.github.com'];
-const MAX_SECTIONS_TOTAL = COURSE_IMPORT_LIMITS.maxSections;
 
 export const isPlainObject = (value: unknown): value is Obj =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -137,7 +161,6 @@ class CourseImportValidation {
     if (cohort) this.cohort(cohort);
     // A course with no units is valid: a missing `units` key is an empty list.
     const units = this.array('units', raw['units'], false) ?? [];
-    this.totals(units);
     units.forEach((unit, index) => this.unit(unit, itemPath('units', index)));
   }
 
@@ -194,7 +217,11 @@ class CourseImportValidation {
     }
     const trimmed = value.trim();
     if (trimmed === '') {
-      if (rule.required) this.report(path, 'REQUIRED');
+      if (rule.required) this.report(path, 'BLANK');
+      return;
+    }
+    if (hasInvalidCharacters(value)) {
+      this.report(path, 'INVALID_CHARACTERS');
       return;
     }
     if (value.length > rule.max) this.report(path, 'TOO_LONG', { max: rule.max });
@@ -262,15 +289,21 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
+    if (hasInvalidCharacters(value)) {
+      this.report(path, 'INVALID_CHARACTERS');
+      return;
+    }
     if (!COURSE_IMPORT_LIMITS.refPattern.test(value)) {
       this.report(path, 'INVALID_REF');
       return;
     }
-    if (this.refs.has(value)) {
+    // Refs are compared without case: `u1` and `U1` are the same reference.
+    const key = value.toLowerCase();
+    if (this.refs.has(key)) {
       this.report(path, 'DUPLICATE_REF');
       return;
     }
-    this.refs.add(value);
+    this.refs.add(key);
   }
 
   /** Epoch milliseconds of a real calendar date, or undefined when the date is not valid. */
@@ -329,6 +362,10 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
+    if (hasInvalidCharacters(value)) {
+      this.report(path, 'INVALID_CHARACTERS');
+      return;
+    }
     // Same rules as the backend: the value is trimmed, spaces are refused, at most 2048 characters.
     const trimmed = value.trim();
     if (trimmed.length > MAX_URL_LENGTH || /\s/.test(trimmed)) {
@@ -346,47 +383,13 @@ class CourseImportValidation {
       this.report(path, 'INVALID_URL');
       return;
     }
+    if (parsed.username !== '' || parsed.password !== '') {
+      this.report(path, 'URL_WITH_CREDENTIALS');
+      return;
+    }
     if (githubOnly && !GITHUB_HOSTS.includes(parsed.hostname)) {
       this.report(path, 'INVALID_URL');
     }
-  }
-
-  private totals(units: readonly unknown[]): void {
-    let sections = 0;
-    let materials = 0;
-    let challenges = 0;
-    let questions = 0;
-    for (const unit of units) {
-      if (!isPlainObject(unit)) continue;
-      const unitSections = Array.isArray(unit['sections']) ? unit['sections'] : [];
-      sections += unitSections.length;
-      for (const section of unitSections) {
-        if (!isPlainObject(section)) continue;
-        if (Array.isArray(section['materials'])) materials += section['materials'].length;
-        if (!Array.isArray(section['quizzes'])) continue;
-        for (const quiz of section['quizzes']) {
-          if (isPlainObject(quiz) && Array.isArray(quiz['questions'])) {
-            questions += quiz['questions'].length;
-          }
-        }
-      }
-      const unitChallenges = Array.isArray(unit['challenges']) ? unit['challenges'] : [];
-      challenges += unitChallenges.length;
-      for (const challenge of unitChallenges) {
-        if (isPlainObject(challenge) && Array.isArray(challenge['questions'])) {
-          questions += challenge['questions'].length;
-        }
-      }
-    }
-    this.limit('units', units.length, COURSE_IMPORT_LIMITS.maxUnits, 'units');
-    this.limit('units', sections, MAX_SECTIONS_TOTAL, 'sections');
-    this.limit('units', materials, COURSE_IMPORT_LIMITS.maxMaterials, 'materials');
-    this.limit('units', challenges, COURSE_IMPORT_LIMITS.maxChallenges, 'challenges');
-    this.limit('units', questions, COURSE_IMPORT_LIMITS.maxQuestions, 'questions');
-  }
-
-  private limit(path: string, count: number, max: number, name: string): void {
-    if (count > max) this.report(path, 'LIMIT_EXCEEDED', { limit: name, max });
   }
 
   private subject(subject: Obj): void {
@@ -453,19 +456,49 @@ class CourseImportValidation {
       this.report('cohort.color', 'INVALID_COLOR');
     }
 
-    this.stringList('cohort.tags', cohort['tags'], {
+    const tags = cohort['tags'];
+    if (Array.isArray(tags) && tags.length > COURSE_IMPORT_LIMITS.maxTags) {
+      this.report('cohort.tags', 'LIMIT_EXCEEDED', {
+        limit: 'tags',
+        max: COURSE_IMPORT_LIMITS.maxTags,
+      });
+    }
+    this.stringList('cohort.tags', tags, {
       required: true,
       max: COURSE_IMPORT_TEXT_LIMITS.tag,
     });
     this.enumValue('cohort.visibility', cohort['visibility'], 'visibility', true);
     this.text('cohort.gitOrganization', cohort['gitOrganization'], { max: limits.name });
     this.flag('cohort.aiEnabled', cohort['aiEnabled'], true);
+    this.biomes(cohort['biomes']);
 
     const professors = this.array('cohort.professors', cohort['professors'], true) ?? [];
     professors.forEach((email, index) => {
       const path = itemPath('cohort.professors', index);
-      if (typeof email !== 'string' || !EMAIL_PATTERN.test(email))
+      if (typeof email === 'string' && hasInvalidCharacters(email)) {
+        this.report(path, 'INVALID_CHARACTERS');
+      } else if (typeof email !== 'string' || !EMAIL_PATTERN.test(email)) {
         this.report(path, 'INVALID_EMAIL');
+      }
+    });
+  }
+
+  /** Optional list of biomes: each one a known biome, none repeated, and not empty when present. */
+  private biomes(value: unknown): void {
+    const path = 'cohort.biomes';
+    const items = this.array(path, value, false);
+    if (items === undefined) return;
+    if (items.length === 0) {
+      this.report(path, 'BLANK');
+      return;
+    }
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      const itemPathValue = itemPath(path, index);
+      this.enumValue(itemPathValue, item, 'biome', true);
+      if (typeof item !== 'string') return;
+      if (seen.has(item)) this.report(itemPathValue, 'DUPLICATE_VALUE');
+      seen.add(item);
     });
   }
 
@@ -581,22 +614,36 @@ class CourseImportValidation {
     });
   }
 
-  /** Options of a multiple choice question: at least two, one of them correct. */
+  /**
+   * Options of a multiple choice question: at least two, one of them correct, and no two with the
+   * same text (compared trimmed and in lower case, as the theory engine does).
+   */
   private options(path: string, value: unknown): void {
     const items = this.array(path, value, true) ?? [];
     let correct = 0;
+    const firstIndexByText = new Map<string, number>();
     items.forEach((item, index) => {
       const optionPath = itemPath(path, index);
       const option = this.object(optionPath, item);
       if (!option) return;
-      this.text(childPath(optionPath, 'text'), option['text'], {
+      const textPath = childPath(optionPath, 'text');
+      this.text(textPath, option['text'], {
         required: true,
         max: COURSE_IMPORT_TEXT_LIMITS.option,
       });
+      const text = option['text'];
+      if (typeof text === 'string' && text.trim() !== '') {
+        const key = text.trim().toLowerCase();
+        const first = firstIndexByText.get(key);
+        if (first === undefined) firstIndexByText.set(key, index);
+        else this.report(textPath, 'DUPLICATE_OPTION', { duplicateOf: first + 1 });
+      }
       this.flag(childPath(optionPath, 'correct'), option['correct'], true);
       if (option['correct'] === true) correct += 1;
     });
-    if (items.length < 2) this.report(path, 'REQUIRED');
+    // A missing list was already reported as REQUIRED by `array`; a list that is there is counted.
+    if (!Array.isArray(value)) return;
+    if (items.length < MIN_OPTIONS) this.report(path, 'TOO_FEW_OPTIONS', { min: MIN_OPTIONS });
     else if (items.length > COURSE_IMPORT_LIMITS.maxOptions) {
       this.report(path, 'LIMIT_EXCEEDED', { max: COURSE_IMPORT_LIMITS.maxOptions });
     } else if (correct === 0) this.report(path, 'MISSING_CORRECT_OPTION');
@@ -617,6 +664,7 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.enumValue(childPath(path, 'difficulty'), challenge['difficulty'], 'difficulty', true);
+    this.enumValue(childPath(path, 'livesPolicy'), challenge['livesPolicy'], 'livesPolicy', false);
     this.number(childPath(path, 'retries'), challenge['retries'], {
       required: true,
       integer: true,

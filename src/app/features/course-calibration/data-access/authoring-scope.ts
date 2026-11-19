@@ -1,10 +1,42 @@
-import { computed, inject, InjectionToken, Provider, Signal } from '@angular/core';
+import { computed, inject, InjectionToken, Provider, signal, Signal } from '@angular/core';
+import { map, Observable } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
+import { I18nPort } from '../../../core/i18n';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
-import { VersionState } from './calibration.models';
+import { casesForRubric } from './calibration-history-view';
+import {
+  CalibrationModelChoice,
+  CalibrationModelOption,
+  CalibrationModelsService,
+  isDefaultMissing,
+  isPlatformModel,
+  modelOptionLabel,
+  modelOptionsOf,
+  onlyCandidates,
+  startingModelId,
+} from './calibration-models';
+import {
+  GoldenSetVersion,
+  HistoryRun,
+  isNotFound,
+  RubricAnchors,
+  RunMetric,
+  ScoreCorrection,
+  StabilityState,
+  VersionState,
+} from './calibration.models';
 import { CourseRubricPacksService } from './catalogs-api';
-import { CourseRubricsService, QUIET_WIRE } from './course-calibration-api';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+  QUIET_WIRE,
+} from './course-calibration-api';
+import { PersonalKeyFunding } from './calibration.models';
+import { GoldenSetCorrectionService } from './golden-set-correction';
 
 /** Scope id of the admin's authoring: llm-service answers it under `/admin/rubric-authoring`. */
 export const PLATFORM_SCOPE = 'platform';
@@ -21,12 +53,14 @@ export interface ScopeRubric {
         label: string | null;
         criterion: string | null;
         weight: number | null;
+        anchors?: RubricAnchors | null;
       }[]
     | null;
 }
 
 /** The part of a resource the flow reads. */
-export type ScopeResource<T> = Pick<SafeResource<T>, 'value' | 'error' | 'reload'>;
+export type ScopeResource<T> = Pick<SafeResource<T>, 'value' | 'error' | 'reload'> &
+  Partial<Pick<SafeResource<T>, 'isLoading'>>;
 
 /**
  * Where a rubric is built: a course (the teacher) or the platform (the admin, whose rubric is the
@@ -43,25 +77,260 @@ export interface AuthoringScope {
   readonly templates: ScopeResource<{ items: ScopeRubric[] }> | null;
   /** The calibration hub of the scope. */
   readonly hubLink: Signal<string[]>;
+  /** The models the calibration can be launched with, and how the choice is applied. */
+  readonly models: CalibrationModelChoice;
 }
 
 export const AUTHORING_SCOPE = new InjectionToken<AuthoringScope>('AUTHORING_SCOPE');
 
-/** @returns the scope of the course on display, for the teacher's routes */
-export function courseAuthoringScope(): Provider {
+/** One start of a calibration in the history: 3 runs for a course, 1 for the platform. */
+export interface ScopeGroup {
+  id: string;
+  state: StabilityState;
+  created_at?: string;
+  runs: HistoryRun[];
+}
+
+/** The numbers of a finished run: case by case (course), or per criterion only (platform). */
+export interface RunNumbers {
+  metrics: RunMetric[];
+  byCriterion: { key: string; points: number }[];
+  /** What a passed platform run did to the evaluator (`PROMOTED`, `FAILED`...); null otherwise. */
+  promotion: string | null;
+}
+
+/** The history of the scope as starts, whatever the server calls them. */
+export interface ScopeRuns {
+  /** Undefined until the first answer. */
+  readonly groups: Signal<ScopeGroup[] | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  reload(): void;
+  /** The numbers of one finished run, read once and quietly (the screen says a failure). */
+  numbers(runId: string): Observable<RunNumbers>;
+}
+
+/** What the scope may do, beyond the permissions of the person. */
+export interface ScopeCapabilities {
+  /** A passed start becomes the course's calibration in two steps (preview, activate). */
+  readonly canActivate: boolean;
+  /** "Cambiar rúbrica" and "Ajustar puntajes" open the creation flow from the run's rubric. */
+  readonly canChangeRubric: boolean;
+  /** The course header and section nav above the hub and the launch. */
+  readonly showCourseHeader: boolean;
+  /** Relaunching an old run changes something global (the platform profile): ask first. */
+  readonly confirmRelaunch: boolean;
+}
+
+export type CalibrationState = 'loading' | 'active' | 'inactive' | 'unknown';
+
+/**
+ * The hub and the launch of a scope: its calibration state, its rubrics with their test cases,
+ * its runs and the writes the two screens make. The teacher and the admin see the same screens.
+ */
+export interface CalibrationScope extends AuthoringScope {
+  readonly cases: ScopeResource<{ items: GoldenSetVersion[] }>;
+  /** @returns the published test cases a rubric can be calibrated with, the best first */
+  casesFor(rubricId: string): GoldenSetVersion[];
+  readonly runs: ScopeRuns;
+  /**
+   * Starts a calibration with a model. The key belongs to the intent (rubric, cases and model).
+   *
+   * @returns the run that stands for the start; null when the server sent none
+   */
+  start(
+    rubricId: string,
+    casesId: string,
+    deploymentId: string,
+    key: string,
+    personalKey?: PersonalKeyFunding,
+  ): Observable<{ id: string } | null>;
+  /**
+   * Publishes the next version of a set of test cases with the scores that were changed after a
+   * run (the version the run used and its runs stay as they were).
+   *
+   * @returns the new published version
+   */
+  publishCorrections(
+    baseVersionId: string,
+    corrections: readonly ScoreCorrection[],
+  ): Observable<GoldenSetVersion>;
+  /** Retires a published rubric and its prepared cases; 409 `LLM_RESOURCE_IN_USE` when in use. */
+  retireRubric(versionId: string): Observable<void>;
+  /** The platform only: the last start saved the global profile and then failed to run. */
+  readonly profileSavedWithoutRun?: Signal<boolean>;
+  readonly state: Signal<CalibrationState>;
+  /** "Entrega TP1 · v2", the calibration in use; empty while unknown. */
+  readonly currentName: Signal<string>;
+  readonly activeRubricId: Signal<string | null>;
+  /** The test cases of the calibration in use, so a launch starts on them; null for a course. */
+  readonly currentCasesId: Signal<string | null>;
+  /** The run of the active calibration, to mark it in the history; null for the platform. */
+  readonly activeRunId: Signal<string | null>;
+  /** The evaluator in use, for the platform's status line; null for a course. */
+  readonly evaluatorName: Signal<string> | null;
+  readonly canAuthor: Signal<boolean>;
+  readonly canLaunch: Signal<boolean>;
+  readonly canWriteCases: Signal<boolean>;
+  /** Read-only teachers and archived cohorts see everything and change nothing. */
+  readonly readOnly: Signal<boolean>;
+  readonly capabilities: ScopeCapabilities;
+  readonly launchLink: Signal<string[]>;
+  readonly createLink: Signal<string[]>;
+  readonly newCasesLink: Signal<string[]>;
+  /** Reads the calibration in use again, after a launch or an activation. */
+  reloadState(): void;
+}
+
+/** The hub and the launch read this token; the creation screens keep `AUTHORING_SCOPE`. */
+export const CALIBRATION_SCOPE = new InjectionToken<CalibrationScope>('CALIBRATION_SCOPE');
+
+/** @returns the course on display and its picker of models, for the teacher's routes */
+function courseScope(): AuthoringScope {
+  const facade = inject(CohortContextFacade);
+  const id = computed(() => facade.cohort()?.id);
+  const models = inject(CalibrationModelsService).modelsResource(id);
+  const i18n = inject(I18nPort);
+  const labelled = (
+    items: NonNullable<ReturnType<typeof models.value>>['items'],
+  ): CalibrationModelOption[] => {
+    const sourceLabels = {
+      COURSE_ASSIGNED: i18n.t('calibrationFlow.model.source.courseAssigned'),
+      PLATFORM_ACTIVE: i18n.t('calibrationFlow.model.source.platformActive'),
+      CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
+    } as const;
+    return modelOptionsOf(
+      items.map(item => ({
+        id: item.id,
+        label: modelOptionLabel(item, sourceLabels),
+        credential: item.credential_name,
+      })),
+    );
+  };
+  // The teacher's own models only pay "Calibrar con mi key": the platform picker never lists them.
+  const options = computed(() => {
+    i18n.lang();
+    return labelled(onlyCandidates(models.value()?.items ?? []).filter(isPlatformModel));
+  });
+  const personalOptions = computed(() => {
+    i18n.lang();
+    return labelled((models.value()?.items ?? []).filter(item => !isPlatformModel(item)));
+  });
+  // A default that the list does not hold is never replaced by another model: the person picks.
+  const defaultMissing = computed(() =>
+    isDefaultMissing(models.value()?.default_deployment_id, options()),
+  );
   return {
-    provide: AUTHORING_SCOPE,
-    useFactory: (): AuthoringScope => {
-      const facade = inject(CohortContextFacade);
-      const id = computed(() => facade.cohort()?.id);
-      return {
-        id,
-        platform: false,
-        rubrics: inject(CourseRubricPacksService).packsResource(id),
-        // Quiet like the rubrics: the flow's catalog callout says a failed read (catalogError).
-        templates: inject(CourseRubricsService).templatesResource(() => !!id(), QUIET_WIRE),
-        hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
-      };
+    id,
+    platform: false,
+    rubrics: inject(CourseRubricPacksService).packsResource(id),
+    // Quiet like the rubrics: the flow's catalog callout says a failed read (catalogError).
+    templates: inject(CourseRubricsService).templatesResource(() => !!id(), QUIET_WIRE),
+    hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
+    models: {
+      options,
+      personalOptions,
+      // The course's default when it is listed; the first when the course names none; nothing
+      // when it names one that is not listed.
+      defaultId: computed(() =>
+        defaultMissing() ? '' : startingModelId(options(), models.value()?.default_deployment_id),
+      ),
+      loading: models.isLoading,
+      failed: computed(() => !!models.error()),
+      defaultMissing,
+      manageLink: computed(() =>
+        id() ? ['/courses', id() ?? '', 'ai-consumption', 'models'] : null,
+      ),
+      reload: () => void models.reload(),
     },
   };
+}
+
+/** @returns the scope of the course on display, for the teacher's creation routes */
+export function courseAuthoringScope(): Provider {
+  return { provide: AUTHORING_SCOPE, useFactory: courseScope };
+}
+
+/** @returns the hub and launch of the course on display, built over its authoring scope */
+function courseCalibration(): CalibrationScope {
+  const base = inject(AUTHORING_SCOPE);
+  const facade = inject(CohortContextFacade);
+  const permissions = inject(PermissionsService);
+  const runsApi = inject(CourseCalibrationRunsService);
+  const packsApi = inject(CourseRubricPacksService);
+  const corrections = inject(GoldenSetCorrectionService);
+  const id = base.id;
+  const cases = inject(CourseGoldenSetsService).goldenSetsResource(id);
+  const groups = runsApi.groupsResource(id, QUIET_WIRE);
+  const active = runsApi.activeResource(id, QUIET_WIRE);
+  const activeRunId = computed(() => active.value()?.calibration_run_id ?? null);
+  const activeRun = inject(ChallengeCalibrationService).runResource(() => {
+    const courseId = id();
+    const runId = activeRunId();
+    return courseId && runId ? { courseId, runId } : undefined;
+  }, QUIET_WIRE);
+  const activeRubricId = computed(() => activeRun.value()?.rubric_version_id ?? null);
+  const canAuthor = computed(() => facade.canWrite() && permissions.can('createCourseRubric'));
+  const canLaunch = computed(() => facade.canWrite() && permissions.can('startCourseCalibration'));
+  const courseId = (): string => id() ?? '';
+
+  return {
+    ...base,
+    cases,
+    casesFor: rubricId => casesForRubric(cases.value()?.items ?? [], rubricId),
+    runs: {
+      groups: computed(() => groups.value()?.items),
+      isLoading: groups.isLoading,
+      error: groups.error,
+      reload: () => void groups.reload(),
+      numbers: runId =>
+        runsApi
+          .metrics(courseId(), runId)
+          .pipe(
+            map(answer => ({ metrics: answer.metrics ?? [], byCriterion: [], promotion: null })),
+          ),
+    },
+    // The platform start keeps its five arguments: only a run paid by the teacher's key adds one.
+    start: (rubricId, casesId, deploymentId, key, personalKey) =>
+      personalKey
+        ? runsApi.start(courseId(), rubricId, casesId, key, deploymentId, personalKey)
+        : runsApi.start(courseId(), rubricId, casesId, key, deploymentId),
+    publishCorrections: (baseVersionId, changes) =>
+      corrections.publishCorrections(courseId(), baseVersionId, changes),
+    retireRubric: versionId => packsApi.retire(courseId(), versionId),
+    // `loading` until the server answers; a 404 means the course has no active calibration.
+    state: computed(() => {
+      if (active.value()) return 'active';
+      const error = active.error();
+      if (error) return isNotFound(error) ? 'inactive' : 'unknown';
+      return active.isLoading() || !id() ? 'loading' : 'inactive';
+    }),
+    currentName: computed(() => {
+      const pack = base.rubrics.value()?.items.find(item => item.id === activeRubricId());
+      return pack ? `${pack.name} · v${pack.version}` : '';
+    }),
+    activeRubricId,
+    currentCasesId: signal(null).asReadonly(),
+    activeRunId,
+    evaluatorName: null,
+    canAuthor,
+    canLaunch,
+    canWriteCases: canLaunch,
+    readOnly: computed(() => !facade.canWrite()),
+    capabilities: {
+      canActivate: true,
+      canChangeRubric: true,
+      showCourseHeader: true,
+      confirmRelaunch: false,
+    },
+    launchLink: computed(() => [...base.hubLink(), 'launch']),
+    createLink: computed(() => [...base.hubLink(), 'create']),
+    newCasesLink: computed(() => [...base.hubLink(), 'cases']),
+    reloadState: () => void active.reload(),
+  };
+}
+
+/** @returns the course's authoring and calibration scopes, for the hub and the launch */
+export function courseCalibrationScope(): Provider[] {
+  return [courseAuthoringScope(), { provide: CALIBRATION_SCOPE, useFactory: courseCalibration }];
 }

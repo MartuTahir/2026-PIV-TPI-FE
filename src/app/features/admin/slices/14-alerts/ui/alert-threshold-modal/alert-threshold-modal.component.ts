@@ -32,6 +32,12 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, unitText } from '../../data-access/alert-labels';
 
 /**
+ * Shortest valid duration and distance between two valid ones, in minutes (the backend accepts a
+ * duration only when it is at least 15 and a multiple of 15).
+ */
+const DURATION_STEP_MINUTES = 15;
+
+/**
  * Presentational form to create or edit an alert threshold, shown in a drawer over the page
  * (the thresholds table stays behind it).
  */
@@ -85,6 +91,12 @@ export class AlertThresholdModalComponent {
   readonly modalClosed = output<void>();
 
   readonly indicators = ALERT_INDICATORS;
+
+  /**
+   * Shortest duration and distance between two valid ones: the `min` and `step` of the field, so its
+   * − and + move between multiples of 15.
+   */
+  readonly durationStep = DURATION_STEP_MINUTES;
 
   readonly isEditing = computed(() => this.initialThreshold() !== null);
 
@@ -333,7 +345,7 @@ export class AlertThresholdModalComponent {
     if (!Number.isFinite(duration) || !Number.isInteger(duration)) {
       return this.t('invalidNumber');
     }
-    if (duration < 15 || duration % 15 !== 0) {
+    if (duration < DURATION_STEP_MINUTES || duration % DURATION_STEP_MINUTES !== 0) {
       return this.t('durationMinMultiple');
     }
     return '';

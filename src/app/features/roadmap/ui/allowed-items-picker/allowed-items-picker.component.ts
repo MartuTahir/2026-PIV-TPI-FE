@@ -30,6 +30,7 @@ import type {
 } from '../../../marketplace/data-access/catalog-manage.models';
 import { itemIconOf } from '../../../marketplace/data-access/item-icon';
 import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Market item types a challenge can restrict; a life is used outside the attempt. */
 export const ALLOWED_ITEM_TYPES = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'] as const;
@@ -68,11 +69,6 @@ export interface AllowedItemRow {
 
 function isAllowedItemType(value: string): value is AllowedItemType {
   return (ALLOWED_ITEM_TYPES as readonly string[]).includes(value);
-}
-
-/** Lower case without accents, so "pocion" finds "Poción". */
-function searchable(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /**
@@ -118,6 +114,17 @@ export class AllowedItemsPickerComponent {
   readonly showEffect = input(true);
   /** Effects the node allows. */
   readonly selected = model<ItemEffect[]>([]);
+  /**
+   * Effects the linked challenge allows, so the node can only narrow them (issue #1954): `null`
+   * offers every effect, `[]` means the challenge takes no item, and a list leaves the rest out.
+   */
+  readonly availableEffects = input<readonly ItemEffect[] | null>(null);
+
+  /** Whether the challenge takes no item at all, so nothing here can be ticked. */
+  readonly noneAvailable = computed(() => this.availableEffects()?.length === 0);
+
+  /** Whether some effect of the list cannot be allowed, to explain why its rows are off. */
+  readonly someUnavailable = computed(() => this.rows().some(row => !this.isAvailable(row)));
 
   readonly search = signal('');
   readonly typeFilter = signal<ItemTypeFilter>('ALL');
@@ -177,10 +184,10 @@ export class AllowedItemsPickerComponent {
 
   /** Rows that pass the name search and the type filter, ordered by type and then by name. */
   readonly filteredRows = computed(() => {
-    const query = searchable(this.search().trim());
+    const query = foldText(this.search().trim());
     const type = this.typeFilter();
     return this.rows()
-      .filter(row => (type === 'ALL' || row.type === type) && searchable(row.name).includes(query))
+      .filter(row => (type === 'ALL' || row.type === type) && foldText(row.name).includes(query))
       .sort(
         (a, b) =>
           ALLOWED_ITEM_TYPES.indexOf(a.type) - ALLOWED_ITEM_TYPES.indexOf(b.type) ||
@@ -192,9 +199,16 @@ export class AllowedItemsPickerComponent {
     () => this.search().trim() !== '' || this.typeFilter() !== 'ALL',
   );
 
-  /** Effects of the rows on screen; "select all" acts on them, like the filters show. */
+  /**
+   * Effects of the rows on screen that the challenge allows; "select all" acts on them, like the
+   * filters show, and never ticks one the challenge leaves out.
+   */
   readonly visibleEffects = computed(() => [
-    ...new Set(this.filteredRows().map(row => row.effect)),
+    ...new Set(
+      this.filteredRows()
+        .filter(row => this.isAvailable(row))
+        .map(row => row.effect),
+    ),
   ]);
 
   /** Ticked only while every row on screen is, so it follows the rows ticked by hand. */
@@ -264,7 +278,18 @@ export class AllowedItemsPickerComponent {
     return this.selected().includes(row.effect);
   }
 
+  /** Whether the challenge lets the node allow this row's effect. */
+  isAvailable(row: AllowedItemRow): boolean {
+    const available = this.availableEffects();
+    return available === null || available.includes(row.effect);
+  }
+
+  /**
+   * Ticks or unticks a row. A row the challenge leaves out cannot be ticked; one a node saved
+   * before the challenge changed can still be unticked, and opening the editor never drops it.
+   */
   toggle(row: AllowedItemRow): void {
+    if (!this.isAvailable(row) && !this.isSelected(row)) return;
     this.selected.update(current =>
       current.includes(row.effect)
         ? current.filter(effect => effect !== row.effect)

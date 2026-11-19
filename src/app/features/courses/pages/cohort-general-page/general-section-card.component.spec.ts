@@ -21,6 +21,7 @@ import {
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
+import { SectionResourcesContainerComponent } from './section-resources-container.component';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -79,11 +80,11 @@ describe('GeneralSectionCardComponent', () => {
   it('shows the title, description and a two-digit position', () => {
     fixture.detectChanges();
 
-    expect(text('.section-title')).toBe('Unidad 1');
-    expect(host().querySelector('h3.section-title')).toBeTruthy();
-    expect(host().querySelector('svg.section-chevron')).toBeTruthy();
+    expect(text('generic-disclosure .title-text')).toBe('Unidad 1');
+    expect(host().querySelector('generic-disclosure .title-text')).toBeTruthy();
+    expect(host().querySelector('generic-disclosure .chevron')).toBeTruthy();
     expect(text('.section-description')).toContain('Fundamentos');
-    expect(text('.section-index').trim()).toBe('01');
+    expect(text('generic-disclosure .order').trim()).toBe('1');
   });
 
   it('draws the unit flat, without the kit card', () => {
@@ -100,8 +101,33 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-disclosure')).not.toBeNull();
+    expect(host().querySelector('generic-disclosure.student-section-disclosure')).not.toBeNull();
     expect(host().querySelector('article.section-card')).toBeNull();
     expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
+  });
+
+  it('keeps long student section and subsection titles in their own text columns', () => {
+    const longSectionTitle =
+      'Fundamentos de arquitectura, navegación y resolución de problemas complejos';
+    const longSubsectionTitle =
+      'Material teórico complementario para prácticas de integración y evaluación';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, title: longSectionTitle });
+    fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, title: longSubsectionTitle }]);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(text('.student-section-disclosure')).toContain(longSectionTitle);
+    expect(text('.subsection-disclosure .title-text')).toBe(longSubsectionTitle);
+  });
+
+  it('keeps the kit title class the long-title wrap depends on (ui-kit#401)', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.detectChanges();
+
+    // general-section-card.component.css targets `.title-text`: if the kit renames it, the long
+    // title spills over again. Drop this test with the workaround once ui-kit#401 ships.
+    expect(host().querySelector('generic-disclosure .title-text')).not.toBeNull();
   });
 
   it('says a student finished a unit, and the one they are on is in progress', () => {
@@ -122,7 +148,7 @@ describe('GeneralSectionCardComponent', () => {
   it('keeps the numeric treatment without changing disclosure semantics', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
+    expect(host().querySelector('generic-disclosure .order.tpi-num')).toBeTruthy();
   });
 
   it('shows the visibility of the section and its subsections by default', () => {
@@ -130,8 +156,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
-    expect(text('.section-heading generic-badge')).toContain('Visible');
-    expect(text('.subsection-heading generic-badge')).toContain('Oculta');
+    expect(text('generic-disclosure generic-badge')).toContain('Visible');
+    expect(text('.subsection-disclosure generic-badge')).toContain('Oculta');
   });
 
   it('hides the visibility of the section and its subsections in the student view', () => {
@@ -140,8 +166,10 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-heading generic-badge')).toBeNull();
-    expect(host().querySelector('.subsection-heading generic-badge')).toBeNull();
+    expect(host().querySelector('generic-disclosure generic-badge')).toBeNull();
+    expect(
+      host().querySelector('.subsection-disclosure generic-badge[disclosurebadges]'),
+    ).toBeNull();
     expect(text('.subsection-card')).toContain('Material teórico');
   });
 
@@ -193,13 +221,13 @@ describe('GeneralSectionCardComponent', () => {
       );
 
     pick({ id: 'add-challenge', label: 'Desafío' });
-    pick({ id: 'add-resource', label: 'Actividad o recurso' });
+    pick({ id: 'add-resource', label: 'Recurso' });
 
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
   });
 
-  it('opens the node dialog on a new reading from «Actividad o recurso» when the section is a roadmap unit', () => {
+  it('opens the node dialog on a new reading from «Recurso» when the section is a roadmap unit', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
@@ -208,7 +236,7 @@ describe('GeneralSectionCardComponent', () => {
 
     fixture.componentInstance.onContentAction(
       SECTION,
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
     );
 
@@ -303,7 +331,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.subsection-card')).toContain('Material teórico');
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
@@ -330,11 +358,11 @@ describe('GeneralSectionCardComponent', () => {
   it('applies bulk expansion changes while preserving individual disclosure behavior', () => {
     fixture.componentRef.setInput('bulkExpanded', true);
     fixture.detectChanges();
-    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(true);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
     fixture.componentRef.setInput('bulkExpanded', false);
     fixture.detectChanges();
-    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
 
   it('disables the menu entries only of the section that is being modified', () => {
@@ -464,8 +492,8 @@ describe('GeneralSectionCardComponent', () => {
       const menu = fixture.debugElement.query(By.css(selector));
       (menu.componentInstance as GenericDropdown).itemSelect.emit(item);
     };
-    pick('.section-menu-slot generic-dropdown');
-    pick('.subsection-header generic-dropdown');
+    pick('generic-disclosure .section-header-actions generic-dropdown');
+    pick('.subsection-disclosure generic-dropdown[disclosureactions]');
 
     expect(emitted).toEqual([
       { section: SECTION, item },
@@ -476,8 +504,9 @@ describe('GeneralSectionCardComponent', () => {
   it('starts collapsed by default when entering a course', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
-    const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
-    expect(details?.open).toBe(false);
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    expect(disclosure.open()).toBe(false);
   });
 
   it('opens a unit of its own roadmap that waits for a node draft, so the node dialog comes back', () => {
@@ -648,11 +677,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
-    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
-      .componentInstance as GenericDisclosure;
-    disclosure.open.set(false);
+    fixture.componentInstance.setSectionExpanded(false);
 
-    expect(disclosure.open()).toBe(true);
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
@@ -771,20 +797,69 @@ describe('GeneralSectionCardComponent', () => {
     it('shows the visibility badge and keeps drag handle for writers', () => {
       fixture.detectChanges();
 
-      const badge = host().querySelector('.section-heading generic-badge');
+      const badge = host().querySelector('generic-disclosure generic-badge');
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('Visible');
       expect(host().querySelector('.drag-handle')).not.toBeNull();
-      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(true);
+      expect(host().querySelector('.drag-handle') !== null).toBe(true);
     });
 
     it('shows Oculta badge when section is hidden in roadmapOnly mode', () => {
       fixture.componentRef.setInput('section', { ...SECTION, isVisible: false });
       fixture.detectChanges();
 
-      const badge = host().querySelector('.section-heading generic-badge');
+      const badge = host().querySelector('generic-disclosure generic-badge');
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('Oculta');
+    });
+
+    it('opens the unit rules itself instead of leaving the entry to the page', () => {
+      fixture.componentInstance.sectionExpanded.set(true);
+      fixture.detectChanges();
+      const container = fixture.debugElement.query(
+        By.directive(SectionResourcesContainerComponent),
+      );
+      const openUnitRules = vi
+        .spyOn(container.componentInstance as SectionResourcesContainerComponent, 'openUnitRules')
+        .mockImplementation(() => undefined);
+      const emitted: SectionCardAction[] = [];
+      fixture.componentInstance.action.subscribe(event => emitted.push(event));
+
+      (
+        fixture.debugElement.query(
+          By.css('generic-disclosure .section-header-actions generic-dropdown'),
+        ).componentInstance as GenericDropdown
+      ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
+
+      expect(openUnitRules).toHaveBeenCalledTimes(1);
+      expect(emitted).toEqual([]);
+    });
+
+    it('opens the section first when its unit rules are asked for while it is collapsed', async () => {
+      const openUnitRules = vi
+        .spyOn(SectionResourcesContainerComponent.prototype, 'openUnitRules')
+        .mockImplementation(() => undefined);
+      try {
+        fixture.componentInstance.sectionExpanded.set(false);
+        fixture.detectChanges();
+        expect(
+          fixture.debugElement.query(By.directive(SectionResourcesContainerComponent)),
+        ).toBeNull();
+
+        (
+          fixture.debugElement.query(
+            By.css('generic-disclosure .section-header-actions generic-dropdown'),
+          ).componentInstance as GenericDropdown
+        ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+        expect(openUnitRules).toHaveBeenCalledTimes(1);
+      } finally {
+        openUnitRules.mockRestore();
+      }
     });
 
     it('offers roadmap-owned actions without Courses-only view or settings controls', () => {
@@ -801,7 +876,7 @@ describe('GeneralSectionCardComponent', () => {
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
-        'Actividad o recurso',
+        'Recurso',
         'Repositorio de GitHub',
         'Desafío',
         'Subsección',

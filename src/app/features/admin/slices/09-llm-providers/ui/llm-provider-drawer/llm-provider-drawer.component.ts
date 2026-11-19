@@ -35,6 +35,7 @@ import {
   NewProvider,
   ProviderCard,
   ProviderProtocol,
+  SECRET_MAX_LENGTH,
 } from '../../data-access/llm-provider.models';
 import {
   FIXED_DESTINATIONS,
@@ -164,7 +165,21 @@ export class LlmProviderDrawerComponent {
 
   /** Non-secret fields (configuration) and secret fields (the key), as the protocol declares. */
   readonly configFields = computed(() =>
-    (this.protocol()?.credentialFields ?? []).filter(field => !field.secret),
+    (this.protocol()?.credentialFields ?? []).filter(field => {
+      if (field.secret) return false;
+      if (field.key !== 'sessionHeader') return true;
+      const saved = this.mode() === 'edit' && !!this.card()?.configuration['sessionHeader'];
+      const selected = this.mode() === 'add' && this.preset() === 'opencode';
+      try {
+        return (
+          saved ||
+          selected ||
+          new URL(this.value('baseUrl')).hostname.toLowerCase() === 'opencode.ai'
+        );
+      } catch {
+        return saved || selected;
+      }
+    }),
   );
   readonly secretFields = computed(() =>
     (this.protocol()?.credentialFields ?? []).filter(field => field.secret),
@@ -339,6 +354,7 @@ export class LlmProviderDrawerComponent {
       ...current,
       [NAME]: preset?.name ?? '',
       baseUrl: preset?.baseUrl ?? '',
+      sessionHeader: preset?.sessionHeader ?? '',
     }));
   }
 
@@ -453,12 +469,18 @@ export class LlmProviderDrawerComponent {
       this.mode() === 'rotate'
         ? this.secretFields()
         : [...this.configFields(), ...(this.mode() === 'edit' ? [] : this.secretFields())];
+    const secretKeys = new Set(this.secretFields().map(secret => secret.key));
     for (const field of fields) {
       const value = this.value(field.key).trim();
       if (field.required && !value) {
         errors[field.key] = required;
       } else if (field.key === 'baseUrl' && value && !HTTPS.test(value)) {
         errors[field.key] = this.i18n.t('admin.llm.providers.drawer.httpsOnly');
+      } else if (secretKeys.has(field.key) && value.length > SECRET_MAX_LENGTH) {
+        // Refused, not cut: a truncated paste would be a corrupted key that passes "required".
+        errors[field.key] = this.i18n.t('admin.llm.providers.drawer.secretTooLong', {
+          max: SECRET_MAX_LENGTH,
+        });
       }
     }
     this.invalid.set(errors);

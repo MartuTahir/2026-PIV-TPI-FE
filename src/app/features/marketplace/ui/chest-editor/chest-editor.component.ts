@@ -18,7 +18,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericConfirmModal,
   GenericStepper,
   GenericStep,
 } from '@2026-p4-fe/ui';
@@ -31,6 +30,7 @@ import {
   ChestPrizeValues,
   addChestEditorCoinsPrize,
   addChestEditorPrize,
+  addChestEditorXpPrize,
   chestEditorActions,
   chestEditorChangedFields,
   chestEditorFieldStep,
@@ -40,6 +40,7 @@ import {
   emptyChestEditorForm,
   isChestDataStepValid,
   isChestEditorDirty,
+  isChestEditorItemPrize,
   removeChestEditorOffer,
   removeChestEditorPrize,
   resuggestChestRarities,
@@ -115,7 +116,6 @@ const ACTION_KEYS: Readonly<Record<ChestEditorAction, { idle: string; busy: stri
     ChestStepRaritiesComponent,
     ChestStepReviewComponent,
     GenericCallout,
-    GenericConfirmModal,
     TPipe,
   ],
   templateUrl: './chest-editor.component.html',
@@ -295,8 +295,6 @@ export class ChestEditorComponent {
     return this.i18n.t(busy === 'reload' ? `${ACTIONS}.reloading` : ACTION_KEYS[busy].busy);
   });
 
-  readonly publishConfirmOpen = signal(false);
-
   /** The last action sent, which "Reintentar" sends again. */
   private readonly lastAction = signal<ChestEditorAction | null>(null);
 
@@ -362,7 +360,8 @@ export class ChestEditorComponent {
 
   /**
    * Runs an action of the review step. Every step is checked first, and the first invalid one
-   * opens; publishing asks first, like the chest list (CA2).
+   * opens. Publishing does not ask again here: the professor already went through the review step,
+   * and only the card and the row of the chest list confirm it (CA2, US-14145 #14228).
    */
   act(action: ChestEditorAction): void {
     if (this.isBusy()) return;
@@ -373,16 +372,7 @@ export class ChestEditorComponent {
         return;
       }
     }
-    if (action === 'publish') {
-      this.publishConfirmOpen.set(true);
-      return;
-    }
     this.send(action);
-  }
-
-  confirmPublish(): void {
-    this.publishConfirmOpen.set(false);
-    this.send('publish');
   }
 
   /** The way out of the failed action: send it again, or read the chest again. */
@@ -406,7 +396,7 @@ export class ChestEditorComponent {
     const prizeNames = this.prizeItems()
       .filter((_, index) => {
         const prize = form.prizes[index];
-        return prize.kind === 'COINS' || prize.sourceOfferId != null;
+        return !isChestEditorItemPrize(prize) || prize.sourceOfferId != null;
       })
       .map(item => item.name);
     this.submitted.emit({
@@ -446,6 +436,12 @@ export class ChestEditorComponent {
   addCoinsPrize(amount: number): void {
     if (this.frozen()) return;
     this.change(current => addChestEditorCoinsPrize(current, amount));
+  }
+
+  /** Adds an XP prize of the typed amount (DEC-033). */
+  addXpPrize(amount: number): void {
+    if (this.frozen()) return;
+    this.change(current => addChestEditorXpPrize(current, amount));
   }
 
   removePrize(prizeId: number): void {

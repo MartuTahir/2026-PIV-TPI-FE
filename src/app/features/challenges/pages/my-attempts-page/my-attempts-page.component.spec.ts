@@ -1,8 +1,10 @@
+import { AttemptLifeOutcomeService } from '../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -80,6 +82,22 @@ describe('MyAttemptsPageComponent', () => {
     reload.mockClear();
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         provideRouter([]),
         provideFakeI18n({
           'common.actions.backTo': 'Volver a {{ name }}',
@@ -93,7 +111,8 @@ describe('MyAttemptsPageComponent', () => {
           provide: CoursesService,
           useValue: {
             getMyCohortsResource: (): typeof cohorts => cohorts,
-            getCohortById: () => of({ courseBaseName: 'Programación IV' }),
+            getCohortById: (): Observable<{ courseBaseName: string }> =>
+              of({ courseBaseName: 'Programación IV' }),
           },
         },
         {

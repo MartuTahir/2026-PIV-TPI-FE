@@ -22,6 +22,6 @@
       {{ 'admin.llm.providers.remove.inUseBody' | t }}
     </generic-callout>
   } @else {
-    <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
+    <p class="text">{{ body() ?? ('admin.llm.providers.remove.body' | t) }}</p>
   }
 </generic-confirm-modal>

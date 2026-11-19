@@ -118,6 +118,9 @@ span {
   height: 63px;
   left: calc(50% - 75px);
   bottom: -20px;
+
+  /* Hide a stray red pixel fragment above the map artwork. */
+  clip-path: inset(8px 0 0);
   background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/decorations/map_bottom.png')
     no-repeat;
 }

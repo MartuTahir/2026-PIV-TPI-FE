@@ -18,6 +18,8 @@ function unit(
     itemInstanceId: id,
     itemName: `Item ${id}`,
     itemType: 'SHIELD',
+    applicableChallengeScope: 'ALL',
+    usableInExams: true,
     status,
     createdDatetime: '2026-10-19T10:00:00Z',
     ...extra,

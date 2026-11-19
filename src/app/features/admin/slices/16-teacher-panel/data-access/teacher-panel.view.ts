@@ -39,6 +39,7 @@ import {
   countTrends,
   describeRiskFactors,
   riskTrendOf,
+  severityOf,
 } from './teacher-panel.models';
 
 /**
@@ -61,12 +62,8 @@ export const NO_ACTIVITY_LABEL = 'Sin actividad';
 
 /** Shown where a student has no legajo, or the account is unknown. */
 export const NO_LEGAJO_LABEL = '—';
-
 /** Name shown for a student whose account the users directory does not know. */
 export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
-
-/** Students listed per page. */
-export const STUDENT_PAGE_SIZE = 10;
 
 /** Default zone used only by pure view helpers when no Angular formatter is supplied by a caller. */
 const DEFAULT_TIME_ZONE = 'America/Argentina/Cordoba';
@@ -133,6 +130,7 @@ const TREND_GROUP_LABELS: Readonly<Record<RiskTrend, string>> = {
   WORSENED: 'Empeoraron',
   IMPROVED: 'Mejoraron',
   SAME: 'Sin cambios',
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   UNKNOWN: 'Primera medición',
 };
 
@@ -241,6 +239,10 @@ export interface StudentRowView {
   courseId: string;
   /** Name of the account, or a notice that the account is unknown. */
   name: string;
+  /** Name as the student table lists it: "Last names, First names"; the notice for an unknown account. */
+  listName: string;
+  /** What the student column sorts by: last names, then first names; the notice for an unknown account. */
+  sortName: string;
   /** Email of the account; empty when it is unknown or private. The student id is never shown. */
   email: string;
   /** False when the users directory does not know the account. */
@@ -250,6 +252,8 @@ export interface StudentRowView {
   avatarUrl?: string;
   /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
   riskWords: string;
+  /** Position of the risk by severity (0 is the most severe), which the status column sorts by. */
+  riskRank: number;
   riskTone: ArcadeTone;
   progressTone: ProgressTone;
   /** Risk factors one by one, for the detail. */
@@ -312,7 +316,8 @@ export function buildStudentActions(
       ? challengesPassed === 1
         ? i18n.t('admin.teacherPanel.actions.passedSingle')
         : i18n.t('admin.teacherPanel.actions.passedPlural', { count: challengesPassed })
-      : `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.passedDetail')
@@ -333,11 +338,13 @@ export function buildStudentActions(
       ? student.failed === 1
         ? i18n.t('admin.teacherPanel.actions.failedSingle')
         : i18n.t('admin.teacherPanel.actions.failedPlural', { count: student.failed })
-      : `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.failedDetail')
-      : 'Intentos pendientes de superación.';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Intentos pendientes de superación.';
 
     actions.push({
       id: `act-fail-${student.studentId}`,
@@ -352,7 +359,8 @@ export function buildStudentActions(
   if (student.livesExhausted > 0) {
     const actionText = i18n
       ? i18n.t('admin.teacherPanel.actions.livesExhausted')
-      : 'Agotó vidas en la plataforma';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Agotó vidas en la plataforma';
 
     const detailText = i18n
       ? student.livesExhausted === 1
@@ -360,7 +368,8 @@ export function buildStudentActions(
         : i18n.t('admin.teacherPanel.actions.livesExhaustedDetailPlural', {
             count: student.livesExhausted,
           })
-      : `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
 
     actions.push({
       id: `act-lives-${student.studentId}`,
@@ -375,7 +384,8 @@ export function buildStudentActions(
   if (student.lastActivityAt) {
     const actionText = i18n
       ? i18n.t('admin.teacherPanel.actions.lastActivity')
-      : 'Última actividad en el curso';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Última actividad en el curso';
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.lastActivityDetail', { name: studentName })
@@ -431,7 +441,11 @@ export function toStudentRows(
     const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n, formatter);
+    const shownName: string = name === '' ? unknownName : name;
+    const firstNames: string = identity?.firstNames ?? '';
+    const lastNames: string = identity?.lastNames ?? '';
+    const hasSplitName: boolean = firstNames !== '' || lastNames !== '';
+    const actions = buildStudentActions(student, shownName, i18n, formatter);
     const passedText = i18n?.has('admin.teacherPanel.passedPlural')
       ? student.passed === 1
         ? i18n.t('admin.teacherPanel.passedSingle')
@@ -450,12 +464,17 @@ export function toStudentRows(
     return {
       studentId: student.studentId,
       courseId: student.courseId,
-      name: name === '' ? unknownName : name,
+      name: shownName,
+      listName: hasSplitName
+        ? [lastNames, firstNames].filter(part => part !== '').join(', ')
+        : shownName,
+      sortName: hasSplitName ? `${lastNames} ${firstNames}`.trim() : shownName,
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       ...(identity?.avatarUrl ? { avatarUrl: identity.avatarUrl } : {}),
       riskWords: riskWords(student.riskLevel, i18n),
+      riskRank: severityOf(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel
         ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
@@ -557,41 +576,94 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
   return { page: current, from, to, pageCount };
 }
 
-/** Columns of the student table. Every cell is plain text, which is all the kit table prints. */
+/**
+ * Columns of the student table. Every data column sorts from its header; the kit table sorts the
+ * value of the row under the column key, so `toTableRows` keeps there what the column sorts by and
+ * the words in `<key>Text`.
+ */
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
-  { key: 'legajo', header: 'Legajo' },
-  { key: 'student', header: 'Alumno' },
-  { key: 'challenges', header: 'Intentos' },
-  { key: 'status', header: 'Estado académico' },
-  { key: 'gamification', header: 'Gamificación' },
+  { key: 'legajo', header: 'Legajo', sortable: true },
+  { key: 'student', header: 'Alumno', sortable: true },
+  { key: 'challenges', header: 'Intentos', sortable: true },
+  { key: 'passed', header: 'Aprobados', sortable: true },
+  { key: 'failed', header: 'Reprobados', sortable: true },
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+  { key: 'status', header: 'Estado académico', sortable: true },
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+  { key: 'gamification', header: 'Gamificación', sortable: true },
 ];
 
+/** Key of the gamification column, which is left out when no student has gamification data. */
+const GAMIFICATION_COLUMN = 'gamification';
+
 /**
- * Returns localized student table columns when an i18n dictionary is active.
+ * Whether any student of the panel has something the gamification column can draw: a level, a
+ * balance of coins, or lives with a maximum to draw them against. The backend does not send level,
+ * XP or coins today, so without lives the column would be a column of dashes: the page leaves it
+ * out instead of inventing values. XP on its own does not count: the cell draws it nowhere (it
+ * only goes with a level), so a column kept for it would still be a column of dashes.
+ *
+ * @param students students as the panel lists them
+ * @param livesConfig effective PAR-12 of the cohort, as the panel reports it
+ */
+export function hasGamificationData(
+  students: readonly StudentActivitySummary[],
+  livesConfig?: LivesConfig | null,
+): boolean {
+  const configMaxLives = asMaxLives(livesConfig?.maxLives);
+  return students.some(student => {
+    const lives = asLives(
+      student.currentLives !== undefined ? student.currentLives : student.lives,
+    );
+    const maxLives = configMaxLives ?? asMaxLives(student.maxLives);
+    return (
+      (student.level ?? null) !== null ||
+      (student.coins ?? null) !== null ||
+      (lives !== null && maxLives !== null)
+    );
+  });
+}
+
+/**
+ * Returns localized student table columns when an i18n dictionary is active. The attempts are
+ * three columns (all of them, the passed ones and the failed ones), each with a help text when the
+ * dictionary has one, so a count is never read as another.
  *
  * @param withCourse adds the course of each row, for the panel of the whole platform
- * @param withLegajo shows the student file id; the users directory keeps the file id from a
- *   PROFESSOR, so the column is left out for them instead of a column full of dashes
+ * @param withAccountData shows the student file id and the email; users-service only gives both to an
+ *   ADMIN (the same role that reads the panel of the whole platform), so for a PROFESSOR the two
+ *   columns are left out instead of being columns full of dashes
+ * @param withGamification shows the gamification column; false when no student has data for it
  */
 export function buildStudentTableColumns(
   i18n?: I18nPort,
   withCourse = false,
-  withLegajo = true,
+  withAccountData = true,
+  withGamification = true,
 ): GenericTableColumn[] {
   const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
-  const header = (column: GenericTableColumn): GenericTableColumn =>
-    localized
-      ? { key: column.key, header: i18n.t(`admin.teacherPanel.columns.${column.key}`) }
-      : column;
+  const header = (column: GenericTableColumn): GenericTableColumn => {
+    if (!localized) {
+      return column;
+    }
+    const helpKey = `admin.teacherPanel.columnHelp.${column.key}`;
+    return {
+      key: column.key,
+      header: translatedOr(i18n, `admin.teacherPanel.columns.${column.key}`, column.header),
+      sortable: column.sortable,
+      ...(i18n.has(helpKey) ? { help: i18n.t(helpKey) } : {}),
+    };
+  };
   const course: GenericTableColumn = localized
-    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }
-    : { key: 'course', header: 'Curso' };
+    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course'), sortable: true }
+    : { key: 'course', header: 'Curso', sortable: true };
   const base = STUDENT_TABLE_COLUMNS.map(header);
+  // Legajo, student and email identity data come first, then course and metrics.
   return [
-    ...(withLegajo ? [base[0]] : []),
+    ...(withAccountData ? [base[0]] : []),
     base[1],
     ...(withCourse ? [course] : []),
-    ...base.slice(2),
+    ...base.slice(2).filter(column => withGamification || column.key !== GAMIFICATION_COLUMN),
   ];
 }
 
@@ -668,14 +740,80 @@ export function toTableRows(
     }
     return {
       id: courseName ? platformRowKey(row.courseId, row.studentId) : row.studentId,
-      legajo: row.legajo,
-      student: row.email ? `${row.name} · ${row.email}` : row.name,
+      legajo: legajoSortValue(row.legajo),
+      legajoText: row.legajo,
+      student: row.sortName,
+      studentText: row.listName,
+      email: row.email,
       ...(courseName ? { course: courseName(row.courseId) } : {}),
-      challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
-      status: row.riskWords,
-      gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
+      // Each sortable cell holds what its column sorts by, and `<key>Text` the words it shows.
+      challenges: row.attempts,
+      challengesText: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
+      // The cell draws the share of the attempts that passed, so the column sorts by that share
+      // (2 of 2 above 10 of 30), never by the count. The failed cell is a plain count.
+      passed: passedShare(row),
+      failed: row.failed,
+      status: row.riskRank,
+      statusText: row.riskWords,
+      gamification: gamificationRank(row),
+      gamificationText: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
+}
+
+/**
+ * Share of the attempts of a student that passed, from 0 to 100: what the progress bar of the
+ * passed column draws (`passed` over `progressMax`), so a student without attempts is at 0.
+ */
+function passedShare(row: Pick<StudentRowView, 'passed' | 'progressMax'>): number {
+  return row.progressMax > 0 ? (row.passed / row.progressMax) * 100 : 0;
+}
+
+/** Most digits a legajo can have and still be an exact number (`Number.MAX_SAFE_INTEGER` has 16). */
+const MAX_NUMERIC_LEGAJO_DIGITS = 15;
+
+/**
+ * What the legajo column sorts by. The kit compares two cells as numbers only when both are
+ * numbers, and as text otherwise, so a legajo made only of digits travels as a number ("99999"
+ * before "100000") and any other one as text ("L-1234"). A list that mixes both kinds compares each
+ * mixed pair as text, which can place a numeric legajo among the textual ones by its digits as
+ * words; the legajo is free text on the account (up to 20 characters), so that case stays as it is.
+ * The words with their leading zeros are kept in `legajoText`. A student without legajo sorts
+ * as an empty text, before every other one when ascending.
+ */
+export function legajoSortValue(legajo: string): number | string {
+  if (legajo === NO_LEGAJO_LABEL) {
+    return '';
+  }
+  const digitsOnly: boolean = /^\d+$/.test(legajo);
+  return digitsOnly && legajo.length <= MAX_NUMERIC_LEGAJO_DIGITS ? Number(legajo) : legajo;
+}
+
+/** Gamification value of a student without a level: below every real level. */
+const NO_GAMIFICATION_RANK = -1;
+
+/**
+ * What the gamification column sorts by: the level, plus how far the student is through it (the
+ * XP over the XP of the level, never reaching the next level). A student without a level ranks
+ * below all the others.
+ */
+export function gamificationRank(
+  row: Pick<StudentRowView, 'level' | 'currentXp' | 'levelXp'>,
+): number {
+  if (row.level === null || !Number.isFinite(row.level)) {
+    return NO_GAMIFICATION_RANK;
+  }
+  if (
+    row.currentXp === null ||
+    row.levelXp === null ||
+    !Number.isFinite(row.currentXp) ||
+    !Number.isFinite(row.levelXp) ||
+    row.levelXp <= 0
+  ) {
+    return row.level;
+  }
+  const progress: number = Math.min(Math.max(row.currentXp / row.levelXp, 0), 0.999);
+  return row.level + progress;
 }
 
 /** Student ids of the given table rows; a row without a text id is left out. */
@@ -827,6 +965,7 @@ function panelFailureOf(error: unknown): PanelFailure {
     case HTTP_FORBIDDEN:
       return {
         title: 'Sin acceso a este curso',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'No tenés permiso para ver el panel de este curso.',
         retryable: false,
       };
@@ -834,18 +973,22 @@ function panelFailureOf(error: unknown): PanelFailure {
       return {
         title: 'No encontramos este curso en el panel',
         message:
+          // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
           'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:
       return {
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         title: 'Identificador de curso inválido',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
         retryable: false,
       };
     default:
       return {
         title: 'No se pudo cargar el panel',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
         retryable: true,
       };

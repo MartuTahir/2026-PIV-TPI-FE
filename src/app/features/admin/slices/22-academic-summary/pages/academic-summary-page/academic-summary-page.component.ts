@@ -6,6 +6,8 @@ import {
   OnInit,
   computed,
   inject,
+  input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -17,13 +19,19 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { TPipe } from '../../../../../../core/i18n';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
@@ -43,10 +51,13 @@ import { AcademicKpiSummaryComponent } from '../../ui/academic-kpi-summary/acade
 /** Polling interval for whole-organization academic summary data (30 seconds). */
 export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
 
+export const ACADEMIC_SUMMARY_VIEW_KEY = 'tpi.academicSummary.viewMode';
+
 @Component({
   selector: 'app-academic-summary-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericTitle,
     GenericCallout,
     GenericEmptyState,
@@ -78,13 +89,22 @@ export class AcademicSummaryPageComponent implements OnInit {
   private loadSubscription?: Subscription;
   private stopPollingFn?: () => void;
 
-  readonly selectedCourseId = signal<string>('');
+  /** Course a link asks for (`?courseId=`), such as the risk links of the home. */
+  readonly courseId = input<string | undefined>(undefined);
+  /** Course picked in the filter: the one of the link at first, then the one the admin picks. */
+  readonly selectedCourseId = linkedSignal<string>(() => this.courseId() ?? '');
   readonly fromDate = signal(defaultPeriodStartIsoDate());
   readonly toDate = signal(todayIsoDate());
   readonly searchQuery = signal('');
-  readonly viewMode = signal<ViewMode>('cards');
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(ACADEMIC_SUMMARY_VIEW_KEY));
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    persistViewMode(ACADEMIC_SUMMARY_VIEW_KEY, mode);
+  }
   readonly page = signal(0);
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly sortKey = signal<string>('courseName');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 

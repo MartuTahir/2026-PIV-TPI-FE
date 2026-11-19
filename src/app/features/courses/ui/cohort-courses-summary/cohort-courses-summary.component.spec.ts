@@ -147,7 +147,7 @@ describe('CohortCoursesSummaryComponent', () => {
     expect(statNamed('Bajas')).toContain('3');
     expect(statNamed('Invitaciones sin completar fuera de plazo')).toContain('2');
     expect(statNamed('Personas del equipo asignadas')).toContain('2');
-    expect(text()).toContain('Días de aviso de la cohorte: 7');
+    expect(text()).toContain('Días de aviso del curso: 7');
   });
 
   it('ready_attendanceAverage_isShownAsAPercentOfTheBackendValue', () => {
@@ -229,11 +229,9 @@ describe('CohortCoursesSummaryComponent', () => {
     show({ state: 'ready', summary: empty });
 
     // THEN
-    expect(text()).toContain(
-      'Todavía no hay inscripciones, bajas ni invitaciones en esta cohorte.',
-    );
+    expect(text()).toContain('Todavía no hay inscripciones, bajas ni invitaciones en este curso.');
     expect(text()).toContain('Inscripciones validadas');
-    expect(text()).toContain('La cohorte no tiene un plazo de aviso configurado.');
+    expect(text()).toContain('El curso no tiene un plazo de aviso configurado.');
   });
 
   it('ready_withPeriod_attendanceSaysItOnlyCountsTheClassesOfThatPeriod', () => {
@@ -252,7 +250,7 @@ describe('CohortCoursesSummaryComponent', () => {
 
     // THEN: the screen tells what Courses applied, not what was asked
     const [, attendance] = sectionTexts();
-    expect(attendance).toContain('Cuenta todas las clases de la cohorte, sin período.');
+    expect(attendance).toContain('Cuenta todas las clases del curso, sin período.');
     expect(attendance).not.toContain('Cuenta solo las clases del');
   });
 

@@ -4,6 +4,7 @@ import {
   EvidenceSignalCategory,
   evidenceSignalCategory,
   evidenceSignalLabelKey,
+  isKnownEvidenceSignal,
 } from './evidence-review-signals';
 
 const I18N = 'evidencePanel.charts.reviewSignals';
@@ -14,6 +15,8 @@ export interface EvidenceFlagReason {
   readonly category: EvidenceSignalCategory;
   /** Key of the signal's name. */
   readonly titleKey: string;
+  /** The code as the backend sent it when this screen does not know it; shown instead of a name. */
+  readonly verbatimTitle: string | null;
   /** Key of the sentence with the concrete numbers, when the backend sent them. */
   readonly factsKey: string | null;
   readonly params: Readonly<Record<string, string | number>>;
@@ -33,7 +36,12 @@ export function evidenceFlagReasons(flags: readonly EvidenceFlag[]): readonly Ev
       code: flag.code,
       category: evidenceSignalCategory(flag),
       titleKey: `${I18N}.types.${key}`,
-      factsKey: params ? `${I18N}.facts.${key}` : null,
+      verbatimTitle: isKnownEvidenceSignal(flag.code) ? null : flag.code,
+      factsKey: params
+        ? flag.code === 'CAPTURE_DISABLED'
+          ? `${I18N}.facts.${key}.${params['reason']}`
+          : `${I18N}.facts.${key}`
+        : null,
       params: params ?? {},
       whyKey: `${I18N}.explain.${key}.why`,
       limitKey: `${I18N}.explain.${key}.limit`,

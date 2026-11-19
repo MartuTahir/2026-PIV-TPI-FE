@@ -47,13 +47,13 @@ export class MarkdownToolbarComponent {
 
   // TODO(ui-kit#K6): the kit has no format icons yet, so the buttons show letters and symbols.
   protected readonly items: readonly ToolbarItem[] = [
-    { command: 'bold', glyph: 'B', labelKey: 'community.postEditor.toolbar.bold' },
-    { command: 'italic', glyph: 'I', labelKey: 'community.postEditor.toolbar.italic' },
-    { command: 'code', glyph: '</>', labelKey: 'community.postEditor.toolbar.code' },
-    { command: 'link', glyph: 'Link', labelKey: 'community.postEditor.toolbar.link' },
-    { command: 'list', glyph: '•', labelKey: 'community.postEditor.toolbar.list' },
-    { command: 'heading', glyph: 'H', labelKey: 'community.postEditor.toolbar.heading' },
-    { command: 'quote', glyph: '"', labelKey: 'community.postEditor.toolbar.quote' },
+    { command: 'bold', glyph: 'B', labelKey: 'community.richEditor.toolbar.bold' },
+    { command: 'italic', glyph: 'I', labelKey: 'community.richEditor.toolbar.italic' },
+    { command: 'code', glyph: '</>', labelKey: 'community.richEditor.toolbar.code' },
+    { command: 'link', glyph: 'Link', labelKey: 'community.richEditor.toolbar.link' },
+    { command: 'list', glyph: '•', labelKey: 'community.richEditor.toolbar.list' },
+    { command: 'heading', glyph: 'H', labelKey: 'community.richEditor.toolbar.heading' },
+    { command: 'quote', glyph: '"', labelKey: 'community.richEditor.toolbar.quote' },
   ];
 
   /** Index of the button that holds the single tab stop (roving tabindex). */
@@ -112,6 +112,8 @@ export class MarkdownToolbarComponent {
     else if (event.key === 'End') target = last;
     else if (event.key === 'Escape') {
       event.preventDefault();
+      // Escape only leaves the bar: a host that cancels on Escape (the comment composer) must not.
+      event.stopPropagation();
       this.textarea()?.focus();
       return;
     }

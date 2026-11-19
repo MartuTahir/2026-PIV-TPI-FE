@@ -1,5 +1,5 @@
 <div class="chest-editor">
-  <generic-card class="form-card">
+  <generic-card class="form-card" padding="none">
     <div class="form-wrapper">
       <generic-stepper [steps]="steps()" [currentIndex]="step()" (stepClick)="goTo($event.index)" />
 
@@ -75,7 +75,6 @@
             <app-chest-step-prizes
               [form]="value()"
               [offers]="pickerOffers()"
-              [prizeValues]="prizeValues()"
               [blockedPrizeNames]="blockedPrizeNames()"
               [keptOfferIds]="keptOfferIds()"
               [isFrozen]="frozen()"
@@ -83,6 +82,7 @@
               [createOfferLink]="createOfferLink()"
               (offerToggled)="toggleOffer($event)"
               (coinsPrizeAdded)="addCoinsPrize($event)"
+              (xpPrizeAdded)="addXpPrize($event)"
             />
           </fieldset>
         }
@@ -133,7 +133,7 @@
               {{ actionLabel(actions().secondary) }}
             </generic-button>
             <generic-button
-              [variant]="actions().primary === 'publish' ? 'success' : 'primary'"
+              variant="primary"
               [disabled]="isBusy()"
               (click)="act(actions().primary)"
             >
@@ -155,15 +155,3 @@
     (prizeRemoved)="removePrize($event)"
   />
 </div>
-
-@if (publishConfirmOpen()) {
-  <generic-confirm-modal
-    [open]="true"
-    [title]="'marketplace.chests.manage.detail.publishConfirmTitle' | t"
-    [message]="'marketplace.chests.editor.review.publishConfirmMessage' | t"
-    [confirmLabel]="'marketplace.chests.manage.detail.confirmPublish' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
-    (confirmed)="confirmPublish()"
-    (cancelled)="publishConfirmOpen.set(false)"
-  />
-}

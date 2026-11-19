@@ -1,7 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericInput,
+  GenericPagination,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
 
 import type {
   BackendCoinsMovement,
@@ -112,11 +118,16 @@ describe('WalletMovementsComponent', () => {
     });
   });
 
+  /** The totals of the period: the coins figures and the summary of lives and XP. */
   const summary = (): string =>
-    (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    (host.querySelector('.period')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;
   const emit = (
-    directive: typeof GenericInput | typeof GenericSearchField | typeof GenericSelect,
+    directive:
+      | typeof GenericInput
+      | typeof GenericSearchField
+      | typeof GenericSegmented
+      | typeof GenericSelect,
     index: number,
     value: string,
   ): void => {
@@ -191,6 +202,152 @@ describe('WalletMovementsComponent', () => {
     expect(fixture.componentInstance.resource()).toBe('coins');
   });
 
+  describe('balance of each row', () => {
+    const balances = (): string[] =>
+      Array.from(host.querySelectorAll('li.row .line .balance')).map(
+        balance => balance.textContent?.trim() ?? '',
+      );
+
+    it('shows the total balance under each coins movement, 0 included', () => {
+      show(
+        [
+          { ...coin('a', 20, 'Quiz'), balanceAfter: 180, createdDatetime: '2026-10-07T11:00:00' },
+          { ...coin('b', -160, 'Poción'), balanceAfter: 0 },
+        ],
+        [life('c', -1)],
+      );
+
+      expect(balances()).toEqual(['Saldo total 180', 'Saldo total 0']);
+    });
+
+    it('shows no balance on a movement of lives', () => {
+      show([], [life('c', -1)]);
+
+      expect(rows()).toBe(1);
+      expect(balances()).toEqual([]);
+    });
+
+    it('keeps the balance in the open detail as its own term, not as one more amount', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      host.querySelector<HTMLElement>('.more')?.click();
+      fixture.detectChanges();
+
+      const balance = host.querySelector('.detail dd.balance');
+      expect(balance?.textContent?.trim()).toBe('180');
+      expect(balance?.parentElement?.querySelector('dt')?.textContent?.trim()).toBe('Saldo total');
+    });
+
+    it('announces the coins figures with the rest of the period', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      const live = host.querySelector('.period[aria-live="polite"]');
+      expect(live?.querySelector('.stats')).not.toBeNull();
+      expect(live?.querySelector('.summary')).not.toBeNull();
+    });
+
+    it('puts the direction last among the filters, so the fields keep their row', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      expect(host.querySelector('.filters')?.lastElementChild?.tagName.toLowerCase()).toBe(
+        'generic-segmented',
+      );
+    });
+  });
+
+  describe('coins figures', () => {
+    const stat = (label: string): string =>
+      Array.from(host.querySelectorAll('.stats li'))
+        .map(item => (item.textContent ?? '').replace(/\s+/g, ' ').trim())
+        .find(text => text.startsWith(label)) ?? '';
+
+    it('shows the credited and spent coins of the period, and the reserved ones of today', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
+      fixture.componentRef.setInput('reservedCoins', 120);
+      fixture.detectChanges();
+
+      expect(stat('Acreditados')).toBe('Acreditados +20 en el período elegido');
+      expect(stat('Gastados')).toBe('Gastados −500 en el período elegido');
+      expect(stat('Reservados')).toBe('Reservados 120 hoy');
+    });
+
+    it('shows 0 reserved coins, and no figure when the course does not say', () => {
+      show([coin('a', 20, 'Quiz')]);
+      expect(stat('Reservados')).toBe('');
+
+      fixture.componentRef.setInput('reservedCoins', 0);
+      fixture.detectChanges();
+      expect(stat('Reservados')).toBe('Reservados 0 hoy');
+    });
+
+    it('shows zeros for an empty period', () => {
+      show([]);
+
+      expect(stat('Acreditados')).toContain('+0');
+      expect(stat('Gastados')).toContain('−0');
+    });
+  });
+
+  describe('direction filter', () => {
+    const count = (): string => host.querySelector('.count')?.textContent?.trim() ?? '';
+
+    it('offers all, credits and uses, in that order', () => {
+      show([coin('a', 20, 'Quiz')]);
+      const segmented = fixture.debugElement.query(By.directive(GenericSegmented))
+        .componentInstance as GenericSegmented;
+
+      expect(segmented.options().map(option => option.label)).toEqual([
+        'Todos',
+        'Acreditaciones',
+        'Usos',
+      ]);
+      expect(segmented.label()).toBe('Tipo de operación');
+    });
+
+    it('leaves only the credits, and says how many', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
+      expect(count()).toContain('3');
+
+      emit(GenericSegmented, 0, 'credit');
+
+      expect(rows()).toBe(1);
+      expect(host.querySelector('li.row .name')?.textContent).toContain('Desafío');
+      expect(count()).toBe('1 movimiento');
+    });
+
+    it('combines with the resource filter', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
+
+      emit(GenericSegmented, 0, 'debit');
+      expect(rows()).toBe(1);
+
+      emit(GenericSelect, 0, 'lives');
+      expect(rows()).toBe(0);
+    });
+
+    it('is cleared with the other filters', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
+      emit(GenericSegmented, 0, 'debit');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.period generic-button button'))
+        .find(button => button.textContent?.includes('Limpiar filtros'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.direction()).toBe('all');
+      expect(rows()).toBe(2);
+    });
+
+    it('only accepts a known direction', () => {
+      show([coin('a', 20, 'Quiz')]);
+
+      emit(GenericSegmented, 0, 'credit');
+      emit(GenericSegmented, 0, 'gifts');
+
+      expect(fixture.componentInstance.direction()).toBe('credit');
+    });
+  });
+
   describe('pagination', () => {
     const many = (count: number): BackendCoinsMovement[] =>
       Array.from({ length: count }, (_, i) => coin(`c${i}`, 1, `Quiz ${i}`));
@@ -249,11 +406,42 @@ describe('WalletMovementsComponent', () => {
       expect(rows()).toBe(5);
     });
 
-    it('goes back to the first page when other movements arrive', () => {
+    it('keeps the page when more movements arrive, as when the XP of Roadmap lands later', () => {
       show(many(45));
       goTo(2);
 
       show([...many(45), coin('new', 5, 'Bonus')]);
+
+      expect(pager()?.page()).toBe(2);
+      expect(rows()).toBe(6);
+    });
+
+    it('goes to the last page when the list gets shorter', () => {
+      show(many(45));
+      goTo(2);
+
+      show(many(30));
+
+      expect(pager()?.page()).toBe(1);
+      expect(rows()).toBe(10);
+    });
+
+    it('goes back to the first page when the period changes', () => {
+      show(many(45));
+      goTo(2);
+
+      emit(GenericSelect, 1, '12');
+
+      expect(pager()?.page()).toBe(0);
+    });
+
+    it('starts another list (another course or scope) on its first page', () => {
+      fixture.componentRef.setInput('listId', 'course-a:all');
+      show(many(45));
+      goTo(2);
+
+      fixture.componentRef.setInput('listId', 'course-b:all');
+      show(many(45));
 
       expect(pager()?.page()).toBe(0);
     });
@@ -264,14 +452,16 @@ describe('WalletMovementsComponent', () => {
 
       expect(pagerHost.textContent).toContain('Mostrando');
       expect(pagerHost.textContent).toContain('25');
-      expect(pagerHost.querySelector('select')).not.toBeNull();
+      // The page-size picker is a generic-select since kit 0.19, not a native <select>.
+      expect(pagerHost.querySelector('generic-select')).not.toBeNull();
     });
 
     it('pages with the size the student picked', () => {
       show(many(25));
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', 10);
+      (
+        fixture.debugElement.query(By.directive(GenericPagination))
+          .componentInstance as GenericPagination
+      ).pickPageSize('10');
       fixture.detectChanges();
 
       expect(rows()).toBe(10);
@@ -394,7 +584,7 @@ describe('WalletMovementsComponent', () => {
       open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      // The title already names the kind and where it comes from ("Compra en Mercado"): the
+      // The title already names the kind and where it comes from ("Compra en la tienda"): the
       // detail does not repeat them.
       expect(field('Tipo')).toBeUndefined();
       expect(field('Origen')).toBeUndefined();
@@ -403,6 +593,25 @@ describe('WalletMovementsComponent', () => {
       expect(field('Estado')).toBeUndefined();
 
       open();
+
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('keeps the detail open when more movements arrive', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus'), coin('mov-1', -150, 'Quiz')]);
+
+      expect(host.querySelector('.detail')).not.toBeNull();
+      expect(field('Monto')).toContain('−150');
+    });
+
+    it('closes the detail when its movement is no longer listed', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus')]);
 
       expect(host.querySelector('.detail')).toBeNull();
     });
@@ -429,12 +638,12 @@ describe('WalletMovementsComponent', () => {
       expect(host.querySelector('.detail .item generic-item-icon')).not.toBeNull();
     });
 
-    it('names the item generically when Mercado sends no name', () => {
+    it('names the item generically when Tienda sends no name', () => {
       show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
       fixture.componentRef.setInput('openItem', { name: null, kind: 'chest' });
       open();
 
-      expect(field('Ítem adquirido')).toBe('Ítem del Mercado');
+      expect(field('Ítem adquirido')).toBe('Ítem de la tienda');
     });
 
     it('holds the place of the item while it loads, and leaves it out when it cannot be read', () => {
@@ -499,7 +708,7 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelectorAll('li.row').length).toBe(1);
-      expect(host.querySelector('.name')?.textContent).toContain('Compra en Mercado - Escudo');
+      expect(host.querySelector('.name')?.textContent).toContain('Compra en la tienda - Escudo');
       const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
         part.textContent?.replace(/\s+/g, ' ').trim(),
       );
@@ -509,7 +718,8 @@ describe('WalletMovementsComponent', () => {
 
       // The item comes from the ledger: no Mercado answer is needed to name it.
       expect(field('Ítem adquirido')).toBe('Escudo');
-      expect(host.querySelectorAll('.amount-field dd').length).toBe(2);
+      // One amount per part; the total balance goes under them.
+      expect(host.querySelectorAll('.amount-field dd:not(.balance)').length).toBe(2);
     });
 
     it('shows no item for a movement that bought nothing', () => {

@@ -30,6 +30,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { ChallengeProvisioningStatus } from '../../data-access/challenge-authoring.models';
 import {
@@ -40,9 +41,6 @@ import {
   VariantsLoadState,
 } from '../../data-access/challenge-variants.models';
 import { provisioningBadgeKey } from '../../data-access/challenge-variants.rules';
-
-/** Rows the table shows per page; a pool is a handful of rows, so one page is the normal case. */
-const TABLE_PAGE_SIZE = 50;
 
 /** Translation key of the reason the add button is disabled, per block. */
 const ADD_BLOCK_KEYS: Readonly<Record<AddVariantBlock, string>> = {
@@ -65,8 +63,10 @@ interface VariantTableRow extends GenericTableRow {
   reason: string;
   created: string;
   retryable: boolean;
+  removable: boolean;
   editLabel: string;
   retryLabel: string;
+  removeLabel: string;
 }
 
 /**
@@ -112,6 +112,8 @@ export class ChallengeVariantsPanelComponent {
   readonly creating = input(false);
   /** Id of the variant whose retry is in flight. */
   readonly retryingId = input<string | null>(null);
+  /** Id of the variant whose removal is in flight. */
+  readonly removingId = input<string | null>(null);
   readonly actionError = input<VariantErrorKind | null>(null);
   /** Id of the row an add just created: focus moves to its edit link. */
   readonly focusRowId = input<string | null>(null);
@@ -119,9 +121,11 @@ export class ChallengeVariantsPanelComponent {
   /** The teacher confirmed the add dialog; the name is trimmed and empty when none was typed. */
   readonly addRequested = output<string>();
   readonly retryRequested = output<string>();
+  readonly removeRequested = output<string>();
   readonly reloadRequested = output<void>();
 
-  readonly pageSize = TABLE_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly nameMaxLength = VARIANT_NAME_MAX_LENGTH;
 
   /** Whether the dialog that asks for the new variant's name is open. */
@@ -175,8 +179,10 @@ export class ChallengeVariantsPanelComponent {
         reason: row.provisioningStatus === 'FAILED' ? this.failureReason(row) : '',
         created: this.format.dateTime(row.creationDatetime),
         retryable: row.retryable && row.provisioningStatus === 'FAILED',
+        removable: row.provisioningStatus === 'FAILED' && !row.isBase,
         editLabel: this.i18n.t('challengeVariants.editAria', { label }),
         retryLabel: this.i18n.t('challengeVariants.retryAria', { label }),
+        removeLabel: this.i18n.t('challengeVariants.removeAria', { label }),
       };
     });
   });
@@ -235,5 +241,10 @@ export class ChallengeVariantsPanelComponent {
   /** Forwards a retry for the row id the table template holds as an untyped value. */
   requestRetry(id: unknown): void {
     if (typeof id === 'string') this.retryRequested.emit(id);
+  }
+
+  /** Forwards a removal for the row id the table template holds as an untyped value. */
+  requestRemove(id: unknown): void {
+    if (typeof id === 'string') this.removeRequested.emit(id);
   }
 }

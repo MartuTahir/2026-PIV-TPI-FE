@@ -13,9 +13,11 @@ import {
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericDataList,
+  GenericDataValue,
   GenericIcon,
   GenericItemIcon,
   GenericTable,
@@ -30,11 +32,13 @@ import { formatInstant } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ARGENTINA_TIME_ZONE,
+  coinsBalanceAfter,
   staffMovementParts,
   staffPartRank,
   type BackendSale,
   type StaffMovement,
 } from '../../data-access/staff-economy';
+import { MANUAL_GRANT_TYPES } from '../../data-access/without-ids';
 
 /** A movement with what other services say about it: who, and what it is called. */
 export interface StaffMovementRow extends StaffMovement {
@@ -43,6 +47,8 @@ export interface StaffMovementRow extends StaffMovement {
   title: string;
   /** What a direct purchase bought, when Mercado answered. */
   sale: BackendSale | null;
+  /** Name of who made a manual adjustment, when they take part in the course. */
+  requester?: string | null;
   /** The parts the amount column shows; all of them when missing. The detail shows them all. */
   amounts?: readonly StaffMovement[];
 }
@@ -62,9 +68,11 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   selector: 'app-staff-movements-table',
   imports: [
     NgTemplateOutlet,
+    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericDataList,
+    GenericDataValue,
     GenericIcon,
     GenericItemIcon,
     GenericTable,
@@ -84,9 +92,18 @@ export class StaffMovementsTableComponent {
   readonly movements = input.required<readonly StaffMovementRow[]>();
   /** Challenge title by attempt id in lower case; a missing one leaves the field out. */
   readonly challengeTitles = input<ReadonlyMap<string, string>>(new Map());
+  /**
+   * False when every row is of one student, as in the list of a student: the column of the student
+   * and the button to see all of their movements are left out.
+   */
+  readonly showStudent = input(true);
+  /** Prefix of the ids of the rows, so two tables on one page never share an id. */
+  readonly idPrefix = input('');
 
   /** The movement whose detail just opened, or null when it closed. */
   readonly opened = output<StaffMovementRow | null>();
+  /** Asks for every movement of the student of a row, from the button of its detail. */
+  readonly studentPicked = output<StaffMovementRow>();
 
   private readonly movementIds = computed(() =>
     this.movements()
@@ -119,10 +136,11 @@ export class StaffMovementsTableComponent {
     const header = (key: string): string => this.i18n.t(`accounting.staffEconomy.col.${key}`);
     return [
       { key: 'date', header: header('date') },
-      { key: 'student', header: header('student') },
-      { key: 'type', header: header('type') },
-      { key: 'detail', header: header('detail') },
-      { key: 'amount', header: header('amount'), align: 'right' },
+      ...(this.showStudent() ? [{ key: 'student', header: header('student') }] : []),
+      { key: 'movement', header: header('movement') },
+      { key: 'in', header: header('in'), align: 'right' },
+      { key: 'out', header: header('out'), align: 'right' },
+      { key: 'balance', header: header('balance'), align: 'right' },
       // The button of each row names itself: the column needs no title on screen.
       { key: 'more', header: '', align: 'right' },
     ];
@@ -142,36 +160,64 @@ export class StaffMovementsTableComponent {
     const old = (key: string): string => this.i18n.t(`accounting.movements.detail.${key}`);
     const col = (key: string): string => this.i18n.t(`accounting.staffEconomy.col.${key}`);
     // The row cuts them to one line: here they read whole.
-    const items: GenericDataItem[] = [
-      { label: col('detail'), value: m.title, wide: true },
-      { label: col('student'), value: this.studentText(m) },
-    ];
+    const items: GenericDataItem[] = [{ label: col('detail'), value: m.title }];
+    // What came in, what went out and the coins left, as the columns of the table say them. The
+    // templates of the list draw them with their icons; the text is what a template stands for.
+    const sideText = (side: 'in' | 'out'): string => {
+      const parts = this.sideParts(m, side);
+      return parts.length
+        ? parts.map(part => `${this.signed(part.amount ?? 0)} ${this.unit(part)}`).join(' · ')
+        : '—';
+    };
+    items.push(
+      { key: 'in', label: col('in'), value: sideText('in') },
+      { key: 'out', label: col('out'), value: sideText('out') },
+      { key: 'balance', label: col('balance'), value: this.balanceOf(m) ?? '—' },
+    );
+    // What the transaction recorded without moving anything: a life given back at the maximum
+    // is an entry of 0, and an unknown type has no amount. Neither side shows it, so it reads here.
+    const still = this.stillParts(m);
+    if (still.length) {
+      items.push({
+        key: 'still',
+        label: label('unchanged'),
+        value: still.map(part => `${part.amount ?? '—'} ${this.unit(part)}`).join(' · '),
+      });
+    }
+    if (this.showStudent()) items.push({ label: col('student'), value: this.studentText(m) });
     const challenge = m.attemptId && this.challengeTitles().get(m.attemptId.toLowerCase());
     if (challenge) items.push({ label: label('challenge'), value: challenge });
     if (m.outcome) {
       items.push({ label: label('outcome'), value: label(m.outcome) });
     }
-    if (m.sale) {
-      items.push({
-        label: old('item'),
-        value: `${m.sale.itemName ?? old('itemFallback')} · ${this.units(m.sale.units)}`,
-      });
-    }
-    if (m.itemName) items.push({ label: old('movedItem'), value: m.itemName });
+    // What the transaction bought, once each: a plain purchase reads its item once, whether Mercado
+    // or the ledger of items names it. A chest reads the chest bought ("Cofre") and the item it
+    // gave ("Ítem obtenido").
+    const chest = m.chip.label === 'chest' || m.sale?.orderKind === 'CHEST';
+    const acquired = new Set<string>();
+    const addAcquired = (name: string | null | undefined, units: number, title: string): void => {
+      const key = (name ?? '').trim().toLowerCase();
+      if (key && acquired.has(key)) return;
+      if (key) acquired.add(key);
+      items.push({ label: title, value: `${name ?? old('itemFallback')} · ${this.units(units)}` });
+    };
+    if (m.sale) addAcquired(m.sale.itemName, m.sale.units, chest ? label('chest') : old('item'));
     for (const leg of m.legs ?? []) {
-      if (leg.resource !== 'items') continue;
-      // What the purchase gave, or the charge the challenge spent or gave back.
-      items.push(
-        leg.movementType === 'ACQUIRED'
-          ? {
-              label: old('item'),
-              value: `${leg.itemName ?? old('itemFallback')} · ${this.units(leg.amount ?? 1)}`,
-            }
-          : {
-              label: old('movedItem'),
-              value: this.i18n.t(leg.titleKey, { item: leg.itemName ?? '' }),
-            },
-      );
+      if (leg.resource === 'items' && leg.movementType === 'ACQUIRED') {
+        addAcquired(leg.itemName, leg.amount ?? 1, chest ? label('obtained') : old('item'));
+      }
+    }
+    if (m.itemName && !acquired.has(m.itemName.trim().toLowerCase())) {
+      items.push({ label: old('movedItem'), value: m.itemName });
+    }
+    for (const leg of m.legs ?? []) {
+      // The charge a challenge spent or gave back.
+      if (leg.resource === 'items' && leg.movementType !== 'ACQUIRED') {
+        items.push({
+          label: old('movedItem'),
+          value: this.i18n.t(leg.titleKey, { item: leg.itemName ?? '' }),
+        });
+      }
     }
     if (m.charges) {
       items.push({
@@ -183,19 +229,23 @@ export class StaffMovementsTableComponent {
       });
     }
     if (m.reason) items.push({ label: label('reason'), value: m.reason, wide: true });
-    if (m.requestedByRole && REQUESTERS.has(m.requestedByRole)) {
+    // Who asked a reversal, or made a manual adjustment: their name when they take part in the
+    // course, else their role (an admin outside the cohort). Never their id.
+    const role =
+      m.requestedByRole && REQUESTERS.has(m.requestedByRole)
+        ? label(`role.${m.requestedByRole}`)
+        : null;
+    const author = m.requester ?? role;
+    if (author) {
       items.push({
-        label: label('requestedBy'),
-        value: label(`role.${m.requestedByRole}`),
+        label: label(MANUAL_GRANT_TYPES.has(m.movementType) ? 'madeBy' : 'requestedBy'),
+        value: author,
       });
     }
-    // The balance after each ledger the transaction moved: the coins, and the lives it bought.
+    // The lives left after a transaction that moved them; the coins left are the "Saldo" above.
     for (const part of staffMovementParts(m)) {
-      if (part.after !== null) {
-        items.push({
-          label: label(part.resource === 'coins' ? 'balanceAfter' : 'livesAfter'),
-          value: this.number(part.after),
-        });
+      if (part.after !== null && part.resource !== 'coins') {
+        items.push({ label: label('livesAfter'), value: this.number(part.after) });
       }
     }
     items.push({ label: old('date'), value: this.when(m) });
@@ -205,7 +255,9 @@ export class StaffMovementsTableComponent {
         value: this.linkOf(m, 'reversedBy') ? old('reversed') : label('active'),
       });
     }
-    return items;
+    // A text that takes the whole row (the reason) goes last: in the middle it would leave the
+    // datum before it alone in its row, and the rest of that row empty.
+    return [...items.filter(item => !item.wide), ...items.filter(item => item.wide)];
   });
 
   /** The row of a table row: the kit only carries flat rows, and this one has its key. */
@@ -232,7 +284,7 @@ export class StaffMovementsTableComponent {
     afterNextRender(
       () => {
         const button = this.host.nativeElement.querySelector<HTMLElement>(
-          `[id="more-${target.id}"]`,
+          `[id="${this.idPrefix()}more-${target.id}"]`,
         );
         button?.scrollIntoView({ block: 'center' });
         button?.focus({ preventScroll: true });
@@ -274,6 +326,15 @@ export class StaffMovementsTableComponent {
       : movement.student;
   }
 
+  /**
+   * Coins of the student right after the transaction, formatted; null when it moved no coins. A
+   * balance of 0 reads "0", so the template can tell it from null.
+   */
+  protected balanceOf(movement: StaffMovementRow): string | null {
+    const balance = coinsBalanceAfter(movement);
+    return balance === null ? null : this.number(balance);
+  }
+
   protected signed(value: number): string {
     if (value === 0) return '0';
     return `${value > 0 ? '+' : '−'}${this.number(Math.abs(value))}`;
@@ -281,7 +342,7 @@ export class StaffMovementsTableComponent {
 
   /**
    * What a row moved, one entry per ledger: the coins of a purchase and the item it gave. The row
-   * shows what its filter picked (only the item, under "Ítems"); the detail shows everything.
+   * shows what its filter picked; the detail shows everything.
    */
   protected parts(movement: StaffMovementRow, inline = false): readonly StaffMovement[] {
     const parts = inline && movement.amounts ? movement.amounts : staffMovementParts(movement);
@@ -289,12 +350,30 @@ export class StaffMovementsTableComponent {
     return [...parts].sort((a, b) => staffPartRank(a) - staffPartRank(b));
   }
 
+  /** What came in (above 0) or what went out (below 0), coins first. */
+  protected sideParts(
+    movement: StaffMovementRow,
+    side: 'in' | 'out',
+    inline = false,
+  ): readonly StaffMovement[] {
+    return this.parts(movement, inline).filter(part =>
+      side === 'in' ? (part.amount ?? 0) > 0 : (part.amount ?? 0) < 0,
+    );
+  }
+
+  /** The parts neither side shows: an amount of 0, or none at all (a type the front does not know). */
+  protected stillParts(movement: StaffMovementRow): readonly StaffMovement[] {
+    return this.parts(movement).filter(part => !part.amount);
+  }
+
   /**
-   * The amounts of a row in two lines at most: the coins on top, everything else below. Without
-   * coins the first amount takes the top line. The row never grows past two lines.
+   * The amounts of one side of a row in two lines at most: what came in (above 0) or what went out
+   * (below 0). The coins on top, everything else below; without coins the first amount takes the
+   * top line. The row never grows past two lines, and a side that moved nothing has none.
    */
-  protected lines(movement: StaffMovementRow): (readonly StaffMovement[])[] {
-    const parts = this.parts(movement, true);
+  protected lines(movement: StaffMovementRow, side: 'in' | 'out'): (readonly StaffMovement[])[] {
+    const parts = this.sideParts(movement, side, true);
+    if (!parts.length) return [];
     const coins = parts.filter(part => part.resource === 'coins');
     const top = coins.length ? coins : parts.slice(0, 1);
     const rest = parts.filter(part => !top.includes(part));

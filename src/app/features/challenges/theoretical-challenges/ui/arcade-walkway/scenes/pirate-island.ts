@@ -46,6 +46,7 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
       ribbonOutline: '#ffffff',
     },
   },
+  matchingBaseHeight: 19,
   props: {
     // One background pixel of the 180 px island: 100 / 180.
     pixel: 0.556,
@@ -54,8 +55,8 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
     plank: `${ART}/pirate-island/props/plank.png`,
     bottle: `${ART}/pirate-island/props/bottle.png`,
     anchor: `${ART}/pirate-island/props/anchor.png`,
-    box: `${ART}/pirate-island/props/box.png`,
-    barrel: `${ART}/pirate-island/props/barrel.png`,
+    box: `${ART}/pirate-island/props/matching-item.png`,
+    barrel: `${ART}/pirate-island/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

@@ -1,24 +1,28 @@
 import type { StoredItemIcon } from './item-icon';
 
-export type MarketplaceItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+export type MarketplaceItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
 export type MarketplaceBoostMode = 'TTL' | 'PER_EXAM';
 
 export type MarketplaceConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
 
-export type MarketplaceChallengeApplicability =
-  'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+export type MarketplaceChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Mechanical effect returned by Mercado for a student-facing offer. */
 export interface MarketplaceOfferConfiguration {
   readonly charges?: number | null;
   readonly applicableChallenges?: MarketplaceChallengeApplicability | null;
+  readonly usableInExams?: boolean | null;
   readonly multiplier?: number | null;
   readonly boostMode?: MarketplaceBoostMode | null;
   readonly durationMinutes?: number | null;
   readonly attempts?: number | null;
   readonly consumptionRule?: MarketplaceConsumptionRule | null;
   readonly livesGranted?: number | null;
+  /** AI credits in one package (AI_CREDITS). */
+  readonly creditsQuantity?: number | null;
+  /** AI_CREDITS: packages LLM can still sell; absent when LLM could not be asked. */
+  readonly packagesAvailable?: number | null;
   readonly effectSummary?: string | null;
 }
 
@@ -49,6 +53,7 @@ export const MARKETPLACE_ITEM_TYPES: readonly MarketplaceItemType[] = [
   'BOOST_XP',
   'BOOST_COINS',
   'LIFE',
+  'AI_CREDITS',
 ];
 
 /** Sold-out publications remain visible so stock is explicit, but cannot be bought. */
@@ -60,9 +65,22 @@ export function isMarketplaceOfferPublished(offer: MarketplaceOffer, now = Date.
   );
 }
 
+/**
+ * Whether LLM has no AI credits package left for the offer. Unknown (LLM could not be asked) is not
+ * empty: tpi-market still checks the pool when the order is placed.
+ * @param offer the storefront offer
+ * @returns true only for an AI credits offer whose pool reported zero packages
+ */
+export function isAiCreditsPoolEmpty(
+  offer: Pick<MarketplaceOffer, 'itemType' | 'configuration'>,
+): boolean {
+  return offer.itemType === 'AI_CREDITS' && offer.configuration?.packagesAvailable === 0;
+}
+
 export function isMarketplaceOfferAvailable(offer: MarketplaceOffer, now = Date.now()): boolean {
   return (
     isMarketplaceOfferPublished(offer, now) &&
-    (!offer.limitedStock || (offer.availableStock ?? 0) > 0)
+    (!offer.limitedStock || (offer.availableStock ?? 0) > 0) &&
+    !isAiCreditsPoolEmpty(offer)
   );
 }

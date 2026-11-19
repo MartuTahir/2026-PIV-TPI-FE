@@ -24,8 +24,8 @@
   gap: var(--space-3);
 }
 
-.active-tag-name {
-  color: var(--text-primary);
+.back-to-news {
+  margin-inline-start: auto;
 }
 
 .active-tag {

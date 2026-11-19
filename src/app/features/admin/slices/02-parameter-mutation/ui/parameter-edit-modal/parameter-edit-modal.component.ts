@@ -29,6 +29,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { formatMicroserviceList } from '../../../01-parameters-catalog/data-access/format-microservice';
+import { parameterDisplayName } from '../../../01-parameters-catalog/data-access/global-parameter.model';
 import {
   findDifficultiesBelowBase,
   hasUnsavedChanges,
@@ -92,7 +93,7 @@ type PendingDialog =
       side="right"
       size="lg"
       [title]="'admin.backoffice.parameters.edit.title' | t"
-      [subtitle]="parameter().key"
+      [subtitle]="displayName()"
       [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
       [dismissable]="!submitting()"
       (closed)="onDismiss()"
@@ -290,6 +291,8 @@ export class ParameterEditModalComponent {
   });
 
   /** Field accessors. */
+  /** Subtitle of the drawer: the name its catalog declares; the key stays in the read-only card. */
+  readonly displayName = computed(() => parameterDisplayName(this.parameter()));
   readonly nameValue = computed(() => this.formModel().name);
   readonly descriptionValue = computed(() => this.formModel().description);
   readonly reason = computed(() => this.formModel().reason);

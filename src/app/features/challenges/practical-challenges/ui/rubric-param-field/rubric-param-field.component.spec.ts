@@ -75,4 +75,46 @@ describe('RubricParamFieldComponent', () => {
 
     expect(emitted.at(-1)).toEqual(['README.md', 'docs/']);
   });
+
+  describe('clamping on blur', () => {
+    const param: CatalogParam = {
+      id: 'max_statements',
+      type: 'INTEGER',
+      name: 'Máximo',
+      help: '',
+      min: 5,
+      max: 200,
+    };
+    const leave = (text: string): HTMLInputElement => {
+      const input = host().querySelector('input')!;
+      input.value = text;
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      return input;
+    };
+
+    it('brings a number out of the range to the nearest limit when asked', () => {
+      render(param, 30);
+      fixture.componentRef.setInput('clampOnBlur', true);
+      fixture.detectChanges();
+
+      expect(leave('999').value).toBe('200');
+      expect(leave('2').value).toBe('5');
+      expect(leave('0009184').value).toBe('200');
+      expect(emitted).toEqual([200, 5, 200]);
+    });
+
+    it('keeps text that is not a number, so its error can say what is wrong', () => {
+      render(param, 30);
+      fixture.componentRef.setInput('clampOnBlur', true);
+      fixture.detectChanges();
+      leave('abc');
+      expect(emitted).toEqual([]);
+    });
+
+    it('does not clamp for the editors that did not ask for it', () => {
+      render(param, 30);
+      expect(leave('999').value).toBe('999');
+      expect(emitted).toEqual([]);
+    });
+  });
 });

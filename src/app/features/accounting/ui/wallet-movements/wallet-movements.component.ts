@@ -20,14 +20,18 @@ import {
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
+  GenericSegmented,
   GenericSelect,
   GenericSkeleton,
+  GenericStat,
 } from '@2026-p4-fe/ui';
-import type { GenericSelectOption } from '@2026-p4-fe/ui';
+import type { GenericSegmentedOption, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import {
   CUSTOM_PERIOD,
+  MOVEMENT_DIRECTIONS,
   MOVEMENT_PERIODS,
+  coinsBalanceOf,
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
@@ -39,6 +43,7 @@ import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import type {
   CustomRangeProblem,
   MovementDayGroup,
+  MovementDirection,
   MovementPeriod,
   MovementResource,
   MovementResourceFilter,
@@ -47,6 +52,7 @@ import type {
 import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -55,12 +61,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives', 'xp', 'items'] as const;
-
-/** Movements shown per page of the list until the student picks another size. */
-export const MOVEMENTS_PER_PAGE = 20;
-
-/** Page sizes the student can pick. */
-const PAGE_SIZES = [10, 20, 50];
 
 /** A day of the list with the net change of each resource in it. */
 interface DayView extends MovementDayGroup {
@@ -88,8 +88,10 @@ interface DayView extends MovementDayGroup {
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
+    GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    GenericStat,
     HelpHintComponent,
     ResourceAmountComponent,
   ],
@@ -100,14 +102,20 @@ interface DayView extends MovementDayGroup {
 export class WalletMovementsComponent {
   /** Movements of the selected period, newest first. */
   readonly movements = input.required<readonly WalletMovement[]>();
+  /** Which list this is (its course and scope): another one starts on its first page. */
+  readonly listId = input('');
   readonly loading = input(false);
   readonly error = input(false);
   /** True when the items could not be read: the coins and lives stay, with a notice. */
   readonly itemsError = input(false);
   /** Movements the page asked per ledger when it left some out, so the list says it is partial. */
   readonly truncatedAt = input<number | null>(null);
+  /** Coins the course holds today (auction bids, purchases in progress); null hides the figure. */
+  readonly reservedCoins = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
+  /** Coins credits, coins debits or every movement (see `filterMovements`). */
+  readonly direction = model<MovementDirection>('all');
   /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
   readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
 
@@ -138,12 +146,18 @@ export class WalletMovementsComponent {
   private readonly formatService = inject(RegionalFormatService);
 
   protected readonly query = signal('');
-  protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
-  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
       value,
       label: this.text(`accounting.movements.resources.${value}`),
+    })),
+  );
+  protected readonly directionOptions = computed<GenericSegmentedOption[]>(() =>
+    MOVEMENT_DIRECTIONS.map(value => ({
+      value,
+      label: this.text(`accounting.movements.direction.${value}`),
     })),
   );
   protected readonly periodOptions = computed<GenericSelectOption[]>(() => [
@@ -151,9 +165,9 @@ export class WalletMovementsComponent {
     { value: CUSTOM_PERIOD, label: this.text('accounting.movements.periods.custom') },
   ]);
   protected readonly isCustom = computed(() => this.period() === CUSTOM_PERIOD);
-  /** True while the resource or the name narrows the list, so it can offer to clear them. */
+  /** True while the resource, the direction or the name narrows the list, so it can offer to clear them. */
   protected readonly isFiltered = computed(
-    () => this.resource() !== 'all' || this.query().trim() !== '',
+    () => this.resource() !== 'all' || this.direction() !== 'all' || this.query().trim() !== '',
   );
   /** Only items were asked for and they failed: the notice says so, not "no movements". */
   protected readonly itemsUnavailable = computed(
@@ -161,7 +175,7 @@ export class WalletMovementsComponent {
   );
 
   protected readonly filtered = computed(() =>
-    filterMovements(this.movements(), this.resource(), this.query()),
+    filterMovements(this.movements(), this.resource(), this.query(), this.direction()),
   );
   protected readonly countLabel = computed(() => {
     const count = this.filtered().length;
@@ -171,21 +185,45 @@ export class WalletMovementsComponent {
       : this.i18n.t('accounting.movements.countOther', { count: this.format(count) });
   });
   /**
-   * What the list shows: the filters and the ids of the filtered movements. A string, so a new
-   * array with the same movements (a reload that brings the same ones) does not count as a change.
+   * The list and the filters the student set on it. Only a change here takes the student back to
+   * the first page and closes the open detail: movements that land later (the XP of Roadmap, a
+   * reload) leave them where they were.
    */
-  private readonly listKey = computed(() =>
-    [this.resource(), this.query(), ...this.filtered().map(movement => movement.id)].join('\n'),
+  private readonly filterKey = computed(() =>
+    [
+      this.listId(),
+      this.resource(),
+      this.direction(),
+      this.query(),
+      this.period(),
+      this.rangeFrom(),
+      this.rangeTo(),
+    ].join('\n'),
   );
-  /** Zero-based page of the list; back to the first one when a filter or the movements change. */
-  protected readonly page = linkedSignal<string, number>({
-    source: this.listKey,
+  /** Zero-based page the student went to; back to the first one when a filter changes. */
+  protected readonly pickedPage = linkedSignal<string, number>({
+    source: this.filterKey,
     computation: () => 0,
   });
-  /** Movement whose detail is open; closed when the list changes. */
-  protected readonly openId = linkedSignal<string, string | null>({
-    source: this.listKey,
+  /** The page shown: the one the student went to, or the last one if the list got shorter. */
+  protected readonly page = computed(() => {
+    const openedId = this.openId();
+    const openedIndex = openedId
+      ? this.filtered().findIndex(movement => movement.id === openedId)
+      : -1;
+    if (openedIndex >= 0) return Math.floor(openedIndex / this.pageSize());
+    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
+    return Math.min(this.pickedPage(), last);
+  });
+  /** Movement the student opened; closed when a filter changes. */
+  private readonly pickedOpenId = linkedSignal<string, string | null>({
+    source: this.filterKey,
     computation: () => null,
+  });
+  /** Movement whose detail is open, while it is still in the list. */
+  protected readonly openId = computed(() => {
+    const id = this.pickedOpenId();
+    return id !== null && this.filtered().some(movement => movement.id === id) ? id : null;
   });
   private readonly pageMovements = computed(() => {
     const start = this.page() * this.pageSize();
@@ -210,9 +248,27 @@ export class WalletMovementsComponent {
     ).map(group => ({ ...group, net: this.dayNet(group.movements) })),
   );
 
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.pickedPage.set(0);
+  }
+
+  protected goToPage(page: number): void {
+    this.pickedPage.set(page);
+    this.pickedOpenId.set(null);
+    this.opened.emit(null);
+  }
+
   protected onResourceChange(value: string): void {
     if (isMovementResourceFilter(value)) {
       this.resource.set(value);
+    }
+  }
+
+  protected onDirectionChange(value: string): void {
+    const direction = MOVEMENT_DIRECTIONS.find(known => known === value);
+    if (direction) {
+      this.direction.set(direction);
     }
   }
 
@@ -224,12 +280,13 @@ export class WalletMovementsComponent {
 
   protected clearFilters(): void {
     this.resource.set('all');
+    this.direction.set('all');
     this.query.set('');
   }
 
   protected toggle(movement: WalletMovement): void {
     const open = this.openId() === movement.id ? null : movement;
-    this.openId.set(open?.id ?? null);
+    this.pickedOpenId.set(open?.id ?? null);
     this.opened.emit(open);
   }
 
@@ -263,6 +320,28 @@ export class WalletMovementsComponent {
   /** What a row moved, one entry per resource: the coins of a purchase and the item it gave. */
   protected parts(movement: WalletMovement): readonly WalletMovement[] {
     return movementParts(movement);
+  }
+
+  /**
+   * "Saldo total 180" after a row, reserved coins included; null when it moved no coins. A text,
+   * so a balance of 0 still shows: the template only checks for null.
+   */
+  protected balanceLabel(movement: WalletMovement): string | null {
+    const balance = coinsBalanceOf(movement);
+    if (balance === null) {
+      return null;
+    }
+    this.i18n.lang();
+    return this.i18n.t('accounting.movements.balanceAfter', { balance: this.format(balance) });
+  }
+
+  /**
+   * The same balance for the detail, where "Saldo total" is its own term; null when it moved no
+   * coins. A text, so a balance of 0 still shows.
+   */
+  protected balanceValue(movement: WalletMovement): string | null {
+    const balance = coinsBalanceOf(movement);
+    return balance === null ? null : this.format(balance);
   }
 
   /** The items a joined transaction gave, which its detail names without asking Mercado. */

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -65,6 +66,19 @@ export class ItemViewer3dComponent {
    * by the page.
    */
   readonly stashMove = input<StashMove | null>(null);
+  /** Opens the model's flap once and keeps it open. */
+  readonly open = input(false);
+  /** Turns the model into view as it opens. */
+  readonly intro = input(false);
+  /** Fires when the flap has reached its open pose. */
+  readonly opened = output<void>();
+  /** Fires when the Three.js stage cannot start. */
+  readonly failed = output<void>();
+  /**
+   * Text for the plate of the model, e.g. how many items a backpack holds. It is drawn on the
+   * model shown, in place, so an animation running goes on; `null` keeps the model's own text.
+   */
+  readonly plateText = input<string | null>(null);
 
   /** Whether the model is on the platform; the picture hides then. */
   protected readonly modelShown = signal(false);
@@ -77,6 +91,9 @@ export class ItemViewer3dComponent {
 
   /** Created once, after the first render, so there is a single scene per viewer. */
   private stage: ItemStage | null = null;
+  private modelRevision = 0;
+  private openingRevision: number | null = null;
+  private openedOnce = false;
 
   constructor() {
     afterNextRender(() => this.start());
@@ -87,9 +104,21 @@ export class ItemViewer3dComponent {
       untracked(() => this.show(url, model));
     });
 
+    // One effect for both, in this order: an item stored and the count it changes come in the
+    // same change, and the stage holds the new count until the item is in.
+    let lastMove: StashMove | null = null;
     effect(() => {
       const move = this.stashMove();
-      if (move) untracked(() => this.stage?.stash(move.direction));
+      const text = this.plateText();
+      untracked(() => {
+        if (move && move !== lastMove) this.stage?.stash(move.direction);
+        lastMove = move;
+        this.stage?.setPlateText(text);
+      });
+    });
+
+    effect(() => {
+      if (this.open() && this.modelShown()) untracked(() => this.applyOpen());
     });
   }
 
@@ -103,6 +132,7 @@ export class ItemViewer3dComponent {
     } catch {
       // No WebGL here (an old browser, a test): the picture stays on a CSS platform.
       this.flat.set(true);
+      this.failed.emit();
       return;
     }
     const stage = this.stage;
@@ -129,6 +159,7 @@ export class ItemViewer3dComponent {
       this.destroyRef.onDestroy(() => visibility.disconnect());
     }
 
+    stage.setPlateText(this.plateText());
     this.show(this.modelUrl(), this.model());
   }
 
@@ -139,17 +170,42 @@ export class ItemViewer3dComponent {
   private show(url: string | null, model: ItemModelBuilder | null): void {
     const stage = this.stage;
     if (!stage) return;
+    const revision = ++this.modelRevision;
     this.modelShown.set(false);
     if (!url) {
       if (model) stage.setObject(model(this.theme()));
       else stage.setObject(null);
       this.modelShown.set(model !== null);
+      if (model) this.applyOpen();
       return;
     }
     void stage.setModel(url).then(shown => {
-      if (this.stage !== stage || url !== this.modelUrl()) return;
+      if (this.stage !== stage || revision !== this.modelRevision) return;
       if (!shown && model) stage.setObject(model(this.theme()));
       this.modelShown.set(shown || model !== null);
+      if (shown || model) this.applyOpen();
+    });
+  }
+
+  private applyOpen(): void {
+    const stage = this.stage;
+    if (!stage || !this.open() || !this.modelShown()) return;
+    if (this.openedOnce) {
+      stage.setFlapOpen();
+      return;
+    }
+    const revision = this.modelRevision;
+    if (this.openingRevision === revision) return;
+    this.openingRevision = revision;
+    void stage.openFlap(this.intro()).then(() => {
+      if (this.openingRevision === revision) this.openingRevision = null;
+      if (this.stage !== stage || !this.open()) return;
+      if (revision !== this.modelRevision) {
+        this.applyOpen();
+        return;
+      }
+      this.openedOnce = true;
+      this.opened.emit();
     });
   }
 

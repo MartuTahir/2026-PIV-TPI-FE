@@ -7,10 +7,10 @@ import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { User } from '../../auth/data-access/auth.models';
 
-import { CohortContextFacade } from './cohort-context.facade';
+import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CourseCohortResponse } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 const es = spanishI18n();
@@ -393,6 +393,14 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.endDate).toBe('2026-08-01');
     expect(facade.cohort()?.aiEnabled).toBe(false);
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+  });
+
+  it('applies a saved casino flag', () => {
+    facade.setCohort({ ...mockCohort, casinoEnabled: false });
+
+    facade.applyConfiguration({ ...mockCohort, casinoEnabled: true });
+
+    expect(facade.cohort()?.casinoEnabled).toBe(true);
   });
 
   it('keeps the saved AI request and clears it once calibration enables AI', () => {
@@ -838,5 +846,19 @@ describe('CohortContextFacade', () => {
       expect(facade.cohort()?.aiEnabled).toBe(true);
       expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
     });
+  });
+});
+
+// Guards the precedence of the caller's teaching assignment over the account role, which this
+// branch once inverted: an assistant (a student account that teaches the course) lost the staff tabs.
+describe('isCohortStudent without a resolved membership', () => {
+  it('treats a student account as a student', () => {
+    expect(isCohortStudent(null, { status: 'ACTIVE' }, 'student')).toBe(true);
+  });
+
+  it('keeps the staff view for a student account that teaches the course', () => {
+    const assisted = { status: 'ACTIVE', professorRole: CohortRole.Professor } as const;
+
+    expect(isCohortStudent(null, assisted, 'student')).toBe(false);
   });
 });

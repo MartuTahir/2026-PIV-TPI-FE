@@ -6,25 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { BackendLivesMovement } from '../../data-access/accounting-http/backend-accounting.dto';
-import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
+import { LIFE_OUTCOME_RETRY_MS } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AttemptLifeComponent } from './attempt-life.component';
 
-const LIVES_URL = '/api/accounting/courses/c-1/accounts/me/lives-movements';
-
-function deduction(attemptId: string): BackendLivesMovement {
-  return {
-    id: `m-${attemptId}`,
-    quantity: -1,
-    livesAfter: 2,
-    movementType: 'CHALLENGE_DEDUCT',
-    sourceReferenceId: attemptId,
-    description: null,
-    createdDatetime: '2026-10-30T07:45:54Z',
-    reversionOfId: null,
-    reversedByEntryId: null,
-  };
-}
+const LIFE_OUTCOME_URL = '/api/engine-challenge/attempts/att-1/life-outcome';
 
 describe('AttemptLifeComponent', () => {
   let fixture: ComponentFixture<AttemptLifeComponent>;
@@ -56,144 +41,320 @@ describe('AttemptLifeComponent', () => {
     fixture.detectChanges();
   }
 
-  async function livesAnswer(content: BackendLivesMovement[]): Promise<void> {
-    http
-      .expectOne(req => req.url === LIVES_URL)
-      .flush({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 });
-    await fixture.whenStable();
+  async function flushLifeOutcome(body: Record<string, unknown>): Promise<void> {
+    http.expectOne(req => req.url === LIFE_OUTCOME_URL).flush(body);
+    await Promise.resolve();
     fixture.detectChanges();
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the current course balance in the summary alongside the confirmed outcome', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
+  it('loads the reviewed student account in staff mode, not the staff account', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('staffView', true);
+    fixture.componentRef.setInput('studentId', 's-1');
+    render(true);
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/s-1')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(text()).toContain('+1');
+    expect(text()).toContain('No perdió vidas');
+  });
+
+  it('shows the course balance and the life outcome in the inline summary', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('inlineBalance', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-inline-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(host().querySelector('.life-inline-hint')?.textContent).toContain('Perdiste 1 vida');
+  });
+
+  it('says the attempt recovered lives when the delta is positive', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('inlineBalance', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 4, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 1,
+      reason: 'RECOVERED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-inline-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(host().querySelector('.life-inline-hint')?.textContent).toContain('Ganaste vidas');
+  });
+
+  it('does not fall back to the staff account when the student is unknown', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('staffView', true);
+    render(true);
+    http.expectNone(req => req.url.startsWith('/api/accounting/'));
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+  });
+
+  it('shows a local error and retry for a 503 Accounting account failure while keeping Motor result visible, and recovers on retry', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('—');
+    expect(text()).toContain('Perdiste 1 vida');
+    const errorEl = host().querySelector('.account-error[role="alert"]');
+    expect(errorEl?.textContent).toContain('No pudimos cargar tus vidas actuales.');
+
+    const retryButton = errorEl?.querySelector<HTMLButtonElement>('generic-button button');
+    expect(retryButton).not.toBeNull();
+    retryButton?.click();
+    fixture.detectChanges();
+
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 4, maxLives: 5 });
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(host().querySelector('.account-error')).toBeNull();
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('renders nothing and reads nothing before the result', () => {
     render(false);
 
     expect(text()).toBe('');
-    http.expectNone(req => req.url === LIVES_URL);
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
   });
 
-  it('says the attempt cost a life when its deduction is in the ledger', async () => {
+  it('says the attempt cost a life when Motor confirms CONFIRMED_LOSS with negative life_delta', async () => {
     render(true);
 
     expect(host().querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
       'Revisando si el intento te costó una vida',
     );
-    await livesAnswer([deduction('att-1')]);
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
 
     expect(text()).toContain('Perdiste 1 vida');
     expect(text()).toContain('−1');
   });
 
-  it('says it could not check the life, instead of loading, when the ledger fails', async () => {
+  it('says no life was lost when FAILED without hold or rewards_suppressed confirms zero delta', async () => {
+    fixture.componentRef.setInput('approved', false);
+    render(true);
+
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'REWARDS_SUPPRESSED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(text()).toContain('No perdiste vidas');
+    expect(text()).toContain('0');
+  });
+
+  it('never infers kept lives from approved=true or old completedAt without explicit confirmation', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    fixture.componentRef.setInput('approved', true);
+    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
+    fixture.componentRef.setInput('completedAt', '2026-09-01T11:00:00Z');
+    render(true);
+
+    expect(text()).not.toContain('No perdiste vidas');
+    expect(host().querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Revisando si el intento te costó una vida',
+    );
+
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'PENDING',
+      life_delta: null,
+      reason: 'HOLD_IN_FLIGHT',
+      result_revision: 1,
+      confirmed_at: null,
+    });
+
+    expect(text()).not.toContain('No perdiste vidas');
+
+    vi.advanceTimersByTime(LIFE_OUTCOME_RETRY_MS[1]);
+    fixture.detectChanges();
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'PASSED',
+      result_revision: 1,
+      confirmed_at: '2026-09-01T11:00:02Z',
+    });
+
+    expect(text()).toContain('No perdiste vidas');
+  });
+
+  it('says it could not check the life when the endpoint fails or returns 404, and recovers on retry()', async () => {
     render(true);
     http
-      .expectOne(req => req.url === LIVES_URL)
+      .expectOne(req => req.url === LIFE_OUTCOME_URL)
       .flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+    await Promise.resolve();
     fixture.detectChanges();
 
     expect(host().querySelector('generic-skeleton')).toBeNull();
     expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
     expect(text()).toContain('—');
-  });
 
-  it('says at once that an approved attempt cost no life, without reading the ledger', () => {
-    fixture.componentRef.setInput('approved', true);
-    render(true);
-
-    expect(text()).toContain('No perdiste vidas');
-    http.expectNone(req => req.url === LIVES_URL);
-  });
-
-  it('reads the ledger from the start of the attempt, so an old one is found too', async () => {
-    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
-    render(true);
-
-    const read = http.expectOne(req => req.url === LIVES_URL);
-    expect(read.request.params.get('from')).toBe('2026-09-01T10:00:00.000Z');
-    read.flush({
-      content: [deduction('att-1')],
-      page: 0,
-      size: 100,
-      totalElements: 1,
-      totalPages: 1,
+    fixture.componentInstance.retry();
+    fixture.detectChanges();
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_HOLD',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:46:00Z',
     });
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(text()).toContain('Perdiste 1 vida');
-  });
-
-  it('does not infer the life outcome when a recent attempt has no confirmed deduction', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
-    render(true);
-    await livesAnswer([deduction('another-attempt')]);
-
-    expect(text()).not.toContain('No perdiste vidas');
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      await livesAnswer([deduction('another-attempt')]);
-    }
-
-    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
-    vi.advanceTimersByTime(60_000);
-    http.expectNone(req => req.url === LIVES_URL);
-  });
-
-  it('cannot tell without the start of the attempt: the deduction may be older than the last day', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    render(true);
-    await livesAnswer([]);
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      await livesAnswer([]);
-    }
-
-    expect(text()).not.toContain('No perdiste vidas');
-    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
-  });
-
-  it('does not wait for an old result to settle: it was settled long ago', async () => {
-    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
-    fixture.componentRef.setInput('completedAt', '2026-09-01T11:00:00Z');
-    render(true);
-    await livesAnswer([deduction('another-attempt')]);
 
     expect(text()).toContain('No perdiste vidas');
-    expect(host().querySelector('generic-skeleton')).toBeNull();
-    http.expectNone(req => req.url === LIVES_URL);
   });
 
-  it('does not claim no life was lost when the ledger read was cut', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  it('resolves to unknown when PENDING retries time out without inferring kept lives', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     render(true);
-    // More movements than were read: the deduction may be among the ones left out.
-    const cut = (): void =>
-      http
-        .expectOne(req => req.url === LIVES_URL)
-        .flush({
-          content: [deduction('another-attempt')],
-          page: 0,
-          size: 100,
-          totalElements: 2000,
-          totalPages: 1,
-        });
-    cut();
-    await fixture.whenStable();
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      cut();
-      await fixture.whenStable();
+
+    for (const wait of LIFE_OUTCOME_RETRY_MS) {
+      if (wait > 0) {
+        vi.advanceTimersByTime(wait);
+        fixture.detectChanges();
+      }
+      await flushLifeOutcome({
+        attempt_id: 'att-1',
+        status: 'PENDING',
+        life_delta: null,
+        reason: null,
+        result_revision: 1,
+        confirmed_at: null,
+      });
     }
-    fixture.detectChanges();
 
     expect(text()).not.toContain('No perdiste vidas');
     expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+    expect(text()).toContain('—');
+  });
+
+  it('rejects contradictory delta or stale revision as unknown instead of trusting partial data', async () => {
+    fixture.componentRef.setInput('expectedRevision', 2);
+    render(true);
+
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: -1,
+      reason: 'INVALID',
+      result_revision: 2,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+
+    expect(text()).not.toContain('No perdiste vidas');
+    expect(text()).not.toContain('Perdiste 1 vida');
+    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+  });
+
+  it('uses accountNow when provided without requesting /accounts/me', () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('lifeOutcome', {
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta: 0,
+      reason: 'NO_HOLD',
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    fixture.componentRef.setInput('accountNow', {
+      observedAt: '2026-10-30T07:45:54Z',
+      currentLives: 4,
+      reservedLives: 0,
+      maxLives: 5,
+      totalBalance: 120,
+    });
+    render(true);
+
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http.expectNone(req => req.url === LIFE_OUTCOME_URL);
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('4 / 5');
+    expect(text()).toContain('No perdiste vidas');
   });
 });

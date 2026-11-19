@@ -89,6 +89,24 @@ describe('AttemptStepperComponent (HU74)', () => {
     expect(events).toEqual(['back', 'next', 'deliver']);
   });
 
+  it('paints «Entregar» green, or in the primary colour when the page asks for it', () => {
+    const green = render({ position: 3, total: 3 });
+    expect(green.querySelector('.slot-submit button')?.classList).toContain('tpi-btn-success');
+
+    fixture = TestBed.createComponent(AttemptStepperComponent);
+    fixture.componentRef.setInput('question', question);
+    fixture.componentRef.setInput('position', 3);
+    fixture.componentRef.setInput('total', 3);
+    fixture.componentRef.setInput('submitTone', 'primary');
+    fixture.detectChanges();
+    const primary = fixture.nativeElement as HTMLElement;
+
+    expect(primary.querySelector('.slot-submit button')?.classList).toContain('tpi-btn-primary');
+    expect(primary.querySelector('.slot-submit button')?.classList).not.toContain(
+      'tpi-btn-success',
+    );
+  });
+
   it('disables "Entregar" on the last question when the page says it cannot deliver yet', () => {
     fixture = TestBed.createComponent(AttemptStepperComponent);
     fixture.componentRef.setInput('question', question);

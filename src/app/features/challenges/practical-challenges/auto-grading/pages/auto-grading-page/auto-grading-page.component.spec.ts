@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, DebugElement, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,8 +11,9 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
 import {
   compileGradingYaml,
@@ -31,6 +32,10 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
@@ -71,6 +76,7 @@ describe('AutoGradingPageComponent', () => {
   const memoryMbSignal = signal<number | null>(null);
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
+  const limitsRaisedSignal = signal<boolean>(false);
   const yamlInvalidSignal = signal<boolean>(false);
   const yamlErrorLineSignal = signal<number | null>(null);
   const cardsSignal = signal<TestCard[]>([]);
@@ -114,6 +120,7 @@ describe('AutoGradingPageComponent', () => {
     memoryMb: memoryMbSignal,
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
+    limitsRaised: limitsRaisedSignal,
     yamlInvalid: yamlInvalidSignal,
     yamlErrorLine: yamlErrorLineSignal,
     cards: cardsSignal,
@@ -146,6 +153,7 @@ describe('AutoGradingPageComponent', () => {
     memoryMbSignal.set(null);
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
+    limitsRaisedSignal.set(false);
     yamlInvalidSignal.set(false);
     yamlErrorLineSignal.set(null);
     cardsSignal.set([]);
@@ -165,11 +173,14 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         { provide: ExecutionTargetService, useValue: targetService },
+        ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.configure': 'Configurar',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
+          'autoGrading.target.kind.JENKINS': 'Jenkins',
+          'autoGrading.target.kind.GITHUB_ACTIONS': 'GitHub Actions',
           'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
           'autoGrading.target.unavailable': 'El destino elegido ya no está disponible.',
           'autoGrading.loading': 'Cargando perfiles...',
@@ -185,10 +196,6 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
-          'autoGrading.saveBar.profileResetLimits':
-            'Cambiaste el perfil a {{ profile }}: los límites pasaron a {{ timeout }} s y {{ memory }} MB.',
-          'autoGrading.saveBar.profileKeptLimits':
-            'Cambiaste el perfil a {{ profile }}: los límites siguen en {{ timeout }} s y {{ memory }} MB.',
           'autoGrading.saveBar.blockedLimits':
             'Aplicá o descartá los cambios de la sección de ejecución.',
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
@@ -370,6 +377,30 @@ describe('AutoGradingPageComponent', () => {
       expect(editView()).not.toBeNull();
     });
 
+    it('tellsTheProfessorWhenASavedLimitWasRaisedToTheProfileMinimum', () => {
+      limitsRaisedSignal.set(true);
+      fixture.componentInstance.openLimitsEditor();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="limits-raised-notice"]',
+        ),
+      ).not.toBeNull();
+    });
+
+    it('showsNoRaisedNoticeWhenTheSavedLimitsWereKept', () => {
+      limitsRaisedSignal.set(false);
+      fixture.componentInstance.openLimitsEditor();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="limits-raised-notice"]',
+        ),
+      ).toBeNull();
+    });
+
     it('isNotDirtyUntilAValueDiffersFromTheOneItOpenedWith', () => {
       fixture.componentInstance.openLimitsEditor();
       expect(fixture.componentInstance.limitsDirty()).toBe(false);
@@ -443,13 +474,31 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
     });
 
-    it('asksForTheAssignmentOfTheChallengeAndShowsTheDefaultTargetInTheSummary', () => {
+    it('asksForTheAssignmentOfTheChallengeAndShowsOnlyTheTargetNameInTheSummary', () => {
       expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
       const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
         '.auto-grading-summary-item',
       );
       expect(items.length).toBe(4);
-      expect(items[3].textContent).toContain('Por defecto: Jenkins UTN');
+      expect(items[3].textContent).toContain('Jenkins');
+      expect(items[3].textContent).not.toContain('Jenkins UTN');
+      expect(items[3].textContent).not.toContain('Por defecto');
+    });
+
+    it('showsTheTargetChosenInTheFormInTheSummaryAndTheSavedOneAfterCancelling', () => {
+      const summaryTarget = () =>
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')[3]
+          .textContent;
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('GitHub Actions');
+      expect(summaryTarget()).not.toContain('Actions org');
+
+      component.cancelLimitsEditing();
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('Jenkins');
+      expect(summaryTarget()).not.toContain('Jenkins UTN');
     });
 
     it('doesNotAskWithoutAScope', () => {
@@ -474,6 +523,22 @@ describe('AutoGradingPageComponent', () => {
         'JENKINS',
         'GITHUB_ACTIONS',
       ]);
+    });
+
+    it('keepsTheLoadedTargetsInTheFormWhileTheyAreRequestedAgain', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      targetService.get.mockReturnValueOnce(new Subject<ExecutionTargetAssignment>());
+
+      // A reload, or the reload after a save, asks again while the old answer is still valid.
+      component.executionTarget.load({ testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(component.executionTarget.status()).toBe('loading');
+      expect(form.targetsLoading()).toBe(false);
+      expect(form.targetOptions().length).toBe(2);
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {
@@ -1253,7 +1318,7 @@ suites: []
     });
   });
 
-  it('renders the test cards section with the template files', () => {
+  it('renders the test cards section with the template files and the language of the challenge', () => {
     const files: WorkspaceFileDto[] = [
       { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
     ];
@@ -1265,7 +1330,64 @@ suites: []
     const section = fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+    const stub = section.componentInstance as TestCardsSectionStubComponent;
+    expect(stub.testFiles()).toEqual(files);
+    expect(stub.language()?.javaTestSelectors).toBe(true);
+    expect(stub.language()?.gradingProfile).toBe('java21-junit');
+  });
+
+  it('offers the test cards of a composition even when the challenge language authors tests as files', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: '.tpi/composition.json', content: '{}' },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).not.toBeNull();
+  });
+
+  const cardsSection = (): DebugElement | null =>
+    fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+
+  it.each([
+    ['JAVASCRIPT', 'tests/hidden/index.spec.js'],
+    ['TYPESCRIPT', 'tests/hidden/index.spec.ts'],
+    ['CSHARP', 'tests/hidden/SumTests.cs'],
+  ])('offers the test cards of a %s challenge without a composition', (language, path) => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', language);
+    fixture.componentRef.setInput('testFiles', [{ path, content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'autoGrading.languageFileTests',
+    );
+  });
+
+  it('keeps the file-tests note of a language without a grading profile', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'SQL');
+    fixture.componentRef.setInput('testFiles', [{ path: 'tests/hidden/check.sql', content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'autoGrading.languageFileTests',
+    );
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1406,6 +1528,40 @@ suites: []
       expect(component.isDirty()).toBe(false);
       expect(component.saveBarStatus()).toBe('none');
       expect(component.canLeave()).toBe(true);
+    });
+
+    it('has a pending change when the load raised a saved limit, and saving the raised value clears it', () => {
+      // A saved config below the profile minimum: the store raises it while the profiles load.
+      limitsRaisedSignal.set(true);
+      fixture.componentRef.setInput('challengeId', 'challenge-raised');
+      fixture.detectChanges();
+      // The saved config has a test, so nothing but the raised limit is pending.
+      cardsSignal.set([validCard()]);
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(true);
+      expect(component.saveBlocker()).toBeNull();
+      expect(component.saveBarStatus()).toBe('ready');
+
+      const sent: string[] = [];
+      component.gradingYamlChange.subscribe(yaml => sent.push(yaml));
+      component.saveRequested.subscribe(done => done(true));
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(sent).toEqual([compiledYamlSignal()]);
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('saved');
+    });
+
+    it('has nothing to save when the load kept the saved limits', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-kept');
+      fixture.detectChanges();
+      cardsSignal.set([validCard()]);
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('none');
     });
 
     it('reflects ready state and blocks leaving when a card changes', () => {
@@ -1604,66 +1760,23 @@ suites: []
       expect(requests).toBe(1);
     });
 
-    it('shows a single combined profileNote callout when profile changes in limits editor', () => {
-      const otherProfile: GradingProfile = {
-        id: 'python3-pytest',
-        displayName: 'Python 3 + PyTest',
-        desktopToolchainImage: null,
-        cardTypes: [],
-        limits: {
-          defaultTimeoutSec: 60,
-          maxTimeoutSec: 180,
-          timeoutOptionsSec: [30, 60],
-          defaultMemoryMb: 512,
-          maxMemoryMb: 1024,
-          memoryOptionsMb: [256, 512],
-        },
-      };
-      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
-
-      component.openLimitsEditor();
-      fixture.detectChanges();
-      expect(component.profileNote()).toBeNull();
-
-      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
-      component.onProfileChange(otherProfile.id);
-      fixture.detectChanges();
-
-      const note = component.profileNote();
-      expect(note).not.toBeNull();
-      expect(note?.lines.length).toBeGreaterThanOrEqual(1);
-      expect(note?.lines[0]).toContain('Cambiaste el perfil a Python 3 + PyTest');
-
-      const callouts = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.auto-grading-profile-note-callout',
-      );
-      expect(callouts.length).toBe(1);
-    });
-
-    it('says the limits stay when the new profile keeps them, and that they changed when it moves them', () => {
+    it('shows no note when the profile changes: the limit hints and errors already guide it', () => {
       const otherProfile: GradingProfile = {
         ...SAMPLE_PROFILE,
         id: 'python3-pytest',
         displayName: 'Python 3 + PyTest',
       };
       profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
-      timeoutSecSignal.set(60);
-      memoryMbSignal.set(512);
       selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
       component.openLimitsEditor();
       fixture.detectChanges();
 
       component.onProfileChange(otherProfile.id);
       fixture.detectChanges();
-      expect(component.profileNote()?.lines[0]).toBe(
-        'Cambiaste el perfil a Python 3 + PyTest: los límites siguen en 60 s y 512 MB.',
-      );
 
-      timeoutSecSignal.set(30);
-      fixture.detectChanges();
-      expect(component.profileNote()?.lines[0]).toBe(
-        'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
-      );
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-edit-view generic-callout[tone="info"]')).toBeNull();
+      expect(host.textContent).not.toContain('Cambiaste el perfil');
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

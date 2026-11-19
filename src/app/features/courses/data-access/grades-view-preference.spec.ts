@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../core/utils/persisted-view-mode.util';
 import { DEFAULT_GRADES_VIEW, readGradesView, storeGradesView } from './grades-view-preference';
 
 describe('grades-view-preference', () => {
@@ -13,6 +14,11 @@ describe('grades-view-preference', () => {
   describe('readGradesView', () => {
     it('returns DEFAULT_GRADES_VIEW (list) when nothing is in storage', () => {
       expect(readGradesView()).toBe(DEFAULT_GRADES_VIEW);
+    });
+
+    it('adopts configured default view mode when nothing is stored for this screen', () => {
+      localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'cards');
+      expect(readGradesView()).toBe('cards');
     });
 
     it('returns cards when cards is stored', () => {

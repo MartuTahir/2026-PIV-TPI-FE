@@ -54,6 +54,7 @@
       [courseId]="course().courseId"
       [loading]="ledgerLoading()"
       [error]="ledgerError()"
+      [returnTo]="returnTo()"
       (retry)="ledgerRetry.emit()"
     />
   }
@@ -86,14 +87,19 @@
           <div
             class="drag"
             [appPickTile]="'pool:' + entry.item.id"
-            [class.off-target]="isOffTarget(entry.item.scope)"
-            [class.glow]="glows(entry.item.scope)"
+            [class.off-target]="isOffTarget(entry.item)"
+            [class.glow]="glows(entry.item)"
             [attr.data-glow]="glowScope(entry.item.scope)"
             cdkDrag
-            [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
+            [cdkDragData]="{
+              from: 'pool',
+              itemId: entry.item.id,
+              scope: entry.item.scope,
+              usableInExams: entry.item.usableInExams,
+            }"
             [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
             [cdkDragDisabled]="saving()"
-            (cdkDragStarted)="dragStarted(entry.item.scope)"
+            (cdkDragStarted)="dragStarted(entry.item)"
             (cdkDragEnded)="dragEnded()"
           >
             <app-accounting-item-slot
@@ -125,14 +131,15 @@
         }
       </div>
 
-      @if (shown().length > pageSize()) {
+      @if (showPager()) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [noun]="'accounting.inventory.filters.noun' | t"
             [total]="shown().length"
-            [pageSize]="pageSize()"
-            [pageSizeOptions]="noPageSizeChoices"
+            [pageSize]="activePageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [page]="page()"
             [showingLabel]="'common.pagination.showing' | t"
             [ofLabel]="'common.pagination.of' | t"
@@ -142,6 +149,7 @@
             [nextLabel]="'common.pagination.next' | t"
             [pageLabel]="'common.pagination.page' | t"
             (pageChange)="changePage($event)"
+            (pageSizeChange)="setPageSize($event)"
           />
         </div>
       }

@@ -294,6 +294,8 @@ function cloneActivity(activity: Activity, contentId: string | undefined): NewAc
       ? { timeLimitMinutes: activity.timeLimitMinutes }
       : {}),
     ...(activity.usesAi !== undefined ? { usesAi: activity.usesAi } : {}),
+    ...(activity.aiMode ? { aiMode: activity.aiMode } : {}),
+    ...(activity.agentLevel ? { agentLevel: activity.agentLevel } : {}),
     ...(contentId !== undefined ? { contentId } : {}),
   };
 }

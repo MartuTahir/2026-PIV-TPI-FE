@@ -15,7 +15,6 @@ import {
   GenericIcon,
   GenericImportButton,
   GenericInput,
-  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -25,6 +24,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
   CONTENT_TITLE_MAX_LENGTH,
+  type CourseContentType,
   CourseContent,
   MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
@@ -50,10 +50,11 @@ export interface ExternalContentFormValue {
  * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
  * page written apart.
  */
-type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+type ResourceKind = CourseContentType | 'HTML_PAGE';
 
 const RESOURCE_KINDS: readonly ResourceKind[] = [
   'FILE',
+  'HTML_INTERACTIVE',
   'LINK',
   'VIDEO_EXTERNAL',
   'GITHUB_REPO',
@@ -70,7 +71,6 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
     GenericIcon,
     GenericImportButton,
     GenericInput,
-    GenericProgress,
     GenericSelect,
     GenericSpinner,
     TPipe,
@@ -90,12 +90,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
 
       @if (uploading()) {
         <section class="upload-state" aria-live="polite" aria-busy="true">
-          <generic-progress
-            [value]="1"
-            [max]="3"
-            [label]="'courses.resourcesEditor.publishing' | t"
-            [showValue]="true"
-          />
+          <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
           <p>{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
         </section>
       } @else {
@@ -110,7 +105,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
           @if (selectedType() === 'VIDEO_EXTERNAL') {
             <p class="hint">{{ 'courses.resourcesEditor.videoTypeHint' | t }}</p>
           }
-          @if (selectedType() === 'FILE') {
+          @if (selectedType() === 'FILE' || selectedType() === 'HTML_INTERACTIVE') {
             <div
               class="dropzone"
               [class.is-dragging]="isDragging()"
@@ -125,12 +120,19 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
                 </p>
                 <generic-import-button
                   [label]="'courses.resourcesEditor.selectFile' | t"
-                  [accept]="fileAccept"
+                  [accept]="selectedType() === 'HTML_INTERACTIVE' ? '.html,.htm' : fileAccept"
                   [multiple]="false"
                   (filesSelected)="selectFiles($event)"
                 />
               </div>
-              <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
+              <p class="hint">
+                {{
+                  (selectedType() === 'HTML_INTERACTIVE'
+                    ? 'courses.resourcesEditor.interactiveHtmlHint'
+                    : 'courses.resourcesEditor.fileHint'
+                  ) | t
+                }}
+              </p>
               @if (selectedFiles()[0]; as selectedFile) {
                 <p class="selected-file" role="status">
                   {{ 'courses.resourcesEditor.selectedFile' | t }}
@@ -164,7 +166,8 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
               [value]="title()"
               [maxlength]="titleMaxLength"
               [hint]="titleHint()"
-              (valueChange)="title.set($event)"
+              [error]="titleError()"
+              (valueChange)="updateTitle($event)"
             />
             <generic-input
               [label]="'courses.resourcesEditor.urlLabel' | t"
@@ -380,12 +383,15 @@ export class SectionResourcesEditorComponent {
   readonly creationOnly = input(false);
   /** HTML pages require a Courses section and are unavailable for cohort-level materials. */
   readonly allowHtmlPage = input(true);
+  /** Interactive HTML executes inline scripts and is offered only with its dedicated permission. */
+  readonly allowInteractiveHtml = input(false);
   /**
    * Offers «Repositorio de GitHub» as a type. Off where nobody can open the repository board: those
    * screens reach it from their own «Añadir contenido → Repositorio de GitHub» entry.
    */
   readonly allowRepository = input(true);
   readonly fileSelected = output<File>();
+  readonly interactiveHtmlSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
   /** «Código HTML»: the page that writes an HTML page for the section takes over. */
@@ -402,16 +408,26 @@ export class SectionResourcesEditorComponent {
   readonly title = signal('');
   readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
   readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
+  readonly titleError = signal('');
   readonly externalUrl = signal('');
   readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
   readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
   readonly youtubeNoticeBody = youTubeNoticeBodyKey;
   private autoSwitched = false;
+
+  updateTitle(value: string): void {
+    this.title.set(value);
+    this.titleError.set(
+      value.length > this.titleMaxLength
+        ? this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength })
+        : '',
+    );
+  }
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const kinds: readonly Exclude<ResourceKind, 'HTML_PAGE'>[] = this.allowRepository()
-      ? ['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO']
-      : ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
+    const kinds: CourseContentType[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
+    if (this.allowRepository()) kinds.push('GITHUB_REPO');
+    if (this.allowInteractiveHtml()) kinds.push('HTML_INTERACTIVE');
     return [
       ...kinds.map(value => ({
         value,
@@ -458,7 +474,7 @@ export class SectionResourcesEditorComponent {
   selectFiles(files: File[]): void {
     const [file] = files;
     if (file) {
-      const fileErrorKey = validateContentFile(file);
+      const fileErrorKey = this.fileErrorKey(file);
       if (fileErrorKey) {
         this.validationError.set(
           this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
@@ -505,7 +521,7 @@ export class SectionResourcesEditorComponent {
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
-    const fileErrorKey = validateContentFile(file);
+    const fileErrorKey = this.fileErrorKey(file);
     if (fileErrorKey) {
       this.validationError.set(
         this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
@@ -513,13 +529,37 @@ export class SectionResourcesEditorComponent {
       return;
     }
     this.validationError.set('');
-    this.fileSelected.emit(file);
+    if (this.selectedType() === 'HTML_INTERACTIVE') {
+      this.interactiveHtmlSelected.emit(file);
+    } else {
+      this.fileSelected.emit(file);
+    }
     this.selectedFiles.set([]);
+  }
+
+  private fileErrorKey(file: File): string {
+    if (this.selectedType() !== 'HTML_INTERACTIVE') return validateContentFile(file);
+    if (!/\.html?$/i.test(file.name)) return 'courses.resourcesEditor.interactiveHtmlFileType';
+    if (file.size < 1) return 'courses.content.errors.emptyFile';
+    if (file.size > MAX_CONTENT_FILE_BYTES) return 'courses.content.errors.fileTooLarge';
+    return '';
   }
 
   submitExternal(): void {
     const type = this.selectedType();
     if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
+    const title = this.title().trim();
+    if (!title) {
+      this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength }),
+      );
+      return;
+    }
+    this.titleError.set('');
     const resolution = resolveExternalContent(type, this.externalUrl());
     if (resolution.kind === 'blocked') {
       this.youtubeNotice.set({ kind: 'not-a-video' });
@@ -529,7 +569,7 @@ export class SectionResourcesEditorComponent {
     this.externalUrl.set(resolution.url);
     this.externalSubmitted.emit({
       type: resolution.type,
-      title: this.title().trim(),
+      title,
       externalUrl: resolution.url,
     });
   }

@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   computed,
+  afterRenderEffect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -16,6 +19,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import { CHEST_SYMBOLS, type ChestCard, type ChestReward } from '../../domain/chest-game';
 import { ChestRevealComponent } from './chest-reveal.component';
+import { chestCardHeight } from './chest-board-layout';
 
 type Phase =
   | 'loading'
@@ -51,6 +55,7 @@ export class ChestGameComponent implements OnInit {
   readonly rewardCoins = input<number>(2);
   readonly closed = output<void>();
   readonly won = output<void>();
+  readonly started = output<void>();
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly open = signal(true);
@@ -62,6 +67,9 @@ export class ChestGameComponent implements OnInit {
   protected readonly reward = signal<ChestReward | null>(null);
   protected readonly pollExhausted = signal(false);
   protected readonly pending = signal(false);
+  protected readonly cardHeight = signal(96);
+  protected readonly revealHeight = signal(176);
+  private readonly layout = viewChild<ElementRef<HTMLElement>>('layout');
   protected readonly statusKey = signal('chestGame.loading');
 
   private readonly game = inject(CHEST_GAME);
@@ -77,6 +85,76 @@ export class ChestGameComponent implements OnInit {
     .matches;
 
   constructor() {
+    // Projected content follows GenericModal's size limits without changing the kit's internals.
+    // Recreate observers when a phase replaces the board with a result (or closes the modal).
+    afterRenderEffect(onCleanup => {
+      this.phase();
+      const game = this.layout()?.nativeElement;
+      const body = game?.parentElement;
+      const panel = body?.parentElement;
+      if (!game || !body || !panel || typeof ResizeObserver === 'undefined') return;
+
+      let frame = 0;
+      const measure = (): void => {
+        const bodyStyle = getComputedStyle(body);
+        const panelStyle = getComputedStyle(panel);
+        const padding = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+        const chrome = Array.from(panel.children)
+          .filter(child => child !== body)
+          .reduce((height, child) => height + (child as HTMLElement).offsetHeight, 0);
+        // Use CSS limits rather than the body's content-dependent height: a small preview
+        // must still be allowed to grow, and adding a result must not create a resize loop.
+        const panelLimit = Math.min(
+          parseFloat(panelStyle.maxHeight) || window.innerHeight - 48,
+          window.visualViewport?.height ?? window.innerHeight,
+        );
+        const available =
+          Math.min(parseFloat(bodyStyle.maxHeight) || panelLimit, panelLimit - chrome - 2) -
+          padding;
+        if (available <= 0 || game.clientWidth <= 0) return;
+
+        const table = game.querySelector<HTMLElement>('.chest-table');
+        if (table) {
+          const style = getComputedStyle(table);
+          const columns = style.gridTemplateColumns.split(' ').length;
+          // offsetHeight excludes the gathering/shuffling transforms. Everything outside
+          // the board (including a newly inserted callout) gets its space before the cards.
+          this.cardHeight.set(
+            chestCardHeight(
+              available,
+              game.offsetHeight - table.offsetHeight,
+              columns,
+              this.cardCount(),
+              parseFloat(style.rowGap) || 0,
+              game.clientWidth,
+            ),
+          );
+        }
+        const reveal = game.querySelector<HTMLElement>('app-chest-reveal');
+        if (reveal) {
+          const textHeight = game.offsetHeight - reveal.offsetHeight;
+          this.revealHeight.set(Math.max(44, Math.min(176, available - textHeight)));
+        }
+      };
+      const schedule = (): void => {
+        // Coalesce font, viewport and content resizes; write signals outside the observer.
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(measure);
+      };
+      const observer = new ResizeObserver(schedule);
+      for (const element of [game, body, panel, ...Array.from(panel.children)]) {
+        observer.observe(element);
+      }
+      window.addEventListener('resize', schedule);
+      window.visualViewport?.addEventListener('resize', schedule);
+      schedule();
+      onCleanup(() => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        window.removeEventListener('resize', schedule);
+        window.visualViewport?.removeEventListener('resize', schedule);
+      });
+    });
     this.destroyRef.onDestroy(() => {
       for (const timer of this.timers) clearTimeout(timer);
       if (this.attemptId) this.game.close(this.courseId(), this.attemptId);
@@ -84,28 +162,21 @@ export class ChestGameComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    void this.initialize();
-  }
-
-  private async initialize(): Promise<void> {
-    try {
-      const attempt = await this.game.open(this.courseId());
-      if (this.destroyRef.destroyed) {
-        this.game.close(this.courseId(), attempt.attemptId);
-        return;
-      }
-      this.attemptId = attempt.attemptId;
-      this.previewCards.set(attempt.cards);
-      this.cardCount.set(attempt.cards.length);
-      this.setPhase('preview');
-    } catch {
-      if (!this.destroyRef.destroyed) this.setPhase('error');
-    }
+    // Inspecting the public symbol catalogue never creates a server attempt or starts cooldown.
+    const cards = CHEST_SYMBOLS.flatMap(symbol =>
+      [0, 1].map(copy => ({
+        id: symbol.id + '-' + copy,
+        symbol: symbol.id,
+      })),
+    );
+    this.previewCards.set(cards);
+    this.cardCount.set(cards.length);
+    this.setPhase('preview');
   }
 
   protected async begin(): Promise<void> {
     const currentPhase = this.phase();
-    if ((currentPhase !== 'preview' && currentPhase !== 'startRetry') || !this.attemptId) return;
+    if (currentPhase !== 'preview' && currentPhase !== 'startRetry') return;
     try {
       if (currentPhase === 'preview') {
         this.setPhase('hiding');
@@ -115,6 +186,15 @@ export class ChestGameComponent implements OnInit {
       this.setPhase('gathering');
       await this.wait(450);
       if (!this.alive()) return;
+      if (!this.attemptId) {
+        const attempt = await this.game.open(this.courseId());
+        if (!this.alive()) {
+          this.game.close(this.courseId(), attempt.attemptId);
+          return;
+        }
+        this.attemptId = attempt.attemptId;
+        this.started.emit();
+      }
       this.setPhase('shuffling');
       const start = await this.game.begin(this.courseId(), this.attemptId);
       await this.wait(750);
@@ -127,7 +207,7 @@ export class ChestGameComponent implements OnInit {
       if (!this.alive()) return;
       // Keep cards covered and preserve attemptId on transient errors so the student can retry
       // the idempotent `start` endpoint without losing their cooldown.
-      if (this.isTransient(error)) this.setPhase('startRetry');
+      if (this.attemptId && this.isTransient(error)) this.setPhase('startRetry');
       else this.setPhase('error');
     }
   }

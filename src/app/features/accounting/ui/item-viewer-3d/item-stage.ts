@@ -45,6 +45,49 @@ export const FLAP_NAME = 'stash-flap';
 /** Name of the point of a model where a stored item drops in, e.g. the top of the backpack. */
 export const MOUTH_NAME = 'stash-mouth';
 
+/**
+ * Draws a text on a plate in place, with no new model, so an animation running goes on. `null`
+ * draws the plate's own text again, the one its model started with.
+ */
+export type PlateWriter = (text: string | null) => void;
+
+/**
+ * Part of a model that shows a short text, e.g. the plate on the backpack pocket. The stage
+ * finds it by its class and writes on it with {@link TextPlate.writeText}.
+ */
+export class TextPlate extends THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  /** Draws a text on this plate; a copy shares it, as it shares the material it draws on. */
+  writeText: PlateWriter;
+
+  constructor(
+    geometry?: THREE.BufferGeometry,
+    material?: THREE.Material,
+    writeText: PlateWriter = () => undefined,
+  ) {
+    super(geometry, material);
+    this.writeText = writeText;
+  }
+
+  /** `clone()` builds with no writer and then copies: the writer is copied too. */
+  override copy(source: this, recursive?: boolean): this {
+    super.copy(source, recursive);
+    this.writeText = source.writeText;
+    return this;
+  }
+}
+
+/**
+ * The first text plate of a model, or `null` when it has none.
+ * @param object the model to look in
+ */
+export function findTextPlate(object: THREE.Object3D): TextPlate | null {
+  let plate: TextPlate | null = null;
+  object.traverse(child => {
+    if (!plate && child instanceof TextPlate) plate = child;
+  });
+  return plate;
+}
+
 /** Whether an item goes into the model or comes out of it. */
 export type StashDirection = 'in' | 'out';
 
@@ -68,6 +111,9 @@ interface StashPose {
 const STASH_DURATION: Record<StashDirection, number> = { in: 2200, out: 2000 };
 /** Past upright, so the open flap falls back behind the model and the opening shows. */
 const FLAP_OPEN_ANGLE = 2.2;
+const FLAP_OPEN_DURATION = 540;
+const INTRO_TURN_DURATION = 650;
+const INTRO_FLAP_DELAY = 150;
 const DROP_HEIGHT = 0.6;
 const STASH_SQUASH = 0.15;
 
@@ -98,11 +144,23 @@ export class ItemStage {
   private flap: THREE.Object3D | null = null;
   /** Where the stored item drops in, when the model has such a point. */
   private mouth: THREE.Object3D | null = null;
+  /** Plate of the model shown, when it has one. */
+  private plate: TextPlate | null = null;
+  /** A text came while an item was moving: it is written when the item is in, or out. */
+  private platePending = false;
+  /** Text for the plate, kept for the next model; `null` keeps the model's own. */
+  private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
   private readonly drop: THREE.Mesh;
   /** When the running stash animation started, or `null` when none runs. */
   private stashStart: number | null = null;
   private stashDirection: StashDirection = 'in';
+  private openStart: number | null = null;
+  private openFrom = 0;
+  private openTurnStart: number | null = null;
+  private openTurnFrom = 0;
+  private finishOpen: (() => void) | null = null;
+  private continuous = true;
   private frame = 0;
   private onScreen = true;
   /** Bumped on every load, so a slow load that was replaced never shows. */
@@ -141,8 +199,12 @@ export class ItemStage {
   /** Pauses the animation while the stage is scrolled out of view. */
   setOnScreen(onScreen: boolean): void {
     this.onScreen = onScreen;
-    if (onScreen) this.play();
-    else this.pause();
+    if (onScreen) {
+      this.play();
+      this.draw();
+    } else if (this.openStart !== null) {
+      this.setFlapOpen();
+    } else this.pause();
   }
 
   /**
@@ -178,6 +240,24 @@ export class ItemStage {
   }
 
   /**
+   * Writes a text on the plate of the model ({@link TextPlate}), now and on every model shown
+   * later. A model with no plate ignores it.
+   * @param text the text, or `null` to bring back the text the model started with
+   */
+  setPlateText(text: string | null): void {
+    if (text === this.plateText) return;
+    this.plateText = text;
+    if (!this.plate) return;
+    // The count changes when the item is in the backpack, or out of it, not while it moves.
+    if (this.stashStart !== null) {
+      this.platePending = true;
+      return;
+    }
+    this.plate.writeText(text);
+    this.draw();
+  }
+
+  /**
    * Plays the model taking an item in (`'in'`): its flap opens, a glowing gem drops in through
    * the mouth and the model squashes as it lands; or giving one back (`'out'`): the model
    * squeezes, the gem shoots up out of the mouth and vanishes. Does nothing without motion,
@@ -190,9 +270,42 @@ export class ItemStage {
     this.mouth?.add(this.drop);
   }
 
+  /** Opens the backpack flap and leaves it open; other models complete immediately. */
+  openFlap(intro = false): Promise<void> {
+    this.cancelOpen();
+    this.stashStart = null;
+    this.drop.removeFromParent();
+    if (!this.flap || !this.motion || !this.onScreen) {
+      this.setFlapOpen();
+      return Promise.resolve();
+    }
+    if (intro) {
+      this.pivot.rotation.y = THREE.MathUtils.degToRad(-150);
+      this.openTurnFrom = this.pivot.rotation.y;
+      this.openTurnStart = performance.now();
+    }
+    this.openFrom = this.flap.rotation.x;
+    this.openStart = performance.now() + (intro ? INTRO_FLAP_DELAY : 0);
+    this.play();
+    return new Promise(resolve => {
+      this.finishOpen = resolve;
+    });
+  }
+
+  /** Restores an already opened model without replaying its animation. */
+  setFlapOpen(): void {
+    this.cancelOpen();
+    this.flap?.rotation.set(-FLAP_OPEN_ANGLE, 0, 0);
+    this.continuous = false;
+    if (this.controls) this.controls.enableDamping = false;
+    this.pause();
+    this.draw();
+  }
+
   /** Frees the renderer, the controls and every geometry, material and texture of the scene. */
   dispose(): void {
     this.loadId++;
+    this.cancelOpen();
     this.pause();
     this.controls?.dispose();
     this.controls = null;
@@ -247,6 +360,9 @@ export class ItemStage {
     this.model = object;
     this.flap = object.getObjectByName(FLAP_NAME) ?? null;
     this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
+    this.plate = findTextPlate(object);
+    // A new model starts with its own text: only a text set before is written on it.
+    if (this.plateText !== null) this.plate?.writeText(this.plateText);
     fitModel(object);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
@@ -262,6 +378,7 @@ export class ItemStage {
 
   private clearModel(): void {
     if (!this.model) return;
+    this.cancelOpen();
     // The gem belongs to the stage, not to the model: out before the model is freed.
     this.drop.removeFromParent();
     this.pivot.remove(this.model);
@@ -269,6 +386,8 @@ export class ItemStage {
     this.model = null;
     this.flap = null;
     this.mouth = null;
+    this.plate = null;
+    this.platePending = false;
     this.stashStart = null;
     this.pivot.scale.set(1, 1, 1);
     this.controls?.removeEventListener('change', this.draw);
@@ -281,7 +400,9 @@ export class ItemStage {
   }
 
   private play(): void {
-    if (this.frame !== 0 || !this.onScreen || !this.model || !this.motion) return;
+    if (this.frame !== 0 || !this.onScreen || !this.model) return;
+    if (!(this.motion && this.continuous) && this.openStart === null && this.openTurnStart === null)
+      return;
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -291,12 +412,44 @@ export class ItemStage {
   }
 
   private readonly tick = (time: number): void => {
-    this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    if (this.motion && this.continuous) {
+      this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    }
     this.animateStash(time);
+    const opening = this.openStart !== null;
+    if (opening && this.flap) {
+      const progress = clamp01((time - this.openStart!) / FLAP_OPEN_DURATION);
+      this.flap.rotation.x = this.openFrom + (-FLAP_OPEN_ANGLE - this.openFrom) * easeOut(progress);
+      if (progress === 1) {
+        this.openStart = null;
+        this.continuous = false;
+        if (this.controls) this.controls.enableDamping = false;
+      }
+    }
+    const turning = this.openTurnStart !== null;
+    if (turning) {
+      const progress = clamp01((time - this.openTurnStart!) / INTRO_TURN_DURATION);
+      this.pivot.rotation.y = this.openTurnFrom * (1 - easeOut(progress));
+      if (progress === 1) this.openTurnStart = null;
+    }
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
-    this.frame = requestAnimationFrame(this.tick);
+    this.frame = 0;
+    this.play();
+    if (opening && this.openStart === null && this.openTurnStart === null) {
+      const finish = this.finishOpen;
+      this.finishOpen = null;
+      finish?.();
+    }
   };
+
+  private cancelOpen(): void {
+    this.openStart = null;
+    this.openTurnStart = null;
+    const finish = this.finishOpen;
+    this.finishOpen = null;
+    finish?.();
+  }
 
   /** One frame of the running stash animation, in the direction it was started with. */
   private animateStash(time: number): void {
@@ -307,6 +460,8 @@ export class ItemStage {
       this.flap?.rotation.set(0, 0, 0);
       this.pivot.scale.set(1, 1, 1);
       this.drop.removeFromParent();
+      if (this.platePending) this.plate?.writeText(this.plateText);
+      this.platePending = false;
       return;
     }
     const pose = this.stashDirection === 'in' ? stashInPose(t) : stashOutPose(t);

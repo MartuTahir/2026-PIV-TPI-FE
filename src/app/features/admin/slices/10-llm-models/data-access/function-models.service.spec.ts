@@ -8,7 +8,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
@@ -25,6 +25,7 @@ import {
   LongChatMessageError,
   MAX_CHAT_MESSAGE_LENGTH,
 } from './chat-stream';
+import { FunctionPolicy } from './function-models.models';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -97,6 +98,96 @@ describe('FunctionModelsService', () => {
     expect(overrides.value()[0].courseCohortId).toBe('c1');
   });
 
+  it('bulkCoursePolicyCalls_useCourseIdsAndVersionsForTheDecisionFourEndpoints', () => {
+    let result: unknown;
+    service.bulkCoursePolicyImpact('TUTOR', ['c1', 'c2'], 'OFF').subscribe(r => (result = r));
+    const impact = http.expectOne('/api/llm/function-policies/tutor/courses/impact');
+    expect(impact.request.method).toBe('POST');
+    expect(impact.request.body).toEqual({ course_ids: ['c1', 'c2'], mode: 'OFF' });
+    impact.flush({
+      total: { function: 'TUTOR', mode: 'OFF', courses_affected: 2 },
+      per_course: [
+        { course_id: 'c1', impact: { function: 'TUTOR', mode: 'OFF', courses_affected: 1 } },
+      ],
+    });
+    expect(result).toEqual({
+      function: 'TUTOR',
+      mode: 'OFF',
+      coursesAffected: 2,
+      perCourse: [
+        { courseId: 'c1', impact: { function: 'TUTOR', mode: 'OFF', coursesAffected: 1 } },
+      ],
+    });
+
+    service
+      .saveCoursePolicies(
+        'TUTOR',
+        {
+          courseIds: ['c1', 'c2'],
+          mode: 'OFF',
+          reason: 'Pilot',
+          fallbackToOrganization: true,
+          versions: { c1: 2 },
+        },
+        'bulk-apply',
+      )
+      .subscribe();
+    const update = http.expectOne('/api/llm/function-policies/tutor/courses');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toMatchObject({
+      course_ids: ['c1', 'c2'],
+      versions: { c1: 2 },
+      reason: 'Pilot',
+    });
+    update.flush({ items: [] });
+
+    service
+      .removeCoursePolicies(
+        'TUTOR',
+        {
+          courseIds: ['c1'],
+          reason: 'Restore rule',
+          versions: { c1: 2 },
+        },
+        'bulk-remove',
+      )
+      .subscribe();
+    const removal = http.expectOne('/api/llm/function-policies/tutor/courses/removals');
+    expect(removal.request.method).toBe('POST');
+    expect(removal.request.body).toMatchObject({
+      course_ids: ['c1'],
+      versions: { c1: 2 },
+      reason: 'Restore rule',
+    });
+    removal.flush({ items: [] });
+  });
+
+  it('evaluatorPlaces_readTheListQuietly_andKeepOnlyItsItems', async () => {
+    const places = TestBed.runInInjectionContext(() => service.evaluatorPlacesResource(() => true));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/admin/evaluator-models');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        { id: 'd1', model_id: 'm1', credential_name: 'Groq', state: 'ACTIVE', candidate_slot: 1 },
+        {
+          id: 'd2',
+          model_id: 'm2',
+          credential_name: 'Groq',
+          state: 'CANDIDATE',
+          candidate_slot: 2,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(places.value()?.map(item => [item.id, item.candidateSlot])).toEqual([
+      ['d1', 1],
+      ['d2', 2],
+    ]);
+  });
+
   it('generatorAndChatModeration_readTheirPlatformRoutes_withoutAnErrorToast', async () => {
     const generator = TestBed.runInInjectionContext(() =>
       service.singleResource('GENERATOR', () => true),
@@ -122,6 +213,15 @@ describe('FunctionModelsService', () => {
     put.flush({ model_deployment_id: 'd5' });
   });
 
+  it('chainResource_readsTheCodeAgentCandidatesQuietly', () => {
+    TestBed.runInInjectionContext(() => service.chainResource('CODE_AGENT', () => true));
+    TestBed.tick();
+
+    const read = http.expectOne('/api/llm/model-assignments/code_agent/candidates');
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({});
+  });
+
   it('platformResources_doNothingInACourse', () => {
     TestBed.runInInjectionContext(() => service.tutorResource(() => false));
     TestBed.runInInjectionContext(() => service.overridesResource(() => false));
@@ -141,6 +241,16 @@ describe('FunctionModelsService', () => {
       backups: [{ model_deployment_id: 'd3', priority: 1 }],
     });
     tutor.flush({});
+
+    service.saveChain('CODE_AGENT', 'd1', ['d3'], 'k-2').subscribe();
+    const agent = http.expectOne('/api/llm/model-assignments/code_agent/candidates');
+    expect(agent.request.method).toBe('PUT');
+    expect(agent.request.headers.get('Idempotency-Key')).toBe('k-2');
+    expect(agent.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [{ model_deployment_id: 'd3', priority: 1 }],
+    });
+    agent.flush({});
 
     service.saveChatModeration('d7', 'd8', 'k-3').subscribe();
     const moderation = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
@@ -464,6 +574,25 @@ describe('FunctionModelsService', () => {
     expect(reset.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('theCodeAgentInACourse_savesItsBackupsAndResetsOnItsOwnPath', () => {
+    service.saveForCourse('c1', 'CODE_AGENT', 'd1', ['d3', 'd4']).subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [
+        { model_deployment_id: 'd3', priority: 1 },
+        { model_deployment_id: 'd4', priority: 2 },
+      ],
+    });
+    put.flush({});
+
+    service.resetForCourse('c1', 'CODE_AGENT').subscribe();
+    const reset = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(reset.request.method).toBe('DELETE');
+    reset.flush({});
+  });
+
   it('personalKeys_readActivateAndDeactivateOnTheCoursePath', async () => {
     const activations = TestBed.runInInjectionContext(() =>
       service.personalKeysResource(() => 'c 1'),
@@ -483,11 +612,11 @@ describe('FunctionModelsService', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     expect(activations.value()[0].ownerUserId).toBe('u2');
 
-    service.activatePersonalKey('c 1', 'generator', 'd9').subscribe();
+    service.activatePersonalKey('c 1', 'generator', 'd9', { acceptTermsVersion: 'v1' }).subscribe();
     const put = http.expectOne('/api/llm/courses/c%201/personal-keys/generator');
     expect(put.request.method).toBe('PUT');
     expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(put.request.body).toEqual({ model_deployment_id: 'd9' });
+    expect(put.request.body).toEqual({ model_deployment_id: 'd9', accept_terms_version: 'v1' });
     put.flush({});
 
     service.deactivatePersonalKey('c 1', 'tutor').subscribe();
@@ -503,10 +632,110 @@ describe('FunctionModelsService', () => {
     probe.flush({});
   });
 
+  it('activatesWithTheAcceptedTermsAndTheReplaceFlag_andReadsTheTermsQuietly', () => {
+    service
+      .activatePersonalKey('c1', 'practical_grader', 'd9', {
+        acceptTermsVersion: 'v2',
+        replace: true,
+      })
+      .subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/personal-keys/practical_grader');
+    expect(put.request.body).toEqual({
+      model_deployment_id: 'd9',
+      accept_terms_version: 'v2',
+      replace: true,
+    });
+    put.flush({});
+
+    let terms: unknown;
+    service.personalKeyTerms().subscribe(value => (terms = value));
+    const read = http.expectOne('/api/llm/personal-keys/terms');
+    expect(read.request.method).toBe('GET');
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({ version: 'v2', text: 'Terms' });
+    expect(terms).toEqual({ version: 'v2', text: 'Terms' });
+  });
+
+  it('activatePersonalKey_sendsTheTermsVersionTheCapAndTheReplaceConfirmation', () => {
+    service
+      .activatePersonalKey('c1', 'tutor', 'd1', {
+        acceptTermsVersion: 'v2',
+        studentCapUsd: 5,
+        studentCapPeriod: 'WEEK',
+        replace: true,
+      })
+      .subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/personal-keys/tutor');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      model_deployment_id: 'd1',
+      accept_terms_version: 'v2',
+      student_cap_usd: 5,
+      student_cap_period: 'WEEK',
+      replace: true,
+    });
+    put.flush({});
+  });
+
+  it('updatePersonalKeyStudentCap_patchesTheCapQuietly_andANullAmountRemovesIt', () => {
+    service
+      .updatePersonalKeyStudentCap('c 1', 'tutor', { studentCapUsd: 3, studentCapPeriod: 'MONTH' })
+      .subscribe();
+    const patch = http.expectOne('/api/llm/courses/c%201/personal-keys/tutor/student-cap');
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(patch.request.body).toEqual({ student_cap_usd: 3, student_cap_period: 'MONTH' });
+    patch.flush({});
+
+    service
+      .updatePersonalKeyStudentCap('c 1', 'tutor', { studentCapUsd: null, studentCapPeriod: null })
+      .subscribe();
+    const removed = http.expectOne('/api/llm/courses/c%201/personal-keys/tutor/student-cap');
+    expect(removed.request.body).toEqual({ student_cap_usd: null, student_cap_period: null });
+    removed.flush({});
+  });
+
+  it('personalKeyTermsResource_readsTheTermsQuietly_andNotWhenItIsNotAsked', async () => {
+    const off = TestBed.runInInjectionContext(() => service.personalKeyTermsResource(() => false));
+    const terms = TestBed.runInInjectionContext(() => service.personalKeyTermsResource(() => true));
+    TestBed.tick();
+    const request = http.expectOne('/api/llm/personal-keys/terms');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ version: 'v1', text: 'Terms' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(terms.value()).toEqual({ version: 'v1', text: 'Terms' });
+    expect(off.value()).toBeUndefined();
+  });
+
+  it('embeddingReindexEstimateResource_readsTheEstimateQuietly_andOnlyWhenItIsAsked', async () => {
+    const off = TestBed.runInInjectionContext(() =>
+      service.embeddingReindexEstimateResource(
+        () => 'c 1',
+        () => false,
+      ),
+    );
+    const estimate = TestBed.runInInjectionContext(() =>
+      service.embeddingReindexEstimateResource(
+        () => 'c 1',
+        () => true,
+      ),
+    );
+    TestBed.tick();
+    const request = http.expectOne(
+      '/api/llm/courses/c%201/personal-keys/embedding/reindex-estimate',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ chunksToReindex: 42, currentModel: 'onnx-local:bge' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(estimate.value()).toEqual({ chunksToReindex: 42, currentModel: 'onnx-local:bge' });
+    expect(off.value()).toBeUndefined();
+  });
+
   it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {
     const secret = 'SECRET: worker stack trace and SQL detail';
     let activationFailure: unknown;
-    service.activatePersonalKey('c1', 'generator', 'd1').subscribe({
+    service.activatePersonalKey('c1', 'generator', 'd1', { acceptTermsVersion: 'v1' }).subscribe({
       error: (failure: unknown) => (activationFailure = failure),
     });
     const activation = http.expectOne('/api/llm/courses/c1/personal-keys/generator');
@@ -569,5 +798,379 @@ describe('FunctionModelsService', () => {
     expect(put.request.method).toBe('PUT');
     expect(put.request.body).toEqual({ enabled: false });
     put.flush({ enabled: false });
+  });
+  it('policies_readTheOrganizationPoliciesQuietly_andNotWhenItIsNotAsked', async () => {
+    const policies = TestBed.runInInjectionContext(() => service.policiesResource(() => true));
+    const off = TestBed.runInInjectionContext(() => service.policiesResource(() => false));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/function-policies');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        {
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          fallback_to_organization: true,
+          fallback_cap_usd: 12.5,
+          fallback_cap_period: 'MONTH',
+          ai_hold_hours: 72,
+          pending_mode: 'OFF',
+          pending_effective_at: '2026-11-20T00:00:00Z',
+          version: 3,
+          updated_at: '2026-11-09T12:00:00Z',
+        },
+        {
+          function: 'AGENT',
+          mode: null,
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          version: 1,
+          updated_at: '2026-11-09T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(policies.value().length).toBe(2);
+    const tutor = policies.value()[0];
+    expect([
+      tutor.function,
+      tutor.mode,
+      tutor.fallbackToOrganization,
+      tutor.fallbackCapUsd,
+      tutor.fallbackCapPeriod,
+      tutor.aiHoldHours,
+      tutor.pendingMode,
+      tutor.pendingEffectiveAt,
+    ]).toEqual([
+      'TUTOR',
+      'TEACHER_KEY_ONLY',
+      true,
+      12.5,
+      'MONTH',
+      72,
+      'OFF',
+      '2026-11-20T00:00:00Z',
+    ]);
+    expect(policies.value()[1].mode).toBeNull();
+    expect(off.value()).toEqual([]);
+  });
+
+  it('savePolicy_putsTheModeOnTheFunctionPathWithItsIdempotencyKey', () => {
+    let saved: unknown;
+    service
+      .savePolicy(
+        'EVALUATOR',
+        {
+          mode: 'TEACHER_KEY_ONLY',
+          effectiveAt: '2026-11-20T00:00:00Z',
+          fallbackToOrganization: true,
+          fallbackCapUsd: 10,
+          fallbackCapPeriod: 'COURSE',
+          aiHoldHours: 48,
+          acknowledgeDependents: true,
+          reason: 'Pilot',
+        },
+        'key-1',
+      )
+      .subscribe(policy => (saved = policy));
+
+    const put = http.expectOne('/api/llm/function-policies/evaluator');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('key-1');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(put.request.body).toEqual({
+      mode: 'TEACHER_KEY_ONLY',
+      effective_at: '2026-11-20T00:00:00Z',
+      fallback_to_organization: true,
+      fallback_cap_usd: 10,
+      fallback_cap_period: 'COURSE',
+      ai_hold_hours: 48,
+      acknowledge_dependents: true,
+      reason: 'Pilot',
+    });
+    put.flush({
+      function: 'EVALUATOR',
+      mode: 'ORGANIZATION',
+      fallback_to_organization: true,
+      ai_hold_hours: 48,
+      pending_mode: 'TEACHER_KEY_ONLY',
+      version: 4,
+      updated_at: '2026-11-09T12:00:00Z',
+    });
+    const result = saved as FunctionPolicy;
+    expect([result.function, result.pendingMode, result.version]).toEqual([
+      'EVALUATOR',
+      'TEACHER_KEY_ONLY',
+      4,
+    ]);
+  });
+
+  it('savePolicy_failuresAreShownByTheScreen_notToasted', () => {
+    const secret = 'SECRET: policy stack trace';
+    let failure: unknown;
+    service
+      .savePolicy('MODERATOR', { mode: 'OFF', fallbackToOrganization: false, reason: 'x' }, 'key-2')
+      .subscribe({ error: (error: unknown) => (failure = error) });
+    http.expectOne('/api/llm/function-policies/moderator').flush(
+      {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED',
+        detail: secret,
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('policyImpact_asksTheImpactOfTheModeOnTheFunctionPath', () => {
+    let impact: unknown;
+    service.policyImpact('MODERATOR', 'TEACHER_KEY_ONLY').subscribe(value => (impact = value));
+
+    const get = http.expectOne(
+      request =>
+        request.url === '/api/llm/function-policies/moderator/impact' &&
+        request.params.get('mode') === 'TEACHER_KEY_ONLY',
+    );
+    expect(get.request.method).toBe('GET');
+    expect(get.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    get.flush({
+      function: 'MODERATOR',
+      mode: 'TEACHER_KEY_ONLY',
+      courses_affected: 14,
+      courses_without_tutor: 3,
+      dependent_functions: [{ function: 'TUTOR', courses: 3 }],
+      teacher_keys_affected: 5,
+    });
+    expect(impact).toEqual({
+      function: 'MODERATOR',
+      mode: 'TEACHER_KEY_ONLY',
+      coursesAffected: 14,
+      coursesWithoutTutor: 3,
+      dependentFunctions: [{ function: 'TUTOR', courses: 3 }],
+      teacherKeysAffected: 5,
+    });
+  });
+
+  it('coursePolicies_useTheCourseExceptionEndpointsAndSendVersionedBodies', async () => {
+    const policies = TestBed.runInInjectionContext(() =>
+      service.coursePoliciesResource(() => 'TUTOR'),
+    );
+    TestBed.tick();
+    const list = http.expectOne('/api/llm/function-policies/tutor/courses');
+    list.flush({
+      items: [
+        {
+          course_id: 'c1',
+          function: 'TUTOR',
+          mode: 'OFF',
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          pending_removal: true,
+          pending_effective_at: '2026-11-20T00:00:00Z',
+          version: 3,
+          updated_at: '2026-11-13T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(policies.value()[0]).toMatchObject({ courseId: 'c1', pendingRemoval: true, version: 3 });
+
+    const detail = TestBed.runInInjectionContext(() =>
+      service.coursePolicyResource(
+        () => 'TUTOR',
+        () => 'c1',
+      ),
+    );
+    TestBed.tick();
+    const getDetail = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    getDetail.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: true,
+      version: 3,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(detail.value()?.courseId).toBe('c1');
+
+    service
+      .saveCoursePolicy(
+        'TUTOR',
+        'c1',
+        {
+          mode: 'OFF',
+          fallbackToOrganization: false,
+          reason: 'Pilot',
+          version: 3,
+        },
+        'course-key',
+      )
+      .subscribe();
+    const put = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('course-key');
+    expect(put.request.body).toMatchObject({ mode: 'OFF', reason: 'Pilot', version: 3 });
+    put.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: false,
+      version: 4,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+
+    service.coursePolicyImpact('TUTOR', 'c1', 'OFF').subscribe();
+    const impact = http.expectOne(
+      request =>
+        request.url === '/api/llm/function-policies/tutor/courses/c1/impact' &&
+        request.params.get('mode') === 'OFF',
+    );
+    expect(impact.request.method).toBe('GET');
+    impact.flush({ function: 'TUTOR', mode: 'OFF', courses_affected: 1 });
+
+    service
+      .removeCoursePolicy('TUTOR', 'c1', {
+        reason: 'Restore org',
+        version: 4,
+        effectiveAt: '2026-11-21T00:00:00Z',
+      })
+      .subscribe();
+    const remove = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    expect(remove.request.method).toBe('DELETE');
+    expect(remove.request.body).toEqual({
+      reason: 'Restore org',
+      version: 4,
+      effective_at: '2026-11-21T00:00:00Z',
+    });
+    remove.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: true,
+      version: 5,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+
+    const history = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(
+        () => 'TUTOR',
+        () => true,
+        () => 'c1',
+      ),
+    );
+    TestBed.tick();
+    const historyRequest = http.expectOne('/api/llm/function-policies/tutor/courses/c1/history');
+    expect(historyRequest.request.method).toBe('GET');
+    historyRequest.flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(history.value()).toEqual([]);
+  });
+
+  it('cancelPendingPolicy_deletesOnlyThePendingChange', () => {
+    let policy: unknown;
+    service.cancelPendingPolicy('TUTOR').subscribe(value => (policy = value));
+
+    const deleted = http.expectOne('/api/llm/function-policies/tutor/pending');
+    expect(deleted.request.method).toBe('DELETE');
+    expect(deleted.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    deleted.flush({
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallback_to_organization: true,
+      ai_hold_hours: 72,
+      version: 5,
+      updated_at: '2026-11-09T12:00:00Z',
+    });
+    expect([(policy as FunctionPolicy).function, (policy as FunctionPolicy).version]).toEqual([
+      'TUTOR',
+      5,
+    ]);
+    expect((policy as { pendingMode?: string }).pendingMode).toBeUndefined();
+  });
+
+  it('policyHistory_readsTheInsertOnlyHistoryOfTheFunction', async () => {
+    const history = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(() => 'OPEN_ANSWER_GRADER'),
+    );
+    const none = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(() => undefined),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/function-policies/open_answer_grader/history');
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      items: [
+        {
+          action: 'CANCELLED',
+          mode: 'OFF',
+          effective_at: '2026-11-20T00:00:00Z',
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          reason: 'Mistake',
+          changed_by: 'u1',
+          changed_at: '2026-11-10T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(history.value()).toEqual([
+      {
+        action: 'CANCELLED',
+        mode: 'OFF',
+        effectiveAt: '2026-11-20T00:00:00Z',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        reason: 'Mistake',
+        changedBy: 'u1',
+        changedAt: '2026-11-10T12:00:00Z',
+      },
+    ]);
+    expect(none.value()).toEqual([]);
+  });
+
+  it('courseAiFunctions_readTheStatusOfTheCourseQuietly', async () => {
+    const functions = TestBed.runInInjectionContext(() =>
+      service.courseAiFunctionsResource(() => 'c 1'),
+    );
+    TestBed.tick();
+    const request = http.expectOne('/api/llm/courses/c%201/ai-functions');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        {
+          function: 'TUTOR',
+          effective_status: 'DEGRADED',
+          effective_mode: 'TEACHER_KEY_ONLY',
+          pending_change: { mode: 'OFF', effective_at: '2026-12-01T00:00:00Z' },
+          fallback: { enabled: true, cap_usd: 10, cap_period: 'WEEK', remaining_usd: 4 },
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const first = functions.value()[0];
+    expect(first.effectiveStatus).toBe('DEGRADED');
+    expect(first.effectiveMode).toBe('TEACHER_KEY_ONLY');
+    expect(first.pendingChange).toEqual({ mode: 'OFF', effectiveAt: '2026-12-01T00:00:00Z' });
+    expect(first.fallback).toEqual({
+      enabled: true,
+      capUsd: 10,
+      capPeriod: 'WEEK',
+      remainingUsd: 4,
+    });
   });
 });

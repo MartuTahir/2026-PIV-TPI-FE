@@ -1,3 +1,5 @@
+import type { IntroRules } from '../../../courses/data-access/challenge-intro-facts';
+
 import { LivesPolicy } from '../roadmap/roadmap.models';
 
 /**
@@ -21,14 +23,18 @@ export function attemptKindOf(livesPolicy: LivesPolicy | undefined, isExam = fal
 
 /**
  * Whether the next attempt puts a life at stake (same rule as the Motor's `lifeAtStake`: the
- * attempt number reaches `1 + retries`, i.e. one attempt is left). Only NORMAL attempts risk a
- * life; RECOVERY and LLM nodes never do.
+ * attempt number reaches `1 + retries`, i.e. one attempt is left). Only a NORMAL attempt risks a
+ * life; LIVES, LLM and EXAM attempts never do.
+ * @param attemptsLeft attempts still inside the budget, or null when it is unknown/unlimited
+ * @param livesPolicy node policy, used when the caller has no gate answer
+ * @param attemptKind the type the gate decided; when given it wins over the node policy copy
  */
 export function nextAttemptRisksLife(
   attemptsLeft: number | null | undefined,
   livesPolicy: LivesPolicy | undefined,
+  attemptKind: AttemptKind = attemptKindOf(livesPolicy),
 ): boolean {
-  return attemptKindOf(livesPolicy) === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
+  return attemptKind === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
 }
 
 /**
@@ -50,6 +56,7 @@ export type GateReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (gate v1.5, HT-32 T-32.1).
   | 'challenge_unavailable'
+  | 'challenge_not_published'
   | 'unknown';
 
 /**
@@ -81,6 +88,15 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /**
+   * The screen shows an audience refusal itself (the introduction): the service then stays silent
+   * about it instead of adding a toast.
+   */
+  silentRefusal?: boolean;
+  /** Rules already shown by the introduction, carried to the launch screen. */
+  introRules?: IntroRules;
+  /** Description already shown on the introduction, kept for the launch wizard. */
+  introStatement?: string;
   /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
   sectionId?: string;
   /**

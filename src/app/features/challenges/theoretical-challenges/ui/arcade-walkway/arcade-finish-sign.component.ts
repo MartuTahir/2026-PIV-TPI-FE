@@ -8,13 +8,24 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { EconomicBlockStatus } from '../../../data-access/attempt-economic-breakdown.models';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { ArcadeSignButtonComponent } from './arcade-sign-button.component';
+import { isPlaqueScene } from './arcade-sign-scene';
+import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import {
+  AttemptItemsView,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
+  lifeOutcomeWithItems,
+} from '../../data-access/attempt-summary';
+import { itemRowsOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
 export const COIN_COUNT_MS = 1600;
@@ -27,18 +38,27 @@ const COUNT_TICK_MS = 50;
   imports: [
     GenericButtonStyle,
     GenericIcon,
+    GenericItemIcon,
     TPipe,
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
     ArcadeSpaceFrameComponent,
+    ArcadeSignButtonComponent,
+    ArcadeSignTitleComponent,
   ],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[attr.data-scene]': 'scene()',
+    '[class.plaque]': 'plaque()',
+  },
 })
 export class ArcadeFinishSignComponent {
   /** Art-backed panels share institutional button sizes and their scene's palette. */
   readonly themedActions = input(false);
+  /** The key of the scene, which the skins of the board, its title and its buttons follow. */
+  readonly scene = input<string | null>(null);
   readonly pirate = input(false);
   readonly meadow = input(false);
   readonly space = input(false);
@@ -57,10 +77,24 @@ export class ArcadeFinishSignComponent {
    * came in the coins count up to the prize, with the rain of coins over the scene.
    */
   readonly reward = input<AttemptSettlementStep | null>(null);
+  /**
+   * The items the attempt consumed, the same read the classic summary draws; null when the summary
+   * could not be read, so the sign says the items are unknown instead of "none".
+   */
+  readonly items = input<AttemptItemsView | null>(null);
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
+  /**
+   * Whether the professor shows the correction: when not, the sign gives the reward only, with no
+   * grade, no score and no way to the answers.
+   */
+  readonly correctionVisible = input(true);
   readonly detail = output<void>();
   readonly back = output<void>();
 
   /** The coins shown now: they climb from 0 to the prize while the rain falls. */
+  /** The desert, the city, the cemetery and the snow hang a plaque instead of a board. */
+  protected readonly plaque = computed(() => isPlaqueScene(this.scene()));
   protected readonly shownCoins = signal(0);
 
   /** Whether the prize is still being calculated (correction or movements pending). */
@@ -69,16 +103,94 @@ export class ArcadeFinishSignComponent {
     return kind === 'correcting' || kind === 'settling';
   });
 
-  /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
-  protected readonly coinsWon = computed(() => {
+  /** The wait for the items ran out: the note stops saying they are being confirmed. */
+  private readonly waitExpired = itemsWaitExpired(this.calculating);
+
+  /** The note under the items: "still confirming" only while the attempt has no final result. */
+  protected readonly pendingNote = computed(() =>
+    itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
+  );
+
+  /** The coins won; null when unknown/unconfirmed, 0 when failed or confirmed 0. */
+  protected readonly coinsWon = computed<number | null>(() => {
     const step = this.reward();
-    return step?.kind === 'settled' && step.passed ? step.coins : 0;
+    if (!step) return 0;
+    if (step.kind === 'settled') {
+      if (!step.passed) return 0;
+      if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING' || step.coins == null) {
+        return null;
+      }
+      return step.coins;
+    }
+    if (step.kind === 'timeout') {
+      if (step.coinsStatus === 'CONFIRMED' && step.coins != null) {
+        return step.verdict === 'passed' ? step.coins : 0;
+      }
+      if (step.coinsStatus === 'UNKNOWN' || step.coinsStatus === 'PENDING') {
+        return null;
+      }
+    }
+    return 0;
   });
 
-  /** The lives lost or won, shown beside the coins. */
-  protected readonly livesChange = computed(() => {
+  /** The lives lost or won; null when unknown/unconfirmed, 0 when confirmed 0. */
+  protected readonly livesChange = computed<number | null>(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? step.lives : 0;
+    if (!step) return 0;
+    if (step.kind === 'settled') {
+      if (step.livesStatus === 'UNKNOWN' || step.livesStatus === 'PENDING' || step.lives == null) {
+        return null;
+      }
+      return step.lives;
+    }
+    if (step.kind === 'timeout') {
+      if (step.livesStatus === 'CONFIRMED' && step.livesDelta != null) {
+        return step.livesDelta;
+      }
+      if (step.livesStatus === 'UNKNOWN' || step.livesStatus === 'PENDING') {
+        return null;
+      }
+    }
+    return 0;
+  });
+
+  /** The experience Motor awarded; null when absent so no chip says "+0". */
+  protected readonly xpWon = computed<number | null>(() => {
+    const step = this.reward();
+    if (step?.kind === 'settled' || step?.kind === 'timeout') {
+      return step.xp ?? null;
+    }
+    return 0;
+  });
+
+  /** Wording key for an unknown/unconfirmed coins block, matching the reward card. */
+  protected readonly coinsUnknownKey = computed(() => {
+    const step = this.reward();
+    const status =
+      step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
+        ? step.coinsStatus
+        : undefined;
+    return this.statusTextKey(status);
+  });
+
+  /** Wording key for an unknown/unconfirmed lives block, matching the reward card. */
+  protected readonly livesUnknownKey = computed(() => {
+    const step = this.reward();
+    const status =
+      step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
+        ? step.livesStatus
+        : undefined;
+    return this.statusTextKey(status);
+  });
+
+  /** The consumed items, with the sentence of what each did, as the classic summary words them. */
+  protected readonly itemRows = computed(() => {
+    const step = this.reward();
+    const consumed = this.items()?.consumed ?? [];
+    const shielded =
+      step?.kind === 'settled' &&
+      lifeOutcomeWithItems(step.lifeOutcome, step.verdict, consumed) === 'shielded';
+    return itemRowsOf(consumed, shielded);
   });
 
   constructor() {
@@ -87,8 +199,8 @@ export class ArcadeFinishSignComponent {
       const reduced =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (target <= 0 || reduced) {
-        this.shownCoins.set(target);
+      if (target === null || target <= 0 || reduced) {
+        this.shownCoins.set(target ?? 0);
         return;
       }
       const startedAt = Date.now();
@@ -109,5 +221,11 @@ export class ArcadeFinishSignComponent {
    */
   protected signed(value: number): string {
     return value > 0 ? `+${value}` : `${value}`;
+  }
+
+  private statusTextKey(status: EconomicBlockStatus | undefined): string {
+    if (status === 'UNKNOWN') return 'attemptResult.reward.notVerifiable';
+    if (status === 'PENDING') return 'attemptResult.reward.confirming';
+    return 'attemptResult.reward.notConfirmed';
   }
 }

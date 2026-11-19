@@ -7,12 +7,15 @@ import type { CourseChestConfig } from '../../domain/chest-game';
 
 /**
  * Request DTO in camelCase; `caseConverterInterceptor` converts keys to snake_case
- * (`reward_coins`, `cooldown_hours`, `jitter_percent`, `expiration_hours`) on the wire.
+ * (`cooldown_minutes`, `expiration_minutes`, `show_countdown`, etc.) on the wire.
  */
 export interface SaveChestConfigRequest {
   enabled: boolean;
   rewardCoins: number;
   cooldownHours: number;
+  cooldownMinutes?: number;
+  expirationMinutes?: number;
+  showCountdown?: boolean;
   jitterPercent: number;
   expirationHours: number | null;
 }

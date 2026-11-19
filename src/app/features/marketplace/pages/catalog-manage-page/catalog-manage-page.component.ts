@@ -48,6 +48,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
@@ -62,12 +63,9 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 8;
 const VIEW_KEY = 'tpi.view.marketplace.store';
 
-const NO_PAGE_SIZE_CHOICES: number[] = [];
-
-const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
+const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
 /** Status filter values: `ALL` or a publication state. */
 const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
@@ -94,7 +92,8 @@ function itemTypeOf(category: string): ItemType | undefined {
   return category === 'SHIELD' ||
     category === 'BOOST_XP' ||
     category === 'BOOST_COINS' ||
-    category === 'LIFE'
+    category === 'LIFE' ||
+    category === 'AI_CREDITS'
     ? category
     : undefined;
 }
@@ -170,7 +169,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
         @if (loadingFirstTime()) {
           <div aria-busy="true">
             <div class="offers" aria-hidden="true" [attr.data-view]="view()">
-              @for (placeholder of loadingPlaceholders; track placeholder) {
+              @for (placeholder of loadingPlaceholders(); track placeholder) {
                 @if (view() === 'list') {
                   <generic-skeleton variant="text" [lines]="2" />
                 } @else {
@@ -282,14 +281,15 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSize) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.manage.noun' | t"
                   [total]="total()"
-                  [pageSize]="pageSize"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -299,6 +299,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -372,7 +373,7 @@ export class CatalogManagePageComponent {
     q: () => this.appliedSearch(),
     sort: () => SORT_PARAM[this.sort()],
     page: () => this.requestedPage(),
-    size: () => PAGE_SIZE,
+    size: () => this.pageSize(),
   });
 
   /** The last page that arrived, kept while the next one loads so the list does not flicker. */
@@ -414,7 +415,7 @@ export class CatalogManagePageComponent {
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
-      () => PAGE_SIZE,
+      () => this.pageSize(),
     );
     // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
     effect(() => {
@@ -449,16 +450,17 @@ export class CatalogManagePageComponent {
   /** Kept while the counts of another type load, so the options do not flash to zero. */
   private readonly statusCounts = this.statusTotals.map(total => lastLoaded(total, this.courseId));
 
-  /** Type filter, each option with how many offers of that type the catalog holds. */
+  /**
+   * Type filter, each option with how many offers of that type the catalog holds. AI credits only
+   * show once the course has one (or the filter is on): Mercado sells them behind a flag.
+   */
   readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return CATEGORY_IDS.map((value, index) => {
+    return CATEGORY_IDS.flatMap((value, index) => {
       const total = this.typeTotals[index];
-      return {
-        value,
-        label: this.i18n.t(`marketplace.professor.store.type.${value}`),
-        count: total.hasValue() ? total.value().page.totalElements : 0,
-      };
+      const count = total.hasValue() ? total.value().page.totalElements : 0;
+      if (value === 'AI_CREDITS' && count === 0 && this.selectedCategory() !== value) return [];
+      return [{ value, label: this.i18n.t(`marketplace.professor.store.type.${value}`), count }];
     });
   });
 
@@ -469,11 +471,16 @@ export class CatalogManagePageComponent {
       label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
-  readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
-  readonly pageSize = PAGE_SIZE;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
-  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
@@ -509,10 +516,13 @@ export class CatalogManagePageComponent {
     }));
   });
 
-  /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
-  readonly requestedPage = linkedSignal({
+  /**
+   * Page the user asked for: the first one again whenever a filter, the search, the order, the
+   * view or the page size changes.
+   */
+  readonly requestedPage = linkedSignal<string, number>({
     source: () =>
-      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
     computation: () => 0,
   });
 
@@ -547,6 +557,11 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'publish'));
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {

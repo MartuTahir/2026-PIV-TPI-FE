@@ -51,6 +51,14 @@ export interface BackendRankingRow {
   stats: BackendRankingStats;
 }
 
+/** A zone threshold can arrive as a legacy row or as the threshold-only payload. */
+export interface BackendRankingCutoff {
+  position: number;
+  zone: BackendZone;
+  xpTotal?: number | null;
+  stats?: Pick<BackendRankingStats, 'avgScore'> | null;
+}
+
 /** `data_status` and `generated_at` of the view (T-45.7); missing on older backends. */
 interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
@@ -64,11 +72,14 @@ interface BackendDataState {
 
 export interface BackendStudentRankingView extends BackendDataState {
   role: 'STUDENT';
+  visibility?: 'COMPACT' | 'FULL';
+  /** Peer columns omitted by Roadmap before this response reaches the browser. */
+  hiddenFields?: ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[];
   /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];
   bottom3: BackendRankingRow[];
-  cutoffs: { p90: BackendRankingRow; p10: BackendRankingRow } | null;
+  cutoffs: { p90: BackendRankingCutoff | null; p10: BackendRankingCutoff } | null;
   list: BackendRankingRow[];
   totalEnrolled: number;
 }

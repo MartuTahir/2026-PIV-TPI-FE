@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -32,13 +33,19 @@ import type {
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  StudentCreditEconomyComponent,
+  canRefreshCreditEconomy,
+} from '../../../../shared/ai-credits/ui/student-credit-economy/student-credit-economy.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
   createCourseCreditContext,
-  refreshCourseCreditsAutomatically,
   sameCreditQuery,
+  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -66,6 +73,7 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
     CourseCreditFinancialComponent,
     CourseCreditHistoryComponent,
     CreditAvailabilityComponent,
+    StudentCreditEconomyComponent,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './course-student-ai-credits-page.component.html',
@@ -125,6 +133,14 @@ export class CourseStudentAiCreditsPageComponent {
     return q && studentId ? { ...q, studentId } : undefined;
   });
   readonly detail = this.service.studentResource(this.studentQuery);
+  /**
+   * Credit economy V2 of the student: breakdown by origin and economic states. It only shows in
+   * MANAGED and never replaces the V1 figures above; it has no commercial action.
+   */
+  readonly position = inject(CreditEconomyV2Service).studentPositionResource(() => {
+    const query = this.studentQuery();
+    return query ? { cohortId: query.cohortId, studentId: query.studentId } : undefined;
+  });
   readonly name = computed(
     () =>
       this.names()[this.context.studentId() ?? ''] ??
@@ -161,19 +177,37 @@ export class CourseStudentAiCreditsPageComponent {
       }
       if (this.detail.status() === 'resolved' && this.detail.hasValue()) {
         const data = this.detail.value();
-        if (data?.courseCohortId === query.cohortId && data.studentId === query.studentId)
+        if (data?.courseCohortId === query.cohortId && data.studentId === query.studentId) {
+          const previous = untracked(this.retained);
           this.retained.set({ query, data });
+          // A balance that moved since the last read has movements the history does not show yet
+          // (a top-up, a use of the tutor): only then is the history read again.
+          if (
+            previous &&
+            sameCreditQuery(previous.query, query) &&
+            accountChanged(previous.data, data) &&
+            this.historyQuery()
+          )
+            untracked(() => this.cursor.refreshHistory());
+        }
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refreshDetail());
+    // Read again silently while the page is on screen, and at once when its tab comes back.
+    pollEvery(() => this.refreshDetail(), {
+      intervalMs: COURSE_CREDITS_POLL_MS,
+      isBusy: () => this.detail.isLoading(),
+    });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
-      if (!this.studentQuery()) this.detail.set(undefined);
+      if (!this.studentQuery()) {
+        this.detail.set(undefined);
+        this.position.set(undefined);
+      }
       if (!this.context.query()) this.roster.set(undefined);
     });
     effect(() => this.cursor.setHistoryQuery(this.historyQuery()));
   }
-  /** Automatic refresh is one detail request; roster/history require an explicit refresh. */
+  /** Automatic refresh is one detail request; the history follows only when the account moved. */
   refreshDetail(): void {
     if (
       this.studentQuery() &&
@@ -181,17 +215,23 @@ export class CourseStudentAiCreditsPageComponent {
       canRetryCourseCredits(this.detail.error())
     )
       this.detail.reload();
+    this.refreshPosition();
   }
-  refresh(): void {
+
+  /** The V2 position follows the same refresh; a denial or a disabled economy stops asking. */
+  refreshPosition(): void {
     if (
-      !this.studentQuery() ||
-      this.detail.isLoading() ||
-      !canRetryCourseCredits(this.detail.error())
+      this.studentQuery() &&
+      !this.position.isLoading() &&
+      canRefreshCreditEconomy(this.position.error())
     )
-      return;
-    this.detail.reload();
-    if (this.historyQuery()) this.cursor.refreshHistory();
-    if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
-      this.roster.reload();
+      this.position.reload();
   }
+}
+
+/** Whether the account moved between two reads: its exact amounts or its unsettled uses. */
+function accountChanged(before: ProfessorCreditStudent, after: ProfessorCreditStudent): boolean {
+  const account = (student: ProfessorCreditStudent): string =>
+    JSON.stringify([student.balance, student.financialQuality.pendingAttempts]);
+  return account(before) !== account(after);
 }

@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
+
+import { GenericDrawer, GenericLabelInfo } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
@@ -101,18 +104,47 @@ describe('CohortParametersEditorComponent', () => {
     });
   });
 
-  it('emits restoreRequested when restore button is clicked on overridden parameter', () => {
-    const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
-    component.runRowAction('PAR-03', 'edit');
-    fixture.detectChanges();
+  describe('restoring the default of an overridden parameter', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    const openRestore = (): void => {
+      component.runRowAction('PAR-03', 'edit');
+      fixture.detectChanges();
+      host()
+        .querySelector<HTMLElement>('generic-drawer generic-button[variant="secondary"]')!
+        .click();
+      fixture.detectChanges();
+    };
 
-    const drawer = fixture.nativeElement as HTMLElement;
-    const restoreBtn = drawer.querySelector<HTMLElement>(
-      'generic-drawer generic-button[variant="secondary"]',
-    )!;
-    restoreBtn.click();
+    it('asks before restoring and emits restoreRequested only on confirm', () => {
+      const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+      openRestore();
 
-    expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Restaurar valor por defecto');
+      expect(restoreSpy).not.toHaveBeenCalled();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(restoreSpy).toHaveBeenCalledTimes(1);
+      expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the override when the restore is cancelled', () => {
+      const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+      openRestore();
+
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(restoreSpy).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+      expect(host().querySelector('generic-drawer')).not.toBeNull();
+    });
   });
 
   it('prevents editing or selecting when readOnly is true', () => {
@@ -189,6 +221,65 @@ describe('CohortParametersEditorComponent', () => {
       'courses.parameters.dynamicValue.errors.numberRange',
     );
     expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows a parameter of a micro by its catalog name, never its technical key as a code', () => {
+    fixture.componentRef.setInput('configuration', {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {
+        't08.coin_grants.max_amount': {
+          value: 500,
+          name: 'Tope de monedas por ajuste',
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    } satisfies CohortParametersConfiguration);
+    fixture.detectChanges();
+
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.textContent).toContain('Tope de monedas por ajuste');
+    expect(rendered.textContent).not.toContain('t08.coin_grants.max_amount');
+    expect(rendered.querySelector('.parameter-key')?.textContent?.trim()).toBe('—');
+    const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+      GenericLabelInfo | undefined;
+    expect(info?.text()).toBe('t08.coin_grants.max_amount');
+    expect(rendered.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+      'Clave técnica de Tope de monedas por ajuste',
+    );
+    expect(rendered.querySelector('.parameter-title strong')?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('subtitles the edit drawer of a parameter of a micro with its catalog name', () => {
+    fixture.componentRef.setInput('configuration', {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {
+        't08.coin_grants.max_amount': {
+          value: 500,
+          name: 'Tope de monedas por ajuste',
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    } satisfies CohortParametersConfiguration);
+    fixture.detectChanges();
+
+    fixture.componentInstance.select('t08.coin_grants.max_amount');
+    fixture.detectChanges();
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))?.componentInstance as
+      GenericDrawer | undefined;
+    expect(drawer?.subtitle()).toBe('Tope de monedas por ajuste');
   });
 
   it('displays dynamic parameters without metadata using the key as the name', () => {

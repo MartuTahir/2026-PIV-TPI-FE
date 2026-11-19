@@ -150,9 +150,13 @@
               [memoryOptions]="store.memoryOptions()"
               [timeoutMax]="timeoutMax()"
               [memoryMax]="memoryMax()"
+              [timeoutMin]="timeoutMin()"
+              [memoryMin]="memoryMin()"
+              [limitsRaised]="store.limitsRaised()"
               [profileServerError]="executionErrorTexts().profile"
               [timeoutServerError]="executionErrorTexts().timeoutSec"
               [memoryServerError]="executionErrorTexts().memoryMb"
+              [targetsLoading]="targetsFirstLoad()"
               [targetOptions]="targetOptions()"
               [selectedTarget]="draftTarget()"
               [targetLockedReason]="targetLockedReason()"
@@ -162,20 +166,6 @@
               (timeoutChange)="onTimeoutChange($event)"
               (memoryChange)="onMemoryChange($event)"
             />
-
-            @if (profileNote(); as note) {
-              <generic-callout tone="info" class="auto-grading-profile-note-callout">
-                @if (note.lines.length === 1) {
-                  <p class="auto-grading-profile-note">{{ note.lines[0] }}</p>
-                } @else {
-                  <ul class="auto-grading-profile-note-list">
-                    @for (line of note.lines; track line) {
-                      <li>{{ line }}</li>
-                    }
-                  </ul>
-                }
-              </generic-callout>
-            }
           </generic-edit-view>
         }
 
@@ -203,8 +193,8 @@
           </div>
         </generic-drawer>
 
-        @if (javaTestSelectors()) {
-          <app-test-cards-section [testFiles]="testFiles()" />
+        @if (showsTestCards()) {
+          <app-test-cards-section [testFiles]="testFiles()" [language]="selectorLanguage()" />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }

@@ -26,18 +26,16 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericTabItem,
-  GenericTabs,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { appendAgentMention } from '../../../../shared/agent/agent.models';
 import {
   AttachmentUploadItem,
   CreatePostRequest,
   Forum,
+  PostContentFormat,
   PostDetail,
   PostType,
   UpdatePostRequest,
@@ -55,8 +53,8 @@ import {
   parseQuestionTags,
   validateQuestion,
 } from '../../data-access/question-editor.validation';
-import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
-import { MarkdownToolbarComponent } from '../markdown-toolbar/markdown-toolbar.component';
+import { draftPostFormat } from '../../data-access/content-format';
+import { CommunityContentEditorComponent } from '../community-content-editor/community-content-editor.component';
 import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
 import { tagTone } from '../community-post-card/community-post-card.component';
@@ -92,11 +90,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericSpinner,
     GenericInput,
     GenericTextarea,
-    GenericTabs,
     GenericCallout,
     GenericButtonStyle,
-    CommunityMarkdownComponent,
-    MarkdownToolbarComponent,
+    CommunityContentEditorComponent,
     CommunityTagInputComponent,
     PostAttachmentUploadComponent,
     TPipe,
@@ -116,7 +112,7 @@ export class PostEditorComponent {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly titleInput = viewChild<GenericInput>('titleInput');
-  private readonly bodyInput = viewChild(GenericTextarea);
+  private readonly bodyEditor = viewChild(CommunityContentEditorComponent);
   private readonly tagsField = viewChild<CommunityTagInputComponent>('tagsField');
 
   readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
@@ -126,9 +122,6 @@ export class PostEditorComponent {
 
   /** Off when the host already shows the heading, as the feed drawer does. */
   readonly showHeader = input(true);
-
-  /** Whether the course @agente can be mentioned: off when the teacher turned it off. */
-  readonly agentAvailable = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -197,7 +190,8 @@ export class PostEditorComponent {
   readonly forumId = signal<string>('');
   readonly title = signal<string>('');
   readonly content = signal<string>('');
-  readonly activeTab = signal<string>('write');
+  /** Format the body is written in; an edit starts from the one the post was stored with. */
+  readonly contentFormat = signal<PostContentFormat>('MARKDOWN');
   readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
 
@@ -234,17 +228,6 @@ export class PostEditorComponent {
 
   readonly hasChallengeOptions = computed(() => this.challengeOptions().length > 0);
 
-  readonly editorTabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'write', label: this.i18n.t('community.postEditor.tabWrite') },
-      { id: 'preview', label: this.i18n.t('community.postEditor.tabPreview') },
-    ];
-  });
-
-  /** Id of the body textarea, which the formatting toolbar edits. */
-  readonly bodyTextareaId = computed(() => this.bodyInput()?.textareaId ?? '');
-
   /** Editing an existing post: forum, type and challenge are fixed and nothing is attached. */
   readonly isEditMode = computed(() => this.post() !== null);
 
@@ -257,12 +240,6 @@ export class PostEditorComponent {
   readonly isBodyDisabled = computed(() => this.isFormDisabled() || this.bodyLocked());
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
-
-  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
-  insertAgentMention(): void {
-    if (this.isFormDisabled()) return;
-    this.edit('contentMarkdown', appendAgentMention(this.content()));
-  }
 
   readonly parsedTags = computed<string[]>(() => {
     const list = this.tags();
@@ -359,6 +336,7 @@ export class PostEditorComponent {
     return (
       this.title() !== post.title ||
       this.content() !== (post.contentMarkdown ?? '') ||
+      this.contentFormat() !== draftPostFormat(post.contentFormat) ||
       [...this.parsedTags()].sort().join(',') !== original ||
       this.reason().trim() !== ''
     );
@@ -395,6 +373,10 @@ export class PostEditorComponent {
     this.fieldChanged.emit(field);
   }
 
+  onFormatChange(format: PostContentFormat): void {
+    if (!this.isBodyDisabled()) this.contentFormat.set(format);
+  }
+
   onTagsChange(newTags: string[]): void {
     if (this.isFormDisabled()) return;
     const normalized = Array.from(new Set(newTags.map(t => t.toLowerCase()).filter(Boolean)));
@@ -426,32 +408,23 @@ export class PostEditorComponent {
     if (!this.isFormDisabled()) this.challengeId.set(value);
   }
 
-  /** Return to the write tab before focusing a body error hidden by preview. */
+  /** Focuses the first field with an error, or the summary when no field has one. */
   focusErrors(): void {
+    // The textarea is hidden on the preview tab: show it before the focus goes there.
+    if (this.fieldError('contentMarkdown')) this.bodyEditor()?.showWrite();
     afterNextRender(
       () => {
-        const focus = (): void => {
-          const id = this.fieldError('title')
-            ? this.titleInput()?.inputId
-            : this.fieldError('contentMarkdown')
-              ? this.bodyInput()?.textareaId
-              : this.fieldError('tags')
-                ? this.tagsField()?.inputId
-                : undefined;
-          if (id) this.document.getElementById(id)?.focus();
-          else this.errorSummary()?.nativeElement.focus();
-        };
-        if (
-          !this.fieldError('title') &&
-          this.fieldError('contentMarkdown') &&
-          this.activeTab() !== 'write'
-        ) {
-          this.activeTab.set('write');
-          afterNextRender(focus, { injector: this.injector });
-        } else focus();
+        if (this.fieldError('title')) this.focusById(this.titleInput()?.inputId);
+        else if (this.fieldError('contentMarkdown')) this.bodyEditor()?.focus();
+        else if (this.fieldError('tags')) this.focusById(this.tagsField()?.inputId);
+        else this.errorSummary()?.nativeElement.focus();
       },
       { injector: this.injector },
     );
+  }
+
+  private focusById(id: string | undefined): void {
+    if (id) this.document.getElementById(id)?.focus();
   }
 
   constructor() {
@@ -513,6 +486,7 @@ export class PostEditorComponent {
       const dirty = Boolean(
         this.title() ||
         this.content() ||
+        this.contentFormat() !== 'MARKDOWN' ||
         this.tagsInput() ||
         this.selectedType() !== this.initialType() ||
         this.challengeId() !== this.initialChallengeId() ||
@@ -554,6 +528,7 @@ export class PostEditorComponent {
       challengeId: this.isResolution() ? this.challengeId().trim() : null,
       title: this.title().trim(),
       contentMarkdown: this.content().trim(),
+      contentFormat: this.contentFormat(),
       tags: this.parsedTags(),
     };
 
@@ -565,8 +540,11 @@ export class PostEditorComponent {
     const post = this.post()!;
     const request: UpdatePostRequest = { title: this.title().trim(), tags: this.parsedTags() };
     const content = this.content().trim();
-    if (this.canEditBody() && content !== (post.contentMarkdown ?? '').trim()) {
+    const formatChanged = this.contentFormat() !== draftPostFormat(post.contentFormat);
+    if (this.canEditBody() && (formatChanged || content !== (post.contentMarkdown ?? '').trim())) {
+      // The format travels with the body it describes, so a text is never read in another one.
       request.contentMarkdown = content;
+      request.contentFormat = this.contentFormat();
     }
     const reason = this.reason().trim();
     if (this.reasonRequired() && reason) request.reason = reason;
@@ -580,6 +558,7 @@ export class PostEditorComponent {
     this.forumId.set(post.forumId);
     this.title.set(post.title);
     this.content.set(post.contentMarkdown ?? '');
+    this.contentFormat.set(draftPostFormat(post.contentFormat));
     this.tags.set(tags);
     this.tagsInput.set(tags.join(', '));
     this.reason.set('');

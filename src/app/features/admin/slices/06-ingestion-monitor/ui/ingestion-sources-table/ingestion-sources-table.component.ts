@@ -26,25 +26,29 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import {
   connectionKey,
   disabledReasonKey,
   errorRatePercent,
   MONITOR_KEY,
   MonitorTone,
+  SOURCE_STATUS_BADGE_TONE,
   SOURCE_STATUS_GUIDE,
   SOURCE_STATUS_ORDER,
 } from '../../data-access/ingestion-guidance';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
-  INGESTION_PAGE_SIZES,
   IngestionSourceOverview,
   IngestionSourceStatus,
 } from '../../data-access/ingestion-monitor.model';
 
-/** Sources per page when the admin chose none: every source the catalog knows fits in it. */
-const SOURCES_PAGE_SIZE = 10;
+export const INGESTION_SOURCES_VIEW_KEY = 'tpi.ingestionMonitor.sources.viewMode';
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -53,14 +57,6 @@ export type SourceAction = 'failures' | 'history';
 export type SourcesView = 'cards' | 'list';
 
 /** What the table row and the card of one source show. */
-/** Tone of the state badge next to the source name in the cards. */
-const BADGE_TONE: Readonly<Record<IngestionSourceStatus, Tone>> = {
-  FAILING: 'danger',
-  DISCONNECTED: 'gold',
-  ACTIVE: 'success',
-  IDLE: 'neutral',
-  DISABLED: 'neutral',
-};
 
 interface SourceView {
   sourceTeam: string;
@@ -121,10 +117,10 @@ export class IngestionSourcesTableComponent {
 
   readonly sourceAction = output<{ sourceTeam: string; action: SourceAction }>();
 
-  readonly view = signal<SourcesView>('list');
+  readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
-  readonly pageSize = signal(SOURCES_PAGE_SIZE);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /** Zero-based page; another sort or page size starts over. */
   readonly page = linkedSignal({
     source: () => [this.sort(), this.pageSize()],
@@ -191,7 +187,7 @@ export class IngestionSourcesTableComponent {
           statusKind: source.status,
           status: this.i18n.t(guide.labelKey),
           tone: guide.tone,
-          badgeTone: BADGE_TONE[source.status],
+          badgeTone: SOURCE_STATUS_BADGE_TONE[source.status],
           statusDetail: this.statusDetail(source),
           // The instant sorts the column; the relative age is what the cell shows.
           lastEvent: source.lastEventAt ?? '',
@@ -242,7 +238,7 @@ export class IngestionSourcesTableComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size || SOURCES_PAGE_SIZE);
+    this.pageSize.set(size || PAGE_SIZE.dense);
   }
 
   /** The line under a state: why it is off, why nothing arrives, or what the state means. */
@@ -262,6 +258,7 @@ export class IngestionSourcesTableComponent {
 
   protected setView(mode: SourcesView): void {
     this.view.set(mode);
+    persistViewMode(INGESTION_SOURCES_VIEW_KEY, mode);
   }
 
   protected run(sourceTeam: string, action: string): void {

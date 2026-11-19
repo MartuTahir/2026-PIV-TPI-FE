@@ -7,6 +7,7 @@ import {
 } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { CourseContent } from './course-content.models';
 import { CourseContentService } from './course-content.service';
+import { interactiveHtmlDocument } from './interactive-html';
 import {
   HTML_PAGE_MIME,
   htmlPageDocument,
@@ -90,33 +91,35 @@ export class CourseHtmlPageService {
     title: string,
     fragment: string,
   ): Observable<HtmlPageReplacement> {
-    return this.publish(courseCohortId, courseSectionId, title, fragment).pipe(
-      switchMap(content =>
-        this.relink.nodesLinking(courseCohortId, previousContentId).pipe(
-          switchMap(nodes =>
+    return this.relink.nodesLinking(courseCohortId, previousContentId).pipe(
+      switchMap(nodes =>
+        this.publish(courseCohortId, courseSectionId, title, fragment).pipe(
+          switchMap(content =>
             this.relink
               .link(nodes, content.id)
               .pipe(
                 catchError((error: unknown) =>
                   this.undoRelink(nodes, previousContentId, content.id, error),
                 ),
+              )
+              .pipe(
+                switchMap(moved =>
+                  this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
+                    map((): HtmlPageReplacement => ({
+                      content,
+                      relinkedNodes: moved.length,
+                      previousRemoved: true,
+                    })),
+                    catchError(() =>
+                      of<HtmlPageReplacement>({
+                        content,
+                        relinkedNodes: moved.length,
+                        previousRemoved: false,
+                      }),
+                    ),
+                  ),
+                ),
               ),
-          ),
-          switchMap(moved =>
-            this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
-              map((): HtmlPageReplacement => ({
-                content,
-                relinkedNodes: moved.length,
-                previousRemoved: true,
-              })),
-              catchError(() =>
-                of<HtmlPageReplacement>({
-                  content,
-                  relinkedNodes: moved.length,
-                  previousRemoved: false,
-                }),
-              ),
-            ),
           ),
         ),
       ),
@@ -156,11 +159,21 @@ export class CourseHtmlPageService {
     return this.read(courseContentId).pipe(map(text => htmlPageFragment(text)));
   }
 
+  /** Reads an interactive document without removing its inline scripts. */
+  sourceInteractive(courseContentId: string): Observable<string> {
+    return this.read(courseContentId);
+  }
+
   /**
    * The page ready to show in a sandboxed frame, sanitized again on the way in.
    */
   render(courseContentId: string, title: string): Observable<string> {
     return this.read(courseContentId).pipe(map(text => renderHtmlPage(text, title)));
+  }
+
+  /** Reads an interactive activity without sanitizing its inline code, then applies its CSP. */
+  renderInteractive(courseContentId: string): Observable<string> {
+    return this.read(courseContentId).pipe(map(interactiveHtmlDocument));
   }
 
   /**

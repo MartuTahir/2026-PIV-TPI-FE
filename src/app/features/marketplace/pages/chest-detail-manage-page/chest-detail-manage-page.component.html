@@ -7,13 +7,12 @@
     [backLink]="link(courseId(), 'chests')"
     [backLabel]="'marketplace.chests.manage.backToSection' | t"
   >
+    @if (chest(); as c) {
+      <generic-badge titleAside size="md" [tone]="statusTone()">
+        {{ 'marketplace.chests.manage.status.' + c.status | t }}
+      </generic-badge>
+    }
     <div actions class="head-actions">
-      @if (chest(); as c) {
-        <generic-badge size="md" [tone]="statusTone()">
-          {{ 'marketplace.chests.manage.status.' + c.status | t }}
-        </generic-badge>
-      }
-
       @if (canManage() && chest(); as c) {
         <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
           <generic-icon name="edit" [size]="16" />
@@ -52,7 +51,12 @@
             [disabled]="actionInFlight()"
           >
             <generic-icon name="trash" [size]="16" />
-            {{ 'marketplace.chests.manage.detail.deleteAction' | t }}
+            {{
+              (isRunning('discard')
+                ? 'marketplace.chests.manage.detail.discardingAction'
+                : 'marketplace.chests.manage.detail.deleteAction'
+              ) | t
+            }}
           </generic-button>
         }
       }
@@ -90,10 +94,10 @@
       <generic-card>
         <div class="card-inner">
           <div class="summary-head">
-            <generic-item-icon
+            <app-item-art
               class="summary-art"
               [kind]="chestIcon().kind"
-              [variant]="chestIcon().variant"
+              [color]="chestIcon().variant"
               [size]="40"
             />
             <h2 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h2>
@@ -186,7 +190,11 @@
           <ng-template genericTableSeparator let-row>
             @if (groupOf(row); as group) {
               <span class="group-head">
-                <generic-badge size="sm" [tone]="rarityTone(group.rarity)">
+                <generic-badge
+                  size="sm"
+                  [tone]="rarityTone(group.rarity)"
+                  [style]="rarityBadgeStyle(group.rarity)"
+                >
                   {{ rarityLabel(group.rarity) }}
                 </generic-badge>
                 <span class="group-share">{{ groupShareText(group) }}</span>
@@ -198,10 +206,10 @@
             @if (prizeOf(row); as prize) {
               <span class="prize-info">
                 @if (prizeIcon(prize); as icon) {
-                  <generic-item-icon
+                  <app-item-art
                     [kind]="prizeKind(prize)"
                     [tier]="icon.shape"
-                    [variant]="icon.variant"
+                    [color]="icon.variant"
                     [size]="28"
                   />
                 }
@@ -210,7 +218,7 @@
                     <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
                     <span class="tpi-sr-only">{{ rarityLabel(prize.rarity) }}:</span>
                     {{ prizeLabel(prize) }}
-                    @if (prize.itemValue > c.coinPrice) {
+                    @if ((prize.itemValue ?? 0) > c.coinPrice) {
                       <span class="worth-more">
                         <generic-icon name="alert" [size]="14" />
                         <span class="tpi-sr-only">
@@ -222,7 +230,7 @@
                   @if (prize.description) {
                     <span class="prize-desc">{{ prize.description }}</span>
                   }
-                  @if (prize.suggestedRarity !== prize.rarity) {
+                  @if (prize.suggestedRarity && prize.suggestedRarity !== prize.rarity) {
                     <span class="suggested-tag">
                       {{
                         'marketplace.chests.manage.form.prizeSuggestedRarity'
@@ -236,10 +244,14 @@
           </ng-template>
 
           <ng-template genericTableCell="value" let-row>
-            <span class="item-value tpi-num">
-              <generic-item-icon kind="coin" [size]="14" />
-              {{ row['value'] }}
-            </span>
+            @if (row['hasCoinValue']) {
+              <span class="item-value tpi-num">
+                <generic-item-icon kind="coin" [size]="14" />
+                {{ row['value'] }}
+              </span>
+            } @else {
+              <span class="item-value">{{ row['value'] }}</span>
+            }
           </ng-template>
 
           <ng-template genericTableCell="probability" let-row>
@@ -283,7 +295,7 @@
     [title]="'marketplace.chests.manage.detail.deleteConfirmTitle' | t"
     [message]="'marketplace.chests.manage.detail.deleteConfirmMessage' | t"
     [confirmLabel]="'marketplace.chests.manage.detail.confirmDelete' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.keepDraft' | t"
     (confirmed)="onDelete()"
     (cancelled)="deleteModalOpen.set(false)"
   />

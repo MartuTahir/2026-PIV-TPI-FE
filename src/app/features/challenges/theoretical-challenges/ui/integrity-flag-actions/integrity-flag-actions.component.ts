@@ -117,6 +117,19 @@ export class IntegrityFlagActionsComponent {
 
   /** Whether the alert still accepts a decision (`OPEN` or `CONTACTED`). */
   readonly canResolve = computed(() => isResolvable(this.flag().status));
+  /**
+   * Stores the reason as the professor types it. A reason that is valid now clears the error it was shown
+   * with (H-58), so the message does not stay on a field that is already right.
+   * @param text the reason as typed
+   */
+  onReasonChange(text: string): void {
+    this.reason.set(text);
+    const length = text.trim().length;
+    if (length >= MIN_ANNUL_REASON_LENGTH && length <= MAX_RESOLUTION_REASON_LENGTH) {
+      this.reasonInvalid.set(false);
+    }
+  }
+
   /** Whether the pending decision annuls, which makes the reason required. */
   readonly isAnnul = computed(() => {
     const action = this.pending();

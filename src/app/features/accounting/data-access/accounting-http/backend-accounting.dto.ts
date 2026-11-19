@@ -22,7 +22,7 @@ export interface BackendAccountState {
 }
 
 /** Challenges an item applies to (`ApplicableChallengeScope`). */
-export type BackendChallengeScope = 'NO_EXAMS' | 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
+export type BackendChallengeScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
 
 /** Lifecycle of one item instance (`ItemStatus`). */
 export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUMED';
@@ -30,9 +30,11 @@ export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUME
 /**
  * Rows of the backpack (`EquipmentRow`, tpi-accounting#395). The row a unit is equipped in
  * decides which challenges use it, so it is part of the contract and not a choice of this screen.
- * This is the one place the third row is named.
+ * - `PRACTICAL` / `THEORETICAL`: challenges of that kind.
+ * - `ALL_CHALLENGES`: practical and theoretical challenges; it takes only general (`ALL`) items.
+ * In any row, an exam takes the unit only when `usableInExams` is true (tpi-accounting#470).
  */
-export const BACKEND_EQUIPMENT_ROWS = ['PRACTICAL', 'THEORETICAL', 'EXERCISES_ONLY'] as const;
+export const BACKEND_EQUIPMENT_ROWS = ['PRACTICAL', 'THEORETICAL', 'ALL_CHALLENGES'] as const;
 
 /** Row a unit is equipped in. */
 export type BackendEquipmentRow = (typeof BACKEND_EQUIPMENT_ROWS)[number];
@@ -52,8 +54,13 @@ export interface BackendInventoryItem {
   catalogItemId?: string;
   /** What the item does, e.g. `ABSORB_FAILURE`; open catalog value. */
   itemEffect?: string | null;
-  /** Challenges the item applies to; `null` when Accounting does not know it. */
-  applicableChallengeScope?: BackendChallengeScope | null;
+  /** Challenges the item applies to; Accounting always sends it (tpi-accounting#470). */
+  applicableChallengeScope: BackendChallengeScope;
+  /**
+   * Whether the item also goes into exams (tpi-accounting#470): `true` means "exams too", never
+   * "only exams"; `false` keeps it out of every exam. Accounting always sends it.
+   */
+  usableInExams: boolean;
   /** Uses each instance was created with. */
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
@@ -92,12 +99,20 @@ export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
+  /** A losing bid of an auction where the losing bids pay (tpi-accounting#453). */
+  | 'AUCTION_LOSING_BID_DEBIT'
   | 'COLLECTIVE_PURCHASE_DEBIT'
   | 'COLLECTIVE_FORFEIT_DEBIT'
   | 'CHALLENGE_ADJUSTMENT_CREDIT'
   | 'CHALLENGE_ADJUSTMENT_DEBIT'
+  /** The prize of the chest minigame of the map, by attempt: it joins nothing. */
   | 'CHEST_REWARD_CREDIT'
-  | 'COINS_REVERSAL';
+  /** The coins a store chest gave, in the Mercado order that bought it (tpi-accounting#419). */
+  | 'CHEST_COIN_PRIZE_CREDIT'
+  | 'COINS_REVERSAL'
+  /** A professor of the cohort or an admin credited or debited coins by hand. */
+  | 'MANUAL_GRANT_CREDIT'
+  | 'MANUAL_GRANT_DEBIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {
@@ -167,8 +182,7 @@ export interface BackendItemMovement {
   itemName: string;
   itemType: string;
   movementType: BackendItemMovementType;
-  /** Whether this transition spent a charge; absent on older servers. */
-  chargeSpent?: boolean;
+  chargeSpent?: boolean | null;
   remainingUsesAfter: number;
   maxCharges: number;
   /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */
@@ -206,7 +220,11 @@ export interface BackendEquipSelectionRequest {
 
 /** Why one selected instance could not be equipped (`ItemRejectionReason`). */
 export type BackendItemRejectionReason =
-  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED' | 'ROW_NOT_ALLOWED';
+  | 'ITEM_NOT_AVAILABLE'
+  | 'ITEM_NOT_OWNED_BY_STUDENT'
+  | 'PURCHASE_NOT_CONFIRMED'
+  | 'ROW_NOT_ALLOWED'
+  | 'DUPLICATE_EFFECT_IN_ROW';
 
 /** One selected instance that could not be equipped (`RejectedItemView`). */
 export interface BackendRejectedItem {

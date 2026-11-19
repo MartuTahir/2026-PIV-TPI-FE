@@ -446,6 +446,37 @@ describe('CalibrationRunsTabComponent', () => {
     expect(active.reload).toHaveBeenCalled();
   });
 
+  it('putsCancelFirstAndTheActivationLastInTheReviewStep', () => {
+    const host = render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    fixture.detectChanges();
+
+    const labels = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.activation .actions button'),
+    ).map(button => button.textContent?.trim());
+
+    expect(labels).toEqual([
+      'courses.calibration.cancel',
+      'courses.calibration.activation.confirm',
+    ]);
+  });
+
+  it('putsCancelFirstAndTheRetryLastWhenThePreviewFailed', () => {
+    const host = render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(500)));
+    component.startActivation(component.sortedGroups()[0]);
+    fixture.detectChanges();
+
+    const labels = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.activation .actions button'),
+    ).map(button => button.textContent?.trim());
+
+    expect(labels).toEqual([
+      'courses.calibration.cancel',
+      'courses.calibration.activation.retryPreview',
+    ]);
+  });
+
   it('aFailedActivationWithoutACodeSaysTheActivationFailedNeverTheServerText', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     component.startActivation(component.sortedGroups()[0]);

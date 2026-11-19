@@ -56,7 +56,7 @@ const PREVIEW_LENGTH = 28;
             (valueChange)="draft.set($event)"
           />
           <div class="actions">
-            <generic-button variant="secondary" size="sm" (click)="open.set(false)">
+            <generic-button variant="ghost" size="sm" (click)="open.set(false)">
               {{ 'courses.attendance.observation.cancel' | t }}
             </generic-button>
             <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">

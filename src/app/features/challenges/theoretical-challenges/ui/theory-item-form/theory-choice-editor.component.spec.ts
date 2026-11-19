@@ -47,6 +47,63 @@ describe('TheoryChoiceEditorComponent', () => {
     });
   });
 
+  it('is a group labelled by its heading', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const group = root.querySelector('section[role="group"]');
+    const heading = root.querySelector('h3.section-legend');
+
+    expect(group).not.toBeNull();
+    expect(group?.hasAttribute('aria-label')).toBe(false);
+    expect(heading?.id).toBeTruthy();
+    expect(group?.getAttribute('aria-labelledby')).toBe(heading?.id);
+  });
+
+  it('puts the heading and the scoring control on the same row', () => {
+    const head = (fixture.nativeElement as HTMLElement).querySelector('.answers-head');
+
+    expect(head?.textContent).toContain('Respuestas');
+    expect(head?.querySelector('generic-segmented')).not.toBeNull();
+  });
+
+  it.each([
+    ['SINGLE', 'El alumno elige una opción. Si acierta, suma el puntaje de la pregunta.'],
+    [
+      'PARTIAL_WRONG_CANCELS',
+      'Cada correcta que marque suma su parte. Una incorrecta anula la pregunta.',
+    ],
+    [
+      'ALL_OR_NOTHING',
+      'Suma solo si marca exactamente todas las correctas. Una incorrecta anula la pregunta.',
+    ],
+    [
+      'WEIGHTED',
+      'Cada opción vale un porcentaje. Las correctas tienen que sumar 100 %; las incorrectas pueden descontar.',
+    ],
+  ])('shows the rule of %s without opening any help', (mode, rule) => {
+    setInputs({ mode, usesWeights: mode === 'WEIGHTED' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.rule-row')?.textContent,
+    ).toContain(rule);
+  });
+
+  it('keeps the penalty checkbox in the rule row, in every mode', () => {
+    const checks = (): number =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.rule-row generic-checkbox').length;
+
+    expect(checks()).toBe(1);
+
+    setInputs({ kind: 'MULTIPLE', mode: 'ALL_OR_NOTHING', multipleAnswers: true });
+    expect(checks()).toBe(2);
+  });
+
+  it('adds options with a compact quiet button, not a dashed block', () => {
+    const add = (fixture.nativeElement as HTMLElement).querySelector('button.add-row');
+
+    expect(add?.classList.contains('tpi-btn-quiet')).toBe(true);
+    expect(add?.classList.contains('tpi-btn-sm')).toBe(true);
+  });
+
   it.each(['SINGLE', 'MULTIPLE', 'WEIGHTED'])(
     'emits the supported scoring kind %s from the select',
     kind => {
@@ -128,15 +185,40 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(component.options()).toEqual(['Java', 'Python', 'TypeScript']);
   });
 
-  it('converts a typed weight into a numeric output for the parent', () => {
+  it('converts a chosen weight into a numeric output for the parent', () => {
     setInputs({ mode: 'WEIGHTED', kind: 'WEIGHTED', usesWeights: true });
     const changed = vi.fn();
     component.weightChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.weight-input-wrapper generic-input'))[1]
+      .queryAll(By.css('.weight-input-wrapper generic-select'))[1]
       .triggerEventHandler('valueChange', '-12.5');
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 1, value: -12.5 });
     expect(component.weights()).toEqual([100, 0, 0]);
+  });
+
+  it('offers the weights of the options as a select, with the even shares and penalties', () => {
+    setInputs({
+      mode: 'WEIGHTED',
+      kind: 'WEIGHTED',
+      usesWeights: true,
+      options: ['A', 'B', 'C'],
+      optionIds: ['o1', 'o2', 'o3'],
+      weights: [33.33, 33.33, 33.34],
+    });
+    const selects = fixture.debugElement.queryAll(By.css('.weight-input-wrapper generic-select'));
+    expect(selects).toHaveLength(3);
+    const options = component.weightOptions(0);
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33 %' })]),
+    );
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '-25', label: '-25 %' })]),
+    );
+    expect(options.find(option => option.value === '0')?.label).toBe('Ninguno');
+    expect(component.weight(2)).toBe('33.34');
+    expect(component.weightOptions(2)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34 %' })]),
+    );
   });
 
   it('HU122: keeps every row the same width, with or without its remove action', () => {

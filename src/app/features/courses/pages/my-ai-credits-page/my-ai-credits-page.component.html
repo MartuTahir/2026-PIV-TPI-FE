@@ -5,13 +5,24 @@
     [description]="'myAiCredits.description' | t"
   />
   @if (summary.error(); as error) {
-    <app-error-state
-      [title]="'aiCredits.errors.title' | t"
-      [description]="errorMessage(error)"
-      [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-      (retry)="summary.reload()"
-    />
-  } @else if (data(); as mine) {
+    @if (data()) {
+      <!-- The last balance stays below: a failed refresh is not an empty account. -->
+      <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+        <p>{{ 'courseAiCredits.balance.refreshFailed' | t }}</p>
+        <generic-button action variant="ghost" (click)="summary.reload()">
+          {{ 'aiCredits.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <app-error-state
+        [title]="'aiCredits.errors.title' | t"
+        [description]="errorMessage(error)"
+        [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+        (retry)="summary.reload()"
+      />
+    }
+  }
+  @if (data(); as mine) {
     @if (showBalance()) {
       <section class="balance" aria-labelledby="my-credits-balance">
         <div class="title-help">
@@ -19,13 +30,39 @@
           <app-help-hint [topic]="help.myAiCredits" />
         </div>
         <div class="main">
-          <generic-stat
-            [label]="'myAiCredits.available' | t"
-            [value]="credits(mine.balance.available)"
-            [hint]="'myAiCredits.availableHint' | t"
-          />
+          @if (managedBalance(); as managed) {
+            <!-- MANAGED: what can be spent now leads; the accounting balance may hold frozen rights. -->
+            <generic-stat
+              [label]="'aiCredits.economy.student.spendable' | t"
+              [value]="managed.spendable"
+              [hint]="'myAiCredits.spendableHint' | t"
+            />
+          } @else {
+            <!-- Until the course mode is known, the V1 figure is not presented as spendable. -->
+            <generic-stat
+              [label]="'myAiCredits.available' | t"
+              [value]="
+                availableState() === 'checking'
+                  ? ('myAiCredits.checking' | t)
+                  : credits(mine.balance.available)
+              "
+              [hint]="
+                (availableState() === 'unverified'
+                  ? 'myAiCredits.availableUnverifiedHint'
+                  : 'myAiCredits.availableHint'
+                ) | t
+              "
+            />
+          }
         </div>
         <div class="secondary">
+          @if (managedBalance(); as managed) {
+            <generic-stat
+              [label]="'aiCredits.economy.student.accounting' | t"
+              [value]="managed.accounting"
+              [hint]="'myAiCredits.accountingHint' | t"
+            />
+          }
           <generic-stat
             [label]="'myAiCredits.allocated' | t"
             [value]="credits(mine.balance.allocated)"
@@ -46,7 +83,18 @@
         <p class="blocked">{{ key | t }}</p>
       }
     }
+    @if (settling()) {
+      <p class="settling" role="status">{{ 'myAiCredits.settling' | t }}</p>
+    }
     <p class="updated">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
+    <!-- Only in MANAGED: where the credits come from and own purchases, below the V1 balance. -->
+    <app-student-credit-economy
+      [position]="position.hasValue() ? position.value() : undefined"
+      [error]="position.error()"
+      [marketLink]="marketLink()"
+      [description]="'aiCredits.economy.student.studentDescription' | t"
+      (retry)="position.reload()"
+    />
     <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
     <section class="ledger" aria-labelledby="my-credits-history">
       <header class="head">
@@ -198,7 +246,7 @@
         }
       </div>
     </section>
-  } @else {
+  } @else if (!summary.error()) {
     <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
     <generic-skeleton variant="card" aria-hidden="true" />
   }

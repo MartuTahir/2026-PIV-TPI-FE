@@ -8,7 +8,12 @@
     (valueChange)="onProfileChange($event)"
   />
 
-  @if (targetOptions().length > 0) {
+  @if (targetsLoading()) {
+    <div class="execution-limits-form-field" data-testid="target-loading">
+      <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
+      <generic-spinner size="sm" [label]="'autoGrading.target.loading' | t" />
+    </div>
+  } @else if (targetOptions().length > 0) {
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
       <generic-segmented
@@ -33,9 +38,18 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">
         {{ 'autoGrading.timeout' | t }}
-        @if (timeoutMax(); as max) {
-          <span class="limit-max">{{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 's' } }}</span>
-        }
+        <span class="limit-range" id="execution-limits-timeout-hint">
+          @if (timeoutMin(); as min) {
+            <span class="limit-min" data-testid="timeout-min-hint">
+              {{ 'autoGrading.limitMinHint' | t: { n: min, unit: 's' } }}
+            </span>
+          }
+          @if (timeoutMax(); as max) {
+            <span class="limit-max" data-testid="timeout-max-hint">
+              {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 's' } }}
+            </span>
+          }
+        </span>
       </span>
       <div class="limit-row">
         <generic-segmented
@@ -52,7 +66,7 @@
           [label]="'autoGrading.limitOtherTimeout' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
-          [ariaDescribedBy]="timeoutCustomError() ? 'execution-limits-timeout-custom-error' : ''"
+          [ariaDescribedBy]="timeoutDescribedBy()"
           [disabled]="disabled()"
           [value]="timeoutCustomValue()"
           (valueChange)="onTimeoutCustomChange($event)"
@@ -80,11 +94,18 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">
         {{ 'autoGrading.memory' | t }}
-        @if (memoryMax(); as max) {
-          <span class="limit-max">
-            {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 'MB' } }}
-          </span>
-        }
+        <span class="limit-range" id="execution-limits-memory-hint">
+          @if (memoryMin(); as min) {
+            <span class="limit-min" data-testid="memory-min-hint">
+              {{ 'autoGrading.limitMinHint' | t: { n: min, unit: 'MB' } }}
+            </span>
+          }
+          @if (memoryMax(); as max) {
+            <span class="limit-max" data-testid="memory-max-hint">
+              {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 'MB' } }}
+            </span>
+          }
+        </span>
       </span>
       <div class="limit-row">
         <generic-segmented
@@ -101,7 +122,7 @@
           [label]="'autoGrading.limitOtherMemory' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
-          [ariaDescribedBy]="memoryCustomError() ? 'execution-limits-memory-custom-error' : ''"
+          [ariaDescribedBy]="memoryDescribedBy()"
           [disabled]="disabled()"
           [value]="memoryCustomValue()"
           (valueChange)="onMemoryCustomChange($event)"
@@ -123,6 +144,17 @@
         }
       </div>
     </div>
+  }
+
+  @if (limitsRaised()) {
+    <generic-callout
+      class="execution-limits-form-notice"
+      tone="warning"
+      data-testid="limits-raised-notice"
+      [title]="'autoGrading.limitsRaised.title' | t"
+    >
+      {{ 'autoGrading.limitsRaised.body' | t }}
+    </generic-callout>
   }
 
   @if (targetOptions().length > 0 && targetError(); as error) {

@@ -1,14 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericIcon,
   GenericInput,
+  GenericSelect,
+  GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Criterion } from '../../data-access/authoring-criteria';
 import {
   addMessage,
@@ -17,7 +27,11 @@ import {
   messageProblems,
   zoneOf,
 } from '../../data-access/bundle-draft';
-import { AUTHORING_LIMITS, TranscriptRole } from '../../data-access/rubric-authoring.models';
+import {
+  AUTHORING_LIMITS,
+  LevelHint,
+  TranscriptRole,
+} from '../../data-access/rubric-authoring.models';
 import { ScoreBarComponent } from '../score-bar/score-bar.component';
 
 const HINT_ZONE = { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const;
@@ -37,6 +51,7 @@ const HINT_ZONE = { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const;
     GenericButtonStyle,
     GenericIcon,
     GenericInput,
+    GenericSelect,
     GenericTextarea,
     ScoreBarComponent,
     TPipe,
@@ -46,9 +61,16 @@ const HINT_ZONE = { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CasesEditorComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly criteria = input.required<readonly Criterion[]>();
   readonly cases = input.required<readonly CaseDraft[]>();
   readonly index = input(0);
+  /**
+   * Only the scores change: the conversation, its roles, the level of the case and the
+   * justifications are read only (adjusting the scores of a calibrated rubric).
+   */
+  readonly scoresOnly = input(false, { transform: booleanAttribute });
   readonly selectCase = output<number>();
   readonly caseChange = output<{ index: number; value: CaseDraft }>();
 
@@ -63,10 +85,24 @@ export class CasesEditorComponent {
     () => `4.5rem repeat(${this.criteria().length}, minmax(2.75rem, 1fr))`,
   );
   protected readonly problemCount = caseProblemCount;
+  /** Low, medium and high, in the language of the screen. */
+  protected readonly levelOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (Object.keys(HINT_ZONE) as LevelHint[]).map(hint => ({
+      value: hint,
+      label: this.i18n.t(`calibrationFlow.levels.levelName.${HINT_ZONE[hint]}`),
+    }));
+  });
 
   /** @returns the zone of a score for the color of its grid cell, or `missing` */
   protected cellZone(score: number | null): string {
     return score === null ? 'missing' : zoneOf(score);
+  }
+
+  /** The teacher chooses the level of the case; once it has one, it cannot go back to none. */
+  protected setLevel(value: string): void {
+    if (!Object.keys(HINT_ZONE).includes(value)) return;
+    this.emit({ ...this.current(), hint: value as LevelHint });
   }
 
   protected setMessage(position: number, text: string): void {

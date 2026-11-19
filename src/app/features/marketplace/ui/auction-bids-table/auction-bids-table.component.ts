@@ -5,10 +5,12 @@ import {
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
+  GenericTablePaginationLabels,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { AuctionBidHistoryItem, AuctionBidStatus } from '../../data-access/auction-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 
@@ -40,8 +42,13 @@ const STATUS_KEYS: Record<AuctionBidStatus, string> = {
           [caption]="'marketplace.professor.auctions.bids.title' | t"
           [columns]="columns()"
           [rows]="rows()"
-          [pageSize]="10"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          [paginationLabels]="paginationLabels()"
           [searchable]="false"
+          [rowTone]="rowTone()"
+          [rowToneLabels]="rowToneLabels()"
         />
       </div>
     }
@@ -54,6 +61,41 @@ export class AuctionBidsTableComponent {
   private readonly format = inject(RegionalFormatService);
 
   readonly bids = input<readonly AuctionBidHistoryItem[]>([]);
+  /** Ids of the bids that just arrived in a background read: their rows carry the accent tone. */
+  readonly newBidIds = input<ReadonlySet<string>>(new Set());
+
+  /**
+   * A new bid is marked by the kit: a bar, a tint and a hidden "new bid" at the start of the row.
+   * TODO(ui-kit#546): replace the fixed row tone with GenericTable transient row highlights.
+   */
+  protected readonly rowTone = computed(() => {
+    const ids = this.newBidIds();
+    return (row: GenericTableRow): 'primary' | null =>
+      ids.has(String(row['bidId'])) ? 'primary' : null;
+  });
+
+  protected readonly rowToneLabels = computed(() => {
+    this.i18n.lang();
+    return { primary: this.i18n.t('marketplace.professor.auctions.bids.newBid') };
+  });
+
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t('marketplace.professor.auctions.bids.title'),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -69,6 +111,8 @@ export class AuctionBidsTableComponent {
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.bids().map(bid => ({
+      // Not a column: the key of the row for its tone.
+      bidId: String(bid.bidId),
       // An empty name reads as text too, never as the raw student UUID.
       student: bid.displayName?.trim()
         ? bid.displayName.trim()

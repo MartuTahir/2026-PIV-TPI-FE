@@ -1,7 +1,6 @@
 <app-page
   focusTitle
   [title]="'rectifyAnswers.title' | t"
-  [subtitle]="'rectifyAnswers.subtitle' | t"
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
@@ -87,6 +86,10 @@
       <div class="loading">
         <generic-skeleton variant="text" [lines]="6" />
       </div>
+    } @else if (forbidden()) {
+      <generic-callout tone="warning" [title]="'rectifyAnswers.forbiddenTitle' | t">
+        <p>{{ 'rectifyAnswers.forbidden' | t }}</p>
+      </generic-callout>
     } @else if (versions.error()) {
       <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
       <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
@@ -139,10 +142,7 @@
         }
       </div>
       @if (items().length === 0) {
-        <generic-empty-state
-          [title]="'rectifyAnswers.emptyTitle' | t"
-          [description]="'rectifyAnswers.emptyDescription' | t"
-        />
+        <generic-empty-state [title]="'rectifyAnswers.emptyTitle' | t" />
       } @else if (filteredItems().length === 0) {
         <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
           <generic-button action variant="secondary" (click)="clearFilters()">
@@ -151,7 +151,7 @@
         </generic-empty-state>
       } @else {
         <ol class="queue">
-          @for (item of filteredItems(); track item.correctionId) {
+          @for (item of pagedItems(); track item.correctionId) {
             <li>
               <app-correction-card
                 [item]="item"
@@ -188,6 +188,22 @@
             </li>
           }
         </ol>
+        <generic-pagination
+          [page]="currentPage()"
+          (pageChange)="setPage($event)"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (pageSizeChange)="setPageSize($event)"
+          [total]="filteredItems().length"
+          [noun]="'rectifyAnswers.pagination.noun' | t"
+          [navLabel]="'rectifyAnswers.pagination.nav' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
       }
     }
     @if (selected(); as item) {

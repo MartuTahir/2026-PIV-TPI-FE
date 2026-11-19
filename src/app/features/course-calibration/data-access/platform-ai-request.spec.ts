@@ -2,7 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -332,6 +332,164 @@ describe('PlatformAiRequest', () => {
     expect(request.phase()).toBe('ready');
     request.finish();
     expect(request.resume('c1')).toBeNull();
+  });
+
+  describe('weights of the prompt', () => {
+    interface Item {
+      name: string;
+      weight: number;
+    }
+    const two = (first: number, second: number) => [
+      { name: 'Claridad', weight: first, description: 'Explica.' },
+      { name: 'Uso de ejemplos', weight: second, description: 'Da ejemplos.' },
+    ];
+    const keys = ['claridad', 'uso_de_ejemplos'];
+    /** The text the server suggests: the template around one line per criterion. */
+    const suggested = (items: Item[]): string =>
+      [
+        'Quiero evaluar según estas dimensiones:',
+        ...items.map((item, i) => `- ${item.name} (clave ${keys[i]}, peso ${item.weight} %)`),
+        'Para cada dimensión, bajala a tres niveles.',
+      ].join('\n');
+    const serve = (): void => {
+      api['previewPrompt'].mockImplementation((_course: string, dimensions: Item[]) =>
+        of({ user_prompt: suggested(dimensions), template_version: 'v1', case_count: 3 }),
+      );
+    };
+
+    it('keeps the whole text in one editable prompt and sends it as it is', async () => {
+      serve();
+      request.open({ ...input, criteria: two(60, 40) });
+      request.setPrompt(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
+      request.send();
+      await vi.runAllTimersAsync();
+      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      expect(body.user_prompt).toBe(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
+      expect(body.dimensions.map(item => item.weight)).toEqual([60, 40]);
+    });
+
+    it('warns before sending other weights, and sends them anyway only when asked', async () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      expect(request.weightsWarning()).toBe('send');
+      expect(request.phase()).toBe('edit');
+      expect(api['requestPreflight']).not.toHaveBeenCalled();
+
+      request.send(true);
+      await vi.runAllTimersAsync();
+      expect(request.weightsWarning()).toBeNull();
+      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      expect(body.user_prompt).toContain('peso 60 %');
+      expect(body.dimensions.map(item => item.weight)).toEqual([30, 70]);
+    });
+
+    it('regenerates the text from the criteria only when the teacher asks', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      expect(request.prompt()).toContain('peso 60 %');
+      request.regenerate();
+      expect(request.prompt()).toBe(suggested(two(30, 70)));
+      expect(request.weightsWarning()).toBeNull();
+    });
+
+    it('drops a late suggestion when the dialog is closed or opened again meanwhile', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      const late = new Subject<{
+        user_prompt: string;
+        template_version: string;
+        case_count: number;
+      }>();
+      api['previewPrompt'].mockReturnValueOnce(late);
+      request.regenerate();
+      expect(request.regenerating()).toBe(true);
+      request.backToEdit();
+      request.close();
+      expect(request.regenerating()).toBe(false);
+      late.next({ user_prompt: 'tarde', template_version: 'v1', case_count: 3 });
+      expect(request.prompt()).not.toBe('tarde');
+
+      const second = new Subject<{
+        user_prompt: string;
+        template_version: string;
+        case_count: number;
+      }>();
+      api['previewPrompt'].mockReturnValueOnce(second);
+      request.open({ ...input, criteria: two(30, 70) }, suggested(two(60, 40)));
+      request.regenerate();
+      request.open({ ...input, criteria: two(30, 70) }, 'texto nuevo');
+      second.next({ user_prompt: 'tarde 2', template_version: 'v1', case_count: 3 });
+      expect(request.prompt()).toBe('texto nuevo');
+      expect(request.regenerating()).toBe(false);
+    });
+
+    it('does not regenerate while the AI works on the text', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.send(true);
+      expect(request.phase()).not.toBe('edit');
+      api['previewPrompt'].mockClear();
+      request.regenerate();
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(request.regenerating()).toBe(false);
+    });
+
+    it('keeps the text and says so when it cannot be regenerated', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      api['previewPrompt'].mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+      request.regenerate();
+      expect(request.prompt()).toContain('peso 60 %');
+      expect(request.regenerateFailed()).toBe(true);
+      expect(request.weightsWarning()).toBe('send');
+    });
+
+    it('opens a saved prompt without asking for a new one, warning when its weights changed', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) }, suggested(two(60, 40)), true);
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+      expect(request.preloaded()).toBe(true);
+      expect(request.weightsWarning()).toBe('loaded');
+      request.keepText();
+      expect(request.weightsWarning()).toBeNull();
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+
+      request.open({ ...input, criteria: two(60, 40) }, suggested(two(60, 40)), true);
+      expect(request.weightsWarning()).toBeNull();
+    });
+
+    it('resumes a request not sent yet with its own text, even with other weights', () => {
+      serve();
+      savePendingJob(
+        'c1',
+        {
+          kind: 'preflight',
+          idempotencyKey: 'k1',
+          rubricName: 'TP2',
+          caseCount: 3,
+          userPrompt: suggested(two(10, 90)),
+          criteria: two(60, 40),
+          templateId: '',
+          startedAt: 1,
+        },
+        storage,
+      );
+      request.resume('c1');
+      expect(request.prompt()).toContain('peso 10 %');
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(api['requestPreflight']).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('reads 403 and 404 as no permission and not enabled', () => {

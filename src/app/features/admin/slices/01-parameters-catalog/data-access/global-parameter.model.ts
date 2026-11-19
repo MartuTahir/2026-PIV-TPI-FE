@@ -77,6 +77,25 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 }
 
 /**
+ * Name a person reads for a parameter: the one its catalog declares (a micro's `name`, e.g.
+ * "Tope de monedas por ajuste"), else its key. Texts, titles and toasts use it, never the key.
+ */
+export function parameterDisplayName(param: { key: string; name?: string | null }): string {
+  const name = param.name?.trim() ?? '';
+  return name !== '' ? name : param.key;
+}
+
+/**
+ * Code shown beside a parameter's name: its `PAR-`/`SYS-` code. A dynamic key
+ * (`t08.coin_grants.max_amount`) is the technical id of the micro that declared it, so it is not
+ * shown as a code; the screens show it apart, as its "technical key", and in the edit form.
+ */
+export function parameterCode(key: string): string {
+  const trimmed = key.trim();
+  return isDynamicParameterKey(trimmed) ? '' : trimmed;
+}
+
+/**
  * Parameters the catalog does not list because the system settings screen (`/admin/settings`)
  * covers them: PAR-26, institutional email domains.
  *
@@ -93,7 +112,9 @@ export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26'];
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
     key: 'PAR-03',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Monedas por desafío',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Cantidad de monedas otorgadas por completar un desafío',
     value: { mandatory: 100, optional: 50 },
     version: 1,
@@ -116,6 +137,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
     key: 'PAR-07',
     name: 'Precio de equipamiento',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Costo base de ítems de equipamiento y personalización',
     value: { avatarBorder: 150, badgeGlow: 300, titleColor: 500 },
     version: 1,
@@ -126,7 +148,9 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   },
   {
     key: 'PAR-12',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Vidas iniciales y máximo',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Cantidad de vidas iniciales y tope máximo permitido',
     // Same keys Backoffice stores since V31: the update sends them back as is.
     value: { initial_lives: 3, max_lives: 3 },
@@ -138,7 +162,9 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   },
   {
     key: 'PAR-24',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Timeout de inactividad de sesión',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Minutos de inactividad antes de cerrar la sesión automáticamente',
     value: 30,
     version: 1,

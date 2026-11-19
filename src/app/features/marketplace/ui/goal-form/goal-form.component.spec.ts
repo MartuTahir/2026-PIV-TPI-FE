@@ -58,7 +58,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     },
     {
       id: 2,
@@ -105,10 +110,11 @@ describe('GoalFormComponent', () => {
   });
 
   it('filters reward items to only SHIELD and PER_EXAM boosts (CA2, D28)', () => {
-    expect(component.eligibleTemplates()).toHaveLength(2);
+    // A template reward is always saved as PER_EXAM, so a TTL boost template is offered too.
     expect(component.eligibleTemplates().map(t => t.templateId)).toEqual([
       'tpl-shield',
       'tpl-boost-exam',
+      'tpl-boost-ttl',
     ]);
 
     expect(component.eligibleOffers()).toHaveLength(1);
@@ -473,6 +479,137 @@ describe('GoalFormComponent', () => {
 
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
+
+    it('lets a boost reward choose where it applies and its exam use, like a shield, and sends them', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con potenciador');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('Dónde aplica');
+      expect(host.textContent).toContain('¿Se puede usar en exámenes?');
+      const toggle = host.querySelector<HTMLInputElement>('generic-switch input[type="checkbox"]');
+      expect(toggle?.checked).toBe(true);
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      toggle?.click();
+      fixture.detectChanges();
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({
+        configuration: { applicableChallenges: 'PRACTICAL_ONLY', usableInExams: false },
+      });
+    });
+
+    it('starts the exam switch from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-shield'
+            ? { ...t, defaultConfiguration: { usableInExams: false } }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardUsableInExams()).toBe(false);
+
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardUsableInExams()).toBe(true);
+    });
+
+    it('starts where the reward applies from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-boost-exam'
+            ? {
+                ...t,
+                defaultConfiguration: {
+                  ...t.defaultConfiguration,
+                  applicableChallenges: 'THEORETICAL_ONLY' as const,
+                },
+              }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardApplies()).toBe('THEORETICAL_ONLY');
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardApplies()).toBe('ALL');
+    });
+
+    it('loads the exam use of a saved template reward and counts a change as a change', () => {
+      fixture.componentRef.setInput('templates', mockTemplates);
+      fixture.componentRef.setInput('initialGoal', {
+        goalId: 11,
+        title: 'Meta con potenciador',
+        status: 'DRAFT',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl-boost-exam',
+          itemType: 'BOOST_XP',
+          customName: 'Boost Examen',
+          configuration: {
+            multiplier: 2,
+            boostMode: 'PER_EXAM',
+            attempts: 1,
+            applicableChallenges: 'ALL',
+            usableInExams: false,
+          },
+        },
+        contributionMode: 'FREE',
+        onFailure: 'REFUND',
+        targetAmount: 500,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-12-01T23:59:59',
+        remainingSeconds: 3600,
+        hasContributions: false,
+      });
+      fixture.detectChanges();
+
+      expect(component.rewardUsableInExams()).toBe(false);
+      expect(component.isDirty()).toBe(false);
+
+      component.rewardUsableInExams.set(true);
+      expect(component.isDirty()).toBe(true);
+    });
+
+    it('sends no icon for a template item until tpi-market stores it, and resets it with the template', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.iconShape.set(3);
+      component.iconVariant.set('emerald');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      component.submitCreate(false);
+
+      // tpi-market ignores the reward icon, so it is neither offered nor sent.
+      expect(emitted!.rewardItem).not.toHaveProperty('iconShape');
+      expect(emitted!.rewardItem).not.toHaveProperty('iconVariant');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-item-icon-picker'),
+      ).toBeNull();
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.iconShape()).toBe(1);
+      expect(component.iconVariant()).toBe('default');
+    });
   });
 
   it('displays server-side field errors with priority', () => {
@@ -500,11 +637,17 @@ describe('GoalFormComponent', () => {
     expect(cancelled).toBe(true);
   });
 
-  it('displays FORFEIT warning callout when onFailure is FORFEIT', () => {
+  it('explains each failure policy in a small info button, the forfeit one with its warning', () => {
     component.onFailure.set('FORFEIT');
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Atención: política sin reembolso');
+    const host = fixture.nativeElement as HTMLElement;
+    const tips = Array.from(host.querySelectorAll('.policy-tip-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+    expect(tips.length).toBe(2);
+    expect(tips[1]).toContain('perderán todas las monedas');
+    expect(textOf(fixture)).not.toContain('Atención: política sin reembolso');
   });
 
   it('displays student favor help text under restricted fields when hasContributions is true', () => {
@@ -985,6 +1128,7 @@ describe('GoalFormComponent', () => {
           charges: 3,
           applicableChallenges: 'THEORETICAL_ONLY',
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          usableInExams: false,
         },
       },
       contributionMode: 'FREE',
@@ -1027,6 +1171,7 @@ describe('GoalFormComponent', () => {
       expect(reward.configuration['charges']).toBe(4);
       expect(reward.configuration['applicableChallenges']).toBe('THEORETICAL_ONLY');
       expect(reward.configuration['consumptionRule']).toBe('CONSUME_ON_PASS_ONLY');
+      expect(reward.configuration['usableInExams']).toBe(false);
     });
   });
 
@@ -1153,7 +1298,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
       ...extra,
     });
 
@@ -1400,6 +1550,63 @@ describe('GoalFormComponent', () => {
       editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
 
       expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
+    });
+  });
+  describe('step navigation', () => {
+    it('exposes only the current pane and focuses the first invalid field before advancing', () => {
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(0);
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLInputElement>('.form-section:not([hidden]) input');
+      expect(title?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(title);
+      expect(root.querySelectorAll('.form-section:not([hidden])')).toHaveLength(1);
+    });
+
+    it('cannot skip an invalid reward step and keeps entered data when moving back', () => {
+      component.title.set('Team reward');
+      component.targetAmountStr.set('500');
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.selectedOfferIdStr.set('1');
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(3);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.review-actions')
+          ?.hasAttribute('hidden'),
+      ).toBe(false);
+      component.goToStep(0);
+      expect(component.title()).toBe('Team reward');
+      expect(component.selectedOfferIdStr()).toBe('1');
+    });
+
+    it('locks navigation while submitting and opens the step of a rejected server field', () => {
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+      component.goToStep(1);
+      expect(component.step()).toBe(0);
+      fixture.componentRef.setInput('submitting', false);
+      fixture.componentRef.setInput('serverFieldErrors', {
+        closes_at: 'Choose a later closing time',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(2);
+    });
+    it('opens the benefit step, where the reward is named, when the server rejects its name', () => {
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'reward_item.custom_name': 'Choose a shorter name',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
     });
   });
 });

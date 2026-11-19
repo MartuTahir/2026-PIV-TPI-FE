@@ -7,14 +7,28 @@ import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import {
+  provideEnglishI18n,
+  provideSpanishI18n,
+  spanishI18n,
+  switchableI18n,
+} from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
+import {
+  AI_CREDITS_MOCK_ENABLED,
+  aiCreditsMockTemplate,
+} from '../../data-access/ai-credits-mock.flag';
+import {
+  AuctionFormValue,
+  emptyAuctionForm,
+  localDateTimeValue,
+} from '../../data-access/auction-form';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
 import { MANAGE_COURSE_ROUTES } from '../../marketplace.routes';
@@ -39,6 +53,14 @@ const TEMPLATES = [
     parameters: [],
     default_configuration: {},
   },
+  {
+    template_id: 'tpl-ai-credits',
+    item_type: 'AI_CREDITS',
+    name: 'Paquete de Créditos de IA',
+    default_coin_price: 250,
+    parameters: [],
+    default_configuration: { credits_quantity: 50 },
+  },
 ];
 
 const FORM: AuctionFormValue = {
@@ -46,8 +68,8 @@ const FORM: AuctionFormValue = {
   templateId: 'shield',
   itemType: 'SHIELD',
   charges: '2',
-  days: '1',
-  hours: '0',
+  // A day after now; the duration is measured again when the form is sent.
+  closes: localDateTimeValue(new Date(Date.now() + 1440 * 60000)),
   finalPhase: '30',
 };
 
@@ -60,13 +82,21 @@ describe('AuctionFormPageComponent', () => {
   const contextFailed = signal(false);
   const contextResolved = signal(true);
   const retryCourse = vi.fn();
+  let aiCreditsMock = false;
+  let english = false;
+  let switchable: ReturnType<typeof switchableI18n> | undefined;
 
   async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionFormPageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        switchable
+          ? { provide: I18nPort, useValue: switchable }
+          : english
+            ? provideEnglishI18n()
+            : provideSpanishI18n(),
+        { provide: AI_CREDITS_MOCK_ENABLED, useValue: aiCreditsMock },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), {
@@ -104,6 +134,9 @@ describe('AuctionFormPageComponent', () => {
     contextFailed.set(false);
     contextResolved.set(true);
     retryCourse.mockClear();
+    aiCreditsMock = false;
+    english = false;
+    switchable = undefined;
   });
 
   afterEach(() => {
@@ -138,7 +171,7 @@ describe('AuctionFormPageComponent', () => {
     expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
-  it('heads the form with a way back to Subastas and offers no life template', async () => {
+  it('heads the form with a way back to Subastas and offers no life or AI credits template', async () => {
     await render();
     await settle();
 
@@ -150,6 +183,69 @@ describe('AuctionFormPageComponent', () => {
         .templates()
         .map(template => template.templateId),
     ).toEqual(['shield']);
+  });
+
+  describe('with the AI credits mock on', () => {
+    beforeEach(() => {
+      aiCreditsMock = true;
+    });
+
+    it('offers the mock AI credits template with its package', async () => {
+      await render();
+      await settle();
+
+      const templates = form().templates();
+      expect(templates.map(template => template.templateId)).toEqual(['shield', 'tpl-ai-credits']);
+      expect(templates[1].defaultCreditsQuantity).toBe(
+        aiCreditsMockTemplate(spanishI18n()).defaultConfiguration.creditsQuantity,
+      );
+    });
+
+    it('names the mock in the language of the session', async () => {
+      await render();
+      await settle();
+      expect(form().templates()[1].name).toBe('Paquete de Créditos de IA');
+
+      TestBed.resetTestingModule();
+      english = true;
+      await render();
+      await settle();
+
+      expect(form().templates()[1].name).toBe('AI Credits Package');
+    });
+
+    it('renames the mock when the language changes on the same page', async () => {
+      switchable = switchableI18n();
+      await render();
+      await settle();
+      expect(form().templates()[1].name).toBe('Paquete de Créditos de IA');
+
+      await switchable.setLang('en');
+      await settle();
+
+      expect(form().templates()[1].name).toBe('AI Credits Package');
+    });
+
+    it('simulates the save of an AI credits lot: no request, a toast and back to the list', async () => {
+      await render();
+      await settle();
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+
+      form().submitted.emit({
+        ...FORM,
+        templateId: 'tpl-ai-credits',
+        itemType: 'AI_CREDITS',
+        credits: '50',
+        launch: 'SCHEDULED',
+      });
+
+      http.expectNone(() => true);
+      expect(info).toHaveBeenCalledWith(
+        'La subasta es una simulación: no se guardó',
+        'Los créditos de IA todavía no están habilitados en el servidor, así que la subasta no aparece en la lista.',
+      );
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
+    });
   });
 
   it('keeps a single page heading while the templates load', async () => {
@@ -171,7 +267,8 @@ describe('AuctionFormPageComponent', () => {
     expect(request.request.method).toBe('POST');
     const body = request.request.body as { lot: { template_id: string }; duration_minutes: number };
     expect(body.lot.template_id).toBe('shield');
-    expect(body.duration_minutes).toBe(1440);
+    // The close keeps whole minutes, so the seconds of "now" can move it by one.
+    expect(Math.abs(body.duration_minutes - 1440)).toBeLessThanOrEqual(1);
     request.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
 
     expect(success).toHaveBeenCalledWith('Borrador de subasta guardado.');
@@ -199,6 +296,7 @@ describe('AuctionFormPageComponent', () => {
     await render();
     await settle();
     const scheduled = { ...FORM, launch: 'SCHEDULED' as const, start: '2030-10-28T09:00' };
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     form().submitted.emit(scheduled);
     http
@@ -206,7 +304,7 @@ describe('AuctionFormPageComponent', () => {
       .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
     http.expectOne(`${BASE}/a1/schedule`).flush({}, { status: 500, statusText: 'Error' });
     await settle();
-    expect(textOf(fixture)).toContain('No pudimos guardar la subasta');
+    expect(error.mock.calls[0]?.[0]).toBe('No pudimos guardar la subasta');
     expect(navigate).not.toHaveBeenCalled();
 
     // The retry edits the draft that already exists, then schedules it: no POST /drafts.
@@ -250,15 +348,47 @@ describe('AuctionFormPageComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
-  it('keeps the form and explains a failed save', async () => {
+  it('sends allow_rebid_after_withdrawal in snake_case for a blind auction that turned it on', async () => {
     await render();
     await settle();
+
+    form().submitted.emit({
+      ...FORM,
+      mode: 'BLIND',
+      allowRebidAfterWithdrawal: true,
+      launch: 'OPEN',
+    });
+    const request = http.expectOne(BASE);
+    const body = request.request.body as Record<string, unknown>;
+    expect(body['allow_rebid_after_withdrawal']).toBe(true);
+    expect('allowRebidAfterWithdrawal' in body).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'BLIND', version: 0 });
+  });
+
+  it('leaves it out of the body of a visible auction, even if it was left on', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, allowRebidAfterWithdrawal: true, launch: 'OPEN' });
+    const request = http.expectOne(BASE);
+    expect(
+      'allow_rebid_after_withdrawal' in (request.request.body as Record<string, unknown>),
+    ).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 0 });
+  });
+
+  it('keeps the form and explains a failed save in a toast, not a banner that stays', async () => {
+    await render();
+    await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     form().submitted.emit({ ...FORM, launch: 'DRAFT' });
     http.expectOne(`${BASE}/drafts`).flush({}, { status: 500, statusText: 'Error' });
     await settle();
 
-    expect(textOf(fixture)).toContain('No pudimos guardar la subasta');
+    expect(error.mock.calls[0]?.[0]).toBe('No pudimos guardar la subasta');
+    expect(textOf(fixture)).not.toContain('No pudimos guardar la subasta');
+    expect(form()).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -340,12 +470,22 @@ describe('AuctionFormPageComponent', () => {
       return elementOf(fixture).querySelector('generic-confirm-modal');
     }
 
-    it('guards the create and edit routes', () => {
+    it('guards the create and edit routes', async () => {
       const flatten = (routes: typeof MANAGE_COURSE_ROUTES): typeof MANAGE_COURSE_ROUTES =>
         routes.flatMap(route => [route, ...flatten(route.children ?? [])]);
-      const formRoutes = flatten(MANAGE_COURSE_ROUTES).filter(
-        route => route.component === AuctionFormPageComponent,
+      // The pages are lazy: resolve each route's loadComponent to find the form routes.
+      const lazyRoutes = flatten(MANAGE_COURSE_ROUTES).flatMap(route =>
+        route.loadComponent ? [{ route, load: route.loadComponent }] : [],
       );
+      const resolved = await Promise.all(
+        lazyRoutes.map(async ({ route, load }) => ({
+          route,
+          component: await (load() as Promise<unknown>),
+        })),
+      );
+      const formRoutes = resolved
+        .filter(({ component }) => component === AuctionFormPageComponent)
+        .map(({ route }) => route);
 
       expect(formRoutes.map(route => route.path)).toEqual(['new', 'edit']);
       for (const route of formRoutes) {

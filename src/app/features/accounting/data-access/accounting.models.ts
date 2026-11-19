@@ -7,30 +7,28 @@ import type { ItemArt } from './item-art';
 export type BadgeAppearance = 'soft' | 'solid' | 'outline';
 
 /**
- * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * Accounting stores it as a closed set; a null scope means the item applies to any challenge,
- * so it is read as `ALL`.
+ * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`):
+ * always one of these three. Whether the item also goes into exams is not a scope: it is
+ * `AccountingItem.usableInExams` (tpi-accounting#470).
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
 
 /**
- * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
- * description are i18n keys (`accounting.scopes.<scope>.*`), translated by the views.
+ * How one item scope is rendered with `generic-badge`, wherever it appears. The label is an i18n
+ * key (`accounting.scopes.<scope>.label`), translated by the views.
  */
 export interface ItemScopeSection {
   scope: ItemScope;
   labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
-  descriptionKey: string;
 }
 
 /**
  * Item scopes in display order. A scope is a kind of item, not a state, so no scope uses the
  * state tones `danger` (reads as an error) or `success` (reads as passed). Teóricos is `primary`,
  * the colour of the kit tile marker for theory items (`scope-theory`); Prácticos is `secondary`.
- * Exercises-only shares the general gold of its tile marker, `soft` so it does not look like
- * "Todos". TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
+ * TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -38,28 +36,18 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     labelKey: 'accounting.scopes.ALL.label',
     tone: 'gold',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.ALL.description',
   },
   {
     scope: 'PRACTICAL_ONLY',
     labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
     tone: 'secondary',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
     tone: 'primary',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
-  },
-  {
-    scope: 'NO_EXAMS',
-    labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'gold',
-    appearance: 'soft',
-    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
   },
 ];
 
@@ -70,6 +58,45 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
  */
 export function sectionOfScope(scope: ItemScope): ItemScopeSection {
   return ITEM_SCOPE_SECTIONS.find(section => section.scope === scope)!;
+}
+
+/**
+ * How one row of the backpack is named and drawn. The label and the line under it (`hintKey`)
+ * are i18n keys (`accounting.rows.<row>.*`), translated by the views.
+ */
+export interface BagRowSection {
+  row: BackendEquipmentRow;
+  labelKey: string;
+  tone: ArcadeTone;
+  appearance: BadgeAppearance;
+  hintKey: string;
+}
+
+/**
+ * Rows of the backpack in display order. Each is drawn like the scope it holds, so a row and the
+ * badge of its items match: Prácticos, Teóricos and the general items for Todos los desafíos.
+ */
+export const BAG_ROW_SECTIONS: readonly BagRowSection[] = (
+  [
+    ['PRACTICAL', 'PRACTICAL_ONLY'],
+    ['THEORETICAL', 'THEORETICAL_ONLY'],
+    ['ALL_CHALLENGES', 'ALL'],
+  ] as const
+).map(([row, scope]) => ({
+  row,
+  labelKey: `accounting.rows.${row}.label`,
+  tone: sectionOfScope(scope).tone,
+  appearance: sectionOfScope(scope).appearance,
+  hintKey: `accounting.rows.${row}.hint`,
+}));
+
+/**
+ * How a row is rendered; every row has exactly one section.
+ * @param row row of the backpack
+ * @returns its section
+ */
+export function sectionOfRow(row: BackendEquipmentRow): BagRowSection {
+  return BAG_ROW_SECTIONS.find(section => section.row === row)!;
 }
 
 /** Items of one scope, in accounting order. */
@@ -121,6 +148,11 @@ export interface AccountingItem {
   effect?: string;
   /** Challenges the item applies to. */
   scope: ItemScope;
+  /**
+   * Whether the item also goes into exams (Accounting `usable_in_exams`). `false` leaves it out
+   * of every exam, whatever row it is in; missing means it goes in, as before the field existed.
+   */
+  usableInExams?: boolean;
   description?: string;
   /** Units grouped into this item. */
   quantity: number;
@@ -140,6 +172,11 @@ export interface AccountingItem {
    * can sit in different rows, so the row is kept per unit; a unit that is not equipped has none.
    */
   instanceRows?: Record<string, BackendEquipmentRow>;
+}
+
+/** Whether an item goes into exams; the absent wire field keeps the pre-contract behaviour. */
+export function goesIntoExams(item: Pick<AccountingItem, 'usableInExams'>): boolean {
+  return item.usableInExams !== false;
 }
 
 /**
@@ -200,9 +237,14 @@ export interface CourseBalance {
  * Balances of the signed-in student across their courses. A course whose account could
  * not be read is left out of `courses`, so a reader never sees an invented balance, and its id
  * is listed in `failedCourseIds` so a screen can say the balance is not available.
+ *
+ * A course whose enrollment is still waiting for approval is left out of `courses` too, and its
+ * account is never asked for: Accounting, Roadmap and Market answer 403 until the enrollment is
+ * validated. Its id is listed in `pendingCourseIds`, so a screen can skip its own reads.
  */
 export interface UserAccounting {
   userId: string;
   courses: CourseBalance[];
   failedCourseIds: string[];
+  pendingCourseIds: string[];
 }

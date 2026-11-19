@@ -11,13 +11,29 @@ export interface GradedQuestion {
   readonly gradeScale: GradeScale;
 }
 
+/** A plain decimal number: digits with an optional fraction, and an optional minus sign. */
+const PLAIN_NUMBER = /^-?(\d+(\.\d*)?|\.\d+)$/;
+
 /**
  * Reads a grade typed in the content's scale, with "," or "." as decimal separator.
  * @param typed what the professor typed
- * @returns the grade in cents of the scale, e.g. 225 for "2,25"
+ * @returns the grade in cents of the scale, e.g. 225 for "2,25"; NaN when it is not a plain
+ * number (letters, "1e2", "0x10")
  */
-export const typedCents = (typed: string): number =>
-  Math.round(Number(typed.trim().replace(',', '.')) * 100);
+export const typedCents = (typed: string): number => {
+  const text = typed.trim().replace(',', '.');
+  return PLAIN_NUMBER.test(text) ? Math.round(Number(text) * 100) : Number.NaN;
+};
+
+/**
+ * Whether a typed grade has more decimals than the service keeps (it would be rounded silently).
+ * @param typed what the professor typed
+ * @returns true with 3 decimals or more
+ */
+export const hasTooManyDecimals = (typed: string): boolean => {
+  const fraction = typed.trim().replace(',', '.').split('.')[1];
+  return fraction !== undefined && fraction.length > MAX_DECIMALS;
+};
 
 /**
  * Validates a grade typed in the content's scale. It compares in cents, like

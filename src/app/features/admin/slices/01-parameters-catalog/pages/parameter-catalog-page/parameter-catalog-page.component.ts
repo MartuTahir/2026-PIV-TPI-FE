@@ -34,9 +34,11 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericLabelInfo,
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
@@ -59,6 +61,8 @@ import {
   PARAMETERS_EDITED_IN_SETTINGS,
   isDynamicParameterKey,
   isSystemParameter,
+  parameterCode,
+  parameterDisplayName,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -89,9 +93,6 @@ import {
 } from '../../data-access/parameter-definition-creation.models';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
-/** Rows per page of the catalog table. */
-const PAGE_SIZE = 10;
-
 /**
  * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
  * with the external ones, searchable by key, name and description. It does not split them by
@@ -116,6 +117,7 @@ const PAGE_SIZE = 10;
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    GenericLabelInfo,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
@@ -145,6 +147,9 @@ export class ParameterCatalogPageComponent {
 
   /** Help beside the page heading (HC-05). */
   protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
+
+  /** "Clave" of a dynamic parameter, whose key is a technical id and not a code to show. */
+  protected readonly missingValue = '—';
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -300,7 +305,9 @@ export class ParameterCatalogPageComponent {
 
   readonly courseColumns = computed<GenericTableColumn[]>(() => [
     {
-      key: 'key',
+      // The table sorts by the column key: `code` is the text the cell shows, so a dynamic
+      // parameter (no code) never sorts by its hidden technical key.
+      key: 'code',
       header: this.i18n.t('admin.backoffice.parameters.catalog.columns.key'),
       width: '6rem',
       sortable: true,
@@ -350,9 +357,9 @@ export class ParameterCatalogPageComponent {
     this.activeTab() === 'system' ? this.systemColumns() : this.courseColumns(),
   );
 
-  readonly pageSize = signal(PAGE_SIZE);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.parameters');
   /** The standard page sizes of a list (`list-views`). */
-  readonly pageSizeOptions = [10, 12, 20];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
@@ -467,7 +474,9 @@ export class ParameterCatalogPageComponent {
   readonly restoreModalTitle = computed(() => {
     const param = this.paramToRestore();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', {
+          name: parameterDisplayName(param),
+        })
       : '';
   });
 
@@ -487,7 +496,9 @@ export class ParameterCatalogPageComponent {
   readonly deleteModalTitle = computed(() => {
     const param = this.paramToDelete();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', {
+          name: parameterDisplayName(param),
+        })
       : '';
   });
 
@@ -508,6 +519,14 @@ export class ParameterCatalogPageComponent {
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
   /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
+  /** Name of the parameter whose history is open, as its catalog declares it; its key otherwise. */
+  readonly historyName = computed(() => {
+    const key = this.historyKey();
+    if (key === null) {
+      return '';
+    }
+    return parameterDisplayName(this.allParameters().find(param => param.key === key) ?? { key });
+  });
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
   /**
    * Versions of the history open in the drawer; none while it is closed. value() throws while
@@ -612,7 +631,8 @@ export class ParameterCatalogPageComponent {
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
-      name: param.name ?? param.key,
+      code: parameterCode(param.key),
+      name: parameterDisplayName(param),
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
@@ -731,9 +751,12 @@ export class ParameterCatalogPageComponent {
     this.parametersResource.reload();
   }
 
-  /** Opens the create parameter definition drawer if the user is ADMIN. */
+  /**
+   * Opens the create parameter definition drawer if the user is ADMIN. The drawer creates a
+   * SYSTEM or a COURSE parameter, depending on the tab the page is showing.
+   */
   openCreateDrawer(): void {
-    if (this.isReadOnly() || this.activeTab() === 'course') {
+    if (this.isReadOnly()) {
       return;
     }
     this.createError.set(null);
@@ -771,7 +794,7 @@ export class ParameterCatalogPageComponent {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              key: payload.param_key,
+              name: parameterDisplayName({ key: payload.param_key, name: payload.name }),
             }),
           );
           this.loadCatalog();
@@ -868,7 +891,7 @@ export class ParameterCatalogPageComponent {
           this.paramToDelete.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.delete.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();
@@ -926,7 +949,7 @@ export class ParameterCatalogPageComponent {
           this.paramToRestore.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.restore.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();
@@ -957,12 +980,17 @@ export class ParameterCatalogPageComponent {
       .update(param.key, payload, this.idempotencyKey)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: updated => {
           this.saving.set(false);
           this.selectedParamForEdit.set(null);
+          // A rename is confirmed with the new name: the one the server answers, else the one sent,
+          // else the name it had (a change of value only).
+          const name = [updated?.name, payload.name, param.name].find(
+            candidate => (candidate?.trim() ?? '') !== '',
+          );
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.edit.successToast', {
-              key: param.key,
+              name: parameterDisplayName({ key: param.key, name }),
             }),
           );
           this.parametersResource.reload();

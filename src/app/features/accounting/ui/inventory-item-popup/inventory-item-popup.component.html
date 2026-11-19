@@ -27,6 +27,9 @@
         [variant]="item().art.variant ?? 'default'"
         [size]="40"
       />
+      @if (usableInExams()) {
+        <span class="exam-mark">{{ 'accounting.slot.examMark' | t }}</span>
+      }
     </span>
     <div class="info-text">
       <h2 id="inventory-popup-title" class="popup-title">
@@ -37,9 +40,19 @@
         <generic-badge [tone]="section().tone" [appearance]="section().appearance" size="sm">
           {{ section().labelKey | t }}
         </generic-badge>
+        @if (usableInExams()) {
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'accounting.inventory.exams.badge' | t }}
+          </generic-badge>
+        }
         <span class="muted">
           @if (from() === 'pool') {
-            {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
+            {{
+              (free() === 1
+                ? 'accounting.inventory.freeUnitsOne'
+                : 'accounting.inventory.freeUnits'
+              ) | t: { count: free() }
+            }}
           } @else {
             {{ 'accounting.inventory.inBackpack' | t }}
           }
@@ -48,6 +61,14 @@
       @if (scopeDescriptionKey(); as key) {
         <span class="muted">{{ key | t }}</span>
       }
+      <span class="muted">
+        {{
+          (usableInExams()
+            ? 'accounting.inventory.exams.usable'
+            : 'accounting.inventory.exams.notUsable'
+          ) | t
+        }}
+      </span>
       @if (description(); as text) {
         <span>{{ text }}</span>
       }
@@ -85,7 +106,9 @@
   }
 
   <!-- The mascot peeks up from the bottom edge of the popup, cut by it. -->
-  <div class="peek">
-    <app-mascot class="mascot" [mood]="mood()" />
-  </div>
+  @if (mascotKind() !== 'NONE') {
+    <div class="peek">
+      <app-platform-mascot class="mascot" [kind]="mascotKind()" [mood]="mood()" />
+    </div>
+  }
 </section>

@@ -33,7 +33,9 @@ class Blank {}
 function blankRoutes(routes: Routes): Routes {
   return routes.map(route => ({
     ...route,
-    ...(route.component ? { component: Blank } : {}),
+    ...(route.component || route.loadComponent
+      ? { component: Blank, loadComponent: undefined }
+      : {}),
     ...(route.children ? { children: blankRoutes(route.children) } : {}),
   }));
 }
@@ -133,7 +135,9 @@ function setup(
         provide: CohortContextFacade,
         useValue: {
           membership: (): null => null,
+          hasMembershipErrorFor: (): boolean => false,
           setMembership: (): void => undefined,
+          setMembershipFailure: (): void => undefined,
           loadCohort: (): void => undefined,
         },
       },
@@ -227,6 +231,11 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     ['/marketplace/manage/c-1/goals/publish', '/courses/c-1/market/goals/publish'],
     ['/marketplace/manage/c-1/goals/g-1', '/courses/c-1/market/goals/g-1'],
     ['/marketplace/manage/42/goals/1/edit', '/courses/42/market/goals/1/edit'],
+    ['/marketplace/manage/c-1/chests', '/courses/c-1/market/chests'],
+    ['/marketplace/manage/c-1/chests/new', '/courses/c-1/market/chests/new'],
+    ['/marketplace/manage/c-1/chests/publish', '/courses/c-1/market/chests/new'],
+    ['/marketplace/manage/c-1/chests/ch-1', '/courses/c-1/market/chests/ch-1'],
+    ['/marketplace/manage/c-1/chests/ch-1/edit', '/courses/c-1/market/chests/ch-1/edit'],
     [
       '/marketplace/manage/c-1/sales?period=30d&tab=items#summary',
       '/courses/c-1/market/movements?period=30d&tab=items#summary',
@@ -239,6 +248,14 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     expect(router.url).toBe(redirectedUrl);
   });
 
+  it('redirects /courses/:cohortId/market/chests/publish to /chests/new', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/c-1/market/chests/publish');
+
+    expect(router.url).toBe('/courses/c-1/market/chests/new');
+  });
+
   it.each([
     '/courses/c-1/market/publish',
     '/courses/c-1/market/edit/o-1',
@@ -246,6 +263,8 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     '/courses/c-1/market/auctions/a-1/edit',
     '/courses/c-1/market/goals/publish',
     '/courses/c-1/market/goals/g-1/edit',
+    '/courses/c-1/market/chests/new',
+    '/courses/c-1/market/chests/ch-1/edit',
   ])('protects %s with unsavedChangesGuard', async url => {
     const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
@@ -421,36 +440,37 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   });
 
   it.each([
-    ['/marketplace/manage/c-1', ['Mis cursos', 'Mercado']],
-    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Mercado', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Mercado', 'Metas colectivas']],
+    ['/marketplace/manage/c-1', ['Mis cursos', 'Economía']],
+    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Economía', 'Publicar ítem']],
+    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Economía', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
+      ['Mis cursos', 'Economía', 'Metas colectivas', 'Detalle de la meta'],
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Mis cursos', 'Economía', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Mercado', 'Movimientos']],
-    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Mercado', 'Subastas']],
+    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Economía', 'Movimientos']],
+    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Economía', 'Subastas']],
     [
       '/marketplace/manage/c-1/auctions/new',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Nueva subasta'],
+      ['Mis cursos', 'Economía', 'Subastas', 'Nueva subasta'],
     ],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Mis cursos', 'Economía', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
-    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Mercado', 'Cofres']],
-    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Economía', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/new', ['Mis cursos', 'Economía', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Economía', 'Cofres', 'Crear cofre']],
     [
       '/marketplace/manage/c-1/chests/ch-1',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre'],
+      ['Mis cursos', 'Economía', 'Cofres', 'Detalle del cofre'],
     ],
     [
       '/marketplace/manage/c-1/chests/ch-1/edit',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
+      ['Mis cursos', 'Economía', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

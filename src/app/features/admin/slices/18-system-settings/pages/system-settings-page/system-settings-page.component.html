@@ -30,6 +30,9 @@
       [timeZoneOptions]="timeZoneOptions()"
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
+      [viewModeOptions]="viewModeOptions()"
+      [pageSizeOptions]="pageSizeOptions()"
+      [pageSize]="pageSizeField()"
       [preview]="preview()"
       [currentBrandName]="currentBrandName()"
       [currentLogoUrl]="currentLogoUrl()"
@@ -45,14 +48,19 @@
       (organizationGitRetry)="retryOrganizationGit()"
       [gitLink]="gitLink()"
       [showGitLink]="canManageOrganizationGitLink()"
+      [mascot]="mascot()"
+      [showMascot]="canManageOrganizationMascot()"
       [trustedDevices]="trustedDevices()"
       [showTrustedDevices]="canManageTrustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
       (gitLinkRetry)="retryGitLink()"
+      (mascotChange)="onMascotChange($event)"
+      (mascotRetry)="retryMascot()"
       (trustedDevicesChange)="onTrustedDevicesChange($event)"
       (trustedDevicesBlur)="onTrustedDevicesBlur()"
       (trustedDevicesRetry)="retryTrustedDevices()"
+      (pageSizeCustomChange)="onPageSizeCustomChange($event)"
       (limitChange)="onLimitChange($event)"
       (limitBlur)="onLimitBlur($event)"
       (domainBlur)="onDomainBlur()"
@@ -141,6 +149,10 @@
     >
       <p class="leave-pending">{{ pendingSummary() }}</p>
     </generic-confirm-modal>
+  }
+
+  @if (canExportOrganizationSummary()) {
+    <app-organization-period-report-section />
   }
 
   @if (canCreateParameters()) {

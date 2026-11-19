@@ -32,6 +32,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
+import { COMPOSITION_PATH } from '../../../data-access/component-add.wire';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
@@ -54,7 +55,10 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
-import { TestsScope } from '../../data-access/execution-target/execution-target.models';
+import {
+  sameTestsScope,
+  TestsScope,
+} from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -103,7 +107,6 @@ interface LimitsSnapshot {
     TPipe,
     ValidationErrorsComponent,
   ],
-  providers: [ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
@@ -116,9 +119,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   readonly challengeId = input<string | null>(null);
   readonly languageCode = input('JAVA');
-  /** Class/method card selectors parse JUnit; other languages author file tests in the template. */
-  readonly javaTestSelectors = computed(
-    () => languageDefinition(this.languageCode()).javaTestSelectors,
+  /** Language whose rules the card selectors validate: Java names, or the Vitest paths and titles. */
+  readonly selectorLanguage = computed(() => languageDefinition(this.languageCode()));
+  /**
+   * Whether the draft carries a composition. Its components bring their own tests, in their own
+   * dialect, so the cards are offered even when the challenge language authors tests as files.
+   */
+  readonly hasComposition = computed(() =>
+    this.testFiles().some(file => file.path === COMPOSITION_PATH),
+  );
+  /** The cards are offered for every language with a grading profile, or for a composition. */
+  readonly showsTestCards = computed(
+    () => this.selectorLanguage().gradingProfile !== null || this.hasComposition(),
   );
   readonly gradingYaml = input<string | null>(null);
   /**
@@ -161,19 +173,21 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       disabled: locked || this.executionTarget.targetOfKind(kind) === null,
     }));
   });
-  /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
+  /**
+   * CI the jobs go to, for the summary: the one picked in the form while it is open, else the
+   * effective one; null until the assignment is loaded. Shows the CI kind (Jenkins, GitHub Actions)
+   * and not the registered target's name, which the backend may decorate (e.g. "(default)").
+   */
   readonly targetSummary = computed(() => {
     this.i18n.lang();
     const effective = this.executionTarget.effectiveTarget();
     if (effective === null) {
       return null;
     }
-    const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
-    return assigned
-      ? effective.name
-      : this.i18n.t('autoGrading.target.summaryDefault', {
-          name: effective.name,
-        });
+    const draft = this.draftTarget();
+    const picked =
+      draft === '' ? null : this.executionTarget.targetOfKind(draft as ExecutionTargetKind);
+    return this.i18n.t(`autoGrading.target.kind.${(picked ?? effective).kind}`);
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
@@ -208,6 +222,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   );
   readonly timeoutMax = computed(() => this.selectedProfile()?.limits.maxTimeoutSec ?? null);
   readonly memoryMax = computed(() => this.selectedProfile()?.limits.maxMemoryMb ?? null);
+  readonly timeoutMin = computed(() => this.selectedProfile()?.limits.minTimeoutSec ?? null);
+  readonly memoryMin = computed(() => this.selectedProfile()?.limits.minMemoryMb ?? null);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
@@ -250,6 +266,21 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   });
 
   private lastEmittedYaml: string | null = null;
+
+  /** True when the store is already loading this scope, or holds its loaded assignment. */
+  /**
+   * True only while the targets are requested with nothing to show yet. A reload (of the challenge,
+   * or the one after a save) keeps the loaded targets on screen instead of flashing the spinner.
+   */
+  readonly targetsFirstLoad = computed(
+    () => this.executionTarget.status() === 'loading' && this.executionTarget.assignment() === null,
+  );
+
+  private targetsCover(scope: TestsScope): boolean {
+    const { status, assignment } = this.executionTarget;
+    if (status() === 'loading') return true;
+    return status() === 'loaded' && sameTestsScope(assignment(), scope);
+  }
   /**
    * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
    * example collapsing a card) is not written back.
@@ -268,10 +299,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * cambios") and renewed on every save. `null` until then, so nothing is dirty before the load.
    */
   private readonly savedYaml = signal<string | null>(null);
+  /**
+   * Whether the load raised a saved limit to the profile minimum: what is saved then differs from
+   * the baseline compiled after the load, so the page keeps a pending change until it is saved.
+   */
+  private readonly limitsRaisedOnLoad = signal(false);
 
   /** Whether working copy has unsaved changes. */
   readonly isDirty = computed(() => {
-    if (this.limitsDirty()) {
+    if (this.limitsDirty() || this.limitsRaisedOnLoad()) {
       return true;
     }
     const saved = this.savedYaml();
@@ -363,45 +399,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return null;
   });
 
-  /** Unified note in section 1 when the user changes execution profile. */
-  readonly profileNote = computed<{ lines: string[] } | null>(() => {
-    this.i18n.lang();
-    const snapshot = this.limitsSnapshot();
-    if (snapshot === null) {
-      return null;
-    }
-    const currentProfileId = this.store.selectedProfileId();
-    if (!currentProfileId || currentProfileId === snapshot.profileId) {
-      return null;
-    }
-    const profile = this.selectedProfile();
-    if (!profile) {
-      return null;
-    }
-    // The store keeps the limits that still fit the new profile, so say what really happened.
-    const limitsChanged =
-      snapshot.timeoutSec !== this.store.timeoutSec() ||
-      snapshot.memoryMb !== this.store.memoryMb();
-    const line1 = this.i18n.t(
-      limitsChanged
-        ? 'autoGrading.saveBar.profileResetLimits'
-        : 'autoGrading.saveBar.profileKeptLimits',
-      {
-        profile: profile.displayName,
-        timeout: this.store.timeoutSec() ?? profile.limits.defaultTimeoutSec,
-        memory: this.store.memoryMb() ?? profile.limits.defaultMemoryMb,
-      },
-    );
-    const lines = [line1];
-    if (this.store.cards().length > 0) {
-      const line2 = this.javaTestSelectors()
-        ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
-        : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
-      lines.push(line2);
-    }
-    return { lines };
-  });
-
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
     key: 's1' | 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
@@ -482,6 +479,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(null);
         this.savedYaml.set(null);
+        this.limitsRaisedOnLoad.set(false);
         this.store.reset();
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
@@ -525,16 +523,21 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const scope = this.testsScope();
-      untracked(() =>
-        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
-      );
+      // The host loads the targets early; this only reloads when the scope is not already covered.
+      untracked(() => {
+        if (scope === null) this.executionTarget.reset();
+        else if (!this.targetsCover(scope)) this.executionTarget.load(scope);
+      });
     });
 
     // The saved baseline is the canonical YAML the store compiles right after the profiles load.
     effect(() => {
       if (this.store.profilesStatus() === 'loaded' && this.savedYaml() === null) {
         const compiled = this.store.compiledYaml();
-        untracked(() => this.savedYaml.set(compiled));
+        untracked(() => {
+          this.savedYaml.set(compiled);
+          this.limitsRaisedOnLoad.set(this.store.limitsRaised());
+        });
       }
     });
 
@@ -665,6 +668,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             // What was sent is the base to retire ids from, also for cards added this session.
             this.store.markSaved(sentIds);
             this.savedYaml.set(baseline);
+            this.limitsRaisedOnLoad.set(false);
             this.justSaved.set(true);
           }
         });

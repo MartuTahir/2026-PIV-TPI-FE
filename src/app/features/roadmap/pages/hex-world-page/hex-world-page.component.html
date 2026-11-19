@@ -48,7 +48,8 @@
     </a>
   </generic-empty-state>
 } @else {
-  <div class="hex rm-dark" data-theme="dark">
+  <!-- Keep kit text tokens and roadmap surface aliases on the same selected app theme. -->
+  <div class="hex">
     <!-- The page heading: the HUD shows the unit name in its own style, so the h1 is for screen
          readers; each HUD panel is a level 2 heading below it. -->
     <div class="visually-hidden">
@@ -158,11 +159,15 @@
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
     }
-    @if (opening()) {
-      <p class="hex-hint ui-font" role="status" data-testid="challenge-opening">
-        {{ 'attemptPreparing.opening' | t }}
-      </p>
-    }
+    <!-- Always mounted, so a screen reader announces the text when it appears: it is the only
+         answer to the click for up to 3 s while the gate and the items are read. -->
+    <div role="status" data-testid="challenge-opening-status">
+      @if (opening()) {
+        <p class="hex-hint ui-font" data-testid="challenge-opening">
+          {{ 'attemptPreparing.opening' | t }}
+        </p>
+      }
+    </div>
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
@@ -188,7 +193,7 @@
       <aside
         #contentsPanel
         id="unit-contents-panel"
-        class="node-menu-surface rm-dark"
+        class="node-menu-surface"
         [attr.aria-label]="'hexWorld.contentsTitle' | t"
       >
         <!-- Titled like the toggle that opens it, with the close control on the same row. -->
@@ -244,6 +249,7 @@
                     genericButton
                     variant="ghost"
                     size="sm"
+                    class="hud-zone-link"
                     [routerLink]="['/roadmap/play', aid(), parent.id]"
                   >
                     ↩ {{ 'hexWorld.zoneLinkBack' | t: { name: parent.name } }}
@@ -253,15 +259,16 @@
               @for (zone of links.zones; track zone.id) {
                 <li>
                   @if (zone.lock; as lock) {
-                    <generic-button variant="ghost" size="sm" [disabled]="true">
+                    <button genericButton variant="ghost" size="sm" class="hud-zone-link" disabled>
                       {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
-                    </generic-button>
+                    </button>
                     <p class="hud-hint">{{ lock }}</p>
                   } @else {
                     <a
                       genericButton
                       variant="ghost"
                       size="sm"
+                      class="hud-zone-link"
                       [routerLink]="['/roadmap/play', aid(), zone.id]"
                     >
                       🌀
@@ -326,6 +333,7 @@
               [unitName]="title()"
               [unitLockReason]="unitLockText()"
               [nextNodeId]="nextObjective()?.nodeId ?? null"
+              [freeLives]="freeLives()"
               [fogged]="foggedNodeInfo()"
               [prerequisiteIds]="prerequisiteIdsByNode()"
               [countedAttempts]="countedAttempts()"
@@ -471,7 +479,11 @@
           </div>
         } @else if (fb.status === 'error') {
           <generic-callout tone="danger" [title]="'hexWorld.feedback.error' | t" />
-          <generic-button variant="secondary" size="sm" (click)="viewFeedback(fb.tower)">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            (click)="viewFeedback(fb.tower, fb.recapAttemptId)"
+          >
             {{ 'hexWorld.feedback.retryRead' | t }}
           </generic-button>
         } @else if (fb.counted; as counted) {
@@ -582,7 +594,14 @@
               {{ nodeDetailErrorMessage() }}
             </generic-callout>
           } @else if (currentNodeDetail()) {
-            <app-node-detail [detail]="currentNodeDetail()!" />
+            <app-node-detail
+              [detail]="currentNodeDetail()!"
+              [availabilityLabel]="contentAvailabilityNotice()?.label"
+              [availabilityIcon]="contentAvailabilityNotice()?.icon ?? 'calendar'"
+              [availabilityTone]="contentAvailabilityNotice()?.tone ?? 'neutral'"
+              [lockedTitle]="contentAvailabilityCopy()?.title"
+              [lockedBody]="contentAvailabilityCopy()?.body"
+            />
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
@@ -653,7 +672,10 @@
     } @else if (nearTower()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
-          @if (towerDisplayState(nearTower()!.moduleId) === 'passed') {
+          @if (
+            towerDisplayState(nearTower()!.moduleId) === 'passed' &&
+            activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY'
+          ) {
             ✅
           } @else {
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
@@ -697,28 +719,32 @@
                 {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
               </generic-callout>
             </div>
-            <generic-button
-              block
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts()"
-            >
-              {{ 'hexWorld.viewAttempts' | t }}
-            </generic-button>
+            @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+              <generic-button
+                block
+                variant="secondary"
+                size="sm"
+                class="hud-btn"
+                (click)="viewAttempts()"
+              >
+                {{ 'hexWorld.viewAttempts' | t }}
+              </generic-button>
+            }
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'failed') {
             <generic-callout tone="warning">
               {{ 'hexWorld.failedScore' | t: { score: countedScore(nearTower()!) ?? '—' } }}
             </generic-callout>
-            <generic-button
-              block
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts()"
-            >
-              {{ 'hexWorld.viewAttempts' | t }}
-            </generic-button>
+            @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+              <generic-button
+                block
+                variant="secondary"
+                size="sm"
+                class="hud-btn"
+                (click)="viewAttempts()"
+              >
+                {{ 'hexWorld.viewAttempts' | t }}
+              </generic-button>
+            }
             <generic-button
               block
               variant="primary"
@@ -731,7 +757,12 @@
               "
               (click)="openChallenge(nearTower()!)"
             >
-              {{ 'hexWorld.repeat' | t }}
+              {{
+                (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY'
+                  ? 'hexWorld.recoverLife'
+                  : 'hexWorld.repeat'
+                ) | t
+              }}
             </generic-button>
             @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
               <p class="hud-hint">{{ refusal }}</p>
@@ -763,7 +794,9 @@
             }
           }
         } @else {
-          <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
+          @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+            <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
+          }
           @if (activityOf(nearTower()!.moduleId); as activity) {
             @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
               <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
@@ -782,47 +815,51 @@
                 <p class="hud-hint">{{ livesRefusalOf(nearTower()!.moduleId) }}</p>
               }
             }
-            @if (
-              activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
-            ) {
-              <generic-button
-                block
-                variant="primary"
-                size="sm"
-                class="hud-btn"
-                (click)="viewFeedback(nearTower()!)"
-              >
-                {{ 'hexWorld.feedback.title' | t }}
-              </generic-button>
-            } @else if (
-              activity.type === 'theoretical-challenge' &&
-              activity.challengeId &&
-              isStudentSession()
-            ) {
-              @if (hasCountedAttemptId(nearTower()!)) {
+            @if (activity.livesPolicy !== 'RECOVERY') {
+              @if (
+                activity.type === 'practical-challenge' &&
+                activity.challengeId &&
+                isStudentSession()
+              ) {
                 <generic-button
                   block
                   variant="primary"
                   size="sm"
                   class="hud-btn"
-                  (click)="viewTheoreticalReview(nearTower()!)"
+                  (click)="viewFeedback(nearTower()!)"
                 >
-                  {{ 'hexWorld.viewReview' | t }}
+                  {{ 'hexWorld.feedback.title' | t }}
                 </generic-button>
-              }
-              @if (
-                towerDisplayState(nearTower()!.moduleId) === 'passed' &&
-                countedAttemptState(nearTower()!) === 'COUNTED'
+              } @else if (
+                activity.type === 'theoretical-challenge' &&
+                activity.challengeId &&
+                isStudentSession()
               ) {
-                <generic-button
-                  block
-                  variant="secondary"
-                  size="sm"
-                  class="hud-btn"
-                  (click)="viewAttempts()"
-                >
-                  {{ 'hexWorld.viewAttempts' | t }}
-                </generic-button>
+                @if (hasCountedAttemptId(nearTower()!)) {
+                  <generic-button
+                    block
+                    variant="primary"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="viewTheoreticalReview(nearTower()!)"
+                  >
+                    {{ 'hexWorld.viewReview' | t }}
+                  </generic-button>
+                }
+                @if (
+                  towerDisplayState(nearTower()!.moduleId) === 'passed' &&
+                  countedAttemptState(nearTower()!) === 'COUNTED'
+                ) {
+                  <generic-button
+                    block
+                    variant="secondary"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="viewAttempts()"
+                  >
+                    {{ 'hexWorld.viewAttempts' | t }}
+                  </generic-button>
+                }
               }
             }
           }
@@ -860,7 +897,11 @@
         } @else if (chestStatus() && !chestStatus()!.available) {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
           <p class="hud-hint">
-            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            @if (chestStatus()?.showCountdown !== false) {
+              {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            } @else {
+              {{ 'chestGame.cooldownHidden' | t }}
+            }
           </p>
         } @else {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
@@ -919,6 +960,7 @@
         [courseId]="courseId"
         [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
         (closed)="closeRewardChest()"
+        (started)="markChestStarted()"
         (won)="celebrateChest()"
       />
     }
@@ -964,10 +1006,13 @@
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
   [blocked]="entryBlocked()"
+  [otherRow]="entryConfirmation()?.otherRow ?? []"
+  [row]="entryConfirmation()?.row ?? null"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
+  (enteredWithoutItems)="enterWithoutItems()"
   (cancelled)="cancelEntry()"
 />
 

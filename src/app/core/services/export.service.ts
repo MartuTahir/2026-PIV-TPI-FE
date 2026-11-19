@@ -1,8 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 
-/** First characters that make Excel or Sheets read a cell as a formula. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+import { neutralizeCsvFormula } from '../utils/csv-formula';
 
 export interface CsvColumn<T> {
   key: keyof T;
@@ -122,10 +121,10 @@ export class ExportService {
       stringVal = JSON.stringify(value) ?? '';
     }
 
-    // A text a spreadsheet would run as a formula (=, +, -, @, tab or CR first) gets a leading
-    // apostrophe, so it opens as plain text (CSV injection). Numbers keep their sign.
-    if (typeof value === 'string' && FORMULA_START.test(stringVal)) {
-      stringVal = `'${stringVal}`;
+    // A text a spreadsheet would run as a formula opens as plain text (CSV injection).
+    // Numbers keep their sign.
+    if (typeof value === 'string') {
+      stringVal = neutralizeCsvFormula(stringVal);
     }
 
     // Double the quotes to escape them.

@@ -51,11 +51,15 @@
   max-width: 100%;
 }
 
+/*
+ * The identity keeps a minimum width: beside the student panel, which sizes to its content, it used
+ * to shrink to a sliver and the team line ("Docente: …", broken anywhere) read one letter per row.
+ */
 .header-identity {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-width: 0;
+  min-width: min(100%, 20rem);
   max-width: 100%;
   flex: 1 1 auto;
 }
@@ -173,4 +177,15 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* Compact form (a tab asked for it through its route data): the title row stays as it is, at its
+   h1 size; the description, the details and the actions step aside, and the card takes one line. */
+:host(.compact) {
+  padding: var(--space-3) var(--space-5);
+}
+
+:host(.compact) .header-main,
+:host(.compact) .top-nav-bar {
+  display: none;
 }

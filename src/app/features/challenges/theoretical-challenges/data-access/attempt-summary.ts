@@ -1,9 +1,12 @@
+import { effect, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import type {
   BackendInventoryItem,
   BackendLivesMovement,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { lostALife } from '../../../accounting/data-access/attempt-rewards';
 import { ItemArt, itemArt } from '../../../accounting/data-access/item-art';
+import type { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
 import type { AttemptItemRecapItem } from '../../data-access/node-feedback.service';
 import type { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
 import { splitDuration } from '../../practical-review/data-access/attempt-feedback.rules';
@@ -43,6 +46,28 @@ export function shieldAbsorbedFailure(
 }
 
 /**
+ * Resolves the life outcome from Motor's authoritative `/attempts/{attemptId}/life-outcome` state.
+ * Never infers confirmation from `verdict === 'passed'`, ledger absence, `rewards_suppressed`,
+ * `life_at_stake`, `subtract_live`, timeouts, or errors.
+ */
+export function resolveConfirmedLifeOutcome(
+  lifeOutcome: AttemptLifeOutcomeState | null | undefined,
+  verdict: AttemptVerdict,
+  shielded: boolean,
+): LifeOutcome {
+  if (lifeOutcome?.kind !== 'confirmed' || lifeOutcome.outcome === 'unknown') {
+    return 'unknown';
+  }
+  if (lifeOutcome.outcome === 'loss') {
+    return 'lost';
+  }
+  if (verdict === 'failed' && shielded) {
+    return 'shielded';
+  }
+  return 'unchanged';
+}
+
+/**
  * Infers what happened to the lives of an attempt.
  *
  * This is an INFERENCE, not a field: Motor decides whether a failed attempt costs a life, and
@@ -70,7 +95,11 @@ export function inferLifeOutcome(
   lives: readonly BackendLivesMovement[],
   shielded: boolean,
   attemptId: string,
+  lifeOutcome?: AttemptLifeOutcomeState | null,
 ): LifeOutcome {
+  if (lifeOutcome !== undefined && lifeOutcome !== null) {
+    return resolveConfirmedLifeOutcome(lifeOutcome, verdict, shielded);
+  }
   if (lostALife(lives, attemptId)) return 'lost';
   if (verdict === 'passed') return 'unchanged';
   if (verdict === 'failed' && shielded) return 'shielded';
@@ -154,6 +183,49 @@ export function attemptItemsOf(
       };
     });
   return { consumed, pending: recap.some(item => item.pending) };
+}
+
+/** How long the "still confirming" note may stay before it says nothing new. */
+export const ITEMS_CONFIRMING_MAX_MS = 15_000;
+
+/**
+ * Whether the wait for the items has run out: true once `waiting` has stayed true for
+ * {@link ITEMS_CONFIRMING_MAX_MS}, and false again as soon as it stops waiting. Call it in an
+ * injection context (a field initializer), the timer is cleared with the component.
+ * @param waiting whether the attempt still has no final result
+ * @returns a signal that turns true when the wait runs out
+ */
+export function itemsWaitExpired(waiting: Signal<boolean>): Signal<boolean> {
+  const expired = signal(false);
+  effect(onCleanup => {
+    if (!waiting()) {
+      expired.set(false);
+      return;
+    }
+    const timer = setTimeout(() => expired.set(true), ITEMS_CONFIRMING_MAX_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+  return expired.asReadonly();
+}
+
+/**
+ * The note under the items while Accounting has not settled them. It says the items are still
+ * being confirmed only while the attempt has no final result and the wait is short; afterwards, or
+ * once the attempt is final, it says there is no news yet, so a note never sticks around.
+ * @param pending  whether the items summary still has an item pending
+ * @param waiting  whether the attempt still has no final result
+ * @param expired  whether the wait ran out (see {@link itemsWaitExpired})
+ * @returns the i18n key of the note, or null when no item is pending
+ */
+export function itemsPendingNoteKey(
+  pending: boolean,
+  waiting: boolean,
+  expired: boolean,
+): string | null {
+  if (!pending) return null;
+  return waiting && !expired
+    ? 'attemptResult.reward.items.pending'
+    : 'attemptResult.reward.items.noNews';
 }
 
 /** A duration split for display. */

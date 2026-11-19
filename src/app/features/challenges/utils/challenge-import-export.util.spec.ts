@@ -89,20 +89,21 @@ describe('challenge import/export', () => {
     expect(result.warnings).toContain('challengeCreate.io.warnings.unknownFrontend');
   });
 
-  it('converts imported legacy plain description to stored HTML', () => {
+  it('keeps an imported Markdown description as written', () => {
     const result = parseImport(
-      JSON.stringify({ ...file, description: 'Primera\nSegunda' }),
+      JSON.stringify({ ...file, description: 'Primera **negrita**\n\n- Segunda' }),
       catalogs,
     );
-    expect(result.values?.description).toBe('<p>Primera<br>Segunda</p>');
+    expect(result.values?.description).toBe('Primera **negrita**\n\n- Segunda');
   });
 
-  it('sanitizes imported HTML before storing it', () => {
+  it('rejects an imported description over the limit', () => {
     const result = parseImport(
-      JSON.stringify({ ...file, description: '<p onclick="bad()">Bien</p><script>bad()</script>' }),
+      JSON.stringify({ ...file, description: 'x'.repeat(20001) }),
       catalogs,
     );
-    expect(result.values?.description).toBe('<p>Bien</p>');
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain('challengeCreate.io.errors.tooLong');
   });
 
   it('rejects invalid data atomically without returning partial values', () => {

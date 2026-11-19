@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -26,6 +27,7 @@ import {
   GenericSelectOption,
   GenericStep,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
   GenericTimeField,
 } from '@2026-p4-fe/ui';
@@ -34,12 +36,18 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { ApplicableChallenges, ItemType } from '../../data-access/catalog-manage.models';
+import {
+  LOT_ICON_CHOICE_AVAILABLE,
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+} from '../../data-access/item-icon';
 import {
   AUCTION_FORM_STEPS,
   AuctionFormErrors,
   AuctionFormValue,
   auctionFormErrors,
+  durationOf,
   emptyAuctionForm,
   localDateTimeValue,
   toLaunchRequest,
@@ -51,12 +59,17 @@ import {
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
 import {
+  AI_CREDITS_STEP,
+  aiCreditsPackageOf,
   DECIMAL_CHAR,
   DIGIT_CHAR,
   MARKET_FIELD_LENGTH,
+  MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 
 /** A base template the professor can auction (lives are left out by the page). */
 export interface AuctionTemplateOption {
@@ -64,9 +77,17 @@ export interface AuctionTemplateOption {
   readonly itemType: ItemType;
   readonly name: string;
   readonly description?: string;
+  /** Where the template's shield or boost applies; absent or null falls back to all challenges. */
+  readonly defaultApplicableChallenges?: ApplicableChallenges | null;
+  /** Exam eligibility the template starts a shield or boost from; absent or null: allowed. */
+  readonly defaultUsableInExams?: boolean | null;
+  /** Credits the template's AI credits package starts from. */
+  readonly defaultCreditsQuantity?: number | null;
 }
 
-const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as const;
+const AI_CREDITS_LIMITS = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
+
+const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'] as const;
 
 /** Minutes between the time options of the opening. */
 const START_MINUTE_STEP = 5;
@@ -90,8 +111,10 @@ let nextLegendGroup = 0;
 @Component({
   selector: 'app-auction-form',
   imports: [
+    FieldTipComponent,
     HelpHintComponent,
     AuctionCardComponent,
+    ItemIconPickerComponent,
     CodeFieldDirective,
     GenericButton,
     GenericCallout,
@@ -102,13 +125,14 @@ let nextLegendGroup = 0;
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
     GenericTimeField,
     TPipe,
   ],
   template: `
     <div class="editor">
-      <generic-card class="form-card">
+      <generic-card class="form-card" padding="none">
         <form class="form" novalidate (submit)="$event.preventDefault()">
           <generic-stepper
             [steps]="steps()"
@@ -140,12 +164,30 @@ let nextLegendGroup = 0;
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
+              <fieldset
+                class="pane"
+                tabindex="-1"
+                [class.has-aside]="!!value().itemType"
+                [attr.aria-labelledby]="legendId('2')"
+              >
                 <legend class="pane-title">
                   <span [id]="legendId('2')">{{ t('infoTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionInfo" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
+                <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form). -->
+                @if (iconChoice && value().itemType; as itemType) {
+                  <app-item-icon-picker
+                    class="pane-aside"
+                    [kind]="itemKind()"
+                    [maxShape]="maxIconShape(itemType)"
+                    [variants]="iconVariants(itemType)"
+                    [shape]="value().iconShape"
+                    [variant]="value().iconVariant"
+                    (shapeSelect)="patch({ iconShape: $event })"
+                    (variantSelect)="patch({ iconVariant: $event })"
+                  />
+                }
                 <div class="grid">
                   <generic-input
                     class="full"
@@ -167,85 +209,115 @@ let nextLegendGroup = 0;
                     [value]="value().description"
                     (valueChange)="patch({ description: $event })"
                   />
-                  @if (value().itemType === 'SHIELD') {
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.charges"
-                      [label]="t('charges')"
-                      [hint]="t('chargesHint')"
-                      [required]="true"
-                      [error]="error('charges')"
-                      [value]="value().charges"
-                      (valueChange)="patch({ charges: $event })"
-                    />
-                    <generic-select
-                      [label]="t('applies')"
-                      [options]="appliesOptions()"
-                      [value]="value().applies"
-                      (valueChange)="patchApplies($event)"
-                    />
-                  } @else {
-                    <generic-input
-                      inputmode="decimal"
-                      class="tpi-num"
-                      [appCodeField]="decimalChar"
-                      [maxlength]="fieldLength.multiplier"
-                      [label]="t('multiplier')"
-                      [hint]="t('multiplierHint')"
-                      [required]="true"
-                      [error]="error('multiplier')"
-                      [value]="value().multiplier"
-                      (valueChange)="patch({ multiplier: $event })"
-                    />
-                    <generic-radio-group
-                      name="auction-boost-mode"
-                      [label]="t('boostMode')"
-                      [options]="boostModeOptions()"
-                      [value]="value().boostMode"
-                      (valueChange)="
-                        patch({ boostMode: $event === 'PER_EXAM' ? 'PER_EXAM' : 'TTL' })
-                      "
-                    />
-                    @if (value().boostMode === 'TTL') {
+                </div>
+                <!-- The item's mechanics in a block of their own, like the goal reward. -->
+                <fieldset class="group mechanics-group">
+                  <legend class="group-title">{{ t('mechanicsGroup') }}</legend>
+                  <div class="grid group-body">
+                    @if (value().itemType === 'AI_CREDITS') {
+                      <!-- Same field, rules and texts as the AI credits offer. -->
                       <generic-input
                         type="text"
                         inputmode="numeric"
                         class="tpi-num"
                         [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.boostDuration"
-                        [label]="t('boostDuration')"
-                        [hint]="t('boostDurationHint')"
+                        [maxlength]="fieldLength.aiCredits"
+                        [label]="i18n.t('marketplace.offerForm.aiCreditsTerm')"
+                        [hint]="creditsHint()"
                         [required]="true"
-                        [error]="error('boostDuration')"
-                        [value]="value().boostDuration"
-                        (valueChange)="patch({ boostDuration: $event })"
+                        [error]="error('credits')"
+                        [value]="value().credits"
+                        (valueChange)="patch({ credits: $event })"
+                      />
+                    } @else if (value().itemType === 'SHIELD') {
+                      <generic-input
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.charges"
+                        [label]="t('charges')"
+                        [hint]="t('chargesHint')"
+                        [required]="true"
+                        [error]="error('charges')"
+                        [value]="value().charges"
+                        (valueChange)="patch({ charges: $event })"
                       />
                     } @else {
                       <generic-input
-                        type="text"
-                        inputmode="numeric"
+                        inputmode="decimal"
                         class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.attempts"
-                        [label]="t('attempts')"
-                        [hint]="t('attemptsHint')"
+                        [appCodeField]="decimalChar"
+                        [maxlength]="fieldLength.multiplier"
+                        [label]="t('multiplier')"
+                        [hint]="t('multiplierHint')"
                         [required]="true"
-                        [error]="error('attempts')"
-                        [value]="value().attempts"
-                        (valueChange)="patch({ attempts: $event })"
+                        [error]="error('multiplier')"
+                        [value]="value().multiplier"
+                        (valueChange)="patch({ multiplier: $event })"
                       />
+                      <generic-radio-group
+                        name="auction-boost-mode"
+                        [label]="t('boostMode')"
+                        [options]="boostModeOptions()"
+                        [value]="value().boostMode"
+                        (valueChange)="
+                          patch({ boostMode: $event === 'PER_EXAM' ? 'PER_EXAM' : 'TTL' })
+                        "
+                      />
+                      @if (value().boostMode === 'TTL') {
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.boostDuration"
+                          [label]="t('boostDuration')"
+                          [hint]="t('boostDurationHint')"
+                          [required]="true"
+                          [error]="error('boostDuration')"
+                          [value]="value().boostDuration"
+                          (valueChange)="patch({ boostDuration: $event })"
+                        />
+                      } @else {
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.attempts"
+                          [label]="t('attempts')"
+                          [hint]="t('attemptsHint')"
+                          [required]="true"
+                          [error]="error('attempts')"
+                          [value]="value().attempts"
+                          (valueChange)="patch({ attempts: $event })"
+                        />
+                        <generic-select
+                          [label]="t('consumption')"
+                          [options]="consumptionOptions()"
+                          [value]="value().consumption"
+                          (valueChange)="patchConsumption($event)"
+                        />
+                      }
+                    }
+                    @if (value().itemType !== 'AI_CREDITS') {
+                      <!-- Shields and boosts both choose where they apply and whether in exams. -->
                       <generic-select
-                        [label]="t('consumption')"
-                        [options]="consumptionOptions()"
-                        [value]="value().consumption"
-                        (valueChange)="patchConsumption($event)"
+                        [label]="t('applies')"
+                        [options]="appliesOptions()"
+                        [value]="value().applies"
+                        (valueChange)="patchApplies($event)"
+                      />
+                      <generic-switch
+                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
+                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
+                        [checked]="value().usableInExams"
+                        (checkedChange)="patch({ usableInExams: $event })"
                       />
                     }
-                  }
-                </div>
+                  </div>
+                </fieldset>
               </fieldset>
             }
             @case (2) {
@@ -255,96 +327,122 @@ let nextLegendGroup = 0;
                   <app-help-hint [topic]="helpTopics.auctionRules" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
-                <generic-option-cards
-                  name="auction-mode"
-                  [label]="t('modeLabel')"
-                  [options]="modeOptions()"
-                  [value]="value().mode"
-                  (valueChange)="patch({ mode: $event === 'BLIND' ? 'BLIND' : 'VISIBLE' })"
-                />
+                <!-- The two mode cards and the timing side by side: the kit grid leaves the rest
+                     of the row empty, so the timing takes it instead of a row of its own. -->
+                <div class="rules-top">
+                  <generic-option-cards
+                    class="mode-cards"
+                    name="auction-mode"
+                    [label]="t('modeLabel')"
+                    [options]="modeOptions()"
+                    [value]="value().mode"
+                    (valueChange)="patch({ mode: $event === 'BLIND' ? 'BLIND' : 'VISIBLE' })"
+                  />
 
-                <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
-                <fieldset class="group">
-                  <legend class="group-title">{{ t('timingGroup') }}</legend>
-                  <div class="group-grid">
-                    <fieldset class="duration">
-                      <legend>{{ t('durationLegend') }}</legend>
-                      <div class="duration-fields">
+                  <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
+                  <fieldset class="group timing-group">
+                    <legend class="group-title">{{ t('timingGroup') }}</legend>
+                    <!-- Close date and time, and the final phase, in three equal columns. The
+                       duration tpi-market stores runs from the opening to this close. -->
+                    <div class="timing-grid">
+                      <fieldset class="duration">
+                        <legend class="tpi-sr-only">{{ t('closesLegend') }}</legend>
+                        <div class="duration-fields">
+                          <generic-date-field
+                            [label]="t('closesDate')"
+                            [required]="true"
+                            [min]="minStart().slice(0, 10)"
+                            [error]="errors().duration && closesTime() ? error('duration') : ''"
+                            [placeholder]="'common.dateField.placeholder' | t"
+                            [pickerLabel]="'common.dateField.picker' | t"
+                            [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                            [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                            [invalidLabel]="'common.dateField.invalid' | t"
+                            [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                            [locale]="i18n.locale()"
+                            [value]="closesDate()"
+                            (valueChange)="setCloses($event, closesTime())"
+                          />
+                          <generic-time-field
+                            [label]="t('closesTime')"
+                            [required]="true"
+                            [minuteStep]="startMinuteStep"
+                            [error]="errors().duration && !closesTime() ? error('duration') : ''"
+                            [hourLabel]="t('hourLabel')"
+                            [minuteLabel]="t('minuteLabel')"
+                            [value]="closesTime()"
+                            (valueChange)="setCloses(closesDate(), $event)"
+                          />
+                        </div>
+                        <p class="hint" aria-live="polite">{{ durationSummary() }}</p>
+                      </fieldset>
+                      @if (value().mode === 'VISIBLE') {
                         <generic-input
                           type="text"
                           inputmode="numeric"
                           class="tpi-num"
                           [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.auctionDays"
-                          [label]="t('days')"
-                          [value]="value().days"
-                          (valueChange)="patch({ days: $event })"
+                          [maxlength]="fieldLength.finalPhase"
+                          [label]="t('finalPhase')"
+                          [hint]="t('finalPhaseHint')"
+                          [required]="true"
+                          [error]="error('finalPhase')"
+                          [value]="value().finalPhase"
+                          (valueChange)="patch({ finalPhase: $event })"
                         />
-                        <generic-input
-                          type="text"
-                          inputmode="numeric"
-                          class="tpi-num"
-                          [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.auctionHours"
-                          [label]="t('hours')"
-                          [value]="value().hours"
-                          (valueChange)="patch({ hours: $event })"
-                        />
-                      </div>
-                      @if (errors().duration) {
-                        <p class="error" role="alert">{{ error('duration') }}</p>
-                      } @else {
-                        <p class="hint">{{ t('durationHint') }}</p>
                       }
-                    </fieldset>
-                    @if (value().mode === 'VISIBLE') {
-                      <generic-input
-                        type="text"
-                        inputmode="numeric"
-                        class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.finalPhase"
-                        [label]="t('finalPhase')"
-                        [hint]="t('finalPhaseHint')"
-                        [required]="true"
-                        [error]="error('finalPhase')"
-                        [value]="value().finalPhase"
-                        (valueChange)="patch({ finalPhase: $event })"
-                      />
-                    }
-                  </div>
-                </fieldset>
+                    </div>
+                  </fieldset>
+                </div>
 
                 <fieldset class="group">
                   <legend class="group-title">{{ t('amountsGroup') }}</legend>
                   <div class="group-grid">
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.auctionAmount"
-                      [label]="t('base')"
-                      [hint]="t('baseHint')"
-                      [error]="error('base')"
-                      [value]="value().base"
-                      (valueChange)="patch({ base: $event })"
-                    />
-                    @if (value().mode === 'VISIBLE') {
+                    <div class="tip-field">
+                      <app-field-tip [label]="t('base')" [tip]="t('tips.base')" />
                       <generic-input
                         type="text"
                         inputmode="numeric"
                         class="tpi-num"
                         [appCodeField]="digitChar"
                         [maxlength]="fieldLength.auctionAmount"
-                        [label]="t('increment')"
-                        [hint]="t('incrementHint')"
-                        [error]="error('increment')"
-                        [value]="value().increment"
-                        (valueChange)="patch({ increment: $event })"
+                        [label]="t('base')"
+                        [labelHidden]="true"
+                        [hint]="t('baseHint')"
+                        [error]="error('base')"
+                        [value]="value().base"
+                        (valueChange)="patch({ base: $event })"
                       />
+                    </div>
+                    @if (value().mode === 'VISIBLE') {
+                      <div class="tip-field">
+                        <app-field-tip [label]="t('increment')" [tip]="t('tips.increment')" />
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.auctionAmount"
+                          [label]="t('increment')"
+                          [labelHidden]="true"
+                          [hint]="t('incrementHint')"
+                          [error]="error('increment')"
+                          [value]="value().increment"
+                          (valueChange)="patch({ increment: $event })"
+                        />
+                      </div>
                     }
                   </div>
+                  @if (value().mode === 'BLIND') {
+                    <div class="switch-help">
+                      <generic-switch
+                        [label]="t('rebidAfterWithdrawalTerm')"
+                        [checked]="value().allowRebidAfterWithdrawal"
+                        (checkedChange)="patch({ allowRebidAfterWithdrawal: $event })"
+                      />
+                      <app-help-hint [topic]="helpTopics.auctionRebid" />
+                    </div>
+                  }
                   <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
                     <p>{{ t('reservedBody') }}</p>
                   </generic-callout>
@@ -407,7 +505,7 @@ let nextLegendGroup = 0;
               {{ t(step() === 0 ? 'cancel' : 'back') }}
             </generic-button>
             @if (last()) {
-              <generic-button variant="success" [disabled]="saving()" (click)="submit()">
+              <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
                 {{ saving() ? t('saving') : submitLabel() }}
               </generic-button>
             } @else {
@@ -417,6 +515,8 @@ let nextLegendGroup = 0;
         </form>
       </generic-card>
 
+      <!-- Beside the form, as in the offer editor: the card starts on the form's top line and its
+           heading sits above it. -->
       <aside class="preview" aria-labelledby="auction-preview-title">
         <header class="preview-heading">
           <h2 id="auction-preview-title">{{ t('previewTitle') }}</h2>
@@ -479,8 +579,21 @@ export class AuctionFormComponent {
 
   protected error(field: keyof AuctionFormErrors): string {
     const key = this.errors()[field];
-    return key ? this.t(`errors.${key}`) : '';
+    if (!key) return '';
+    // The credits of a package share the offer form's texts.
+    return field === 'credits'
+      ? this.i18n.t(`marketplace.offerForm.error.${key}`, AI_CREDITS_LIMITS)
+      : this.t(`errors.${key}`);
   }
+
+  /** What one purchase of the package gives the student, with the typed amount once valid. */
+  protected readonly creditsHint = computed(() => {
+    this.i18n.lang();
+    const n = aiCreditsPackageOf(this.value().credits);
+    return n === null
+      ? this.i18n.t('marketplace.offerForm.aiCreditsHint', AI_CREDITS_LIMITS)
+      : this.i18n.t('marketplace.offerForm.aiCreditsHintValue', { n, ...AI_CREDITS_LIMITS });
+  });
 
   protected readonly steps = computed((): GenericStep[] =>
     AUCTION_FORM_STEPS.map(id => ({ id, label: this.t(`steps.${id}`) })),
@@ -495,6 +608,18 @@ export class AuctionFormComponent {
       itemTier: 2,
     })),
   );
+
+  /** Kit sprite of the picked template's item type, whose shapes and colours the picker offers. */
+  protected readonly itemKind = computed(() => auctionItemKind(this.value().itemType || undefined));
+  /** Whether the lot icon can be picked; off until tpi-market stores it. */
+  protected readonly iconChoice = LOT_ICON_CHOICE_AVAILABLE;
+
+  protected maxIconShape(itemType: ItemType): number {
+    return MAX_ICON_SHAPE[itemType];
+  }
+  protected iconVariants(itemType: ItemType): ReturnType<typeof pickableIconVariants> {
+    return pickableIconVariants(itemType);
+  }
 
   protected readonly templateName = computed(
     () =>
@@ -582,15 +707,27 @@ export class AuctionFormComponent {
         itemType: value.itemType || undefined,
         name: value.name.trim() || this.templateName(),
         configuration: request.lot.configuration,
+        iconShape: value.iconShape,
+        iconVariant: value.iconVariant,
       },
       baseAmount: request.baseAmount ?? null,
       minIncrement: request.minIncrement ?? null,
+      allowRebidAfterWithdrawal: value.allowRebidAfterWithdrawal,
       bestBid: null,
       inFinalPhase: false,
     });
   });
 
+  /** Ticks every 30 s: the duration a picked close makes shrinks while the form sits open. */
+  private readonly clock = signal(Date.now());
+
+  constructor() {
+    const timer = setInterval(() => this.clock.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
   protected readonly previewLeft = computed(() => {
+    this.clock();
     const duration = toLaunchRequest(this.value()).durationMinutes;
     const text = formatAuctionDuration(this.i18n, duration);
     return text ? this.t('previewLeft', { duration: text }) : '';
@@ -605,7 +742,17 @@ export class AuctionFormComponent {
 
   protected pickTemplate(templateId: string | undefined): void {
     const template = this.templates().find(candidate => candidate.templateId === templateId);
-    if (template) this.patch({ templateId: template.templateId, itemType: template.itemType });
+    if (template) {
+      this.patch({
+        templateId: template.templateId,
+        itemType: template.itemType,
+        iconShape: 1,
+        iconVariant: 'default',
+        applies: template.defaultApplicableChallenges ?? 'ALL',
+        usableInExams: template.defaultUsableInExams ?? true,
+        credits: template.defaultCreditsQuantity?.toString() ?? '',
+      });
+    }
   }
 
   protected patchApplies(value: string): void {
@@ -649,6 +796,28 @@ export class AuctionFormComponent {
     if (!this.startDate()) return 'date';
     if (!this.startTime()) return 'time';
     return this.startDate() === localDateTimeValue(new Date()).slice(0, 10) ? 'time' : 'date';
+  });
+
+  /** Day and time of the close, split like the opening's. */
+  protected readonly closesDate = linkedSignal<string, string>({
+    source: () => this.value().closes,
+    computation: (closes, previous) => (closes ? closes.slice(0, 10) : (previous?.value ?? '')),
+  });
+  protected readonly closesTime = linkedSignal<string, string>({
+    source: () => this.value().closes,
+    computation: (closes, previous) => (closes ? closes.slice(11, 16) : (previous?.value ?? '')),
+  });
+
+  protected setCloses(date: string, time: string): void {
+    this.closesDate.set(date);
+    this.closesTime.set(time);
+    this.patch({ closes: date && time ? `${date}T${time}` : '' });
+  }
+
+  /** How long the picked close makes the auction last, with the allowed range. */
+  protected readonly durationSummary = computed(() => {
+    const text = formatAuctionDuration(this.i18n, durationOf(this.value(), this.clock()));
+    return text ? this.t('closesDuration', { duration: text }) : this.t('durationHint');
   });
 
   /** Keeps each half while the other one is incomplete; the opening exists once both are set. */

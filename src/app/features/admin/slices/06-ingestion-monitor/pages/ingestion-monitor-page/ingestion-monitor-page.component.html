@@ -4,15 +4,20 @@
       <generic-title [level]="1">{{ 'admin.backoffice.ingestion.pageTitle' | t }}</generic-title>
       <app-help-hint [topic]="help.dataMonitor" />
     </div>
+    <generic-subtitle>
+      {{ 'admin.backoffice.ingestion.pageDescription' | t }}
+    </generic-subtitle>
   </header>
 
   <div class="page-controls">
-    <generic-segmented
-      [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
-      [options]="periodOptions()"
-      [value]="selectedPeriod()"
-      (valueChange)="setPeriod($event)"
-    />
+    <div class="period-controls">
+      <generic-segmented
+        [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
+        [options]="periodOptions()"
+        [value]="selectedPeriod()"
+        (valueChange)="setPeriod($event)"
+      />
+    </div>
     <!-- The page refreshes on its own: only the time of the data on screen is shown. -->
     @if (updatedAt()) {
       <span class="updated-at">
@@ -53,11 +58,20 @@
       </ng-template>
     </generic-nav-tabs>
 
+    <!-- The menu of a source moves the focus to the heading of its view: the hidden part names the
+         source the list is filtered by. -->
     @switch (activeView()) {
       @case ('failures') {
         <section class="view" [attr.aria-labelledby]="'ingestion-view-title'">
           <generic-title [level]="2" id="ingestion-view-title">
             {{ 'admin.backoffice.ingestion.monitor.views.failures' | t }}
+            @if (sourceName()) {
+              <span class="tpi-sr-only">
+                {{
+                  'admin.backoffice.ingestion.monitor.views.ofSource' | t: { source: sourceName() }
+                }}
+              </span>
+            }
           </generic-title>
           <app-ingestion-failures-panel
             [period]="selectedPeriod()"
@@ -72,6 +86,13 @@
         <section class="view" [attr.aria-labelledby]="'ingestion-view-title'">
           <generic-title [level]="2" id="ingestion-view-title">
             {{ 'admin.backoffice.ingestion.monitor.views.history' | t }}
+            @if (sourceName()) {
+              <span class="tpi-sr-only">
+                {{
+                  'admin.backoffice.ingestion.monitor.views.ofSource' | t: { source: sourceName() }
+                }}
+              </span>
+            }
           </generic-title>
           <app-ingestion-history-panel
             [period]="selectedPeriod()"

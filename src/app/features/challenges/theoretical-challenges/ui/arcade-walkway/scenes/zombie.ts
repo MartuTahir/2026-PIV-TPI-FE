@@ -13,6 +13,8 @@ export const ZOMBIE_SCENE: SceneArt = {
   characters: [4, 6, 6, 6].map((frames, index) => ({
     idle: { image: `${ART}/zombie/characters/npc-${index + 1}-idle.png`, frames },
     portrait: `${ART}/zombie/portraits/npc-${index + 1}.png`,
+    facesRight: index === 3,
+    scale: index === 0 ? 1.35 : 1,
   })),
   charactersFaceRight: false,
   // The heroine of the pack, aiming to the right, for a student without a pet.
@@ -43,17 +45,18 @@ export const ZOMBIE_SCENE: SceneArt = {
       ribbonOutline: '#ffffff',
     },
   },
+  matchingBaseHeight: 12,
   props: {
     // One art pixel is 1 background pixel of the 176 px town: 100 / 176. Two would make a 32 px
     // tile 36 cqh tall, taller than two levels of the town.
     pixel: 0.568,
-    chestClosed: `${ART}/zombie/props/chest-closed.png`,
-    chestOpen: `${ART}/zombie/props/chest-open.png`,
+    chestClosed: `${ART}/zombie/props/quarantine-pending.png`,
+    chestOpen: `${ART}/zombie/props/quarantine-answered.png`,
     plank: `${ART}/zombie/props/plank.png`,
     bottle: `${ART}/zombie/props/bottle.png`,
     anchor: `${ART}/zombie/props/anchor.png`,
-    box: `${ART}/zombie/props/box.png`,
-    barrel: `${ART}/zombie/props/barrel.png`,
+    box: `${ART}/zombie/props/matching-item.png`,
+    barrel: `${ART}/zombie/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

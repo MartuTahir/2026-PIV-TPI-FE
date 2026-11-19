@@ -1,0 +1,574 @@
+:host {
+  --wz-side: 270px;
+
+  /* Black of the hard pixel shadows and the tracks: the kit's ink follows the text color, which is
+     white in the dark theme and turns the connectors white. */
+  --wz-ink: color-mix(in srgb, var(--bg-app) 15%, black);
+
+  /* Sizes of the mock that the kit has no step for: the title and the pixel-font steps of the
+     level badges. */
+  --wz-fs-title: 30px;
+  --wz-fs-tiny: 11px;
+  --wz-retro-10: 10px;
+  --wz-retro-9: 9px;
+  --wz-retro-8: 8px;
+  --wz-retro-7: 7px;
+  --wz-retro-6: 6px;
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- Layout: header, then the stages and the summary filling the height ---------- */
+.wz {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) var(--wz-side);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 73.75rem;
+  min-height: 31rem;
+  margin-inline: auto;
+}
+
+.wz-head {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) var(--wz-side);
+  gap: 12px;
+  align-items: end;
+}
+
+.wz-titles {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wz-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.wz-h1 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--wz-fs-title);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  view-transition-name: challenge-title;
+}
+
+.wz-head-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wz-main {
+  position: relative;
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  view-transition-name: challenge-main;
+}
+
+/* The card draws the frame; its content is laid over it at exactly its size, so the stage body
+   scrolls inside instead of stretching the card. */
+.wz-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wz-side {
+  grid-column: 2;
+  grid-row: 2;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  view-transition-name: challenge-side;
+}
+
+.small {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.retro {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: var(--wz-retro-10);
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+/* ---------- Levels: the strip that holds them, folded on the statement ---------- */
+.wz-steps {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 12px 26px 8px;
+  overflow: hidden;
+  max-height: 72px;
+  transition:
+    max-height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    padding 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.25s ease-out;
+}
+
+/* The statement opens at full size; the levels appear when the student enters. */
+.wz[data-step='0'] .wz-steps {
+  max-height: 0;
+  padding-block: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Thin bar of the repository, glued to the levels ---------- */
+.forge {
+  display: block;
+  flex: none;
+  padding: 0 26px;
+}
+
+.wz[data-step='0'] .forge {
+  display: none;
+}
+
+/* ---------- Stage ---------- */
+.wp {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wp-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 10px 26px 2px;
+}
+
+/* The levels already say where the student is: the title stays for screen readers only. */
+.wp-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wp-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden auto;
+  padding: 16px 26px;
+}
+
+.statement-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+}
+
+/* A styled statement of the professor fills the whole panel: no padding of ours around it. */
+.wp.framed .wp-head {
+  padding: 0;
+}
+
+.wp-body.framed {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+
+  /* The edges dissolve into the panel, so the professor's background is not a box inside a box. */
+  --feather: 1.75rem;
+
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      var(--tpi-text) var(--feather),
+      var(--tpi-text) calc(100% - var(--feather)),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      var(--tpi-text) var(--feather),
+      var(--tpi-text) calc(100% - var(--feather)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+.wp-body.framed .assignment,
+.wp-body.framed app-challenge-description,
+.wp-body.framed app-challenge-description ::ng-deep .challenge-description-html {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.wp-body.framed app-challenge-description ::ng-deep .challenge-description-html > :first-child {
+  flex: 1 0 auto;
+}
+
+.n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--accent-primary);
+  font-family: var(--font-retro);
+  font-size: var(--wz-retro-8);
+  color: var(--accent-primary);
+}
+
+/* ---------- Link stage ---------- */
+.wp-body.s3 {
+  display: grid;
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+  gap: 20px;
+  align-content: start;
+}
+
+.s3-left {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.s3-right {
+  min-width: 0;
+}
+
+/* While the attempt is being created the link stage is one column: the wait or the refusal. */
+.s3-pending {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 10px;
+  min-width: 0;
+}
+
+.genrow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.genrow.linked {
+  align-items: flex-start;
+}
+
+.genrow p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.35;
+}
+
+.pre-gen {
+  overflow-wrap: anywhere;
+}
+
+.gen-wait {
+  color: var(--badge-warning-text);
+}
+
+.gen-only {
+  color: var(--badge-success-text);
+}
+
+.cmdslot {
+  min-height: 108px;
+}
+
+.codebox {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 12px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-left: 3px solid var(--accent-gold);
+  border-radius: var(--radius-card);
+  background: var(--code-terminal-bg);
+}
+
+.cb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cb-code {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-h2);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  color: var(--accent-gold);
+}
+
+.cb-row2 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.launch-cmd {
+  align-self: stretch;
+}
+
+.cmd-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 108px;
+  padding: 0 14px;
+  border: 2px dashed var(--border-subtle);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.s3-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.s3-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.waiting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(100%, 420px));
+  align-items: center;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 240px;
+  padding: 22px;
+  border: 2px dashed var(--border-subtle);
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 10px,
+    color-mix(in srgb, var(--accent-primary) 3%, transparent) 10px 20px
+  );
+  text-align: center;
+}
+
+.waiting .small {
+  max-width: 34ch;
+  margin: 0 auto;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto) auto;
+  justify-items: center;
+  padding-block: 14px;
+}
+
+.waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game .retro {
+  white-space: nowrap;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game .small {
+  max-width: 60ch;
+}
+
+.waiting-head app-launch-pixels {
+  flex: none;
+  margin: 0;
+}
+
+.linked-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mini3 {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mini3 li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 10px;
+  align-content: start;
+  padding: 9px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+
+.mini3 .n {
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+  font-size: var(--wz-retro-9);
+}
+
+.mini3 b {
+  font-size: var(--fs-ui);
+}
+
+.mini3 small {
+  font-family: var(--font-body);
+  font-size: var(--fs-micro);
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawer-help {
+  display: grid;
+  gap: 16px;
+}
+
+/* While the attempt opens on another screen there are no levels to walk. */
+.wz.opening .wz-steps {
+  display: none;
+}
+
+/* ---------- Narrow screens: the summary goes under the stages ---------- */
+@media (width <= 960px) {
+  .wz,
+  .wz-head {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+
+  .wz-head-btns {
+    grid-column: 1;
+  }
+
+  .wz-side {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .wp-body.s3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wz-steps {
+    transition: none;
+  }
+}
+
+/* Terminal commands in the link stage must wrap inside the card instead of creating a
+   horizontal scrollbar (notably the long Docker run commands with the code). */
+.wp-body generic-code-block {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wp-body generic-code-block ::ng-deep .tpi-code-block pre {
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bug-guard {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  justify-self: center;
+}
+
+@media (width <= 760px) {
+  .waiting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

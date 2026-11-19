@@ -7,17 +7,19 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, of, switchMap, tap } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericChartPoint,
+  GenericEmptyState,
   GenericInput,
   GenericSkeleton,
+  GenericStat,
+  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -68,7 +70,9 @@ interface DashboardQueryRange {
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
+    GenericStat,
     GenericTabs,
+    GenericSubtitle,
     GenericTitle,
     AppNumberPipe,
     TPipe,
@@ -113,7 +117,7 @@ export class AdminDashboardsPageComponent {
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
 
-  readonly accountingLoading = signal(true);
+  readonly accountingLoading = signal(this.initialTab() === 'accounting');
   readonly accountingError = signal<string | null>(null);
 
   readonly marketLoading = signal(true);
@@ -220,6 +224,18 @@ export class AdminDashboardsPageComponent {
 
   private readonly queryRange$ = toObservable(this.queryRange);
 
+  /**
+   * Evaluates queryRange and tab together so accounting metrics load lazily only when
+   * the active tab is 'accounting', avoiding unnecessary requests on other tabs.
+   */
+  private readonly accountingQueryRange = computed(() => {
+    const range = this.queryRange();
+    if (!range || this.selectedTab() !== 'accounting') return null;
+    return range;
+  });
+
+  private readonly accountingQueryRange$ = toObservable(this.accountingQueryRange);
+
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
       filter((range): range is DashboardQueryRange => range !== null),
@@ -277,8 +293,12 @@ export class AdminDashboardsPageComponent {
   );
 
   readonly accountingMetrics = toSignal(
-    this.queryRange$.pipe(
-      filter((range): range is DashboardQueryRange => range !== null),
+    this.accountingQueryRange$.pipe(
+      filter((query): query is NonNullable<typeof query> => query !== null),
+      distinctUntilChanged(
+        (prev, curr) =>
+          prev.from === curr.from && prev.to === curr.to && prev.courseId === curr.courseId,
+      ),
       tap(() => {
         this.accountingLoading.set(true);
         this.accountingError.set(null);
@@ -500,16 +520,60 @@ export class AdminDashboardsPageComponent {
     return Math.round((confirmed / total) * 100);
   });
 
-  readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
-    this.accountingMetrics().courseBalances.map(item => ({
-      label: item.courseName ?? item.courseId,
-      value: item.coins,
-    })),
-  );
+  readonly accountingChartPoints = computed<GenericChartPoint[]>(() => {
+    const m = this.accountingMetrics();
+    if (m.courseBalances.length > 0) {
+      return m.courseBalances.map(item => ({
+        label: item.courseName ?? item.courseId,
+        value: item.coins,
+      }));
+    }
+    const pts: GenericChartPoint[] = [];
+    if ((m.coinsEarned ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsEarned'),
+        value: m.coinsEarned!,
+      });
+    }
+    if ((m.coinsSpent ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsSpent'),
+        value: m.coinsSpent!,
+      });
+    }
+    if ((m.coinsReserved ?? 0) > 0) {
+      pts.push({
+        label: this.i18n.t('admin.dashboards.accounting.coinsReserved'),
+        value: m.coinsReserved!,
+      });
+    }
+    return pts;
+  });
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     // The courses tab says itself when the courses cannot be read: no toast repeats it.
-    this.dashboardsService.explainCourseFailures(inject(DestroyRef));
+    this.dashboardsService.explainCourseFailures(destroyRef);
+
+    if (this.route.queryParamMap) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
+        const tabParam = params.get('tab');
+        if (tabParam === 'accounting' && this.dashboardsService.hasAccountingSource) {
+          if (this.selectedTab() !== 'accounting') {
+            this.selectedTab.set('accounting');
+          }
+        } else if (tabParam === 'users' || tabParam === 'market' || tabParam === 'courses') {
+          if (this.selectedTab() !== tabParam) {
+            this.selectedTab.set(tabParam);
+          }
+        }
+
+        const courseParam = params.get('courseId') ?? '';
+        if (this.selectedCourseId() !== courseParam) {
+          this.selectedCourseId.set(courseParam);
+        }
+      });
+    }
   }
 
   readonly marketChartPoints = computed<GenericChartPoint[]>(() => {

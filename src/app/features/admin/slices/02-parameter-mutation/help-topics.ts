@@ -17,5 +17,6 @@ export const PARAMETER_MUTATION_HELP_TOPICS: Readonly<Record<'difficultiesAndLev
         'admin.backoffice.parameters.help.difficultiesAndLevels.step2',
         'admin.backoffice.parameters.help.difficultiesAndLevels.step3',
       ],
+      staffKey: 'admin.backoffice.parameters.help.difficultiesAndLevels.staff',
     },
   };

@@ -92,6 +92,7 @@ export class CourseRoadmapsListComponent {
    * were deleted in Courses. While Courses did not answer, only the number of groups.
    */
   audienceOf(roadmap: CourseRoadmap): string {
+    if (roadmap.isHidden) return this.i18n.t('courseRoadmaps.audience.hidden');
     if (!isForSomeGroups(roadmap)) return this.i18n.t('courseRoadmaps.audience.all');
     const groupIds = roadmap.groupIds ?? [];
     if (!this.groupsLoaded()) {

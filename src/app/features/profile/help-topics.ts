@@ -16,7 +16,8 @@ export const PROFILE_HELP_TOPICS: Readonly<
     | 'dyslexia'
     | 'signOut'
     | 'trustedDevices'
-    | 'whitelistRequest',
+    | 'whitelistRequest'
+    | 'gitCredentials',
     HelpTopic
   >
 > = {
@@ -28,6 +29,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.password.step2',
       'profile.help.password.step3',
     ],
+    staffKey: 'profile.help.password.staff',
   },
   google: {
     id: 'google',
@@ -37,6 +39,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.google.step2',
       'profile.help.google.step3',
     ],
+    staffKey: 'profile.help.google.staff',
   },
   secondaryEmail: {
     id: 'secondaryEmail',
@@ -46,11 +49,13 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.secondaryEmail.step2',
       'profile.help.secondaryEmail.step3',
     ],
+    staffKey: 'profile.help.secondaryEmail.staff',
   },
   totp: {
     id: 'totp',
     titleKey: 'profile.help.totp.title',
     stepKeys: ['profile.help.totp.step1', 'profile.help.totp.step2', 'profile.help.totp.step3'],
+    staffKey: 'profile.help.totp.staff',
   },
   colorblind: {
     id: 'colorblind',
@@ -76,10 +81,16 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'signOut',
     titleKey: 'profile.help.signOut.title',
     stepKeys: ['profile.help.signOut.step1', 'profile.help.signOut.step2'],
+    staffKey: 'profile.help.signOut.staff',
   },
   sessions: {
     id: 'sessions',
     titleKey: 'profile.help.sessions.title',
     stepKeys: ['profile.help.sessions.step1', 'profile.help.sessions.step2'],
+  },
+  gitCredentials: {
+    id: 'gitCredentials',
+    titleKey: 'profile.help.gitCredentials.title',
+    stepKeys: ['profile.help.gitCredentials.step1', 'profile.help.gitCredentials.step2'],
   },
 };

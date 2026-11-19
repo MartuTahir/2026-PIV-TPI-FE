@@ -6,13 +6,11 @@ import { ChallengePoolStore } from './data-access/challenge-pool/challenge-pool.
 import { CourseParametersStore } from './data-access/course-parameters/course-parameters.store';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
-import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
-import { HttpInventoryAdapter } from './data-access/inventory/inventory-http.adapter';
 import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from './data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
-import { RecoveryNodeService } from './data-access/recovery/recovery-node.service';
+import { RecoveryStore } from './data-access/recovery/recovery.store';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -26,11 +24,6 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
   ...RANKING_PROVIDERS,
   // Badges catalog (T-20.4): wired to HttpBadgesAdapter against tpi-roadmap (/api/roadmap/courses/{courseId}/badges).
   { provide: BadgesDataPort, useClass: HttpBadgesAdapter },
-  // Inventory (HU-40, T-40.3): the Accounting inventory, read through
-  // GET /api/roadmap/courses/{courseId}/inventory. The port only reads: the student equips
-  // from the inventory page straight against Accounting (`AccountingApiService`), so there
-  // is nothing else to wire.
-  { provide: InventoryDataPort, useClass: HttpInventoryAdapter },
   // Progress of a group for the teacher (HU-45, T-45.3): GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress.
   { provide: GroupProgressDataPort, useClass: HttpGroupProgressAdapter },
   // No BankDataPort here: its in-memory adapter is a test fixture, never a production fallback.
@@ -51,10 +44,7 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
  * `ChallengePoolStore` (HU-47) reads `tpi-roadmap`'s `/courses/{courseId}/challenge-pool`
  * endpoint with `httpResource`.
  *
- * `InventoryDataPort` already reads from the real endpoint (HU-40, T-40.3):
- * `HttpInventoryAdapter` against `tpi-roadmap`'s GET `/courses/{courseId}/inventory`.
- *
- * BankDataPort is deliberately not registered. Production progress/inventory use the HTTP ports;
+ * BankDataPort is deliberately not registered. Production progress uses the HTTP ports;
  * the legacy bank mock must be provided explicitly by an isolated test or demo.
  *
  * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
@@ -65,5 +55,5 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   RoadmapStore,
   ChallengePoolStore,
   CourseParametersStore,
-  RecoveryNodeService,
+  RecoveryStore,
 ];

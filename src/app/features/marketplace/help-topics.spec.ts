@@ -35,6 +35,7 @@ describe('MARKETPLACE_HELP_TOPICS', () => {
     expect(Object.keys(MARKETPLACE_HELP_TOPICS).sort()).toEqual([
       'auctionInfo',
       'auctionLaunch',
+      'auctionRebid',
       'auctionRules',
       'auctionType',
       'auctions',
