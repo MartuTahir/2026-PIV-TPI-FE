@@ -9606,6 +9606,13 @@
           "fromTemplate": "Do modelo base",
           "noEligibleOffers": "Não há ofertas de escudos ou boosts por tentativas disponíveis na vitrine.",
           "selectOffer": "Selecionar oferta da vitrine",
+          "offerSearchLabel": "Buscar oferta da vitrine",
+          "offerSearchPlaceholder": "Buscar por nome",
+          "offerSearchClear": "Limpar busca",
+          "offerRefine": "Mostrando {{ shown }} de {{ total }} ofertas. Refine a busca para encontrar a que você quer.",
+          "offerNoMatch": "Nenhuma oferta corresponde à busca.",
+          "offersLoading": "Carregando as ofertas da vitrine…",
+          "offersLoadFailed": "Não foi possível carregar as ofertas da vitrine",
           "offerStatus": {
             "INACTIVE": "pausada",
             "EXPIRED": "vencida",

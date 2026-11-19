@@ -64,17 +64,25 @@ the price is typed right after it with no change detection in between (automatio
 
 ## 4. T04 — Goal reward picker on the server (F3)
 
-- [ ] 4.1 Goal publish and edit pages: `catalog` → `offerPicker(…, 'GOAL_REWARD', 20)`; edit reads
+- [x] 4.1 Goal publish and edit pages: `catalog` → `offerPicker(…, 'GOAL_REWARD', 20)`; edit reads
       the stored reward with `catalogOfferResource` (404 → `storedOfferMissing`); pages stop waiting on
       the catalog
-- [ ] 4.2 `GoalFormComponent`: `courseOffers` → `rewardPicker`, `storedOffer`, `storedOfferMissing`;
-      `knownOffers`; `generic-search-field` + `generic-select` with the selected offer always listed;
-      "refine the search" help when `total > 20`; "no eligible offers" only with an empty term; missing
-      and paused/expired labels and notices kept (es/en/pt)
-- [ ] 4.3 Specs: goal pages and `goal-form` (search request, >20 help, selected outside results,
-      missing stored offer, paused stored offer, preview)
+- [x] 4.2 `GoalFormComponent`: `courseOffers` → `rewardPicker`, `storedOffer`, `storedOfferMissing`;
+      `selectedOffer` / `pickedOffer` / `listedOffers`; `generic-search-field` + `generic-select` with
+      the selected offer always listed; "refine the search" help when `total > 20`; "no eligible
+      offers" only without a search; missing and paused/expired labels and notices kept; loading,
+      failure and no-match lines (es/en/pt)
+- [x] 4.3 Specs: goal pages and `goal-form` (search request, >20 help, selected outside results,
+      missing stored offer, paused stored offer, preview, loading, failure)
 
 Done when: neither goal page reads the whole catalog and the goal picker scenarios pass.
+
+Result: `goal-form`, `publish-goal-page`, `edit-goal-page` specs, 125 tests, 0 failures;
+`check:fast` green (one `explicit-function-return-type` warning on `rewardPreview`'s inner `item`,
+already on develop). Browser, against the platform with PR 413 already deployed (merged
+2026-11-19 01:01 UTC): publish asks `?purpose=GOAL_REWARD&page=0&size=20` (3 of the course's 5
+offers), the search sends `q=escudo`, the picked shield stays selected, first in the list and in the
+preview after searching `boost`; edit of goal 43 reads `/catalog/manage/122` and selects it.
 
 ## 5. T05 — Cleanup and close (F4)
 

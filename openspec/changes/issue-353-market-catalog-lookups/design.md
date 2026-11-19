@@ -90,14 +90,20 @@ courseId, 'CHEST_PRIZE', CHEST_PRIZE_PAGE_SIZE)`. The editor no longer waits for
 GOAL_REWARD_PICKER_SIZE = 20)`. Edit also reads `catalogOfferResource(courseId,
 goal.rewardItem.sourceOfferId)`; its value and a `storedOfferMissing` flag (404) go to the form.
   The pages stop waiting on the catalog; they wait on the goal, the templates and the stored offer.
+  A failure of the reward offers shows in the form (callout + retry next to the select); a failure
+  of the stored offer other than 404 holds the form back with the page's retry callout.
 - `GoalFormComponent`: `courseOffers` → `rewardPicker: OfferPicker`, `storedOffer`,
-  `storedOfferMissing`. A `knownOffers` map (current page + stored offer + any picked one) feeds
-  `rewardPreview`, `offerStates` and `offerStatusNotice`. Template:
-  `generic-search-field` (label and placeholder in i18n) above the existing `generic-select`; the
-  options are the current page plus the selected offer when it is not on it; when `total > 20` a help
-  line says "Se muestran 20 de N; refiná la búsqueda". `missingStoredOfferId` = the stored id when
-  `storedOfferMissing()`, so the "(ya no existe)" option and its notice keep working.
-- "No eligible offers" warning only when `total === 0` with an empty term.
+  `storedOfferMissing`. `selectedOffer` = the visible page's, else `pickedOffer` (snapshot taken in
+  `onOfferSelected`, the select's `valueChange`), else `storedOffer`; it feeds `rewardPreview`;
+  `listedOffers` (selected first when the page lacks it, then the page in server order) feeds
+  `offerStates` and `offerSelectOptions`. Template: `generic-search-field` (label, placeholder and
+  clear in i18n, hidden while the reward is locked) above the existing `generic-select`; when
+  `total > 20` a help line says "Se muestran 20 de N ofertas. Refiná la búsqueda…"; a search with no
+  match says so and keeps the select. `missingStoredOfferId` = the stored id when
+  `storedOfferMissing()`, so the "(ya no está en la vitrina)" option and its notice keep working.
+- "No eligible offers" warning only when `total === 0` without a search, no request running, and no
+  selected or missing stored offer. Loading and failure have their own lines (`offersLoading`,
+  `offersLoadFailed`).
 - `isRewardItemAllowed` stays: templates and the submit validation still use it.
 
 ## D5. Cleanup (F4)

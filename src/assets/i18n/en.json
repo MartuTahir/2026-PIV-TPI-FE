@@ -9606,6 +9606,13 @@
           "fromTemplate": "From base template",
           "noEligibleOffers": "No shield or attempt-based boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
+          "offerSearchLabel": "Search showcase offers",
+          "offerSearchPlaceholder": "Search by name",
+          "offerSearchClear": "Clear search",
+          "offerRefine": "Showing {{ shown }} of {{ total }} offers. Refine the search to find the one you want.",
+          "offerNoMatch": "No offer matches the search.",
+          "offersLoading": "Loading the showcase offers…",
+          "offersLoadFailed": "We could not load the showcase offers",
           "offerStatus": {
             "INACTIVE": "paused",
             "EXPIRED": "expired",
