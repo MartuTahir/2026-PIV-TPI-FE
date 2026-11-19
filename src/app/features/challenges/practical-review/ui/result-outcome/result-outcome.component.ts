@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -67,7 +66,6 @@ interface AdjustmentView {
 @Component({
   selector: 'app-result-outcome',
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -105,8 +103,6 @@ export class ResultOutcomeComponent {
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
   readonly rectified = input(false);
-  /** The result is still provisional while the AI part finishes grading. */
-  readonly provisional = input(false);
   readonly originalCriteriaTotal = computed(() => {
     const result = this.breakdown();
     if (!this.rectified() || result?.kind !== 'criteria' || this.maxScore() !== 100) return null;
