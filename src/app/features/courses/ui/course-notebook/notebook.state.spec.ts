@@ -7,7 +7,12 @@ import {
   NotebookLimits,
   NotebookSource,
 } from '../../data-access/notebook.models';
-import { NotebookState, notebookAddFailure, notebookFailure } from './notebook.state';
+import {
+  NotebookState,
+  notebookAddFailure,
+  notebookFailure,
+  notebookFailureDetail,
+} from './notebook.state';
 
 const source = (id: string, patch: Partial<NotebookSource> = {}): NotebookSource => ({
   id,
@@ -290,5 +295,136 @@ describe('notebook failures', () => {
         new HttpErrorResponse({ status: 409, error: { code: 'LLM_NOTEBOOK_TURN_CANCELLED' } }),
       ),
     ).toBe('cancelled');
+  });
+});
+
+describe('notebook failures of the course limits and the own key', () => {
+  const problem = (status: number, body: Record<string, unknown>): unknown =>
+    new HttpErrorResponse({ status, error: { status, ...body } });
+
+  it('tells the interaction limit with when it starts over', () => {
+    const limit = problem(429, {
+      code: 'LLM_NOTEBOOK_INTERACTION_LIMIT_REACHED',
+      params: { limit: 40, period: 'DAILY', resets_at: '2026-11-19T03:00:00Z' },
+    });
+    expect(notebookFailure(limit)).toBe('interactionLimit');
+    expect(notebookFailureDetail(limit).resetsAt).toBe('2026-11-19T03:00:00Z');
+    // The case converter may have turned it into camelCase, in the body itself.
+    expect(
+      notebookFailureDetail(
+        problem(429, {
+          code: 'LLM_NOTEBOOK_INTERACTION_LIMIT_REACHED',
+          resetsAt: '2026-11-20T03:00:00Z',
+        }),
+      ).resetsAt,
+    ).toBe('2026-11-20T03:00:00Z');
+  });
+
+  it('tells a 429 that carries the credits left as the credits, not the interactions', () => {
+    expect(notebookFailure(problem(429, { params: { available_credits: '0.00' } }))).toBe(
+      'balanceExhausted',
+    );
+    expect(notebookFailure(problem(429, { code: 'LLM_QUOTA_EXCEEDED' }))).toBe('quotaExceeded');
+  });
+
+  it('tells a failed own key with its provider and reason, and drops the pending question', () => {
+    const failed = problem(424, {
+      code: 'LLM_STUDENT_KEY_FAILED',
+      params: { provider: 'openai', reason: 'invalid_key' },
+    });
+    expect(notebookFailure(failed)).toBe('studentKeyFailed');
+    expect(notebookFailure(problem(424, {}))).toBe('studentKeyFailed');
+    expect(notebookFailureDetail(failed)).toEqual({
+      resetsAt: null,
+      provider: 'openai',
+      reason: 'invalid_key',
+    });
+    const state = ready();
+    state.begin();
+    state.fail('studentKeyFailed');
+    expect(state.pending()).toBeNull();
+    expect(state.canRetry()).toBe(false);
+  });
+
+  it('tells the course file limit apart from the own sources limit', () => {
+    expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_FILE_LIMIT_REACHED'))).toBe(
+      'fileLimitReached',
+    );
+    expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED'))).toBe(
+      'limitReached',
+    );
+  });
+});
+
+describe('NotebookState with the course limits', () => {
+  const limits: NotebookLimits = {
+    maxOwnSources: 10,
+    maxFileBytes: 20 * 1024 * 1024,
+    acceptedTypes: [],
+    maxNoteChars: NOTEBOOK_MAX_NOTE_CHARS,
+  };
+  const usage = {
+    unlimited: false,
+    limit: 100,
+    used: 40,
+    remaining: 60,
+    period: 'WEEKLY' as const,
+    resetsAt: null,
+  };
+
+  it('counts the interactions of usage, read again after every question, over the history', () => {
+    const state = new NotebookState();
+    state.loadInfo({ available: true, remainingQuestions: 7, dailyQuota: 10, limits, usage });
+    expect(state.remaining()).toBe(60);
+    state.load({ available: true, remainingQuestions: 7, messages: [] });
+    expect(state.remaining()).toBe(60);
+    state.loadInfo({
+      available: true,
+      remainingQuestions: 7,
+      dailyQuota: 10,
+      limits,
+      usage: { ...usage, remaining: 59 },
+    });
+    expect(state.remaining()).toBe(59);
+  });
+
+  it('never says the interactions ran out with the own key or without a limit', () => {
+    const state = new NotebookState();
+    state.remaining.set(0);
+    state.loadInfo({
+      available: true,
+      remainingQuestions: null,
+      dailyQuota: null,
+      limits,
+      key: { source: 'student', hasKey: true, applicable: true, reason: null, courseProviders: [] },
+    });
+    expect(state.remaining()).toBeNull();
+    expect(state.outOfQuestions()).toBe(false);
+  });
+
+  it('sends nothing while the interactions are blocked until they start over', () => {
+    const state = ready();
+    expect(state.canSend()).toBe(true);
+    state.blockedUntil.set('2026-11-19T03:00:00Z');
+    expect(state.canSend()).toBe(false);
+    state.fail('interactionLimit');
+    expect(state.remaining()).toBe(0);
+    state.reset();
+    expect(state.blockedUntil()).toBeNull();
+  });
+
+  it('counts own files apart from notes and links', () => {
+    const state = new NotebookState();
+    state.loadSources(
+      [
+        own('f1'),
+        own('f2'),
+        own('n1', { kind: 'note' }),
+        own('l1', { kind: 'link' }),
+        source('c1'),
+      ],
+      [],
+    );
+    expect(state.ownFileCount()).toBe(2);
   });
 });

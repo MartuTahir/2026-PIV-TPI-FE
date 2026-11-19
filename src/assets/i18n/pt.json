@@ -26859,7 +26859,8 @@
         },
         "inUse": "Perguntando sobre {{ used }} de {{ total }} fontes",
         "unitInUse": "{{ used }} de {{ total }} em uso",
-        "wholeUnit": "A unidade inteira"
+        "wholeUnit": "A unidade inteira",
+        "filesCount": "{{ used }}/{{ max }} arquivos · máx. {{ mb }} MB por arquivo"
       },
       "drawer": {
         "open": "Fontes ({{ selected }}/{{ total }})",
@@ -26878,7 +26879,7 @@
         "answering": "Respondendo com {{ count }} fontes",
         "log": "Mensagens",
         "you": "Você",
-        "agent": "Agente",
+        "agent": "Caderno",
         "placeholder": "Pergunte sobre {{ count }} fontes…",
         "question": "Sua pergunta",
         "send": "Enviar",
@@ -26890,7 +26891,7 @@
         "noSources": "Marque pelo menos uma fonte pronta para perguntar.",
         "tooMany": "Você pode perguntar sobre até {{ max }} fontes próprias por vez.",
         "quotaExceeded": "Você atingiu o limite de perguntas de hoje. Volte amanhã.",
-        "balanceExhausted": "Seu curso ficou sem créditos de IA. Peça mais ao seu docente.",
+        "balanceExhausted": "Você não tem mais créditos; peça ao seu docente que recarregue.",
         "balanceLink": "Ver meus créditos",
         "unavailable": "O caderno não está disponível agora.",
         "blocked": "Não podemos responder essa pergunta. Tente reformulá-la.",
@@ -26906,7 +26907,10 @@
         "saveSummary": "Salvar como nota",
         "summarySaved": "Salva nas suas fontes",
         "cancel": "Cancelar pergunta",
-        "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota."
+        "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota.",
+        "interactionLimit": "Você chegou ao limite de interações. Ele é restabelecido {{ when }}.",
+        "interactionLimitNoTime": "Você chegou ao limite de interações. Tente de novo quando ele for restabelecido.",
+        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a ou remova-a para continuar com a do curso."
       },
       "add": {
         "title": "Adicionar fonte",
@@ -26929,15 +26933,18 @@
           "empty": "O arquivo está vazio.",
           "tooLarge": "O arquivo tem mais de {{ mb }} MB. Tente dividi-lo ou comprimi-lo.",
           "notAccepted": "Este tipo de arquivo não pode ser usado como fonte.",
-          "limitReached": "Você atingiu o máximo de fontes próprias."
+          "limitReached": "Você atingiu o máximo de fontes próprias.",
+          "fileLimitReached": "Você chegou ao máximo de arquivos do curso ({{ max }}). Exclua um para enviar outro; links continuam permitidos."
         },
         "failure": {
           "limitReached": "Você atingiu o máximo de fontes próprias. Apague uma para adicionar outra.",
           "tooLarge": "O arquivo é grande demais.",
           "notAccepted": "Este tipo de fonte não pode ser lido.",
           "unavailable": "O caderno não está disponível agora.",
-          "failed": "Não conseguimos enviar a fonte. Verifique sua conexão e tente de novo."
-        }
+          "failed": "Não conseguimos enviar a fonte. Verifique sua conexão e tente de novo.",
+          "fileLimitReached": "Você já tem todos os arquivos que o curso permite. Exclua um para enviar outro."
+        },
+        "filesCount": "{{ used }}/{{ max }} arquivos · máx. {{ mb }} MB por arquivo"
       },
       "edit": {
         "title": "Editar fonte",
@@ -26959,7 +26966,7 @@
         "cancel": "Cancelar",
         "clearTitle": "Limpar o chat?",
         "clearMessage": "As mensagens desta conversa são excluídas. As perguntas usadas hoje não são devolvidas.",
-        "clearDefaultMessage": "Suas mensagens são excluídas, também as da bolha do agente. As perguntas usadas hoje não são devolvidas.",
+        "clearDefaultMessage": "Suas mensagens são excluídas. As interações usadas não são devolvidas.",
         "clearConfirm": "Limpar"
       },
       "history": {
@@ -27019,7 +27026,7 @@
         "tooLong": "A nota passa de {{ max }} caracteres."
       },
       "profile": {
-        "title": "Como o agente explica",
+        "title": "Como seu caderno explica",
         "close": "Fechar",
         "loading": "Carregando o perfil…",
         "loadError": "Não foi possível carregar o perfil.",
@@ -27059,10 +27066,64 @@
           "normal": "Normais"
         },
         "instructions": "Indicações",
-        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do agente.",
+        "instructionsHint": "Opcional. Como você prefere que ele explique; não mudam as regras do caderno.",
         "saveAsDefault": "Usar também como meu perfil padrão",
         "resetConversation": "Voltar ao padrão",
         "reset": "Voltar ao perfil do sistema"
+      },
+      "usage": {
+        "interactions": "Interações: {{ remaining }}/{{ limit }}",
+        "resets": "Restabelece {{ when }}",
+        "ownKey": "Usando sua própria key · sem limite",
+        "reset": {
+          "today": "hoje {{ time }}",
+          "tomorrow": "amanhã {{ time }}",
+          "weekday": "na {{ day }} {{ time }}",
+          "date": "em {{ day }}"
+        }
+      },
+      "credits": {
+        "amount": "{{ amount }} créditos",
+        "help": "Os créditos não se renovam sozinhos: seu docente os recarrega."
+      },
+      "key": {
+        "addOwn": "Cadastre sua própria key para não ter limite",
+        "providerMismatch": "Sua key não serve para o modelo deste curso. Você precisa de uma key de: {{ providers }}.",
+        "manage": "Revisar minhas keys",
+        "someProvider": "seu provedor",
+        "reason": {
+          "invalid_key": "a key não é válida",
+          "rate_limited": "o provedor limitou as requisições",
+          "timeout": "o provedor demorou demais",
+          "quota_exhausted": "a cota da sua key acabou",
+          "other": "erro do provedor"
+        }
+      },
+      "labels": {
+        "manage": "Etiquetas",
+        "title": "Etiquetas",
+        "intro": "Organize suas fontes próprias com etiquetas. Excluir uma etiqueta não exclui as fontes: só a remove delas.",
+        "newLabel": "Nova etiqueta",
+        "create": "Criar",
+        "list": "Suas etiquetas",
+        "usage": "Fontes com esta etiqueta: {{ count }}",
+        "rename": "Renomear",
+        "renameAria": "Renomear a etiqueta {{ name }}",
+        "renameLabel": "Novo nome de {{ name }}",
+        "delete": "Excluir",
+        "deleteAria": "Excluir a etiqueta {{ name }}",
+        "confirmDelete": "Excluir «{{ name }}»? Ela é removida das suas fontes (em uso: {{ count }}); as fontes não são excluídas.",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "close": "Fechar",
+        "failed": "Não conseguimos salvar a alteração. Verifique sua conexão e tente de novo.",
+        "emptyTitle": "Você ainda não tem etiquetas",
+        "emptyBody": "Crie uma para agrupar suas fontes, por exemplo «prova» ou «TP 2».",
+        "problem": {
+          "empty": "Escreva um nome.",
+          "tooLong": "Use até {{ max }} caracteres.",
+          "duplicate": "Você já tem uma etiqueta com esse nome."
+        }
       }
     }
   },

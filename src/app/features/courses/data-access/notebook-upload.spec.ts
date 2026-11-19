@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkNotebookFile, isNotebookUrl, notebookAccept } from './notebook-upload';
+import {
+  checkNotebookFile,
+  fileLimitReached,
+  isNotebookUrl,
+  notebookAccept,
+} from './notebook-upload';
 
 const limits = { maxFileBytes: 20 * 1024 * 1024, maxOwnSources: 10 };
 const file = (name: string, size: number): { name: string; size: number } => ({ name, size });
@@ -62,5 +67,21 @@ describe('notebookAccept', () => {
     expect(notebookAccept(['pdf', '.md', 'image/png'])).toBe('.pdf,.md,image/png');
     expect(notebookAccept([])).toContain('.pdf');
     expect(notebookAccept()).toContain('.webp');
+  });
+});
+
+describe('checkNotebookFile with the course file limit', () => {
+  const pdf = { name: 'tp.pdf', size: 1024, type: 'application/pdf' };
+  const courseLimits = { maxFileBytes: 2048, maxOwnSources: 10, maxFiles: 3 };
+
+  it('refuses another file once the course limit is reached, notes and links aside', () => {
+    expect(checkNotebookFile(pdf, courseLimits, 5, 2)).toBeNull();
+    expect(checkNotebookFile(pdf, courseLimits, 5, 3)).toBe('fileLimitReached');
+    expect(fileLimitReached(courseLimits, 3)).toBe(true);
+  });
+
+  it('never limits files when the backend does not send the course limit', () => {
+    expect(checkNotebookFile(pdf, { maxFileBytes: 2048, maxOwnSources: 10 }, 5, 50)).toBeNull();
+    expect(fileLimitReached({}, 50)).toBe(false);
   });
 });

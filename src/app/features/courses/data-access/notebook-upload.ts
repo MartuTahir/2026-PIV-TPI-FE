@@ -1,5 +1,17 @@
 /** Why a file or a link cannot be added, before anything is sent. */
-export type NotebookUploadProblem = 'empty' | 'tooLarge' | 'notAccepted' | 'limitReached';
+export type NotebookUploadProblem =
+  'empty' | 'tooLarge' | 'notAccepted' | 'limitReached' | 'fileLimitReached';
+
+/**
+ * Whether the student already has every own file the course allows. Notes and links do not count,
+ * and a backend without the course limit (`maxFiles` missing) never says so.
+ */
+export function fileLimitReached(
+  limits: { readonly maxFiles?: number },
+  ownFiles: number,
+): boolean {
+  return limits.maxFiles !== undefined && ownFiles >= limits.maxFiles;
+}
 
 const ACCEPTED_EXTENSIONS: readonly string[] = [
   'pdf',
@@ -43,10 +55,13 @@ export function checkNotebookFile(
     readonly maxFileBytes: number;
     readonly maxOwnSources: number;
     readonly acceptedTypes?: readonly string[];
+    readonly maxFiles?: number;
   },
   ownSources: number,
+  ownFiles = 0,
 ): NotebookUploadProblem | null {
   if (ownSources >= limits.maxOwnSources) return 'limitReached';
+  if (fileLimitReached(limits, ownFiles)) return 'fileLimitReached';
   if (file.size <= 0) return 'empty';
   if (file.size > limits.maxFileBytes) return 'tooLarge';
   const dot = file.name.lastIndexOf('.');

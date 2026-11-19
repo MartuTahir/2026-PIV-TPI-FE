@@ -111,6 +111,14 @@
             {{ ownSources().length }}/{{ maxOwnSources() }}
           </generic-badge>
         </div>
+        @if (maxFiles(); as max) {
+          <p class="files-count">
+            {{
+              'courses.notebook.sources.filesCount'
+                | t: { used: ownFiles(), max: max, mb: maxFileMb() }
+            }}
+          </p>
+        }
         <generic-progress
           size="sm"
           tone="primary"
@@ -119,15 +127,20 @@
           [ariaLabel]="'courses.notebook.sources.ownProgress' | t"
         />
 
-        @if (labels().length > 0) {
-          <generic-segmented
-            size="sm"
-            [label]="'courses.notebook.sources.filter' | t"
-            [options]="filterOptions()"
-            [value]="labelFilter() ?? ''"
-            (valueChange)="onFilter($event)"
-          />
-        }
+        <div class="labels-bar">
+          @if (labels().length > 0) {
+            <generic-segmented
+              size="sm"
+              [label]="'courses.notebook.sources.filter' | t"
+              [options]="filterOptions()"
+              [value]="labelFilter() ?? ''"
+              (valueChange)="onFilter($event)"
+            />
+          }
+          <generic-button variant="ghost" size="sm" icon="edit" (click)="manageLabels.emit()">
+            {{ 'courses.notebook.labels.manage' | t }}
+          </generic-button>
+        </div>
 
         @if (!canAdd()) {
           <generic-callout tone="warning" density="compact">

@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 
-import { errorCode, errorStatus } from '../../../../core/http/user-error-message';
+import { errorBody, errorCode, errorStatus } from '../../../../core/http/user-error-message';
 import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
 import {
   DEFAULT_NOTEBOOK_LIMITS,
@@ -15,23 +15,75 @@ import {
 import { AgentChatFailure, agentChatFailure } from '../course-agent-chat/course-agent-chat.state';
 
 /** Why a question of the notebook got no answer, as the page tells it. */
-export type NotebookFailure = AgentChatFailure | 'sourcesNotReady' | 'cancelled';
+export type NotebookFailure =
+  AgentChatFailure | 'sourcesNotReady' | 'cancelled' | 'interactionLimit' | 'studentKeyFailed';
 
 /** Why adding a source failed once the backend answered. */
 export type NotebookAddFailure =
-  'limitReached' | 'tooLarge' | 'notAccepted' | 'unavailable' | 'failed';
+  'limitReached' | 'fileLimitReached' | 'tooLarge' | 'notAccepted' | 'unavailable' | 'failed';
+
+/** What a failed question carries besides its code, for the page to tell it. */
+export interface NotebookFailureDetail {
+  /** When the interactions start over (ISO-8601). */
+  readonly resetsAt: string | null;
+  /** Provider of the student's key that failed. */
+  readonly provider: string | null;
+  /** Why it failed: `invalid_key`, `rate_limited`, `timeout` or `quota_exhausted`. */
+  readonly reason: string | null;
+}
+
+/**
+ * A value of a problem, from its `params` or its body, written either way (the case converter may
+ * have turned it into camelCase).
+ */
+function problemValue(error: unknown, snake: string, camel: string): unknown {
+  const body = errorBody(error);
+  const params = body?.['params'];
+  const sources = [typeof params === 'object' && params !== null ? params : {}, body ?? {}];
+  for (const source of sources as Record<string, unknown>[]) {
+    if (source[snake] !== undefined) return source[snake];
+    if (source[camel] !== undefined) return source[camel];
+  }
+  return undefined;
+}
+
+function problemText(error: unknown, snake: string, camel: string): string | null {
+  const value = problemValue(error, snake, camel);
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
 
 /** Maps a failed question to what the page tells. */
 export function notebookFailure(error: unknown): NotebookFailure {
-  if (errorCode(error) === 'LLM_NOTEBOOK_SOURCE_NOT_FOUND') return 'sourcesNotReady';
-  if (errorCode(error) === 'LLM_NOTEBOOK_TURN_CANCELLED') return 'cancelled';
+  const code = errorCode(error);
+  if (code === 'LLM_NOTEBOOK_SOURCE_NOT_FOUND') return 'sourcesNotReady';
+  if (code === 'LLM_NOTEBOOK_TURN_CANCELLED') return 'cancelled';
+  if (code === 'LLM_NOTEBOOK_INTERACTION_LIMIT_REACHED') return 'interactionLimit';
+  // With their own key the backend never falls back to another one: nothing to retry on its own.
+  if (code === 'LLM_STUDENT_KEY_FAILED' || errorStatus(error) === 424) return 'studentKeyFailed';
+  // A 429 that says what is left is the credits, not the interactions.
+  if (
+    errorStatus(error) === 429 &&
+    problemValue(error, 'available_credits', 'availableCredits') !== undefined
+  ) {
+    return 'balanceExhausted';
+  }
   return agentChatFailure(error);
+}
+
+/** What a failed question carries for the page: when it starts over, which key failed and why. */
+export function notebookFailureDetail(error: unknown): NotebookFailureDetail {
+  return {
+    resetsAt: problemText(error, 'resets_at', 'resetsAt'),
+    provider: problemText(error, 'provider', 'provider'),
+    reason: problemText(error, 'reason', 'reason'),
+  };
 }
 
 /** Maps a failed upload to what the page tells. */
 export function notebookAddFailure(error: unknown): NotebookAddFailure {
   const code = errorCode(error);
   const status = errorStatus(error);
+  if (code === 'LLM_NOTEBOOK_FILE_LIMIT_REACHED') return 'fileLimitReached';
   if (code === 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED') return 'limitReached';
   if (code === 'LLM_NOTEBOOK_FILE_TOO_LARGE' || status === 413) return 'tooLarge';
   if (code === 'LLM_NOTEBOOK_UNSUPPORTED_SOURCE') return 'notAccepted';
@@ -71,6 +123,16 @@ export class NotebookState {
   readonly queued = signal(false);
   readonly failure = signal<NotebookFailure | null>(null);
   readonly pending = signal<NotebookPending | null>(null);
+  /**
+   * The interactions ran out until this instant (ISO-8601): nothing can be sent before it. The
+   * page clears it when the time comes and reads the counter again.
+   */
+  readonly blockedUntil = signal<string | null>(null);
+  /**
+   * The counter comes from `GET /` (`usage`, or an own key): a history, which still sends the
+   * daily questions, does not overwrite it.
+   */
+  private remainingFromInfo = false;
 
   readonly courseSources = computed(() => this.sources().filter(s => s.origin === 'course'));
   readonly ownSources = computed(() => this.sources().filter(s => s.origin === 'own'));
@@ -82,6 +144,8 @@ export class NotebookState {
       : this.ownSources().filter(source => source.labels.includes(label));
   });
   readonly canAddSource = computed(() => this.ownSources().length < this.limits().maxOwnSources);
+  /** Own files (notes and links aside): the course limits them on their own (`maxFiles`). */
+  readonly ownFileCount = computed(() => this.ownSources().filter(s => s.kind === 'file').length);
 
   /** The list is still changing: the page asks for it again until nothing is being read. */
   readonly polling = computed(() => this.ownSources().some(isProcessing));
@@ -116,6 +180,7 @@ export class NotebookState {
     () =>
       !this.sending() &&
       !this.outOfQuestions() &&
+      this.blockedUntil() === null &&
       !this.noSourceSelected() &&
       !this.tooManySources() &&
       this.draft().trim().length > 0,
@@ -140,22 +205,33 @@ export class NotebookState {
     this.queued.set(false);
     this.failure.set(null);
     this.pending.set(null);
+    this.blockedUntil.set(null);
+    this.remainingFromInfo = false;
   }
 
-  /** Takes the history and the questions left from the server. */
+  /** Takes the history and, unless `GET /` already counts them, the questions left. */
   load(chat: AgentChat): void {
     this.messages.set(chat.messages);
-    this.remaining.set(chat.remainingQuestions);
+    if (!this.remainingFromInfo) this.remaining.set(chat.remainingQuestions);
   }
 
   /**
-   * Takes the limits and, until a history says otherwise, the questions left: a history that is
-   * slow or failed never leaves the composer saying they ran out.
+   * Takes the limits and the interactions left. With `usage` (or an own key) `GET /` is the one
+   * that counts, read again after every question; without it, the daily questions count until a
+   * history says otherwise, so a slow or failed one never says they ran out.
    */
   loadInfo(info: NotebookInfo): void {
     // A backend before 4.87.0 does not send every limit: the missing ones keep their default.
     this.limits.set({ ...DEFAULT_NOTEBOOK_LIMITS, ...info.limits });
-    if (this.remaining() === null) this.remaining.set(info.remainingQuestions);
+    if (info.key?.source === 'student' || info.usage?.unlimited) {
+      this.remainingFromInfo = true;
+      this.remaining.set(null);
+    } else if (info.usage) {
+      this.remainingFromInfo = true;
+      this.remaining.set(info.usage.remaining);
+    } else if (this.remaining() === null) {
+      this.remaining.set(info.remainingQuestions);
+    }
   }
 
   /**
@@ -301,7 +377,7 @@ export class NotebookState {
     this.sending.set(false);
     this.failure.set(failure);
     if (failure !== 'failed') this.pending.set(null);
-    if (failure === 'quotaExceeded') this.remaining.set(0);
+    if (failure === 'quotaExceeded' || failure === 'interactionLimit') this.remaining.set(0);
   }
 }
 

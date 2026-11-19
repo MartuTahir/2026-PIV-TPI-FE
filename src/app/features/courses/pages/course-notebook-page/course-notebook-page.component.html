@@ -27,6 +27,9 @@
       [unselected]="state.unselected()"
       [labelFilter]="state.labelFilter()"
       [maxOwnSources]="state.limits().maxOwnSources"
+      [maxFiles]="state.limits().maxFiles ?? null"
+      [ownFiles]="state.ownFileCount()"
+      [maxFileMb]="maxFileMb()"
       [canAdd]="state.canAddSource()"
       [loading]="firstLoad()"
       (add)="openAdd()"
@@ -36,6 +39,7 @@
       (unitChange)="onUnitChange($event)"
       (filterChange)="state.labelFilter.set($event)"
       (request)="onSourceRequest($event)"
+      (manageLabels)="openLabels()"
     />
   </ng-template>
 
@@ -75,8 +79,14 @@
         [failure]="chatFailure()"
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
-        [remaining]="state.remaining() ?? 0"
-        [dailyQuota]="info.value()?.dailyQuota ?? 0"
+        [counter]="counter()"
+        [resetsLabel]="resetsLabel()"
+        [credits]="credits()"
+        [keyNotice]="keyNotice()"
+        [courseProviders]="courseProviders()"
+        [keysLink]="keysLink()"
+        [failureInfo]="failureDetail()"
+        [blockedLabel]="blockedLabel()"
         [selectedCount]="state.selectedCount()"
         [outOfQuestions]="state.outOfQuestions()"
         [noSourceSelected]="state.noSourceSelected()"
@@ -160,6 +170,7 @@
     [(open)]="addOpen"
     [limits]="state.limits()"
     [ownCount]="state.ownSources().length"
+    [ownFiles]="state.ownFileCount()"
     [labels]="state.labels()"
     [busy]="adding()"
     [failure]="addFailure()"
@@ -219,6 +230,17 @@
     [failed]="editFailed()"
     (saved)="saveEdit($event)"
     (labelCreated)="createLabel($event)"
+  />
+
+  <app-notebook-labels-modal
+    [(open)]="labelsOpen"
+    [labels]="state.labels()"
+    [sources]="state.ownSources()"
+    [busy]="labelsBusy()"
+    [failed]="labelsFailed()"
+    (created)="labelAction('create', $event)"
+    (renamed)="labelAction('rename', $event)"
+    (removed)="labelAction('remove', $event)"
   />
 
   <generic-confirm-modal

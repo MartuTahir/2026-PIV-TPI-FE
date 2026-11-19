@@ -1,0 +1,138 @@
+import { NotebookInfo, NotebookKey, NotebookPeriod } from './notebook.models';
+
+/**
+ * What the notebook header counts: the student's own key (no limit), the interactions left in the
+ * period, or nothing (no limit, or the server did not say).
+ */
+export type NotebookCounter =
+  | { readonly kind: 'ownKey' }
+  | {
+      readonly kind: 'interactions';
+      readonly remaining: number;
+      readonly limit: number;
+      readonly period: NotebookPeriod;
+      readonly resetsAt: string | null;
+    }
+  | { readonly kind: 'none' };
+
+/**
+ * The counter of the header. `usage` wins; a backend without it still sends the daily questions,
+ * which are interactions that start over every day.
+ * @param info what `GET /` answered, if it did
+ * @param remaining the interactions left as the page keeps them (it counts the last answer)
+ * @returns what the header shows
+ */
+export function notebookCounter(
+  info: NotebookInfo | undefined,
+  remaining: number | null,
+): NotebookCounter {
+  if (!info) return { kind: 'none' };
+  if (info.key?.source === 'student') return { kind: 'ownKey' };
+  const usage = info.usage;
+  if (usage) {
+    if (usage.unlimited || usage.limit === null) return { kind: 'none' };
+    return {
+      kind: 'interactions',
+      remaining: remaining ?? usage.remaining ?? usage.limit,
+      limit: usage.limit,
+      period: usage.period,
+      resetsAt: usage.resetsAt,
+    };
+  }
+  if (info.dailyQuota === null || info.dailyQuota === undefined) return { kind: 'none' };
+  return {
+    kind: 'interactions',
+    remaining: remaining ?? info.remainingQuestions ?? info.dailyQuota,
+    limit: info.dailyQuota,
+    period: 'DAILY',
+    resetsAt: null,
+  };
+}
+
+/**
+ * The credits the chip shows, exactly as the backend wrote them; `null` hides the chip: the course
+ * does not charge credits, or the student answers with their own key.
+ * @param info what `GET /` answered, if it did
+ * @returns the available credits, or null
+ */
+export function notebookCredits(info: NotebookInfo | undefined): string | null {
+  const credits = info?.credits;
+  if (!credits || credits.enforcement === 'OFF' || info?.key?.source === 'student') return null;
+  return credits.availableCredits;
+}
+
+/** What the notebook says about the student's own key. */
+export type NotebookKeyNotice = 'noKey' | 'providerMismatch';
+
+/**
+ * Only two reasons are worth telling: the course allows an own key and the student has none, or
+ * theirs does not serve the course models. Switched off (or no `key`) says nothing.
+ * @param key the `key` of `GET /`, if any
+ * @returns the notice, or null
+ */
+export function notebookKeyNotice(key: NotebookKey | undefined): NotebookKeyNotice | null {
+  if (!key || key.source === 'student') return null;
+  if (key.reason === 'NO_KEY') return 'noKey';
+  if (key.reason === 'PROVIDER_MISMATCH') return 'providerMismatch';
+  return null;
+}
+
+/** When something starts over, as a sentence takes it: today, tomorrow, a weekday or a date. */
+export interface ResetMoment {
+  readonly when: 'today' | 'tomorrow' | 'weekday' | 'date';
+  /** Weekday name for `weekday`, day and month for `date`; empty otherwise. */
+  readonly day: string;
+  readonly time: string;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole local days from the day of `from` to the day of `to`. */
+function daysBetween(from: Date, to: Date): number {
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / DAY_MS);
+}
+
+/**
+ * When the interactions start over, in the student's local time. Only the instant the backend
+ * sends counts: without one (or with an unreadable one) nothing is said, never a guess.
+ * @param resetsAt the instant the backend sent (`resets_at`), if any
+ * @param now the current moment
+ * @param locale BCP 47 tag of the interface language
+ * @returns the parts of "mañana 00:00", "lunes 00:00" or "1 de diciembre", or null
+ */
+export function resetMoment(
+  resetsAt: string | null,
+  now: Date,
+  locale: string,
+): ResetMoment | null {
+  const at = resetsAt ? new Date(resetsAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+  const days = daysBetween(now, at);
+  if (days <= 0) return { when: 'today', day: '', time };
+  if (days === 1) return { when: 'tomorrow', day: '', time };
+  if (days < 7) {
+    const day = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(at);
+    return { when: 'weekday', day, time };
+  }
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(at);
+  return { when: 'date', day, time };
+}
+
+/**
+ * Whether an instant is still ahead.
+ * @param instant an ISO-8601 instant, or null
+ * @param now the current moment
+ * @returns true when it is later than now
+ */
+export function isAhead(instant: string | null, now: Date): boolean {
+  if (!instant) return false;
+  const at = new Date(instant).getTime();
+  return !Number.isNaN(at) && at > now.getTime();
+}

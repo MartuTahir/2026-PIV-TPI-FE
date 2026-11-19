@@ -27,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   NotebookUploadProblem,
   checkNotebookFile,
+  fileLimitReached,
   isNotebookUrl,
   notebookAccept,
 } from '../../../data-access/notebook-upload';
@@ -78,6 +79,8 @@ export class NotebookAddSourceModalComponent {
   readonly open = model(false);
   readonly limits = input.required<NotebookLimits>();
   readonly ownCount = input.required<number>();
+  /** Own files the student keeps (notes and links aside), against the course's `maxFiles`. */
+  readonly ownFiles = input(0);
   readonly labels = input<readonly NotebookLabel[]>([]);
   readonly busy = input(false);
   /** Why the backend refused the last try; cleared by the page when the modal opens again. */
@@ -106,8 +109,11 @@ export class NotebookAddSourceModalComponent {
 
   protected readonly fileProblem = computed<NotebookUploadProblem | null>(() => {
     const file = this.file();
-    return file ? checkNotebookFile(file, this.limits(), this.ownCount()) : null;
+    return file ? checkNotebookFile(file, this.limits(), this.ownCount(), this.ownFiles()) : null;
   });
+
+  /** The course allows no more files: the picker is off, links can still be added. */
+  protected readonly filesFull = computed(() => fileLimitReached(this.limits(), this.ownFiles()));
 
   protected readonly linkInvalid = computed(
     () => this.touched() && this.url().trim() !== '' && !isNotebookUrl(this.url()),
@@ -118,7 +124,7 @@ export class NotebookAddSourceModalComponent {
   protected readonly canSubmit = computed(() => {
     if (this.busy() || this.limitReached()) return false;
     return this.tab() === 'file'
-      ? this.file() !== null && this.fileProblem() === null
+      ? !this.filesFull() && this.file() !== null && this.fileProblem() === null
       : isNotebookUrl(this.url());
   });
 

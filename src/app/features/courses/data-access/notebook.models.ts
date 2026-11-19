@@ -71,15 +71,62 @@ export interface NotebookLimits {
   readonly acceptedTypes: readonly string[];
   /** Longest own note, in characters. */
   readonly maxNoteChars: number;
+  /**
+   * Most own files (any accepted type) the course lets a student keep; notes and links do not
+   * count. A backend before the course limits leaves it out: then only `maxOwnSources` applies.
+   */
+  readonly maxFiles?: number;
+}
+
+/** How often the interactions of the notebook start over. */
+export type NotebookPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+/** The interactions a student has in the notebook, as the course limits them. */
+export interface NotebookUsage {
+  /** No limit at all (their own key, for one): nothing is counted on screen. */
+  readonly unlimited: boolean;
+  readonly limit: number | null;
+  readonly used: number;
+  readonly remaining: number | null;
+  readonly period: NotebookPeriod;
+  /** When the interactions start over (ISO-8601); `null` when unknown. */
+  readonly resetsAt: string | null;
+}
+
+/** Whether the course charges AI credits, and what the student has left. */
+export interface NotebookCredits {
+  readonly enforcement: 'ENFORCE' | 'OBSERVE' | 'OFF';
+  /** A decimal as the backend writes it: shown as is, never parsed into a float. */
+  readonly availableCredits: string | null;
+  /** Credits never start over on their own: always `null`. */
+  readonly resetsAt: null;
+}
+
+/** Why the student's own key does not apply in this course. */
+export type NotebookKeyReason = 'SWITCH_OFF' | 'NO_KEY' | 'PROVIDER_MISMATCH';
+
+/** Which key the notebook answers with: the student's own or the course's. */
+export interface NotebookKey {
+  readonly source: 'student' | 'course';
+  readonly hasKey: boolean;
+  readonly applicable: boolean;
+  readonly reason: NotebookKeyReason | null;
+  /** Providers the course models run on: a key of one of them is the one that works. */
+  readonly courseProviders: readonly string[];
 }
 
 /** `GET /llm/courses/{cohortId}/agent/notebook`. */
 export interface NotebookInfo {
-  /** `false` when the course has no AI or the agent is off: the notebook is not offered. */
+  /** `false` when the course has no AI or the notebook is off: the notebook is not offered. */
   readonly available: boolean;
-  readonly remainingQuestions: number;
-  readonly dailyQuota: number;
+  /** `null` with the student's own key, which has no limit. */
+  readonly remainingQuestions: number | null;
+  readonly dailyQuota: number | null;
   readonly limits: NotebookLimits;
+  /** Interactions per period; a backend before it leaves it out (the daily questions count then). */
+  readonly usage?: NotebookUsage;
+  readonly credits?: NotebookCredits;
+  readonly key?: NotebookKey;
 }
 
 /** The limits to apply while `GET /` has not answered. */

@@ -26859,7 +26859,8 @@
         },
         "inUse": "Asking about {{ used }} of {{ total }} sources",
         "unitInUse": "{{ used }} of {{ total }} in use",
-        "wholeUnit": "The whole unit"
+        "wholeUnit": "The whole unit",
+        "filesCount": "{{ used }}/{{ max }} files · up to {{ mb }} MB per file"
       },
       "drawer": {
         "open": "Sources ({{ selected }}/{{ total }})",
@@ -26878,7 +26879,7 @@
         "answering": "Answering with {{ count }} sources",
         "log": "Messages",
         "you": "You",
-        "agent": "Agent",
+        "agent": "Notebook",
         "placeholder": "Ask about {{ count }} sources…",
         "question": "Your question",
         "send": "Send",
@@ -26890,7 +26891,7 @@
         "noSources": "Tick at least one ready source to ask.",
         "tooMany": "You can ask about up to {{ max }} own sources at a time.",
         "quotaExceeded": "You reached today's question limit. Come back tomorrow.",
-        "balanceExhausted": "Your course ran out of AI credits. Ask your teacher for more.",
+        "balanceExhausted": "You have no credits left; ask your teacher to top you up.",
         "balanceLink": "See my credits",
         "unavailable": "The notebook is not available right now.",
         "blocked": "We cannot answer that question. Try rewording it.",
@@ -26906,7 +26907,10 @@
         "saveSummary": "Save as a note",
         "summarySaved": "Saved in your sources",
         "cancel": "Cancel question",
-        "cancelled": "You cancelled the question. It was not taken from your quota."
+        "cancelled": "You cancelled the question. It was not taken from your quota.",
+        "interactionLimit": "You reached the interaction limit. It resets {{ when }}.",
+        "interactionLimitNoTime": "You reached the interaction limit. Try again once it resets.",
+        "keyFailed": "Your {{ provider }} key failed ({{ reason }}). Check it or remove it to keep going with the course's."
       },
       "add": {
         "title": "Add source",
@@ -26929,15 +26933,18 @@
           "empty": "The file is empty.",
           "tooLarge": "The file is over {{ mb }} MB. Try splitting or compressing it.",
           "notAccepted": "This kind of file cannot be used as a source.",
-          "limitReached": "You reached the maximum of own sources."
+          "limitReached": "You reached the maximum of own sources.",
+          "fileLimitReached": "You reached the course file limit ({{ max }}). Delete one to upload another; links are still allowed."
         },
         "failure": {
           "limitReached": "You reached the maximum of own sources. Delete one to add another.",
           "tooLarge": "The file is too large.",
           "notAccepted": "This kind of source cannot be read.",
           "unavailable": "The notebook is not available right now.",
-          "failed": "We could not upload the source. Check your connection and try again."
-        }
+          "failed": "We could not upload the source. Check your connection and try again.",
+          "fileLimitReached": "You already have every file the course allows. Delete one to upload another."
+        },
+        "filesCount": "{{ used }}/{{ max }} files · up to {{ mb }} MB per file"
       },
       "edit": {
         "title": "Edit source",
@@ -26959,7 +26966,7 @@
         "cancel": "Cancel",
         "clearTitle": "Clear the chat?",
         "clearMessage": "The messages of this conversation are deleted. Questions used today are not given back.",
-        "clearDefaultMessage": "Its messages are deleted, also those of the agent bubble. Questions used today are not given back.",
+        "clearDefaultMessage": "Its messages are deleted. Interactions already used are not given back.",
         "clearConfirm": "Clear"
       },
       "history": {
@@ -27019,7 +27026,7 @@
         "tooLong": "The note is longer than {{ max }} characters."
       },
       "profile": {
-        "title": "How the agent explains",
+        "title": "How your notebook explains",
         "close": "Close",
         "loading": "Loading the profile…",
         "loadError": "We could not load the profile.",
@@ -27059,10 +27066,64 @@
           "normal": "Normal"
         },
         "instructions": "Instructions",
-        "instructionsHint": "Optional. How you prefer it to explain; they do not change the agent's rules.",
+        "instructionsHint": "Optional. How you prefer it to explain; they do not change the notebook's rules.",
         "saveAsDefault": "Also use it as my default profile",
         "resetConversation": "Back to default",
         "reset": "Back to the system profile"
+      },
+      "usage": {
+        "interactions": "Interactions: {{ remaining }}/{{ limit }}",
+        "resets": "Resets {{ when }}",
+        "ownKey": "Using your own key · no limit",
+        "reset": {
+          "today": "today {{ time }}",
+          "tomorrow": "tomorrow {{ time }}",
+          "weekday": "on {{ day }} {{ time }}",
+          "date": "on {{ day }}"
+        }
+      },
+      "credits": {
+        "amount": "{{ amount }} credits",
+        "help": "Credits do not renew on their own: your teacher tops them up."
+      },
+      "key": {
+        "addOwn": "Add your own key to have no limit",
+        "providerMismatch": "Your key does not work with this course's model. You need a key from: {{ providers }}.",
+        "manage": "Check my keys",
+        "someProvider": "your provider",
+        "reason": {
+          "invalid_key": "the key is not valid",
+          "rate_limited": "the provider limited the requests",
+          "timeout": "the provider took too long",
+          "quota_exhausted": "your key ran out of quota",
+          "other": "provider error"
+        }
+      },
+      "labels": {
+        "manage": "Labels",
+        "title": "Labels",
+        "intro": "Organize your own sources with labels. Deleting a label does not delete the sources: it only takes the label off.",
+        "newLabel": "New label",
+        "create": "Create",
+        "list": "Your labels",
+        "usage": "Sources with this label: {{ count }}",
+        "rename": "Rename",
+        "renameAria": "Rename the label {{ name }}",
+        "renameLabel": "New name for {{ name }}",
+        "delete": "Delete",
+        "deleteAria": "Delete the label {{ name }}",
+        "confirmDelete": "Delete “{{ name }}”? It is taken off your sources (in use: {{ count }}); the sources are not deleted.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "We could not save the change. Check your connection and try again.",
+        "emptyTitle": "You have no labels yet",
+        "emptyBody": "Create one to group your sources, for example “midterm” or “Assignment 2”.",
+        "problem": {
+          "empty": "Type a name.",
+          "tooLong": "Use up to {{ max }} characters.",
+          "duplicate": "You already have a label with that name."
+        }
       }
     }
   },

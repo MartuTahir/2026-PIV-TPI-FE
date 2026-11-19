@@ -85,6 +85,11 @@ export class NotebookSourcesPanelComponent {
   readonly unselected = input.required<ReadonlySet<string>>();
   readonly labelFilter = input<string | null>(null);
   readonly maxOwnSources = input.required<number>();
+  /** Own files the course allows (notes and links aside); `null` when it does not limit them. */
+  readonly maxFiles = input<number | null>(null);
+  readonly ownFiles = input(0);
+  /** Biggest file, in MB, as the course allows it. */
+  readonly maxFileMb = input(0);
   readonly canAdd = input(true);
   readonly loading = input(false);
   /** Own sources that match the label filter; the progress still counts all of them. */
@@ -98,6 +103,8 @@ export class NotebookSourcesPanelComponent {
   readonly unitChange = output<{ readonly unit: string | null; readonly selected: boolean }>();
   readonly filterChange = output<string | null>();
   readonly request = output<NotebookSourceRequest>();
+  /** The student wants to create, rename or delete their labels. */
+  readonly manageLabels = output<void>();
 
   protected readonly groups = computed(() => {
     const byId = new Map(this.courseSources().map(source => [source.id, source]));
