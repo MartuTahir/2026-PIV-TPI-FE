@@ -118,6 +118,7 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
+const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.courses' };
 
 // ── Student: the courses, the store and the economy (redesign mock). Mi progreso, Ranking and
 // Comunidad are tabs of each course, so the courses stay lit on them. ──
@@ -300,7 +301,7 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
     primary: [
       home,
       ...(users ? [{ ...users, labelKey: 'admin.backoffice.sections.users' }] : []),
-      courses,
+      adminCourses,
     ],
     secondary: [],
   };

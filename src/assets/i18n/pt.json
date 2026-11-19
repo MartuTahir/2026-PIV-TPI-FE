@@ -1308,7 +1308,9 @@
       "failed": "Não foi possível carregar a revisão publicada",
       "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
     },
-    "run": { "title": "Execução de testes" },
+    "run": {
+      "title": "Execução de testes"
+    },
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -15716,12 +15718,13 @@
       },
       "title": "Backoffice",
       "nav": {
-        "home": "Resumo",
+        "home": "Início",
         "location": "Localização no Backoffice",
-        "sections": "Seções de grupo"
+        "sections": "Seções de grupo",
+        "courses": "Cursos"
       },
       "groups": {
-        "accounts": "Contas",
+        "accounts": "Usuários",
         "config": "Configurações",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -16148,11 +16151,11 @@
           }
         },
         "title": "Resumo",
-        "greeting": "Bem-vindo, {{ name }}!",
+        "greeting": "Olá, {{ name }}!",
         "lede": {
-          "none": "Tudo em ordem",
-          "one": "1 coisa precisa de sua atenção",
-          "many": "{{ count }} coisas precisam da sua atenção"
+          "none": "Há 0 coisas para atender",
+          "one": "Há 1 coisa para atender",
+          "many": "Há {{ count }} coisas para atender"
         },
         "stale": {
           "title": "Não atualizado",

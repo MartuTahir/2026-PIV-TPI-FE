@@ -1308,7 +1308,9 @@
       "failed": "No pudimos cargar la revisión publicada",
       "failedBody": "La nota y el resultado siguen disponibles. Reintentá en unos instantes."
     },
-    "run": { "title": "Ejecución de pruebas" },
+    "run": {
+      "title": "Ejecución de pruebas"
+    },
     "sql": {
       "loading": "Cargando la consulta entregada…",
       "failed": "No se pudo cargar la consulta",
@@ -5794,7 +5796,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Inicio",
-      "courses": "Cursos",
+      "courses": "Mis cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
       "marketplace": "Tienda",
@@ -15718,7 +15720,8 @@
       "nav": {
         "home": "Inicio",
         "location": "Ubicación en el Backoffice",
-        "sections": "Secciones del grupo"
+        "sections": "Secciones del grupo",
+        "courses": "Cursos"
       },
       "groups": {
         "accounts": "Usuarios",

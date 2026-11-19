@@ -28,7 +28,7 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" [routerLink]="riskRoute()">
+      <ng-template #riskStat>
         <generic-stat
           icon="users"
           [label]="'admin.backoffice.home.stats.risk.label' | t"
@@ -45,7 +45,16 @@
               : ('admin.backoffice.home.stats.risk.platform' | t)
           "
         />
-      </a>
+      </ng-template>
+      @if (riskTarget()) {
+        <a class="stat" [routerLink]="riskRoute()" [queryParams]="riskQueryParams()">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </a>
+      } @else {
+        <div class="stat">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </div>
+      }
       <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
         <generic-stat
           icon="alert"
