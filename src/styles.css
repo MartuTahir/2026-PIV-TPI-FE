@@ -798,3 +798,53 @@ app-github-link-page .step-heading .tpi-t-title {
   width: 9rem;
   pointer-events: none;
 }
+
+/* TODO(ui-kit): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any
+   component, so it is set here. Sober only: arcade keeps the kit's own look. The design has a
+   deeper shadow, quiet 12px group titles, and 18px boxes with a 2px muted border that sit on rows
+   of 4px of air. It leaves the colour of the panel alone, which Figma draws as plain white and the
+   theme gives as the surface colour. */
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) {
+  box-shadow: 0 8px 24px color-mix(in srgb, black 16%, transparent);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) > .panel {
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) legend {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .options {
+  gap: 0;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check {
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check-text {
+  line-height: 1.2;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check-box {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0;
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check
+  input:not(:checked)
+  + .tpi-check-box {
+  border: 2px solid var(--tpi-text-secondary);
+}

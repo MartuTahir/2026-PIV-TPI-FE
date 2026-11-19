@@ -49,6 +49,20 @@
   transform: rotate(180deg);
 }
 
+/* TODO(ui-kit): with filters on, the kit floats a red 16px badge on the corner of the button. The
+   design puts the number inside it, in a 20px circle of the primary colour between the label and
+   the arrow (Figma FilterButton, "activos"). */
+.filter ::ng-deep .trigger.has-label .count {
+  position: static;
+  inset: auto;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--on-accent-primary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  background: var(--accent-primary-fill);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .filter ::ng-deep .trigger.has-label::after {
     transition: none;
