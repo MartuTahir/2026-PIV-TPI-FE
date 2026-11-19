@@ -39,11 +39,16 @@ export interface CourseChestConfig {
   enabled: boolean;
   rewardCoins: number;
   cooldownHours: number;
+  cooldownMinutes?: number;
+  expirationMinutes?: number;
+  /** Omitted by older servers; the UI treats absence as visible. */
+  showCountdown?: boolean;
   jitterPercent: number;
   expirationHours: number | null;
 }
 
 export interface StudentChestStatus {
+  showCountdown?: boolean;
   enabled: boolean;
   rewardCoins: number;
   available: boolean;

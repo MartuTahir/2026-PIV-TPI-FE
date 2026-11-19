@@ -14,7 +14,11 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  ALL_CAPABILITIES,
+  Capability,
+  PermissionsService,
+} from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 
@@ -290,8 +294,9 @@ describe('AdminDashboardHomeComponent', () => {
             can: (c: Capability): boolean => {
               const now = granted();
               return (
-                now === 'all' ||
-                now.includes(c) ||
+                // 'all' is an ADMIN: everything but the teacher panel, closed to its role.
+                (now === 'all' && c !== 'openTeacherPanel') ||
+                (now !== 'all' && now.includes(c)) ||
                 (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
               );
             },
@@ -779,7 +784,7 @@ describe('AdminDashboardHomeComponent', () => {
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
         '/admin/alerts?tab=alerts',
-        '/admin/reports/teacher',
+        '/admin/reports/academic-summary',
         '/admin/reports/kpis',
         '/admin/ingestion',
       ]);
@@ -1166,10 +1171,36 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Actualización de parámetro PAR-01',
+        'Actualización de parámetro «PAR-01»',
         'Eliminación de parámetro',
         'Actualización de parámetro',
       ]);
+    });
+
+    it('names a parameter of a micro by the name its catalog declares, never by its key', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-11-09T03:07:00Z',
+              entity_key: 't08.coin_grants.max_amount',
+              summary_label: 'Tope de monedas por ajuste',
+            },
+          ],
+          total: 1,
+          next_offset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual(['Actualización de parámetro «Tope de monedas por ajuste»']);
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
     });
 
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
@@ -1313,8 +1344,30 @@ describe('AdminDashboardHomeComponent', () => {
       ).not.toBeNull();
     });
 
-    it('opens the teacher panel filtered by the level that was touched', async () => {
+    it('opens the academic summary on the course, the teacher panel being no screen of the ADMIN', async () => {
       create('all');
+      await openCourse('C-1');
+      showRiskLevels();
+
+      const links = Array.from(host().querySelectorAll('a.risk-level'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+      ]);
+      expect(links[0].getAttribute('aria-label')).toBe(
+        'Riesgo alto: 6 alumnos, ver el resumen académico',
+      );
+      const button = host()
+        .querySelector('#risk-title')
+        ?.closest('section')
+        ?.querySelector('a[genericButton]');
+      expect(button?.textContent?.trim()).toBe('Ver resumen académico');
+      expect(button?.getAttribute('href')).toBe('/admin/reports/academic-summary?courseId=C-1');
+    });
+
+    it('keeps the teacher panel, filtered by the level touched, for whoever reads it (a GESTOR)', async () => {
+      create(ALL_CAPABILITIES.filter(capability => capability !== 'viewAcademicSummary'));
       await openCourse('C-1');
       showRiskLevels();
 
@@ -1982,7 +2035,8 @@ describe('AdminDashboardHomeComponent', () => {
       showRiskLevels();
 
       // THEN
-      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/teacher']);
+      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/academic-summary']);
+      expect(fixture.componentInstance.riskQueryParams()).toEqual({});
       expect(text()).toContain('13 % de las matrículas con riesgo calculado');
       expect(text()).toContain('Aprobación de la plataforma 71 %');
       expect(host().querySelector('.risk-trend')).toBeNull();
@@ -2089,10 +2143,27 @@ describe('AdminDashboardHomeComponent', () => {
       // WHEN
       showRiskLevels();
 
-      // THEN: the platform panel (#1716) opens filtered by the level
+      // THEN: an ADMIN reads the levels of the platform in the academic summary
       const links = host().querySelectorAll<HTMLAnchorElement>('a.risk-level');
       expect(links.length).toBe(3);
-      expect(links[0].getAttribute('href')).toContain('/admin/reports/teacher?risk=');
+      expect(links[0].getAttribute('href')).toBe('/admin/reports/academic-summary');
+    });
+
+    it('reads the risk without links when the account has neither the panel nor the summary', async () => {
+      // GIVEN: an ADMIN without the codes of the academic summary, and no teacher panel
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle(withOverview());
+      showRiskLevels();
+
+      // THEN: nothing leads to a closed route
+      expect(fixture.componentInstance.riskTarget()).toBeNull();
+      const hrefs = Array.from(
+        host().querySelectorAll('a'),
+        link => link.getAttribute('href') ?? '',
+      );
+      expect(hrefs.some(href => href.includes('/admin/reports/teacher'))).toBe(false);
+      expect(hrefs.some(href => href.includes('/admin/reports/academic-summary'))).toBe(false);
+      expect(host().querySelectorAll('div.stat').length).toBe(1);
     });
 
     it('showRiskLevels_platformWithoutPlatformPanel_listsTheLevelsWithoutLinks', async () => {

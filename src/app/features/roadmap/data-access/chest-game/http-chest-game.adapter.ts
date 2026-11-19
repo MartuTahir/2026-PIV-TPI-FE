@@ -53,6 +53,7 @@ interface BackendAttemptStatus {
 }
 
 interface BackendStudentChestStatus {
+  showCountdown?: boolean;
   enabled: boolean;
   rewardCoins: number;
   available: boolean;
@@ -151,6 +152,7 @@ export class HttpChestGame implements ChestGame {
       ),
     );
     return {
+      showCountdown: res.data.showCountdown ?? true,
       enabled: res.data.enabled,
       rewardCoins: Number(res.data.rewardCoins),
       available: res.data.available,

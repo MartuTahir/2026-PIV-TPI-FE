@@ -20,12 +20,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericStat,
-  GenericStatusIcon,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericItemIcon,
   GenericIcon,
   GenericCodeBlock,
@@ -56,6 +54,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
@@ -150,7 +149,6 @@ import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
-import { XpBarComponent, XpBarTarget } from '../../ui/xp-bar/xp-bar.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
@@ -275,17 +273,6 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
  * never opens, creates or resumes an attempt.
  */
 /** One figure of the result card: a big value with its unit and a small line under it. */
-interface SummaryKpi {
-  readonly key: 'score' | 'time' | 'attempt' | 'delivered';
-  readonly label: string;
-  readonly value: string;
-  /** Unit or total next to the value ("/ 100", "min", "de 3"); empty when it has none. */
-  readonly of: string;
-  /** Line under the value; a blank one keeps the height so the four columns stay level. */
-  readonly hint: string;
-  readonly tone: 'success' | 'danger' | 'neutral';
-}
-
 @Component({
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
@@ -301,22 +288,20 @@ interface SummaryKpi {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericItemIcon,
     GenericIcon,
-    GenericStat,
-    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
+    HelpHintBesideTitleDirective,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
     GradingFeedbackComponent,
     ResultOutcomeComponent,
-    XpBarComponent,
     FindingsListComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
@@ -443,6 +428,14 @@ export class PracticalReviewPageComponent {
       return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
     },
   });
+  /**
+   * Panels already opened for this attempt. A panel mounts on its first visit and stays mounted:
+   * an unvisited tab pays for no request or heavy subtree, and switching never waits for data.
+   */
+  readonly visitedTabs = linkedSignal<ReviewOpening, ReadonlySet<string>>({
+    source: this.opening,
+    computation: opening => new Set([opening.tab, 'review']),
+  });
   readonly selectedCriterionId = linkedSignal<string | null, string | null>({
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
@@ -487,6 +480,12 @@ export class PracticalReviewPageComponent {
 
   selectTab(id: string): void {
     if (!this.panels().some(panel => panel.id === id)) return;
+    this.visitedTabs.update(visited => {
+      if (visited.has(id)) return visited;
+      const next = new Set(visited);
+      next.add(id);
+      return next;
+    });
     this.activeTab.set(id);
     if (id === 'review') this.detailsOpen.set(true);
     if (id === 'technical') this.codeOpen.set(true);
@@ -510,9 +509,6 @@ export class PracticalReviewPageComponent {
     root.querySelector<HTMLElement>('#ai-usage-feedback-title')?.focus({ preventScroll: true });
   }
 
-  readonly pendingOutcomeTarget = signal<(XpBarTarget & { readonly seq: number }) | null>(null);
-  private outcomeTargetSeq = 0;
-
   readonly summaryXpBar = computed(() => {
     this.i18n.lang();
     return buildOutcomeXpBar({
@@ -525,17 +521,6 @@ export class PracticalReviewPageComponent {
       regional: this.regional,
     });
   });
-
-  navigateToReview(): void {
-    if (this.panels().some(panel => panel.id === 'review') && this.activeTab() !== 'review') {
-      this.selectTab('review');
-    }
-  }
-
-  navigateToReviewTarget(target: XpBarTarget): void {
-    this.pendingOutcomeTarget.set({ ...target, seq: ++this.outcomeTargetSeq });
-    this.navigateToReview();
-  }
 
   syncSelectedCriterion(id: string | null): void {
     this.selectedCriterionId.set(id);
@@ -630,6 +615,33 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
+  /**
+   * The state of the attempt's sessions, shown in the page header so it stays visible on every
+   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
+   */
+  readonly sessionBadge = computed<{
+    label: string;
+    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
+  } | null>(() => {
+    this.i18n.lang();
+    const sessions = this.evidenceSummary()?.sessions ?? [];
+    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
+    if (!state) return null;
+    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
+      state === 'REVOKED'
+        ? 'danger'
+        : state === 'ACTIVE'
+          ? 'primary'
+          : state === 'ENDED'
+            ? 'success'
+            : state === 'EXPIRED'
+              ? 'gold'
+              : 'neutral';
+    return {
+      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
+      tone,
+    };
+  });
   /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
@@ -1250,6 +1262,14 @@ export class PracticalReviewPageComponent {
     if (!evaluatedAt) return null;
     const date = new Date(evaluatedAt);
     return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
+  });
+  /** Closed-disclosure line of the AI evaluation: the original score, when there is one. */
+  readonly aiEvaluationSummary = computed(() => {
+    this.i18n.lang();
+    const score = this.aiEvaluationScoreText();
+    return score === null
+      ? ''
+      : `${this.i18n.t('practicalReview.aiEvaluation.originalScore')}: ${score} / 100`;
   });
   // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
   // attempt is open, so the section only appears once it can be read.
@@ -1977,13 +1997,21 @@ export class PracticalReviewPageComponent {
       this.codeReviews.isLoading(),
   );
   readonly breakdownFailed = computed(
-    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+    () => !!this.llmCriteria.error() || !!this.correctionFailure(),
   );
+  /** Code-review read failure, kept out of the academic breakdown: the grade stays visible. */
+  readonly reviewsFailure = computed(() => {
+    const error = this.isTeacher ? this.codeReviews.error() : this.studentReviews.error();
+    return error ? readFailure(error) : null;
+  });
+
+  reloadReviews(): void {
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+  }
 
   reloadBreakdown(): void {
     this.llmCriteria.reload();
-    if (this.isTeacher) this.codeReviews.reload();
-    else this.studentReviews.reload();
     this.reloadCorrection();
   }
   private readonly accountingApi = inject(AccountingApiService);
@@ -2153,93 +2181,6 @@ export class PracticalReviewPageComponent {
   });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
 
-  /**
-   * The four figures of the result card: grade, time, attempt and delivery. Each reads as a big
-   * value with its unit and a small line under it, and keeps that line (a blank one) so the four
-   * columns stay level.
-   */
-  readonly summaryKpis = computed<readonly SummaryKpi[]>(() => {
-    this.i18n.lang();
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
-    const blank = ' ';
-    const result = this.current();
-    const verdict = result?.verdict ?? null;
-    const decided = verdict === 'PASSED' || verdict === 'FAILED';
-    const score = this.attemptScore() ?? this.originalScore();
-    const minimum = this.breakdown()?.passingThreshold ?? null;
-    const minimumText = minimum === null ? null : this.regional.number(minimum, '1.0-2');
-    let gradeHint = blank;
-    if (decided) {
-      const passed = verdict === 'PASSED';
-      gradeHint =
-        minimumText === null
-          ? t(passed ? 'passed' : 'failed')
-          : t(passed ? 'passedMin' : 'failedMin', { min: minimumText });
-    }
-
-    const parts = durationParts(result?.resolutionDurationSeconds);
-    const pad = (value: number): string => String(value).padStart(2, '0');
-    let time = { value: '—', unit: '' };
-    if (parts && parts.hours > 0) {
-      time = {
-        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
-        unit: t('unitHours'),
-      };
-    } else if (parts) {
-      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
-    }
-    const limit = this.summaryLimit();
-
-    const used = this.attemptsUsed();
-    const left = this.attemptsLeft();
-    const total = used !== null && left !== null ? used + left : null;
-    const number = this.attemptNumber();
-    const submitted = result?.submittedAt ? new Date(result.submittedAt) : null;
-    const delivery = submitted && !Number.isNaN(submitted.getTime()) ? submitted : null;
-
-    return [
-      {
-        key: 'score',
-        // The grade after the retry penalty, or, when the history has not it, the original one.
-        label: this.i18n.t(
-          this.attemptScore() !== null
-            ? 'practicalReview.metrics.attempt.label'
-            : 'practicalReview.metrics.original.label',
-        ),
-        value: score === null ? '—' : this.regional.number(score, '1.0-2'),
-        of: score === null ? '' : `/ ${this.regional.number(this.maxScore() ?? 100, '1.0-2')}`,
-        hint: gradeHint,
-        tone: verdict === 'PASSED' ? 'success' : verdict === 'FAILED' ? 'danger' : 'neutral',
-      },
-      {
-        key: 'time',
-        label: t('time'),
-        value: time.value,
-        of: time.unit,
-        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
-        tone: 'neutral',
-      },
-      {
-        key: 'attempt',
-        label: t('attempt'),
-        value: number === null ? '—' : String(number),
-        of: total === null ? '' : t('ofTotal', { total }),
-        hint: left === null ? blank : left > 0 ? t('leftCount', { count: left }) : t('noneLeft'),
-        tone: 'neutral',
-      },
-      {
-        key: 'delivered',
-        label: t('delivered'),
-        // The whole date as every other date of the screen; the clock goes in the line under it.
-        value: delivery ? this.regional.date(delivery) : '—',
-        of: '',
-        hint: delivery ? t('clock', { time: this.regional.time(delivery) }) : blank,
-        tone: 'neutral',
-      },
-    ];
-  });
-
   /** What the student earned with this attempt; null when there is nothing (or nothing confirmed). */
   readonly earnedXp = computed(() => {
     const xp = this.current()?.experience;
@@ -2313,6 +2254,26 @@ export class PracticalReviewPageComponent {
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
+  /**
+   * The attempt number, the total of the challenge, and how many attempts remain: the student
+   * needs them to know whether another attempt is still possible.
+   */
+  readonly summaryAttempt = computed(() => {
+    this.i18n.lang();
+    const number = this.attemptNumber();
+    const used = this.attemptsUsed();
+    const left = this.attemptsLeft();
+    return {
+      number,
+      total: used !== null && left !== null ? used + left : null,
+      leftText:
+        left === null
+          ? null
+          : left > 0
+            ? this.i18n.t('attemptResult.attempt.kpi.leftCount', { count: left })
+            : this.i18n.t('attemptResult.attempt.kpi.noneLeft'),
+    };
+  });
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
@@ -2377,6 +2338,13 @@ export class PracticalReviewPageComponent {
   });
 
   constructor() {
+    // A tab opened programmatically (a link, a test, a future shortcut) is visited too.
+    effect(() => {
+      const id = this.activeTab();
+      untracked(() => {
+        this.visitedTabs.update(visited => (visited.has(id) ? visited : new Set([...visited, id])));
+      });
+    });
     // On opening and on moving to another attempt, focus goes to the heading.
     afterRenderEffect(() => {
       this.attemptId();

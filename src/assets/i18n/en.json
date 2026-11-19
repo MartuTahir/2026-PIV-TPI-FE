@@ -126,6 +126,7 @@
       "formatLabel": "Format",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Write or import HTML with JavaScript. It runs in an isolated frame without external resources. Maximum 20 MB.",
       "convert": "Convert to HTML",
       "import": "Import .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Replace",
       "sourceLabel": {
         "markdown": "Content in Markdown",
-        "html": "Content in HTML"
+        "html": "Content in HTML",
+        "interactive": "Interactive HTML with JavaScript"
       },
       "placeholder": {
         "markdown": "# Title\n\nWrite in Markdown…",
-        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>"
+        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>",
+        "interactive": "<h2>Title</h2>\n<button onclick=\"alert('Hello')\">Try it</button>"
       },
       "previewLabel": "Preview",
       "otherFormatKept": "You also have text in the other format. The chosen format is saved.",
@@ -1301,6 +1304,11 @@
   },
   "practicalReview": {
     "reviewQueueLink": "See in the review queue",
+    "reviews": {
+      "failed": "We could not load the published review",
+      "failedBody": "The grade and result are still available. Try again in a moment."
+    },
+    "run": { "title": "Test run" },
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -1321,7 +1329,7 @@
         "description": "Check the grade and result for this attempt. Submission review explains the feedback; Your submission shows the saved code and execution."
       },
       "review": {
-        "title": "Submission review",
+        "title": "Feedback",
         "description": "Understand what was assessed and what you can improve. Technical correction, AI-use assessment and teacher marks are shown separately: they are not the same thing."
       },
       "technical": {
@@ -1332,7 +1340,7 @@
       "openTechnical": "View review",
       "openSubmission": "View your submission",
       "markNotice": "A teacher mark is available",
-      "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
+      "markNoticeBody": "Read its rationale and status in Feedback. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
       "noRun": "No execution data are published for this attempt. This does not mean that tests failed."
     },
@@ -1853,7 +1861,7 @@
           "description": "Check the grade and result of this attempt. The feedback, the teacher marks and the delivered code are in the tabs that follow."
         },
         "review": {
-          "title": "Submission review",
+          "title": "Feedback",
           "description": "The technical correction, the AI-use assessment and the teacher marks are shown separately: they are not the same thing."
         },
         "delivery": {
@@ -7350,7 +7358,7 @@
     },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -7399,7 +7407,8 @@
         "save": "Save key",
         "rotate": "Replace key",
         "delete": "Delete",
-        "makePrimary": "Make primary"
+        "makePrimary": "Make primary",
+        "cancel": "Cancel"
       },
       "deleteConfirm": {
         "title": "Delete the key",
@@ -7521,6 +7530,97 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
         "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
+      },
+      "codex": {
+        "title": "Connect your ChatGPT account",
+        "lead": "If you have ChatGPT Plus or Pro, you can use the Codex models in the assistant without creating an API key. You will authorize access on the ChatGPT page with a code.",
+        "connectedAs": "Your ChatGPT account is connected ({{ mask }}).",
+        "consent": {
+          "extra": "Your account's access tokens are stored encrypted, only for the assistant in your practice work. You can disconnect it any time by deleting it from your saved keys."
+        },
+        "actions": {
+          "connect": "Connect with ChatGPT",
+          "reconnect": "Reconnect ChatGPT",
+          "cancel": "Cancel",
+          "newCode": "Get a new code",
+          "retry": "Try again",
+          "dismiss": "Got it",
+          "disconnect": "Disconnect"
+        },
+        "steps": {
+          "title": "Follow these steps",
+          "open": "Open the ChatGPT page",
+          "openLink": "Open the ChatGPT page",
+          "newTab": "(opens in a new tab)",
+          "signIn": "Sign in with your ChatGPT Plus or Pro account. It is your personal account: you do not need to create an API key.",
+          "code": "Enter this code",
+          "codeLabel": "Verification code",
+          "copy": "Copy code",
+          "copied": "Code copied",
+          "copyError": "Could not copy: select the code and copy it by hand.",
+          "confirm": "Confirm access and come back to this tab. The connection completes on its own."
+        },
+        "status": {
+          "starting": "Requesting a code from ChatGPT…",
+          "waiting": "Waiting for you to authorize access…",
+          "timeLeft": "The code expires in",
+          "timeExpired": "Expired",
+          "connected": "Done! Your ChatGPT account is connected."
+        },
+        "errors": {
+          "expired": "The code expired or is no longer valid. Get a new one.",
+          "startFailed": "We could not get a code from ChatGPT. Try again in a few minutes.",
+          "pollFailed": "We lost the connection while waiting for your authorization. Try again.",
+          "inProgress": {
+            "seconds": "A ChatGPT connection is already in progress. Try again in {{ count }} s.",
+            "minutes": "A ChatGPT connection is already in progress. Try again in {{ count }} min.",
+            "unknown": "A ChatGPT connection is already in progress. Wait a few minutes and try again."
+          },
+          "generic": "We could not connect your ChatGPT account. Try again."
+        },
+        "stepper": {
+          "consent": "Accept",
+          "authorize": "Authorize",
+          "done": "Done"
+        }
+      },
+      "providers": {
+        "title": "AI providers"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "connected": "Connected",
+        "idle": "Not connected"
+      },
+      "count": "{{ connected }} of {{ total }} connected",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "provider": {
+        "method": {
+          "account": "Sign in",
+          "key": "API key"
+        },
+        "status": {
+          "connected": "Connected",
+          "idle": "Not connected"
+        },
+        "connect": "Connect",
+        "manage": "Manage",
+        "connectAria": "Connect {{ provider }}",
+        "manageAria": "Manage {{ provider }}"
+      },
+      "empty": {
+        "title": "No providers match this filter",
+        "text": "Try another filter to see your providers.",
+        "clear": "Clear filters"
+      },
+      "drawer": {
+        "close": "Close",
+        "stored": "Saved key: {{ mask }}"
       }
     }
   },
@@ -15607,6 +15707,10 @@
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
+          },
+          "rowActions": {
+            "header": "Actions",
+            "viewDetail": "View detail"
           }
         }
       },
@@ -15687,7 +15791,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
-          "successToast": "Parameter {{ key }} was updated successfully.",
+          "successToast": "Parameter “{{ name }}” was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -15720,7 +15824,7 @@
           "descriptionPlaceholder": "Explains what the parameter controls"
         },
         "history": {
-          "title": "History of {{ key }}",
+          "title": "History of “{{ name }}”",
           "close": "Close history",
           "versionsOne": "1 version",
           "versionsOther": "{{ count }} versions",
@@ -15728,7 +15832,7 @@
           "errorTitle": "The history could not be loaded",
           "retry": "Retry",
           "emptyTitle": "No history",
-          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "emptyBody": "No additional changes are recorded for “{{ name }}”.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
           "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
@@ -15761,13 +15865,14 @@
             "all": "All"
           },
           "noMatch": "No parameter matches the search.",
+          "technicalKey": "Technical key of",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}",
+          "rowActionsAria": "Actions for “{{ name }}”",
           "title": "Global parameters",
           "dynamicBadge": "Dynamic",
           "noMicroBadge": "Not connected yet",
@@ -15790,7 +15895,7 @@
           "forbidden": "The parameter could not be created in this context. Check your permissions and the active organization.",
           "conflict": "A definition with this key already exists. To change its value, edit the parameter from the catalog.",
           "alreadyCreatedTag": "Already created",
-          "successToast": "Parameter {{ key }} was created successfully.",
+          "successToast": "Parameter “{{ name }}” was created successfully.",
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
@@ -15970,7 +16075,7 @@
         },
         "restore": {
           "actionLabel": "Restore shared value",
-          "modalTitle": "Restore the shared value of {{ key }}",
+          "modalTitle": "Restore the shared value of “{{ name }}”",
           "modalMessage": "Your organization's own value is removed and the shared value applies again. The parameter is not deleted.",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -15978,14 +16083,14 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Restore shared value",
           "cancelButton": "Cancel",
-          "successToast": "The shared value of {{ key }} was restored.",
+          "successToast": "The shared value of “{{ name }}” was restored.",
           "requestErrorTitle": "Could not restore the shared value",
           "forbidden": "You do not have permission to restore the shared value of parameters.",
           "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         },
         "delete": {
           "actionLabel": "Delete",
-          "modalTitle": "Delete parameter {{ key }}",
+          "modalTitle": "Delete parameter “{{ name }}”",
           "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -15993,7 +16098,7 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Delete parameter",
           "cancelButton": "Cancel",
-          "successToast": "Parameter {{ key }} was successfully deleted.",
+          "successToast": "Parameter “{{ name }}” was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
         },
@@ -16112,6 +16217,7 @@
             "titleMany": "{{ count }} high-risk students",
             "detail": "Course {{ course }}",
             "action": "View students",
+            "actionSummary": "View academic summary",
             "titlePlatformOne": "1 high-risk enrollment",
             "titlePlatformMany": "{{ count }} high-risk enrollments",
             "detailPlatform": "Whole platform"
@@ -16165,7 +16271,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} updated"
+          "parameterChanged": "Parameter “{{ name }}” updated"
         },
         "riskChart": {
           "title": "Students’ academic risk",
@@ -16173,6 +16279,7 @@
           "medium": "Medium risk",
           "low": "Low risk",
           "link": "View teacher panel",
+          "linkSummary": "View academic summary",
           "view": {
             "label": "Risk view",
             "chart": "Chart",
@@ -16180,6 +16287,7 @@
           },
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
+          "levelLinkSummary": "{{ level }}: {{ count }} students, view the academic summary",
           "share": "{{ share }} % of students with a computed risk",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
@@ -18068,6 +18176,7 @@
     },
     "courseParameters": {
       "title": "Course parameters",
+      "technicalKey": "Technical key of",
       "lead": "Values the course applies. Those that are not customized inherit the system value.",
       "listLabel": "Course parameters",
       "loading": "Loading course parameters...",
@@ -21207,6 +21316,7 @@
     "parameters": {
       "title": "Parameters",
       "subtitle": "Review and change the course parameters.",
+      "technicalKey": "Technical key of",
       "revision": "Revision {{ revision }}",
       "loading": "Loading parameters...",
       "errorTitle": "We couldn't load the parameters",
@@ -22480,6 +22590,11 @@
           "one": "1 link set up",
           "many": "{{ count }} links and channels set up"
         },
+        "gameRoom": {
+          "title": "Game Room",
+          "summaryOn": "Enabled",
+          "summaryOff": "Disabled"
+        },
         "integrations": {
           "title": "Integrations",
           "none": "No connected services",
@@ -22502,6 +22617,13 @@
           "modified": "Modified",
           "invalid": "Has errors"
         }
+      },
+      "gameRoom": {
+        "switch": "Game Room",
+        "warningTitle": "Game Room for adults only",
+        "warningMessage": "The game room is only for people aged 18 or older.",
+        "confirm": "Enable",
+        "cancel": "Cancel"
       },
       "leave": {
         "title": "Unsaved changes",
@@ -22870,6 +22992,7 @@
       "aria": "Section resources",
       "title": "Resources",
       "openFileAria": "View the file {{ title }}",
+      "openInteractiveHtmlAria": "Open the interactive activity {{ title }} in a new tab",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
@@ -22886,6 +23009,7 @@
     "content": {
       "types": {
         "FILE": "File",
+        "HTML_INTERACTIVE": "Interactive HTML",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "GitHub repository"
@@ -23088,7 +23212,9 @@
       "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
       "repositoryHint": "Choose which files and folders of a GitHub repository your students see before publishing it. It also works for private repositories.",
       "chooseRepository": "Choose the repository content",
-      "writeHtml": "Write HTML code"
+      "writeHtml": "Write HTML code",
+      "interactiveHtmlHint": "Upload a self-contained HTML file. Scripts run in an isolated frame; external resources are blocked. Maximum 20 MB.",
+      "interactiveHtmlFileType": "Choose a file with an .html or .htm extension."
     },
     "restrictionEditor": {
       "saveErrorTitle": "Couldn't save the changes",
@@ -26142,6 +26268,10 @@
         "maxSize": "Up to {{ mb }} MB",
         "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Interactive HTML activity",
+      "kind": "Interactive HTML"
     },
     "aiSections": {
       "providers": "LLM providers",
@@ -32172,7 +32302,8 @@
         "unconfirmed": "Could not be confirmed."
       },
       "xp": {
-        "none": "You did not earn XP in this attempt."
+        "none": "You did not earn XP in this attempt.",
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
       },
       "lives": {
         "lost": "You lost a life.",
@@ -35961,7 +36092,13 @@
   },
   "courseSwitcher": {
     "label": "Course",
-    "otherCourses": "Other courses"
+    "otherCourses": "Other courses",
+    "pill": {
+      "level": "Level",
+      "lives": "Lives: {{ count }}",
+      "coins": "Coins: {{ count }}",
+      "switchCourse": "Switch course"
+    }
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
@@ -43822,27 +43959,33 @@
     "rewardPendingDelayed": "Your reward has been recorded and will be credited shortly.",
     "rewardFailed": "Could not credit coins at this time.",
     "cooldownActive": "Chest cooling down. Next attempt in {{ time }}.",
-    "disabled": "Chest is disabled in this course."
+    "disabled": "Chest is disabled in this course.",
+    "cooldownHidden": "The chest is recharging. Check back later."
   },
   "chestSettings": {
     "title": "Treasure chest settings",
-    "intro": "Configure rewards and cooldown times for this course's chest challenge.",
+    "intro": "Choose the reward, time between attempts and what students see.",
     "enabled": "Chest enabled",
-    "enabledHint": "Allows students to find and play the chest minigame on course islands.",
-    "rewardCoins": "Reward coins on win",
-    "rewardCoinsHint": "Number of coins the student earns if they find the matching pair (minimum 1).",
-    "cooldownHours": "Base cooldown time (hours)",
-    "cooldownHoursHint": "Base interval between attempts (minimum 1 hour). Each student has an automatic ±25% variation to avoid syncing.",
-    "limitedDuration": "Limited chest duration",
-    "limitedDurationHint": "If active, the chest will expire if the student does not open it within the set window.",
-    "expirationHours": "Availability window (hours)",
+    "enabledHint": "Enable the minigame on course islands.",
+    "rewardCoins": "Coins per win",
+    "rewardCoinsHint": "For finding the matching pair. Between 1 and 100.",
+    "cooldownHours": "Hours",
+    "cooldownHoursHint": "Time from playing until another chest appears. At least 1 minute; may vary by student.",
+    "limitedDuration": "Expire unopened chests",
+    "limitedDurationHint": "Once it appears, students have this long to open it; then they wait again.",
+    "expirationHours": "Hours",
     "expirationHoursHint": "Hours the chest remains available to be opened before expiring.",
-    "infoCalloutTitle": "Spawn and automatic desynchronization",
-    "infoCalloutBody": "The chest will be available in the shop of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
+    "infoCalloutTitle": "One attempt per course",
+    "infoCalloutBody": "Students can open the chest on any island. Opening it starts a wait before playing again on any island in the course. Waiting times vary between students so chests do not all appear at once.",
     "savedToast": "Chest configuration saved successfully.",
     "saveError": "Could not save chest configuration. Check your connection and try again.",
     "loadErrorTitle": "Error loading configuration",
-    "loadErrorBody": "Could not retrieve current chest configuration."
+    "loadErrorBody": "Could not retrieve current chest configuration.",
+    "cooldownTitle": "Wait after playing",
+    "minutes": "Minutes",
+    "showCountdown": "Show students the remaining time",
+    "showCountdownHint": "Let students see how long until their next chest.",
+    "minimumDuration": "Choose at least 1 minute for each active duration."
   },
   "helpCenter": {
     "title": "Help center",
@@ -44392,7 +44535,7 @@
         "areas": {
           "0": {
             "title": "Course",
-            "body": "The course whose students you see or, if your account allows it, the whole platform."
+            "body": "The course whose students you see."
           },
           "1": {
             "title": "Risk summary",
@@ -45148,6 +45291,8 @@
       "region": "Your courses",
       "emptyTitle": "You have no active courses",
       "emptyDescription": "Once you have an active course, its game rooms will show up here.",
+      "noneEnabledTitle": "No course has the game room enabled",
+      "noneEnabledDescription": "The teaching team can enable it in the course settings.",
       "toCourses": "Go to my courses",
       "enter": "View rooms",
       "enterAria": "View the rooms of {{ name }}"
@@ -45193,7 +45338,9 @@
       "genericDescription": "Check your connection and try again.",
       "retry": "Retry",
       "unavailableTitle": "The casino is not available in this course",
-      "unavailableDescription": "The course may not have the casino enabled yet. Try again later."
+      "unavailableDescription": "The course may not have the casino enabled yet. Try again later.",
+      "disabledTitle": "Game room not enabled",
+      "disabledDescription": "This course does not have the game room enabled."
     },
     "bank": {
       "title": "Course bank",
@@ -45335,6 +45482,7 @@
       "stateConflict": "The room does not allow that action in its current status. Reload the page to see where it stands.",
       "roomNotFound": "The room no longer exists. Go back to the rooms list.",
       "gameNotAvailable": "That game is not available yet.",
+      "disabledForCourse": "This course does not have the game room enabled.",
       "invalidField": "Check \"{{ field }}\": the value is not valid.",
       "invalid": "Some values are not valid. Check the form.",
       "forbidden": "You are not allowed to do this in this course.",
