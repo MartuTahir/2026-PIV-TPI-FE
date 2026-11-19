@@ -14,6 +14,14 @@
       <generic-badge tone="success">{{ 'courses.calibration.active.badge' | t }}</generic-badge>
       {{ 'courses.calibration.active.since' | t: { date: date(current.activated_at) } }}
     </p>
+    @if (current.skills_outdated) {
+      <generic-callout
+        tone="warning"
+        [title]="'courses.calibration.active.skillsOutdatedTitle' | t"
+      >
+        {{ 'courses.calibration.active.skillsOutdated' | t }}
+      </generic-callout>
+    }
   } @else {
     <p class="muted">{{ 'courses.calibration.active.none' | t }}</p>
   }

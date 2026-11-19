@@ -25032,6 +25032,8 @@
         "title": "Active calibration",
         "badge": "Active",
         "since": "Active since {{ date }}.",
+        "skillsOutdatedTitle": "Recalibration needed",
+        "skillsOutdated": "The course skills changed after this calibration. The AI keeps grading with the skills it was calibrated with. Calibrate again (below) so the current skills take effect.",
         "none": "The course has no active calibration yet. Until then, AI does not grade with the course evaluator."
       },
       "readiness": {
