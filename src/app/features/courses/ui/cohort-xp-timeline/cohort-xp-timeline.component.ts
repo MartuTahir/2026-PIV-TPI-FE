@@ -216,8 +216,8 @@ export class CohortXpTimelineComponent {
       const columns: GenericTableColumn[] = [
         { key: 'period', header: this.i18n.t(`${KEYS}.weekColumn`) },
         { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
-        { key: 'change', header: 'Cambio vs. semana anterior', align: 'right' },
-        { key: 'accumulated', header: 'XP acumulada', align: 'right' },
+        { key: 'change', header: this.i18n.t(`${KEYS}.changeColumn`), align: 'right' },
+        { key: 'accumulated', header: this.i18n.t(`${KEYS}.accumulatedColumn`), align: 'right' },
       ];
       let runningTotal = 0;
       const rows: GenericTableRow[] = points.map((pt, index) => {
@@ -227,15 +227,17 @@ export class CohortXpTimelineComponent {
           delta === null
             ? '—'
             : delta > 0
-              ? `↑ +${this.valueFormat()(delta)} XP`
+              ? this.i18n.t(`${KEYS}.xpDeltaUp`, { value: this.valueFormat()(delta) })
               : delta < 0
-                ? `↓ -${this.valueFormat()(Math.abs(delta))} XP`
-                : '0 XP';
+                ? this.i18n.t(`${KEYS}.xpDeltaDown`, {
+                    value: this.valueFormat()(Math.abs(delta)),
+                  })
+                : this.i18n.t(`${KEYS}.xpValue`, { value: '0' });
         return {
           period: pt.label,
-          xp: `${this.valueFormat()(pt.value)} XP`,
+          xp: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
           change: changeText,
-          accumulated: `${this.valueFormat()(runningTotal)} XP`,
+          accumulated: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(runningTotal) }),
         };
       });
       return { columns, rows };

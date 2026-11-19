@@ -36440,7 +36440,12 @@
             "lastOneYear": "Last year",
             "lastYears": "Last {{ count }} years",
             "yearOption": "Year {{ year }}"
-          }
+          },
+          "changeColumn": "Change vs. previous week",
+          "accumulatedColumn": "Accumulated XP",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP"
         },
         "error": {
           "title": "We couldn't load the summary",

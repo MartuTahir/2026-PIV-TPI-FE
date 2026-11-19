@@ -36577,7 +36577,12 @@
             "lastOneYear": "Último ano",
             "lastYears": "Últimos {{ count }} anos",
             "yearOption": "Ano {{ year }}"
-          }
+          },
+          "changeColumn": "Variação vs. semana anterior",
+          "accumulatedColumn": "XP acumulada",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP"
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",
