@@ -25,6 +25,7 @@ import { AccountingService } from '../../../accounting/data-access/accounting.se
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import {
   StudentCourse,
+  isCohortVisibleToStudent,
   toStudentCourse,
 } from '../../../courses/data-access/student-courses.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
@@ -375,7 +376,11 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     const currentUser = this.auth.currentUser();
 
     const mapped = cohorts
-      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .filter(
+        cohort =>
+          (cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED') &&
+          isCohortVisibleToStudent(cohort),
+      )
       .map(cohort => {
         const acc = courseAccountingMap.get(cohort.id);
         return toStudentCourse(cohort, acc, undefined, undefined, currentUser);

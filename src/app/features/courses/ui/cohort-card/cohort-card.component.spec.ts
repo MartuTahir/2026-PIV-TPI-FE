@@ -181,11 +181,7 @@ describe('CohortCardComponent', () => {
       expect(opened).toEqual([]);
     });
 
-    it('offers to clone in the list view too, without opening the course', () => {
-      const cloned: CourseCohortItem[] = [];
-      const opened: CourseCohortItem[] = [];
-      component.cloneCohort.subscribe(cohort => cloned.push(cohort));
-      component.viewCohort.subscribe(cohort => opened.push(cohort));
+    it('does not offer to clone in the list view, even when canClone is true', () => {
       fixture.componentRef.setInput('view', 'list');
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('canClone', true);
@@ -194,19 +190,7 @@ describe('CohortCardComponent', () => {
       const clone = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
         button => button.textContent?.includes('Clonar'),
       );
-      expect(clone).toBeDefined();
-      clone?.click();
-
-      expect(cloned).toEqual([mockCohortActive]);
-      expect(opened).toEqual([]);
-    });
-
-    it('does not offer to clone in the list view to someone who cannot create courses', () => {
-      fixture.componentRef.setInput('view', 'list');
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      expect(compiled.textContent).not.toContain('Clonar');
+      expect(clone).toBeUndefined();
     });
 
     it('does not offer to clone when the person cannot create courses or only reads the course', () => {

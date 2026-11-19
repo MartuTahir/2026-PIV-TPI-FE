@@ -5,6 +5,7 @@ import {
   courseCategoryOf,
   filterStudentCourses,
   freeLivesOf,
+  isCohortVisibleToStudent,
   toStudentCourse,
 } from './student-courses.models';
 
@@ -186,7 +187,7 @@ describe('toStudentCourse', () => {
     expect(mapped.period).toBe('sin fecha – 30/06/2026');
   });
 
-  it('maps visibility from cohort settings', () => {
+  it('maps visibility from cohort settings and top-level visibility', () => {
     const publicCohort = toStudentCourse({
       id: 'c-pub',
       courseBaseName: 'Matemática',
@@ -206,6 +207,33 @@ describe('toStudentCourse', () => {
       settings: { visibility: 'PRIVATE' },
     });
     expect(privateCohort.visibility).toBe('PRIVATE');
+
+    const topPrivateCohort = toStudentCourse({
+      id: 'c-top-priv',
+      courseBaseName: 'Álgebra',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
+      visibility: 'PRIVATE',
+    } as Parameters<typeof toStudentCourse>[0]);
+    expect(topPrivateCohort.visibility).toBe('PRIVATE');
+  });
+});
+
+describe('isCohortVisibleToStudent', () => {
+  it('returns true when visibility is explicitly PUBLIC', () => {
+    expect(isCohortVisibleToStudent({ settings: { visibility: 'PUBLIC' } })).toBe(true);
+    expect(isCohortVisibleToStudent({ visibility: 'PUBLIC' })).toBe(true);
+  });
+
+  it('returns false when visibility is configured as PRIVATE', () => {
+    expect(isCohortVisibleToStudent({ settings: { visibility: 'PRIVATE' } })).toBe(false);
+    expect(isCohortVisibleToStudent({ visibility: 'PRIVATE' })).toBe(false);
+  });
+
+  it('defaults to true when visibility is not configured as PRIVATE', () => {
+    expect(isCohortVisibleToStudent({})).toBe(true);
+    expect(isCohortVisibleToStudent({ settings: {} })).toBe(true);
   });
 });
 

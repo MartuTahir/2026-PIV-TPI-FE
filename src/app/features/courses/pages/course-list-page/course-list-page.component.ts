@@ -84,7 +84,11 @@ import {
 } from '../../data-access/http-error.utils';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
-import { StudentCourseTab, toStudentCourse } from '../../data-access/student-courses.models';
+import {
+  StudentCourseTab,
+  isCohortVisibleToStudent,
+  toStudentCourse,
+} from '../../data-access/student-courses.models';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import type { CourseImportRunState } from '../../data-access/course-import/course-import.orchestrator';
 import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
@@ -714,7 +718,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
           .filter(
             cohort =>
               (cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED') &&
-              cohort.settings?.['visibility'] !== 'PRIVATE',
+              isCohortVisibleToStudent(cohort),
           )
       : [],
   );

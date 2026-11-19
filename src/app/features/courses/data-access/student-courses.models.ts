@@ -157,6 +157,30 @@ export interface CourseStatsSource {
   readonly levelXp?: number;
 }
 
+/**
+ * Whether a cohort is visible to students according to its visibility setting.
+ * A cohort configured as PRIVATE (teachers only) is hidden from students even if they are enrolled in it.
+ */
+export function isCohortVisibleToStudent(cohort: {
+  visibility?: string;
+  settings?: Record<string, unknown> | null;
+}): boolean {
+  const raw = cohort as Record<string, unknown>;
+  const topVis =
+    typeof raw['visibility'] === 'string' ? raw['visibility'].toUpperCase() : undefined;
+  if (topVis === 'PRIVATE') return false;
+  if (topVis === 'PUBLIC') return true;
+
+  const settVis =
+    typeof cohort.settings?.['visibility'] === 'string'
+      ? cohort.settings['visibility'].toUpperCase()
+      : undefined;
+  if (settVis === 'PRIVATE') return false;
+  if (settVis === 'PUBLIC') return true;
+
+  return true;
+}
+
 /** Maps a cohort of the authenticated student onto the card model. */
 export function toStudentCourse(
   cohort: MyCohortSummary,
@@ -239,9 +263,11 @@ export function toStudentCourse(
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     visibility:
-      cohort.settings?.['visibility'] === 'PRIVATE'
+      cohort.settings?.['visibility'] === 'PRIVATE' ||
+      (rawCohort['visibility'] as string)?.toUpperCase() === 'PRIVATE'
         ? 'PRIVATE'
-        : cohort.settings?.['visibility'] === 'PUBLIC'
+        : cohort.settings?.['visibility'] === 'PUBLIC' ||
+            (rawCohort['visibility'] as string)?.toUpperCase() === 'PUBLIC'
           ? 'PUBLIC'
           : undefined,
     color,

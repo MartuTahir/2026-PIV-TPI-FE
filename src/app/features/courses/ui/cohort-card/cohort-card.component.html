@@ -102,15 +102,11 @@
       </div>
 
       <div class="row-head-side">
-        <div class="row-action">
-          @if (!canMutate()) {
+        @if (!canMutate()) {
+          <div class="row-action">
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
-          } @else if (canClone()) {
-            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort($event)">
-              {{ 'courses.card.clone' | t }}
-            </generic-button>
-          }
-        </div>
+          </div>
+        }
         <generic-icon name="chevron" [size]="16" class="row-chevron" />
       </div>
     </div>

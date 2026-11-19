@@ -260,7 +260,8 @@
               [attr.aria-label]="'resourceWizard.content.typeLabel' | t"
             >
               @for (choice of kindChoices(); track choice.value) {
-                <generic-button
+                <button
+                  genericButton
                   variant="secondary"
                   type="button"
                   role="radio"
@@ -275,7 +276,7 @@
                     <generic-icon [name]="choice.icon" [size]="20" />
                   </span>
                   <span class="kind-title">{{ choice.title }}</span>
-                </generic-button>
+                </button>
               }
             </div>
           } @else {

@@ -21499,8 +21499,8 @@
       "searchPlaceholder": "Buscar curso o materia...",
       "searchClear": "Limpiar búsqueda",
       "sortAria": "Ordenar cursos",
-      "sortRecent": "Ordenar por último acceso",
-      "sortName": "Ordenar por nombre",
+      "sortRecent": "Último acceso",
+      "sortName": "Nombre (A-Z)",
       "view": {
         "group": "Modo de visualización",
         "cards": "Tarjeta",

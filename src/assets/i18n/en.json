@@ -21499,8 +21499,8 @@
       "searchPlaceholder": "Search course or subject...",
       "searchClear": "Clear search",
       "sortAria": "Sort courses",
-      "sortRecent": "Sort by last access",
-      "sortName": "Sort by name",
+      "sortRecent": "Last accessed",
+      "sortName": "Name (A-Z)",
       "view": {
         "group": "Display mode",
         "cards": "Cards",
