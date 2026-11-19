@@ -38742,8 +38742,33 @@
             "lastMonths": "Últimos {{ count }} meses",
             "lastOneYear": "Último año",
             "lastYears": "Últimos {{ count }} años",
-            "yearOption": "Año {{ year }}"
-          }
+            "yearOption": "Año {{ year }}",
+            "lastWeekOne": "Última semana",
+            "lastWeeksMany": "Últimas {{ count }} semanas",
+            "lastMonthOne": "Último mes",
+            "lastMonthsMany": "Últimos {{ count }} meses",
+            "lastYearOne": "Último año",
+            "lastYearsMany": "Últimos {{ count }} años",
+            "view": "Vista"
+          },
+          "changeColumn": "Cambio vs. semana anterior",
+          "accumulatedColumn": "XP acumulada",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Cambio vs. mes anterior",
+          "changeColumnYear": "Cambio vs. año anterior",
+          "monthColumn": "Mes",
+          "yearColumn": "Año",
+          "noDataMonth": {
+            "title": "Todavía no hay XP en estos meses",
+            "description": "Cuando sumes XP, la vas a ver acá mes a mes."
+          },
+          "noDataYear": {
+            "title": "Todavía no hay XP en estos años",
+            "description": "Cuando sumes XP, la vas a ver acá año a año."
+          },
+          "periodSummary": "{{ range }}, hasta el {{ to }}"
         },
         "error": {
           "title": "No pudimos cargar el resumen",

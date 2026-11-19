@@ -38742,8 +38742,33 @@
             "lastMonths": "Last {{ count }} months",
             "lastOneYear": "Last year",
             "lastYears": "Last {{ count }} years",
-            "yearOption": "Year {{ year }}"
-          }
+            "yearOption": "Year {{ year }}",
+            "lastWeekOne": "Last week",
+            "lastWeeksMany": "Last {{ count }} weeks",
+            "lastMonthOne": "Last month",
+            "lastMonthsMany": "Last {{ count }} months",
+            "lastYearOne": "Last year",
+            "lastYearsMany": "Last {{ count }} years",
+            "view": "View"
+          },
+          "changeColumn": "Change vs. previous week",
+          "accumulatedColumn": "Accumulated XP",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Change vs. previous month",
+          "changeColumnYear": "Change vs. previous year",
+          "monthColumn": "Month",
+          "yearColumn": "Year",
+          "noDataMonth": {
+            "title": "No XP in these months yet",
+            "description": "Once you earn XP, you will see it here month by month."
+          },
+          "noDataYear": {
+            "title": "No XP in these years yet",
+            "description": "Once you earn XP, you will see it here year by year."
+          },
+          "periodSummary": "{{ range }}, through {{ to }}"
         },
         "error": {
           "title": "We couldn't load the summary",
