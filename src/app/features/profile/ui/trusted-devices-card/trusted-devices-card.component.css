@@ -108,3 +108,20 @@
 .details p {
   margin: 0;
 }
+
+/* Phones: title and bulk action stack, and the list stays below them. */
+@media (width <= 640px) {
+  .srow.stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srow.stacked > .srow-actions {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  .srow.stacked > .srow-body {
+    grid-row: 3;
+  }
+}

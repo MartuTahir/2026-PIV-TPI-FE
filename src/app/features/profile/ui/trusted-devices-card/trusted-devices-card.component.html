@@ -8,6 +8,19 @@
     <h3 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h3>
     <app-help-hint [topic]="help.trustedDevices" />
   </div>
+  @if (rows().length > 0) {
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="secondary"
+        size="sm"
+        [disabled]="busy()"
+        (click)="askAll()"
+      >
+        {{ 'profile.trustedDevices.revokeAll' | t }}
+      </generic-button>
+    </div>
+  }
   <div class="srow-body body">
     @if (loadFailed() && !list()) {
       <generic-callout tone="danger" [title]="'profile.trustedDevices.loadErrorTitle' | t">
@@ -165,19 +178,6 @@
       }
     }
   </div>
-  @if (rows().length > 0) {
-    <div class="srow-actions">
-      <generic-button
-        [block]="true"
-        variant="secondary"
-        size="sm"
-        [disabled]="busy()"
-        (click)="askAll()"
-      >
-        {{ 'profile.trustedDevices.revokeAll' | t }}
-      </generic-button>
-    </div>
-  }
 </section>
 
 <generic-confirm-modal
