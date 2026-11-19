@@ -24,7 +24,7 @@
       <div class="xp-timeline-actions" disclosureActions>
         <generic-segmented
           size="sm"
-          [label]="'dashboards.course.summary.xp.filters.unit' | t"
+          [label]="'dashboards.course.summary.xp.filters.view' | t"
           [options]="viewOptions()"
           [value]="viewMode()"
           (valueChange)="setViewMode($event)"
@@ -128,9 +128,9 @@
           @let chart = figmaBarChart();
           <div class="xp-figma-chart" role="img" [attr.aria-label]="caption()">
             <div class="xp-figma-yaxis" aria-hidden="true">
-              <span>{{ chart.max }}</span>
-              <span>{{ chart.mid }}</span>
-              <span>0</span>
+              <span>{{ chart.maxText }}</span>
+              <span>{{ chart.midText }}</span>
+              <span>{{ chart.zeroText }}</span>
             </div>
             <div class="xp-figma-plot">
               <div class="xp-figma-grid" aria-hidden="true">
@@ -161,8 +161,7 @@
           </div>
         } @else {
           <app-dashboard-accessible-chart
-            [chartType]="showFilters() ? 'bar' : activeChartType()"
-            [allowedViews]="showFilters() ? ['bar'] : undefined"
+            [chartType]="activeChartType()"
             [caption]="caption()"
             [chartData]="chartData()"
             [tableData]="tableData()"

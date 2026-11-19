@@ -38689,7 +38689,8 @@
             "lastMonthOne": "Last month",
             "lastMonthsMany": "Last {{ count }} months",
             "lastYearOne": "Last year",
-            "lastYearsMany": "Last {{ count }} years"
+            "lastYearsMany": "Last {{ count }} years",
+            "view": "View"
           },
           "changeColumn": "Change vs. previous week",
           "accumulatedColumn": "Accumulated XP",

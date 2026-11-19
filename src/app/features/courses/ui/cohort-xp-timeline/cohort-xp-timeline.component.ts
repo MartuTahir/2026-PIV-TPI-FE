@@ -171,7 +171,7 @@ export class CohortXpTimelineComponent {
     const validUnit = unit as XpPeriodUnit;
     this.periodUnit.set(validUnit);
     const opts = this.targetOptions();
-    const target = opts[0]?.value ?? '1';
+    const target = opts.some(o => o.value === '12') ? '12' : (opts[0]?.value ?? '12');
     this.selectedTarget.set(target);
     this.filterRangeChange.emit({ unit: validUnit, target });
   }
@@ -284,24 +284,25 @@ export class CohortXpTimelineComponent {
 
   protected readonly displayPoints = computed<GenericChartPoint[]>(() => {
     const limit = Math.max(1, Number(this.selectedTarget()) || 12);
-    return this.chartData()
-      .filter(pt => pt.value > 0)
-      .slice(-limit);
+    return this.chartData().slice(-limit);
   });
+
+  protected readonly hasNonZeroData = computed(() => this.displayPoints().some(pt => pt.value > 0));
 
   protected readonly figmaBarChart = computed(() => {
     const points = this.displayPoints();
     const rawMax = Math.max(100, ...points.map(p => p.value));
     const max = Math.ceil(rawMax / 100) * 100;
     const mid = Math.round(max / 2);
+    const fmt = this.valueFormat();
     const bars = points.map((pt, index) => ({
       label: pt.label,
       value: pt.value,
-      valueText: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
+      valueText: this.i18n.t(`${KEYS}.xpValue`, { value: fmt(pt.value) }),
       heightPct: Math.max(pt.value > 0 ? 4 : 0, Math.round((pt.value / max) * 100)),
       isCurrent: index === points.length - 1,
     }));
-    return { max, mid, bars };
+    return { maxText: fmt(max), midText: fmt(mid), zeroText: fmt(0), bars };
   });
 
   protected setViewMode(mode: string): void {
@@ -310,12 +311,17 @@ export class CohortXpTimelineComponent {
 
   protected readonly figmaTableRows = computed(() => {
     this.i18n.lang();
-    const points = this.displayPoints();
-    const maxXp = Math.max(1, ...points.map(p => p.value));
+    const timeline = this.timeline();
+    const limit = Math.max(1, Number(this.selectedTarget()) || 12);
+    const points =
+      this.showFilters() && timeline?.status === 'AVAILABLE'
+        ? transformTimelineForPeriod(timeline, this.periodUnit(), this.i18n.locale()).slice(-limit)
+        : this.displayPoints().map(p => ({ label: p.label, xp: p.value }));
+    const maxXp = Math.max(1, ...points.map(p => Math.max(0, p.xp)));
     let runningTotal = 0;
     const computedRows = points.map((pt, index) => {
-      runningTotal += pt.value;
-      const delta = index === 0 ? null : pt.value - points[index - 1].value;
+      runningTotal += pt.xp;
+      const delta = index === 0 ? null : pt.xp - points[index - 1].xp;
       const isCurrent = index === points.length - 1;
       const deltaTone: 'positive' | 'negative' | 'neutral' =
         delta === null || delta === 0 ? 'neutral' : delta > 0 ? 'positive' : 'negative';
@@ -331,8 +337,8 @@ export class CohortXpTimelineComponent {
               : this.i18n.t(`${KEYS}.xpValue`, { value: '0' });
       return {
         label: pt.label,
-        xpText: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
-        barPct: Math.round((pt.value / maxXp) * 100),
+        xpText: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.xp) }),
+        barPct: Math.max(0, Math.round((Math.max(0, pt.xp) / maxXp) * 100)),
         deltaText,
         deltaTone,
         isCurrent,
