@@ -115,7 +115,7 @@ describe('AssistantUsageBudgetSectionComponent states', () => {
     const host = render({ budget: STORED });
 
     expect(host.querySelector('[data-testid="usage-budget-maxTurns"]')).not.toBeNull();
-    expect(host.querySelectorAll('[data-testid^="usage-budget-"]').length).toBe(1);
+    expect(host.querySelectorAll('.field').length).toBe(1);
     expect(host.querySelectorAll('generic-segmented').length).toBe(1);
     expect(host.querySelectorAll('generic-input').length).toBe(1);
     expect(host.querySelector('.scope-note')?.textContent).toContain('Ask');

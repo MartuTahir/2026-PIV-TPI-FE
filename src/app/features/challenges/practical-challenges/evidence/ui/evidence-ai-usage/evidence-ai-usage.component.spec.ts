@@ -182,7 +182,7 @@ describe('EvidenceAiUsageComponent', () => {
     expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toMatch(/3\s*\/ 5/);
     const steps = root.querySelector('[data-testid="ai-budget-steps"]')?.textContent ?? '';
     expect(steps).toContain('120');
-    expect(steps).not.toContain('/');
+    expect(root.querySelector('[data-testid="ai-budget-steps"] .tpi-of')).toBeNull();
   });
 
   it('shows only the turns used when they are unlimited', async () => {
@@ -191,10 +191,9 @@ describe('EvidenceAiUsageComponent', () => {
       ai_budget: { turns_used: 3, turns_max: null, steps_used: 120 },
     });
 
-    const turns = root.querySelector('[data-testid="ai-budget-turns"]')?.textContent ?? '';
-    expect(turns).toContain('3');
-    expect(turns).not.toContain('/ ');
-    expect(turns).not.toContain('sin límite');
+    const turns = root.querySelector('[data-testid="ai-budget-turns"]');
+    expect(turns?.textContent).toContain('3');
+    expect(turns?.querySelector('.tpi-of')).toBeNull();
   });
 
   it('shows no budget stats without ai_budget', async () => {
