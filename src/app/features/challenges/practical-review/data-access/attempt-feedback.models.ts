@@ -506,6 +506,10 @@ export interface MotorAttemptCriterion {
   scoringGuidance?: string | null;
   /** Language of the stored LLM feedback (`es` | `en` | `pt`); null for deterministic or legacy. */
   feedbackLanguage?: string | null;
+  /** Entry kind (`CRITERION` or `DIMENSION`); absent on original criteria and older backends. */
+  kind?: string | null;
+  /** Whether a dimension was zeroed by the correctness threshold cap; null/absent for criteria. */
+  capped?: boolean | null;
 }
 
 /** Revision of a rectified academic result. */
@@ -516,6 +520,12 @@ export interface MotorRectification {
   /** Grade of the authority, 0-100, before the late policy and rounding. */
   sourceQuality?: number | string | null;
   rectifiedAt?: string | null;
+  /** Criterion or dimension breakdown of the current applied revision; empty when none applies. */
+  criteria?: MotorAttemptCriterion[] | null;
+  /** Processing status of the highest received `source_revision` (`PENDING`, `APPLIED`, or `CONFLICT`). */
+  status?: string | null;
+  /** Effective required minimums compliance of the current applied revision, or null when original governs. */
+  requiredMinimumsMet?: boolean | null;
 }
 
 /**
