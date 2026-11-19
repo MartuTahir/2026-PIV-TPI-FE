@@ -403,7 +403,14 @@ export class StudentKeysPanelComponent {
     this.page.set(0);
   }
 
+  /** Clearing the query is a user action, so it waits like every other control. */
+  protected clearSearch(): void {
+    if (this.view().busy) return;
+    this.setSearch('');
+  }
+
   protected setMode(mode: ViewMode): void {
+    if (this.view().busy) return;
     this.mode.set(mode);
     persistViewMode(`tpi.view.student-keys.${this.view().role}`, mode);
   }
@@ -449,6 +456,7 @@ export class StudentKeysPanelComponent {
   }
 
   protected openDetails(model: StudentKeysModelView): void {
+    if (this.view().busy) return;
     this.drawer.set({ kind: 'model', deploymentId: model.deploymentId });
   }
 
@@ -504,6 +512,7 @@ export class StudentKeysPanelComponent {
   }
 
   protected changePage(page: number): void {
+    if (this.view().busy) return;
     this.page.set(page);
     this.focusModelsTitle();
   }
@@ -517,6 +526,7 @@ export class StudentKeysPanelComponent {
   }
 
   protected changePageSize(size: number): void {
+    if (this.view().busy) return;
     this.pageSize.set(size);
     this.page.set(0);
   }

@@ -476,7 +476,7 @@ describe('StudentKeysPanelComponent', () => {
     expect(document.activeElement?.id).toBe('student-keys-models-title');
   });
 
-  it('P19: while a save is pending every panel control is disabled', () => {
+  it('P19: while a save is pending the fallback, provider, filter and search controls are disabled', () => {
     const teacherView = (busy: boolean): StudentKeysPanelView =>
       panelView({
         role: 'teacher',
@@ -534,6 +534,76 @@ describe('StudentKeysPanelComponent', () => {
     ).find(candidate => (candidate.textContent ?? '').trim() === 'Cancelar');
     expect(confirm!.disabled).toBe(true);
     expect(cancel!.disabled).toBe(true);
+  });
+
+  it('P19c: a pending save blocks details, clear search, the view toggle and the pager', () => {
+    const many = (): StudentKeysModelView[] =>
+      Array.from({ length: 11 }, (_, index) =>
+        model({ deploymentId: `d-${index}`, modelId: `gpt-5.${index}` }),
+      );
+    const view = (busy: boolean): StudentKeysPanelView => panelView({ models: many(), busy });
+    const cardsToggle = (): HTMLButtonElement =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-view-toggle button')).find(
+        candidate => (candidate.textContent ?? '').includes('Tarjetas'),
+      )!;
+    const nextPage = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>(
+        'generic-pagination button[aria-label="Página siguiente"]',
+      )!;
+
+    render(view(false));
+    typeIn(host.querySelector<HTMLInputElement>('generic-search-field input')!, 'zzz');
+    expect(button('Limpiar búsqueda').disabled).toBe(false);
+
+    update(view(true));
+    expect(button('Limpiar búsqueda').disabled).toBe(true);
+    button('Limpiar búsqueda').click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Ningún modelo coincide con "zzz"');
+
+    update(view(false));
+    button('Limpiar búsqueda').click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('generic-table tbody tr').length).toBe(10);
+
+    update(view(true));
+    expect(button('Detalles').disabled).toBe(true);
+    button('Detalles').click();
+    fixture.detectChanges();
+    expect(host.querySelector('generic-drawer')).toBeNull();
+
+    const viewMode = host.querySelector('.view-mode')!;
+    expect(viewMode.hasAttribute('inert')).toBe(true);
+    cardsToggle().click();
+    fixture.detectChanges();
+    expect(host.querySelector('generic-table')).not.toBeNull();
+    expect(host.querySelector('ul.cards')).toBeNull();
+
+    const pagination = host.querySelector('.pagination')!;
+    expect(pagination.hasAttribute('inert')).toBe(true);
+    nextPage().click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('generic-table tbody tr').length).toBe(10);
+
+    update(view(false));
+    expect(button('Detalles').disabled).toBe(false);
+    expect(host.querySelector('.view-mode')!.hasAttribute('inert')).toBe(false);
+    expect(host.querySelector('.pagination')!.hasAttribute('inert')).toBe(false);
+
+    // A fresh panel, so the toggle starts in the remembered list mode and every control works.
+    fixture.destroy();
+    render(view(false));
+    cardsToggle().click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('ul.cards > li').length).toBe(10);
+
+    nextPage().click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+
+    button('Detalles').click();
+    fixture.detectChanges();
+    expect(host.querySelector('generic-drawer')).not.toBeNull();
   });
 
   it('P20: deleting the last model of the last page clamps the list and cards views', () => {

@@ -155,7 +155,12 @@
         (valueChange)="setSearch($event)"
       />
       @if (isAdmin() && !isCodex()) {
-        <a genericButton variant="secondary" routerLink="/admin/llm/providers">
+        <a
+          genericButton
+          variant="secondary"
+          routerLink="/admin/llm/providers"
+          [attr.inert]="view().busy ? '' : null"
+        >
           {{ 'studentKeys.models.addFromProviders' | t }}
         </a>
       }
@@ -164,15 +169,17 @@
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
       }
-      <generic-view-toggle
-        [mode]="mode()"
-        (modeChange)="setMode($event)"
-        [groupLabel]="'studentKeys.view.group' | t"
-        [listLabel]="'studentKeys.view.list' | t"
-        [listTitle]="'studentKeys.view.listTitle' | t"
-        [cardsLabel]="'studentKeys.view.cards' | t"
-        [cardsTitle]="'studentKeys.view.cardsTitle' | t"
-      />
+      <div class="view-mode" [attr.inert]="view().busy ? '' : null">
+        <generic-view-toggle
+          [mode]="mode()"
+          (modeChange)="setMode($event)"
+          [groupLabel]="'studentKeys.view.group' | t"
+          [listLabel]="'studentKeys.view.list' | t"
+          [listTitle]="'studentKeys.view.listTitle' | t"
+          [cardsLabel]="'studentKeys.view.cards' | t"
+          [cardsTitle]="'studentKeys.view.cardsTitle' | t"
+        />
+      </div>
     </div>
 
     <p class="count" role="status">
@@ -192,7 +199,13 @@
         "
       >
         @if (search().trim()) {
-          <generic-button action variant="ghost" size="sm" (click)="setSearch('')">
+          <generic-button
+            action
+            variant="ghost"
+            size="sm"
+            [disabled]="view().busy"
+            (click)="clearSearch()"
+          >
             {{ 'studentKeys.models.clearSearch' | t }}
           </generic-button>
         }
@@ -272,7 +285,12 @@
                   (click)="moveModel(model, 1)"
                 />
               }
-              <generic-button variant="ghost" size="sm" (click)="openDetails(model)">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="view().busy"
+                (click)="openDetails(model)"
+              >
                 {{ 'studentKeys.models.details' | t }}
               </generic-button>
             </div>
@@ -342,7 +360,12 @@
                     (click)="moveModel(model, 1)"
                   />
                 }
-                <generic-button variant="ghost" size="sm" (click)="openDetails(model)">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="view().busy"
+                  (click)="openDetails(model)"
+                >
                   {{ 'studentKeys.models.details' | t }}
                 </generic-button>
               </div>
@@ -353,7 +376,7 @@
     }
 
     @if (filteredModels().length > pageSizeThreshold) {
-      <div class="pagination">
+      <div class="pagination" [attr.inert]="view().busy ? '' : null">
         <generic-pagination
           [total]="filteredModels().length"
           [page]="page()"
