@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -101,6 +101,24 @@ describe('StudentKeyPolicyFacade', () => {
     });
     facade = TestBed.inject(StudentKeyPolicyFacade);
     facade.load('c1');
+  }
+
+  function setupWithPendingSave(initial: StudentKeyPolicy): Subject<StudentKeyPolicy> {
+    const pending = new Subject<StudentKeyPolicy>();
+    service = { policy: vi.fn(() => of(initial)), save: vi.fn(() => pending) };
+    toast = { success: vi.fn() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        StudentKeyPolicyFacade,
+        { provide: StudentKeyPolicyService, useValue: service },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    facade = TestBed.inject(StudentKeyPolicyFacade);
+    facade.load('c1');
+    return pending;
   }
 
   function savedRequest(call = 0): StudentKeyPolicyRequest {
@@ -279,6 +297,32 @@ describe('StudentKeyPolicyFacade', () => {
       }),
     );
     expect(facade.view().models.every(model => !model.lastEnabled)).toBe(true);
+  });
+
+  it('T11: while a save is pending the view is busy and later actions are dropped', () => {
+    const initial = policy({ models: [courseModel('d1')], availableModels: [available('d1')] });
+    const pending = setupWithPendingSave(initial);
+
+    facade.mainToggled(false);
+
+    expect(facade.busy()).toBe(true);
+    expect(facade.view().busy).toBe(true);
+
+    facade.fallbackChanged('STUDENT_ONLY');
+    facade.modelToggled({ deploymentId: 'd1', enabled: false });
+    expect(service.save).toHaveBeenCalledTimes(1);
+
+    pending.next(
+      policy({
+        practiceMode: 'SYSTEM_ONLY',
+        models: [courseModel('d1')],
+        availableModels: [available('d1')],
+      }),
+    );
+    pending.complete();
+
+    expect(facade.busy()).toBe(false);
+    expect(facade.view().busy).toBe(false);
   });
 
   it('always sends function code_agent', () => {

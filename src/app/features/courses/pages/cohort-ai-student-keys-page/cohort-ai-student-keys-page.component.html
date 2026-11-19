@@ -11,12 +11,12 @@
         </div>
       }
       @case ('error') {
-        <generic-callout tone="danger" [title]="'studentKeys.title' | t">
-          <p>{{ facade.error() }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="facade.retry()">
-            {{ 'studentKeys.retry' | t }}
-          </generic-button>
-        </generic-callout>
+        <app-error-state
+          [title]="'studentKeys.title' | t"
+          [description]="errorText()"
+          [retryLabel]="'studentKeys.retry' | t"
+          (retry)="facade.retry()"
+        />
       }
       @default {
         <app-student-keys-panel

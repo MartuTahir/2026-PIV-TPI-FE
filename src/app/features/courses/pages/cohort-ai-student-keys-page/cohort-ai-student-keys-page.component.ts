@@ -8,9 +8,10 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { StudentKeysPanelComponent } from '../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { StudentKeyPolicyFacade } from '../../data-access/student-key-policy.facade';
@@ -30,8 +31,7 @@ import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-hea
   imports: [
     CourseAiHeaderComponent,
     CourseAiSectionNavComponent,
-    GenericButton,
-    GenericCallout,
+    ErrorStateComponent,
     GenericSkeleton,
     StudentKeysPanelComponent,
     TPipe,
@@ -45,11 +45,17 @@ import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-hea
 export class CohortAiStudentKeysPageComponent {
   private readonly cohort = inject(CohortContextFacade);
   private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nPort);
   protected readonly facade = inject(StudentKeyPolicyFacade);
 
   /** The route declares the section; the nav uses the same id. */
   protected readonly section = this.route.snapshot.data['section'] as CourseAiSection;
   protected readonly cohortId = computed(() => this.cohort.cohort()?.id);
+
+  /** Text of a load failure, already translated by the error contract. */
+  protected errorText(): string {
+    return this.facade.error() ?? this.i18n.t('errors.unexpected');
+  }
 
   constructor() {
     effect(() => {

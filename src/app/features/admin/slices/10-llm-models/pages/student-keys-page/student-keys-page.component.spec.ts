@@ -146,14 +146,16 @@ describe('StudentKeysPageComponent', () => {
     expect(host.querySelector('app-student-keys-panel')).toBeNull();
   });
 
-  it('shows a load failure with retry when there is no view yet', () => {
+  it('shows the shared error state with retry when there is no view yet', () => {
     facade.error.set('No pudimos leer las keys');
     const fixture = TestBed.createComponent(StudentKeysPageComponent);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('No pudimos leer las keys');
-    host.querySelector<HTMLButtonElement>('generic-button button')?.click();
+    const state = host.querySelector('app-error-state');
+    expect(state).not.toBeNull();
+    expect(state?.textContent).toContain('No pudimos leer las keys');
+    state?.querySelector<HTMLButtonElement>('generic-button button')?.click();
     expect(facade.retry).toHaveBeenCalledOnce();
   });
 });

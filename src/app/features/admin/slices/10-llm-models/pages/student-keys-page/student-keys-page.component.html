@@ -15,12 +15,11 @@
       (retry)="facade.retry()"
     />
   } @else if (facade.error()) {
-    <generic-callout tone="danger">
-      <p>{{ errorText() }}</p>
-      <generic-button action variant="ghost" size="sm" (click)="facade.retry()">
-        {{ 'studentKeys.retry' | t }}
-      </generic-button>
-    </generic-callout>
+    <app-error-state
+      [description]="errorText()"
+      [retryLabel]="'studentKeys.retry' | t"
+      (retry)="facade.retry()"
+    />
   } @else if (facade.loading()) {
     <generic-skeleton variant="card" />
   }

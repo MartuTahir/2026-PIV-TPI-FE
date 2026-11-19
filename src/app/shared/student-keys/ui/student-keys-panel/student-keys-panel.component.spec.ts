@@ -4,11 +4,18 @@ import { provideRouter } from '@angular/router';
 
 import {
   GenericOptionCards,
+  GenericPagination,
   GenericRadioGroup,
   GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
+import { afterEach, vi } from 'vitest';
 
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentKeysPanelComponent } from './student-keys-panel.component';
 import type {
@@ -106,6 +113,11 @@ describe('StudentKeysPanelComponent', () => {
       imports: [StudentKeysPanelComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
     });
+  });
+
+  afterEach((): void => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
   });
 
   it('P1: admin on shows the providers and the models of the selected one', () => {
@@ -403,35 +415,192 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.textContent).toContain('El catálogo rechazó el pedido.');
   });
 
-  it('P17: removing a Codex model goes through the confirm modal', () => {
+  it('P17: removal opens and cancels the confirmation, restores focus and refreshes the list', async () => {
+    mockOverlayLayout();
     const removed: string[] = [];
-    render(
+    const codexView = (models: StudentKeysModelView[]): StudentKeysPanelView =>
+      panelView({
+        providers: [
+          provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+        ],
+        selectedProvider: 'chatgpt-codex',
+        models,
+      });
+    render(codexView([model({ deploymentId: 'codex-1', modelId: 'gpt-5.6-luna' })]));
+    document.body.appendChild(host);
+    fixture.componentInstance.catalogRemove.subscribe(value => removed.push(value));
+
+    const details = button('Detalles');
+    details.focus();
+    details.click();
+    await settle(fixture);
+    expect(
+      host.querySelector('generic-drawer [role="dialog"]')?.contains(document.activeElement),
+    ).toBe(true);
+
+    const removeButton = button('Quitar del catálogo');
+    removeButton.focus();
+    removeButton.click();
+    await settle(fixture);
+    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
+    expect(host.textContent).toContain('¿Quitar gpt-5.6-luna del catálogo?');
+
+    const modalButtons = (): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
+    modalButtons()
+      .find(candidate => (candidate.textContent ?? '').trim() === 'Cancelar')!
+      .click();
+    await settle(fixture);
+    expect(host.querySelector('generic-confirm-modal .overlay')).toBeNull();
+    expect(document.activeElement).toBe(removeButton);
+
+    press('Escape');
+    await settle(fixture);
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(document.activeElement).toBe(details);
+
+    details.click();
+    await settle(fixture);
+    button('Quitar del catálogo').click();
+    await settle(fixture);
+    modalButtons()
+      .find(candidate => (candidate.textContent ?? '').trim() === 'Quitar')!
+      .click();
+    await settle(fixture);
+    expect(removed).toEqual(['codex-1']);
+    expect(host.querySelector('generic-confirm-modal .overlay')).toBeNull();
+
+    update(codexView([]));
+    await settle(fixture);
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(document.activeElement?.id).toBe('student-keys-models-title');
+  });
+
+  it('P19: while a save is pending every panel control is disabled', () => {
+    const teacherView = (busy: boolean): StudentKeysPanelView =>
+      panelView({
+        role: 'teacher',
+        fallback: 'STUDENT_THEN_SYSTEM',
+        providers: [provider(), provider({ id: 'gemini', label: 'Gemini' })],
+        models: [model()],
+        busy,
+      });
+    render(teacherView(false));
+    update(teacherView(true));
+
+    const fallbackRadios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('.fallback generic-radio-group input'),
+    );
+    expect(fallbackRadios.length).toBe(2);
+    expect(fallbackRadios.every(input => input.disabled)).toBe(true);
+    expect(
+      Array.from(host.querySelectorAll<HTMLInputElement>('generic-option-cards input')).every(
+        input => input.getAttribute('aria-disabled') === 'true',
+      ),
+    ).toBe(true);
+    expect(
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-segmented button')).every(
+        candidate => candidate.disabled,
+      ),
+    ).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('generic-search-field input')!.disabled).toBe(true);
+  });
+
+  it('P19b: a pending save disables the catalog add, remove and confirmation controls', () => {
+    const codexView = (busy: boolean): StudentKeysPanelView =>
       panelView({
         providers: [
           provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
         ],
         selectedProvider: 'chatgpt-codex',
         models: [model({ deploymentId: 'codex-1', modelId: 'gpt-5.6-luna' })],
-      }),
-    );
-    fixture.componentInstance.catalogRemove.subscribe(value => removed.push(value));
-
+        busy,
+      });
+    render(codexView(false));
     button('Detalles').click();
     fixture.detectChanges();
     button('Quitar del catálogo').click();
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
-    expect(host.textContent).toContain('¿Quitar gpt-5.6-luna del catálogo?');
+    update(codexView(true));
 
+    expect(button('Agregar modelo').disabled).toBe(true);
+    expect(button('Quitar del catálogo').disabled).toBe(true);
     const confirm = Array.from(
       host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
     ).find(candidate => (candidate.textContent ?? '').trim() === 'Quitar');
-    confirm!.click();
-    fixture.detectChanges();
+    const cancel = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(candidate => (candidate.textContent ?? '').trim() === 'Cancelar');
+    expect(confirm!.disabled).toBe(true);
+    expect(cancel!.disabled).toBe(true);
+  });
 
-    expect(removed).toEqual(['codex-1']);
-    expect(host.querySelector('generic-confirm-modal .overlay')).toBeNull();
+  it('P20: deleting the last model of the last page clamps the list and cards views', () => {
+    const eleven = (): StudentKeysModelView[] =>
+      Array.from({ length: 11 }, (_, index) =>
+        model({ deploymentId: `codex-${index}`, modelId: `gpt-5.${index}` }),
+      );
+    const codexView = (models: StudentKeysModelView[]): StudentKeysPanelView =>
+      panelView({
+        providers: [
+          provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+        ],
+        selectedProvider: 'chatgpt-codex',
+        models,
+      });
+    const nextPage = (): void => {
+      host
+        .querySelector<HTMLButtonElement>(
+          'generic-pagination button[aria-label="Página siguiente"]',
+        )!
+        .click();
+      fixture.detectChanges();
+    };
+
+    render(codexView(eleven()));
+    document.body.appendChild(host);
+    nextPage();
+    expect(host.querySelectorAll('generic-table tbody tr').length).toBe(1);
+    expect(document.activeElement?.id).toBe('student-keys-models-title');
+
+    update(codexView(eleven().slice(0, 10)));
+    fixture.detectChanges();
+    expect(host.querySelectorAll('generic-table tbody tr').length).toBe(10);
+
+    const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+      .componentInstance as GenericViewToggle;
+    update(codexView(eleven()));
+    toggle.mode.set('cards');
+    fixture.detectChanges();
+    nextPage();
+    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+
+    update(codexView(eleven().slice(0, 10)));
+    fixture.detectChanges();
+    expect(host.querySelectorAll('ul.cards > li').length).toBe(10);
+  });
+
+  it('P21: the pager takes every label from the dictionary', () => {
+    render(
+      panelView({
+        providers: [
+          provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+        ],
+        selectedProvider: 'chatgpt-codex',
+        models: Array.from({ length: 11 }, (_, index) =>
+          model({ deploymentId: `codex-${index}`, modelId: `gpt-5.${index}` }),
+        ),
+      }),
+    );
+
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.customPageSizeOptionLabel()).toBe('Otro…');
+    expect(pager.customPageSizeLabel()).toBe('Cantidad por página');
+    expect(pager.customPageSizeInvalidLabel()).toBe('Ingresá un número entero entre 1 y 100.');
+    expect(pager.decreaseSizeLabel()).toBe('Menos por página');
+    expect(pager.increaseSizeLabel()).toBe('Más por página');
   });
 
   it('P18: a failure shows the danger callout and retry emits', () => {

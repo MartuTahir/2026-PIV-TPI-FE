@@ -237,7 +237,7 @@ describe('StudentKeysAdminFacade', () => {
     expect(service.models).toHaveBeenCalledTimes(2);
   });
 
-  it('A8 unchecking the acceptance also disables the model', () => {
+  it('A8 unchecking the acceptance also disables the model and still sends it', () => {
     load();
     service.saveModels.mockReturnValue(of([]));
     service.models.mockReturnValue(of([]));
@@ -246,6 +246,13 @@ describe('StudentKeysAdminFacade', () => {
     facade.acceptanceChanged({ deploymentId: 'dep-1', accepted: false });
 
     expect(service.saveModels).toHaveBeenCalledWith([
+      {
+        deploymentId: 'dep-1',
+        tutorEnabled: false,
+        codeAgentEnabled: false,
+        acceptedForAssistedLevels: false,
+        probeMode: 'MODELS',
+      },
       {
         deploymentId: 'dep-2',
         tutorEnabled: false,
@@ -269,6 +276,72 @@ describe('StudentKeysAdminFacade', () => {
       tutorEnabled: false,
       codeAgentEnabled: true,
       acceptedForAssistedLevels: true,
+      probeMode: 'CHAT_1_TOKEN',
+    });
+  });
+
+  it('A13 acceptance of a disabled model reaches the backend, on and off', () => {
+    const disabled = model({
+      deploymentId: 'dep-new',
+      provider: 'chatgpt-codex',
+      modelId: 'gpt-5.6-luna',
+      retentionClass: 'UNKNOWN',
+      acceptedForAssistedLevels: false,
+      codeAgentEnabled: false,
+    });
+    service.settings.mockReturnValue(of(settings));
+    service.providers.mockReturnValue(of(knownProviders));
+    service.models.mockReturnValue(of([model(), disabled]));
+    facade.load();
+    service.saveModels.mockReturnValue(of([]));
+    service.providers.mockReturnValue(of(knownProviders));
+
+    service.models.mockReturnValue(of([model(), { ...disabled, acceptedForAssistedLevels: true }]));
+    facade.acceptanceChanged({ deploymentId: 'dep-new', accepted: true });
+
+    expect(service.saveModels.mock.calls[0][0]).toContainEqual({
+      deploymentId: 'dep-new',
+      tutorEnabled: false,
+      codeAgentEnabled: false,
+      acceptedForAssistedLevels: true,
+      probeMode: 'MODELS',
+    });
+
+    facade.acceptanceChanged({ deploymentId: 'dep-new', accepted: false });
+
+    expect(service.saveModels.mock.calls[1][0]).toContainEqual({
+      deploymentId: 'dep-new',
+      tutorEnabled: false,
+      codeAgentEnabled: false,
+      acceptedForAssistedLevels: false,
+      probeMode: 'MODELS',
+    });
+  });
+
+  it('A14 a probe change on a disabled, unaccepted model also reaches the backend', () => {
+    const disabled = model({
+      deploymentId: 'dep-new',
+      provider: 'openai',
+      modelId: 'gpt-new',
+      retentionClass: 'UNKNOWN',
+      acceptedForAssistedLevels: false,
+      codeAgentEnabled: false,
+    });
+    service.settings.mockReturnValue(of(settings));
+    service.providers.mockReturnValue(of(knownProviders));
+    service.models.mockReturnValue(of([model(), disabled]));
+    facade.load();
+    service.saveModels.mockReturnValue(of([]));
+    service.models.mockReturnValue(of([]));
+    service.providers.mockReturnValue(of(knownProviders));
+
+    facade.probeChanged({ deploymentId: 'dep-new', probeMode: 'CHAT_1_TOKEN' });
+
+    expect(service.saveModels.mock.calls[0][0]).toContainEqual({
+      deploymentId: 'dep-new',
+      tutorEnabled: false,
+      codeAgentEnabled: false,
+      acceptedForAssistedLevels: false,
       probeMode: 'CHAT_1_TOKEN',
     });
   });

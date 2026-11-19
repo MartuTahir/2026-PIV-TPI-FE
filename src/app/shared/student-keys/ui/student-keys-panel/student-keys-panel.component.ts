@@ -46,6 +46,7 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   persistViewMode,
@@ -132,6 +133,7 @@ const RETENTION_BADGE: Readonly<
     GenericTitle,
     GenericTooltip,
     GenericViewToggle,
+    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],
@@ -168,6 +170,8 @@ export class StudentKeysPanelComponent {
   protected readonly addText = signal('');
   protected readonly localAddError = signal<string | null>(null);
   private readonly pendingAdd = signal<string | null>(null);
+  /** A removed model leaves no Details button to return to, so the models heading takes the focus. */
+  private returnFocusToModels = false;
 
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   protected readonly pageSizeThreshold = PAGE_SIZE;
@@ -377,7 +381,16 @@ export class StudentKeysPanelComponent {
       if (state?.kind !== 'model') return;
       if (!this.view().models.some(model => model.deploymentId === state.deploymentId)) {
         this.drawer.set(null);
+        if (this.returnFocusToModels) {
+          this.returnFocusToModels = false;
+          this.focusModelsTitleAfterOverlayClose();
+        }
       }
+    });
+    // Deleting the only model of the last page must not strand the list on an empty page.
+    effect(() => {
+      const lastPage = Math.max(0, Math.ceil(this.filteredModels().length / this.pageSize()) - 1);
+      if (this.page() > lastPage) this.page.set(lastPage);
     });
   }
 
@@ -396,7 +409,7 @@ export class StudentKeysPanelComponent {
   }
 
   protected selectProvider(value: string | undefined): void {
-    if (!value) return;
+    if (!value || this.view().busy) return;
     this.page.set(0);
     this.search.set('');
     this.providerSelected.emit(value);
@@ -407,6 +420,7 @@ export class StudentKeysPanelComponent {
   }
 
   protected setFallback(value: string | undefined): void {
+    if (this.view().busy) return;
     if (value === 'STUDENT_THEN_SYSTEM' || value === 'STUDENT_ONLY') {
       this.fallbackChanged.emit(value);
     }
@@ -439,14 +453,20 @@ export class StudentKeysPanelComponent {
   }
 
   protected closeDrawer(): void {
+    this.returnFocusToModels = false;
     this.drawer.set(null);
     this.localAddError.set(null);
   }
 
   protected openAdd(): void {
+    if (this.view().busy) return;
     this.addText.set('');
     this.localAddError.set(null);
     this.drawer.set({ kind: 'add' });
+  }
+
+  protected requestRetry(): void {
+    if (!this.view().busy) this.retry.emit();
   }
 
   protected setAddText(value: string): void {
@@ -470,18 +490,30 @@ export class StudentKeysPanelComponent {
   }
 
   protected askRemove(model: StudentKeysModelView): void {
+    if (this.view().busy) return;
     this.confirmRemove.set(model);
   }
 
   protected confirmRemoval(): void {
+    if (this.view().busy) return;
     const model = this.confirmRemove();
     this.confirmRemove.set(null);
-    if (model) this.catalogRemove.emit(model.deploymentId);
+    if (!model) return;
+    this.returnFocusToModels = true;
+    this.catalogRemove.emit(model.deploymentId);
   }
 
   protected changePage(page: number): void {
     this.page.set(page);
+    this.focusModelsTitle();
+  }
+
+  private focusModelsTitle(): void {
     document.getElementById('student-keys-models-title')?.focus();
+  }
+
+  private focusModelsTitleAfterOverlayClose(): void {
+    globalThis.setTimeout(() => this.focusModelsTitle());
   }
 
   protected changePageSize(size: number): void {

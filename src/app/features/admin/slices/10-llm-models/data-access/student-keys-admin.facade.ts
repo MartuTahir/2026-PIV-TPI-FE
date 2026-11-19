@@ -163,6 +163,7 @@ export class StudentKeysAdminFacade {
             }
           : model,
       'studentKeys.toast.saved',
+      change.deploymentId,
     );
   }
 
@@ -173,6 +174,7 @@ export class StudentKeysAdminFacade {
           ? { ...model, probeMode: change.probeMode }
           : model,
       'studentKeys.toast.saved',
+      change.deploymentId,
     );
   }
 
@@ -224,17 +226,18 @@ export class StudentKeysAdminFacade {
   private saveMarks(
     change: (model: StudentKeysAdminModel) => StudentKeysAdminModel,
     toastKey: string,
+    changedDeploymentId?: string,
   ): void {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
     const models = this.models()
       .map(change)
-      .filter(model => model.codeAgentEnabled)
+      .filter(model => model.codeAgentEnabled || model.deploymentId === changedDeploymentId)
       .map(model => ({
         deploymentId: model.deploymentId,
         tutorEnabled: false as const,
-        codeAgentEnabled: true,
+        codeAgentEnabled: model.codeAgentEnabled,
         acceptedForAssistedLevels: model.acceptedForAssistedLevels,
         probeMode: model.probeMode,
       }));

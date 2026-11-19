@@ -2,11 +2,12 @@ import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import type { StudentKeysPanelView } from '../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { StudentKeyPolicyFacade } from '../../data-access/student-key-policy.facade';
@@ -97,15 +98,7 @@ describe('CohortAiStudentKeysPageComponent', () => {
     });
     TestBed.overrideComponent(CohortAiStudentKeysPageComponent, {
       set: {
-        imports: [
-          HeaderStub,
-          NavStub,
-          PanelStub,
-          GenericButton,
-          GenericCallout,
-          GenericSkeleton,
-          TPipe,
-        ],
+        imports: [HeaderStub, NavStub, PanelStub, ErrorStateComponent, GenericSkeleton, TPipe],
         providers: [{ provide: StudentKeyPolicyFacade, useValue: facade }],
       },
     });
@@ -125,12 +118,17 @@ describe('CohortAiStudentKeysPageComponent', () => {
     expect(facade.load).toHaveBeenCalledWith('c1');
   });
 
-  it('asks the facade to retry when the policy could not be read', () => {
+  it('shows the shared error state with the translated failure and retries', () => {
     render();
     cohort.set({ id: 'c1' });
     facade.status.set('error');
     facade.error.set('No pudimos cargar la política.');
     fixture.detectChanges();
+
+    const state = host.querySelector('app-error-state');
+    expect(state).not.toBeNull();
+    expect(host.querySelector('app-student-keys-panel')).toBeNull();
+    expect(host.textContent).toContain('No pudimos cargar la política.');
 
     const retry = Array.from(host.querySelectorAll('button')).find(button =>
       (button.textContent ?? '').includes('Reintentar'),
@@ -138,6 +136,14 @@ describe('CohortAiStudentKeysPageComponent', () => {
     retry!.click();
 
     expect(facade.retry).toHaveBeenCalled();
-    expect(host.textContent).toContain('No pudimos cargar la política.');
+  });
+
+  it('falls back to the translated unexpected-error text when the facade has no message', () => {
+    render();
+    cohort.set({ id: 'c1' });
+    facade.status.set('error');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Ocurrió un error inesperado');
   });
 });

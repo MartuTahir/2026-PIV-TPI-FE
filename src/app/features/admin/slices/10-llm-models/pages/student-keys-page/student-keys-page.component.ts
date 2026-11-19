@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { StudentKeysPanelComponent } from '../../../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.component';
 import { StudentKeysAdminFacade } from '../../data-access/student-keys-admin.facade';
 
@@ -13,7 +14,7 @@ import { StudentKeysAdminFacade } from '../../data-access/student-keys-admin.fac
  */
 @Component({
   selector: 'app-student-keys-page',
-  imports: [GenericButton, GenericCallout, GenericSkeleton, StudentKeysPanelComponent, TPipe],
+  imports: [ErrorStateComponent, GenericSkeleton, StudentKeysPanelComponent, TPipe],
   providers: [StudentKeysAdminFacade],
   templateUrl: './student-keys-page.component.html',
   styleUrl: './student-keys-page.component.css',
