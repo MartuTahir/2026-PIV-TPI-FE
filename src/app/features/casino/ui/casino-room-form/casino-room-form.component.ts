@@ -62,9 +62,9 @@ import {
   previewRoom,
   roomFormSchema,
   stepOfField,
-  trucoSplit,
   whole,
 } from '../../data-access/casino-room-form';
+import { roomReading } from '../../data-access/casino-room-reading';
 import {
   BlackjackConfig,
   CasinoGame,
@@ -494,44 +494,7 @@ export class CasinoRoomFormComponent {
   /** The numbers of the room in plain words, under the preview card. */
   protected readonly reading = computed((): string[] => {
     this.i18n.lang();
-    const value = this.model();
-    if (value.game === 'TRUCO') {
-      const split = trucoSplit(value);
-      if (!split) return [];
-      return [
-        this.i18n.t('casino.form.reading.truco', {
-          stake: unitAmount(this.i18n, 'coin', split.stake),
-          each: this.num(split.eachWinner),
-        }),
-        split.bank
-          ? this.i18n.t('casino.form.reading.trucoBank', {
-              coins: unitAmount(this.i18n, 'coin', split.bank),
-            })
-          : this.i18n.t('casino.form.reading.trucoNoBank'),
-      ];
-    }
-    const maxBet = whole(value.game === 'ROULETTE' ? value.maxBetPerSpin : value.maxBet);
-    const numbers = [value.minBuyIn, value.maxBuyIn, value.minBet, value.maxCashOut].map(whole);
-    if ([...numbers, maxBet].some(Number.isNaN)) return [];
-    const [minBuyIn, maxBuyIn, minBet, maxCashOut] = numbers;
-    return [
-      this.i18n.t('casino.form.reading.banked', {
-        buyIn: this.i18n.t('casino.form.reading.buyInRange', {
-          min: this.num(minBuyIn),
-          max: this.num(maxBuyIn),
-        }),
-        bet: this.i18n.t('casino.form.reading.betRange', {
-          min: this.num(minBet),
-          max: this.num(maxBet),
-        }),
-        per: this.i18n.t(
-          `casino.form.reading.${value.game === 'ROULETTE' ? 'perSpin' : 'perRound'}`,
-        ),
-      }),
-      this.i18n.t('casino.form.reading.cashOut', {
-        chips: unitAmount(this.i18n, 'chip', maxCashOut),
-      }),
-    ];
+    return roomReading(this.model(), this.i18n);
   });
 
   // ---------- Errors ----------

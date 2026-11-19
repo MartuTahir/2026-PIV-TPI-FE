@@ -1,18 +1,12 @@
 import { formatPlatformNumber } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { snakeToCamel } from '../../../core/utils/case-converter.util';
-import { BlackjackConfig, CasinoRoom, RouletteConfig, TrucoConfig } from './casino.models';
+import { CasinoRoom } from './casino.models';
 
 /** One parameter of a room in plain language; the shape `generic-data-list` takes. */
 export interface RoomFact {
   readonly label: string;
   readonly value: string;
-}
-
-/** Parameters that belong together, under a heading. */
-export interface RoomFactGroup {
-  readonly title: string;
-  readonly facts: RoomFact[];
 }
 
 export type Unit = 'coin' | 'chip' | 'second' | 'minute';
@@ -28,7 +22,6 @@ interface Wording {
   num(value: number): string;
   count(unit: Unit, value: number): string;
   fact(label: string, value: string): RoomFact;
-  group(title: string, facts: RoomFact[]): RoomFactGroup;
   range(unit: 'coin' | 'chip', min: number, max: number): string;
   yesNo(value: boolean): string;
   duration(seconds: number | null | undefined): string;
@@ -43,16 +36,11 @@ function wording(i18n: I18nPort): Wording {
   const count = (unit: Unit, value: number): string =>
     t(`value.${unit}${value === 1 ? 'One' : 'Other'}`, { n: num(value) });
   const fact = (label: string, value: string): RoomFact => ({ label: t(`config.${label}`), value });
-  const group = (title: string, facts: RoomFact[]): RoomFactGroup => ({
-    title: t(`groups.${title}`),
-    facts,
-  });
   return {
     t,
     num,
     count,
     fact,
-    group,
     range: (unit: 'coin' | 'chip', min: number, max: number): string =>
       t(`value.${unit}Range`, { min: num(min), max: num(max) }),
     yesNo: (value: boolean): string => t(value ? 'value.yes' : 'value.no'),
@@ -126,107 +114,4 @@ export function roomHighlights(room: CasinoRoom, i18n: I18nPort): RoomFact[] {
         ...always,
       ];
   }
-}
-
-/** Every parameter of a room, grouped by what it governs in its game. */
-export function roomDetailGroups(room: CasinoRoom, i18n: I18nPort): RoomFactGroup[] {
-  const w = wording(i18n);
-  const general = w.group('general', [
-    w.fact('game', w.t(`game.${enumKey(room.game)}`)),
-    w.fact('schedule', w.schedule(room)),
-    w.fact('sessionsPerDay', w.sessions(room)),
-    w.fact('idleTimeout', w.duration(room.idleTimeoutSeconds)),
-  ]);
-  if (!(room.config as unknown)) return [general];
-  switch (room.game) {
-    case 'ROULETTE':
-      return [general, ...rouletteGroups(room.config, w)];
-    case 'BLACKJACK':
-      return [general, ...blackjackGroups(room.config, room.turnTimeoutSeconds, w)];
-    case 'TRUCO':
-      return [general, ...trucoGroups(room.config, room.turnTimeoutSeconds, w)];
-  }
-}
-
-function buyInGroup(config: RouletteConfig | BlackjackConfig, w: Wording): RoomFactGroup {
-  return w.group('buyIn', [
-    w.fact('minBuyIn', w.count('coin', config.minBuyIn)),
-    w.fact('maxBuyIn', w.count('coin', config.maxBuyIn)),
-    w.fact('maxCashOut', w.count('coin', config.maxCashOut)),
-  ]);
-}
-
-function rouletteGroups(config: RouletteConfig, w: Wording): RoomFactGroup[] {
-  const caps: Record<string, number | undefined> = config.maxBetByType ?? {};
-  return [
-    buyInGroup(config, w),
-    w.group('bets', [
-      w.fact('minBet', w.count('chip', config.minBet)),
-      w.fact('maxBetPerSpin', w.count('chip', config.maxBetPerSpin)),
-    ]),
-    w.group(
-      'betTypes',
-      Object.entries(config.payoutByType ?? {}).map(([type, payout]) => {
-        const cap = caps[type];
-        return {
-          label: w.t(`betType.${enumKey(type)}`),
-          value:
-            cap === undefined
-              ? w.t('value.payout', { n: payout })
-              : w.t('value.payoutWithCap', { n: payout, max: w.count('chip', cap) }),
-        };
-      }),
-    ),
-  ];
-}
-
-function blackjackGroups(
-  config: BlackjackConfig,
-  turnTimeoutSeconds: number | null | undefined,
-  w: Wording,
-): RoomFactGroup[] {
-  return [
-    buyInGroup(config, w),
-    w.group('table', [w.fact('seats', w.num(config.seats)), w.fact('decks', w.num(config.decks))]),
-    w.group('bets', [
-      w.fact('minBet', w.count('chip', config.minBet)),
-      w.fact('maxBet', w.count('chip', config.maxBet)),
-    ]),
-    w.group('payouts', [
-      w.fact('blackjackPayout', w.t(`payout.${enumKey(config.blackjackPayout)}`)),
-    ]),
-    w.group('rules', [
-      w.fact('allowDouble', w.yesNo(config.allowDouble)),
-      w.fact('allowSplit', w.yesNo(config.allowSplit)),
-      w.fact('allowInsurance', w.yesNo(config.allowInsurance)),
-      w.fact('dealerHitsSoft17', w.yesNo(config.dealerHitsSoft_17)),
-    ]),
-    w.group('times', [
-      w.fact('bettingWindow', w.duration(config.bettingWindowSeconds)),
-      w.fact('turnTimeout', w.duration(turnTimeoutSeconds)),
-    ]),
-  ];
-}
-
-function trucoGroups(
-  config: TrucoConfig,
-  turnTimeoutSeconds: number | null | undefined,
-  w: Wording,
-): RoomFactGroup[] {
-  return [
-    w.group('match', [
-      w.fact('mode', w.t(`mode.${enumKey(config.mode)}`)),
-      w.fact('points', w.t('value.points', { n: config.points })),
-      w.fact('withFlor', w.yesNo(config.withFlor)),
-    ]),
-    w.group('stake', [
-      w.fact('stake', w.count('coin', config.stake)),
-      w.fact('commission', w.t('value.percent', { n: config.commissionPercent })),
-    ]),
-    w.group('waits', [
-      w.fact('waitSeconds', w.duration(config.waitSeconds)),
-      w.fact('disconnectTolerance', w.duration(config.disconnectToleranceSeconds)),
-      w.fact('turnTimeout', w.duration(turnTimeoutSeconds)),
-    ]),
-  ];
 }

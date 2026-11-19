@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,9 +8,41 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CasinoRoomDetailPageComponent } from './casino-room-detail-page.component';
 
 const BASE = '/api/market/courses/COURSE_1/casino';
+const BANK = `${BASE}/manage/bank`;
+
+const ROULETTE = {
+  room_id: 9,
+  game: 'ROULETTE',
+  name: 'Ruleta de los viernes',
+  status: 'DRAFT',
+  version: 1,
+  opens_at: '18:00:00',
+  closes_at: '23:00:00',
+  sessions_per_day: 3,
+  idle_timeout_seconds: 600,
+  turn_timeout_seconds: 60,
+  config: {
+    min_buy_in: 20,
+    max_buy_in: 300,
+    max_cash_out: 900,
+    min_bet: 5,
+    max_bet_per_spin: 30,
+    max_bet_by_type: { STRAIGHT: 5 },
+    payout_by_type: { STRAIGHT: 35, RED: 1 },
+  },
+};
+
+const bank = (budget: number): object => ({
+  bank_budget: budget,
+  bank_balance: budget,
+  bank_reserved: 0,
+  bank_available: budget,
+  refill_period: 'WEEK',
+});
 
 describe('CasinoRoomDetailPageComponent', () => {
   let fixture: ComponentFixture<CasinoRoomDetailPageComponent>;
@@ -23,6 +56,17 @@ describe('CasinoRoomDetailPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => staff } },
+        {
+          provide: CoursesService,
+          useValue: {
+            getMyActiveCohortsResource: (): unknown => ({
+              value: signal({ content: [{ id: 'COURSE_1', courseBaseName: 'Programación IV' }] }),
+              error: signal(undefined),
+              isLoading: signal(false),
+              reload: (): boolean => true,
+            }),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -39,6 +83,14 @@ describe('CasinoRoomDetailPageComponent', () => {
   }
 
   afterEach(() => http.verify());
+
+  /** Clicks the button whose text is exactly `text`, inside `scope` (the page by default). */
+  function press(text: string, scope = 'body'): void {
+    Array.from(document.querySelectorAll(`${scope} button`))
+      .find(button => button.textContent.trim() === text)
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+  const pressInModal = (text: string): void => press(text, 'generic-confirm-modal');
 
   it('shows a student the published room with its configuration in plain language', async () => {
     const host = mount(false);
@@ -65,25 +117,31 @@ describe('CasinoRoomDetailPageComponent', () => {
     await settle();
 
     const text = host.textContent ?? '';
-    expect(host.querySelector('generic-page-header')?.textContent).toContain('Truco de a cuatro');
+    expect(host.querySelector('h1, [role="heading"]')?.textContent).toContain('Truco de a cuatro');
+    expect(text).toContain('Programación IV');
     expect(text).toContain('Cerrada ahora');
+    expect(text).toContain('Entre alumnos');
+    expect(text).toContain('Cada jugador pone 25 monedas');
     expect(text).toContain('2 contra 2');
-    expect(text).toContain('A 30 puntos');
-    expect(text).toContain('25 monedas');
+    expect(text).toContain('A 30 puntos, sin flor');
     expect(text).toContain('5 %');
     expect(text).toContain('5 minutos');
+    // The bank is a figure for the staff only.
+    expect(text).not.toContain('Banca');
     // No raw contract key reaches the screen.
     expect(text).not.toMatch(/with_flor|withFlor|TWO_VS_TWO|commission_percent/);
   });
 
-  it('reads the room of the staff from the management route, in any status', async () => {
+  it('shows the staff what a round costs the bank and the rules of the game', async () => {
     const host = mount(true);
 
+    http.expectOne(BANK).flush(bank(4200));
     http.expectOne(`${BASE}/manage/rooms/9`).flush({
       room_id: 9,
       game: 'BLACKJACK',
       name: 'Blackjack',
       status: 'PAUSED',
+      turn_timeout_seconds: 30,
       config: {
         min_buy_in: 20,
         max_buy_in: 300,
@@ -104,8 +162,53 @@ describe('CasinoRoomDetailPageComponent', () => {
 
     const text = host.textContent ?? '';
     expect(text).toContain('Pausada');
+    expect(text).toContain('La sala está pausada');
+    expect(text).toContain('Pago máximo por ronda');
+    // 30 × 4 (split and double) × 5 seats.
+    expect(text).toContain('600');
+    expect(text).toContain('14 % del presupuesto de la banca');
+    expect(text).not.toContain('Supera la banca');
+    expect(text).toContain('Reglas de la mesa');
     expect(text).toContain('3 a 2');
     expect(text).toContain('La banca pide con 17 blando');
+    expect(text).toContain('Las sesiones que ya están abiertas siguen');
+  });
+
+  it('warns before publishing a room the bank cannot pay, as tpi-market would refuse it', async () => {
+    const host = mount(true);
+
+    http.expectOne(BANK).flush(bank(500));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(ROULETTE);
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('Antes de publicar');
+    expect(text).toContain('hacen falta 1.050 monedas y el presupuesto es de 500');
+    expect(text).toContain('Supera la banca');
+    // The roulette lists its bet types by group, the ones not offered included.
+    expect(text).toContain('Tipos de apuesta y pagos');
+    expect(text).toContain('35 a 1');
+    expect(text).toContain('No se ofrece');
+    // A draft has no open session to warn about.
+    expect(text).not.toContain('Las sesiones que ya están abiertas');
+  });
+
+  it('asks to set the bank up when the course has none', async () => {
+    const host = mount(true);
+
+    http
+      .expectOne(BANK)
+      .flush(
+        { type: 'https://tpi/problems/casino-bank-not-configured', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(ROULETTE);
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('El curso todavía no tiene banca');
+    // Without a bank there is no payout to compare: the strip shows a game figure.
+    expect(text).toContain('Tipos de apuesta');
   });
 
   it('says the room is gone on a 404, with the way back and no retry', async () => {
@@ -124,7 +227,7 @@ describe('CasinoRoomDetailPageComponent', () => {
     );
   });
 
-  function room(status: string): object {
+  function truco(status: string): object {
     return {
       room_id: 9,
       game: 'TRUCO',
@@ -135,16 +238,10 @@ describe('CasinoRoomDetailPageComponent', () => {
     };
   }
 
-  function press(text: string): void {
-    Array.from(document.querySelectorAll('button'))
-      .find(button => button.textContent.trim() === text)
-      ?.click();
-  }
-
   it('shows a student no action', async () => {
     const host = mount(false);
 
-    http.expectOne(`${BASE}/rooms/9`).flush({ ...room('PUBLISHED'), status: undefined });
+    http.expectOne(`${BASE}/rooms/9`).flush({ ...truco('PUBLISHED'), status: undefined });
     await settle();
 
     const text = host.textContent ?? '';
@@ -153,19 +250,32 @@ describe('CasinoRoomDetailPageComponent', () => {
     expect(text).not.toContain('Eliminar');
   });
 
-  it('lets the staff edit and publish a draft, and tells why the publish failed', async () => {
+  it('publishes a draft only after the confirmation, and tells why the publish failed', async () => {
     const host = mount(true);
 
-    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('DRAFT'));
+    http.expectOne(BANK).flush(bank(4200));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(truco('DRAFT'));
     await settle();
 
     const edit = Array.from(host.querySelectorAll('a')).find(link =>
-      link.textContent.includes('Editar'),
+      link.textContent.includes('Editar sala'),
     );
     expect(edit?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/9/edit');
     expect(host.textContent).not.toContain('Pausar');
 
-    press('Publicar');
+    press('Publicar sala');
+    await settle();
+    http.expectNone(`${BASE}/manage/rooms/9/publish`);
+    expect(document.body.textContent).toContain('¿Publicar la sala?');
+
+    // Cancelling sends nothing.
+    pressInModal('Cancelar');
+    await settle();
+    http.expectNone(`${BASE}/manage/rooms/9/publish`);
+
+    press('Publicar sala');
+    await settle();
+    pressInModal('Publicar');
     const publish = http.expectOne(`${BASE}/manage/rooms/9/publish`);
     expect(publish.request.method).toBe('POST');
     publish.flush(
@@ -175,29 +285,37 @@ describe('CasinoRoomDetailPageComponent', () => {
     await settle();
     expect(host.textContent).toContain('La banca del curso no cubre el pago máximo de esta sala');
 
-    press('Publicar');
-    http.expectOne(`${BASE}/manage/rooms/9/publish`).flush(room('PUBLISHED'));
+    press('Publicar sala');
+    await settle();
+    pressInModal('Publicar');
+    http.expectOne(`${BASE}/manage/rooms/9/publish`).flush(truco('PUBLISHED'));
     TestBed.tick();
-    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PUBLISHED'));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(truco('PUBLISHED'));
     await settle();
 
     const text = host.textContent ?? '';
     expect(text).toContain('Publicada');
-    expect(text).toContain('Pausar');
+    expect(text).toContain('Pausar sala');
     // A published room is paused before it can be deleted.
     expect(text).not.toContain('Eliminar');
     expect(text).not.toContain('La banca del curso no cubre');
   });
 
-  it('pauses a published room', async () => {
+  it('pauses a published room after the confirmation', async () => {
     mount(true);
-    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PUBLISHED'));
+    http.expectOne(BANK).flush(bank(4200));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(truco('PUBLISHED'));
     await settle();
 
-    press('Pausar');
-    http.expectOne(`${BASE}/manage/rooms/9/pause`).flush(room('PAUSED'));
+    press('Pausar sala');
+    await settle();
+    expect(document.body.textContent).toContain('¿Pausar la sala?');
+    http.expectNone(`${BASE}/manage/rooms/9/pause`);
+
+    pressInModal('Pausar');
+    http.expectOne(`${BASE}/manage/rooms/9/pause`).flush(truco('PAUSED'));
     TestBed.tick();
-    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PAUSED'));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(truco('PAUSED'));
     await settle();
 
     expect(document.body.textContent).toContain('Pausada');
@@ -206,15 +324,16 @@ describe('CasinoRoomDetailPageComponent', () => {
   it('deletes a paused room only after the confirmation, then goes back to the list', async () => {
     mount(true);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    http.expectOne(`${BASE}/manage/rooms/9`).flush(room('PAUSED'));
+    http.expectOne(BANK).flush(bank(4200));
+    http.expectOne(`${BASE}/manage/rooms/9`).flush(truco('PAUSED'));
     await settle();
 
-    press('Eliminar');
+    press('Eliminar sala');
     await settle();
     http.expectNone(request => request.method === 'DELETE');
     expect(document.body.textContent).toContain('¿Eliminar la sala «Truco»?');
 
-    press('Eliminar sala');
+    pressInModal('Eliminar sala');
     const removal = http.expectOne(`${BASE}/manage/rooms/9`);
     expect(removal.request.method).toBe('DELETE');
     removal.flush(null, { status: 204, statusText: 'No Content' });
