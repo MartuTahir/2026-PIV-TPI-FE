@@ -62,21 +62,19 @@
           (retry)="retry.emit()"
         />
       }
-    } @else if (periodParams() || (showFilters() && state() !== 'loading')) {
-      @if (periodParams(); as period) {
-        <p class="note">
-          @if (showFilters()) {
-            {{
-              'dashboards.course.summary.xp.periodSummary'
-                | t: { range: selectedTargetLabel(), to: period.to }
-            }}
-          } @else {
-            {{ periodKey() | t: period }}
-          }
-        </p>
-      }
+    } @else if (periodParams(); as period) {
+      <p class="note">
+        @if (showFilters()) {
+          {{
+            'dashboards.course.summary.xp.periodSummary'
+              | t: { range: selectedTargetLabel(), to: period.to }
+          }}
+        } @else {
+          {{ periodKey() | t: period }}
+        }
+      </p>
       @if (hasBeenOpened()) {
-        @if (showFilters() && displayPoints().length === 0) {
+        @if (showFilters() && !hasNonZeroData()) {
           <generic-empty-state
             [title]="'dashboards.course.summary.xp.' + emptyStateReason() + '.title' | t"
             [description]="

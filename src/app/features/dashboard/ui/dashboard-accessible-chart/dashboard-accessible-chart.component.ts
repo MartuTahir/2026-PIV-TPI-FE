@@ -171,11 +171,7 @@ export class DashboardAccessibleChartComponent {
       ...chartOptions,
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
-    const allowed = this.allowedViews();
-    if (!allowed || allowed.length === 0) {
-      return allOptions;
-    }
-    return allOptions.filter(opt => allowed.includes(opt.value as DashboardChartView));
+    return allOptions;
   });
 
   /** Manual view chosen by the user on this chart; resets only if the chartType input changes. */
