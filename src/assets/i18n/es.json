@@ -29776,6 +29776,7 @@
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del ítem…",
       "type": "Tipo de ítem",
+      "allTypes": "Todos los tipos",
       "emptyFilter": "Ningún ítem coincide con la búsqueda o el filtro.",
       "columns": {
         "icon": "Ítem",

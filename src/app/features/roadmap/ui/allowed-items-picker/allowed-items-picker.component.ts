@@ -240,9 +240,11 @@ export class AllowedItemsPickerComponent {
 
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    // Without its visible label (cards), «Todos» says what it filters: «Todos los tipos».
+    const all = this.layout() === 'cards' ? 'entityEditor.itemList.allTypes' : null;
     return (['ALL', ...ALLOWED_ITEM_TYPES] as const).map(value => ({
       value,
-      label: this.i18n.t(`entityEditor.itemList.types.${value}`),
+      label: this.i18n.t(value === 'ALL' && all ? all : `entityEditor.itemList.types.${value}`),
     }));
   });
 

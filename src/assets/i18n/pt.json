@@ -29766,6 +29766,7 @@
       "search": "Buscar por nome",
       "searchPlaceholder": "Nome do item…",
       "type": "Tipo de item",
+      "allTypes": "Todos os tipos",
       "emptyFilter": "Nenhum item corresponde à busca ou ao filtro.",
       "columns": {
         "icon": "Item",
