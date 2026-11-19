@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -193,6 +193,64 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.detectChanges();
 
     expect(textOf(root())).toContain('Todavía no hay una entrega para revisar');
+  });
+
+  it('drops the desktop intent when the details close before the package arrives', () => {
+    packageValue.set(null);
+    status.set('idle');
+    fixture.detectChanges();
+
+    root().querySelector<HTMLButtonElement>('[data-testid="review-desktop-open"] button')?.click();
+    fixture.detectChanges();
+    expect(readId()).toBe('a1');
+
+    root().querySelector<HTMLButtonElement>('generic-disclosure .toggle')?.click();
+    fixture.detectChanges();
+
+    packageValue.set(PACKAGE);
+    status.set('success');
+    fixture.detectChanges();
+
+    expect(createSession).not.toHaveBeenCalled();
+    expect(openDeepLink).not.toHaveBeenCalled();
+  });
+
+  it('does not open the desktop when the details close while the code is on its way', () => {
+    const pendingSession = new Subject<AttemptReviewSession>();
+    createSession.mockReturnValue(pendingSession.asObservable());
+
+    fixture.componentInstance.openDesktop();
+    fixture.detectChanges();
+    expect(createSession).toHaveBeenCalledWith('a1');
+
+    fixture.componentInstance.onOpenChange(false);
+    fixture.detectChanges();
+
+    pendingSession.next(SESSION);
+    pendingSession.complete();
+    fixture.detectChanges();
+
+    expect(openDeepLink).not.toHaveBeenCalled();
+    expect(textOf(root())).not.toContain('7KQX-M2XP');
+  });
+
+  it('asks for the one-time code again after closing and reopening the details', () => {
+    const pendingSession = new Subject<AttemptReviewSession>();
+    createSession.mockReturnValueOnce(pendingSession.asObservable());
+
+    fixture.componentInstance.openDesktop();
+    fixture.detectChanges();
+    fixture.componentInstance.onOpenChange(false);
+    fixture.detectChanges();
+    pendingSession.next(SESSION);
+    pendingSession.complete();
+    fixture.detectChanges();
+
+    root().querySelector<HTMLButtonElement>('[data-testid="review-desktop-open"] button')?.click();
+    fixture.detectChanges();
+
+    expect(createSession).toHaveBeenCalledTimes(2);
+    expect(openDeepLink).toHaveBeenCalledWith(SESSION.launchUri);
   });
 
   it('asks for the one-time code and hands its deep link to the operating system', () => {

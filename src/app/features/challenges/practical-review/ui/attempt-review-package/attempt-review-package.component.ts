@@ -197,6 +197,11 @@ export class AttemptReviewPackageComponent {
   protected readonly launchHelpVisible = signal(false);
   /** Timer of the deep-link grace period, cleared on every state change and on destroy. */
   private launchTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Sequence of the code requests. A response that arrives after the details were closed or the
+   * page moved to another attempt carries an older number and is dropped.
+   */
+  private sessionRequestSeq = 0;
 
   constructor() {
     this.destroyRef.onDestroy(() => this.clearLaunchTimer());
@@ -228,7 +233,11 @@ export class AttemptReviewPackageComponent {
   /** Opens or closes the details; the first open asks for the package. */
   onOpenChange(open: boolean): void {
     this.open.set(open);
-    if (open) this.requested.set(true);
+    if (open) {
+      this.requested.set(true);
+      return;
+    }
+    this.cancelDesktopIntent();
   }
 
   /**
@@ -240,6 +249,7 @@ export class AttemptReviewPackageComponent {
     const attemptId = this.attemptId();
     if (!attemptId || this.sessionState() === 'preparing') return;
 
+    const requestSeq = ++this.sessionRequestSeq;
     this.sessionState.set('preparing');
     this.sessionError.set(null);
     this.clearLaunchHelp();
@@ -248,6 +258,7 @@ export class AttemptReviewPackageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: session => {
+          if (requestSeq !== this.sessionRequestSeq) return;
           // The page may have moved to another attempt while the code was being issued.
           if (this.attemptId() !== attemptId) return;
           this.session.set(session);
@@ -256,6 +267,7 @@ export class AttemptReviewPackageComponent {
           this.armLaunchHelp();
         },
         error: (error: unknown) => {
+          if (requestSeq !== this.sessionRequestSeq) return;
           if (this.attemptId() !== attemptId) return;
           this.clearLaunchHelp();
           const action = this.i18n.t('practicalReview.package.desktop.actionInSentence');
@@ -276,8 +288,21 @@ export class AttemptReviewPackageComponent {
     this.sessionState.set('expired');
   }
 
+  /**
+   * Closing the details drops whatever the desktop entry was waiting for: a package that arrives
+   * later must not start a session, and a code still on its way must not open the app.
+   */
+  private cancelDesktopIntent(): void {
+    this.wantsDesktop.set(false);
+    if (this.sessionState() !== 'preparing') return;
+    this.sessionRequestSeq++;
+    this.clearLaunchHelp();
+    this.sessionState.set('idle');
+  }
+
   /** Forgets the code and the package state, so a new attempt starts from a closed section. */
   private resetSession(): void {
+    this.sessionRequestSeq++;
     this.clearLaunchHelp();
     this.session.set(null);
     this.sessionError.set(null);
