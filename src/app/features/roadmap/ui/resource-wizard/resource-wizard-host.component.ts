@@ -24,16 +24,20 @@ import {
   toArray,
 } from 'rxjs';
 
-import { errorStatus } from '../../../../core/http/user-error-message';
+import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   CourseContent,
   UpdateCourseContentRequest,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import { htmlPageDocument, sanitizeHtmlPage } from '../../../courses/data-access/html-page';
+import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import {
   type NewActivity,
   type Section,
@@ -123,6 +127,10 @@ export class ResourceWizardHostComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly contents = inject(CourseContentService);
   private readonly htmlPages = inject(CourseHtmlPageService);
+  private readonly permissions = inject(PermissionsService);
+  protected readonly allowInteractiveHtml = computed(
+    () => !!this.courseSectionId() && this.permissions.can('publishInteractiveHtml'),
+  );
 
   /** Unit the resources go into. */
   readonly unitId = input.required<string>();
@@ -193,8 +201,7 @@ export class ResourceWizardHostComponent implements OnInit {
       // error-toast-exempt: removing a staged upload is best effort; failure only leaves unused content behind.
       this.contents.deleteContent(contentId, { quiet: true }).subscribe({ error: () => undefined });
     },
-    describe: error =>
-      this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason')),
+    describe: error => this.contentReasonOf(error),
   };
 
   /** Content published by a try whose node failed, by resource id: the retry reuses it. */
@@ -290,13 +297,33 @@ export class ResourceWizardHostComponent implements OnInit {
   private messageOf(error: unknown): string {
     const nodeFailed = error instanceof NodeStageError;
     const cause = nodeFailed ? error.original : error;
+    // A node failure comes from the roadmap; a content failure comes from Courses as an ApiError, whose
+    // status lives in its problem: only the core helper reads that, the roadmap one would say «sin detalle».
     const reason = withoutFinalStop(
-      this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason')),
+      nodeFailed
+        ? this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason'))
+        : this.contentReasonOf(cause),
     );
     return this.i18n.t(
       nodeFailed ? 'resourceWizard.errors.nodeFailed' : 'resourceWizard.errors.contentFailed',
       { reason },
     );
+  }
+
+  /**
+   * Why content did not get in. The PUT of the bytes to the file storage fails with a plain `Error`
+   * («Upload failed with status 403», «Network error during upload»), which the core helper rightly
+   * never shows as text: here it is told by its meaning instead of as «unexpected error».
+   */
+  private contentReasonOf(error: unknown): string {
+    if (error instanceof Error && !(error instanceof ApiError)) {
+      const refused = /^Upload failed with status (\d+)/.exec(error.message);
+      if (refused)
+        return this.i18n.t('resourceWizard.errors.storageRefused', { status: refused[1] });
+      if (error.message === 'Network error during upload')
+        return this.i18n.t('resourceWizard.errors.storageUnreachable');
+    }
+    return userErrorMessage(error, this.i18n);
   }
 
   /**
@@ -336,7 +363,10 @@ export class ResourceWizardHostComponent implements OnInit {
       .pipe(
         switchMap(content =>
           target.kind === 'text'
-            ? this.htmlPages.source(target.contentId).pipe(map(text => ({ content, text })))
+            ? (target.textFormat === 'interactive'
+                ? this.htmlPages.sourceInteractive(target.contentId)
+                : this.htmlPages.source(target.contentId)
+              ).pipe(map(text => ({ content, text })))
             : of({ content, text: '' }),
         ),
       )
@@ -443,6 +473,28 @@ export class ResourceWizardHostComponent implements OnInit {
         const source = textSourceOf(draft, draft.textFormat);
         if (draft.textFormat === target.textFormat && source === this.editText) return same();
         const title = draft.title.trim();
+        if (draft.textFormat === 'interactive' || target.textFormat === 'interactive') {
+          const interactive = draft.textFormat === 'interactive';
+          const file = interactive
+            ? new File([interactiveHtmlDocument(source)], `${title}.html`, { type: 'text/html' })
+            : draft.textFormat === 'markdown'
+              ? new File([source], `${title}.md`, { type: 'text/markdown' })
+              : new File(
+                  [htmlPageDocument(sanitizeHtmlPage(source).html, title)],
+                  `${title}.html`,
+                  { type: 'text/html' },
+                );
+          if (interactive !== (target.textFormat === 'interactive')) {
+            return this.contents
+              .republishAs(cohortId, sectionId, id, {
+                type: interactive ? 'HTML_INTERACTIVE' : 'FILE',
+                title,
+                file,
+              })
+              .pipe(map(content => content.id));
+          }
+          return this.contents.replaceFile(id, file).pipe(map(() => id));
+        }
         if (draft.textFormat === 'html') {
           return this.htmlPages
             .replace(cohortId, sectionId, id, title, cleanRichHtml(source))
@@ -629,6 +681,16 @@ export class ResourceWizardHostComponent implements OnInit {
           .pipe(map(content => done(content.id, url)));
       }
       case 'text': {
+        if (draft.textFormat === 'interactive') {
+          const file = new File(
+            [interactiveHtmlDocument(draft.interactiveHtml ?? '')],
+            `${title}.html`,
+            { type: 'text/html' },
+          );
+          return this.contents
+            .publish(cohortId, { type: 'HTML_INTERACTIVE', title, file }, sectionId)
+            .pipe(map(content => done(content.id)));
+        }
         if (draft.textFormat === 'html') {
           // The page is sanitized before it is saved, as the preview shows it.
           return this.htmlPages
@@ -707,7 +769,7 @@ function fingerprintOf(draft: ResourceDraft): string {
     draft.file?.name ?? '',
     draft.file?.size ?? 0,
     draft.textFormat,
-    draft.textFormat === 'html' ? draft.html : draft.markdown,
+    textSourceOf(draft, draft.textFormat),
   ].join('\u0001');
 }
 

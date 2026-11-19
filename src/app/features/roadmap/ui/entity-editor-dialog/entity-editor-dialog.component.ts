@@ -63,6 +63,7 @@ import type { ChallengePreview } from '../../../challenges/types/challenge-previ
 import type { ChallengeVersion } from '../../../challenges/types/challenge-response';
 import {
   CONTENT_FILE_ACCEPT,
+  type CourseContentType,
   type CourseContent,
   MAX_CONTENT_FILE_BYTES,
   validateContentFile,
@@ -390,7 +391,7 @@ type RichContentExit = 'editor' | 'dialog';
 interface PublishedResource {
   readonly id: string;
   readonly title: string;
-  readonly contentType?: 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+  readonly contentType?: CourseContentType;
   readonly richContentFormat?: RichContentFormat;
   readonly externalType?: ExternalResourceType;
   readonly externalUrl?: string;
@@ -3952,9 +3953,14 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Lives of a challenge node: consuming one per attempt, or recovering one. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    // La recuperación la provisiona el backend; solo un nodo que ya la tenía la conserva.
     return [
       { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
-      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+      {
+        value: 'RECOVERY',
+        label: this.i18n.t('entityEditor.lives.recovery'),
+        disabled: this.livesPolicy() !== 'RECOVERY',
+      },
     ];
   });
 

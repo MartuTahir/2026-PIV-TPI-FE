@@ -60,9 +60,8 @@ You will create a JSON file that describes a complete course for the TPI platfor
 15. **Unit, section, and challenge names**: at least 3 characters.
 16. **Quiz questions** (`options`): between 2 and 10 options, at least one with `"correct": true`. The same applies to `MULTIPLE_CHOICE` in theoretical challenges.
 17. **Maximum counts**: 30 units, 100 sections, 500 materials, 100 challenges and 1000 questions in total. The file does not exceed 512 KB.
-18. **Life recovery**: every challenge accepts the optional field `livesPolicy`, with values `STANDARD` (regular, takes one life per attempt), `RECOVERY` (life recovery) or `LLM` (takes no life). Always generate, in every unit that has challenges, at least one challenge with `"livesPolicy": "RECOVERY"` (for example, a short theoretical review of the unit). It lets a student who ran out of lives get one back by solving it.
-19. **Publication**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON.
-20. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
+18. **Publication**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON.
+19. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
 
 ## Course description
 

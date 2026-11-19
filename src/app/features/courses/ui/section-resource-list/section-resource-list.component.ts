@@ -459,6 +459,7 @@ export class SectionResourceListComponent {
   protected opensInViewer(content: CourseContent): boolean {
     return (
       content.type === 'FILE' ||
+      content.type === 'HTML_INTERACTIVE' ||
       content.type === 'GITHUB_REPO' ||
       contentPreviewKindOf(content) === 'video'
     );
@@ -466,6 +467,7 @@ export class SectionResourceListComponent {
 
   /** Accessible name of the open action: what kind of thing it opens. */
   protected openAriaKey(content: CourseContent): string {
+    if (content.type === 'HTML_INTERACTIVE') return 'courses.resourceList.openInteractiveHtmlAria';
     if (content.type === 'FILE') return 'courses.resourceList.openFileAria';
     if (content.type === 'GITHUB_REPO') return 'courses.resourceList.openRepositoryAria';
     return 'courses.resourceList.openVideoAria';
@@ -508,6 +510,7 @@ export function contentIconName(content: CourseContent): ContentIconName {
 
 /** Second line of a section resource. */
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
+  if (content.type === 'HTML_INTERACTIVE') return i18n.t('courses.interactiveHtml.kind');
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
   if (content.type === 'GITHUB_REPO') {

@@ -32,7 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { AppDateTimePipe, formatRelativeTime } from '../../../../core/format';
+import { AppDateTimePipe, formatPlatformNumber, formatRelativeTime } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -56,10 +56,15 @@ import {
 } from '../06-ingestion-monitor/data-access/ingestion-guidance';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
-import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
+import {
+  MISSING_VALUE,
+  isUuid,
+  resourceNameOf,
+} from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import type {
+  AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
 } from '../15-admin-dashboards/data-access/admin-dashboards.models';
@@ -262,8 +267,22 @@ export class AdminDashboardHomeComponent {
   readonly canReadPlatformOverview = computed(
     () => this.isAdmin() && this.permissions.can('viewPlatformOverview'),
   );
-  /** Whether the risk levels of the whole platform can open the platform teacher panel. */
-  readonly canOpenPlatformPanel = computed(() => this.permissions.can('viewPlatformTeacherPanel'));
+  /**
+   * Where the risk links lead: the teacher panel for whoever enters it (the course staff, such as a
+   * GESTOR), else the academic summary (an ADMIN, who has no teacher panel), else nowhere: the
+   * figures are read, not opened, so no link bounces off a closed route.
+   */
+  readonly riskTarget = computed<'panel' | 'summary' | null>(() => {
+    if (this.permissions.can('openTeacherPanel')) {
+      return 'panel';
+    }
+    return this.permissions.can('viewAcademicSummary') ? 'summary' : null;
+  });
+  readonly riskOpensSummary = computed(() => this.riskTarget() === 'summary');
+  /** Whether the risk levels of the whole platform lead somewhere: the summary or the panel. */
+  readonly canOpenPlatformPanel = computed(
+    () => this.riskOpensSummary() || this.permissions.can('viewPlatformTeacherPanel'),
+  );
   readonly canManageUsers = computed(() => this.permissions.can('manageUsers'));
   readonly canManageWhitelist = computed(() => this.permissions.can('manageWhitelist'));
   /** Ingestion freshness needs `backoffice.ingestion.read` in the organization. */
@@ -387,6 +406,56 @@ export class AdminDashboardHomeComponent {
       label: this.translatePreviewStatus('courseStatuses', label),
       value,
     }));
+  });
+
+  /**
+   * Economy preview: the coins issued, consumed and reserved, as the accounting tab reports them. A
+   * figure the backend does not report (`null`) is left out instead of drawn as zero; with none of
+   * them the tile says there is no preview, like the other tiles.
+   */
+  private readonly dashboardAccountingPreview = this.previewOf<AccountingMetricsData | null>(
+    // Without an accounting source the service emits nothing, which would leave the preview
+    // loading forever: it answers "no figures" instead, and no request goes out.
+    (service, courseId) =>
+      service.hasAccountingSource
+        ? service.getAccountingMetrics(undefined, undefined, courseId)
+        : of(null),
+  );
+  readonly dashboardAccountingPreviewState = computed(
+    () => this.dashboardAccountingPreview().status,
+  );
+  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardAccountingPreview();
+    if (preview.status !== 'ready' || preview.value === null) {
+      return [];
+    }
+    const figures: readonly [string, number | null | undefined][] = [
+      ['coinsEarned', preview.value.coinsEarned],
+      ['coinsSpent', preview.value.coinsSpent],
+      ['coinsReserved', preview.value.coinsReserved],
+    ];
+    // Only real numbers are drawn: a figure the backend leaves out (`null`, or missing from the
+    // payload) would reach the chart as `NaN`.
+    return figures.flatMap(([key, value]) =>
+      typeof value === 'number' && Number.isFinite(value)
+        ? [{ label: this.i18n.t(`admin.backoffice.home.dashboards.economy.${key}`), value }]
+        : [],
+    );
+  });
+  /** The same figures in words, for screen readers: the chart itself is hidden from them. */
+  readonly dashboardAccountingSummary = computed(() =>
+    this.dashboardAccountingPoints()
+      .map(
+        point =>
+          `${point.label}: ${formatPlatformNumber(point.value, '1.0-0', this.i18n.locale())}`,
+      )
+      .join('. '),
+  );
+  /** The economy tab opens on the course the preview shows, like the courses tile. */
+  readonly dashboardAccountingQueryParams = computed(() => {
+    const courseId = this.selectedCourse();
+    return courseId ? { tab: 'accounting', courseId } : { tab: 'accounting' };
   });
 
   private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {
@@ -673,12 +742,33 @@ export class AdminDashboardHomeComponent {
     return counts ? counts.high + counts.medium + counts.low : 0;
   });
 
-  /** Where the risk link goes: the panel of the course on screen, or the course picker without one. */
+  /**
+   * Where the risk link goes: for an ADMIN, the academic summary; for the course staff, the panel of
+   * the course on screen, or the course picker without one.
+   */
   readonly riskRoute = computed(() => {
+    if (this.riskOpensSummary()) {
+      return [this.scopePath('/admin/reports/academic-summary')];
+    }
     const path = this.scopePath('/admin/reports/teacher');
     const course = this.selectedCourse();
     return course ? [path, course] : [path];
   });
+
+  /** The academic summary opens on the course on screen; the panel needs no query. */
+  readonly riskQueryParams = computed<Record<string, string>>(() => {
+    const course = this.selectedCourse();
+    const query: Record<string, string> = {};
+    if (this.riskOpensSummary() && course) {
+      query['courseId'] = course;
+    }
+    return query;
+  });
+
+  /** Query of the link of a risk level: the panel filters by it, the summary has no such filter. */
+  protected riskLevelQueryParams(level: string): Record<string, string> {
+    return this.riskOpensSummary() ? this.riskQueryParams() : { risk: level };
+  }
 
   /** Keeps cross-feature links within the active organization URL namespace. */
   protected scopePath(path: string): string {
@@ -735,6 +825,7 @@ export class AdminDashboardHomeComponent {
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
+        riskTarget: this.riskTarget(),
         courseName: id => this.courses.label(id),
         scope: path => this.scopePath(path),
       },
@@ -800,10 +891,12 @@ export class AdminDashboardHomeComponent {
             : 'admin.backoffice.home.riskChart.share',
           { share },
         ),
-        linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
-          count: value,
-          level: label,
-        }),
+        linkLabel: this.i18n.t(
+          this.riskOpensSummary()
+            ? 'admin.backoffice.home.riskChart.levelLinkSummary'
+            : 'admin.backoffice.home.riskChart.levelLink',
+          { count: value, level: label },
+        ),
       };
     });
   });
@@ -1025,14 +1118,15 @@ export class AdminDashboardHomeComponent {
 
   /**
    * Readable line for a change of the audit: the name of the event and, for a parameter, which one
-   * (e.g. "Cambio de parámetro PAR-01"). An event without a name is shown as its code.
+   * by the name its catalog declares (e.g. "Actualización de parámetro «Tope de monedas por
+   * ajuste»"), not its key. An event without a name is shown as its code.
    */
   private changeLabel(entry: AuditEntry, key: string | null): string {
-    const parameter = resourceOf(entry);
-    const parameterKey =
-      parameter !== MISSING_VALUE && !isUuid(parameter) ? { key: parameter } : null;
-    if (parameterKey && entry.eventType === 'PARAMETER_CHANGED') {
-      return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterKey);
+    const parameter = resourceNameOf(entry);
+    const parameterName =
+      parameter !== MISSING_VALUE && !isUuid(parameter) ? { name: parameter } : null;
+    if (parameterName && entry.eventType === 'PARAMETER_CHANGED') {
+      return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterName);
     }
     return key ? this.i18n.t(key) : entry.eventType;
   }

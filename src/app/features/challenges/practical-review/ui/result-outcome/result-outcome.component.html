@@ -8,7 +8,18 @@
       />
     </span>
     <div class="head-copy">
-      <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+      <div class="eyebrow-row">
+        <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+        @if (provisional()) {
+          <generic-badge
+            tone="gold"
+            size="sm"
+            [explanation]="'practicalReview.provisional.body' | t"
+          >
+            {{ 'practicalReview.provisional.badge' | t }}
+          </generic-badge>
+        }
+      </div>
       <h2 class="verdict">{{ verdictLabel() }}</h2>
     </div>
     <dl class="metrics">
@@ -32,7 +43,14 @@
           } @else if (experienceUnknown()) {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
           } @else {
-            <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+            <span class="metric-muted">
+              {{
+                (experience() === 0 && rewardsSuppressionReason() === 'ALREADY_APPROVED'
+                  ? 'attemptResult.reward.xp.alreadyApproved'
+                  : 'practicalReview.resultSummary.noExperience'
+                ) | t
+              }}
+            </span>
           }
         </dd>
       </div>
@@ -45,6 +63,10 @@
           </dd>
         </div>
       }
+      <div class="metric metric-lives">
+        <dt>{{ 'attemptRewards.lives' | t }}</dt>
+        <dd><ng-content select="[outcomeLives]" /></dd>
+      </div>
     </dl>
   </header>
 
@@ -97,15 +119,22 @@
         <div class="section-body">
           @if (breakdown(); as result) {
             <app-result-breakdown
+              [teacherPreview]="teacherPreview()"
               [breakdown]="result"
               [rectified]="rectified()"
+              [originalTotal]="originalCriteriaTotal()"
               [experienceRows]="experienceBreakdown()?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
-              [activeRowId]="selectedCriterionId()"
+              [activeRowId]="markedCriterionId()"
               [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
             />
+            @if (gradeAdjustment(); as adjustment) {
+              <generic-callout tone="info">
+                {{ 'practicalReview.outcome.gradeAdjustment' | t: adjustment }}
+              </generic-callout>
+            }
             @if (labelsLoading()) {
               <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
             } @else if (labelsFailed()) {
@@ -173,7 +202,8 @@
           @if (boostSubtotal(); as subtotal) {
             <span
               class="row-subtotal num"
-              [class.is-xp]="!boostsLocked()"
+              [class.is-xp]="!boostsLocked() && !modifiersNetNegative()"
+              [class.is-danger]="!boostsLocked() && modifiersNetNegative()"
               [attr.aria-label]="
                 boostsLocked() ? ('practicalReview.outcome.boosts.notAppliedLabel' | t) : null
               "
@@ -185,68 +215,72 @@
       </div>
       @if (boosts().length > 0 || adjustmentLines().length > 0) {
         <div id="outcome-boosts-panel" class="section-panel" [hidden]="!boostsOpen()">
-          <div class="section-body">
-            @if (boosts().length > 0) {
-              <ul class="boost-list">
-                @for (boost of boosts(); track boost.id) {
-                  <li
-                    #boostItem
-                    class="boost"
-                    tabindex="-1"
-                    [class.is-linked]="activeBoostId() === boost.id"
-                    [attr.data-boost-id]="boost.id"
-                  >
-                    @if (boost.kind === 'item') {
-                      <generic-item-icon
-                        [kind]="boost.icon"
-                        [tier]="boost.tier"
-                        [size]="24"
-                        aria-hidden="true"
-                      />
-                    } @else {
-                      <generic-item-icon [kind]="boost.icon" [size]="24" aria-hidden="true" />
-                    }
-                    <span class="boost-copy">
-                      <span class="boost-name">{{ boost.name }}</span>
-                      <span class="boost-detail">{{ boost.detail }}</span>
-                    </span>
-                    @if (boost.xp > 0 || boost.coinsText) {
-                      <span class="boost-rewards">
-                        @if (boost.xp > 0) {
-                          <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
-                        }
-                        @if (boost.coinsText; as coins) {
-                          <strong class="boost-xp num">
-                            {{ 'practicalReview.outcome.boosts.coinsDelta' | t: { coins } }}
-                          </strong>
-                        }
+          <generic-card padding="md">
+            <div class="section-body">
+              @if (boosts().length > 0) {
+                <ul class="boost-list">
+                  @for (boost of boosts(); track boost.id) {
+                    <li
+                      #boostItem
+                      class="boost"
+                      tabindex="-1"
+                      [class.is-linked]="activeBoostId() === boost.id"
+                      [attr.data-boost-id]="boost.id"
+                    >
+                      @if (boost.kind === 'item') {
+                        <generic-item-icon
+                          [kind]="boost.icon"
+                          [tier]="boost.tier"
+                          [size]="24"
+                          aria-hidden="true"
+                        />
+                      } @else {
+                        <generic-item-icon [kind]="boost.icon" [size]="24" aria-hidden="true" />
+                      }
+                      <span class="boost-copy">
+                        <span class="boost-name">{{ boost.name }}</span>
+                        <span class="boost-detail">{{ boost.detail }}</span>
                       </span>
-                    }
-                  </li>
-                }
-              </ul>
-            }
-            @if (adjustmentLines().length > 0) {
-              <ul class="boost-list" data-testid="adjustment-list">
-                @for (adjustment of adjustmentLines(); track adjustment.id) {
-                  <li class="boost">
-                    <span class="boost-copy">
-                      <span class="boost-name">{{ adjustment.label }}</span>
-                    </span>
-                    <strong class="boost-xp num">{{ adjustment.xpText }} XP</strong>
-                  </li>
-                }
-              </ul>
-            }
-            @if (rewardFormula(); as formula) {
-              <p class="formula">
-                <strong>{{ 'practicalReview.outcome.boosts.reward' | t }}:</strong>
-                {{ formula }}
-              </p>
-            } @else if (rewardDiscrepancy(); as discrepancy) {
-              <p class="formula">{{ discrepancy }}</p>
-            }
-          </div>
+                      @if (boost.xp > 0 || boost.coinsText) {
+                        <span class="boost-rewards">
+                          @if (boost.xp > 0) {
+                            <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
+                          }
+                          @if (boost.coinsText; as coins) {
+                            <strong class="boost-xp num">
+                              {{ 'practicalReview.outcome.boosts.coinsDelta' | t: { coins } }}
+                            </strong>
+                          }
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              @if (adjustmentLines().length > 0) {
+                <ul class="boost-list" data-testid="adjustment-list">
+                  @for (adjustment of adjustmentLines(); track adjustment.id) {
+                    <li class="boost">
+                      <span class="boost-copy">
+                        <span class="boost-name">{{ adjustment.label }}</span>
+                      </span>
+                      <strong class="boost-xp num" [class.is-danger]="adjustment.xp < 0">
+                        {{ adjustment.xpText }} XP
+                      </strong>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (rewardFormula(); as formula) {
+                <p class="formula">
+                  <strong>{{ 'practicalReview.outcome.boosts.reward' | t }}:</strong>
+                  {{ formula }}
+                </p>
+              } @else if (rewardDiscrepancy(); as discrepancy) {
+                <p class="formula">{{ discrepancy }}</p>
+              }
+            </div>
+          </generic-card>
         </div>
       }
     </section>

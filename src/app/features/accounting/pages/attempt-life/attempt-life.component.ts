@@ -38,10 +38,13 @@ interface OutcomeQuery {
   template: `
     @if (summary() && life(); as outcome) {
       @if (inline()) {
-        <!-- One line for the result card: heart, lives now, and what this attempt did to them. -->
+        <!-- One line for the result card: the life this attempt cost or kept, big like the figures. -->
         <span class="life-inline">
           <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
-          <strong class="life-inline-value">{{ currentLives() }}</strong>
+          <strong class="life-inline-value">
+            {{ outcome === 'lost' ? summaryLostValue() : outcome === 'kept' ? '+1' : '—' }}
+          </strong>
+          <!-- The sentence stays for screen readers: visually the "Vidas" label and the figure say it. -->
           <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
           @if (accountError()) {
             <generic-button variant="quiet" size="sm" (click)="retryAccount()">
@@ -152,16 +155,30 @@ export class AttemptLifeComponent {
   readonly lifeOutcome = input<AttemptLifeOutcomeState | null>(null);
   /** Pre-resolved current account balance from the economic breakdown, avoiding `/accounts/me`. */
   readonly accountNow = input<EconomicAccountNow | null>(null);
+  /** Staff views must read the reviewed student, never the signed-in person's account. */
+  readonly staffView = input(false);
+  readonly studentId = input<string | null>(null);
 
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly accounting = inject(AccountingApiService);
   private readonly account = this.accounting.myAccountResource(() =>
-    this.summary() && this.ready() && this.accountNow() === null
+    !this.staffView() && this.summary() && this.ready() && this.accountNow() === null
       ? (this.courseId() ?? undefined)
       : undefined,
   );
+  private readonly studentAccount = this.accounting.studentAccountResource(() => {
+    const courseId = this.courseId();
+    const studentId = this.studentId();
+    return this.staffView() && this.summary() && this.ready() && courseId && studentId
+      ? { courseId, studentId }
+      : undefined;
+  });
+  private readonly activeAccount = computed(() =>
+    this.staffView() ? this.studentAccount : this.account,
+  );
   protected readonly currentLives = computed(() => {
-    const account = this.accountNow() ?? (this.account.hasValue() ? this.account.value() : null);
+    const resource = this.activeAccount();
+    const account = this.accountNow() ?? (resource.hasValue() ? resource.value() : null);
     if (account?.currentLives == null) return '—';
     return account.maxLives == null
       ? `${account.currentLives}`
@@ -173,8 +190,8 @@ export class AttemptLifeComponent {
       this.summary() &&
       this.ready() &&
       Boolean(this.courseId()) &&
-      !this.account.isLoading() &&
-      Boolean(this.account.error()),
+      !this.activeAccount().isLoading() &&
+      Boolean(this.activeAccount().error()),
   );
   private readonly reloadNonce = signal(0);
 
@@ -219,6 +236,13 @@ export class AttemptLifeComponent {
 
   protected readonly summaryHintKey = computed(() => {
     const outcome = this.life();
+    if (this.staffView()) {
+      return outcome === 'lost'
+        ? 'attemptRewards.staffLifeLost'
+        : outcome === 'kept'
+          ? 'attemptRewards.staffLifeKept'
+          : 'attemptRewards.staffLifeUnknown';
+    }
     if (outcome === 'lost') return this.lostHintKey();
     return outcome === 'kept' ? 'attemptRewards.lifeKept' : 'attemptRewards.lifeUnknown';
   });
@@ -290,6 +314,6 @@ export class AttemptLifeComponent {
   }
 
   retryAccount(): void {
-    this.account.reload();
+    this.activeAccount().reload();
   }
 }

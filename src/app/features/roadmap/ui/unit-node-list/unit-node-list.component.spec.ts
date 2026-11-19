@@ -752,7 +752,7 @@ describe('UnitNodeListComponent', () => {
 
       expect(lines(el)).toEqual([
         'Requiere: Variables · cumplido , al menos 500 XP',
-        'Te faltan 180 XP',
+        'Necesitás 180 XP más',
       ]);
     });
 

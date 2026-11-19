@@ -94,6 +94,8 @@ Same endpoint as the code review; the answer adds `grading_feedback`.
   - `POST /draft/publish` publishes; the backend refuses a draft without observations (`409`).
   - `DELETE /draft` discards only the caller's private changes.
 
+The teacher comment composer lists files from the frozen submission. Its line range is limited to the actual file length, and a changed file clears the range. A failed file read offers a retry; conflicts are shown beside the composer. Publication is available when the draft satisfies the existing backend requirements, and the panel explains when an observation or required text is missing.
+
 ### UI decisions
 
 - The panel lives in the review tab of the attempt (`app-grading-feedback`), next to the technical

@@ -9,8 +9,9 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
-import { isHtmlPage } from '../../data-access/html-page';
+import { isHtmlPage, isInteractiveHtml } from '../../data-access/html-page';
 import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame.component';
+import { InteractiveHtmlFrameComponent } from '../../ui/interactive-html-frame/interactive-html-frame.component';
 import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
 
 /**
@@ -25,11 +26,12 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
     ErrorStateComponent,
     GenericSkeleton,
     HtmlPageFrameComponent,
+    InteractiveHtmlFrameComponent,
     MarkContentReadComponent,
     TPipe,
   ],
   template: `
-    <section class="page" aria-labelledby="html-page-view-title">
+    <section class="page" [class.reading]="!interactive()" aria-labelledby="html-page-view-title">
       @if (cohortId(); as cohort) {
         <app-back-link
           [to]="['/courses', cohort, 'general']"
@@ -41,7 +43,11 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
           <h1 id="html-page-view-title" class="title">{{ current.title }}</h1>
           <app-mark-content-read [courseCohortId]="cohortId()" [contentId]="current.id" />
         </header>
-        <app-html-page-frame [document]="page.value()" [label]="current.title" bare />
+        @if (isInteractive(current)) {
+          <app-interactive-html-frame [document]="page.value()" [label]="current.title" />
+        } @else {
+          <app-html-page-frame [document]="page.value()" [label]="current.title" bare />
+        }
       } @else if (failed()) {
         <h1 id="html-page-view-title" class="tpi-sr-only">
           {{ 'courses.htmlPage.viewTitle' | t }}
@@ -65,13 +71,18 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
     </section>
   `,
   styles: `
-    /* The page reads in a centered column of 720 px; the course header above stays full width. */
     .page,
     .loading {
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
       min-width: 0;
+    }
+
+    /* A page to read sits in a centered column of 720 px; the course header above stays full
+       width. An interactive page is an app of its own and keeps the whole width. */
+    .reading,
+    .loading {
       max-inline-size: 45rem;
       margin-inline: auto;
     }
@@ -124,15 +135,35 @@ export class CourseHtmlPageViewPageComponent {
     const id = this.contentId();
     const items = this.list.hasValue() ? (this.list.value() ?? []) : [];
     const match = items.find(item => item.id === id);
-    return match && isHtmlPage(match) && match.status === 'READY' ? match : null;
+    return match && (isHtmlPage(match) || isInteractiveHtml(match)) && match.status === 'READY'
+      ? match
+      : null;
+  });
+
+  readonly isInteractive = isInteractiveHtml;
+
+  /** The page is an interactive app, which keeps the whole width instead of the reading column. */
+  protected readonly interactive = computed(() => {
+    const content = this.content();
+    return content ? isInteractiveHtml(content) : false;
   });
 
   readonly page = rxResource({
     params: () => {
       const content = this.content();
-      return content ? { id: content.id, title: content.title, lang: this.i18n.lang() } : undefined;
+      return content
+        ? {
+            id: content.id,
+            title: content.title,
+            interactive: isInteractiveHtml(content),
+            lang: this.i18n.lang(),
+          }
+        : undefined;
     },
-    stream: ({ params }) => this.pages.render(params.id, params.title),
+    stream: ({ params }) =>
+      params.interactive
+        ? this.pages.renderInteractive(params.id)
+        : this.pages.render(params.id, params.title),
   });
 
   /** The list failed, the page is not among it, or the page could not be read. */

@@ -60,9 +60,8 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 15. **Nombres de unidades, secciones y títulos de desafíos**: al menos 3 caracteres.
 16. **Preguntas de cuestionario** (`opciones`): entre 2 y 10 opciones, y al menos una con `"correcta": true`. Lo mismo vale para `OPCION_MULTIPLE` de los desafíos teóricos.
 17. **Cantidades máximas**: 30 unidades, 100 secciones, 500 materiales, 100 desafíos y 1000 preguntas en total. El archivo no pasa de 512 KB.
-18. **Recuperación de vida**: cada desafío admite el campo opcional `politicaVidas`, con valores `STANDARD` (común, consume una vida por intento), `RECOVERY` (recuperación de vida) o `LLM` (no consume vida). Genera siempre, en cada unidad que tenga desafíos, al menos un desafío con `"politicaVidas": "RECOVERY"` (por ejemplo, un repaso teórico corto de la unidad). Sirve para que un alumno que se quedó sin vidas pueda recuperar una resolviéndolo.
-19. **Publicación**: al importar, los desafíos se publican y quedan accesibles para los alumnos automáticamente (el docente puede apagar esa opción en la pantalla de revisión). Un desafío práctico solo se publica cuando su contenido está completo (plantilla y tests); eso lo completa el docente en el editor, así que ese desafío queda sin publicar hasta entonces. Eso no es un error del JSON.
-20. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
+18. **Publicación**: al importar, los desafíos se publican y quedan accesibles para los alumnos automáticamente (el docente puede apagar esa opción en la pantalla de revisión). Un desafío práctico solo se publica cuando su contenido está completo (plantilla y tests); eso lo completa el docente en el editor, así que ese desafío queda sin publicar hasta entonces. Eso no es un error del JSON.
+19. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
 
 ## Descripción del curso
 

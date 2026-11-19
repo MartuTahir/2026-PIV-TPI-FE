@@ -415,6 +415,15 @@ describe('PracticalReviewPageComponent', () => {
             confirmed_at: '2026-10-09T12:00:00Z',
           }),
       );
+    http
+      .match(req => req.url === PRACTICAL('a1', 'submission/files'))
+      .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's summary shows the student's lives, read from the student's course account.
+    http
+      .match(req =>
+        /^\/api\/accounting\/courses\/[^/]+\/accounts\/(?!me(\/|$))[^/]+$/.test(req.url),
+      )
+      .forEach(req => req.cancelled || req.flush({ currentLives: 3, maxLives: 5 }));
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -490,6 +499,40 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
+    it('shows which key graded from the Practical correction', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        criteria: [
+          { criterion_id: 'quality', label: 'Quality', source: 'NON_DETERMINISTIC', score: 80 },
+        ],
+      });
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      http.expectOne(PRACTICAL('a1', 'correction')).flush({
+        attempt_id: 'a1',
+        status: 'COMPLETED',
+        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradedWith()).toEqual({
+        credentialScope: 'PERSONAL',
+        modelId: 'gpt-x',
+        fallbackReason: null,
+      });
+    });
+
+    it('does not read the Practical correction when no criterion was graded by the AI', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      http.expectNone(PRACTICAL('a1', 'correction'));
+      expect(fixture.componentInstance.gradedWith()).toBeNull();
+    });
+
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
       await openTeacher();
       await answerDelivery();
@@ -785,6 +828,51 @@ describe('PracticalReviewPageComponent', () => {
       await answerName();
     });
 
+    it('shows consumed reserved item effects without reading the teacher inventory', async () => {
+      await openTeacher({
+        ...DELIVERED,
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+          { item_instance_id: 'shield-1', item_effect: 'ABSORB_FAILURE' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1'],
+        experience_breakdown: {
+          total_awarded: 100,
+          rows: [],
+          modifiers: [
+            { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 20 },
+            {
+              type: 'ITEM_COINS_BOOST',
+              effect: 'BOOST_COINS',
+              multiplier: 3,
+              bonus_xp: 0,
+              bonus_coins: 30,
+            },
+          ],
+        },
+      });
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.id)).toEqual([
+        'xp-1',
+        'coin-1',
+      ]);
+      expect(fixture.componentInstance.consumedItems()?.map(item => item.art.kind)).toEqual([
+        'xp-boost',
+        'coins-boost',
+      ]);
+      const boosts = fixture.componentInstance
+        .summaryXpBar()
+        .boosts.filter(boost => boost.kind === 'item');
+      expect(fixture.componentInstance.summaryConsumedItems()?.map(item => item.name)).toEqual(
+        boosts.map(boost => boost.name),
+      );
+      // Only the student's lives are read; the teacher's own inventory and movements never are.
+      http.expectNone(req => req.url.includes('/accounting/') && req.url.includes('/accounts/me'));
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+
     it('requests no history and no progress when the result names no student', async () => {
       await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
       http.expectOne(REVIEW('a1')).flush(review({ student_id: null }));
@@ -886,18 +974,17 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const root = fixture.nativeElement as HTMLElement;
-    const card = root.querySelector('.summary-card');
-    expect(card?.querySelector('.summary-heading h3')).not.toBeNull();
-    expect(card?.querySelector('.summary-heading .summary-status')).not.toBeNull();
-    expect(card?.querySelector('.summary-heading .summary-verdict')).not.toBeNull();
-    expect(card?.querySelector('.summary-review-action')).toBeNull();
-    expect(card?.querySelector('.summary-action-hint')).toBeNull();
+    const card = root.querySelector('app-result-outcome');
+    expect(card?.querySelector('.outcome-head .verdict')).not.toBeNull();
+    expect(card?.querySelector('.outcome-head .status')).not.toBeNull();
+    expect(card?.querySelector('.outcome-head .verdict')).not.toBeNull();
+    expect(card?.querySelector('.tab-actions')).toBeNull();
   });
 
   it('shows negative net coins with U+2212, zero as noCoins, and null as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.earned-coins')
+        .querySelector('.metric-coins, .summary-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -908,13 +995,12 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(fixture.componentInstance.earnedCoins()).toBe('−5');
     expect(coinsText()).toContain('−5');
-    expect(coinsText()).toContain('attemptResult.attempt.earned.coinsUnit');
   });
 
   it('shows zero coins as noCoins and null coins as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.earned-coins')
+        .querySelector('.metric-coins, .summary-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -930,7 +1016,7 @@ describe('PracticalReviewPageComponent', () => {
   it('shows null coins as notConfirmed', async () => {
     const coinsText = (): string | undefined =>
       (fixture.nativeElement as HTMLElement)
-        .querySelector('.earned-coins')
+        .querySelector('.metric-coins, .summary-coins')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
@@ -943,22 +1029,15 @@ describe('PracticalReviewPageComponent', () => {
     expect(coinsText()).toContain('attemptResult.reward.notConfirmed');
   });
 
-  it('routes the summary review and delivery buttons to their matching tabs', async () => {
+  it('keeps the tabs as the only navigation between result, feedback and delivery', async () => {
     await openReady();
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const select = vi.spyOn(fixture.componentInstance, 'selectTab').mockReturnValue(undefined);
-    const buttons = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '.tab-actions button',
-      ),
-    );
-    expect(buttons).toHaveLength(2);
-    buttons[0].click();
-    buttons[1].click();
-    expect(select.mock.calls.map(([id]) => id)).toEqual(['review', 'technical']);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.tab-actions')).toBeNull();
+    expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1);
   });
 
   it('shows the theoretical no-XP message when no XP was awarded', async () => {
@@ -967,9 +1046,8 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.summary-card');
-    expect(card?.textContent).toContain('attemptResult.attempt.earned.noXp');
-    expect(card?.querySelector('app-result-summary')).toBeNull();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
+    expect(card?.textContent).toContain('practicalReview.resultSummary.noExperience');
   });
 
   it('shows confirmed XP in the summary when a failed attempt has no XP bar', async () => {
@@ -978,8 +1056,19 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    const summary = (fixture.nativeElement as HTMLElement).querySelector('.summary-earned');
-    expect(summary?.textContent).toContain('+20 XP');
+    const summary = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
+    expect(summary?.textContent).toContain('+20');
+  });
+
+  it('explains that the reward was already granted when Motor suppressed the rewards', async () => {
+    await openReady([], review({ experience: 0, rewardsSuppressionReason: 'ALREADY_APPROVED' }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-result-outcome');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.alreadyApproved');
+    expect(card?.textContent).not.toContain('attemptResult.reward.xp.none');
   });
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
@@ -1286,9 +1375,8 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(3);
     expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
-    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(1);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -1297,7 +1385,7 @@ describe('PracticalReviewPageComponent', () => {
     );
   });
 
-  it('places the AI-use help beside its heading, including an unpublished evaluation', async () => {
+  it('lays the AI-use help over the disclosure header, right after its title', async () => {
     await openReady();
 
     http
@@ -1318,7 +1406,10 @@ describe('PracticalReviewPageComponent', () => {
       expect(button).not.toBeNull();
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
+    const hint = host.querySelector('app-help-hint.ai-help');
+    expect(hint?.parentElement?.classList.contains('ai-disclosure')).toBe(true);
+    expect(hint?.closest('.slot-meta, generic-disclosure')).toBeNull();
+    expect(host.querySelectorAll('app-help-hint').length).toBe(3);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1529,6 +1620,8 @@ describe('PracticalReviewPageComponent', () => {
     // The student is told in the breakdown; the technical block is for the teacher.
     expect(text()).toContain('practicalReview.breakdown.failed');
     expect(text()).not.toContain('practicalReview.technical.failed');
+    fixture.componentInstance.activeTab.set('technical');
+    await tick();
     expect(text()).toContain('practicalReview.delivery.elapsed');
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
@@ -1588,12 +1681,42 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     expect(text()).toContain('practicalReview.outcome.eyebrow');
-    expect(text()).toContain('practicalReview.telemetry.title');
+    fixture.componentInstance.activeTab.set('technical');
+    await tick();
+    expect(text()).toContain('practicalReview.run.title');
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     expect(text()).not.toContain('practicalReview.rubric.title');
     // The table already shows the result, so the technical block adds nothing and is not drawn.
     expect(text()).not.toContain('practicalReview.technical.title');
     expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
+  });
+
+  it('shows the provisional badge while an AI item is pending', async () => {
+    await openReady(
+      [],
+      review(
+        { criteria: [{ criterion_id: 'design', label: 'Design', score: 80 }] },
+        {
+          correction: {
+            ...correction(),
+            grading_plan: {
+              provisional: true,
+              items: [
+                { item_id: 'design', source: 'DETERMINISTIC' },
+                { item_id: 'quality', source: 'NON_DETERMINISTIC', ai_pending: true },
+              ],
+            },
+          },
+        },
+      ),
+    );
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+
+    expect(fixture.componentInstance.breakdown()?.provisional).toBe(true);
+    expect(text()).toContain('practicalReview.provisional.badge');
   });
 
   it('keeps the legacy text of the correction out of the student view', async () => {
@@ -1701,6 +1824,117 @@ describe('PracticalReviewPageComponent', () => {
       }
     });
   }
+
+  it('deduplicates findings across feedback_items and evidence.issues and hides CASE_FAILED items already in failed_cases', async () => {
+    await openReady(
+      [],
+      review(
+        {},
+        {
+          correction: {
+            ...correction(),
+            feedback_items: [
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «A».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'A' },
+              },
+              {
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'No pasó el caso «B».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { case_name: 'B' },
+              },
+              {
+                source: 'CASE',
+                category: 'BUG_FIX',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                message: 'Todavía no arreglaste el bug.',
+                code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                params: { fixed: 0, required: 2 },
+              },
+            ],
+            dimensions: [
+              {
+                dimension: 'CORRECTNESS',
+                state: 'COMPLETED',
+                sub_score: 50,
+                weight: 100,
+                contribution: 50,
+                evidence: {
+                  tests_passed: 6,
+                  tests_total: 8,
+                  failed_cases: ['A', 'B'],
+                  issues: [
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'A',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['A'],
+                      message: 'No pasó el caso «A».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'A' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'CASE_FAILED',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      case_name: 'B',
+                      message_key: 'feedback.case_failed',
+                      message_args: ['B'],
+                      message: 'No pasó el caso «B».',
+                      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                      params: { case_name: 'B' },
+                    },
+                    {
+                      source: 'CASE',
+                      category: 'BUG_FIX',
+                      severity: 'ERROR',
+                      dimension: 'CORRECTNESS',
+                      message_key: 'feedback.bug_not_fixed',
+                      message_args: [0, 2],
+                      message: 'Todavía no arreglaste el bug.',
+                      code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                      params: { required: 2, fixed: 0 },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ),
+    );
+    await answerDelivery();
+
+    const correctnessRow = fixture.componentInstance
+      .breakdown()
+      ?.rows.find(row => row.id === 'CORRECTNESS');
+    expect(correctnessRow?.findings.map(finding => finding.code)).toEqual([
+      'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+    ]);
+    expect(fixture.componentInstance.remainingFindings()).toEqual([]);
+    expect(fixture.componentInstance.showTechnical()).toBe(false);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-findings-list')).toBeNull();
+    const breakdownText = host.querySelector('app-result-breakdown')?.textContent ?? '';
+    expect(breakdownText).toContain('Todavía no arreglaste el bug.');
+    expect(breakdownText).not.toContain('No pasó el caso «A».');
+    expect(breakdownText).not.toContain('No pasó el caso «B».');
+  });
 
   it('shows the refactoring evidence read from Practical to the teacher', async () => {
     challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
@@ -3658,6 +3892,18 @@ describe('PracticalReviewPageComponent', () => {
         );
       await tick();
       expect(fixture.componentInstance.attemptsLeft()).toBe(1);
+      expect(fixture.componentInstance.summaryAttempt()).toEqual({
+        number: 1,
+        total: 3,
+        leftText: 'attemptResult.attempt.kpi.leftCount',
+      });
+      const fact = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="summary-attempt"]',
+      );
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.attempt');
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.ofTotal');
+      expect(fact?.textContent).toContain('attemptResult.attempt.kpi.leftCount');
+      expect(fact?.textContent).toContain('1');
       await drain();
     });
 
@@ -4697,134 +4943,6 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
-  describe('summary XP bar navigation and availability', () => {
-    const detailedPatch: Record<string, unknown> = {
-      experience: 190,
-      max_experience: 250,
-      experience_breakdown: {
-        total_awarded: 190,
-        rows: [{ row_id: 'dimension-CORRECTNESS', xp_awarded: 140 }],
-        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'XP_BOOST', multiplier: 1.5, bonus_xp: 50 }],
-      },
-      technical_detail: {
-        kind: 'EVALUATED',
-        dimension_results: [
-          {
-            dimension: 'CORRECTNESS',
-            weight: 100,
-            score: 100,
-            minimum: 60,
-            below_minimum: false,
-            contribution: 100,
-          },
-        ],
-      },
-    };
-    const detailedReview = (): Record<string, unknown> => review(detailedPatch);
-
-    const flushReviewReads = (): void => {
-      http
-        .match(PRACTICAL('a1', 'submission'))
-        .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
-      http
-        .match(req => req.url.endsWith('/ai-evaluation'))
-        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
-      http
-        .match(req => req.url.endsWith('/code-reviews/published'))
-        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
-    };
-
-    it('navigates from Summary active criterion label to Review tab and focuses the criterion row', async () => {
-      await openReady([], detailedReview());
-      const host = fixture.nativeElement as HTMLElement;
-      const fill = host.querySelector<HTMLElement>('app-xp-bar.summary-xp-bar .bar-fill');
-      expect(fill?.style.width).toBe('76%');
-
-      const criterionSegment = host.querySelector<HTMLButtonElement>(
-        'app-xp-bar.summary-xp-bar .segment:not(.is-boost)',
-      );
-      criterionSegment?.dispatchEvent(new FocusEvent('focus'));
-      fixture.detectChanges();
-
-      host
-        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
-        ?.click();
-      await tick();
-
-      expect(fixture.componentInstance.activeTab()).toBe('review');
-      const rowToggle = host.querySelector<HTMLButtonElement>(
-        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
-      );
-      expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
-
-      flushReviewReads();
-    });
-
-    it('navigates from Summary active boost label to Review tab and focuses the boost entry', async () => {
-      await openReady([], detailedReview());
-      const host = fixture.nativeElement as HTMLElement;
-
-      const boostSegment = host.querySelector<HTMLButtonElement>(
-        'app-xp-bar.summary-xp-bar .segment.is-boost',
-      );
-      boostSegment?.dispatchEvent(new FocusEvent('focus'));
-      fixture.detectChanges();
-
-      host
-        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
-        ?.click();
-      await tick();
-
-      expect(fixture.componentInstance.activeTab()).toBe('review');
-      const boostEl = host.querySelector<HTMLElement>(
-        'app-result-outcome .boost[data-boost-id="item-xp-boost"]',
-      );
-      expect(boostEl).not.toBeNull();
-      expect(document.activeElement).toBe(boostEl);
-
-      flushReviewReads();
-    });
-
-    it('offers no inert link and explains unavailability when Review destination does not exist', async () => {
-      await openTeacher({ ...detailedPatch, submitted_at: null });
-      await answerSummary();
-      await answerName();
-      http
-        .match(PRACTICAL('a1', 'submission'))
-        .forEach(req => req.flush({ attempt_id: 'a1', files_available: false }));
-      const host = fixture.nativeElement as HTMLElement;
-
-      const segment = host.querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment');
-      segment?.dispatchEvent(new FocusEvent('focus'));
-      fixture.detectChanges();
-
-      expect(host.querySelector('app-xp-bar.summary-xp-bar .bar-active-trigger')).toBeNull();
-      expect(
-        host.querySelector('app-xp-bar.summary-xp-bar .bar-active-static')?.textContent,
-      ).toContain('practicalReview.outcome.bar.detailUnavailable');
-    });
-
-    it('navigates directly from Summary segment click to Review tab and focuses the criterion row', async () => {
-      await openReady([], detailedReview());
-      const host = fixture.nativeElement as HTMLElement;
-
-      host
-        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment:not(.is-boost)')
-        ?.click();
-      await tick();
-
-      expect(fixture.componentInstance.activeTab()).toBe('review');
-      const rowToggle = host.querySelector<HTMLButtonElement>(
-        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
-      );
-      expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(rowToggle);
-
-      flushReviewReads();
-    });
-  });
-
   describe('economic-breakdown integration', () => {
     const accountingBreakdown = (
       overrides: Record<string, unknown> = {},
@@ -4863,7 +4981,7 @@ describe('PracticalReviewPageComponent', () => {
       ...overrides,
     });
 
-    it('reads coins, items, life outcome, and current lives from ACCOUNTING breakdown with zero legacy calls', async () => {
+    it('reads coins, items, and life outcome from ACCOUNTING breakdown with zero legacy calls', async () => {
       economicBreakdownBody = accountingBreakdown();
       await openReady(
         [],
@@ -4888,7 +5006,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.consumedItems()?.map(item => item.name)).toEqual([
         'Golden boost',
       ]);
-      expect(text()).toContain('4 / 5');
+      expect(text()).toContain('+1');
       expect(text()).toContain('attemptRewards.lifeKept');
     });
 
@@ -4904,7 +5022,7 @@ describe('PracticalReviewPageComponent', () => {
 
       const coinsText = (): string =>
         (fixture.nativeElement as HTMLElement)
-          .querySelector('.earned-coins')
+          .querySelector('.metric-coins, .summary-coins')
           ?.textContent?.replace(/\s+/g, ' ')
           .trim() ?? '';
 

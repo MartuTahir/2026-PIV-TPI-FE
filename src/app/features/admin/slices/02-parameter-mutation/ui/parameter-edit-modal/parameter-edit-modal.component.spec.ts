@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
@@ -95,6 +98,19 @@ describe('ParameterEditModalComponent', () => {
     if (!button) throw new Error(`Button "${text}" not rendered`);
     return button;
   }
+
+  it('subtitles the drawer with the catalog name of a parameter of a micro, not its key', () => {
+    openParameter({
+      key: 't08.coin_grants.max_amount',
+      name: 'Tope de monedas por ajuste',
+      value: 500,
+      version: 1,
+    });
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    expect(drawer.subtitle()).toBe('Tope de monedas por ajuste');
+  });
 
   it('opens with the current value preloaded in the numeric field', () => {
     expect(scalarField().value).toBe('3');

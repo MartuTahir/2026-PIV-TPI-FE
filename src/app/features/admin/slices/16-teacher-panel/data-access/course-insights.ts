@@ -607,6 +607,32 @@ export function toWeeklyChartPoints(weeks: readonly WeekRowView[]): GenericChart
   );
 }
 
+/** Intervals the kit chart splits its value axis into: 0, 25 %, 50 %, 75 % and 100 %. */
+const WEEKLY_AXIS_INTERVALS = 4;
+
+/**
+ * Top of the scale of the weekly chart: the busiest week rounded up to a multiple of the axis
+ * intervals, so every tick is a whole number of students ("20 alumnos" at the top of a peak of
+ * 20, never "1,75 alumnos"). At least one student per interval, for a course with no activity.
+ */
+export function weeklyChartScaleMax(points: readonly GenericChartPoint[]): number {
+  const peak = Math.max(0, ...points.map(point => point.value));
+  return Math.max(
+    WEEKLY_AXIS_INTERVALS,
+    Math.ceil(peak / WEEKLY_AXIS_INTERVALS) * WEEKLY_AXIS_INTERVALS,
+  );
+}
+
+/**
+ * How the weekly chart writes a count, with what it counts: the ticks of its axis, the value of
+ * each point when it is pointed at or focused, and its bars and table in the other views. A
+ * number alone at the top of the axis did not say it was students.
+ */
+export function weeklyStudentsText(value: number, i18n: I18nPort): string {
+  const count = formatPlatformNumber(value, '1.0-0', i18n.locale());
+  return i18n.t(`${KEY}.weekly.${value === 1 ? 'studentsOne' : 'studentsMany'}`, { count });
+}
+
 /**
  * Caption of the weekly chart with the days it goes from and to, year included: the labels under
  * its points are short, so the year is read here. A week at either end the period only holds a

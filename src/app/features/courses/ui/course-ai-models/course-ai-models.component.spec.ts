@@ -98,7 +98,16 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
+  });
+
+  it('alwaysOffersThePracticalGraderToTheCourseProfessors', () => {
+    const models = render();
+
+    // The ASSIGNMENTS of the course have no PRACTICAL_GRADER and its card is there anyway.
+    expect(models.cards().map(card => card.spec.key)).toContain('PRACTICAL_GRADER');
+    expect(host().querySelector('[data-item="PRACTICAL_GRADER"]')).not.toBeNull();
   });
 
   // The backend lists the Code agent for every course; the card shows whenever the list brings it.
@@ -116,7 +125,19 @@ describe('CourseAiModelsComponent', () => {
       'MODERATOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
+  });
+
+  it('theCourseAgentWithoutAnyModelSaysItIsOff', () => {
+    render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      { ...ASSIGNMENTS[0], function: 'AGENT', principalModelDeploymentId: null },
+    ]);
+    fixture.detectChanges();
+    const text = host().querySelector('[data-item="AGENT"]')?.textContent ?? '';
+    expect(text).toContain('el agente del curso está apagado');
   });
 
   it('theCodeAgentWithoutAnyModel_saysItIsDisabledInsteadOfTheOrganizationModel', () => {
@@ -149,6 +170,7 @@ describe('CourseAiModelsComponent', () => {
       'TUTOR',
       'EVALUATOR',
       'GENERATOR',
+      'PRACTICAL_GRADER',
     ]);
     expect(document.activeElement).toBe(host().querySelector('[data-item="TUTOR"] .card-handle'));
     expect(localStorage.getItem('tpi.order.courses.aiModels')).toContain('MODERATOR');
@@ -198,6 +220,40 @@ describe('CourseAiModelsComponent', () => {
     expect(summary('TUTOR')).toEqual(['GLOBAL', 'gpt-oss-120b', 'Groq A', false]);
     expect(summary('EVALUATOR')).toEqual(['COURSE', 'claude-haiku-5-5', 'anthropic', true]);
     expect(summary('MODERATOR')).toEqual(['GLOBAL', 'Modelo de la organización', null, false]);
+  });
+
+  it('does not show the organization model when the function is off or requires a key without fallback', () => {
+    const models = render();
+    for (const mode of ['OFF', 'TEACHER_KEY_ONLY']) {
+      fixture.componentRef.setInput('aiFunctions', [
+        {
+          function: 'TUTOR',
+          effectiveMode: mode,
+          effectiveStatus: 'UNAVAILABLE',
+          fallback: { enabled: false },
+        },
+      ]);
+      fixture.detectChanges();
+      const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+      expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+      expect(tutor.currentProvider).toBeNull();
+    }
+  });
+
+  it('requires a key even with the fallback on when no teacher key is active', () => {
+    const models = render();
+    fixture.componentRef.setInput('aiFunctions', [
+      {
+        function: 'TUTOR',
+        effectiveMode: 'TEACHER_KEY_ONLY',
+        effectiveStatus: 'UNAVAILABLE',
+        fallback: { enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    const tutor = models.cards().find(card => card.spec.key === 'TUTOR')!.state;
+    expect(tutor.currentModel).not.toBe('gpt-oss-120b');
+    expect(tutor.currentProvider).toBeNull();
   });
 
   it('aTutorWithATeachersPersonalKeySaysSo', () => {
@@ -271,17 +327,41 @@ describe('CourseAiModelsComponent', () => {
     expect(models.cards()[0].state.currentModel).toBe('gpt-oss-120b');
   });
 
-  it('aFailedLoadOffersRetry', () => {
+  it('aFailedLoadOffersRetry_andKeepsTheCardsSoEachOneStillSaysHowItStands', () => {
     const models = render();
     let retried = 0;
     models.retry.subscribe(() => retried++);
+    fixture.componentRef.setInput('assignments', []);
+    fixture.componentRef.setInput('statuses', [
+      { function: 'TUTOR', status: 'No disponible', statusTone: 'danger', change: '', notes: [] },
+    ]);
     fixture.componentRef.setInput('failed', true);
     fixture.detectChanges();
 
     expect(host().textContent).toContain('No se pudieron cargar las funciones del curso.');
-    expect(host().querySelector('app-llm-function-card')).toBeNull();
+    expect(models.cards().find(card => card.spec.key === 'TUTOR')?.state.status).toBe(
+      'No disponible',
+    );
+    expect(host().querySelector('app-llm-function-card')).not.toBeNull();
     host().querySelector<HTMLElement>('generic-button')!.click();
     expect(retried).toBe(1);
+  });
+
+  it('showsAnOptionalFunctionWithoutAssignment_whenAChangeIsScheduledForIt', () => {
+    const models = render();
+    fixture.componentRef.setInput('statuses', [
+      {
+        function: 'AUTHORING',
+        status: 'No disponible',
+        statusTone: 'neutral',
+        change: 'Cambia el 20/11/2026',
+        notes: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const authoring = models.cards().find(card => card.spec.key === 'AUTHORING');
+    expect(authoring?.state.change).toBe('Cambia el 20/11/2026');
   });
 
   it('showsSkeletonsWhileLoading', () => {

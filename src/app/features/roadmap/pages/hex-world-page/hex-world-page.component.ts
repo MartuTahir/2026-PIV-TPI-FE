@@ -155,6 +155,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -286,6 +287,7 @@ function isLookupFailure(err: unknown): boolean {
   host: {
     '[attr.data-shell-mode]': "'fullbleed'",
     '[attr.data-shell-fullbleed]': "''",
+    '[attr.data-worlds-header]': "''",
   },
   imports: [
     RouterLink,
@@ -410,6 +412,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   );
   private toastService = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  /**
+   * The theoretical challenges of the unit that the student's audience leaves out: they stay fogged
+   * and locked on the map. A student only; a teacher or an author is not checked.
+   */
+  private readonly audienceRestricted = inject(ChallengeAudienceService).restrictedChallenges(() =>
+    this.isStudentSession() && !this.permissions.can('authorChallenges')
+      ? this.unitEntries().flatMap(entry => {
+          const challengeId = this.activityOf(entry.id)?.challengeId;
+          return entry.type === 'theoretical-challenge' && challengeId ? [challengeId] : [];
+        })
+      : [],
+  );
   private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
@@ -1169,6 +1183,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         ?.find(id => !done.has(id));
     for (const entry of this.unitEntries()) {
       if (this.isOpenNode(entry.id)) continue;
+      // The audience names no one: a locked challenge says nothing about the prerequisites.
+      if (this.isAudienceRestricted(entry.id)) {
+        result.set(entry.id, {});
+        continue;
+      }
       // The requirement right behind the node can be locked itself, and a locked node has no
       // name for the student: the one to name is the first the student can see along the chain.
       const blockerId = nearestVisibleBlocker(
@@ -1681,6 +1700,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       untracked(() => this.rebuildWorld());
     });
 
+    // Un nodo nuevo (la recuperación publicada) o uno que cambia de tipo reconstruye el mundo.
+    // La estructura se compara aparte del progreso: vidas o monedas no reconstruyen el 3D.
+    effect(() => {
+      const key = this.structureKey();
+      if (!this.worldReady() || key === this.appliedStructureKey) return;
+      this.appliedStructureKey = key;
+      untracked(() => this.rebuildWorld());
+    });
+
     // Listen to real-time events (removal or edition of the section)
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
       if (msg.type === 'unit_deleted') {
@@ -1701,6 +1729,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    if (this.worldReady()) this.pendingView = this.view();
     this.closeRewardChest();
     this.nearRewardChest.set(false);
     // The ring and the camera trip belong to the world that is going away.
@@ -1730,6 +1759,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     current.replaceWith(fresh);
     this.freshCanvas = fresh;
   }
+
+  /** Estructura de las secciones y nodos que el mundo dibuja; un cambio obliga a reconstruirlo. */
+  private readonly structureKey = computed(() =>
+    withSubsections(this.store.sections())
+      .map(
+        section =>
+          `${section.id}:${section.activities
+            .filter(isEditableActivity)
+            .map(activity => `${activity.id}:${activity.type}:${activity.livesPolicy ?? ''}`)
+            .join(',')}`,
+      )
+      .join('|'),
+  );
+  /** Última estructura con la que se construyó el mundo. */
+  private appliedStructureKey = '';
+  /** Modo de cámara que se restaura después de una reconstrucción. */
+  private pendingView: View | null = null;
 
   /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
   private worldKey(): string {
@@ -1851,7 +1897,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.syncRewardChestAvailability();
-        this.setView(this.theme.cameraView());
+        this.setView(this.pendingView ?? this.theme.cameraView());
+        this.pendingView = null;
+        this.appliedStructureKey = this.structureKey();
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
           this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
@@ -2346,6 +2394,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (nodeId === '__end') return this.allComplete();
     if (nodeId.startsWith('__')) return true;
     if (!this.isStudentSession()) return true;
+    // The audience leaves the student out of this challenge: it stays locked on the map.
+    if (this.isAudienceRestricted(nodeId)) return false;
     const layout = this.currentLayout() ?? this.layout;
     const chest = layout?.attachments.find(a => a.attachmentId === nodeId);
     if (!chest) return this.worldUnlock().open.has(nodeId);
@@ -2699,13 +2749,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Why the node cannot start right now for lack of lives, in words; empty when it can. */
+  /** Whether the student's audience leaves this challenge out (a student's own answer, no names). */
+  protected isAudienceRestricted(moduleId: string): boolean {
+    const challengeId = this.activityOf(moduleId)?.challengeId;
+    return !!challengeId && this.audienceRestricted().has(challengeId);
+  }
+
+  /**
+   * Why the node cannot start right now, in words: the audience leaves the student out, or the lives
+   * run out. Empty when it can start.
+   */
   protected livesRefusalOf(moduleId: string): string {
     const activity = this.activityOf(moduleId);
     const free = this.freeLives();
     if (!activity) return '';
     if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
       return '';
+    if (this.isAudienceRestricted(moduleId))
+      return this.i18n.t('challengeAudience.restrictedLocked');
     if (activity.livesPolicy === 'LLM') return '';
     // The free lives arrive with the progress: a recovery node is neither offered nor refused
     // before they are known. A common node keeps starting; the gate makes the final call.

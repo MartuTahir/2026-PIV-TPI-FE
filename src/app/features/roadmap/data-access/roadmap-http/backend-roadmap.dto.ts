@@ -77,6 +77,8 @@ export interface BackendNodeResponse {
   contentId?: string | null;
   /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
   challengeUnavailable?: boolean;
+  /** False while the node's challenge is a draft; absent = published. Separate from `available`. */
+  challengePublished?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -367,7 +369,7 @@ export interface BackendNodeProgressView {
   completionCountable?: boolean;
   /**
    * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
-   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_unavailable` (the Motor
+   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_not_published`, `challenge_unavailable` (the Motor
    * archived the challenge, T-32.1) or `node_unavailable`. Null or omitted for
    * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
    * before the front knows them.

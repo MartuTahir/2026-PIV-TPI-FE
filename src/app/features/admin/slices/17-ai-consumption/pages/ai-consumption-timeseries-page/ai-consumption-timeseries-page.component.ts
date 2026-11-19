@@ -31,7 +31,7 @@ import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../
 import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
-  AI_DOMAINS,
+  LISTED_DOMAINS,
   AiDomain,
   ConsumptionTimeseries,
   Granularity,
@@ -408,7 +408,7 @@ export class AiConsumptionTimeseriesPageComponent {
     this.i18n.lang();
     return [
       { value: '', label: this.i18n.t('admin.aiConsumption.timeseries.allDomains') },
-      ...AI_DOMAINS.map(value => ({ value, label: domainLabel(value, this.i18n) })),
+      ...LISTED_DOMAINS.map(value => ({ value, label: domainLabel(value, this.i18n) })),
     ];
   });
 

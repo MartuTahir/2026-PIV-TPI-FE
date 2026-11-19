@@ -108,12 +108,10 @@ describe('AttemptReviewPackageComponent', () => {
     expect(readId()).toBe('a1');
   });
 
-  it('summarizes the frozen commit and the tests of the package', () => {
+  it('summarizes the tests of the package', () => {
     expect(textOf(root())).toContain('Paquete de entrega');
-    expect(textOf(root())).toContain('Commit 0123456');
     expect(textOf(root())).toContain('9 de 10 pruebas');
     expect(textOf(root())).toContain('Ejecución en Desktop');
-    expect(textOf(root())).toContain('0123456');
     expect(textOf(root())).toContain('9 / 10');
   });
 

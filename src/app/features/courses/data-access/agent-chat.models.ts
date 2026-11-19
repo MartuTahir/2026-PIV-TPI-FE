@@ -12,7 +12,7 @@ export const AGENT_CHAT_MAX_LENGTH = 600;
 export const AGENT_CHAT_MAX_SOURCES = 1000;
 
 /** What the agent answered with: the course material, a course topic, small talk or off topic. */
-export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';
+export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic' | 'summary';
 
 /** One message of a student's private chat with the course agent. */
 export interface AgentChatMessage {

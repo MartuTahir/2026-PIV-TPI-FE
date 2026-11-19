@@ -68,6 +68,43 @@ describe('AttemptLifeComponent', () => {
     expect(text()).toContain('Perdiste 1 vida');
   });
 
+  it('loads the reviewed student account in staff mode, not the staff account', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('staffView', true);
+    fixture.componentRef.setInput('studentId', 's-1');
+    render(true);
+    http.expectNone('/api/accounting/courses/c-1/accounts/me');
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/s-1')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(text()).toContain('+1');
+    expect(text()).toContain('No perdió vidas');
+  });
+
+  it('does not fall back to the staff account when the student is unknown', async () => {
+    fixture.componentRef.setInput('summary', true);
+    fixture.componentRef.setInput('staffView', true);
+    render(true);
+    http.expectNone(req => req.url.startsWith('/api/accounting/'));
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_LIFE_AT_STAKE',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+  });
+
   it('shows a local error and retry for a 503 Accounting account failure while keeping Motor result visible, and recovers on retry', async () => {
     fixture.componentRef.setInput('summary', true);
     render(true);

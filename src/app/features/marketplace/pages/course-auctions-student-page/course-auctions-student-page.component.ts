@@ -33,6 +33,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
@@ -246,6 +247,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                     [courseId]="courseId()"
                     [now]="now()"
                     [myBid]="ownBids()[auction.id]"
+                    [flash]="changeFlash.active()"
                   />
                 } @empty {
                   <generic-empty-state
@@ -265,6 +267,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                     [courseId]="courseId()"
                     [now]="now()"
                     [myBid]="ownBids()[auction.id]"
+                    [flash]="changeFlash.active()"
                   />
                 } @empty {
                   <generic-empty-state
@@ -362,6 +365,27 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly auctions = computed<StudentAuctionItem[]>(
     () => valueOr(this.auctionsResource, undefined) ?? [],
   );
+
+  /** The reads in flight come from the poll (not from a retry): what they change flashes. */
+  private backgroundRead = false;
+
+  /**
+   * What a background read may change in a card: its leading bid and its status (an auction the
+   * professor closed). Compared by auction, so a filter or a page change never flashes.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: () => this.courseId(),
+    fromBackground: () => this.backgroundRead,
+    snapshot: () => {
+      if (!this.auctionsResource.hasValue()) return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of this.auctions()) {
+        values.set(`${auction.id}:leader`, auction.bestBid ?? null);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
+  });
 
   /**
    * The ids of the listed auctions as one key: a background read that brings the same auctions
@@ -522,10 +546,16 @@ export class CourseAuctionsStudentPageComponent {
 
     // Auctions open, close and change their best bid while the student looks at the list: it is
     // read again in the background, keeping the cards on screen while the read runs.
-    pollEvery(() => this.auctionsResource.reload(), {
-      intervalMs: AUCTION_LIST_POLL_MS,
-      isBusy: () => this.auctionsResource.isLoading(),
-    });
+    pollEvery(
+      () => {
+        this.backgroundRead = true;
+        this.auctionsResource.reload();
+      },
+      {
+        intervalMs: AUCTION_LIST_POLL_MS,
+        isBusy: () => this.auctionsResource.isLoading(),
+      },
+    );
 
     // A reload keeps the bids on screen until their new answer arrives, so the "my bids" count
     // does not drop to 0 in between; no auctions (another course loading) clears them. They are
@@ -608,6 +638,7 @@ export class CourseAuctionsStudentPageComponent {
   }
 
   protected retry(): void {
+    this.backgroundRead = false;
     this.auctionsResource.reload();
     this.ownBidsVersion.update(v => v + 1);
     this.headerData.reloadAccount();

@@ -61,6 +61,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -374,6 +375,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -441,6 +443,30 @@ export class ComposeQuizPageComponent {
     return this.withHostCourse(readChallengeAuthoringContext(map));
   });
 
+  /**
+   * Embedded in the challenge steps, the address of that page asking it to reopen «Contenido»
+   * (its `resume=content`); null on the quiz's own page.
+   */
+  private hostResumeUrl(): string | null {
+    if (!this.embedded()) return null;
+    const tree = this.router.parseUrl(this.router.url);
+    tree.queryParams = { ...tree.queryParams, resume: 'content' };
+    return this.router.serializeUrl(tree);
+  }
+
+  /** The history link's query: embedded, its way back is the step the professor left, not the quiz page. */
+  protected readonly historyQuery = computed<ChallengeAuthoringContext>(() => {
+    const context = this.authoringContext();
+    const returnUrl = this.hostResumeUrl();
+    return returnUrl ? { ...context, returnUrl, returnTo: 'content' } : context;
+  });
+
+  /** Embedded, the browser back from the history lands on «Contenido» too, not on the first step. */
+  protected leaveForHistory(): void {
+    const returnUrl = this.hostResumeUrl();
+    if (returnUrl) this.location?.replaceState(returnUrl, '', this.location.getState());
+  }
+
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
 
   /** HU110: the categories are those of the course of the context; none outside a course. */
@@ -507,6 +533,20 @@ export class ComposeQuizPageComponent {
   readonly hostCourseCohortId = input<string | null>(null);
   /** Embedded: the challenge the page that holds the composer is writing, for "Crear con IA". */
   readonly hostChallenge = input<AiQuizContext | null>(null);
+  /** Documents the generator should start with, e.g. the contents of the section being recovered. */
+  readonly suggestedDocumentIds = input<readonly string[]>([]);
+  /** Titles of those documents, to match when the generator catalog uses other ids. */
+  readonly suggestedDocumentNames = input<readonly string[]>([]);
+  /** Opens «Crear con IA» once the course allows it, for the guided recovery flow. */
+  readonly autoOpenAi = input(false);
+  /** Whether the AI dialog builds its request by itself, for the guided recovery flow. */
+  readonly autoGenerateAi = input(false);
+  /** Whether the section contents behind the suggested material are already loaded. */
+  readonly suggestedDocumentsReady = input(true);
+  /** Backoff for automatic retries of the AI request; empty keeps the manual retry only. */
+  readonly aiRetryDelaysMs = input<readonly number[]>([]);
+  /** Every automatic retry of the AI request failed. */
+  readonly aiRetryExhausted = output<void>();
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
@@ -644,6 +684,13 @@ export class ComposeQuizPageComponent {
 
   /** Whether the "Crear con IA" dialog is open. */
   readonly aiQuizOpen = signal(false);
+  private autoOpenAiHandled = false;
+  private readonly autoOpenAiWhenReady = effect(() => {
+    if (this.autoOpenAiHandled || !this.autoOpenAi() || this.aiQuizOpen()) return;
+    if (!this.canCreateAiQuiz()) return;
+    this.autoOpenAiHandled = true;
+    untracked(() => this.aiQuizOpen.set(true));
+  });
   private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
     initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });
@@ -1687,6 +1734,11 @@ export class ComposeQuizPageComponent {
     this.addItems([...this.bankChecked().values()]);
     this.bankChecked.set(new Map());
     this.bankOpen.set(false);
+  }
+
+  /** Unmarks every bank question, on every page; nothing is added. */
+  clearBankChecked(): void {
+    this.bankChecked.set(new Map());
   }
 
   onBankCheck(item: TheoryItemSummary, checked: boolean): void {

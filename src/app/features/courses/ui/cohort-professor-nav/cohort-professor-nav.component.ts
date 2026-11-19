@@ -75,6 +75,20 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
 ];
 
+/** The student's notebook (llm-service): between the course content and Mi progreso. */
+const NOTEBOOK_TAB: NavTab = {
+  id: 'notebook',
+  label: 'courses.nav.myNotebook',
+  path: 'notebook',
+  icon: 'book',
+};
+
+/** Puts the notebook right after "General", where the student starts reading the course. */
+function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
+  const general = tabs.findIndex(tab => tab.id === GENERAL_TAB.id);
+  return [...tabs.slice(0, general + 1), NOTEBOOK_TAB, ...tabs.slice(general + 1)];
+}
+
 /**
  * Presentational navigation bar for the professor and student cohort layout.
  * Keyboard accessible, with semantic navigation links and active route highlighting.
@@ -289,10 +303,10 @@ export class CohortProfessorNavComponent {
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
-      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
+      // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
       const tabs = this.aiEnabled()
-        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        ? [...withNotebookTab(STUDENT_COURSE_TABS), this.myAiCreditsTab]
         : STUDENT_COURSE_TABS;
       return tabs.filter(tab => !hidden.includes(tab.id));
     }

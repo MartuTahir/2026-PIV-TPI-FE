@@ -67,10 +67,12 @@
       </h3>
       @if (models().length) {
         <ul class="chips" role="list">
-          @for (model of models(); track $index) {
+          @for (model of models(); track model.modelId) {
             <li class="chip">
               <span class="mono">{{ model.modelId }}</span>
-              <generic-badge tone="neutral" size="sm">{{ model.kind }}</generic-badge>
+              @for (kind of model.kinds; track kind) {
+                <generic-badge tone="neutral" size="sm">{{ kind }}</generic-badge>
+              }
             </li>
           }
         </ul>

@@ -569,7 +569,9 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(usersResourceSpy).toHaveBeenCalledTimes(1);
       expect(component.detail()?.consumedUsd).toBe('10.0000');
       expect(component.detail()?.courses.length).toBe(2);
-      expect(document.body.textContent).toContain('Historial mensual');
+      expect(document.body.textContent).toContain('Totales');
+      // llm-service has no monthly history per professor, so the page does not offer the section.
+      expect(document.body.textContent).not.toContain('Historial mensual');
     });
 
     it('openDetail_professorNotInTheRows_showsEmptyState', async () => {

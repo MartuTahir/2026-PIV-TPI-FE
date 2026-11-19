@@ -127,12 +127,15 @@ export class LlmProviderDetailDrawerComponent {
   });
 
   /** Models registered for the provider, with their type. */
-  readonly models = computed(() =>
-    (this.card().models ?? []).map(model => ({
-      modelId: model.modelId,
-      kind: modelKindLabel(model.kind, this.i18n),
-    })),
-  );
+  readonly models = computed(() => {
+    const grouped = new Map<string, Set<string>>();
+    for (const model of this.card().models ?? []) {
+      const kinds = grouped.get(model.modelId) ?? new Set<string>();
+      kinds.add(modelKindLabel(model.kind, this.i18n));
+      grouped.set(model.modelId, kinds);
+    }
+    return Array.from(grouped, ([modelId, kinds]) => ({ modelId, kinds: [...kinds] }));
+  });
 
   /** Functions that use one of the provider's models, globally or in a course. */
   readonly usages = computed(() =>

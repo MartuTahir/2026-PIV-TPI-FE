@@ -194,3 +194,59 @@ Reiniciá el dev server. Ojo: `/api/users` está declarada dos veces en `proxy.c
 **Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports`, `/api/backoffice` y `/api/llm` (consumo de IA, Tema 07) al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
 
 **Cómo saber que funcionó:** la respuesta trae `X-Tpi-Served-By: <instancia>`, la tuya cuando el nombre coincide.
+
+## Gateway compartido: subir archivos desde el front local (#2739)
+
+Para probar el flujo que integra Roadmap con los contenidos de Courses contra el
+gateway compartido, usá el perfil versionado:
+
+```powershell
+$env:NODE_OPTIONS='--max-old-space-size=6144'
+$env:NG_BUILD_MAX_WORKERS='1'
+$env:NG_BUILD_PARALLEL_TS='0'
+$env:VITEST_MAX_WORKERS='1'
+npx ng serve --proxy-config proxy.conf.gateway.cjs
+```
+
+El destino predeterminado sale de `proxy.remote.json`. Podés seleccionar otro
+**origen HTTP(S)** con `GATEWAY_URL` antes de iniciar; no admite credenciales,
+subrutas, query ni fragmento. Reiniciá `ng serve` después de cambiar el perfil.
+La sesión se inicia normalmente contra ese gateway. No crea cuentas ni inyecta
+roles y no requiere levantar contenedores locales.
+
+Este perfil envía `/api` y `/_s3` al mismo gateway. En las respuestas JSON exitosas
+del `POST /api/course/course-cohorts/{id}/contents`, convierte exclusivamente
+`upload.upload_url` a relativa cuando su origen coincide exactamente con el del
+gateway y su ruta empieza por `/_s3/`. El navegador sube los bytes al mismo origen
+local y el proxy reenvía el PUT con el Host del gateway, sin cookies ni
+Authorization. La ruta escapada, el query de la firma, el Content-Type y los bytes
+no se modifican. El helper de subida y el bundle de producción no cambian.
+
+Las URLs de almacenamiento de otro origen quedan intactas: requieren CORS de ese
+almacenamiento. No se desactiva CORS, no se relaja TLS ni se debe usar un navegador
+con protecciones deshabilitadas. Las respuestas de error, las lecturas normales,
+la confirmación y el rollback de Courses conservan su flujo existente. El perfil
+no corrige permisos, firmas vencidas, errores del gateway ni acceso al bucket.
+No compartas URLs firmadas completas, cookies ni credenciales en capturas o logs.
+
+### Comprobación
+
+Las pruebas del proxy usan servidores descartables en loopback y el proxy real de
+Vite, sin autenticación real ni datos compartidos:
+
+```powershell
+node --test scripts/dev/gateway-upload-proxy.spec.mjs
+```
+
+Cubren el contrato `upload.upload_url`, coincidencia estricta del origen/prefijo,
+conservación exacta de la firma y de bytes UTF-8, PDF/Markdown/HTML, aislamiento de
+credenciales, respuestas comprimidas y errores. No prueban el despliegue real ni
+una firma emitida por S3.
+
+Para completar la aceptación, usá un curso de prueba autorizado: publicá Archivo,
+Texto/Markdown y página HTML. En Network, el PUT debe ir al origen local bajo
+`/_s3/`, conservar Content-Type y terminar en 2xx; luego debe completarse la
+confirmación del contenido sin DELETE de rollback. Comprobá que el material se
+puede abrir. No repitas subidas en cursos ajenos ni publiques trazas con firmas.
+Registrá la versión del frontend y del gateway: una prueba en la demo ya desplegada
+no demuestra este perfil local. Estos pasos quedan pendientes hasta ejecutarse.

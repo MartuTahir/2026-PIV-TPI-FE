@@ -77,6 +77,10 @@ describe('CourseHtmlPageViewPageComponent', () => {
               rendered.push(id);
               return render();
             },
+            renderInteractive: (id: string) => {
+              rendered.push(id);
+              return of('<p>Actividad</p>');
+            },
           },
         },
       ],
@@ -129,5 +133,23 @@ describe('CourseHtmlPageViewPageComponent', () => {
     render = () => throwError(() => new Error('storage down'));
     await open('k1');
     expect(host().textContent).toContain('No pudimos mostrar la página');
+  });
+
+  it('reads a page in the 720 px column, with its frame drawn bare', async () => {
+    await open('k1');
+
+    expect(host().querySelector('section.page')?.classList.contains('reading')).toBe(true);
+    expect(
+      host().querySelector('app-html-page-frame iframe')?.classList.contains('frame-bare'),
+    ).toBe(true);
+  });
+
+  it('gives an interactive page the whole width, not the reading column', async () => {
+    items = [content({ id: 'k3', type: 'HTML_INTERACTIVE' })];
+    await open('k3');
+
+    expect(host().querySelector('app-interactive-html-frame')).not.toBeNull();
+    expect(host().querySelector('app-html-page-frame')).toBeNull();
+    expect(host().querySelector('section.page')?.classList.contains('reading')).toBe(false);
   });
 });

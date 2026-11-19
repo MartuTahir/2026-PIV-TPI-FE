@@ -1,5 +1,6 @@
 import { springBootStarterExercisePrefix } from './composed-stack';
 import { buildBugFixingSample } from './sample-bug-fixing.fixture';
+import { patchGradingSuites } from '../auto-grading/data-access/grading-yaml.util';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { sampleLines } from './sample-java-scaffold';
 
@@ -125,9 +126,37 @@ export function replaceSpringBootExercise(
 ): readonly WorkspaceFileDto[] {
   return replaceOwnedFiles(
     draft,
-    buildSpringBootBugFixingSample(root, readme),
+    keepDraftGradingHeader(draft, buildSpringBootBugFixingSample(root, readme)),
     springBootSampleOwnership(root),
   );
+}
+
+/**
+ * Makes the sample's `tests/grading.yml` keep what the draft's one already declares before its suites (profile,
+ * limits and any other top-level key), as the backend seed does, and replaces only the suites. The sandbox profile
+ * bounds the limits, so overwriting them with the sample's own could make the file invalid. A draft without a
+ * readable grading file keeps the sample's defaults.
+ *
+ * @param draft current editor files
+ * @param sample the files the sample adds
+ * @returns the sample files, with the grading file merged into the draft's header
+ */
+export function keepDraftGradingHeader(
+  draft: readonly WorkspaceFileDto[],
+  sample: readonly WorkspaceFileDto[],
+): readonly WorkspaceFileDto[] {
+  const current = draft.find(file => file.path === GRADING_PATH)?.content;
+  if (!current || current.trim() === '') return sample;
+  return sample.map(file => {
+    if (file.path !== GRADING_PATH) return file;
+    const at = file.content.search(/^suites:/m);
+    if (at < 0) return file;
+    try {
+      return { path: file.path, content: patchGradingSuites(current, file.content.slice(at)) };
+    } catch {
+      return file;
+    }
+  });
 }
 
 /**
@@ -159,8 +188,8 @@ function springGrading(): string {
     'schemaVersion: 1',
     'profile: java21-spring',
     'limits:',
-    '  timeoutSec: 120',
-    '  memoryMb: 1024',
+    '  timeoutSec: 60',
+    '  memoryMb: 512',
     'suites:',
     '  - id: boundary',
     '    name: "Free shipping threshold"',

@@ -103,6 +103,9 @@ import {
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
@@ -163,6 +166,7 @@ interface Editing extends Pick<
   livesPolicy?: LivesPolicy;
   available?: boolean;
   challengeUnavailable?: boolean;
+  challengePublished?: boolean;
   iconKey?: IconKey;
   contentId?: string;
   repositoryContentId?: string;
@@ -172,7 +176,7 @@ interface Editing extends Pick<
   /** Source format of the Courses material attached to the node. */
   resourceFormat?: 'html' | 'markdown';
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
-  richContentFormat?: 'html' | 'markdown';
+  richContentFormat?: 'html' | 'markdown' | 'interactive';
   availableFrom?: string;
   availableUntil?: string;
   /** A draft restored with «Siempre disponible» on. */
@@ -271,6 +275,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
+    RecoveryDrawerComponent,
   ],
   providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -289,6 +294,8 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
 })
 export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
+  /** Recuperación automática: jobs y pool de la sección. */
+  readonly recovery = inject(RecoveryStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -405,6 +412,77 @@ export class RoadmapSectionNodesComponent {
     if (node.livesPolicy !== 'RECOVERY') return type;
     const recovery = this.i18n.t('roadmapLabels.livesPolicy.RECOVERY');
     return type ? `${type} - ${recovery}` : recovery;
+  }
+
+  /** Drawer de recuperación abierto. */
+  readonly recoveryOpen = signal(false);
+
+  /** Nodo de recuperación de la sección, si ya existe. */
+  readonly recoveryNode = computed(() =>
+    this.unit()?.activities.find(
+      activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
+    ),
+  );
+
+  /** Job pendiente de la sección, si hay uno. */
+  readonly recoveryJob = computed(() => {
+    const unit = this.unit();
+    return unit ? this.recovery.pendingJobFor(unit.id) : undefined;
+  });
+
+  /** La sección todavía no tiene nodo y hay una recuperación pendiente. */
+  readonly showRecoveryPending = computed(
+    () => this.canWrite() && !!this.unit() && !this.recoveryNode() && !!this.recoveryJob(),
+  );
+
+  /** Título visible: el nodo de recuperación es siempre «Recuperación de vida». */
+  protected displayName(node: EditableActivity): string {
+    return node.livesPolicy === 'RECOVERY' ? this.i18n.t('recovery.nodeTitle') : node.name;
+  }
+
+  /** Abre el drawer de recuperación de la sección. */
+  openRecovery(): void {
+    if (!this.canWrite() || !this.unit()) return;
+    this.recoveryOpen.set(true);
+  }
+
+  /**
+   * Opens the review of the pending job or, with `challengeId`, of the draft chosen in the drawer.
+   * @param job job that saves and publishes the review
+   * @param challengeId draft to review instead of a new proposal
+   */
+  reviewRecovery(job: RecoveryJob | undefined, challengeId?: string): void {
+    if (!job) return;
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: job.sectionId,
+        roadmapId: this.store.roadmapId(),
+        group: this.store.selectedGroupId(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: job.id,
+        recoveryType: job.modality,
+        ...(challengeId ? { recoveryChallengeId: challengeId } : {}),
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
+  /** Sin IA: el drawer lleva a crear un nodo de desafío normal en la sección. */
+  createRecoveryChallenge(): void {
+    const unit = this.unit();
+    const cohortId = this.store.courseCohortId();
+    if (!unit || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: unit.id,
+        roadmapId: this.store.roadmapId(),
+        group: this.store.selectedGroupId(),
+        returnUrl: this.router.url,
+      },
+    });
   }
   private pendingNodeMoves = 0;
   private shortcutNodeId: string | null = null;
@@ -527,6 +605,10 @@ export class RoadmapSectionNodesComponent {
     // ask the Motor for the catalogues of a course nobody is editing.
     effect(() => {
       if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
+    });
+    // Solo el docente abre el SSE de recuperación.
+    effect(() => {
+      if (this.canWrite() && this.unit()) untracked(() => this.recovery.connectEvents());
     });
     // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
     // again with the state it had, and a created challenge arrives selected.
@@ -1350,7 +1432,9 @@ export class RoadmapSectionNodesComponent {
           ? 'courseBuilder.challengeUnavailable'
           : node.available === false
             ? 'courseBuilder.unavailable'
-            : 'courseBuilder.available',
+            : node.challengePublished === false
+              ? 'courseBuilder.challengeNotPublished'
+              : 'courseBuilder.available',
       ),
     );
     return parts.join(' · ');
@@ -2169,7 +2253,7 @@ export class RoadmapSectionNodesComponent {
           challengeUnavailable: false,
           title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
-          available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          available: current.available ?? true,
           challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.

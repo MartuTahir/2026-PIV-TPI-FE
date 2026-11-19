@@ -97,6 +97,32 @@ describe('studentAttendanceInPeriod', () => {
     expect(counts(attendance)).toEqual({ present: 1, total: 1, percent: 100 });
   });
 
+  it('studentAttendanceInPeriod_openExitQrClass_waitsLikeAnOpenQrClass', () => {
+    // GIVEN: an exit QR class still open, where the student has no mark yet
+    const history: AttendanceHistory = {
+      ...HISTORY,
+      classes: [
+        ...HISTORY.classes,
+        {
+          id: 'c6',
+          courseCohortId: 'k',
+          classDate: '2026-10-13',
+          method: 'QR_EXIT',
+          status: 'OPEN',
+        },
+      ],
+    };
+
+    // WHEN
+    const attendance = studentAttendanceInPeriod(history, STATUSES, 'student-1', {
+      from: '2026-10-01',
+      to: '2026-10-27',
+    });
+
+    // THEN: it is not an absence yet; only the open manual class counts
+    expect(counts(attendance)).toEqual({ present: 1, total: 1, percent: 100 });
+  });
+
   it('studentAttendanceInPeriod_noClassesInTheRange_hasNoPercentNeverZero', () => {
     // GIVEN / WHEN
     const attendance = studentAttendanceInPeriod(HISTORY, STATUSES, 'student-1', {

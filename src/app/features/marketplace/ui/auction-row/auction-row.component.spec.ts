@@ -206,4 +206,13 @@ describe('AuctionRowComponent', () => {
     fixture.detectChanges();
     expect(ended.querySelector('article')?.classList).not.toContain('is-inactive');
   });
+
+  it('tints its best bid and its status only for changes of its own auction', async () => {
+    const root = await render();
+    fixture.componentRef.setInput('flash', new Set(['a1:bid', 'a1:status', 'other:bid']));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.bid')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.meta')?.getAttribute('data-flash')).toBe('true');
+  });
 });

@@ -108,6 +108,19 @@ export function nodeRule(
   );
 }
 
+/**
+ * Key of the sentence that says the rule of a criterion. A streak of one day takes the singular,
+ * so the rule reads «racha de 1 día seguido» and not «1 días seguidos».
+ * @param criterion the criterion of the badge
+ * @param value the value of the criterion, when it has one
+ * @returns the i18n key under `badges.rule`
+ */
+export function ruleKey(criterion: BadgeCriterion, value: unknown): string {
+  return criterion === 'MAX_STREAK' && value === 1
+    ? 'badges.rule.MAX_STREAKOne'
+    : `badges.rule.${criterion}`;
+}
+
 /** The rule of a badge as a sentence, for a description the system built. */
 function ruleText(i18n: I18nPort, badge: BadgeTextSource): string {
   const node = badge.node?.name.trim() ? badge.node : undefined;
@@ -119,6 +132,6 @@ function ruleText(i18n: I18nPort, badge: BadgeTextSource): string {
   if (criterion === 'SPECIFIC_MANDATORY_NODE') {
     return node ? nodeRule(i18n, criterion, node) : i18n.t(`badges.criteria.${criterion}`);
   }
-  const key = `badges.rule.${criterion}`;
+  const key = ruleKey(criterion, badge.valueCriterion);
   return i18n.has(key) ? i18n.t(key, { value: badge.valueCriterion ?? '', node: '' }) : '';
 }

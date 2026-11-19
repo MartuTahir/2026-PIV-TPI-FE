@@ -93,9 +93,11 @@
           </p>
           <div class="summary-actions">
             @if (canEditAudience()) {
-              <generic-button variant="secondary" (click)="openAudience()">
-                {{ 'challengeAudience.action' | t }}
-              </generic-button>
+              <generic-tooltip [text]="'challengeAudience.actionTooltip' | t">
+                <generic-button variant="secondary" (click)="openAudience()">
+                  {{ 'challengeAudience.action' | t }}
+                </generic-button>
+              </generic-tooltip>
             }
             <generic-button variant="secondary" (click)="openIntegrity()">
               {{ 'theoryNav.integrity' | t }}
@@ -270,18 +272,17 @@
               [pageSizeOptions]="pageSizeOptions"
               allowCustomPageSize
               [emptyMessage]="'submissionTracking.empty' | t"
+              rowKey="id"
+              [selectable]="canReopenBatch()"
+              [selectedRowKeys]="selectedRowKeys()"
+              [selectAllLabel]="'studentException.batch.pickPage' | t"
+              [selectRowLabel]="selectRowLabel"
+              [selectionAnnouncementLabel]="selectionAnnouncement"
+              (selectionChange)="selectTableRows($event)"
             >
               <ng-template genericTableCell="student" let-value>
                 <!-- ui-review: @let declara una variable del template; no es texto visible -->
                 @let row = rowFor(value);
-                @if (canReopenBatch()) {
-                  <generic-checkbox
-                    class="batch-check"
-                    [label]="'studentException.batch.pickFor' | t: { name: studentLabel(row) }"
-                    [checked]="isBatchPicked(row.studentId)"
-                    (checkedChange)="toggleBatchStudent(row.studentId, $event)"
-                  />
-                }
                 <!-- ui-review: se conserva [attr.title] como alternativa accesible al tooltip del identificador -->
                 <generic-tooltip [text]="row.studentId">
                   <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
@@ -501,6 +502,7 @@
               [courseCohortId]="cohortId"
               [initial]="audienceToSelection(current)"
               (changed)="onAudiencePicked($event)"
+              (validChanged)="audiencePickValid.set($event)"
             />
           }
         }
@@ -514,7 +516,7 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!audience.hasValue() || audienceSaving()"
+          [disabled]="!audience.hasValue() || audienceSaving() || !audiencePickValid()"
           (click)="saveAudience()"
         >
           {{ 'challengeAudience.save' | t }}
