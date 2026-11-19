@@ -1204,4 +1204,26 @@ describe('AssistantKeyPageComponent', () => {
       );
     });
   });
+
+  describe('the organization student keys state', () => {
+    it('tells the student when the organization turned student keys off', () => {
+      render(of({ ...overview([storedKey()]), studentKeysEnabled: false }));
+
+      expect(host.textContent).toContain('Tu organización tiene apagadas las keys de alumnos');
+      expect(host.textContent).toContain(
+        'Por ahora el asistente responde con los modelos de tu profesor o de la organización.',
+      );
+      // The rest of the page stays as it was: the stored keys and the providers are still shown.
+      expect(cardNames()).toEqual(['OpenAI', 'Google Gemini']);
+    });
+
+    it('shows no callout when the field is absent or true', () => {
+      render(of(overview([storedKey()])));
+      expect(host.textContent).not.toContain('Tu organización tiene apagadas las keys de alumnos');
+
+      fixture.destroy();
+      render(of({ ...overview([storedKey()]), studentKeysEnabled: true }));
+      expect(host.textContent).not.toContain('Tu organización tiene apagadas las keys de alumnos');
+    });
+  });
 });
