@@ -21,24 +21,13 @@
   display: none;
 }
 
-/* The title on the left; an action of the tab, when it has one, on the same row at the right. */
-.tab-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+/* The evidence panel already spaces its own sections: keep the outer tab compact. */
+.telemetry-panel {
   gap: var(--space-3);
 }
 
-.tab-intro h2 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--fs-h2);
-}
-
-.tab-intro .title-row h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.telemetry-panel app-evidence-panel-page {
+  --page-gap: var(--space-3);
 }
 
 .tab-actions {
@@ -250,6 +239,19 @@ app-review-metrics {
   gap: var(--space-2) var(--space-4);
 }
 
+/* Holds the disclosure and the hint laid over its header, right after the title. */
+.ai-disclosure {
+  position: relative;
+}
+
+/* Laid over the disclosure header at the end of its title (HelpHintBesideTitleDirective places it). */
+.ai-help {
+  position: absolute;
+  z-index: 2;
+  margin-left: var(--space-2);
+  visibility: hidden;
+}
+
 .ai-meta {
   display: flex;
   flex-wrap: wrap;
@@ -440,7 +442,7 @@ app-review-metrics {
   grid-auto-flow: row dense;
   grid-template-columns: subgrid;
   gap: var(--space-4);
-  margin: 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }

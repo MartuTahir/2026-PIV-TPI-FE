@@ -20,12 +20,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
+  GenericCard,
   GenericStat,
   GenericStatusIcon,
-  GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericItemIcon,
   GenericIcon,
   GenericCodeBlock,
@@ -46,12 +47,17 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import {
+  AiGradingStatusComponent,
+  AiRetryState,
+} from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
@@ -174,6 +180,7 @@ export type ReviewView =
   | 'loading'
   | 'error'
   | 'notCorrected'
+  | 'awaitingAi'
   | 'hidden'
   | 'lifePending'
   | 'lifeUnconfirmed'
@@ -289,6 +296,7 @@ interface SummaryKpi {
     NgTemplateOutlet,
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
+    AiGradingStatusComponent,
     GenericTabs,
     RouterLink,
     TPipe,
@@ -297,16 +305,18 @@ interface SummaryKpi {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericItemIcon,
     GenericIcon,
-    GenericStat,
-    GenericStatusIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSkeleton,
+    GenericStat,
+    GenericStatusIcon,
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
+    HelpHintBesideTitleDirective,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
     GradingFeedbackComponent,
@@ -438,6 +448,14 @@ export class PracticalReviewPageComponent {
       return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
     },
   });
+  /**
+   * Panels already opened for this attempt. A panel mounts on its first visit and stays mounted:
+   * an unvisited tab pays for no request or heavy subtree, and switching never waits for data.
+   */
+  readonly visitedTabs = linkedSignal<ReviewOpening, ReadonlySet<string>>({
+    source: this.opening,
+    computation: opening => new Set([opening.tab, 'review']),
+  });
   readonly selectedCriterionId = linkedSignal<string | null, string | null>({
     source: this.attemptId,
     computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
@@ -482,6 +500,12 @@ export class PracticalReviewPageComponent {
 
   selectTab(id: string): void {
     if (!this.panels().some(panel => panel.id === id)) return;
+    this.visitedTabs.update(visited => {
+      if (visited.has(id)) return visited;
+      const next = new Set(visited);
+      next.add(id);
+      return next;
+    });
     this.activeTab.set(id);
     if (id === 'review') this.detailsOpen.set(true);
     if (id === 'technical') this.codeOpen.set(true);
@@ -625,6 +649,33 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
+  /**
+   * The state of the attempt's sessions, shown in the page header so it stays visible on every
+   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
+   */
+  readonly sessionBadge = computed<{
+    label: string;
+    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
+  } | null>(() => {
+    this.i18n.lang();
+    const sessions = this.evidenceSummary()?.sessions ?? [];
+    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
+    if (!state) return null;
+    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
+      state === 'REVOKED'
+        ? 'danger'
+        : state === 'ACTIVE'
+          ? 'primary'
+          : state === 'ENDED'
+            ? 'success'
+            : state === 'EXPIRED'
+              ? 'gold'
+              : 'neutral';
+    return {
+      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
+      tone,
+    };
+  });
   /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
@@ -993,6 +1044,8 @@ export class PracticalReviewPageComponent {
       }
       case 'hidden':
         return 'hidden';
+      case 'awaitingAi':
+        return 'awaitingAi';
       default:
         return 'notCorrected';
     }
@@ -1005,7 +1058,7 @@ export class PracticalReviewPageComponent {
    */
   private readonly resultPending = computed(() => {
     const view = this.view();
-    return view === 'notCorrected' || view === 'lifePending';
+    return view === 'notCorrected' || view === 'awaitingAi' || view === 'lifePending';
   });
 
   /**
@@ -1179,8 +1232,21 @@ export class PracticalReviewPageComponent {
   reloadInlineReview(): void {
     this.inlineReviewResource.reload();
   }
+  /**
+   * Whether the challenge is an SQL query, read by the teacher too. Its grade comes from the pinned
+   * key, whether the answer lives in the row or in Git, so there is no Git correction to wait for.
+   */
+  readonly isSqlChallenge = computed(() => {
+    const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
+    return (
+      challenge?.id === this.challengeId() &&
+      challenge?.language === 'SQL' &&
+      challenge.type === ChallengeType.SqlQuery
+    );
+  });
   private readonly inlineResultId = computed(() =>
-    this.canInspectSubmission() && (this.isInline() || this.isSqlReview())
+    this.canInspectSubmission() &&
+    (this.isInline() || this.isSqlReview() || (this.isTeacher && this.isSqlChallenge()))
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
@@ -1245,6 +1311,14 @@ export class PracticalReviewPageComponent {
     if (!evaluatedAt) return null;
     const date = new Date(evaluatedAt);
     return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
+  });
+  /** Closed-disclosure line of the AI evaluation: the original score, when there is one. */
+  readonly aiEvaluationSummary = computed(() => {
+    this.i18n.lang();
+    const score = this.aiEvaluationScoreText();
+    return score === null
+      ? ''
+      : `${this.i18n.t('practicalReview.aiEvaluation.originalScore')}: ${score} / 100`;
   });
   // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
   // attempt is open, so the section only appears once it can be read.
@@ -1411,6 +1485,9 @@ export class PracticalReviewPageComponent {
     }));
   });
   /** A feedback write is in flight; the panel waits for it. */
+  /** Whether the "retry the AI now" request is in flight. */
+  readonly aiRetryBusy = signal(false);
+  readonly aiRetryState = signal<AiRetryState>('idle');
   readonly feedbackBusy = signal(false);
   readonly feedbackError = signal<ReviewError | null>(null);
   // ---- teacher only: "what if" re-grades of the newest published round with suggestions ----
@@ -1533,6 +1610,28 @@ export class PracticalReviewPageComponent {
     if (!attemptId) return;
     const codeReviewId = this.lastPublished()?.reviewId ?? null;
     this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
+  }
+
+  /**
+   * Teacher only: the AI criteria still pending, or waiting for review, are graded now instead of
+   * at the next background attempt. The correction is read again once Practical accepted it.
+   */
+  retryAiNow(): void {
+    const attemptId = this.attemptId();
+    if (!attemptId || !this.isTeacher || this.aiRetryBusy()) return;
+    this.aiRetryBusy.set(true);
+    this.aiRetryState.set('idle');
+    this.reviews.retryAi(attemptId).subscribe({
+      next: () => {
+        this.aiRetryBusy.set(false);
+        this.aiRetryState.set('done');
+        this.reloadCorrection();
+      },
+      error: () => {
+        this.aiRetryBusy.set(false);
+        this.aiRetryState.set('error');
+      },
+    });
   }
 
   requestRegrade(): void {
@@ -1900,7 +1999,24 @@ export class PracticalReviewPageComponent {
       ? (this.projectId() ?? undefined)
       : undefined;
   });
-  private readonly planCorrection = this.service.latestCorrection(this.planMinimumsTarget);
+  /**
+   * Attempt whose own correction is read for the key that graded it. Practical sends `gradedWith`
+   * to teachers only, and only an attempt with an AI criterion has one.
+   */
+  private readonly gradedWithTarget = computed(() => {
+    if (!this.isTeacher) return undefined;
+    const aiGraded =
+      (this.current()?.criteria ?? []).some(
+        criterion => criterion.source === 'NON_DETERMINISTIC',
+      ) ||
+      (this.correctionData()?.gradingPlan?.items ?? []).some(
+        item => item.source === 'NON_DETERMINISTIC',
+      );
+    return aiGraded ? (this.projectId() ?? undefined) : undefined;
+  });
+  private readonly planCorrection = this.service.latestCorrection(
+    computed(() => this.planMinimumsTarget() ?? this.gradedWithTarget()),
+  );
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
     resultBreakdown(
@@ -1911,20 +2027,47 @@ export class PracticalReviewPageComponent {
       this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
+  /** Which key graded the AI criteria, as Practical's correction tells; teachers only. */
+  readonly gradedWith = computed(() => {
+    if (!this.isTeacher || !this.planCorrection.hasValue()) return null;
+    return this.planCorrection.value()?.gradedWith ?? null;
+  });
+  /** Some AI criterion has no grade yet, so the teacher can ask for another attempt now. */
+  readonly canRetryAi = computed(
+    () =>
+      this.isTeacher &&
+      (this.breakdown()?.provisional === true ||
+        (this.breakdown()?.rows ?? []).some(row => row.state === 'aiPending')),
+  );
   readonly breakdownLoading = computed(
     () =>
       this.llmCriteria.isLoading() ||
       this.studentReviews.isLoading() ||
       this.codeReviews.isLoading(),
   );
-  readonly breakdownFailed = computed(
-    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+  /**
+   * Whether the grade comes from fixed rules (bug hunting, completion, SQL) instead of a technical
+   * correction. Such an attempt never has one, so its missing correction is not a failed read.
+   */
+  readonly ruleGraded = computed(
+    () => this.inlineAnswer() || this.isSqlChallenge() || !!this.inlineResult(),
   );
+  readonly breakdownFailed = computed(
+    () => !!this.llmCriteria.error() || (!!this.correctionFailure() && !this.ruleGraded()),
+  );
+  /** Code-review read failure, kept out of the academic breakdown: the grade stays visible. */
+  readonly reviewsFailure = computed(() => {
+    const error = this.isTeacher ? this.codeReviews.error() : this.studentReviews.error();
+    return error ? readFailure(error) : null;
+  });
+
+  reloadReviews(): void {
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+  }
 
   reloadBreakdown(): void {
     this.llmCriteria.reload();
-    if (this.isTeacher) this.codeReviews.reload();
-    else this.studentReviews.reload();
     this.reloadCorrection();
   }
   private readonly accountingApi = inject(AccountingApiService);
@@ -2103,7 +2246,7 @@ export class PracticalReviewPageComponent {
     this.i18n.lang();
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(`attemptResult.attempt.kpi.${key}`, params);
-    const blank = ' ';
+    const blank = '\u00A0';
     const result = this.current();
     const verdict = result?.verdict ?? null;
     const decided = verdict === 'PASSED' || verdict === 'FAILED';
@@ -2318,6 +2461,13 @@ export class PracticalReviewPageComponent {
   });
 
   constructor() {
+    // A tab opened programmatically (a link, a test, a future shortcut) is visited too.
+    effect(() => {
+      const id = this.activeTab();
+      untracked(() => {
+        this.visitedTabs.update(visited => (visited.has(id) ? visited : new Set([...visited, id])));
+      });
+    });
     // On opening and on moving to another attempt, focus goes to the heading.
     afterRenderEffect(() => {
       this.attemptId();

@@ -407,7 +407,7 @@ app-challenge-node-create-page {
   .create-page.cn-cards.cn-practical-setup {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   /* Once generated, the setup stays in place, dimmed: the challenge keeps what it was created with. */
@@ -451,8 +451,10 @@ app-challenge-node-create-page {
     color: var(--tpi-text-secondary);
   }
 
-  /* One row per technology in a framed list: the pick, what it runs as, and what it is for, in
-     three columns of the same width on every row so the checkboxes, badges and texts line up. */
+  /* One row per technology in a framed list: the pick, what it runs as, and the web stacks of the
+     technology once it is picked, in three columns of the same width on every row so the
+     checkboxes and badges line up. A row without stacks leaves its last column empty on purpose:
+     it is the room the chips take when the technology is picked, so the rows never jump. */
   .cn-tech-rows {
     display: grid;
     border: 1px solid var(--tpi-border);
@@ -463,17 +465,23 @@ app-challenge-node-create-page {
     display: grid;
     grid-template-columns: 12rem 10.5rem minmax(0, 1fr);
     align-items: center;
-    gap: var(--space-4);
-    min-height: 44px;
-    padding: var(--space-1) var(--space-4);
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: var(--space-1) var(--space-3);
   }
 
-  /* The brand icon sits with the pick, so the row reads technology → what it runs as → what it is. */
+  /* The brand icon sits with the pick, so the row reads technology → what it runs as → its stacks. */
   .cn-tech-pick {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+  }
+
+  .cn-tech-pick[tabindex]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
   }
 
   .cn-tech-pick generic-checkbox,
@@ -490,25 +498,29 @@ app-challenge-node-create-page {
     align-items: center;
   }
 
-  .cn-tech-copy {
+  .cn-tech-stacks {
     display: grid;
     gap: var(--space-1);
     min-width: 0;
   }
 
-  .cn-tech-description {
-    margin: 0;
-    font-size: var(--fs-small);
-    line-height: 1.45;
-    color: var(--tpi-text-secondary);
-  }
-
-  /* Why the row cannot be picked right now, never only by colour or by a disabled control. */
-  .cn-tech-reason {
+  .cn-tech-stack-notice {
     margin: 0;
     font-size: var(--fs-small);
     line-height: 1.45;
     color: var(--tpi-warning);
+  }
+
+  /* Why the last row the user reached cannot be picked, never only by colour or a disabled control. */
+  .cn-tech-feedback {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: var(--tpi-warning);
+  }
+
+  .cn-tech-feedback:empty {
+    display: none;
   }
 
   @media (width <= 40rem) {
@@ -517,7 +529,7 @@ app-challenge-node-create-page {
       gap: var(--space-2);
     }
 
-    .cn-tech-copy {
+    .cn-tech-stacks {
       grid-column: 1 / -1;
     }
   }

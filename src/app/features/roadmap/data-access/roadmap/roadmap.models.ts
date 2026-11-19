@@ -226,6 +226,9 @@ export interface Activity {
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
+  // False while the node's challenge is still a draft: the teacher's switch can be on, the node waits
+  // for the publication. Absent means published.
+  challengePublished?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -698,6 +701,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The node's challenge is not published yet (the node itself is on).
+  | 'challenge_not_published'
   // Courses date restriction window is not met (T-49.12).
   | 'date_restricted'
   | 'exam_date_restricted'

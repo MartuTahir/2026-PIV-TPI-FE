@@ -21,7 +21,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, type SafeHtml, type SafeResourceUrl } from '@angular/platform-browser';
 
 import {
   GenericButton,
@@ -50,6 +50,7 @@ import {
   MAX_CONTENT_FILE_MB,
 } from '../../../courses/data-access/course-content.models';
 import { renderHtmlPage } from '../../../courses/data-access/html-page';
+import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import {
   MAX_BATCH_RESOURCES,
@@ -197,6 +198,7 @@ export class ResourceWizardComponent {
   readonly mode = input<'add' | 'edit'>('add');
   /** Edit mode: the resource as Courses holds it, with its node. Applied once, when it arrives. */
   readonly editSeed = input<ResourceEditSeed | null>(null);
+  readonly allowInteractiveHtml = input(false);
 
   /** The wizard's output: the resources of the batch, all valid, with their common settings. */
   readonly submitted = output<readonly BatchItemSubmission[]>();
@@ -325,6 +327,9 @@ export class ResourceWizardComponent {
     return [
       { value: 'markdown', label: this.i18n.t('resourceWizard.text.formatMarkdown') },
       { value: 'html', label: this.i18n.t('resourceWizard.text.formatHtml') },
+      ...(this.allowInteractiveHtml()
+        ? [{ value: 'interactive', label: this.i18n.t('courses.interactiveHtml.kind') }]
+        : []),
     ];
   });
 
@@ -431,6 +436,11 @@ export class ResourceWizardComponent {
       this.i18n.lang(),
     );
   });
+  protected readonly interactivePreviewDocument = computed<SafeHtml>(() =>
+    this.sanitizer.bypassSecurityTrustHtml(
+      interactiveHtmlDocument(this.state.draft().interactiveHtml ?? ''),
+    ),
+  );
 
   protected readonly keptText = computed(() => {
     this.i18n.lang();
@@ -881,14 +891,21 @@ export class ResourceWizardComponent {
     if (!file) return;
     const format = importFormatOf(file.name);
     if (!format) return;
+    const destination: TextFormat =
+      format === 'html' && this.state.draft().textFormat === 'interactive' ? 'interactive' : format;
     void file.text().then(text => {
-      const result = this.state.replaceText(format, text, 'import');
-      if (result === 'applied') this.state.patch({ textFormat: format });
+      const result = this.state.replaceText(destination, text, 'import');
+      if (result === 'applied') this.state.patch({ textFormat: destination });
     });
   }
 
   protected setFormat(value: string): void {
-    if (value === 'markdown' || value === 'html') this.state.patch({ textFormat: value });
+    if (
+      value === 'markdown' ||
+      value === 'html' ||
+      (value === 'interactive' && this.allowInteractiveHtml())
+    )
+      this.state.patch({ textFormat: value });
   }
 
   /** Picks the view of the text editor; side by side only where the window allows it. */
@@ -986,14 +1003,21 @@ export class ResourceWizardComponent {
 
   protected onTextInput(value: string): void {
     const format = this.state.draft().textFormat;
-    this.state.patch(format === 'markdown' ? { markdown: value } : { html: value });
+    this.state.patch(
+      format === 'markdown'
+        ? { markdown: value }
+        : format === 'interactive'
+          ? { interactiveHtml: value }
+          : { html: value },
+    );
   }
 
   /** True when the other format also holds text, so the hint tells the teacher it is kept. */
   protected hasOtherFormatText(): boolean {
     const draft = this.state.draft();
-    const other: TextFormat = draft.textFormat === 'markdown' ? 'html' : 'markdown';
-    return !!textSourceOf(draft, other).trim();
+    return (['markdown', 'html', 'interactive'] as const).some(
+      format => format !== draft.textFormat && !!textSourceOf(draft, format).trim(),
+    );
   }
 
   protected canConvert(): boolean {
@@ -1105,7 +1129,8 @@ function hasWrittenIn(entry: BatchEntry): boolean {
     draft.linkUrl.trim() ||
     draft.videoUrl.trim() ||
     draft.markdown.trim() ||
-    draft.html.trim()
+    draft.html.trim() ||
+    draft.interactiveHtml?.trim()
   );
 }
 

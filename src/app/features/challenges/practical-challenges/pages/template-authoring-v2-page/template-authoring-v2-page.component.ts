@@ -121,7 +121,11 @@ import {
   ScaffoldOutcome,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
-import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
+import {
+  ComponentAddDiagnostic,
+  ComponentAddIntent,
+  toPendingComponent,
+} from '../../data-access/component-add.models';
 import {
   declaredStackComponent,
   hasSpringBootSample,
@@ -1479,6 +1483,8 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
               [challengeType]="challengeType()"
+              [courseId]="calibrationCourseId()"
+              [courseEditable]="calibrationCanWrite()"
               [evaluatorIntention]="evaluatorIntention()"
               [referenceRun]="mandatoryReferenceRun()"
               [minComplexityImprovementPct]="mandatoryMinComplexityPct()"
@@ -1554,6 +1560,8 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             [open]="true"
             [technologies]="componentAdd.technologies()"
             [existingComponents]="componentAdd.existing()"
+            [maxComponents]="componentAdd.maxComponents()"
+            [maxHttpServices]="componentAdd.maxHttpServices()"
             [diagnostics]="componentAddDiagnostics()"
             [unavailableReason]="componentAddUnavailable()"
             [busy]="componentAddBusy()"
@@ -5663,7 +5671,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
-    this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
+    // Before the save, the next intents see it with its readable name and, for a backend with a
+    // stack, as an HTTP service that counts against the composition limit.
+    this.componentAdd.markAdded(toPendingComponent(intent));
     this.undoStack.push({
       ...undoBase,
       componentName: intent.name,

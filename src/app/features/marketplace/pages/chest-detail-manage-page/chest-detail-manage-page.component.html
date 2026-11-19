@@ -218,7 +218,7 @@
                     <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
                     <span class="tpi-sr-only">{{ rarityLabel(prize.rarity) }}:</span>
                     {{ prizeLabel(prize) }}
-                    @if (prize.itemValue > c.coinPrice) {
+                    @if ((prize.itemValue ?? 0) > c.coinPrice) {
                       <span class="worth-more">
                         <generic-icon name="alert" [size]="14" />
                         <span class="tpi-sr-only">
@@ -230,7 +230,7 @@
                   @if (prize.description) {
                     <span class="prize-desc">{{ prize.description }}</span>
                   }
-                  @if (prize.suggestedRarity !== prize.rarity) {
+                  @if (prize.suggestedRarity && prize.suggestedRarity !== prize.rarity) {
                     <span class="suggested-tag">
                       {{
                         'marketplace.chests.manage.form.prizeSuggestedRarity'
@@ -244,10 +244,14 @@
           </ng-template>
 
           <ng-template genericTableCell="value" let-row>
-            <span class="item-value tpi-num">
-              <generic-item-icon kind="coin" [size]="14" />
-              {{ row['value'] }}
-            </span>
+            @if (row['hasCoinValue']) {
+              <span class="item-value tpi-num">
+                <generic-item-icon kind="coin" [size]="14" />
+                {{ row['value'] }}
+              </span>
+            } @else {
+              <span class="item-value">{{ row['value'] }}</span>
+            }
           </ng-template>
 
           <ng-template genericTableCell="probability" let-row>

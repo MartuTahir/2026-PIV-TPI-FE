@@ -76,6 +76,11 @@ export function isHtmlPage(
   return type === HTML_PAGE_MIME || name.endsWith('.html') || name.endsWith('.htm');
 }
 
+/** Interactive HTML is a separate resource kind; it never enters the static page sanitizer. */
+export function isInteractiveHtml(content: Pick<CourseContent, 'type'>): boolean {
+  return content.type === 'HTML_INTERACTIVE';
+}
+
 /** Size of the page as it is uploaded (UTF-8). */
 export function htmlPageBytes(html: string): number {
   return new TextEncoder().encode(html).length;

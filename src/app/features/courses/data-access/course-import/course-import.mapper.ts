@@ -758,13 +758,13 @@ export interface RoadmapNodeCreateBody {
   readonly challengeId: string;
   /** Sent only when the challenge says it; absent is the backend default (STANDARD). */
   readonly livesPolicy?: ImportLivesPolicy;
-  /** Always false: the node is enabled by the `publish` step once its challenge is published. */
-  readonly available: false;
+  /** Always true: the node waits on its own until its challenge is published. */
+  readonly available: true;
 }
 
 /**
  * Body of a roadmap node for a challenge. Nodes are mandatory: the document has no field for it. They
- * are created unavailable (visible, not startable) and enabled by the `publish` step.
+ * are created on and wait for the publication of their challenge.
  * @param challenge the challenge of the document
  * @param challengeId the Motor id of the challenge
  * @param sortOrder 1-based position among the challenges of its unit
@@ -784,7 +784,7 @@ export function mapRoadmapNode(
     mandatory: true,
     challengeId,
     ...(challenge.livesPolicy ? { livesPolicy: challenge.livesPolicy } : {}),
-    available: false,
+    available: true,
   };
 }
 

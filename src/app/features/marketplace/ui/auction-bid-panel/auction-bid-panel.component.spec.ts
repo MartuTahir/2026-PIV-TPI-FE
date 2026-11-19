@@ -109,6 +109,55 @@ describe('AuctionBidPanelComponent', () => {
     expect(amountInput().value).toBe('1050');
   });
 
+  describe('when someone else raises the leading bid while the student looks', () => {
+    const quickChip = (index: number): void => {
+      fixture.debugElement
+        .queryAll(By.css('.quick generic-button'))
+        [index].triggerEventHandler('click', null);
+      fixture.detectChanges();
+    };
+
+    it('moves the default amount to the new minimum', () => {
+      show(visible);
+
+      show({ ...visible, bestBid: 1100 });
+
+      expect(amountInput().value).toBe('1150');
+    });
+
+    it('keeps an amount the student picked when it still clears the new minimum', () => {
+      show(visible);
+      quickChip(3); // 1050 + 10 increments of 50
+
+      show({ ...visible, bestBid: 1100 });
+
+      expect(amountInput().value).toBe('1550');
+    });
+
+    it('moves a picked amount that is now too low up to the new minimum', () => {
+      show(visible);
+      quickChip(1); // 1150
+
+      show({ ...visible, bestBid: 1200 });
+
+      expect(amountInput().value).toBe('1250');
+    });
+  });
+
+  it('tints the leading bid only while the page says it just changed', () => {
+    show(visible);
+    const leader = (): Element | null => host().querySelector('.tiles .tile');
+    expect(leader()?.getAttribute('data-flash')).toBeNull();
+
+    fixture.componentRef.setInput('flash', new Set(['leader']));
+    fixture.detectChanges();
+    expect(leader()?.getAttribute('data-flash')).toBe('true');
+
+    fixture.componentRef.setInput('flash', new Set(['status']));
+    fixture.detectChanges();
+    expect(leader()?.getAttribute('data-flash')).toBeNull();
+  });
+
   it('counts the quick amounts of a blind auction in tens', () => {
     show(blind);
     expect(amountInput().value).toBe('300');

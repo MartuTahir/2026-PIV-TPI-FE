@@ -138,6 +138,14 @@ describe('blockReasonOf (HU-14)', () => {
     );
   });
 
+  it('reports a node that is on but whose challenge is not published', () => {
+    const waiting = act('x', 'practical-challenge', { available: true, challengePublished: false });
+    expect(blockReasonOf(roadmap(), waiting, progress())).toBe('challenge_not_published');
+    // The teacher's switch comes first.
+    const off = act('x', 'practical-challenge', { available: false, challengePublished: false });
+    expect(blockReasonOf(roadmap(), off, progress())).toBe('node_unavailable');
+  });
+
   it('reports no lives only for challenges', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
     expect(blockReasonOf(rm, quiz, progress(['c-1'], 0))).toBe('no_lives');

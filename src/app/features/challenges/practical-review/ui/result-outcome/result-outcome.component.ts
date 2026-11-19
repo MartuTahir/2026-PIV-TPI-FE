@@ -98,6 +98,7 @@ export class ResultOutcomeComponent {
   readonly score = input<number | null>(null);
   readonly maxScore = input<number | null>(null);
   readonly experience = input<number | null>(null);
+  readonly rewardsSuppressionReason = input<string | null>(null);
   readonly maxExperience = input<number | null>(null);
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
@@ -128,6 +129,7 @@ export class ResultOutcomeComponent {
   });
   readonly breakdownLoading = input(false);
   readonly breakdownFailed = input(false);
+  readonly ruleGraded = input(false);
   readonly labelsLoading = input(false);
   readonly labelsFailed = input(false);
   /** Reproduces the bar animation when the review tab comes into view. */
@@ -223,7 +225,9 @@ export class ResultOutcomeComponent {
 
   readonly coinsText = computed(() => {
     const coins = this.coins();
-    return coins === null || coins <= 0 ? null : `+${this.regional.number(coins, '1.0-0')}`;
+    if (coins === null || coins === 0) return null;
+    const formatted = this.regional.number(Math.abs(coins), '1.0-0');
+    return coins > 0 ? `+${formatted}` : `−${formatted}`;
   });
 
   /** The backend's final award: the result field, else the breakdown total. */

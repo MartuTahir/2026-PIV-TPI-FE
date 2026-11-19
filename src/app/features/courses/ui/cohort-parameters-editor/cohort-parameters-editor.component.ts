@@ -24,11 +24,17 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericLabelInfo,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  isDynamicParameterKey,
+  parameterCode,
+  parameterDisplayName,
+} from '../../../admin/slices/01-parameters-catalog/data-access/global-parameter.model';
 import { ParameterValueComponent } from '../../../admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
   ParameterValueDraft,
@@ -61,6 +67,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericSpinner,
     GenericTable,
     GenericTableCell,
+    GenericLabelInfo,
     OverlayFocusDirective,
     ParameterValueComponent,
     ParameterValueEditorComponent,
@@ -103,13 +110,24 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           [pageSize]="10"
           [caption]="'courses.parameters.tableLabel' | t"
         >
+          <!-- A dynamic key is the technical id of its micro: the cell stays empty and the key
+               is shown under the name. -->
           <ng-template genericTableCell="key" let-row>
-            <span class="parameter-key">{{ row.key }}</span>
+            <span class="parameter-key">{{ row['code'] || missingValue }}</span>
           </ng-template>
 
           <ng-template genericTableCell="name" let-row>
             <div class="parameter-title">
-              <strong>{{ row.name }}</strong>
+              <span class="parameter-name">
+                <strong>{{ row.name }}</strong>
+                @if (!row['code']) {
+                  <generic-label-info
+                    [label]="row.name"
+                    [text]="row.key"
+                    [buttonLabel]="'courses.parameters.technicalKey' | t"
+                  />
+                }
+              </span>
               <span class="parameter-description">{{ row.description }}</span>
             </div>
           </ng-template>
@@ -152,7 +170,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           side="right"
           size="lg"
           [title]="'courses.parameters.editTitle' | t"
-          [subtitle]="key"
+          [subtitle]="parameterDisplayName({ key, name: parameter.name })"
           [closeLabel]="'courses.common.close' | t"
           [dismissable]="!saving()"
           (closed)="closeEditor()"
@@ -257,6 +275,10 @@ export class CohortParametersEditorComponent {
   readonly retryRequested = output<void>();
 
   readonly keys = COURSE_PARAMETER_KEYS;
+  /** Name of a parameter for the drawer subtitle: its catalog name, never its technical key. */
+  protected readonly parameterDisplayName = parameterDisplayName;
+  /** "Clave" of a dynamic parameter, whose key is a technical id and not a code to show. */
+  protected readonly missingValue = '—';
   readonly metadata = COURSE_PARAMETER_METADATA;
   readonly selectedKey = signal<string | null>(null);
   /** The restore deletes the course's own value, so it waits for a confirmation. */
@@ -266,12 +288,11 @@ export class CohortParametersEditorComponent {
   private readonly editSource = computed<ParameterValueSource>(() => {
     const key = this.selectedKey();
     const parameter = key ? this.configuration()?.parameters[key] : undefined;
-    const name = parameter?.name?.trim();
     return {
       key: key ?? '',
       value: parameter?.value,
-      name: name === undefined || name === '' ? (key ?? '') : name,
-      isDynamic: key !== null && !key.startsWith('PAR-') && !key.startsWith('SYS-'),
+      name: parameterDisplayName({ key: key ?? '', name: parameter?.name }),
+      isDynamic: isDynamicParameterKey(key),
       valueType: parameter?.valueType,
       constraints: parameter?.constraints,
     };
@@ -335,12 +356,15 @@ export class CohortParametersEditorComponent {
       .map(([key, parameter]) => {
         const isKnown = isCourseParameterKey(key);
         const metadata = isKnown ? this.metadata[key] : undefined;
-        const name = metadata ? this.i18n.t(metadata.name) : (parameter.name ?? key);
+        const name = metadata
+          ? this.i18n.t(metadata.name)
+          : parameterDisplayName({ key, name: parameter.name });
         const description = metadata
           ? this.i18n.t(metadata.description)
           : (parameter.description ?? '');
         return {
           key,
+          code: parameterCode(key),
           name,
           description,
           overridden: parameter.overridden,

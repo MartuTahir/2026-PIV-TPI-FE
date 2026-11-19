@@ -166,6 +166,7 @@ interface Editing extends Pick<
   livesPolicy?: LivesPolicy;
   available?: boolean;
   challengeUnavailable?: boolean;
+  challengePublished?: boolean;
   iconKey?: IconKey;
   contentId?: string;
   repositoryContentId?: string;
@@ -175,7 +176,7 @@ interface Editing extends Pick<
   /** Source format of the Courses material attached to the node. */
   resourceFormat?: 'html' | 'markdown';
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
-  richContentFormat?: 'html' | 'markdown';
+  richContentFormat?: 'html' | 'markdown' | 'interactive';
   availableFrom?: string;
   availableUntil?: string;
   /** A draft restored with «Siempre disponible» on. */
@@ -1431,7 +1432,9 @@ export class RoadmapSectionNodesComponent {
           ? 'courseBuilder.challengeUnavailable'
           : node.available === false
             ? 'courseBuilder.unavailable'
-            : 'courseBuilder.available',
+            : node.challengePublished === false
+              ? 'courseBuilder.challengeNotPublished'
+              : 'courseBuilder.available',
       ),
     );
     return parts.join(' · ');
@@ -2250,7 +2253,7 @@ export class RoadmapSectionNodesComponent {
           challengeUnavailable: false,
           title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
-          available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          available: current.available ?? true,
           challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.

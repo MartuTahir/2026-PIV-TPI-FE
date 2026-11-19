@@ -10,6 +10,8 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import {
@@ -1527,6 +1529,10 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
         { provide: GRADING_PLAN_ENABLED, useValue: true },
         { provide: RubricAuthoringService, useValue: legacy },
         { provide: LlmGradingRubricService, useValue: llm },
+        {
+          provide: FunctionModelsService,
+          useValue: { personalKeysResource: () => fakeResource([]) },
+        },
         { provide: GradingPlanService, useValue: planApi },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },

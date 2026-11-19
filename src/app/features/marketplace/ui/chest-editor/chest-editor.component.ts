@@ -30,6 +30,7 @@ import {
   ChestPrizeValues,
   addChestEditorCoinsPrize,
   addChestEditorPrize,
+  addChestEditorXpPrize,
   chestEditorActions,
   chestEditorChangedFields,
   chestEditorFieldStep,
@@ -39,6 +40,7 @@ import {
   emptyChestEditorForm,
   isChestDataStepValid,
   isChestEditorDirty,
+  isChestEditorItemPrize,
   removeChestEditorOffer,
   removeChestEditorPrize,
   resuggestChestRarities,
@@ -394,7 +396,7 @@ export class ChestEditorComponent {
     const prizeNames = this.prizeItems()
       .filter((_, index) => {
         const prize = form.prizes[index];
-        return prize.kind === 'COINS' || prize.sourceOfferId != null;
+        return !isChestEditorItemPrize(prize) || prize.sourceOfferId != null;
       })
       .map(item => item.name);
     this.submitted.emit({
@@ -434,6 +436,12 @@ export class ChestEditorComponent {
   addCoinsPrize(amount: number): void {
     if (this.frozen()) return;
     this.change(current => addChestEditorCoinsPrize(current, amount));
+  }
+
+  /** Adds an XP prize of the typed amount (DEC-033). */
+  addXpPrize(amount: number): void {
+    if (this.frozen()) return;
+    this.change(current => addChestEditorXpPrize(current, amount));
   }
 
   removePrize(prizeId: number): void {

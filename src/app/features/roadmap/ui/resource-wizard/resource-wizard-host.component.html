@@ -34,6 +34,7 @@
       [uploadPort]="edit() ? null : uploadPort"
       [mode]="edit() ? 'edit' : 'add'"
       [editSeed]="editSeed()"
+      [allowInteractiveHtml]="allowInteractiveHtml()"
       (submitted)="onSubmitted($event)"
       (cancelled)="requestClose()"
       (deleteRequested)="deleteRequested.emit()"

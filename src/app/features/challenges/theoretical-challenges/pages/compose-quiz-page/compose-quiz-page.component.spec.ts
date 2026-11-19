@@ -725,7 +725,7 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       page.goToStep(1);
       fixture.detectChanges();
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.goToStep(0);
       fixture.detectChanges();
       page.goToStep(1);
@@ -741,13 +741,13 @@ describe('ComposeQuizPageComponent', () => {
       await start();
       page.addItem(firstQuestion);
       page.goToStep(1);
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.save();
 
       const put = http.expectOne(
         req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
       );
-      expect(put.request.body).toEqual({ groups: ['g-1'], students: [] });
+      expect(put.request.body).toEqual({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       put.flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
 
       expect(page.audienceSaveFailed()).toBe(false);
@@ -758,7 +758,7 @@ describe('ComposeQuizPageComponent', () => {
       await start();
       page.addItem(firstQuestion);
       page.goToStep(1);
-      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
       page.save();
 
       http

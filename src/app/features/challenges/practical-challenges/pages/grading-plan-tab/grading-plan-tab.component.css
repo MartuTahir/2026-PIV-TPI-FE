@@ -206,3 +206,7 @@
     text-align: left;
   }
 }
+
+.prompt-key {
+  margin-bottom: var(--space-3);
+}

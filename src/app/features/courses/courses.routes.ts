@@ -392,6 +392,15 @@ export const COURSES_ROUTES: Routes = [
         // «Marcar como leído» registers the reading through the roadmap store.
         providers: provideRoadmapEditor(),
       },
+      {
+        path: 'general/interactive/:contentId',
+        title: titleOf('courses.interactiveHtml.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+        providers: provideRoadmapEditor(),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',
