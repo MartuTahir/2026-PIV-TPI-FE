@@ -126,6 +126,7 @@
       "formatLabel": "Formato",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Escreva ou importe HTML com JavaScript. Ele funciona em um quadro isolado sem recursos externos. Máximo de 20 MB.",
       "convert": "Converter para HTML",
       "import": "Importar .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Substituir",
       "sourceLabel": {
         "markdown": "Conteúdo em Markdown",
-        "html": "Conteúdo em HTML"
+        "html": "Conteúdo em HTML",
+        "interactive": "HTML interativo com JavaScript"
       },
       "placeholder": {
         "markdown": "# Título\n\nEscreva em Markdown…",
-        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>"
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Olá')\">Testar</button>"
       },
       "previewLabel": "Prévia",
       "otherFormatKept": "Você também tem texto no outro formato. Salvamos o formato escolhido.",
@@ -1323,10 +1326,10 @@
     "tabs": {
       "summary": {
         "title": "Resumo",
-        "description": "Veja a nota e o resultado desta tentativa. Em Devolutiva você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
+        "description": "Veja a nota e o resultado desta tentativa. Em Revisão da entrega você encontra a devolutiva; em Sua entrega, o código enviado e sua execução."
       },
       "review": {
-        "title": "Devolutiva",
+        "title": "Revisão da entrega",
         "description": "Entenda o que foi corrigido e o que você pode melhorar. A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
       },
       "technical": {
@@ -1337,7 +1340,7 @@
       "openTechnical": "Ver revisão",
       "openSubmission": "Ver sua entrega",
       "markNotice": "Há uma marca docente para consultar",
-      "markNoticeBody": "Encontre o fundamento e o estado em Devolutiva. A marca não modifica sua nota.",
+      "markNoticeBody": "Encontre o fundamento e o estado em Revisão da entrega. A marca não modifica sua nota.",
       "runScope": "Estes dados descrevem os testes e os recursos de execução disponíveis; não medem quanto você trabalhou nem demonstram autoria.",
       "noRun": "Não há dados de execução publicados para esta tentativa. Isso não significa que os testes tenham falhado."
     },
@@ -22962,6 +22965,7 @@
       "aria": "Recursos da seção",
       "title": "Recursos",
       "openFileAria": "Ver o arquivo {{ title }}",
+      "openInteractiveHtmlAria": "Abrir a atividade interativa {{ title }} em uma nova aba",
       "newTab": "em uma nova aba",
       "externalLink": "Link externo",
       "externalVideo": "Vídeo externo",
@@ -22978,6 +22982,7 @@
     "content": {
       "types": {
         "FILE": "Arquivo",
+        "HTML_INTERACTIVE": "HTML interativo",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "Vídeo",
         "GITHUB_REPO": "Repositório do GitHub"
@@ -23093,6 +23098,13 @@
       "saveErrorTitle": "Não foi possível salvar a seção",
       "identification": "Identificação",
       "identificationHint": "Principais informações exibidas no conteúdo do curso.",
+      "dataGroup": "Dados",
+      "nameLabel": "Nome",
+      "descriptionLabel": "Descrição (opcional)",
+      "accessGroup": "Visibilidade e acesso",
+      "visibilityLabel": "Visibilidade",
+      "visibilityVisible": "Visível",
+      "visibilityHidden": "Oculta",
       "summary": "Resumo",
       "summaryHelp": "Texto curto exibido no cabeçalho da seção.",
       "descriptionSection": "Descripción",
@@ -23178,6 +23190,8 @@
       "open": "Abrir",
       "htmlType": "Código HTML",
       "htmlHint": "Escreva ou cole uma página da web antes de publicá-la. Os alunos veem a página, nunca o código.",
+      "interactiveHtmlHint": "Envie um arquivo HTML autocontido. Os scripts são executados em um quadro isolado; recursos externos são bloqueados. Máximo de 20 MB.",
+      "interactiveHtmlFileType": "Escolha um arquivo com extensão .html ou .htm.",
       "repositoryHint": "Escolha quais arquivos e pastas de um repositório do GitHub seus alunos veem antes de publicá-lo. Serve também para repositórios privados.",
       "chooseRepository": "Escolher o conteúdo do repositório",
       "writeHtml": "Escrever código HTML"
@@ -23241,6 +23255,10 @@
         "sectionUuid": "A seção anterior escolhida não é válida. Escolha outra da lista.",
         "sectionInactive": "A seção anterior deve estar ativa e pertencer a este curso."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Atividade HTML interativa",
+      "kind": "HTML interativo"
     },
     "relativeTime": {
       "justNow": "Agora há pouco",
@@ -29274,7 +29292,7 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "VIDEO_EXTERNAL": "Vídeo",
+      "video": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
       "QUIZ": "Questionário"
     }
@@ -31267,11 +31285,13 @@
   "attemptRewards": {
     "staffLifeLost": "O intento descontou vidas",
     "staffLifeKept": "Não perdeu vidas",
+    "staffLifeGained": "A tentativa recuperou vidas",
     "staffLifeUnknown": "Não foi possível confirmar o resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
     "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
+    "lifeGained": "Você ganhou vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
     "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida",
     "accountError": "Não conseguimos carregar suas vidas atuais."
@@ -32264,7 +32284,8 @@
         "unconfirmed": "Não foi possível confirmar."
       },
       "xp": {
-        "none": "Você não ganhou XP nesta tentativa."
+        "none": "Você não ganhou XP nesta tentativa.",
+        "alreadyApproved": "Você não ganhou XP nem moedas nesta tentativa: você já tinha sido aprovado neste desafio e a recompensa foi concedida naquela tentativa."
       },
       "lives": {
         "lost": "Você perdeu uma vida.",
@@ -36190,7 +36211,13 @@
   },
   "courseSwitcher": {
     "label": "Curso",
-    "otherCourses": "Outros cursos"
+    "otherCourses": "Outros cursos",
+    "pill": {
+      "level": "Nível",
+      "lives": "Vidas: {{ count }}",
+      "coins": "Moedas: {{ count }}",
+      "switchCourse": "Trocar de curso"
+    }
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
@@ -40328,13 +40355,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar seção",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "general": "Geral",
+      "rules": "Pré-requisitos",
+      "content": "Conteúdo e aparência"
     },
     "map": {
       "title": "Mapa",
@@ -40342,14 +40369,12 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Se você não marcar nenhum, todos os grupos do roadmap poderão vê-la. As datas se aplicam aos grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Pré-requisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher.",

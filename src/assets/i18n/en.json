@@ -126,6 +126,7 @@
       "formatLabel": "Format",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Write or import HTML with JavaScript. It runs in an isolated frame without external resources. Maximum 20 MB.",
       "convert": "Convert to HTML",
       "import": "Import .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Replace",
       "sourceLabel": {
         "markdown": "Content in Markdown",
-        "html": "Content in HTML"
+        "html": "Content in HTML",
+        "interactive": "Interactive HTML with JavaScript"
       },
       "placeholder": {
         "markdown": "# Title\n\nWrite in Markdown…",
-        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>"
+        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>",
+        "interactive": "<h2>Title</h2>\n<button onclick=\"alert('Hello')\">Try it</button>"
       },
       "previewLabel": "Preview",
       "otherFormatKept": "You also have text in the other format. The chosen format is saved.",
@@ -1326,7 +1329,7 @@
         "description": "Check the grade and result for this attempt. Submission review explains the feedback; Your submission shows the saved code and execution."
       },
       "review": {
-        "title": "Feedback",
+        "title": "Submission review",
         "description": "Understand what was assessed and what you can improve. Technical correction, AI-use assessment and teacher marks are shown separately: they are not the same thing."
       },
       "technical": {
@@ -1337,7 +1340,7 @@
       "openTechnical": "View review",
       "openSubmission": "View your submission",
       "markNotice": "A teacher mark is available",
-      "markNoticeBody": "Read its rationale and status in Feedback. The mark does not change your grade.",
+      "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
       "noRun": "No execution data are published for this attempt. This does not mean that tests failed."
     },
@@ -22962,6 +22965,7 @@
       "aria": "Section resources",
       "title": "Resources",
       "openFileAria": "View the file {{ title }}",
+      "openInteractiveHtmlAria": "Open the interactive activity {{ title }} in a new tab",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
@@ -22978,6 +22982,7 @@
     "content": {
       "types": {
         "FILE": "File",
+        "HTML_INTERACTIVE": "Interactive HTML",
         "LINK": "Link",
         "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "GitHub repository"
@@ -23093,6 +23098,13 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "dataGroup": "Details",
+      "nameLabel": "Name",
+      "descriptionLabel": "Description (optional)",
+      "accessGroup": "Visibility and access",
+      "visibilityLabel": "Visibility",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Hidden",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "descriptionSection": "Description",
@@ -23180,7 +23192,9 @@
       "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
       "repositoryHint": "Choose which files and folders of a GitHub repository your students see before publishing it. It also works for private repositories.",
       "chooseRepository": "Choose the repository content",
-      "writeHtml": "Write HTML code"
+      "writeHtml": "Write HTML code",
+      "interactiveHtmlHint": "Upload a self-contained HTML file. Scripts run in an isolated frame; external resources are blocked. Maximum 20 MB.",
+      "interactiveHtmlFileType": "Choose a file with an .html or .htm extension."
     },
     "restrictionEditor": {
       "saveErrorTitle": "Couldn't save the changes",
@@ -26234,6 +26248,10 @@
         "maxSize": "Up to {{ mb }} MB",
         "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Interactive HTML activity",
+      "kind": "Interactive HTML"
     },
     "aiSections": {
       "providers": "LLM providers",
@@ -31267,11 +31285,13 @@
   "attemptRewards": {
     "staffLifeLost": "Lives were deducted for this attempt",
     "staffLifeKept": "No lives lost",
+    "staffLifeGained": "The attempt recovered lives",
     "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
+    "lifeGained": "You gained lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life",
     "accountError": "We could not load your current lives."
@@ -32264,7 +32284,8 @@
         "unconfirmed": "Could not be confirmed."
       },
       "xp": {
-        "none": "You did not earn XP in this attempt."
+        "none": "You did not earn XP in this attempt.",
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
       },
       "lives": {
         "lost": "You lost a life.",
@@ -36053,7 +36074,13 @@
   },
   "courseSwitcher": {
     "label": "Course",
-    "otherCourses": "Other courses"
+    "otherCourses": "Other courses",
+    "pill": {
+      "level": "Level",
+      "lives": "Lives: {{ count }}",
+      "coins": "Coins: {{ count }}",
+      "switchCourse": "Switch course"
+    }
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
@@ -41307,13 +41334,13 @@
     }
   },
   "sectionDrawer": {
-    "title": "Edit {{ name }}",
-    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
     "tabs": {
-      "identity": "Identity",
-      "rules": "Rules"
+      "general": "General",
+      "rules": "Prerequisites",
+      "content": "Content and appearance"
     },
     "map": {
       "title": "Map",
@@ -41321,14 +41348,12 @@
       "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
     },
     "visibility": {
-      "title": "Visibility",
-      "summary": "Filter by group or commission and by date.",
       "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
       "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
       "groupsLegend": "Groups that see the section"
     },
     "rules": {
-      "title": "Unit rules",
+      "title": "Prerequisites (optional)",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
       "empty": "There are no other units to choose from yet.",
