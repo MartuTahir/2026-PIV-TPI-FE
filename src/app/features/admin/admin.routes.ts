@@ -125,6 +125,16 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
+      // Base guide of the evaluator (ADMIN-only; llm-service /api/llm/evaluator-base-guide/**): the
+      // text every evaluator of the organization starts from, with its history and restores.
+      {
+        path: 'llm/base-guide',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/evaluator-base-guide-page/evaluator-base-guide-page.component').then(
+            m => m.EvaluatorBaseGuidePageComponent,
+          ),
+      },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
       // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
       // golden set) when it changed and starts the run with the chosen model as `deployment_id`;

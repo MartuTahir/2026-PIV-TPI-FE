@@ -15735,6 +15735,7 @@
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
+        "baseGuide": "Guía base del evaluador",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
         "aiDomains": "Funcionalidades",
@@ -17989,6 +17990,100 @@
           "clear": "Quitar selección"
         },
         "customizeOne": "Personalizar"
+      },
+      "baseGuide": {
+        "title": "Guía base del evaluador",
+        "subtitle": "El texto desde el que parte todo evaluador de la organización. Cada cambio crea una versión nueva y se puede volver a cualquier versión anterior.",
+        "loading": "Cargando la guía base",
+        "retry": "Reintentar",
+        "loadErrorTitle": "No pudimos mostrar la guía base",
+        "recalibrationNotice": "Al publicar una versión nueva, los cursos que ya tienen calibración van a tener que recalibrar para aplicarla.",
+        "editor": {
+          "title": "Versión en uso",
+          "savedBy": "Guardada por {{ author }} el",
+          "textLabel": "Texto de la guía",
+          "textHint": "Es el contenido que lee el evaluador antes de corregir. Escribilo tal como querés que se aplique.",
+          "tooLong": "El texto no puede superar los {{ max }} caracteres.",
+          "discard": "Descartar mis cambios",
+          "reasonLabel": "Motivo del cambio",
+          "reasonHint": "Queda registrado en el historial junto con tu nombre.",
+          "save": "Guardar nueva versión",
+          "saving": "Guardando…"
+        },
+        "history": {
+          "title": "Historial de versiones",
+          "versionNumber": "Versión {{ number }}",
+          "versionNumberCurrent": "Versión {{ number }} (en uso)",
+          "current": "En uso",
+          "savedBy": "Guardada por",
+          "platformAuthor": "La plataforma",
+          "authorLoading": "Cargando autor…",
+          "authorUnknown": "Usuario sin nombre",
+          "noReason": "Sin motivo registrado",
+          "floorChanged": "Cambia las reglas que ningún docente puede modificar",
+          "compare": "Ver diferencias",
+          "compareAria": "Ver las diferencias de la versión {{ number }} con la anterior",
+          "restore": "Volver a esta versión",
+          "restoreAria": "Volver a la versión {{ number }}",
+          "errorTitle": "No pudimos cargar el historial",
+          "errorBody": "Revisá tu conexión e intentá de nuevo.",
+          "loading": "Cargando el historial",
+          "empty": "Todavía no hay versiones guardadas.",
+          "source": {
+            "platform": "Versión de plataforma",
+            "organization": "Editada por la organización",
+            "revert": "Restaurada de una versión anterior",
+            "revertFrom": "Restaurada de la versión {{ number }}"
+          }
+        },
+        "diff": {
+          "title": "Diferencias entre versiones",
+          "from": "Comparar desde",
+          "to": "Hasta",
+          "pick": "Elegí una versión",
+          "same": "Línea sin cambios:",
+          "added": "Línea agregada:",
+          "removed": "Línea quitada:",
+          "noPrevious": "Esta es la primera versión: no hay una anterior con la que compararla.",
+          "loading": "Calculando las diferencias",
+          "errorTitle": "No pudimos mostrar las diferencias",
+          "identical": "Las dos versiones tienen exactamente el mismo texto.",
+          "summary": "{{ added }} líneas agregadas y {{ removed }} líneas quitadas.",
+          "floorChanged": "Esta comparación cambia las reglas que ningún docente puede modificar.",
+          "listLabel": "Líneas que cambiaron entre las dos versiones"
+        },
+        "conflict": {
+          "title": "Otra persona guardó antes que vos",
+          "reload": "Recargar y conservar mi borrador"
+        },
+        "revert": {
+          "title": "Volver a la versión {{ number }}",
+          "body": "Se va a crear una versión nueva con el mismo texto que la versión {{ number }}. Las versiones anteriores no se borran.",
+          "draftLost": "Tu borrador sin guardar se va a reemplazar por ese texto.",
+          "cancel": "Cancelar",
+          "confirm": "Volver a esta versión",
+          "sending": "Restaurando…"
+        },
+        "floor": {
+          "title": "Confirmá el cambio de reglas",
+          "warningTitle": "Estás cambiando reglas que ningún docente puede pisar",
+          "warning": "Este cambio modifica las reglas que ningún docente puede pisar: valen para todos los cursos de la organización y no se pueden quitar ni cambiar desde un curso.",
+          "consequence": "Si seguís, la versión nueva se publica con esas reglas modificadas.",
+          "understood": "Entiendo que estoy cambiando esas reglas para toda la organización",
+          "cancel": "Cancelar",
+          "confirm": "Cambiar las reglas y guardar",
+          "sending": "Guardando…"
+        },
+        "errors": {
+          "versionConflict": "Otra persona guardó una versión nueva mientras editabas. Recargá para ver la versión en uso: tu borrador se conserva.",
+          "floorConfirmation": "Este cambio modifica reglas que ningún docente puede pisar y hay que confirmarlo.",
+          "invalidText": "El texto de la guía no es válido. Revisalo: no puede estar vacío ni superar el límite de caracteres.",
+          "invalidReason": "El motivo no es válido. Escribí una razón breve del cambio, de hasta 500 caracteres.",
+          "invalid": "Revisá el texto y el motivo del cambio: alguno no cumple lo que se pide.",
+          "forbidden": "No tenés permiso para ver o cambiar la guía base del evaluador.",
+          "network": "No hay conexión con el servidor. Revisá tu conexión e intentá de nuevo.",
+          "server": "Algo falló de nuestro lado y no se guardó nada. Intentá de nuevo en unos minutos."
+        }
       }
     },
     "calibration": {
