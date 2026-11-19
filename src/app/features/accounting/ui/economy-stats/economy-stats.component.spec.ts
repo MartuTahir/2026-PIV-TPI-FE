@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
@@ -35,7 +36,7 @@ describe('EconomyStatsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [EconomyStatsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyStatsComponent);
@@ -56,6 +57,29 @@ describe('EconomyStatsComponent', () => {
       expect(
         Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
       ).toEqual(['lives', 'xp']);
+    });
+
+    it('add the AI credits of LLM last, with a link to their screen instead of a filter', () => {
+      fixture.componentRef.setInput('aiCredits', '37.400');
+      fixture.componentRef.setInput('aiCreditsLink', ['/courses', 'c1', 'my-ai-credits']);
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
+      ).toEqual(['lives', 'xp', 'ai']);
+      const cell = host.querySelector('.res.ai');
+      expect(cell?.textContent).toContain('Créditos de IA');
+      expect(cell?.textContent).toContain('37.400');
+      expect(cell?.querySelector('a')?.getAttribute('href')).toBe('/courses/c1/my-ai-credits');
+      expect(cell?.querySelector('generic-button')).toBeNull();
+    });
+
+    it('leave the AI credits out while LLM gives no figure', () => {
+      fixture.componentRef.setInput('aiCredits', null);
+      fixture.detectChanges();
+
+      expect(host.querySelector('.res.ai')).toBeNull();
+      expect(text()).not.toContain('Créditos de IA');
     });
 
     it('show the XP with the same name and total', () => {

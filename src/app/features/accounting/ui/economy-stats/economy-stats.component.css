@@ -47,6 +47,12 @@
   --cf: var(--accent-primary-fill);
 }
 
+/* LLM's credits: a colour of their own, so they never read as coins (gold) or XP. */
+.ai {
+  --c: var(--accent-secondary);
+  --cf: var(--accent-secondary-fill);
+}
+
 /* The name of the resource and its value, one under the other, measure as much as the icon. */
 .res-ico {
   display: flex;
