@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -187,6 +189,7 @@ export class WebStackChipsComponent {
   readonly chosen = output<string | null>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   private readonly radios = viewChildren('radio', { read: ElementRef });
   private readonly instance = nextInstance++;
   protected readonly groupName = `web-stack-chips-${this.instance}`;
@@ -235,6 +238,19 @@ export class WebStackChipsComponent {
   protected pick(chip: WebStackChip): void {
     if (this.disabled()) return;
     this.chosen.emit(chip.value === NO_STACK_VALUE ? null : chip.value);
+    // The browser already checked the radio. A host that does not take the pick leaves `value` as it
+    // was, so `[checked]` never changes and would not undo it: once the view settles, every radio is
+    // put back to the value the host holds.
+    afterNextRender(() => this.syncRadios(), { injector: this.injector });
+  }
+
+  /** Checks exactly the radio of the value the host holds. */
+  private syncRadios(): void {
+    const selected = this.selectedValue();
+    for (const ref of this.radios()) {
+      const radio = ref.nativeElement as HTMLInputElement;
+      radio.checked = radio.value === selected;
+    }
   }
 
   /** Keeps a click on a disabled group from checking a radio. */

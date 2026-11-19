@@ -121,7 +121,11 @@ import {
   ScaffoldOutcome,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
-import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
+import {
+  ComponentAddDiagnostic,
+  ComponentAddIntent,
+  toPendingComponent,
+} from '../../data-access/component-add.models';
 import {
   declaredStackComponent,
   hasSpringBootSample,
@@ -5667,14 +5671,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
-    // A backend with a stack is an HTTP service: it counts against the composition limit before the
-    // save makes the backend read it.
-    this.componentAdd.markAdded({
-      id: intent.name,
-      rootPath: intent.rootPath,
-      ...(intent.displayName ? { displayName: intent.displayName } : {}),
-      ...(intent.stackId ? { httpService: true } : {}),
-    });
+    // Before the save, the next intents see it with its readable name and, for a backend with a
+    // stack, as an HTTP service that counts against the composition limit.
+    this.componentAdd.markAdded(toPendingComponent(intent));
     this.undoStack.push({
       ...undoBase,
       componentName: intent.name,

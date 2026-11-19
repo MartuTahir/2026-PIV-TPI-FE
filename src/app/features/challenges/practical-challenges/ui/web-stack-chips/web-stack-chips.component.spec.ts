@@ -145,4 +145,15 @@ describe('WebStackChipsComponent', () => {
     fixture.detectChanges();
     expect(root().querySelector('.chosen-name')?.textContent).toContain('Por defecto');
   });
+
+  it('goes back to the value it holds when the host does not take the pick', async () => {
+    setup([SPRING], null);
+    const spring = radios().find(radio => radio.value === SPRING.id);
+    spring?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(emitted).toEqual([SPRING.id]);
+    expect(radios().map(radio => radio.checked)).toEqual([true, false]);
+  });
 });

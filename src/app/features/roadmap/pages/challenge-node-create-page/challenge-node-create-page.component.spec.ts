@@ -1,7 +1,12 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { GenericConfirmModal, GenericSegmented, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericCheckbox,
+  GenericConfirmModal,
+  GenericSegmented,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -251,6 +256,7 @@ async function createPage(
             WebStackChipsComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
+            GenericCheckbox,
             GenericConfirmModal,
             GenericSegmented,
             GenericTooltip,
@@ -3791,6 +3797,21 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     );
   });
 
+  it('says why the chosen stack no longer fits the pick when the rules block it', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING, SPRING_PLAIN]);
+    selection().chosenStackId.set(SPRING_PLAIN.id);
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    fixture.detectChanges();
+
+    const notice = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="cn-chosen-stack-unavailable"]',
+    );
+    expect(notice?.textContent?.trim()).toBe(
+      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Este stack no incluye la base de datos que ya elegiste. Elegí otro stack o quitalo.',
+    );
+  });
+
   it('says nothing about availability while the chosen stack is still offered', () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
@@ -4300,6 +4321,25 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       expect(selection().toggles).toEqual([]);
       expect(selection().typeMoved()).toBeNull();
       expect(confirmModal().open()).toBe(false);
+    });
+
+    it('asks from the SQL row checkbox itself, through the rendered page', () => {
+      const sqlBox = (): HTMLInputElement | null => {
+        const rows = [...draw().querySelectorAll<HTMLElement>('.cn-tech-row')];
+        const row = rows.find(candidate => candidate.textContent?.includes('Consultas SQL'));
+        return row?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
+      };
+      const box = sqlBox();
+      expect(box).not.toBeNull();
+      box?.click();
+      fixture.detectChanges();
+
+      expect(confirmModal().open()).toBe(true);
+      expect(selection().toggles).toEqual([]);
+      confirmModal().confirm();
+      fixture.detectChanges();
+      expect(page.form.practicalType()).toBe('SQL_QUERY');
+      expect(selection().toggles).toEqual([{ id: 'sql-query', checked: true }]);
     });
 
     it('still ticks the H2 database of a Java project without asking', () => {

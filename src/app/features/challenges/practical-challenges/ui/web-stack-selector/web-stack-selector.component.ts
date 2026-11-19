@@ -22,6 +22,7 @@ import {
   codeOf,
   persistenceNameOf,
   stackSummaryOf,
+  stackCompatibilityReasonOf,
   stackTitleOf,
   stackUnavailableReasonOf,
 } from '../web-stack-shared/web-stack-shared';
@@ -374,17 +375,8 @@ export class WebStackSelectorComponent {
     return stackUnavailableReasonOf(this.i18n, stack);
   }
 
-  /**
-   * Why the stack contradicts the current pick, in words: the language it runs is not the one the
-   * author chose, or the project already uses a database this stack does not carry.
-   * @param stack the stack the card draws
-   * @param code the reason derived from the current selection
-   * @returns the translated reason
-   */
+  /** Why the stack contradicts the current pick, shared with the screens that draw it as a chip. */
   private compatibilityReasonOf(stack: WebStackOption, code: StackBlockCode): string {
-    const key = `webStackSelector.compatibility.${code}`;
-    return this.i18n.has(key)
-      ? this.i18n.t(key, { technology: stack.technology })
-      : this.i18n.t('webStackSelector.unavailable');
+    return stackCompatibilityReasonOf(this.i18n, stack, code);
   }
 }

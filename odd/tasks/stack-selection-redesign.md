@@ -3,9 +3,9 @@
 Objective: redesign the technology/stack choice of the challenge creation stepper ("Cómo se arma") and of the "Agregar componente" modal so only backend-valid combinations can be chosen, and publish the HTTP services limit from the backend.
 Branches: FE `feature/stack-selection-redesign` (2026-PIV-TPI-FE); BE `feature/composition-max-http-services` (tpi-practical-challenge, worktree `../tpi-practical-challenge-worktrees/composition-max-http-services`). Delivery: ask-on-risk. Runners: FE `npm run test` (Vitest) + `npm run verify`; BE `./mvnw -B verify`.
 
-Visual references (approved prototypes, not code to copy):
-- Stepper: `C:\Users\frach\AppData\Local\Temp\claude\15398bcbfb47a54b\b2c93b2f-9cb8-4a8e-95f6-8b31b45336d8\scratchpad\stack-step\src.html` (https://claude.ai/artifact/BuPgBayQEpSVYiX2QB3zJR)
-- Modal: `C:\Users\frach\AppData\Local\Temp\claude\15398bcbfb47a54b\b2c93b2f-9cb8-4a8e-95f6-8b31b45336d8\scratchpad\add-dialog\src.html` (https://claude.ai/artifact/9YYTakvFov1ZyTRE13b9Gd)
+Visual references (approved interactive prototypes, private to the author; not code to copy):
+- Stepper: https://claude.ai/artifact/BuPgBayQEpSVYiX2QB3zJR
+- Modal: https://claude.ai/artifact/9YYTakvFov1ZyTRE13b9Gd
 
 ## Specs
 

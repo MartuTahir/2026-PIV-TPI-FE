@@ -1,6 +1,7 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
 import type { I18nPort } from '../../../../../core/i18n';
+import type { StackBlockCode } from '../../data-access/selection-compatibility';
 import type { WebStackOption } from '../../data-access/technology-selection.models';
 
 /** Glyph of the option that clears the choice: it names no stack of its own. */
@@ -98,6 +99,25 @@ export function stackUnavailableReasonOf(i18n: I18nPort, stack: WebStackOption):
   if (!code) return i18n.t('webStackSelector.notOffered');
   const key = `webStackSelector.reasons.${code}`;
   return i18n.has(key) ? i18n.t(key) : i18n.t('webStackSelector.unavailable');
+}
+
+/**
+ * Why a stack contradicts the current pick, in words: the language it runs is not the one the author
+ * chose, or the project already uses a database this stack does not carry.
+ * @param i18n translations
+ * @param stack the stack being drawn
+ * @param code the reason derived from the current selection
+ * @returns the translated reason
+ */
+export function stackCompatibilityReasonOf(
+  i18n: I18nPort,
+  stack: WebStackOption,
+  code: StackBlockCode,
+): string {
+  const key = `webStackSelector.compatibility.${code}`;
+  return i18n.has(key)
+    ? i18n.t(key, { technology: stack.technology })
+    : i18n.t('webStackSelector.unavailable');
 }
 
 /** Full name of a stack: its framework (or language) and its persistence, e.g. "Spring Boot · JPA + H2". */

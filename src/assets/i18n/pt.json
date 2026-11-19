@@ -12758,6 +12758,7 @@
   "webStackChips": {
     "fullName": "{{ framework }} · {{ persistence }}",
     "chosenUnavailable": "“{{ name }}” não está mais disponível: {{ reason }} Escolha outro stack ou remova-o.",
+    "chosenBlocked": "“{{ name }}” não pode ser usado com o que você escolheu: {{ reason }} Escolha outro stack ou remova-o.",
     "withDescription": "{{ name }}: {{ description }}",
     "default": "Padrão",
     "badge": {

@@ -10,6 +10,7 @@ import {
   suggestComponentName,
   suggestRootPath,
   toComponentSlug,
+  toPendingComponent,
 } from './component-add.models';
 
 describe('component add models', () => {
@@ -89,5 +90,27 @@ describe('component add models', () => {
         { id: 'd', rootPath: 'd', httpService: true },
       ]),
     ).toBe(2);
+  });
+
+  it('keeps the readable name and the HTTP service flag of a component added to the draft', () => {
+    const base = { technologyId: 'java', function: 'BACKEND' as const };
+    expect(
+      toPendingComponent({
+        ...base,
+        name: 'java-backend',
+        rootPath: 'api',
+        displayName: 'Servicio de notas',
+        stackId: 'spring-boot',
+      }),
+    ).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
+      displayName: 'Servicio de notas',
+      httpService: true,
+    });
+    expect(toPendingComponent({ ...base, name: 'java-backend', rootPath: 'api' })).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
+    });
   });
 });
