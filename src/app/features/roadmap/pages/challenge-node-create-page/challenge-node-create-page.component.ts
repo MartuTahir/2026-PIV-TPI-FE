@@ -125,7 +125,7 @@ import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-ch
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
+import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';

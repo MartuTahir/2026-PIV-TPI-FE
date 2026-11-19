@@ -28,7 +28,7 @@
           <p class="hint">
             {{
               'courses.notebook.add.filesCount'
-                | t: { used: ownFiles(), max: limits().maxFiles ?? 0, mb: maxMb() }
+                | t: { used: counts().files, max: limits().maxFiles ?? 0, mb: maxMb() }
             }}
           </p>
         } @else {

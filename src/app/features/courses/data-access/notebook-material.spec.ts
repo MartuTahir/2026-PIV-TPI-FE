@@ -1,6 +1,7 @@
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { materialSectionCandidates, sectionHolding } from './notebook-material';
+import { findMaterialSection, materialSectionOrder } from './notebook-material';
 
 const sections = [
   { id: 's1', title: 'Unidad 1' },
@@ -8,27 +9,58 @@ const sections = [
   { id: 's3', title: 'unidad 1 ' },
 ];
 
-describe('materialSectionCandidates', () => {
-  it('reads only the sections titled as the unit, whatever the case and spaces', () => {
-    expect(materialSectionCandidates(sections, 'Unidad 1')).toEqual(['s1', 's3']);
+describe('materialSectionOrder', () => {
+  it('reads first the sections titled as the unit, whatever the case and spaces, then the rest', () => {
+    expect(materialSectionOrder(sections, 'Unidad 1')).toEqual(['s1', 's3', 's2']);
   });
 
   it('reads every section when the unit was renamed', () => {
-    expect(materialSectionCandidates(sections, 'Unidad vieja')).toEqual(['s1', 's2', 's3']);
+    expect(materialSectionOrder(sections, 'Unidad vieja')).toEqual(['s1', 's2', 's3']);
   });
 
   it('reads none for the material of the course itself', () => {
-    expect(materialSectionCandidates(sections, null)).toEqual([]);
+    expect(materialSectionOrder(sections, null)).toEqual([]);
   });
 });
 
-describe('sectionHolding', () => {
-  it('finds the section that holds the content', () => {
-    expect(sectionHolding({ s1: [{ id: 'a' }], s2: [{ id: 'b' }, { id: 'c' }] }, 'c')).toBe('s2');
+describe('findMaterialSection', () => {
+  const holding: Record<string, { id: string }[]> = {
+    s1: [{ id: 'a' }],
+    s2: [{ id: 'b' }, { id: 'c' }],
+    s3: [{ id: 'd' }],
+  };
+
+  function reader(): { read: (id: string) => Observable<{ id: string }[]>; reads: string[] } {
+    const reads: string[] = [];
+    return {
+      reads,
+      read: (id): Observable<{ id: string }[]> => {
+        reads.push(id);
+        return of(holding[id] ?? []);
+      },
+    };
+  }
+
+  it('stops at the first section that holds the content', async () => {
+    const { read, reads } = reader();
+    expect(await firstValueFrom(findMaterialSection(['s1', 's2', 's3'], read, 'c'))).toBe('s2');
+    expect(reads).toEqual(['s1', 's2']);
   });
 
-  it('says none when no section holds it', () => {
-    expect(sectionHolding({ s1: [{ id: 'a' }] }, 'z')).toBeNull();
-    expect(sectionHolding({}, 'a')).toBeNull();
+  it('tries the other sections when the one titled as the unit does not hold it', async () => {
+    const { read } = reader();
+    expect(await firstValueFrom(findMaterialSection(['s1', 's3', 's2'], read, 'b'))).toBe('s2');
+  });
+
+  it('says none when no section holds it, or there is none to read', async () => {
+    const { read, reads } = reader();
+    expect(await firstValueFrom(findMaterialSection(['s1', 's3'], read, 'z'))).toBeNull();
+    expect(reads).toEqual(['s1', 's3']);
+    expect(await firstValueFrom(findMaterialSection([], read, 'a'))).toBeNull();
+  });
+
+  it('fails when a read fails', async () => {
+    const failing = (): Observable<{ id: string }[]> => throwError(() => new Error('down'));
+    await expect(firstValueFrom(findMaterialSection(['s1'], failing, 'a'))).rejects.toThrow('down');
   });
 });

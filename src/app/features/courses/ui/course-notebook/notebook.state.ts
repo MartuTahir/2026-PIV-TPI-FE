@@ -15,7 +15,7 @@ import {
   isAskable,
   isProcessing,
 } from '../../data-access/notebook.models';
-import { notebookSourceCounters } from '../../data-access/notebook-upload';
+import { NotebookOwnCounts, notebookSourceCounters } from '../../data-access/notebook-upload';
 import { AgentChatFailure, agentChatFailure } from '../course-agent-chat/course-agent-chat.state';
 
 /** Why a question of the notebook got no answer, as the page tells it. */
@@ -192,6 +192,8 @@ export class NotebookState {
    * chat keeps "Pensando…" and the page reads the history until the answer shows up there.
    */
   readonly awaitingTurn = signal(false);
+  /** The messages already in the history at the 409: only a newer pair is the awaited turn. */
+  private seenAtTurn: ReadonlySet<string> = new Set();
   /**
    * The counter comes from `GET /` (`usage`, or an own key): a history, which still sends the
    * daily questions, does not overwrite it.
@@ -207,7 +209,6 @@ export class NotebookState {
       ? this.ownSources()
       : this.ownSources().filter(source => source.labels.includes(label));
   });
-  readonly canAddSource = computed(() => this.ownSources().length < this.limits().maxOwnSources);
   /** Own files (notes and links aside): the course limits them on their own (`maxFiles`). */
   readonly ownFileCount = computed(() => this.ownSources().filter(s => s.kind === 'file').length);
   /** Own links, videos and notes: the course limits them together (`maxLinksAndNotes`). */
@@ -216,14 +217,14 @@ export class NotebookState {
       this.ownSources().filter(s => s.kind === 'link' || s.kind === 'video' || s.kind === 'note')
         .length,
   );
+  /** How many own sources of each kind the student keeps. */
+  readonly ownCounts = computed<NotebookOwnCounts>(() => ({
+    total: this.ownSources().length,
+    files: this.ownFileCount(),
+    linksAndNotes: this.ownLinkAndNoteCount(),
+  }));
   /** The counters of own sources and what each one leaves room for. */
-  readonly sourceCounters = computed(() =>
-    notebookSourceCounters(this.limits(), {
-      total: this.ownSources().length,
-      files: this.ownFileCount(),
-      linksAndNotes: this.ownLinkAndNoteCount(),
-    }),
-  );
+  readonly sourceCounters = computed(() => notebookSourceCounters(this.limits(), this.ownCounts()));
 
   /** The list is still changing: the page asks for it again until nothing is being read. */
   readonly polling = computed(() => this.ownSources().some(isProcessing));
@@ -296,7 +297,7 @@ export class NotebookState {
     this.messages.set(chat.messages);
     if (!this.remainingFromInfo) this.remaining.set(chat.remainingQuestions);
     const pending = this.pending();
-    if (this.awaitingTurn() && pending && answered(chat.messages, pending.text)) {
+    if (this.awaitingTurn() && pending && answered(chat.messages, pending.text, this.seenAtTurn)) {
       this.awaitingTurn.set(false);
       this.draft.set('');
       this.pending.set(null);
@@ -347,6 +348,7 @@ export class NotebookState {
     this.failure.set(null);
     this.sending.set(true);
     this.awaitingTurn.set(true);
+    this.seenAtTurn = new Set(this.messages().map(message => message.id));
   }
 
   /** The checklist of the conversation now on screen, kept apart from the other ones. */
@@ -487,13 +489,25 @@ export class NotebookState {
   }
 }
 
-/** Whether the history has the question with an answer after it: the awaited turn is done. */
-function answered(messages: readonly AgentChatMessage[], text: string): boolean {
+/**
+ * Whether the history has the question with an answer after it: the awaited turn is done. Only
+ * messages that were not there at the 409 count, so an older identical question is not it.
+ */
+function answered(
+  messages: readonly AgentChatMessage[],
+  text: string,
+  seen: ReadonlySet<string>,
+): boolean {
   let asked = -1;
   messages.forEach((message, index) => {
-    if (message.role === 'student' && message.text.trim() === text) asked = index;
+    if (message.role === 'student' && !seen.has(message.id) && message.text.trim() === text) {
+      asked = index;
+    }
   });
-  return asked >= 0 && messages.slice(asked + 1).some(message => message.role === 'agent');
+  return (
+    asked >= 0 &&
+    messages.slice(asked + 1).some(message => message.role === 'agent' && !seen.has(message.id))
+  );
 }
 
 function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

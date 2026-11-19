@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookLabel, NotebookSource } from '../../../data-access/notebook.models';
@@ -94,6 +97,21 @@ describe('NotebookLabelsModalComponent', () => {
     expect(created).toEqual(['Final']);
   });
 
+  it('keeps the typed name until the backend takes it', () => {
+    render();
+    type('Final');
+    button('Crear')?.click();
+    // It failed: the labels did not change, so the name is still there to try again.
+    fixture.componentRef.setInput('failed', true);
+    fixture.detectChanges();
+    expect(input().value).toBe('Final');
+
+    fixture.componentRef.setInput('labels', [...labels, { id: 'l3', name: 'Final', color: null }]);
+    fixture.componentRef.setInput('failed', false);
+    fixture.detectChanges();
+    expect(input().value).toBe('');
+  });
+
   it('renames a label in its row', () => {
     render();
     const renamed: NotebookLabelRename[] = [];
@@ -106,6 +124,12 @@ describe('NotebookLabelsModalComponent', () => {
     fixture.detectChanges();
     button('Guardar')?.click();
     expect(renamed).toEqual([{ id: 'l2', name: 'TP 3' }]);
+    // Until the labels say the new name, the row keeps what was typed.
+    fixture.detectChanges();
+    expect(root().querySelector<HTMLInputElement>('.row input')?.value).toBe('TP 3');
+    fixture.componentRef.setInput('labels', [labels[0], { ...labels[1], name: 'TP 3' }]);
+    fixture.detectChanges();
+    expect(root().querySelector('.row input')).toBeNull();
   });
 
   it('asks before deleting, saying the sources stay', () => {
@@ -114,13 +138,15 @@ describe('NotebookLabelsModalComponent', () => {
     fixture.componentInstance.removed.subscribe(label => removed.push(label));
     root().querySelector<HTMLElement>('[aria-label="Borrar la etiqueta Parcial"]')!.click();
     fixture.detectChanges();
-    expect(text()).toContain('¿Borrar «Parcial»?');
-    expect(text()).toContain('las fuentes no se borran');
+    const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
+    expect(confirm.open()).toBe(true);
+    expect(confirm.destructive()).toBe(true);
+    expect(confirm.title()).toBe('¿Borrar «Parcial»?');
+    expect(confirm.message()).toContain('en uso: 2');
+    expect(confirm.message()).toContain('las fuentes no se borran');
     expect(removed).toEqual([]);
-    const row = root().querySelector('.confirm')?.closest('li');
-    [...(row?.querySelectorAll('button') ?? [])]
-      .find(b => b.textContent?.trim() === 'Borrar')
-      ?.click();
+    confirm.confirmed.emit();
     expect(removed.map(label => label.id)).toEqual(['l1']);
   });
 

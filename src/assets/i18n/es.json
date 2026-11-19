@@ -27316,7 +27316,8 @@
         "renameLabel": "Nuevo nombre de {{ name }}",
         "delete": "Borrar",
         "deleteAria": "Borrar la etiqueta {{ name }}",
-        "confirmDelete": "¿Borrar «{{ name }}»? Se quita de tus fuentes (en uso: {{ count }}); las fuentes no se borran.",
+        "confirmTitle": "¿Borrar «{{ name }}»?",
+        "confirmDelete": "Se quita de tus fuentes (en uso: {{ count }}); las fuentes no se borran.",
         "save": "Guardar",
         "cancel": "Cancelar",
         "close": "Cerrar",
@@ -27349,7 +27350,8 @@
         },
         "resetConfirm": {
           "title": "¿Restablecer de cero?",
-          "message": "Se borran el nombre, tus indicaciones y lo que elegiste en tono, forma de explicar, profundidad y largo. No se aplica hasta que guardes.",
+          "message": "Se borran el nombre, tus indicaciones y lo que elegiste en tono, forma de explicar, profundidad y largo. Al guardar, el asistente vuelve a su configuración de base.",
+          "messageConversation": "Se borra lo propio de esta conversación. Al guardar, vuelve a seguir la configuración de todas tus conversaciones.",
           "confirm": "Restablecer de cero"
         },
         "leaveConfirm": {

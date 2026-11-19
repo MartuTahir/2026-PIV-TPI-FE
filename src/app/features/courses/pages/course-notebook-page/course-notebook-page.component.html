@@ -145,6 +145,7 @@
     [courseKeySummary]="courseKeySummary()"
     [keyChoiceEnabled]="keyChoiceEnabled"
     (save)="saveSettings($event)"
+    (restore)="restoreSettings($event)"
     (reloadProfile)="profileRef.reload()"
     (manageKeys)="manageKeys()"
   />
@@ -152,9 +153,7 @@
   <app-notebook-add-source-modal
     [(open)]="addOpen"
     [limits]="state.limits()"
-    [ownCount]="state.ownSources().length"
-    [ownFiles]="state.ownFileCount()"
-    [counters]="state.sourceCounters()"
+    [counts]="state.ownCounts()"
     [failureMb]="addFailureMb()"
     [labels]="state.labels()"
     [busy]="adding()"

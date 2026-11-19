@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { DEFAULT_NOTEBOOK_LIMITS } from '../../../data-access/notebook.models';
-import { notebookSourceCounters } from '../../../data-access/notebook-upload';
 import {
   NotebookAddSourceModalComponent,
   NotebookNewFile,
@@ -29,7 +28,7 @@ describe('NotebookAddSourceModalComponent', () => {
     });
     fixture = TestBed.createComponent(NotebookAddSourceModalComponent);
     fixture.componentRef.setInput('limits', DEFAULT_NOTEBOOK_LIMITS);
-    fixture.componentRef.setInput('ownCount', 0);
+    fixture.componentRef.setInput('counts', { total: 0, files: 0, linksAndNotes: 0 });
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     modal = fixture.componentInstance as unknown as typeof modal;
@@ -70,7 +69,8 @@ describe('NotebookAddSourceModalComponent', () => {
   });
 
   it('cannot add past the limit of own sources', () => {
-    fixture.componentRef.setInput('ownCount', DEFAULT_NOTEBOOK_LIMITS.maxOwnSources);
+    const max = DEFAULT_NOTEBOOK_LIMITS.maxOwnSources;
+    fixture.componentRef.setInput('counts', { total: max, files: 0, linksAndNotes: max });
     fixture.detectChanges();
     modal.file.set(new File(['hola'], 'apunte.pdf'));
     expect(modal.canSubmit()).toBe(false);
@@ -90,10 +90,7 @@ describe('NotebookAddSourceModalComponent', () => {
       maxLinksAndNotes: 3,
     };
     fixture.componentRef.setInput('limits', limits);
-    fixture.componentRef.setInput(
-      'counters',
-      notebookSourceCounters(limits, { total: 2, files: 2, linksAndNotes: 0 }),
-    );
+    fixture.componentRef.setInput('counts', { total: 2, files: 2, linksAndNotes: 0 });
     fixture.detectChanges();
     modal.file.set(new File(['hola'], 'apunte.pdf'));
     expect(modal.canSubmit()).toBe(false);
@@ -101,10 +98,7 @@ describe('NotebookAddSourceModalComponent', () => {
     modal.url.set('https://example.org');
     expect(modal.canSubmit()).toBe(true);
 
-    fixture.componentRef.setInput(
-      'counters',
-      notebookSourceCounters(limits, { total: 3, files: 0, linksAndNotes: 3 }),
-    );
+    fixture.componentRef.setInput('counts', { total: 3, files: 0, linksAndNotes: 3 });
     fixture.detectChanges();
     expect(modal.canSubmit()).toBe(false);
     expect(text()).toContain('Llegaste al máximo de links y notas (3)');

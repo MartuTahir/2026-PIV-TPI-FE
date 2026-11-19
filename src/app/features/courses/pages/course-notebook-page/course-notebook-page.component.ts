@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, map, of, switchMap } from 'rxjs';
+import { Observable, Subscription, concat, last, map, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -37,7 +37,7 @@ import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { NotebookService } from '../../data-access/notebook.service';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { materialSectionCandidates, sectionHolding } from '../../data-access/notebook-material';
+import { findMaterialSection, materialSectionOrder } from '../../data-access/notebook-material';
 import {
   NotebookAddFailure,
   NotebookPending,
@@ -74,7 +74,7 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
-import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
+import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import {
   NotebookAddSourceModalComponent,
   NotebookNewFile,
@@ -290,6 +290,10 @@ export class CourseNotebookPageComponent {
   protected readonly deleting = signal<NotebookSource | null>(null);
   protected readonly deleteOpen = signal(false);
   protected readonly sourceActionFailed = signal(false);
+  /** "Ver material" is looking the section up: a second click waits for it. */
+  private materialBusy = false;
+  /** The section found for each content of the course on screen, so it is looked up once. */
+  private readonly materialSections = new Map<string, string>();
 
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
@@ -387,6 +391,8 @@ export class CourseNotebookPageComponent {
    * "mañana 00:00", "lunes 00:00" or "1 de diciembre": when the interactions start over, only as
    * the backend says it (`usage.resets_at`). Without it the header says nothing about it.
    */
+  /** The minute now, so "hoy" and "mañana" turn over at midnight with the page open. */
+  private readonly clock = signal(new Date());
   protected readonly resetsLabel = computed(() => {
     const counter = this.counter();
     return counter.kind === 'interactions' ? this.resetText(counter.resetsAt) : '';
@@ -395,7 +401,7 @@ export class CourseNotebookPageComponent {
   protected readonly blockedLabel = computed(() => this.resetText(this.state.blockedUntil()));
 
   private resetText(resetsAt: string | null): string {
-    const moment = resetMoment(resetsAt, new Date(), this.i18n.locale());
+    const moment = resetMoment(resetsAt, this.clock(), this.i18n.locale());
     return moment
       ? this.i18n.t(`courses.notebook.usage.reset.${moment.when}`, {
           day: moment.day,
@@ -409,7 +415,9 @@ export class CourseNotebookPageComponent {
     this.watchNarrowScreens();
     this.resetOnCourseChange();
     this.keepSelectionPerConversation();
+    const ticking = setInterval(() => this.clock.set(new Date()), 60_000);
     this.destroyRef.onDestroy(() => {
+      clearInterval(ticking);
       this.clearQueue();
       this.clearUnblock();
     });
@@ -488,6 +496,7 @@ export class CourseNotebookPageComponent {
           this.clearUnblock();
           this.failureDetail.set(null);
           this.addAttempt = null;
+          this.materialSections.clear();
           this.state.reset();
           this.conversationId.set(DEFAULT_CONVERSATION);
           this.addOpen.set(false);
@@ -590,25 +599,39 @@ export class CourseNotebookPageComponent {
    */
   private viewMaterial(source: NotebookSource): void {
     const contentId = source.contentId;
-    if (!contentId) return;
+    if (!contentId || this.materialBusy) return;
+    const known = this.materialSections.get(contentId);
+    if (known) {
+      this.openMaterial(contentId, known);
+      return;
+    }
     const cohortId = this.cohortId();
+    const read = (sectionId: string): Observable<readonly { readonly id: string }[]> =>
+      this.contents
+        .readContentsBySection(cohortId, [sectionId])
+        .pipe(map(bySection => bySection[sectionId] ?? []));
+    this.materialBusy = true;
     this.sections
       .getAllActiveSections(cohortId)
       .pipe(
-        switchMap(sections => {
-          const candidates = materialSectionCandidates(sections, source.unit);
-          return candidates.length === 0
-            ? of(null)
-            : this.contents
-                .readContentsBySection(cohortId, candidates)
-                .pipe(map(bySection => sectionHolding(bySection, contentId)));
-        }),
+        switchMap(sections =>
+          findMaterialSection(materialSectionOrder(sections, source.unit), read, contentId),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: sectionId => this.openMaterial(contentId, sectionId),
+        next: sectionId => {
+          this.materialBusy = false;
+          if (sectionId && cohortId === this.cohortId()) {
+            this.materialSections.set(contentId, sectionId);
+          }
+          this.openMaterial(contentId, sectionId);
+        },
         // Without the section the viewer would not find a file of a unit: say it here instead.
-        error: () => this.sourceActionFailed.set(true),
+        error: () => {
+          this.materialBusy = false;
+          this.sourceActionFailed.set(true);
+        },
       });
   }
 
@@ -1139,6 +1162,35 @@ export class CourseNotebookPageComponent {
         next: profile => {
           this.settingsBusy.set(false);
           this.profileRef.set(profile);
+          this.settingsOpen.set(false);
+        },
+        error: (error: unknown) => {
+          this.settingsBusy.set(false);
+          this.settingsError.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+
+  /**
+   * "Restablecer de cero" saved: drops the profile of the conversation on screen, so it inherits
+   * the default again, and the default too when asked, so it goes back to the base. Then reads the
+   * profile in force again and closes.
+   */
+  protected restoreSettings(everywhere: boolean): void {
+    const cohortId = this.cohortId();
+    const conversationId = this.conversationId() || undefined;
+    const drops = [
+      ...(conversationId ? [this.service.resetProfile(cohortId, conversationId)] : []),
+      ...(everywhere || !conversationId ? [this.service.resetProfile(cohortId)] : []),
+    ];
+    this.settingsBusy.set(true);
+    this.settingsError.set(null);
+    concat(...drops)
+      .pipe(last(), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.settingsBusy.set(false);
+          this.profileRef.reload();
           this.settingsOpen.set(false);
         },
         error: (error: unknown) => {

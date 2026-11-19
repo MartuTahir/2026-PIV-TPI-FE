@@ -172,7 +172,7 @@
 <generic-confirm-modal
   [(open)]="resetOpen"
   [title]="'courses.notebook.settings.resetConfirm.title' | t"
-  [message]="'courses.notebook.settings.resetConfirm.message' | t"
+  [message]="resetMessage() | t"
   [confirmLabel]="'courses.notebook.settings.resetConfirm.confirm' | t"
   [cancelLabel]="'courses.notebook.settings.cancel' | t"
   (confirmed)="resetDraft()"

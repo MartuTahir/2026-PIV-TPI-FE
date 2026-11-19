@@ -63,8 +63,9 @@ export interface NotebookAssistantDraft {
 }
 
 /**
- * The draft of a saved profile. In the default conversation the profile saved is the default
- * one, so "Usar en todas mis conversaciones" is on and cannot change.
+ * The draft of a saved profile. "Usar en todas mis conversaciones" starts off in a conversation,
+ * even one that inherits the default, so a change there stays there unless the student turns it
+ * on. In the default conversation the profile saved is the default one: on, and fixed.
  */
 export function draftFromProfile(
   profile: NotebookProfile,
@@ -77,7 +78,7 @@ export function draftFromProfile(
     depth: profile.depth,
     answerLength: profile.answerLength,
     instructions: profile.instructions ?? '',
-    saveAsDefault: !inConversation || profile.source === 'default',
+    saveAsDefault: !inConversation,
   };
 }
 
@@ -186,6 +187,12 @@ export class NotebookSettingsDrawerComponent {
   readonly studentModels = input<readonly string[]>([]);
 
   readonly save = output<NotebookProfileInput>();
+  /**
+   * "Guardar" after "Restablecer de cero": drop what was saved (`DELETE .../profile`) instead of
+   * saving a blank one, so a conversation inherits the default again and the default goes back to
+   * the base. `true` when the default goes too ("Usar en todas" on).
+   */
+  readonly restore = output<boolean>();
   readonly reloadProfile = output<void>();
   /** The student confirmed leaving for their keys in the profile. */
   readonly manageKeys = output<void>();
@@ -208,6 +215,13 @@ export class NotebookSettingsDrawerComponent {
     const draft = this.draft();
     return !draft || isBlank(draft);
   });
+
+  /** In a conversation that keeps its own, only its own is dropped: the confirmation says so. */
+  protected readonly resetMessage = computed(() =>
+    this.inConversation() && !this.draft()?.saveAsDefault
+      ? 'courses.notebook.settings.resetConfirm.messageConversation'
+      : 'courses.notebook.settings.resetConfirm.message',
+  );
 
   protected readonly nameInvalid = computed(
     () => !DISPLAY_NAME.test(this.draft()?.displayName ?? ''),
@@ -316,13 +330,20 @@ export class NotebookSettingsDrawerComponent {
     this.open.set(false);
   }
 
-  /** Applies the draft; a draft equal to what is saved only closes, with nothing sent. */
+  /**
+   * Applies the draft; a draft equal to what is saved only closes, with nothing sent, and a blank
+   * one drops what was saved.
+   */
   protected submit(): void {
     const draft = this.draft();
     const profile = this.profile();
     if (!draft || !profile || this.nameInvalid() || this.saving()) return;
     if (sameDraft(draft, draftFromProfile(profile, this.inConversation()))) {
       this.open.set(false);
+      return;
+    }
+    if (isBlank(draft)) {
+      this.restore.emit(draft.saveAsDefault);
       return;
     }
     this.save.emit(profileInput(draft, this.inConversation()));

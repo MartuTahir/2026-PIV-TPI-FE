@@ -27316,7 +27316,8 @@
         "renameLabel": "Novo nome de {{ name }}",
         "delete": "Excluir",
         "deleteAria": "Excluir a etiqueta {{ name }}",
-        "confirmDelete": "Excluir «{{ name }}»? Ela é removida das suas fontes (em uso: {{ count }}); as fontes não são excluídas.",
+        "confirmTitle": "Excluir «{{ name }}»?",
+        "confirmDelete": "Ela é removida das suas fontes (em uso: {{ count }}); as fontes não são excluídas.",
         "save": "Salvar",
         "cancel": "Cancelar",
         "close": "Fechar",
@@ -27349,7 +27350,8 @@
         },
         "resetConfirm": {
           "title": "Redefinir do zero?",
-          "message": "O nome, suas indicações e o que você escolheu em tom, forma de explicar, profundidade e tamanho são apagados. Nada é aplicado até você salvar.",
+          "message": "O nome, suas indicações e o que você escolheu em tom, forma de explicar, profundidade e tamanho são apagados. Ao salvar, o assistente volta à configuração de base.",
+          "messageConversation": "O que é só desta conversa é apagado. Ao salvar, ela volta a seguir a configuração de todas as suas conversas.",
           "confirm": "Redefinir do zero"
         },
         "leaveConfirm": {

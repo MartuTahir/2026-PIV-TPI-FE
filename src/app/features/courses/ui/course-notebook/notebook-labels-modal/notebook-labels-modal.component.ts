@@ -13,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericModal,
@@ -66,6 +67,7 @@ export interface NotebookLabelRename {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericModal,
@@ -94,7 +96,13 @@ export class NotebookLabelsModalComponent {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editName = signal('');
   /** The label waiting for the student to confirm its deletion. */
-  protected readonly confirmingId = signal<string | null>(null);
+  protected readonly confirming = signal<NotebookLabel | null>(null);
+  /**
+   * What was sent and not yet seen in the labels: the typed text stays until the backend takes it,
+   * so a failure (network, 409) does not make the student type it again.
+   */
+  private readonly sentNew = signal<string | null>(null);
+  private readonly sentRename = signal<NotebookLabelRename | null>(null);
 
   protected readonly newProblem = computed(() =>
     this.newName().trim() === '' ? null : labelNameProblem(this.newName(), this.labels()),
@@ -119,19 +127,38 @@ export class NotebookLabelsModalComponent {
       untracked(() => {
         this.newName.set('');
         this.editingId.set(null);
-        this.confirmingId.set(null);
+        this.confirming.set(null);
+        this.sentNew.set(null);
+        this.sentRename.set(null);
+      });
+    });
+    // The labels read again after a change: what they now have was saved, so its text can go.
+    effect(() => {
+      const labels = this.labels();
+      untracked(() => {
+        const created = this.sentNew();
+        if (created !== null && labels.some(label => label.name === created)) {
+          this.sentNew.set(null);
+          if (this.newName().trim() === created) this.newName.set('');
+        }
+        const rename = this.sentRename();
+        if (rename && labels.some(label => label.id === rename.id && label.name === rename.name)) {
+          this.sentRename.set(null);
+          if (this.editingId() === rename.id) this.editingId.set(null);
+        }
       });
     });
   }
 
   protected create(): void {
     if (this.busy() || labelNameProblem(this.newName(), this.labels())) return;
-    this.created.emit(this.newName().trim());
-    this.newName.set('');
+    const name = this.newName().trim();
+    this.sentNew.set(name);
+    this.created.emit(name);
   }
 
   protected startRename(label: NotebookLabel): void {
-    this.confirmingId.set(null);
+    this.confirming.set(null);
     this.editingId.set(label.id);
     this.editName.set(label.name);
   }
@@ -141,18 +168,23 @@ export class NotebookLabelsModalComponent {
     if (!id || this.busy() || this.editProblem()) return;
     const label = this.labels().find(item => item.id === id);
     const name = this.editName().trim();
-    this.editingId.set(null);
-    if (label && label.name !== name) this.renamed.emit({ id, name });
+    if (!label || label.name === name) {
+      this.editingId.set(null);
+      return;
+    }
+    this.sentRename.set({ id, name });
+    this.renamed.emit({ id, name });
   }
 
   protected askRemove(label: NotebookLabel): void {
     this.editingId.set(null);
-    this.confirmingId.set(label.id);
+    this.confirming.set(label);
   }
 
-  protected confirmRemove(label: NotebookLabel): void {
-    if (this.busy()) return;
-    this.confirmingId.set(null);
+  protected confirmRemove(): void {
+    const label = this.confirming();
+    if (!label || this.busy()) return;
+    this.confirming.set(null);
     this.removed.emit(label);
   }
 }

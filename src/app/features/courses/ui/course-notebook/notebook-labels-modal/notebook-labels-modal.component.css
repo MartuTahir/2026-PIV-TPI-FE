@@ -54,15 +54,9 @@
   overflow-wrap: anywhere;
 }
 
-.count,
-.confirm {
+.count {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.confirm {
-  flex: 1;
-  margin: 0;
 }
 
 .row-actions {

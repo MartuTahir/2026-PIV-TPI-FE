@@ -32,7 +32,7 @@ const saved: NotebookProfile = {
 };
 
 describe('notebook settings drafts', () => {
-  it('copies the saved profile, and always applies everywhere in the default conversation', () => {
+  it('copies the saved profile, off in a conversation and fixed on in the default one', () => {
     expect(draftFromProfile(saved, true)).toEqual({
       displayName: 'Profe Ana',
       tone: 'encouraging',
@@ -43,7 +43,8 @@ describe('notebook settings drafts', () => {
       saveAsDefault: false,
     });
     expect(draftFromProfile(saved, false).saveAsDefault).toBe(true);
-    expect(draftFromProfile({ ...saved, source: 'default' }, true).saveAsDefault).toBe(true);
+    // A conversation that inherits the default does not save over it unless the student says so.
+    expect(draftFromProfile({ ...saved, source: 'default' }, true).saveAsDefault).toBe(false);
   });
 
   it('restarts from scratch: no name, no instructions, no option chosen, the switch as it was', () => {
@@ -187,23 +188,41 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(motivador().className).toContain('tpi-btn-secondary');
   });
 
-  it('asks before restarting from scratch, which only changes the draft', () => {
+  it('asks before restarting from scratch, and drops what was saved only on Guardar', () => {
     render();
     const sent: NotebookProfileInput[] = [];
+    const restored: boolean[] = [];
     fixture.componentInstance.save.subscribe(input => sent.push(input));
+    fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
     click('Restablecer de cero');
     const [reset] = confirms();
     expect(reset.open()).toBe(true);
     expect(reset.title()).toBe('¿Restablecer de cero?');
-    expect(reset.message()).toContain('No se aplica hasta que guardes.');
+    expect(reset.message()).toContain('Se borra lo propio de esta conversación.');
     reset.confirmed.emit();
     fixture.detectChanges();
     expect(pressed()).toEqual([]);
     expect(sent).toEqual([]);
+    expect(restored).toEqual([]);
     // Nothing left to clear.
     expect(buttonNamed('Restablecer de cero')?.disabled).toBe(true);
     click('Guardar');
-    expect(sent).toEqual([{}]);
+    // Not a blank profile saved: the conversation inherits the default again.
+    expect(sent).toEqual([]);
+    expect(restored).toEqual([false]);
+  });
+
+  it('drops the default too when restarting the default conversation', () => {
+    render({ inConversation: false });
+    const restored: boolean[] = [];
+    fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
+    click('Restablecer de cero');
+    const [reset] = confirms();
+    expect(reset.message()).toContain('el asistente vuelve a su configuración de base');
+    reset.confirmed.emit();
+    fixture.detectChanges();
+    click('Guardar');
+    expect(restored).toEqual([true]);
   });
 
   it('offers restarting from scratch only when something is written or chosen', () => {

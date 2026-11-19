@@ -118,7 +118,7 @@ describe('NotebookState sources', () => {
     const state = new NotebookState();
     state.limits.set({ ...state.limits(), maxOwnSources: 2, maxFileBytes: 1 });
     state.loadSources([own('a'), own('b')], []);
-    expect(state.canAddSource()).toBe(false);
+    expect(state.sourceCounters()).toMatchObject({ canAddFile: false, canAddLinkOrNote: false });
   });
 });
 
@@ -451,6 +451,23 @@ describe('NotebookState awaiting a turn in progress', () => {
     expect(state.pending()).toBeNull();
     expect(state.draft()).toBe('');
     expect(state.messages()).toHaveLength(2);
+  });
+
+  it('does not take an older identical question for the awaited turn', () => {
+    const state = ready();
+    const before = [said('q0', 'student', 'Hola'), said('a0', 'agent', 'Vieja')];
+    state.load(chat(before));
+    state.begin();
+    state.awaitTurn();
+
+    // The history still has only the old pair: the turn is not answered yet.
+    state.load(chat(before));
+    expect(state.awaitingTurn()).toBe(true);
+    expect(state.sending()).toBe(true);
+
+    state.load(chat([...before, said('q1', 'student', 'Hola'), said('a1', 'agent', 'Nueva')]));
+    expect(state.awaitingTurn()).toBe(false);
+    expect(state.sending()).toBe(false);
   });
 
   it('stops waiting when it is cancelled, fails or the conversation changes', () => {

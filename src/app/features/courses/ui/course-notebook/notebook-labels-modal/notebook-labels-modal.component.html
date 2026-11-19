@@ -67,23 +67,6 @@
                 {{ 'courses.notebook.labels.cancel' | t }}
               </generic-button>
             </div>
-          } @else if (confirmingId() === label.id) {
-            <p class="confirm" role="alert">
-              {{ 'courses.notebook.labels.confirmDelete' | t: { name: label.name, count: count } }}
-            </p>
-            <div class="row-actions">
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="busy()"
-                (click)="confirmRemove(label)"
-              >
-                {{ 'courses.notebook.labels.delete' | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="confirmingId.set(null)">
-                {{ 'courses.notebook.labels.cancel' | t }}
-              </generic-button>
-            </div>
           } @else {
             <div class="info">
               <span class="name">{{ label.name }}</span>
@@ -130,3 +113,19 @@
     </generic-button>
   </div>
 </generic-modal>
+
+@let toDelete = confirming();
+<generic-confirm-modal
+  destructive
+  [open]="toDelete !== null"
+  (openChange)="$event || confirming.set(null)"
+  [title]="'courses.notebook.labels.confirmTitle' | t: { name: toDelete?.name ?? '' }"
+  [message]="
+    'courses.notebook.labels.confirmDelete'
+      | t: { count: toDelete ? (usage().get(toDelete.name) ?? 0) : 0 }
+  "
+  [confirmLabel]="'courses.notebook.labels.delete' | t"
+  [cancelLabel]="'courses.notebook.labels.cancel' | t"
+  [confirmDisabled]="busy()"
+  (confirmed)="confirmRemove()"
+/>

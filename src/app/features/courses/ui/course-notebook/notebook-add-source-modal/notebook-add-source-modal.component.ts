@@ -25,7 +25,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  NotebookSourceCounters,
+  NotebookOwnCounts,
   NotebookUploadProblem,
   checkNotebookFile,
   isNotebookUrl,
@@ -79,16 +79,10 @@ export class NotebookAddSourceModalComponent {
 
   readonly open = model(false);
   readonly limits = input.required<NotebookLimits>();
-  readonly ownCount = input.required<number>();
-  /** Own files the student keeps (notes and links aside), against the course's `maxFiles`. */
-  readonly ownFiles = input(0);
+  /** How many own sources of each kind the student keeps: the counters come out of it. */
+  readonly counts = input.required<NotebookOwnCounts>();
   readonly labels = input<readonly NotebookLabel[]>([]);
   readonly busy = input(false);
-  /**
-   * The counters of the page; without them they are worked out from the counts above, with the
-   * links as every own source that is not a file.
-   */
-  readonly counters = input<NotebookSourceCounters | null>(null);
   /** Why the backend refused the last try; cleared by the page when the modal opens again. */
   readonly failure = input<NotebookAddFailure | null>(null);
   /** Biggest file the backend said it takes on a 413, in MB; the course limit otherwise. */
@@ -117,18 +111,12 @@ export class NotebookAddSourceModalComponent {
 
   protected readonly fileProblem = computed<NotebookUploadProblem | null>(() => {
     const file = this.file();
-    return file ? checkNotebookFile(file, this.limits(), this.ownCount(), this.ownFiles()) : null;
+    return file
+      ? checkNotebookFile(file, this.limits(), this.counts().total, this.counts().files)
+      : null;
   });
 
-  private readonly room = computed(
-    () =>
-      this.counters() ??
-      notebookSourceCounters(this.limits(), {
-        total: this.ownCount(),
-        files: this.ownFiles(),
-        linksAndNotes: Math.max(0, this.ownCount() - this.ownFiles()),
-      }),
-  );
+  private readonly room = computed(() => notebookSourceCounters(this.limits(), this.counts()));
 
   /** No more files fit: the picker is off, links can still be added if they fit. */
   protected readonly filesFull = computed(() => !this.room().canAddFile);

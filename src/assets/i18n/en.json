@@ -27316,7 +27316,8 @@
         "renameLabel": "New name for {{ name }}",
         "delete": "Delete",
         "deleteAria": "Delete the label {{ name }}",
-        "confirmDelete": "Delete “{{ name }}”? It is taken off your sources (in use: {{ count }}); the sources are not deleted.",
+        "confirmTitle": "Delete “{{ name }}”?",
+        "confirmDelete": "It is taken off your sources (in use: {{ count }}); the sources are not deleted.",
         "save": "Save",
         "cancel": "Cancel",
         "close": "Close",
@@ -27349,7 +27350,8 @@
         },
         "resetConfirm": {
           "title": "Reset from scratch?",
-          "message": "The name, your instructions and what you chose for tone, way of explaining, depth and length are cleared. Nothing applies until you save.",
+          "message": "The name, your instructions and what you chose for tone, way of explaining, depth and length are cleared. Once you save, the assistant goes back to its base settings.",
+          "messageConversation": "What is set only for this conversation is cleared. Once you save, it follows the settings of all your conversations again.",
           "confirm": "Reset from scratch"
         },
         "leaveConfirm": {
