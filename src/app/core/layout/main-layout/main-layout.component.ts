@@ -29,6 +29,7 @@ import { environment } from '../../../../environments/environment';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
+import { safeReturnUrl } from '../../utils/safe-return-url';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { valueOr } from '../../http';
 import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
@@ -390,8 +391,16 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       .content {
         flex: 1;
         width: 100%;
+        max-width: 1600px;
         min-width: 0;
+        margin: 0 auto;
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
+      }
+
+      /* Student home uses the full panel width with standard shell padding. */
+      .content:has(app-student-home) {
+        max-width: none;
+        margin-inline: 0;
       }
 
       /* Challenge authoring uses the available viewport instead of the shell's reading width. */
@@ -605,7 +614,7 @@ export class MainLayoutComponent {
     const isCourseRoadmap = /^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(currentClean);
     if (trail.length <= 1 && !isCourseRoadmap) return null;
     const sectionTitle = params.get('sectionTitle')?.trim();
-    const returnUrl = params.get('returnUrl')?.trim();
+    const returnUrl = safeReturnUrl(params.get('returnUrl')?.trim() ?? null);
     if (sectionTitle && returnUrl) {
       return {
         fullLabel: this.i18n.t('navbar.backTo', { target: sectionTitle }),
@@ -674,7 +683,6 @@ export class MainLayoutComponent {
       return;
     }
     event.preventDefault();
-    this.navHistory.update(list => (list.length > 0 ? list.slice(0, -1) : list));
     void this.router.navigateByUrl(url);
   }
   protected readonly showOrganizationSessionNotice = computed(

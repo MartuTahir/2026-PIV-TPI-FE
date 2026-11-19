@@ -345,6 +345,7 @@ export class BadgesCatalogPageComponent {
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
+      if (!this.isStudent()) return [];
       const cohortId = this.courseCohortId();
       if (!cohortId) return [];
       const userAccounting = this.accounting?.userAccounting;
