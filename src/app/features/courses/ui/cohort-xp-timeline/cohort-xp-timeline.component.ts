@@ -351,39 +351,6 @@ export class CohortXpTimelineComponent {
   });
 
   protected readonly tableData = computed<DashboardAccessibleChartTableData | null>(() => {
-    const timeline = this.timeline();
-    if (this.showFilters() && timeline?.status === 'AVAILABLE') {
-      const points = this.chartData();
-      const columns: GenericTableColumn[] = [
-        { key: 'period', header: this.i18n.t(`${KEYS}.weekColumn`) },
-        { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
-        { key: 'change', header: this.i18n.t(`${KEYS}.changeColumn`), align: 'right' },
-        { key: 'accumulated', header: this.i18n.t(`${KEYS}.accumulatedColumn`), align: 'right' },
-      ];
-      let runningTotal = 0;
-      const rows: GenericTableRow[] = points.map((pt, index) => {
-        runningTotal += pt.value;
-        const delta = index === 0 ? null : pt.value - points[index - 1].value;
-        const changeText =
-          delta === null
-            ? '—'
-            : delta > 0
-              ? this.i18n.t(`${KEYS}.xpDeltaUp`, { value: this.valueFormat()(delta) })
-              : delta < 0
-                ? this.i18n.t(`${KEYS}.xpDeltaDown`, {
-                    value: this.valueFormat()(Math.abs(delta)),
-                  })
-                : this.i18n.t(`${KEYS}.xpValue`, { value: '0' });
-        return {
-          period: pt.label,
-          xp: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(pt.value) }),
-          change: changeText,
-          accumulated: this.i18n.t(`${KEYS}.xpValue`, { value: this.valueFormat()(runningTotal) }),
-        };
-      });
-      return { columns, rows };
-    }
-
     const view = this.view();
     if (view?.kind !== 'ready') {
       return null;

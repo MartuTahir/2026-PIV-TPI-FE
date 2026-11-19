@@ -252,8 +252,7 @@ export class StudentProgressPageComponent {
   onXpFilterChange(event: { unit: XpPeriodUnit; target: string }): void {
     const today = dayInStudentZone();
     const range = getQueryRangeForSelection(event.unit, event.target, today);
-    const start =
-      this.cohortStartDate() ?? (event.unit === 'year' ? `${today.slice(0, 4)}-01-01` : undefined);
+    const start = this.cohortStartDate();
     if (start && range.from < start) {
       this.dynamicRange.set({ from: start, to: range.to });
       return;
