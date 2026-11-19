@@ -176,7 +176,7 @@ interface Editing extends Pick<
   /** Source format of the Courses material attached to the node. */
   resourceFormat?: 'html' | 'markdown';
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
-  richContentFormat?: 'html' | 'markdown';
+  richContentFormat?: 'html' | 'markdown' | 'interactive';
   availableFrom?: string;
   availableUntil?: string;
   /** A draft restored with «Siempre disponible» on. */

@@ -126,6 +126,7 @@
       "formatLabel": "Formato",
       "formatMarkdown": "Markdown",
       "formatHtml": "HTML",
+      "interactiveHint": "Escribí o importá HTML con JavaScript. Funciona en un marco aislado, sin recursos externos. Máximo 20 MB.",
       "convert": "Convertir a HTML",
       "import": "Importar .md / .html",
       "replaceTitle": {
@@ -137,11 +138,13 @@
       "replaceConfirm": "Reemplazar",
       "sourceLabel": {
         "markdown": "Contenido en Markdown",
-        "html": "Contenido en HTML"
+        "html": "Contenido en HTML",
+        "interactive": "HTML interactivo con JavaScript"
       },
       "placeholder": {
         "markdown": "# Título\n\nEscribí en Markdown…",
-        "html": "<h2>Título</h2>\n<p>Pegá tu HTML…</p>"
+        "html": "<h2>Título</h2>\n<p>Pegá tu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Hola')\">Probar</button>"
       },
       "previewLabel": "Vista previa",
       "otherFormatKept": "También tenés texto en el otro formato. Se guarda el formato que esté elegido.",
@@ -22959,6 +22962,7 @@
       "aria": "Recursos de la sección",
       "title": "Recursos",
       "openFileAria": "Ver el archivo {{ title }}",
+      "openInteractiveHtmlAria": "Abrir la actividad interactiva {{ title }} en una pestaña nueva",
       "newTab": "en una pestaña nueva",
       "externalLink": "Enlace externo",
       "externalVideo": "Video externo",
@@ -22975,6 +22979,7 @@
     "content": {
       "types": {
         "FILE": "Archivo",
+        "HTML_INTERACTIVE": "HTML interactivo",
         "LINK": "Enlace",
         "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "Repositorio de GitHub"
@@ -23177,7 +23182,9 @@
       "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
       "repositoryHint": "Elegí qué archivos y carpetas de un repositorio de GitHub ven tus alumnos antes de publicarlo. Sirve también para repositorios privados.",
       "chooseRepository": "Elegir el contenido del repositorio",
-      "writeHtml": "Escribir código HTML"
+      "writeHtml": "Escribir código HTML",
+      "interactiveHtmlHint": "Subí un HTML autocontenido. Se ejecutan sus scripts en un marco aislado; no admite recursos externos. Máximo 20 MB.",
+      "interactiveHtmlFileType": "Elegí un archivo con extensión .html o .htm."
     },
     "restrictionEditor": {
       "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -26231,6 +26238,10 @@
         "maxSize": "Hasta {{ mb }} MB",
         "rejectionMessage": "El archivo {{ name }} supera el límite de {{ mb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
       }
+    },
+    "interactiveHtml": {
+      "viewTitle": "Actividad HTML interactiva",
+      "kind": "HTML interactivo"
     },
     "aiSections": {
       "providers": "Proveedores LLM",
