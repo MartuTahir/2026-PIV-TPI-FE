@@ -43604,6 +43604,110 @@
       "errorTitle": "No pudimos cargar los desafíos del curso",
       "errorBody": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar"
+    },
+    "edit": {
+      "status": {
+        "clean": "Sin cambios",
+        "dirty": "Cambios sin guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado",
+        "error": "No se pudo guardar"
+      },
+      "save": "Guardar (Ctrl+S)",
+      "saving": "Guardando…",
+      "undo": "Deshacer el último cambio",
+      "discard": "Descartar (Esc)",
+      "close": "Cerrar",
+      "count": "{used} de {max} caracteres",
+      "reason": {
+        "invalid": "revisá los campos marcados",
+        "otherSaving": "hay otro guardado en curso"
+      },
+      "problem": {
+        "stale": "Este borrador cambió en otra pestaña. Recargá para ver lo último; lo que escribiste acá sigue en pantalla.",
+        "calibrated": "Este borrador ya se calibró y ya no se puede editar.",
+        "invalid": "Hay campos que no cumplen los límites. Revisá los marcados.",
+        "forbidden": "No tenés permiso para editar este borrador.",
+        "failed": "No se pudo guardar. Probá de nuevo: lo que escribiste sigue en pantalla."
+      },
+      "conflict": {
+        "stale": "Este borrador cambió en otra pestaña o sesión.",
+        "calibrated": "Este borrador ya se calibró: se puede mirar, pero ya no se edita.",
+        "reload": "Recargar"
+      },
+      "calibrateBlocked": "Guardá o descartá los cambios para poder calibrar.",
+      "leave": {
+        "title": "¿Salir sin guardar?",
+        "message": "Tenés cambios sin guardar en la revisión. Si salís, se pierden.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      },
+      "criteria": {
+        "title": "Corregir los criterios",
+        "help": "Cambiá el nombre, la descripción y el peso. Los pesos tienen que sumar 100.",
+        "name": "Nombre del criterio",
+        "weight": "Peso",
+        "description": "Qué se evalúa en este criterio",
+        "totalOk": "Los pesos suman 100.",
+        "totalMissing": "Los pesos suman {{ total }}: faltan {{ diff }} para llegar a 100.",
+        "totalOver": "Los pesos suman {{ total }}: sobran {{ diff }} para llegar a 100.",
+        "adjust": "Ajustar a 100"
+      },
+      "levels": {
+        "summary": "Notas de los niveles",
+        "problem": "Revisá los niveles",
+        "edit": "Editar los niveles",
+        "view": "Ver los niveles",
+        "title": "Niveles de «{{ name }}»",
+        "help": "Describí qué se ve en cada nivel y poné un ejemplo. La nota del nivel bajo tiene que ser menor que la del medio, y esta menor que la del alto.",
+        "score": "Nota del nivel",
+        "scoreHint": "Entre 0 y 100.",
+        "behavior": "Qué se observa",
+        "example": "Ejemplo"
+      },
+      "case": {
+        "title": "Corregir el caso {{ n }}",
+        "hide": "Cerrar la corrección del caso {{ n }}",
+        "help": "Corregí las notas, la justificación y la conversación. Guardás todo el caso junto.",
+        "scores": "Notas de referencia",
+        "score": "Tu nota para «{{ name }}»",
+        "scoreHint": "Entre 0 y 100.",
+        "changed": "Antes {{ before }} ({{ diff }} puntos)",
+        "aiOnly": "La IA puso {{ ai }}",
+        "aiGap": "La IA puso {{ ai }} · diferencia de {{ points }} puntos",
+        "reason": "Por qué esa nota en «{{ name }}»",
+        "turns": "Conversación: {{ count }} turnos",
+        "editConversation": "Editar la conversación",
+        "viewConversation": "Ver la conversación"
+      },
+      "conversation": {
+        "title": "Conversación del caso {{ n }}",
+        "help": "Entre {{ min }} y {{ max }} turnos, con al menos uno del alumno y uno del tutor.",
+        "turn": "Turno {{ n }}",
+        "role": "Quién habla en el turno {{ n }}",
+        "up": "Subir el turno {{ n }}",
+        "down": "Bajar el turno {{ n }}",
+        "remove": "Quitar el turno {{ n }}",
+        "removeShort": "Quitar",
+        "text": "Texto del turno {{ n }}",
+        "add": "Agregar un turno",
+        "full": "Ya está el máximo de {{ max }} turnos."
+      },
+      "error": {
+        "required": "Completá este campo.",
+        "tooLong": "Es muy largo: el máximo es {{ max }} caracteres.",
+        "weightRange": "El peso tiene que ser mayor que 0 y no pasar de {{ max }}.",
+        "weightDecimals": "Usá hasta 2 decimales.",
+        "levelsOrder": "La nota del nivel bajo tiene que ser menor que la del medio, y esta menor que la del alto.",
+        "weightTotal": "Los pesos tienen que sumar 100 (ahora suman {{ total }}).",
+        "score": "Poné un número entero de {{ min }} a {{ max }}.",
+        "turnCount": "La conversación necesita entre {{ min }} y {{ max }} turnos.",
+        "roles": "La conversación necesita al menos un turno del alumno y uno del tutor.",
+        "serverTooLong": "Es más largo de lo permitido.",
+        "serverRange": "El valor está fuera de lo permitido.",
+        "serverInvalid": "Revisá este campo: no se aceptó.",
+        "weightTotalServer": "Los pesos tienen que sumar 100."
+      }
     }
   },
   "contentNodeCreate": {

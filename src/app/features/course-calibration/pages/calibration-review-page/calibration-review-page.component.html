@@ -4,6 +4,17 @@
     <p class="intro">{{ 'calibrationFlow.review.intro' | t }}</p>
   </header>
 
+  @if (editConflict(); as conflict) {
+    <generic-callout tone="warning" [live]="true">
+      {{ 'calibrationFlow.edit.conflict.' + conflict | t }}
+      @if (conflict === 'stale') {
+        <generic-button variant="ghost" size="sm" (click)="reloadAfterConflict()">
+          {{ 'calibrationFlow.edit.conflict.reload' | t }}
+        </generic-button>
+      }
+    </generic-callout>
+  }
+
   @if (loading()) {
     <div class="loading" aria-busy="true">
       <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
@@ -29,35 +40,50 @@
           {{ 'calibrationFlow.review.noDimensions' | t }}
         </generic-callout>
       }
-      <ul class="dimensions">
-        @for (dimension of dimensions(); track dimension.key) {
-          <li>
-            <generic-card padding="sm">
-              <div class="dimension-head">
-                <strong>{{ dimension.name }}</strong>
-                @if (dimension.weight !== null) {
-                  <generic-badge size="sm" tone="neutral">
-                    {{ 'calibrationFlow.review.weight' | t: { weight: dimension.weight } }}
-                  </generic-badge>
-                }
-              </div>
-              @if (dimension.levels.length > 0) {
-                <ul class="levels">
-                  @for (level of dimension.levels; track level.level) {
-                    <li>
-                      <strong>{{ 'calibrationFlow.review.level.' + level.level | t }}</strong>
-                      @if (level.score !== null) {
-                        <span class="muted">({{ level.score }})</span>
-                      }
-                      {{ level.behavior }}
-                    </li>
+      @if (criteriaEditable() && criteriaDrafts().length > 0) {
+        <app-review-criteria-editor
+          [courseId]="courseId()!"
+          [draftId]="draftId()"
+          [revision]="revision()"
+          [criteria]="criteriaDrafts()"
+          [canWrite]="criteriaEditable()"
+          [otherBusy]="otherSaving('criteria')"
+          (saved)="onSaved($event)"
+          (conflict)="onConflict($event)"
+          (pendingChange)="setPending('criteria', $event)"
+          (savingChange)="setSaving('criteria', $event)"
+        />
+      } @else {
+        <ul class="dimensions">
+          @for (dimension of dimensions(); track dimension.key) {
+            <li>
+              <generic-card padding="sm">
+                <div class="dimension-head">
+                  <strong>{{ dimension.name }}</strong>
+                  @if (dimension.weight !== null) {
+                    <generic-badge size="sm" tone="neutral">
+                      {{ 'calibrationFlow.review.weight' | t: { weight: dimension.weight } }}
+                    </generic-badge>
                   }
-                </ul>
-              }
-            </generic-card>
-          </li>
-        }
-      </ul>
+                </div>
+                @if (dimension.levels.length > 0) {
+                  <ul class="levels">
+                    @for (level of dimension.levels; track level.level) {
+                      <li>
+                        <strong>{{ 'calibrationFlow.review.level.' + level.level | t }}</strong>
+                        @if (level.score !== null) {
+                          <span class="muted">({{ level.score }})</span>
+                        }
+                        {{ level.behavior }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </generic-card>
+            </li>
+          }
+        </ul>
+      }
     </section>
 
     @if (!platform()) {
@@ -179,6 +205,22 @@
           [number]="entry.number"
           [dimensions]="dimensions()"
         />
+        @if (casesEditable() && revision() !== null) {
+          <app-review-case-editor
+            [courseId]="courseId()!"
+            [draftId]="draftId()"
+            [revision]="revision()"
+            [item]="entry.item"
+            [number]="entry.number"
+            [dimensions]="dimensions()"
+            [canWrite]="casesEditable()"
+            [otherBusy]="otherSaving('case-' + entry.item.id)"
+            (saved)="onSaved($event)"
+            (conflict)="onConflict($event)"
+            (pendingChange)="setPending('case-' + entry.item.id, $event)"
+            (savingChange)="setSaving('case-' + entry.item.id, $event)"
+          />
+        }
       } @empty {
         <generic-callout tone="warning">{{ 'calibrationFlow.review.noCases' | t }}</generic-callout>
       }
@@ -250,6 +292,11 @@
       @if (coverageBlocks()) {
         <p class="muted" role="status">{{ 'calibrationFlow.review.coverage.blocked' | t }}</p>
       }
+      @if (hasUnsavedChanges()) {
+        <p class="muted" role="status" data-testid="unsaved-reason">
+          {{ 'calibrationFlow.edit.calibrateBlocked' | t }}
+        </p>
+      }
       <div class="actions">
         <generic-button variant="primary" [disabled]="!canCalibrate()" (click)="calibrate()">
           {{
@@ -266,3 +313,14 @@
     </footer>
   }
 </section>
+
+<generic-confirm-modal
+  [(open)]="confirmLeave"
+  [title]="'calibrationFlow.edit.leave.title' | t"
+  [message]="'calibrationFlow.edit.leave.message' | t"
+  [confirmLabel]="'calibrationFlow.edit.leave.confirm' | t"
+  [cancelLabel]="'calibrationFlow.edit.leave.cancel' | t"
+  [destructive]="true"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>

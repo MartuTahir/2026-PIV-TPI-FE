@@ -3,12 +3,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { NavigationExtras, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -17,15 +18,18 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericImportButton,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { coverageLines } from '../../data-access/bundle-errors';
+import { criteriaFromRubric, CriterionDraft } from '../../data-access/review-edit';
 import { I18nText } from '../../data-access/bundle-draft';
 import { isDoubtful, ReviewCase } from '../../data-access/bundle-review';
 import { CalibrationModelsService } from '../../data-access/calibration-models';
@@ -43,6 +47,8 @@ import {
   ReviewCaseCardComponent,
   ReviewDimension,
 } from '../../ui/review-case-card/review-case-card.component';
+import { ReviewCaseEditorComponent } from '../../ui/review-edit/case-editor.component';
+import { ReviewCriteriaEditorComponent } from '../../ui/review-edit/criteria-editor.component';
 
 /** A dimension of the draft's rubric with its weight and its three levels. */
 interface DimensionView extends ReviewDimension {
@@ -77,7 +83,9 @@ export interface NumberedCase {
 /**
  * Review of what the teacher loaded, before calibrating: the dimensions with their weights and
  * levels, the skills of the draft and one card per test case. "Calibrar" starts the run from the
- * draft and follows it. Nothing here edits a score yet (that arrives with the corrections).
+ * draft and follows it. Before calibrating, the teacher can correct the criteria (name, description,
+ * weight, levels) and each case (conversation, scores, justification) here: each save makes a new
+ * revision of the draft, and "Calibrar" waits while something is not saved.
  *
  * `scope="platform"` serves the admin with the same cards: what is reviewed is the institutional
  * template and golden set that the bundle created as drafts (`rubricId` and `goldenSet`, there is
@@ -91,17 +99,22 @@ export interface NumberedCase {
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericImportButton,
     GenericSkeleton,
     ReviewCaseCardComponent,
+    ReviewCaseEditorComponent,
+    ReviewCriteriaEditorComponent,
     TPipe,
   ],
   templateUrl: './calibration-review-page.component.html',
   styleUrl: './calibration-review-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A reload or a closed tab with unsaved edits asks first, like leaving the page does.
+  host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 })
-export class CalibrationReviewPageComponent {
+export class CalibrationReviewPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly modelsApi = inject(CalibrationModelsService);
   private readonly bundleApi = inject(CourseCalibrationBundleService);
@@ -250,6 +263,36 @@ export class CalibrationReviewPageComponent {
     ].some(error => error !== undefined && error !== null),
   );
 
+  /** The revision of the draft every save of the review sends; null until it is read. */
+  readonly revision = signal<number | null>(null);
+  /** The sections with changes that are not saved, by id (`criteria`, `case-<id>`). */
+  private readonly pendingSections = signal<ReadonlySet<string>>(new Set());
+  /** The sections that are saving right now, by id. */
+  private readonly savingSections = signal<ReadonlySet<string>>(new Set());
+  /** The draft was changed from another tab, or it was calibrated meanwhile. */
+  readonly editConflict = signal<'stale' | 'calibrated' | null>(null);
+  /** Whether the review can be edited: a course draft, with permission, not calibrated yet. */
+  readonly editable = computed(
+    () => !this.platform() && this.canWrite() && this.editConflict() !== 'calibrated',
+  );
+  /** The criteria can be edited while the rubric is still a draft (not one inherited, published). */
+  readonly criteriaEditable = computed(
+    () => this.editable() && this.rubric.value()?.state === 'DRAFT',
+  );
+  /** The cases can be edited while the set of cases is still a draft. */
+  readonly casesEditable = computed(
+    () => this.editable() && this.goldenSetDetail.value()?.state === 'DRAFT',
+  );
+  /** The criteria as drafts to edit. */
+  readonly criteriaDrafts = computed<CriterionDraft[]>(() =>
+    criteriaFromRubric(this.rubric.value()?.dimensions ?? []),
+  );
+  readonly hasUnsavedChanges = computed(() => this.pendingSections().size > 0);
+  /** Asks to confirm leaving with unsaved changes. */
+  readonly confirmLeave = signal(false);
+  private leaveDecision: Promise<boolean> | undefined;
+  private leaveResolver: ((leave: boolean) => void) | undefined;
+  private leaveApproved = false;
   readonly calibrating = signal(false);
   readonly runProblem = signal<RunProblem>(null);
   readonly uploading = signal(false);
@@ -277,8 +320,89 @@ export class CalibrationReviewPageComponent {
       !this.calibrating() &&
       !this.loading() &&
       !this.coverageBlocks() &&
+      !this.hasUnsavedChanges() &&
       (this.platform() || (!this.skillsPending() && this.aiEnabled() !== false)),
   );
+
+  constructor() {
+    effect(() => {
+      const courseId = this.courseId();
+      if (!this.platform() && courseId && this.draftId()) this.refreshRevision(courseId);
+    });
+  }
+
+  /** Reads the revision of the draft again, after a conflict or when the page opens. */
+  refreshRevision(courseId = this.courseId()): void {
+    if (!courseId) return;
+    this.bundleApi
+      .readDraft(courseId, this.draftId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: draft => this.revision.set(draft.revision) });
+  }
+
+  /** @param id the section @param pending whether it has changes not saved */
+  setPending(id: string, pending: boolean): void {
+    this.pendingSections.update(current => toggled(current, id, pending));
+  }
+
+  /** @param id the section @param saving whether it is saving right now */
+  setSaving(id: string, saving: boolean): void {
+    this.savingSections.update(current => toggled(current, id, saving));
+  }
+
+  /** @returns whether a section other than the given one is saving (the revision is about to change) */
+  otherSaving(id: string): boolean {
+    return [...this.savingSections()].some(other => other !== id);
+  }
+
+  /** A section saved: the draft has a new revision and the rubric and the cases are read again. */
+  onSaved(revision: number): void {
+    this.revision.set(revision);
+    this.editConflict.set(null);
+    this.rubric.reload();
+    this.goldenSetDetail.reload();
+  }
+
+  /** A save found the draft changed elsewhere, or already calibrated. */
+  onConflict(kind: 'stale' | 'calibrated'): void {
+    this.editConflict.set(kind);
+  }
+
+  /** Takes what the server has now; edits in progress stay in their section. */
+  reloadAfterConflict(): void {
+    this.editConflict.set(null);
+    this.refreshRevision();
+    this.reload();
+  }
+
+  /** Router guard: leaving with unsaved changes asks first. */
+  canLeave(
+    _targetUrl?: string,
+    _byHistory?: boolean,
+    _extras?: NavigationExtras,
+  ): boolean | Promise<boolean> {
+    if (!this.hasUnsavedChanges() || this.leaveApproved) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveApproved = leave;
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
+  /** Closing or reloading the tab with unsaved changes shows the browser's own warning. */
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.hasUnsavedChanges()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
 
   reload(): void {
     if (!this.platform()) this.resources.reload();
@@ -437,4 +561,12 @@ export class CalibrationReviewPageComponent {
     if (answer?.status === 409 && code === 'CALIBRATED_PROVIDER_UNAVAILABLE') return 'noEvaluator';
     return 'failed';
   }
+}
+
+function toggled(current: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> {
+  if (current.has(id) === on) return current;
+  const next = new Set(current);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
 }

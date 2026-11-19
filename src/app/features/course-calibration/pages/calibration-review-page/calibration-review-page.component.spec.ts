@@ -84,6 +84,7 @@ describe('CalibrationReviewPageComponent', () => {
     startRun: ReturnType<typeof vi.fn>;
     attachSkill: ReturnType<typeof vi.fn>;
     replaceSkills: ReturnType<typeof vi.fn>;
+    readDraft: ReturnType<typeof vi.fn>;
   };
   let navigate: ReturnType<typeof vi.spyOn>;
 
@@ -97,6 +98,7 @@ describe('CalibrationReviewPageComponent', () => {
       startRun: vi.fn(() => of({ id: 'run-9', state: 'QUEUED' })),
       attachSkill: vi.fn(() => of({ skill_version_id: 's3', revision: 1 })),
       replaceSkills: vi.fn(() => of({ revision: 2 })),
+      readDraft: vi.fn(() => of({ revision: 3 })),
     };
     TestBed.configureTestingModule({
       imports: [CalibrationReviewPageComponent],
@@ -162,7 +164,7 @@ describe('CalibrationReviewPageComponent', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   it('shows the dimensions with weight and levels, the skills and one card per case in order', () => {
-    render();
+    render(false);
     expect(element.textContent).toContain('Claridad');
     expect(element.textContent).toContain('Confuso');
     expect(element.textContent).toContain('Claro');
@@ -203,7 +205,7 @@ describe('CalibrationReviewPageComponent', () => {
         },
       ],
     } as unknown as GoldenSetDetail;
-    render(true, cases, custom);
+    render(false, cases, custom);
     expect(element.textContent).toContain('Razonamiento');
     expect(element.textContent).toContain('Argumento parcial');
     expect(element.textContent).not.toContain('calibrationFlow.review.noDimensions');
@@ -424,5 +426,127 @@ describe('CalibrationReviewPageComponent', () => {
     expect(element.textContent).toContain('calibrationFlow.review.loadError');
     element.querySelector<HTMLElement>('generic-button[action]')?.click();
     expect(resources.reload).toHaveBeenCalled();
+  });
+
+  describe('editing before calibrating', () => {
+    it('shows the criteria editor and one case editor per card, and reads the revision of the draft', () => {
+      render();
+      expect(api.readDraft).toHaveBeenCalledWith('c1', 'd1');
+      expect(page.revision()).toBe(3);
+      expect(element.querySelector('app-review-criteria-editor')).not.toBeNull();
+      expect(element.querySelectorAll('app-review-case-editor')).toHaveLength(2);
+    });
+
+    it('is read-only for a teacher without permission, and for a platform draft', () => {
+      render(false);
+      expect(element.querySelector('app-review-criteria-editor')).toBeNull();
+      expect(element.querySelector('app-review-case-editor')).toBeNull();
+      expect(element.textContent).toContain('Confuso');
+    });
+
+    it('does not edit a rubric that is already published, nor cases that are', () => {
+      render(
+        true,
+        { ...GOLDEN, state: 'PUBLISHED' } as unknown as GoldenSetDetail,
+        { ...RUBRIC, state: 'PUBLISHED' } as unknown as RubricVersion,
+      );
+      expect(element.querySelector('app-review-criteria-editor')).toBeNull();
+      expect(element.querySelector('app-review-case-editor')).toBeNull();
+    });
+
+    it('blocks calibrating while something is not saved, and says why', () => {
+      render();
+      expect(page.canCalibrate()).toBe(true);
+      page.setPending('criteria', true);
+      fixture.detectChanges();
+
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(page.canCalibrate()).toBe(false);
+      expect(element.querySelector('[data-testid="unsaved-reason"]')?.textContent).toContain(
+        'calibrationFlow.edit.calibrateBlocked',
+      );
+      page.calibrate();
+      expect(api.startRun).not.toHaveBeenCalled();
+
+      page.setPending('criteria', false);
+      expect(page.canCalibrate()).toBe(true);
+    });
+
+    it('tracks each section on its own', () => {
+      render();
+      page.setPending('criteria', true);
+      page.setPending('case-a', true);
+      page.setPending('criteria', false);
+      expect(page.hasUnsavedChanges()).toBe(true);
+      page.setPending('case-a', false);
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('lets a section save only while no other one is saving', () => {
+      render();
+      page.setSaving('criteria', true);
+      expect(page.otherSaving('criteria')).toBe(false);
+      expect(page.otherSaving('case-a')).toBe(true);
+      page.setSaving('criteria', false);
+      expect(page.otherSaving('case-a')).toBe(false);
+    });
+
+    it('takes the new revision after a save and reads the rubric and the cases again', () => {
+      render();
+      page.onSaved(9);
+      expect(page.revision()).toBe(9);
+      expect(page.editConflict()).toBeNull();
+    });
+
+    it('asks before leaving with unsaved changes and follows the answer', async () => {
+      render();
+      expect(page.canLeave()).toBe(true);
+
+      page.setPending('criteria', true);
+      const stay = page.canLeave() as Promise<boolean>;
+      fixture.detectChanges();
+      expect(page.confirmLeave()).toBe(true);
+      page.resolveLeave(false);
+      expect(await stay).toBe(false);
+      expect(page.confirmLeave()).toBe(false);
+
+      const leave = page.canLeave() as Promise<boolean>;
+      page.resolveLeave(true);
+      expect(await leave).toBe(true);
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('warns the browser before closing the tab only with unsaved changes', () => {
+      render();
+      const clean = new Event('beforeunload', { cancelable: true });
+      page.warnBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      page.setPending('criteria', true);
+      const dirty = new Event('beforeunload', { cancelable: true });
+      page.warnBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
+
+    it('says the draft changed elsewhere, offers to reload and reads the revision again', () => {
+      render();
+      page.onConflict('stale');
+      fixture.detectChanges();
+      expect(element.textContent).toContain('calibrationFlow.edit.conflict.stale');
+
+      api.readDraft.mockReturnValue(of({ revision: 12 }));
+      page.reloadAfterConflict();
+      expect(page.revision()).toBe(12);
+      expect(page.editConflict()).toBeNull();
+    });
+
+    it('turns the editors read-only once the draft was calibrated', () => {
+      render();
+      page.onConflict('calibrated');
+      fixture.detectChanges();
+      expect(element.textContent).toContain('calibrationFlow.edit.conflict.calibrated');
+      expect(page.editable()).toBe(false);
+      expect(element.querySelector('app-review-criteria-editor')).toBeNull();
+    });
   });
 });
