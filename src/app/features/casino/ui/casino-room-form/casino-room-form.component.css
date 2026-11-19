@@ -14,7 +14,7 @@
 /* The heading of the preview hangs above it: the editor leaves it room below the page header. */
 @media (width > 61.25rem) {
   .room-editor {
-    margin-top: 3.5rem;
+    margin-top: calc(var(--space-7) + var(--space-2));
   }
 }
 
@@ -25,7 +25,7 @@
 
   /* Room for the heading that hangs above the preview. */
   app-casino-room-preview {
-    margin-top: 4rem;
+    margin-top: calc(var(--space-7) + var(--space-4));
   }
 }
 
@@ -33,17 +33,6 @@
   min-width: 0;
   padding: 0;
   overflow: hidden;
-}
-
-.icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .pane {
@@ -79,6 +68,7 @@
 }
 
 .pane-title-row [tabindex='-1']:focus {
+  /* ui-review: the step title takes the focus only from code (tabindex -1), never from Tab. */
   outline: none;
 }
 
@@ -180,14 +170,14 @@
 /*
  * The three games and the three levels, one per column. Kit 0.21.0 leaves empty tracks after the
  * cards (auto-fill) and stacks the compact ones in a single column; until generic-option-cards
- * takes a number of columns (UI-KIT issue), its grid is reached here, as other screens reach the
- * inside of a kit control.
- */
+ * takes a number of columns (ui-kit#563), its grid is reached here, as other screens reach the
+ * inside of a kit control (ui-kit#563). */
 generic-option-cards ::ng-deep .tpi-tpl-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 @container (max-width: 30rem) {
+  /* ui-kit#563 */
   generic-option-cards ::ng-deep .tpi-tpl-grid {
     grid-template-columns: minmax(0, 1fr);
   }

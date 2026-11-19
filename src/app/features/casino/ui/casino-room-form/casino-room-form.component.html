@@ -258,6 +258,7 @@
                     </span>
                   </div>
                   @for (type of betTypes; track type) {
+                    <!-- ui-review: a template variable, not a text shown to the user. -->
                     @let bet = roomForm.betTypes[type];
                     @let typeName = 'casino.betType.' + key(type) | t;
                     <div class="bet-row" [class.off]="!bet.on().value()">
@@ -412,10 +413,7 @@
 
     <div class="actions">
       <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="back()">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m12 19-7-7 7-7" />
-          <path d="M19 12H5" />
-        </svg>
+        <generic-icon name="arrow-left" [size]="16" />
         {{ backLabel() }}
       </generic-button>
       @if (stepMessage(); as message) {
@@ -424,10 +422,7 @@
       <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
         {{ nextLabel() }}
         @if (!isLast()) {
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
+          <generic-icon name="arrow-right" [size]="16" />
         }
       </generic-button>
     </div>
