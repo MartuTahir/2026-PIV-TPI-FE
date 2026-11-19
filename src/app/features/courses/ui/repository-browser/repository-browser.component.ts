@@ -80,12 +80,14 @@ import { ContentPreviewComponent } from '../content-preview/content-preview.comp
             @for (entry of entries(); track entry.path) {
               <generic-list-item
                 [title]="entry.name"
-                [meta]="entryMeta(entry)"
                 [icon]="entry.type === 'DIRECTORY' ? 'folder' : 'scroll'"
                 clickable
                 [active]="isOpen(entry)"
                 (itemClick)="open(entry)"
-              />
+              >
+                <!-- The kind and the size at the end of the row, as the design lays it out. -->
+                <span trailing class="entry-meta">{{ entryMeta(entry) }}</span>
+              </generic-list-item>
             }
           </div>
         }
