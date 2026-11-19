@@ -23,65 +23,50 @@
     </p>
 
     @if (missing() > 1) {
-      <!-- Folded by default: the list is the main thing, filling in bulk is a shortcut. -->
-      <generic-disclosure
-        class="bulk"
-        flush
-        density="compact"
-        [title]="'courses.finalStatus.bulkLabel' | t"
-      >
-        <div class="bulk-body">
-          <generic-select
-            size="md"
-            [label]="'courses.finalStatus.bulkLabel' | t"
-            labelHidden
-            [options]="statusOptions()"
-            [placeholder]="'courses.finalStatus.bulkPlaceholder' | t"
-            [value]="bulkStatus()"
-            [disabled]="saving()"
-            (valueChange)="bulkStatus.set($event)"
-          />
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="fillDisabled()"
-            (click)="fillMissing()"
-          >
-            {{ 'courses.finalStatus.bulkApply' | t }}
-          </generic-button>
-        </div>
-      </generic-disclosure>
+      <div class="bulk">
+        <span class="bulk-label">{{ 'courses.finalStatus.bulkLabel' | t }}</span>
+        <generic-select
+          class="bulk-select"
+          size="md"
+          [label]="'courses.finalStatus.bulkLabel' | t"
+          labelHidden
+          [options]="statusOptions()"
+          [placeholder]="'courses.finalStatus.bulkPlaceholder' | t"
+          [value]="bulkStatus()"
+          [disabled]="saving()"
+          (valueChange)="bulkStatus.set($event)"
+        />
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="fillDisabled()"
+          (click)="fillMissing()"
+        >
+          {{ 'courses.finalStatus.bulkApply' | t }}
+        </generic-button>
+      </div>
     }
 
     <ul class="students" [attr.aria-label]="'courses.finalStatus.listAria' | t">
       @for (row of rows(); track row.id) {
         <li class="student">
-          <generic-disclosure
-            flush
-            density="compact"
-            [title]="row.name"
-            [open]="openId() === row.id"
-            (openChange)="setOpen(row.id, $event)"
-          >
-            <generic-badge
-              disclosureBadges
-              size="sm"
-              [appearance]="row.appearance"
-              [tone]="row.tone"
-            >
-              {{ row.statusLabel }}
-            </generic-badge>
-            <div class="options">
-              <generic-segmented
-                size="sm"
-                fullWidth
-                [label]="row.label"
-                [options]="segmentOptions()"
-                [value]="row.value"
-                (valueChange)="choose(row.id, $event)"
-              />
-            </div>
-          </generic-disclosure>
+          <div class="identity">
+            <span class="name">{{ row.name }}</span>
+            @if (row.detail) {
+              <span class="detail">{{ row.detail }}</span>
+            }
+          </div>
+          <generic-select
+            class="status"
+            size="md"
+            [label]="row.label"
+            labelHidden
+            [options]="statusOptions()"
+            [placeholder]="'courses.finalStatus.notSet' | t"
+            [value]="row.value"
+            [disabled]="saving()"
+            (valueChange)="choose(row.id, $event)"
+          />
         </li>
       }
     </ul>
@@ -93,14 +78,22 @@
     }
 
     <div class="card-footer-action">
-      <generic-button variant="primary" size="sm" [disabled]="saveDisabled()" (click)="submit()">
-        {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
-      </generic-button>
       @if (changes().length > 0) {
         <span class="action-hint">
           {{ 'courses.finalStatus.pendingChanges' | t: { count: changes().length } }}
         </span>
       }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="saving()"
+        (click)="closeRequested.emit()"
+      >
+        {{ 'courses.common.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" size="sm" [disabled]="saveDisabled()" (click)="submit()">
+        {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
+      </generic-button>
     </div>
   }
 </div>

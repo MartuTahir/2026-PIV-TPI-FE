@@ -21790,6 +21790,7 @@
       "listAria": "Situación final de cada alumno",
       "rowAria": "Situación final de {{ name }}",
       "notSet": "Sin cargar",
+      "studentNumber": "Legajo {{ number }}",
       "unnamedStudent": "Alumno {{ n }}",
       "pendingChanges": "Cambios sin guardar: {{ count }}.",
       "save": "Guardar situación final",

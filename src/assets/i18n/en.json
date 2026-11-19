@@ -21790,6 +21790,7 @@
       "listAria": "Final status of each student",
       "rowAria": "Final status of {{ name }}",
       "notSet": "Not set",
+      "studentNumber": "Student no. {{ number }}",
       "unnamedStudent": "Student {{ n }}",
       "pendingChanges": "Unsaved changes: {{ count }}.",
       "save": "Save final status",

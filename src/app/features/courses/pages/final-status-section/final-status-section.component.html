@@ -27,6 +27,7 @@
         [saving]="saving()"
         [saveError]="saveError()"
         (save)="save($event)"
+        (closeRequested)="requestClose()"
         (retry)="enrollments.reload()"
       />
     </generic-drawer>
