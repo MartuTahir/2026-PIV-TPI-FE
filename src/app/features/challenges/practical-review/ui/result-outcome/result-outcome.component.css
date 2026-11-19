@@ -48,6 +48,14 @@
   text-transform: uppercase;
 }
 
+/* Keeps the provisional badge on the same line as the eyebrow while it fits. */
+.eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .verdict {
   margin: 0;
   font-family: var(--font-ui);
@@ -110,6 +118,15 @@
 
 .metric-coins {
   color: var(--accent-gold);
+}
+
+.metric-lives {
+  min-width: 7rem;
+}
+
+.metric-lives dd {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
 }
 
 .metric-muted,

@@ -153,6 +153,14 @@ describe('function models', () => {
     ).toBe(false);
   });
 
+  it('courseChoicesOf_carriesTheProviderKeyOfAPlatformModel', () => {
+    const choices = courseChoicesOf([], {}, [
+      { id: 'd7', provider: 'anthropic', modelId: 'claude-haiku-5-5', state: 'ENABLED' },
+    ]);
+
+    expect(choices[0].providerKey).toBe('anthropic');
+  });
+
   it('courseChoicesOf_namesThePlatformModelsByTheirKeyAndKnowsTheirKind', () => {
     const choices = courseChoicesOf([], {}, [
       {

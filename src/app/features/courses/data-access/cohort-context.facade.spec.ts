@@ -395,6 +395,14 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
   });
 
+  it('applies a saved casino flag', () => {
+    facade.setCohort({ ...mockCohort, casinoEnabled: false });
+
+    facade.applyConfiguration({ ...mockCohort, casinoEnabled: true });
+
+    expect(facade.cohort()?.casinoEnabled).toBe(true);
+  });
+
   it('keeps the saved AI request and clears it once calibration enables AI', () => {
     facade.setCohort(mockCohort);
     facade.applyConfiguration({

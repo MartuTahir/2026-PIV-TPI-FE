@@ -412,6 +412,40 @@ describe('AuctionsManagePageComponent', () => {
       }
     });
 
+    it('leaves a filtered result unmarked and highlights the following poll on the same auction', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        const figure = (): Element | null =>
+          cardOf('Escudo del final').querySelector('.figure[data-flash]');
+        const poll = (): void => {
+          vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+          TestBed.tick();
+        };
+        poll();
+        await answer();
+        fixture.componentInstance.reloadAll();
+        TestBed.tick();
+        await answer(outbid());
+        expect(figure()).toBeNull();
+        poll();
+        const previousQuery = http.expectOne(
+          request => request.url === BASE + '/manage' && request.params.has('sort'),
+        );
+        fixture.componentInstance.modeFilter.set('VISIBLE');
+        TestBed.tick();
+        expect(previousQuery.cancelled).toBe(true);
+        await answer();
+        expect(figure()).toBeNull();
+        poll();
+        await answer(outbid());
+        expect(figure()).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('skips a tick while a dialog about one auction is open', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {

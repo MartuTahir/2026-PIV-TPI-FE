@@ -235,6 +235,30 @@ interface ServerCopy {
                       <p class="muted language-note">{{ langNote }}</p>
                     }
                   </dd>
+                  @if (row.strengths.length > 0) {
+                    <dd class="criterion-section criterion-strengths">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.criterion.strengths' | t }}
+                      </span>
+                      <ul class="criterion-points">
+                        @for (point of row.strengths; track $index) {
+                          <li class="preserve">{{ point }}</li>
+                        }
+                      </ul>
+                    </dd>
+                  }
+                  @if (row.improvements.length > 0) {
+                    <dd class="criterion-section criterion-improvements">
+                      <span class="criterion-section-title">
+                        {{ 'practicalReview.criterion.improvements' | t }}
+                      </span>
+                      <ul class="criterion-points">
+                        @for (point of row.improvements; track $index) {
+                          <li class="preserve">{{ point }}</li>
+                        }
+                      </ul>
+                    </dd>
+                  }
                   @if (row.scoringGuidance; as guidance) {
                     <dd class="criterion-section">
                       <span class="criterion-section-title">
@@ -264,6 +288,13 @@ interface ServerCopy {
             </ul>
           </section>
         }
+      }
+
+      @if (aiNotes(); as notes) {
+        <section aria-labelledby="grading-ai-notes-title" class="block">
+          <h3 id="grading-ai-notes-title">{{ 'practicalReview.aiNotes' | t }}</h3>
+          <p class="preserve">{{ notes }}</p>
+        </section>
       }
 
       @if (editable() && draft(); as current) {
@@ -455,6 +486,8 @@ export class GradingFeedbackComponent {
     ];
   });
   readonly editable = input(false);
+  /** Teachers only: the private notes of the AI. A student view never turns this on. */
+  readonly showAiNotes = input(false);
   /**
    * Whether the explanation of each criterion is listed here. The page turns it off when the
    * result table above already carries them, so they are not read twice.
@@ -541,6 +574,8 @@ export class GradingFeedbackComponent {
     this.draft() ? this.working() : workingCopyOf(this.published()),
   );
 
+  /** Private notes of the AI, only when the page asked for them (teacher mode). */
+  readonly aiNotes = computed(() => (this.showAiNotes() ? nonBlank(this.view().aiNotes) : null));
   readonly summaryText = computed(() => {
     const summary = this.source().summary.trim();
     return summary && !isFixedPlanSummary(summary) ? summary : null;
@@ -553,6 +588,8 @@ export class GradingFeedbackComponent {
       description: this.descriptionOf(criterion.criterionId),
       feedback: criterion.feedback,
       scoringGuidance: nonBlank(criterion.scoringGuidance),
+      strengths: (criterion.strengths ?? []).filter(point => point.trim() !== ''),
+      improvements: (criterion.improvements ?? []).filter(point => point.trim() !== ''),
       languageNote: langNote,
     }));
   });

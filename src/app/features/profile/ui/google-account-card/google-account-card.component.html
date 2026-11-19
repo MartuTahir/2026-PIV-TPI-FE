@@ -1,26 +1,27 @@
-<generic-card>
-  <div class="stack">
-    <div class="title-row">
-      <h2>{{ 'profile.googleAccount.title' | t }}</h2>
-      <app-help-hint [topic]="help.google" />
-    </div>
+<div class="srow">
+  <div class="srow-label">
+    <h3>{{ 'profile.googleAccount.title' | t }}</h3>
+    <app-help-hint [topic]="help.google" />
+  </div>
 
-    @if (linked()) {
-      <p class="address">{{ email() }}</p>
+  @if (linked()) {
+    <div class="srow-body">
+      <span>{{ email() }}</span>
       <generic-badge tone="success">{{ 'profile.googleAccount.linked' | t }}</generic-badge>
-      <div class="actions">
-        <generic-button
-          [block]="true"
-          variant="secondary"
-          size="md"
-          [disabled]="busy()"
-          (click)="askUnlink()"
-        >
-          <generic-icon name="link" [size]="16" />
-          {{ 'profile.googleAccount.unlink' | t }}
-        </generic-button>
-      </div>
-    } @else if (codeStep()) {
+    </div>
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="secondary"
+        size="sm"
+        [disabled]="busy()"
+        (click)="askUnlink()"
+      >
+        {{ 'profile.googleAccount.unlink' | t }}
+      </generic-button>
+    </div>
+  } @else if (codeStep()) {
+    <div class="srow-body">
       <generic-input
         type="text"
         inputmode="numeric"
@@ -30,39 +31,42 @@
         [disabled]="busy()"
         (valueChange)="code.set($event)"
       />
-      <div class="actions">
-        <generic-button
-          [block]="true"
-          variant="ghost"
-          size="md"
-          [disabled]="busy()"
-          (click)="codeCancel.emit()"
-        >
-          {{ 'profile.googleAccount.cancel' | t }}
-        </generic-button>
-        <generic-button
-          [block]="true"
-          variant="primary"
-          size="md"
-          [disabled]="busy()"
-          (click)="submitCode()"
-        >
-          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
-        </generic-button>
-      </div>
-    } @else {
+    </div>
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="ghost"
+        size="sm"
+        [disabled]="busy()"
+        (click)="codeCancel.emit()"
+      >
+        {{ 'profile.googleAccount.cancel' | t }}
+      </generic-button>
+      <generic-button
+        [block]="true"
+        variant="primary"
+        size="sm"
+        [disabled]="busy()"
+        (click)="submitCode()"
+      >
+        {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
+      </generic-button>
+    </div>
+  } @else {
+    <div class="srow-body">{{ 'profile.googleAccount.emptyTitle' | t }}</div>
+    <div class="srow-actions">
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"
-        variant="primary"
+        variant="ghost"
         [block]="true"
         [busy]="busy()"
         (credential)="credential.emit($event)"
         (unavailable)="unavailable.emit()"
       />
-    }
-  </div>
-</generic-card>
+    </div>
+  }
+</div>
 
 <generic-confirm-modal
   [(open)]="replacementShown"
