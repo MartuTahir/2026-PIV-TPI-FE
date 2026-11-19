@@ -1888,7 +1888,10 @@
         "menuLabel": "Pick an inline comment",
         "empty": "No inline comments yet",
         "draft": " (draft)",
-        "linkLabel": "See comment"
+        "linkLabel": "See comment",
+        "cardLabel": "See the comment in {{ file }}, line {{ line }}",
+        "lineLabel": "Line {{ line }}",
+        "cardHint": "Open the review comment"
       },
       "commentCode": "Comment in the code",
       "addCodeComment": "Add a code comment",

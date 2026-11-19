@@ -1888,7 +1888,10 @@
         "menuLabel": "Escolha um comentário inline",
         "empty": "Ainda não há comentários inline",
         "draft": " (rascunho)",
-        "linkLabel": "Ver comentário"
+        "linkLabel": "Ver comentário",
+        "cardLabel": "Ver comentário em {{ file }}, linha {{ line }}",
+        "lineLabel": "Linha {{ line }}",
+        "cardHint": "Abrir comentário de avaliação"
       },
       "commentCode": "Comentar no código",
       "addCodeComment": "Adicionar comentário no código",

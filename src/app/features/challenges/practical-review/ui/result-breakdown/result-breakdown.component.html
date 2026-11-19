@@ -576,21 +576,16 @@
                                       @if (segment.kind === 'text') {
                                         {{ segment.text }}
                                       } @else if (codeViewable()) {
-                                        <button
-                                          type="button"
-                                          genericButton
-                                          variant="link"
-                                          size="sm"
-                                          class="code-link"
-                                          (click)="
+                                        <app-code-comment-card
+                                          [path]="segment.path"
+                                          [line]="segment.startLine"
+                                          (activate)="
                                             codeCommentOpen.emit({
                                               path: segment.path,
                                               line: segment.startLine,
                                             })
                                           "
-                                        >
-                                          {{ segment.label }}
-                                        </button>
+                                        />
                                       } @else {
                                         {{ segment.label }}
                                       }

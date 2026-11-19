@@ -212,14 +212,14 @@ describe('ResultBreakdownComponent', () => {
     fixture.detectChanges();
     const opened: unknown[] = [];
     component.codeCommentOpen.subscribe(request => opened.push(request));
-    const link = host.querySelector<HTMLButtonElement>('.code-link');
-    expect(link?.textContent).toContain('Ver comentario');
+    const link = host.querySelector<HTMLButtonElement>('app-code-comment-card button');
+    expect(link?.textContent).toContain('Main.java');
     link?.click();
     expect(opened).toEqual([{ path: 'src/Main.java', line: 12 }]);
 
     fixture.componentRef.setInput('codeViewable', false);
     fixture.detectChanges();
-    expect(host.querySelector('.code-link')).toBeNull();
+    expect(host.querySelector('app-code-comment-card')).toBeNull();
     expect(host.querySelector('.line-text')?.textContent).toContain('Ver comentario');
   });
 

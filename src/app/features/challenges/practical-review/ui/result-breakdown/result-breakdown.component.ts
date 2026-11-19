@@ -177,6 +177,7 @@ const COMPONENT_TONES: Readonly<Record<string, 'danger' | 'gold' | 'neutral'>> =
 };
 
 /** One line of "what we found": a measurement, a published explanation or a finding. */
+import { CodeCommentCardComponent } from '../code-comment-card/code-comment-card.component';
 import {
   CodeCommentSegment,
   formatCodeCommentLink,
@@ -288,6 +289,7 @@ interface RowView {
     GenericIcon,
     GenericInput,
     GenericTextarea,
+    CodeCommentCardComponent,
     RectificationPublishModalComponent,
     RubricWeightSliderComponent,
     TPipe,
