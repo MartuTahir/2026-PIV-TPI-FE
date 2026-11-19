@@ -86,13 +86,19 @@ preview after searching `boost`; edit of goal 43 reads `/catalog/manage/122` and
 
 ## 5. T05 — Cleanup and close (F4)
 
-- [ ] 5.1 Remove `MarketplaceService.allOffers`, its spec cases, the fake in
+- [x] 5.1 Remove `MarketplaceService.allOffers`, its spec cases, the fake in
       `catalog-page.testing.ts` and the mock in `course-goals-student-page.component.spec.ts`
-- [ ] 5.2 `grep` confirms no market staff screen uses `catalogResource` (Accounting and Roadmap keep
+      (the student goals page never injected `MarketplaceService`, so its provider goes too)
+- [x] 5.2 `grep` confirms no market staff screen uses `catalogResource` (Accounting and Roadmap keep
       it); this change's `state.yaml` and checkboxes updated
-- [ ] 5.3 Manual pass in the browser (chest grid, goal picker, edit offer) against a backend with
-      PR 413 (only if the user asks to start `market-local`)
-- [ ] 5.4 When the user asks: push (pre-push runs `npm run verify`) and open a **draft** PR to
-      `develop` that names tpi-market PR 413 as a dependency; mark it ready after the backend deploy
+- [x] 5.3 Manual pass in the browser (chest grid, goal picker, edit offer). No `market-local`
+      needed: PR 413 was merged on 2026-11-19 and the platform already serves it
+- [ ] 5.4 When the user asks: push (pre-push runs `npm run verify`) and open a PR to `develop` that
+      names tpi-market PR 413; a draft only while the backend is not deployed where the PR is tested
 
-Done when: the spec's last requirement holds and the PR is a draft waiting for the backend deploy.
+Done when: the spec's last requirement holds and the PR is open.
+
+Result: `marketplace.service`, `course-goals-student-page`, `catalog-page`, `market-dashboard-page`
+and `shop-course-item` specs, 198 tests, 0 failures; `check:fast` green. Browser: edit offer 121
+reads only `/catalog/manage/121` and fills the form; 999999 (404) shows "No encontramos la oferta"
+with no error callout; `abc` shows it with no request.
