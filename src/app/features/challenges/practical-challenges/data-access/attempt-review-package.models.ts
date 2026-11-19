@@ -151,7 +151,8 @@ export interface AttemptReviewPackage {
  * assessment app, with a canonical code. A backend that sends `javascript:` or any other scheme is
  * refused here, so the explicit link can never run script in the page.
  */
-const REVIEW_LAUNCH_URI = /^tpi-assessment:\/\/review\?code=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/;
+const REVIEW_LAUNCH_URI =
+  /^tpi-assessment:\/\/review\?code=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}(?:&ticket=[A-Za-z0-9._~-]+)?$/;
 
 /** Whether a value is the review deep link of the desktop app. */
 export function isReviewLaunchUri(value: string): boolean {
