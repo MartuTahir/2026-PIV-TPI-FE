@@ -92,6 +92,7 @@ describe('CalibrationReviewPageComponent', () => {
     canWrite = true,
     cases: GoldenSetDetail = GOLDEN,
     rubric: RubricVersion = RUBRIC,
+    cohort: Record<string, unknown> = { id: 'c1' },
   ): void {
     resources = fakeResource<DraftResources | undefined>(RESOURCES);
     api = {
@@ -147,7 +148,7 @@ describe('CalibrationReviewPageComponent', () => {
         },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(canWrite) },
+          useValue: { cohort: signal(cohort), canWrite: signal(canWrite) },
         },
       ],
     });
@@ -265,6 +266,42 @@ describe('CalibrationReviewPageComponent', () => {
     TestBed.resetTestingModule();
     render(false);
     expect(page.canCalibrate()).toBe(false);
+  });
+
+  describe('course AI', () => {
+    const text = (): string => element.querySelector('.checks li')?.textContent ?? '';
+
+    it('lets calibrate when the AI was asked for and says it turns on by itself', () => {
+      render(true, GOLDEN, RUBRIC, {
+        id: 'c1',
+        aiEnabled: false,
+        aiRequestedAt: '2026-11-19T10:00:00Z',
+      });
+      expect(page.canCalibrate()).toBe(true);
+      expect(text()).toContain('calibrationFlow.review.aiRequested');
+    });
+
+    it('blocks calibrating with the AI off and not asked for, linking the settings to who can edit', () => {
+      render(true, GOLDEN, RUBRIC, { id: 'c1', aiEnabled: false });
+      expect(page.canCalibrate()).toBe(false);
+      expect(text()).toContain('calibrationFlow.review.aiOffEditable');
+      const link = element.querySelector('.checks li a');
+      expect(link?.getAttribute('href')).toBe('/courses/c1/ai-consumption/providers');
+    });
+
+    it('asks who administers the course when the user cannot edit it', () => {
+      TestBed.resetTestingModule();
+      render(false, GOLDEN, RUBRIC, { id: 'c1', aiEnabled: false });
+      expect(text()).toContain('calibrationFlow.review.aiOff');
+      expect(text()).not.toContain('aiOffEditable');
+      expect(element.querySelector('.checks li a')).toBeNull();
+    });
+
+    it('keeps the AI ready message when the AI is on', () => {
+      render(true, GOLDEN, RUBRIC, { id: 'c1', aiEnabled: true });
+      expect(page.canCalibrate()).toBe(true);
+      expect(text()).toContain('calibrationFlow.review.aiReady');
+    });
   });
 
   it('prevents calibration until selected guidelines are saved', () => {

@@ -43405,7 +43405,9 @@
         "providerLimits": "El modelo no tiene los datos necesarios para calibrar. Pedile a administración que revise sus límites.",
         "noEvaluator": "No hay evaluador disponible. Pedile a administración que lo configure para el curso.",
         "failed": "No pudimos iniciar la calibración. Si reintentás no se duplica nada.",
-        "aiDisabled": "La IA del curso está desactivada. Pedile a quien administra el curso que la habilite en su configuración."
+        "aiDisabled": "La IA del curso está desactivada. Pedile a quien administra el curso que la habilite en su configuración.",
+        "aiRequested": "IA pedida: se enciende sola cuando apruebes la calibración.",
+        "aiDisabledEditable": "Activá «Usar IA» en la configuración de inteligencia artificial del curso."
       },
       "caseTitle": "Caso {{n}}",
       "unstable": "Caso inestable",
@@ -43446,6 +43448,9 @@
       "aiReady": "IA del curso habilitada",
       "aiOff": "IA desactivada. Pedile a quien administra el curso que la habilite en su configuración.",
       "aiUnknown": "No se pudo comprobar la IA del curso.",
+      "aiRequested": "IA pedida: se enciende sola cuando apruebes la calibración.",
+      "aiOffEditable": "Activá «Usar IA» en la configuración de inteligencia artificial del curso.",
+      "aiSettingsLink": "Ir a la configuración de IA",
       "modelLoading": "Consultando el modelo para calibrar…",
       "modelUnknown": "No se pudo comprobar el modelo. Pedile ayuda a administración.",
       "modelPresent": "Hay un modelo elegido; su disponibilidad se comprobará al calibrar.",
@@ -43534,6 +43539,7 @@
           "nothingToAccept": "Ningún caso tiene notas del modelo para aceptar.",
           "notRetriable": "Ese caso no falló ni quedó inestable, así que no hace falta reintentarlo.",
           "invalid": "Las notas no son válidas. Revisalas: son enteros de 0 a 100.",
+          "levelsMissing": "Con este cambio los casos dejan de cubrir dos notas bajas, dos medias y dos altas por criterio. Tu nota sigue escrita: ajustala o corregí otro caso para compensar, y probá de nuevo.",
           "failed": "No pudimos aplicar el cambio. No se creó nada repetido: probá de nuevo."
         }
       }

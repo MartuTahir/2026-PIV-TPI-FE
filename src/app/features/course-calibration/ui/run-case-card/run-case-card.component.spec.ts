@@ -78,7 +78,8 @@ describe('RunCaseCardComponent', () => {
     expect(card.canSave()).toBe(true);
     card.save();
     expect(emitted.correct).toEqual([{ claridad: 55, autonomia: 60 }]);
-    expect(card.editing()).toBe(false);
+    // Stays open with what was typed: a refused save must not lose the score.
+    expect(card.editing()).toBe(true);
   });
 
   it('hides the actions from a read-only teacher', () => {

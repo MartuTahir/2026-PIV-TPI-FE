@@ -43405,7 +43405,9 @@
         "providerLimits": "The model lacks the information needed for calibration. Ask an administrator to check its limits.",
         "noEvaluator": "No evaluator is available. Ask an administrator to configure one for the course.",
         "failed": "We could not start the calibration. Retrying will not duplicate anything.",
-        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings."
+        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings.",
+        "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+        "aiDisabledEditable": "Turn on “Use AI” in the course's artificial intelligence settings."
       },
       "caseTitle": "Case {{n}}",
       "unstable": "Unstable case",
@@ -43446,6 +43448,9 @@
       "aiReady": "Course AI enabled",
       "aiOff": "AI is disabled. Ask the course administrator to enable it in settings.",
       "aiUnknown": "Course AI status could not be checked.",
+      "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+      "aiOffEditable": "Turn on “Use AI” in the course's artificial intelligence settings.",
+      "aiSettingsLink": "Go to the AI settings",
       "modelLoading": "Checking the calibration model…",
       "modelUnknown": "The model could not be checked. Ask an administrator for help.",
       "modelPresent": "A model is selected; its availability will be checked when calibration starts.",
@@ -43534,6 +43539,7 @@
           "nothingToAccept": "No case has model scores to accept.",
           "notRetriable": "That case neither failed nor came out unstable, so there is no need to retry it.",
           "invalid": "The scores are not valid. Check them: whole numbers from 0 to 100.",
+          "levelsMissing": "With this change the cases no longer cover two low, two medium and two high scores per criterion. Your score is still typed in: adjust it or fix another case to compensate, then try again.",
           "failed": "We could not apply the change. Nothing was created twice: try again."
         }
       }

@@ -42,6 +42,7 @@ import {
   CalibrationCorrectionsService,
   confirmationDifferences,
   CorrectionProblem,
+  correctionInvalidField,
   correctionProblem,
   derivedRunInfo,
   derivedRunQuery,
@@ -302,6 +303,10 @@ export class CalibrationRunPageComponent {
 
   readonly busy = signal(false);
   readonly problem = signal<CorrectionProblem | null>(null);
+  /** The case whose edit failed: its problem shows on its own card, where the teacher is looking. */
+  readonly problemCaseId = signal<string | null>(null);
+  /** The dimension the server says holds the invalid score, if it names one. */
+  readonly problemField = signal<string | null>(null);
   /** A change above 20 points waits here for the teacher's explicit yes. */
   readonly pending = signal<{ differences: ScoreDifference[]; resend: () => void } | null>(null);
 
@@ -328,8 +333,19 @@ export class CalibrationRunPageComponent {
 
   /** @param scores every dimension of the case, as edited */
   correctCase(caseId: string, scores: Record<string, number>): void {
-    this.apply(`correct|${caseId}|${JSON.stringify(scores)}`, (courseId, confirm, key) =>
-      this.corrections.correctReferenceScores(courseId, this.runId(), caseId, scores, confirm, key),
+    this.apply(
+      `correct|${caseId}|${JSON.stringify(scores)}`,
+      (courseId, confirm, key) =>
+        this.corrections.correctReferenceScores(
+          courseId,
+          this.runId(),
+          caseId,
+          scores,
+          confirm,
+          key,
+        ),
+      false,
+      caseId,
     );
   }
 
@@ -376,11 +392,14 @@ export class CalibrationRunPageComponent {
     intent: string,
     send: (courseId: string, confirm: boolean, key: string) => Observable<ScoreCorrectionRun>,
     confirm = false,
+    caseId: string | null = null,
   ): void {
     const courseId = this.courseId();
     if (!courseId || this.busy() || !this.canWrite() || !this.canCorrect()) return;
     this.busy.set(true);
     this.problem.set(null);
+    this.problemCaseId.set(null);
+    this.problemField.set(null);
     this.pending.set(null);
     this.keys
       .send(`${this.runId()}|${intent}|${confirm}`, key => send(courseId, confirm, key))
@@ -395,11 +414,13 @@ export class CalibrationRunPageComponent {
           if (differences) {
             this.pending.set({
               differences,
-              resend: () => this.apply(intent, send, true),
+              resend: () => this.apply(intent, send, true, caseId),
             });
             return;
           }
           this.problem.set(correctionProblem(failure));
+          this.problemCaseId.set(caseId);
+          this.problemField.set(correctionInvalidField(failure));
         },
       });
   }
@@ -421,6 +442,8 @@ export class CalibrationRunPageComponent {
       untracked(() => {
         this.busy.set(false);
         this.problem.set(null);
+        this.problemCaseId.set(null);
+        this.problemField.set(null);
         this.pending.set(null);
       });
     });

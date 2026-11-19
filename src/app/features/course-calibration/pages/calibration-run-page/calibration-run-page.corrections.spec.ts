@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
@@ -25,6 +26,7 @@ import {
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
 import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import { RunCaseCardComponent } from '../../ui/run-case-card/run-case-card.component';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const RUN: CalibrationRun = {
@@ -298,6 +300,82 @@ describe('CalibrationRunPageComponent corrections', () => {
     expect(element.textContent).toContain('calibrationFlow.run.cases.problem.invalid');
     expect(api.correctReferenceScores).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  /** The card of a case, to edit it as the teacher does. */
+  function cardOf(caseNumber: number): RunCaseCardComponent {
+    const cards = fixture.debugElement.queryAll(By.directive(RunCaseCardComponent));
+    return cards
+      .map(card => card.componentInstance as RunCaseCardComponent)
+      .find(card => card.number() === caseNumber)!;
+  }
+
+  it('shows the 422 on the card of the edited case and keeps the typed score', () => {
+    api.correctReferenceScores.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'LEVELS_MISSING', errors: [{ code: 'LEVELS_MISSING' }] },
+          }),
+      ),
+    );
+    render();
+    const card = cardOf(2);
+    card.startEditing();
+    card.type('claridad', '25');
+    card.save();
+    fixture.detectChanges();
+
+    const shown = fixture.debugElement
+      .queryAll(By.directive(RunCaseCardComponent))
+      .map(item => (item.nativeElement as HTMLElement).textContent ?? '');
+    expect(
+      shown.filter(text => text.includes('calibrationFlow.run.cases.problem.levelsMissing')),
+    ).toHaveLength(1);
+    expect(card.editing()).toBe(true);
+    expect(card.textOf('claridad')).toBe('25');
+    expect(card.canSave()).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('marks the dimension the server rejects and keeps the editor open', () => {
+    api.correctReferenceScores.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              error: 'validation',
+              field: 'claridad',
+              code: 'LLM_GOLDEN_SET_REFERENCE_SCORES_INVALID',
+            },
+          }),
+      ),
+    );
+    render();
+    const card = cardOf(2);
+    card.startEditing();
+    card.type('claridad', '25');
+    card.save();
+    fixture.detectChanges();
+
+    expect(page.problemField()).toBe('claridad');
+    expect(card.editing()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'calibrationFlow.run.cases.invalidScore',
+    );
+  });
+
+  it('keeps the editor open while the correction is being sent', () => {
+    api.correctReferenceScores.mockReturnValue(new Subject<ScoreCorrectionRun>());
+    render();
+    const card = cardOf(2);
+    card.startEditing();
+    card.type('claridad', '25');
+    card.save();
+    expect(card.editing()).toBe(true);
+    expect(card.textOf('claridad')).toBe('25');
   });
 
   it('says a server failure without freezing the page, and a retry reuses the same key', () => {

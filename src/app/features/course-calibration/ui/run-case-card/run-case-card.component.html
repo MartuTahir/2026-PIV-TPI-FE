@@ -57,7 +57,11 @@
                     [step]="1"
                     [disabled]="busy()"
                     [value]="textOf(row.key)"
-                    [error]="invalid(row.key) ? ('calibrationFlow.run.cases.invalidScore' | t) : ''"
+                    [error]="
+                      invalid(row.key) || problemField() === row.key
+                        ? ('calibrationFlow.run.cases.invalidScore' | t)
+                        : ''
+                    "
                     (valueChange)="type(row.key, $event)"
                   />
                 } @else {
@@ -79,6 +83,12 @@
         </li>
       }
     </ul>
+
+    @if (problem(); as failure) {
+      <generic-callout tone="danger" [live]="true">
+        {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
+      </generic-callout>
+    }
 
     @if (canWrite()) {
       <div class="actions">

@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCard, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericInput,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -27,7 +33,7 @@ interface ScoreRow {
  */
 @Component({
   selector: 'app-run-case-card',
-  imports: [GenericBadge, GenericButton, GenericCard, GenericInput, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericInput, TPipe],
   templateUrl: './run-case-card.component.html',
   styleUrl: './run-case-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +52,11 @@ export class RunCaseCardComponent {
   readonly canWrite = input(false);
   /** An action of the page is running: nothing else is sent meanwhile. */
   readonly busy = input(false);
+
+  /** Why the last attempt to save this case failed (a key of `calibrationFlow.run.cases.problem`). */
+  readonly problem = input<string | null>(null);
+  /** The dimension whose score the server rejected, when it says which. */
+  readonly problemField = input<string | null>(null);
 
   /** The edited reference scores of the case, every dimension (the server reads the changed ones). */
   readonly correct = output<Record<string, number>>();
@@ -117,7 +128,8 @@ export class RunCaseCardComponent {
   save(): void {
     const edited = this.edited();
     if (!edited || !this.canSave()) return;
+    // The editor stays open with what was typed: if the server refuses it the note is not lost, and
+    // on success the page moves to the derived run, whose cards start closed.
     this.correct.emit(edited);
-    this.editing.set(false);
   }
 }
