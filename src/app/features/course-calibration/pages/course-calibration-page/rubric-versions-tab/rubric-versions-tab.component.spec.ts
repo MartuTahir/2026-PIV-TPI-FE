@@ -37,7 +37,10 @@ describe('RubricVersionsTabComponent', () => {
     TestBed.configureTestingModule({
       imports: [RubricVersionsTabComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n({
+          'courses.calibration.states.PUBLISHED': 'courses.calibration.states.PUBLISHED',
+          'courses.calibration.states.DRAFT': 'courses.calibration.states.DRAFT',
+        }),
         provideRouter([]),
         { provide: CourseRubricsService, useValue: api },
       ],

@@ -29,7 +29,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { AUTHORING_LIMITS } from '../../../data-access/rubric-authoring.models';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
@@ -142,7 +142,11 @@ export class RubricVersionsTabComponent {
       name: rubric.name,
       version: rubric.version,
       state: rubric.state,
-      stateText: this.i18n.t(`courses.calibration.states.${rubric.state}`),
+      stateText: translateOr(
+        this.i18n,
+        `courses.calibration.states.${rubric.state}`,
+        'common.unknownValue',
+      ),
     })),
   );
 

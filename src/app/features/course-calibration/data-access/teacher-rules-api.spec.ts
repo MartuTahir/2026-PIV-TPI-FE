@@ -63,10 +63,12 @@ describe('teacherRuleProblem', () => {
     expect(teacherRuleProblem(wrapped(status)).kind).toBe(kind);
   });
 
-  it('keeps the detail of the problem, and nothing for a failure that is not HTTP', () => {
-    expect(teacherRuleProblem(wrapped(409, ' ya existe ')).detail).toBe('ya existe');
-    expect(teacherRuleProblem(wrapped(409)).detail).toBeNull();
-    expect(teacherRuleProblem(new Error('x'))).toEqual({ kind: 'unavailable', detail: null });
+  it('drops the detail of the problem, and reads a failure that is not HTTP as unavailable', () => {
+    expect(teacherRuleProblem(wrapped(409, ' ya existe '))).toEqual({
+      kind: 'conflict',
+      codeKey: undefined,
+    });
+    expect(teacherRuleProblem(new Error('x'))).toEqual({ kind: 'unavailable', codeKey: undefined });
   });
 });
 

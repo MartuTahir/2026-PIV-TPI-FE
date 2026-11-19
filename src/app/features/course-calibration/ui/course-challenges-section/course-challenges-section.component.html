@@ -47,7 +47,10 @@
                     @if (row.governing === 'FROZEN') {
                       <generic-icon name="lock" [size]="14" />
                     }
-                    {{ 'calibrationFlow.challenges.governing.' + row.governing | t }}
+                    {{
+                      'calibrationFlow.challenges.governing.' + row.governing
+                        | tOr: 'common.unknownValue'
+                    }}
                   </generic-badge>
                   @if (row.sessionActive) {
                     <generic-badge size="sm" tone="primary">

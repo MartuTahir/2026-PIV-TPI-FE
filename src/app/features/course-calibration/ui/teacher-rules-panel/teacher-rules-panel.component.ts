@@ -17,7 +17,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { TOrPipe, TPipe } from '../../../../core/i18n';
 import { TeacherRulesService } from '../../data-access/teacher-rules-api';
 import { teacherRuleProblem, TeacherRuleProblem } from '../../data-access/teacher-rules.problem';
 import { shortId, TeacherRule, TeacherRuleList } from '../../data-access/teacher-rules.models';
@@ -35,6 +35,7 @@ import { shortId, TeacherRule, TeacherRuleList } from '../../data-access/teacher
     GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
+    TOrPipe,
     TPipe,
   ],
   templateUrl: './teacher-rules-panel.component.html',

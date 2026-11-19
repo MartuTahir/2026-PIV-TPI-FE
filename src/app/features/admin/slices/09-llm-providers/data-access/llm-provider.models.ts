@@ -198,12 +198,13 @@ export function hasBaseUrl(protocol: ProviderProtocol): boolean {
 /**
  * @param fn function code as llm-service sends it ("TUTOR", "EVALUATOR")
  * @param i18n translation port
- * @returns its translated name ("Tutor"), or the code when there is no translation
+ * @returns its translated name ("Tutor"), or a generic name when there is no translation: the code
+ *   is an identifier and is never shown
  */
 export function functionName(fn: string, i18n: Pick<Translator, 't'>): string {
   const key = `admin.llm.functions.${fn}.name`;
   const name = i18n.t(key);
-  return name === key ? fn : name;
+  return name === key ? i18n.t('admin.llm.functions.unknownName') : name;
 }
 
 /**

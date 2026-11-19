@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { TOrPipe, TPipe } from '../../../../core/i18n';
 import { TeamAttemptView, TeamCriterionView } from '../../data-access/calibration-team-view';
 import { TeamReading } from '../../data-access/calibration.models';
 
@@ -13,7 +13,7 @@ import { TeamReading } from '../../data-access/calibration.models';
  */
 @Component({
   selector: 'app-team-cases',
-  imports: [GenericBadge, GenericCallout, TPipe],
+  imports: [GenericBadge, GenericCallout, TOrPipe, TPipe],
   templateUrl: './team-cases.component.html',
   styleUrl: './team-cases.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

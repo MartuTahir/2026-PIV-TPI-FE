@@ -45,7 +45,7 @@ describe('TeamCasesComponent', () => {
     expect(text()).toContain('Caso 1');
     expect(text()).toContain('Medio');
     expect(text()).toContain('Usaría while y aumentaría el contador');
-    expect(text()).toContain('A y B eligieron el mismo nivel');
+    expect(text()).toContain('Los dos evaluadores eligieron el mismo nivel');
     expect(text()).not.toContain('Duda');
   });
 
@@ -71,8 +71,8 @@ describe('TeamCasesComponent', () => {
       ],
     });
     expect(text()).toContain('Árbitro');
-    expect(text()).toContain('según la regla «skill:bloom»');
-    expect(text()).toContain('Evaluador B');
+    expect(text()).not.toContain('skill:bloom');
+    expect(text()).toContain('Se quedó con: Segundo evaluador.');
   });
 
   it('marks a case in doubt as a doubt and not as a hit', () => {
@@ -105,6 +105,6 @@ describe('TeamCasesComponent', () => {
   it('warns that the team is incomplete', () => {
     show({ incomplete: true, doubtfulCases: 0, cases: [] });
     expect(text()).toContain('Equipo incompleto');
-    expect(text()).toContain('solo con el evaluador A');
+    expect(text()).toContain('solo con el evaluador principal');
   });
 });

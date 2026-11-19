@@ -27,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -137,7 +137,11 @@ export class GoldenSetVersionsTabComponent {
       name: set.name,
       version: set.version,
       state: set.state,
-      stateText: this.i18n.t(`courses.calibration.states.${set.state}`),
+      stateText: translateOr(
+        this.i18n,
+        `courses.calibration.states.${set.state}`,
+        'common.unknownValue',
+      ),
       cases: this.casesText(set),
       unused: set.state === 'DRAFT',
     })),

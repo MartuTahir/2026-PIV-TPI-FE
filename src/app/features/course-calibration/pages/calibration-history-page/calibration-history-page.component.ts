@@ -27,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -300,7 +300,11 @@ export class CalibrationHistoryPageComponent {
   stateText(row: GenericTableRow): string {
     const state = row['state'] as RunState;
     const verdict = row['verdict'];
-    const text = this.i18n.t(`courses.calibration.run.state.${state}`);
+    const text = translateOr(
+      this.i18n,
+      `courses.calibration.run.state.${state}`,
+      'common.unknownValue',
+    );
     return verdict ? `${text} · ${this.i18n.t(String(verdict))}` : text;
   }
 
