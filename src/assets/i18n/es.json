@@ -38707,7 +38707,8 @@
           "noDataYear": {
             "title": "Todavía no hay XP en estos años",
             "description": "Cuando sumes XP, la vas a ver acá año a año."
-          }
+          },
+          "periodSummary": "{{ range }}, hasta el {{ to }}"
         },
         "error": {
           "title": "No pudimos cargar el resumen",

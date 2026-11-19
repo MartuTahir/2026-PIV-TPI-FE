@@ -162,6 +162,11 @@ export class CohortXpTimelineComponent {
     },
   });
 
+  protected readonly selectedTargetLabel = computed<string>(() => {
+    const val = this.selectedTarget();
+    return this.targetOptions().find(o => o.value === val)?.label ?? '';
+  });
+
   protected onUnitChange(unit: string): void {
     const validUnit = unit as XpPeriodUnit;
     this.periodUnit.set(validUnit);
