@@ -50,7 +50,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       </div>
 
       <div class="main">
-        <div class="meta">
+        <div class="meta" [attr.data-flash]="flashOn('status')">
           <generic-badge size="sm" appearance="solid" [tone]="status().tone">
             {{ auction().statusLabel }}
           </generic-badge>
@@ -81,7 +81,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       </div>
 
       <div class="facts">
-        <div class="bid">
+        <div class="bid" [attr.data-flash]="flashOn('bid')">
           <span class="bid-label">{{ auction().bidLabel }}</span>
           @if (auction().bidAmount !== null) {
             <span class="bid-value">
@@ -156,6 +156,11 @@ export class AuctionRowComponent {
   readonly readOnly = input(false);
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
+  /**
+   * Values of the list that just changed in a background read, as `<auctionId>:bid` or
+   * `<auctionId>:status`: this row tints its own.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly action = output<AuctionAction>();
 
@@ -166,6 +171,11 @@ export class AuctionRowComponent {
   protected readonly metaLine = computed(() =>
     [this.auction().typeLabel, this.auction().lotSummary].filter(Boolean).join(' · '),
   );
+
+  /** `data-flash` of the element that shows `field` of this auction: on while its flash lasts. */
+  protected flashOn(field: 'bid' | 'status'): 'true' | null {
+    return this.flash().has(`${this.auction().id}:${field}`) ? 'true' : null;
+  }
 
   protected coins(amount: number): string {
     return this.regionalFormat.number(amount);

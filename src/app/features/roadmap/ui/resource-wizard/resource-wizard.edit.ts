@@ -55,6 +55,7 @@ export function draftOfTarget(target: ResourceEditTarget, text = ''): ResourceDr
     textFormat: target.textFormat,
     markdown: isText && target.textFormat === 'markdown' ? text : '',
     html: isText && target.textFormat === 'html' ? text : '',
+    interactiveHtml: isText && target.textFormat === 'interactive' ? text : '',
   };
 }
 

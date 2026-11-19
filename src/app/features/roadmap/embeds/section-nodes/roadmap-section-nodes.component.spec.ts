@@ -359,14 +359,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(type?.textContent).not.toContain(node.name);
     });
 
-    it('adds the recovery profile to the type of a recovery node', () => {
+    it('shows a recovery node as «Recuperación de vida» without a type subtitle', () => {
       const { fixture, section, node } = firstNodeWhere(
         activity => activity.type === 'practical-challenge',
       );
       store().editActivity(section.id, node.id, { ...node, livesPolicy: 'RECOVERY' });
       fixture.detectChanges();
 
-      expect(typeTexts(fixture)).toContain('Desafío práctico - Recuperación de vida');
+      const rows = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li'),
+      );
+      const row = rows.find(item =>
+        item.textContent?.includes(spanishI18n().t('recovery.nodeTitle')),
+      );
+      expect(row).toBeTruthy();
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).not.toContain('Desafío práctico - Recuperación de vida');
     });
 
     it('names a challenge node by its kind of challenge', () => {
@@ -1624,6 +1632,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       fixture.detectChanges();
     }
+
+    it('marks a hovered recovery node with the danger outline class', () => {
+      const { fixture, section, node } = firstNodeWhere(
+        activity => activity.type === 'practical-challenge',
+      );
+      store().editActivity(section.id, node.id, { ...node, livesPolicy: 'RECOVERY' });
+      fixture.detectChanges();
+
+      const rows = rowsOf(fixture);
+      const recoveryRow = rows.find(row =>
+        row.textContent?.includes(spanishI18n().t('recovery.nodeTitle')),
+      );
+      if (!recoveryRow) throw new Error('the recovery row is not in the list');
+      hover(fixture, recoveryRow);
+
+      expect(recoveryRow.classList).toContain('dep-focus');
+      expect(recoveryRow.classList).toContain('dep-focus-recovery');
+    });
 
     it('only reacts to the pointer when it moves to another row, not across one row', () => {
       const { fixture, section, rows } = unitWithRule();

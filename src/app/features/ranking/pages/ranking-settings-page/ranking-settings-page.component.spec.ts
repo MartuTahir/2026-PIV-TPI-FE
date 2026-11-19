@@ -17,6 +17,7 @@ interface PreviewState {
   draft: WritableSignal<RankingSettings | undefined>;
   displayedPreview: WritableSignal<BackendStudentRankingView | undefined>;
   rows: Signal<GenericTableRow[]>;
+  fieldOptions: readonly { field: string; label: string }[];
   previewFieldHidden(row: GenericTableRow, key: string): boolean;
 }
 
@@ -74,6 +75,11 @@ describe('ranking settings threshold-only preview', () => {
     });
 
     expect(page.rows().map(row => row['id'])).toEqual(['p10']);
+  });
+
+  it('never offers the name of classmates as a visible field', () => {
+    // RF-RNK-03: a student only identifies their own row, whatever the teacher picks here.
+    expect(page.fieldOptions.map(option => option.field)).not.toContain('NAME');
   });
 
   it('updates blurred fields from the unsaved teacher selection', () => {

@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericDrawer } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -66,6 +68,18 @@ describe('ProfileDetailsCardComponent', () => {
     );
     if (!found) throw new Error(`No button with text "${text}"`);
     return found as HTMLElement;
+  }
+
+  function drawerDialog(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('generic-drawer [role="dialog"]');
+  }
+
+  function footerButton(root: HTMLElement, text: string): HTMLButtonElement {
+    const found = Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button')).find(
+      button => button.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`No footer button with text "${text}"`);
+    return found;
   }
 
   describe('read view', () => {
@@ -144,23 +158,41 @@ describe('ProfileDetailsCardComponent', () => {
   });
 
   describe('edit view', () => {
-    it('shows the form instead of the read view', () => {
-      const root = setUp(FILLED, true);
+    it('keeps the drawer closed with no form shown when editing is false', () => {
+      const root = setUp(FILLED, false);
 
-      expect(root.querySelector('form')).toBeTruthy();
-      expect(root.querySelector('dl')).toBeFalsy();
+      expect(drawerDialog(root)).toBeNull();
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.querySelector('dl')).toBeTruthy();
+    });
+
+    it('keeps the read view visible and opens the drawer with the form while editing', () => {
+      const root = setUp(FILLED, true);
+      const dialog = drawerDialog(root);
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+
+      expect(root.querySelector('dl')).toBeTruthy();
+      expect(buttonByText(root, 'Editar datos')).toBeTruthy();
+      expect(dialog).toBeTruthy();
+      expect(dialog?.querySelector('form#profile-details-form')).toBeTruthy();
+      expect(drawer.side()).toBe('right');
+      expect(drawer.size()).toBe('lg');
       expect(root.textContent).toContain('Guardar cambios');
       expect(root.textContent).toContain('Cancelar');
     });
 
-    it('puts Cancelar before Guardar cambios in one row, so Guardar stays at the right edge', () => {
+    it('puts Cancelar before Guardar cambios in the drawer footer, with ghost before primary', () => {
       const root = setUp(FILLED, true);
 
-      const labels = Array.from(root.querySelectorAll('.actions generic-button')).map(button =>
-        button.textContent?.trim(),
-      );
+      const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button'));
 
-      expect(labels).toEqual(['Cancelar', 'Guardar cambios']);
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Guardar cambios',
+      ]);
+      expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].classList.contains('tpi-btn-primary')).toBe(true);
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
@@ -171,12 +203,82 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentInstance.cancelled.subscribe(() => (cancelled = true));
       typeInto(root, '#profile-city', 'Rosario');
 
-      const nativeButton = buttonByText(root, 'Cancelar').querySelector('button');
-      expect(nativeButton?.getAttribute('type')).toBe('button');
-      nativeButton?.click();
+      const cancelButton = footerButton(root, 'Cancelar');
+      expect(cancelButton.getAttribute('type')).toBe('button');
+      cancelButton.click();
 
       expect(cancelled).toBe(true);
       expect(saved).toEqual([]);
+    });
+
+    it('emits cancelled when the drawer closes via the close button or openChange false', () => {
+      const root = setUp(FILLED, true);
+      let cancelledCount = 0;
+      fixture.componentInstance.cancelled.subscribe(() => cancelledCount++);
+
+      const closeButton = root.querySelector<HTMLButtonElement>(
+        'generic-drawer button[aria-label="Cerrar"]',
+      );
+      expect(closeButton).toBeTruthy();
+      closeButton?.click();
+      fixture.detectChanges();
+      expect(cancelledCount).toBe(1);
+
+      fixture.componentRef.setInput('editing', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('editing', true);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.directive(GenericDrawer))
+        .triggerEventHandler('openChange', false);
+      expect(cancelledCount).toBe(2);
+    });
+
+    it('does not emit cancelled and blocks dismissal while saving', () => {
+      const root = setUp(FILLED, true);
+      let cancelled = false;
+      fixture.componentInstance.cancelled.subscribe(() => (cancelled = true));
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(drawer.dismissable()).toBe(false);
+      expect(root.querySelector('generic-drawer button[aria-label="Cerrar"]')).toBeNull();
+
+      const cancelButton = footerButton(root, 'Cancelar');
+      const saveButton = footerButton(root, 'Guardando…');
+      expect(cancelButton.disabled).toBe(true);
+      expect(saveButton.disabled).toBe(true);
+      cancelButton.click();
+      fixture.debugElement
+        .query(By.directive(GenericDrawer))
+        .triggerEventHandler('openChange', false);
+
+      expect(cancelled).toBe(false);
+    });
+
+    it('wires the footer Save button as type="submit" for profile-details-form and submits', () => {
+      const root = setUp(ABROAD, true);
+      document.body.appendChild(root);
+      try {
+        const emitted: UpdateProfileDetailsRequest[] = [];
+        fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+        typeInto(root, '#profile-city', 'Rosario');
+
+        const saveButton = footerButton(root, 'Guardar cambios');
+        expect(saveButton.getAttribute('type')).toBe('submit');
+        expect(saveButton.getAttribute('form')).toBe('profile-details-form');
+        expect(saveButton.form).toBe(root.querySelector('form#profile-details-form'));
+
+        saveButton.click();
+        fixture.detectChanges();
+
+        expect(emitted).toEqual([{ city: 'Rosario' }]);
+      } finally {
+        root.remove();
+      }
     });
 
     it('closes without a request when nothing changed', () => {
@@ -424,10 +526,8 @@ describe('ProfileDetailsCardComponent', () => {
         vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
         fixture.componentRef.setInput('editing', true);
         fixture.detectChanges();
-        fixture.componentRef.setInput('editing', false);
-        fixture.detectChanges();
 
-        expect(root.textContent).toContain('GMT-04:00 · Chile');
+        expect(comboboxField(root, 'timeZone').value).toContain('GMT-04:00 · Chile');
       } finally {
         vi.useRealTimers();
       }

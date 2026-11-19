@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   booleanAttribute,
+  computed,
   inject,
   input,
   signal,
@@ -13,6 +14,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { contentErrorMessage } from '../../data-access/course-content-error';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -46,6 +48,7 @@ export class CohortMaterialCreatePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
 
   readonly cohortId = input<string>();
   readonly returnUrl = input<string>();
@@ -55,8 +58,16 @@ export class CohortMaterialCreatePageComponent {
   readonly nodeDraft = input(false, { transform: booleanAttribute });
   readonly uploading = signal(false);
   readonly requestError = signal('');
+  readonly canPublishInteractiveHtml = computed(() =>
+    this.permissions.can('publishInteractiveHtml'),
+  );
   publishFile(file: File): void {
     this.publish({ type: 'FILE', title: file.name, file });
+  }
+
+  publishInteractiveHtml(file: File): void {
+    if (!this.canPublishInteractiveHtml() || !this.sectionId()) return;
+    this.publish({ type: 'HTML_INTERACTIVE', title: file.name, file });
   }
 
   publishExternal(value: ExternalContentFormValue): void {

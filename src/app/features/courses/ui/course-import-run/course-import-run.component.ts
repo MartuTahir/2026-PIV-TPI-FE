@@ -263,6 +263,59 @@ export class CourseImportRunComponent implements OnInit {
     });
   });
 
+  /** The publish steps of the practical challenges: the ones that wait for a repository. */
+  private readonly practicalPublishes = computed(() => {
+    const practicalRefs = new Set(
+      this.elements()
+        .filter(element => element.kind === 'practical')
+        .map(element => element.ref),
+    );
+    return this.elements().filter(
+      element => element.kind === 'publish' && practicalRefs.has(element.ref),
+    );
+  });
+
+  /** Practical publications waiting right now for their repository to be ready. */
+  readonly waitingPracticals = computed(
+    () => this.practicalPublishes().filter(element => element.status === 'running').length,
+  );
+  readonly practicalsTotal = computed(() => this.practicalPublishes().length);
+  readonly practicalsReady = computed(
+    () => this.practicalPublishes().filter(element => element.status === 'done').length,
+  );
+
+  /** The notice is visible only while at least one practical publication is waiting. */
+  readonly showPracticalWait = computed(() => this.running() && this.waitingPracticals() > 0);
+
+  /**
+   * Percent of the import's steps already resolved, practical publications included, so it reaches
+   * 100 only when the last step is. There is no percent from the backend: it is computed from the
+   * steps, and while the run goes on it never rounds up to 100.
+   */
+  readonly progressPercent = computed(() => {
+    const total = this.total();
+    if (total === 0) return 0;
+    const percent = Math.round((this.settledCount() / total) * 100);
+    return this.running() ? Math.min(percent, 99) : percent;
+  });
+
+  readonly practicalWaitText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${RUN_KEYS}.practicalWait.count`, {
+      ready: this.practicalsReady(),
+      total: this.practicalsTotal(),
+    });
+  });
+
+  /** What leaving asks: the common warning, or the one about practicals still being prepared. */
+  readonly leaveMessage = computed(() => {
+    this.i18n.lang();
+    const waiting = this.waitingPracticals();
+    return waiting > 0
+      ? this.i18n.t(`${RUN_KEYS}.leavePracticalsMessage`, { count: waiting })
+      : this.i18n.t(`${RUN_KEYS}.leaveMessage`);
+  });
+
   /** Only a completed import with nothing pending may say the course is complete. */
   readonly isComplete = computed(
     () =>

@@ -129,4 +129,18 @@ describe('AuctionCardComponent', () => {
 
     expect(root.querySelector('.rules-rebid')).toBeNull();
   });
+
+  it('tints its best bid and its status only for changes of its own auction', async () => {
+    const root = await render();
+    fixture.componentRef.setInput('flash', new Set(['other:bid', 'a1:status']));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.figure')?.getAttribute('data-flash')).toBeNull();
+
+    fixture.componentRef.setInput('flash', new Set(['a1:bid']));
+    fixture.detectChanges();
+    expect(root.querySelector('.figure')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBeNull();
+  });
 });

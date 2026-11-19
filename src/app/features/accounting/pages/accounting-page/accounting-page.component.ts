@@ -71,11 +71,7 @@ import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
-import {
-  lastAccessedCourseId,
-  recordCourseAccess,
-} from '../../../courses/data-access/course-access.util';
-import { courseSwitcherNames } from './course-switcher-names';
+import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
 import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
@@ -99,10 +95,6 @@ import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
@@ -183,7 +175,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    CourseSwitcherComponent,
     GenericPageLoading,
     GenericNavTabLink,
     GenericNavTabs,
@@ -309,6 +300,18 @@ export class AccountingPageComponent {
       if (!courseId) return;
       this.rememberedCourse.set(courseId);
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
+    });
+    // The course pill of the topbar reads the course from the URL, so the address always names the
+    // course the page shows, also when it was resolved from the last one seen.
+    effect(() => {
+      const courseId = this.activeCourseId();
+      if (!courseId || courseId === this.courseParam()) return;
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { course: courseId },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
     });
 
     // One page draws the three views, so the shell keeps the scroll of the view left behind
@@ -516,18 +519,6 @@ export class AccountingPageComponent {
   >({
     source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
     computation: ({ resource }) => resource,
-  });
-
-  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
-    this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
-  });
-
-  /** Name of the picked course in the picker: the same one its menu entry shows. */
-  protected readonly switcherName = computed(() => {
-    const id = this.selected()?.courseId;
-    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
   });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
@@ -818,20 +809,6 @@ export class AccountingPageComponent {
     if (courseId) {
       void this.router.navigate(['/courses', courseId, 'market']);
     }
-  }
-
-  protected onCourseChange(courseId: string): void {
-    if (courseId === this.activeCourseId()) {
-      return;
-    }
-    // The picked course is the one opened last: Billetera, Tienda and the rest open it next time.
-    recordCourseAccess(courseId);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      // Another course is no longer the one of the challenge the student came from.
-      queryParams: { course: courseId, returnTo: null, row: null },
-      queryParamsHandling: 'merge',
-    });
   }
 
   protected reloadCourse(): void {

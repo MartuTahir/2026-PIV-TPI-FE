@@ -21,33 +21,16 @@
   display: none;
 }
 
+/* The evidence panel already spaces its own sections: keep the outer tab compact. */
+.telemetry-panel {
+  gap: var(--space-3);
+}
+
+.telemetry-panel app-evidence-panel-page {
+  --page-gap: var(--space-3);
+}
+
 /* The title on the left; an action of the tab, when it has one, on the same row at the right. */
-.tab-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.tab-intro h2 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--fs-h2);
-}
-
-.tab-intro .title-row h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.tab-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
 .head {
   display: grid;
   justify-items: start;
@@ -250,6 +233,19 @@ app-review-metrics {
   gap: var(--space-2) var(--space-4);
 }
 
+/* Holds the disclosure and the hint laid over its header, right after the title. */
+.ai-disclosure {
+  position: relative;
+}
+
+/* Laid over the disclosure header at the end of its title (HelpHintBesideTitleDirective places it). */
+.ai-help {
+  position: absolute;
+  z-index: 2;
+  margin-left: var(--space-2);
+  visibility: hidden;
+}
+
 .ai-meta {
   display: flex;
   flex-wrap: wrap;
@@ -269,178 +265,25 @@ app-review-metrics {
   white-space: nowrap;
 }
 
-.summary-card-shell {
-  position: relative;
-  display: block;
-}
-
-.summary-card {
-  display: grid;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-6);
-}
-
-@media (width <= 40rem) {
-  .summary-card {
-    padding: var(--space-4);
-  }
-}
-
-/* Head: the same as the verdict card of the review tab (symbol, small label, big verdict). */
-.summary-heading {
+/* The unique facts of the attempt: time, limit, delivery and penalty, under the result card. */
+.summary-facts {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.summary-status {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  color: var(--tpi-success);
-  background: color-mix(in srgb, var(--tpi-success) 14%, transparent);
-  border: var(--border-width) solid color-mix(in srgb, var(--tpi-success) 40%, transparent);
-  border-radius: 50%;
-}
-
-.summary-status.is-failed {
-  color: var(--tpi-danger);
-  background: color-mix(in srgb, var(--tpi-danger) 14%, transparent);
-  border-color: color-mix(in srgb, var(--tpi-danger) 40%, transparent);
-}
-
-.summary-heading-copy {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.summary-eyebrow {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.summary-verdict {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.summary-note {
-  margin: 0;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
 
-/* The four figures: equal columns with a vertical rule between them, none before the first. */
-.summary-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.summary-kpi {
-  min-width: 0;
-  padding-inline: var(--space-5);
-  border-inline-start: 1px solid var(--tpi-border);
-}
-
-.summary-kpi:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-
-/* What it earned: one inner box a level below the card, one row that wraps. The figures spread
-   over the whole width (label at the start, items at the end) instead of piling up on one side. */
-.summary-earned {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  background: var(--tpi-bg);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-.summary-earned.has-lives {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.summary-earned-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.earned-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-lead);
-}
-
-.earned-value {
-  font-family: var(--font-mono);
+.summary-facts strong {
+  color: var(--tpi-text);
   font-variant-numeric: tabular-nums;
 }
 
-.earned-xp .earned-value {
-  color: var(--tpi-warning);
-}
-
-.earned-coins .earned-value {
-  color: var(--accent-gold);
-}
-
-.earned-unit {
-  color: var(--tpi-text-secondary);
-}
-
-/* A zero or a value that does not apply stays in the row, dimmed, so the row keeps its shape. */
-.earned-item.is-empty {
-  color: var(--tpi-text-secondary);
-}
-
-.earned-item.is-empty generic-item-icon,
-.earned-item.is-empty generic-icon {
-  opacity: 0.5;
-}
-
-/* The consumed items go to the right edge, and under the rest when the row wraps. */
-.earned-items {
+.earned-chips {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
-}
-
-/* With consumed items the row re-flows: they take a line of their own under the figures. */
-.summary-earned.has-items .earned-items {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--tpi-border);
-}
-
-.earned-chips {
-  display: grid;
-  grid-column: 2 / -1;
-  grid-auto-flow: row dense;
-  grid-template-columns: subgrid;
-  gap: var(--space-4);
-  margin: 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -455,70 +298,4 @@ app-review-metrics {
   border-radius: var(--radius-card);
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.earned-chip.is-xp {
-  grid-column: 1;
-}
-
-.earned-chip.is-coins {
-  grid-column: 2;
-}
-
-/* The shield sits in the lives column: it protects the life shown right above it. */
-.summary-earned.has-lives .earned-chip.is-shield {
-  grid-column: 3;
-}
-
-@media (width <= 48rem) {
-  .summary-earned,
-  .summary-earned.has-lives {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .summary-earned.has-items .earned-items {
-    display: flex;
-    flex: 1 1 100%;
-  }
-
-  .earned-chips {
-    display: flex;
-    flex-wrap: wrap;
-  }
-}
-
-/* Under 768px the strip is two by two: the rule that was vertical turns horizontal on the second row. */
-@media (width <= 48rem) {
-  .summary-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-4);
-  }
-
-  .summary-kpi:nth-child(odd) {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
-
-  .summary-kpi:nth-child(n + 3) {
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--tpi-border);
-  }
-}
-
-/* Under 400px, one column, a horizontal rule between figures. */
-@media (width <= 25rem) {
-  .summary-kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary-kpi:nth-child(n) {
-    padding-inline: 0;
-    border-inline-start: 0;
-  }
-
-  .summary-kpi:nth-child(n + 2) {
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--tpi-border);
-  }
 }
