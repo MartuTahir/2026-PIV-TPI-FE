@@ -2452,6 +2452,7 @@ export class PracticalReviewPageComponent {
       loading: 'practicalReview.states.loading',
       error: 'practicalReview.states.error.title',
       notCorrected: 'practicalReview.states.notCorrected.title',
+      awaitingAi: 'practicalReview.states.awaitingAi.title',
       hidden: 'practicalReview.states.hidden.title',
       lifePending: 'practicalReview.states.lifePending.title',
       lifeUnconfirmed: 'practicalReview.states.lifeUnconfirmed.title',
