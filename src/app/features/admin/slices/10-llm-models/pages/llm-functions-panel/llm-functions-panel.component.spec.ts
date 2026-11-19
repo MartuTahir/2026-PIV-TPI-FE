@@ -44,6 +44,7 @@ import {
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
 import { ByokModelsService } from '../../data-access/byok-models.service';
+import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
@@ -232,6 +233,13 @@ describe('LlmFunctionsPanelComponent', () => {
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
         { provide: ByokModelsService, useValue: byokApi },
+        {
+          provide: EvaluationTeamService,
+          useValue: {
+            resource: () => fakeHttpResource<unknown>(undefined),
+            assign: vi.fn(() => of({})),
+          },
+        },
         {
           provide: PracticalGraderModelsService,
           useValue: { resource: () => fakeHttpResource<unknown>([]), save: vi.fn(() => of([])) },

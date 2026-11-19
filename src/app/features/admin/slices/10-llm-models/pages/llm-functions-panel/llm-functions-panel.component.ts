@@ -100,6 +100,7 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
+import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
 import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
@@ -188,6 +189,7 @@ interface OpenFunctionChat {
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
+    EvaluationTeamSectionComponent,
     PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
@@ -311,6 +313,8 @@ export class LlmFunctionsPanelComponent {
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
   /** The models admitted for practical grading are chosen on the general global page only. */
   readonly showsPracticalGraderModels = computed(() => this.isOverview());
+  /** The team of the organization is only edited from the platform overview. */
+  readonly showsEvaluationTeam = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
