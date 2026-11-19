@@ -21,7 +21,8 @@
           {{ 'challengeNodeCreate.rulesStep.difficultyLabel' | t }}
         </span>
         <generic-segmented
-          size="sm"
+          size="md"
+          fullWidth
           [label]="'challengeNodeCreate.rulesStep.difficultyLabel' | t"
           [options]="difficultyOptions()"
           [value]="difficulty()"
@@ -83,7 +84,6 @@
 
     @if (settings().itemsAllowed) {
       <generic-disclosure
-        density="compact"
         chevron="start"
         [title]="'challengeNodeCreate.rulesStep.itemsTitle' | t"
         [summary]="itemsSummary()"
@@ -94,7 +94,6 @@
     }
 
     <generic-disclosure
-      density="compact"
       chevron="start"
       [title]="'challengeNodeCreate.rulesStep.attemptsTitle' | t"
       [summary]="attemptsSummary()"
@@ -135,13 +134,14 @@
       </div>
     </generic-disclosure>
 
-    <generic-disclosure
-      density="compact"
-      chevron="start"
-      [title]="'challengeNodeCreate.rulesStep.aiTitle' | t"
-      [summary]="'challengeNodeCreate.rulesStep.aiSummary' | t"
-    >
-      <ng-content select="[rulesAi]" />
-    </generic-disclosure>
+    @if (aiShown()) {
+      <generic-disclosure
+        chevron="start"
+        [title]="'challengeNodeCreate.rulesStep.aiTitle' | t"
+        [summary]="'challengeNodeCreate.rulesStep.aiSummary' | t"
+      >
+        <ng-content select="[rulesAi]" />
+      </generic-disclosure>
+    }
   </div>
 </generic-section-card>

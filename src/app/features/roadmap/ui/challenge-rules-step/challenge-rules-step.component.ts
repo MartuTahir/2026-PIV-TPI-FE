@@ -87,6 +87,8 @@ export class ChallengeRulesStepComponent {
   readonly timeLimitMax = input<number | null>(null);
   /** The lives option the page shows, for the attempts summary. */
   readonly livesLabel = input('');
+  /** Whether the course has AI; without it the «Inteligencia artificial» section is not shown. */
+  readonly aiShown = input(true);
   readonly disabled = input(false);
 
   /** «Permitir» or «No permitir» store items: the page keeps the effects chosen before. */

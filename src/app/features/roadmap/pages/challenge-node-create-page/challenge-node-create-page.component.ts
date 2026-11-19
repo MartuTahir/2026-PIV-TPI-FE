@@ -2405,7 +2405,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { label: s('lives'), value: this.livesLabel() },
       { label: r('retries'), value: this.form.retries() },
       { label: r('timeLimit'), value: reviewTimeLimit(settings, t) },
-      { label: r('ai'), value: this.reviewAi().join(' · ') || r('aiOff') },
+      // A course without AI has no AI rule to review (as «Reglas» does not show it).
+      ...(this.aiHidden()
+        ? []
+        : [{ label: r('ai'), value: this.reviewAi().join(' · ') || r('aiOff') }]),
       {
         label: r('items'),
         value: settings.itemsAllowed

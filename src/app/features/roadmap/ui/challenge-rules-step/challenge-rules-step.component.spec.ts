@@ -26,6 +26,7 @@ import { ChallengeRulesStepComponent } from './challenge-rules-step.component';
       [retryChoices]="[0, 1, 2, 3]"
       [timeLimitMax]="timeLimitMax()"
       livesLabel="Consume una vida si desaprueba"
+      [aiShown]="aiShown()"
       (itemsAllowedChange)="itemsAllowed.push($event)"
       (resetDefaults)="resets = resets + 1"
     >
@@ -42,6 +43,7 @@ class TestHostComponent {
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly retries = signal('0');
   readonly timeLimitMax = signal<number | null>(120);
+  readonly aiShown = signal(true);
   readonly itemsAllowed: boolean[] = [];
   resets = 0;
 }
@@ -180,5 +182,13 @@ describe('ChallengeRulesStepComponent', () => {
 
     step.resetDefaults.emit();
     expect(host.resets).toBe(1);
+  });
+
+  it('leaves out the AI section when the course has no AI', () => {
+    host.aiShown.set(false);
+    fixture.detectChanges();
+
+    expect(query('.projected-ai')).toBeNull();
+    expect(query('.projected-lives')).not.toBeNull();
   });
 });

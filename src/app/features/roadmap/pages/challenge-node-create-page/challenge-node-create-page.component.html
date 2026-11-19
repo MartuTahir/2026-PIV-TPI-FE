@@ -423,6 +423,7 @@
                   [retriesError]="form.retriesError()"
                   [timeLimitMax]="timeLimitMax"
                   [livesLabel]="livesLabel()"
+                  [aiShown]="!aiHidden()"
                   [disabled]="saving() || challengeLocked()"
                   (itemsAllowedChange)="setItemsAllowed($event ? 'on' : 'off')"
                   (resetDefaults)="resetRules()"
