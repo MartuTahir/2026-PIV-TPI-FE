@@ -608,6 +608,24 @@
             [ngTemplateOutlet]="editorForms"
             [ngTemplateOutletContext]="{ $implicit: state }"
           />
+          <!-- Figma 2.11a: the category is optional; with none in the course it says how to make one. -->
+          <div class="add-category">
+            <div class="add-category-row">
+              <generic-select
+                class="add-category-select"
+                [label]="'myQuiz.wizard.panel.category' | t"
+                [options]="stagedCategoryOptions()"
+                [value]="stagedCategory()"
+                (valueChange)="setStagedCategory($event)"
+              />
+              <generic-button variant="secondary" size="sm" (click)="categoriesOpen.set(true)">
+                {{ 'myQuiz.bank.createCategory' | t }}
+              </generic-button>
+            </div>
+            @if (courseCategories().length === 0) {
+              <p class="add-write-hint">{{ 'myQuiz.wizard.panel.noCategoriesHint' | t }}</p>
+            }
+          </div>
           @if (editorProblems().length) {
             <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
               <ul class="editor-problems">

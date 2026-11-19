@@ -74,6 +74,7 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
           class="picked"
           density="compact"
           [title]="'myQuiz.wizard.panel.picked' | t: { count: picked().length }"
+          [summary]="'myQuiz.wizard.panel.view' | t"
         >
           @if (picked().length === 0) {
             <p class="none">{{ 'myQuiz.wizard.panel.pickedNone' | t }}</p>

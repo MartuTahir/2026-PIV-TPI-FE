@@ -7847,6 +7847,10 @@
         "tabsLabel": "Cómo agregar preguntas",
         "picked": "Elegidas ({{ count }})",
         "pickedNone": "Ninguna todavía",
+        "view": "Ver",
+        "category": "Categoría (opcional)",
+        "noCategory": "Sin categoría",
+        "noCategoriesHint": "Todavía no tenés categorías. Podés crear una acá, sin salir del formulario.",
         "origin": {
           "write": "Escribir",
           "bank": "Banco",

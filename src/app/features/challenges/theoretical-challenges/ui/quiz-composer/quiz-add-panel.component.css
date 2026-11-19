@@ -4,6 +4,36 @@
   gap: var(--space-4);
 }
 
+/* Figma 2.11a: the three ways to add are equal buttons across the panel, the open one filled.
+   The kit draws its tab strip as underlined tabs; this restyles its buttons. */
+.add-panel generic-tabs ::ng-deep .tpi-tabs {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  overflow: visible;
+  box-shadow: none;
+}
+
+.add-panel generic-tabs ::ng-deep .tpi-tab {
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width, 1px) solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+}
+
+.add-panel generic-tabs ::ng-deep .tpi-tab::after {
+  display: none;
+}
+
+.add-panel generic-tabs ::ng-deep .tpi-tab[aria-selected='true'] {
+  border-color: var(--accent-primary-fill);
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
 .none,
 .picked-origin {
   margin: 0;

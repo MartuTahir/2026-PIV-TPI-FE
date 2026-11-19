@@ -1384,6 +1384,26 @@ describe('ComposeQuizPageComponent', () => {
       expect(createItem).not.toHaveBeenCalled();
     });
 
+    it('gives the question written in the panel the category picked there, and clears it for the next', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categoría.');
+      editorForm().openInstructions.set('Justificá.');
+      page.setStagedCategory('7');
+      expect(page.stagedCategory()).toBe('7');
+
+      page.confirmEditor();
+      fixture.detectChanges();
+      page.confirmPicked();
+
+      const draft = page.selected()[0] as { kind: string; request: { categoryIds?: number[] } };
+      expect(draft.kind).toBe('draft');
+      expect(draft.request.categoryIds).toEqual([7]);
+      expect(page.stagedCategory()).toBe('');
+    });
+
     it('takes a question out of «Elegidas» with its ✕', async () => {
       await start();
       page.openAddPanel();

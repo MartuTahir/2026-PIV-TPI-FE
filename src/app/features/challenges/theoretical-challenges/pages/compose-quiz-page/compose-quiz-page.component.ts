@@ -936,12 +936,28 @@ export class ComposeQuizPageComponent {
   );
   /** The side panel of the categories of the course is open. */
   readonly categoriesOpen = signal(false);
+
+  /** The select of the panel: one category, or none (an empty value). */
+  setStagedCategory(value: string): void {
+    this.bankCategoryIds.set(value ? [Number(value)] : []);
+  }
   /** The categories of the course, for the question being written into the bank. */
   readonly courseCategories = computed(() =>
     this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
   );
   /** The categories chosen for the question being written into the bank; none is fine. */
   readonly bankCategoryIds = signal<number[]>([]);
+  /** The category of the question written in the «Agregar preguntas» panel: one, or none. */
+  readonly stagedCategory = computed(() => String(this.bankCategoryIds()[0] ?? ''));
+  readonly stagedCategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('myQuiz.wizard.panel.noCategory') },
+      ...categoryRows(this.courseCategories())
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({ value: String(category.id), label: category.name })),
+    ];
+  });
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -2291,13 +2307,15 @@ export class ComposeQuizPageComponent {
     }
     if (state.staged) {
       // «Agregar esta pregunta»: it waits in «Elegidas», and the form is blank for the next one.
+      const categoryIds = this.bankCategoryIds();
+      this.bankCategoryIds.set([]);
       this.pickedDrafts.update(list => [
         ...list,
         {
           kind: 'draft',
           key: `draft-${++this.draftSequence}`,
           type: state.type!,
-          request,
+          request: categoryIds.length > 0 ? { ...request, categoryIds } : request,
           pointsInput: '',
           locked: false,
         },

@@ -243,3 +243,20 @@ button.add-row.tone-gold.tpi-btn-ghost:hover {
   gap: var(--space-2);
   font-weight: 700;
 }
+
+/* «Agregar preguntas» panel (Figma 2.11a): a heading is a plain label, required ones starred. */
+:host-context(.add-write) .legend-icon {
+  display: none;
+}
+
+:host-context(.add-write) .section-legend {
+  margin-bottom: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+:host-context(.add-write) .answer-section .legend-text::after {
+  margin-inline-start: 0.25em;
+  color: var(--tpi-danger);
+  content: '*';
+}
