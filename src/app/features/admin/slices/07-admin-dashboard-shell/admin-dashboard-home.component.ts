@@ -849,7 +849,8 @@ export class AdminDashboardHomeComponent {
   );
 
   private readonly whitelistRequests = rxResource({
-    params: () => (this.canManageWhitelist() ? true : undefined),
+    // Only the ADMIN overview counts them: the GESTOR home reads the same page on its own.
+    params: () => (this.isAdmin() && this.canManageWhitelist() ? true : undefined),
     stream: () =>
       this.adminUsers.listWhitelistRequestsPage({ status: 'PENDING', size: 1, quiet: true }),
   });
