@@ -812,7 +812,7 @@
         [coins]="coins()"
         [experienceBreakdown]="current()?.experienceBreakdown ?? null"
         [breakdownLoading]="breakdownLoading() || correctionLoading()"
-        [breakdownFailed]="breakdownFailed() || !!correctionFailure()"
+        [breakdownFailed]="breakdownFailed()"
         [ruleGraded]="ruleGraded()"
         [labelsLoading]="llmCriteria.isLoading()"
         [labelsFailed]="!!llmCriteria.error()"
