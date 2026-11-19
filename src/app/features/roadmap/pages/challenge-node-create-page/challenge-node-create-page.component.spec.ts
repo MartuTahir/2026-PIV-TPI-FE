@@ -2841,6 +2841,70 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
     });
 
+    it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: true });
+      expect(store.updateAvailability).toHaveBeenCalledWith(
+        'node-1',
+        true,
+        expect.any(Function),
+        expect.any(Function),
+        { silent: true },
+      );
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      store.addActivityAfterPrevious.mockImplementationOnce((_unit, _dto, _onOk, onError) =>
+        onError?.({ status: 409, backendCode: 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' }),
+      );
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: true });
+      expect(store.addActivityAfterPrevious.mock.calls[1][1]).toMatchObject({ available: false });
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+      expect(store.updateAvailability).toHaveBeenCalledWith(
+        'node-1',
+        true,
+        expect.any(Function),
+        expect.any(Function),
+        { silent: true },
+      );
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
+    });
+
+    it('does not retry a node the teacher left off when the roadmap refuses it (#2864)', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failNode = true;
+      store.nodeError = { status: 409, backendCode: 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' };
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(page.errorMessage()).not.toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('keeps the challenge a draft when the teacher unchecks the box', async () => {
       fillTheoretical();
       reachReview();
