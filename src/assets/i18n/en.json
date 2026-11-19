@@ -27805,6 +27805,10 @@
       "notStarted": "The attempt never started: no academic time was consumed.",
       "startAgain": "Back to the challenge",
       "recheck": "Check again",
+      "startFailures": {
+        "PRACTICAL_BUG_FIX_BASELINE_NOT_READY": "The challenge is not ready to start yet: the teacher still has to finish preparing it. Try again in a few minutes.",
+        "PRACTICAL_STUDENT_GIT_NOT_CONFIGURED": "To start this attempt you need to link your GitHub account. Link it in your settings and try again."
+      },
       "reasons": {
         "PREPARATION_TIMEOUT": "Repository preparation exceeded the 2-minute limit.",
         "PROVIDER_TERMINAL_FAILURE": "The Git provider rejected the repository creation.",

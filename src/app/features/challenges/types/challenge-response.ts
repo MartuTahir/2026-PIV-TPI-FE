@@ -65,6 +65,14 @@ export interface AttemptLifecycleResponse {
   provisioningPhase?: ProvisioningPhase | null;
   startedAt?: string | null;
   expiresAt?: string | null;
+  /**
+   * Stable code of why Practical refused to prepare the repository, when it did (for example
+   * `PRACTICAL_BUG_FIX_BASELINE_NOT_READY`). Absent when there is none: successful attempts, and
+   * older Motors that do not send it.
+   */
+  workspacePreparationError?: string | null;
+  /** HTTP status of that refusal; absent together with `workspacePreparationError`. */
+  workspacePreparationHttpStatus?: number | null;
 }
 
 /**

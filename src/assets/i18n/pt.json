@@ -27805,6 +27805,10 @@
       "notStarted": "A tentativa não chegou a começar: nenhum tempo acadêmico foi consumido.",
       "startAgain": "Voltar ao desafio",
       "recheck": "Verificar novamente",
+      "startFailures": {
+        "PRACTICAL_BUG_FIX_BASELINE_NOT_READY": "O desafio ainda não está pronto para começar: o professor precisa terminar de prepará-lo. Tente de novo em alguns minutos.",
+        "PRACTICAL_STUDENT_GIT_NOT_CONFIGURED": "Para começar esta tentativa você precisa vincular sua conta do GitHub. Vincule-a nas suas configurações e tente de novo."
+      },
       "reasons": {
         "PREPARATION_TIMEOUT": "A preparação do repositório ultrapassou o limite de 2 minutos.",
         "PROVIDER_TERMINAL_FAILURE": "O provedor Git recusou a criação do repositório.",
