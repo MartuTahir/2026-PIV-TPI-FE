@@ -114,9 +114,7 @@ describe('assistant usage budget validation', () => {
   it('accepts unlimited without a value and whole numbers inside the range', () => {
     expect(budgetIssueOf({ mode: 'unlimited', value: '' })).toBeNull();
     expect(budgetIssueOf({ mode: 'custom', value: '1' })).toBeNull();
-    expect(
-      budgetIssueOf({ mode: 'custom', value: String(ASSISTANT_USAGE_BUDGET_MAX) }),
-    ).toBeNull();
+    expect(budgetIssueOf({ mode: 'custom', value: String(ASSISTANT_USAGE_BUDGET_MAX) })).toBeNull();
   });
 
   it('rejects an empty custom value, zero, decimals, text and values over the ceiling', () => {
