@@ -173,6 +173,39 @@ describe('EvidenceAiUsageComponent', () => {
     expect(text).toContain('rechazó 1 pedidos');
   });
 
+  it('shows turns and steps used against the allowed budget', async () => {
+    const root = await answer({
+      ...USAGE,
+      ai_budget: { turns_used: 3, turns_max: 5, steps_used: 120, steps_max: 500 },
+    });
+
+    expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toMatch(/3\s*\/ 5/);
+    expect(root.querySelector('[data-testid="ai-budget-steps"]')?.textContent).toMatch(
+      /120\s*\/ 500/,
+    );
+  });
+
+  it('reads a null maximum as unlimited', async () => {
+    const root = await answer({
+      ...USAGE,
+      ai_budget: { turns_used: 3, turns_max: null, steps_used: 120, steps_max: 500 },
+    });
+
+    expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toContain(
+      'sin límite',
+    );
+    expect(root.querySelector('[data-testid="ai-budget-steps"]')?.textContent).toMatch(
+      /120\s*\/ 500/,
+    );
+  });
+
+  it('shows no budget stats without ai_budget', async () => {
+    const root = await answer(USAGE);
+
+    expect(root.querySelector('[data-testid="ai-budget-turns"]')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-budget-steps"]')).toBeNull();
+  });
+
   it('draws the code origin as a stacked bar with the lines of each origin', async () => {
     const root = await answer(USAGE);
 
