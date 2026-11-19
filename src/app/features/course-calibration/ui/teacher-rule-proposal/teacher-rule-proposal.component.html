@@ -22,9 +22,6 @@
             : 'practicalReview.aiGradeReview.rule.errors.load.' + problem.kind
           ) | t
         }}
-        @if (problem.detail) {
-          <span class="detail">{{ problem.detail }}</span>
-        }
       </generic-callout>
     </div>
     <div class="actions">
@@ -86,9 +83,6 @@
               : 'practicalReview.aiGradeReview.rule.errors.decide.' + problem.kind
             ) | t
           }}
-          @if (problem.detail) {
-            <span class="detail">{{ problem.detail }}</span>
-          }
         </generic-callout>
       </div>
     }

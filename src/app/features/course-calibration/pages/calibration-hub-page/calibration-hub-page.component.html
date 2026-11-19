@@ -103,7 +103,7 @@
               run.state === 'PASSED' ? 'success' : run.state === 'FAILED' ? 'danger' : 'neutral'
             "
           >
-            {{ 'calibrationFlow.hub.lastRunState.' + run.state | t }}
+            {{ 'calibrationFlow.hub.lastRunState.' + run.state | tOr: 'common.unknownValue' }}
           </generic-badge>
           <a [routerLink]="[...scope.hubLink(), 'runs', run.id]">
             {{ 'calibrationFlow.hub.lastRunSee' | t }}

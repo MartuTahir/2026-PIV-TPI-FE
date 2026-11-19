@@ -24,7 +24,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { TOrPipe, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -91,6 +91,7 @@ export type HubStatus =
     HelpHintComponent,
     RouterLink,
     TeacherRulesPanelComponent,
+    TOrPipe,
     TPipe,
   ],
   templateUrl: './calibration-hub-page.component.html',

@@ -623,15 +623,6 @@ describe('LaunchCalibrationPageComponent', () => {
     it('lists the scores of the last ended run, case by case and criterion', () => {
       expect(page.editRows()).toEqual([
         {
-          key: 'c1|autonomia',
-          caseId: 'c1',
-          caseLabel: 'Caso 1',
-          dimension: 'autonomia',
-          criterion: 'autonomia',
-          evaluator: 71,
-          original: 70,
-        },
-        {
           key: 'c1|claridad',
           caseId: 'c1',
           caseLabel: 'Caso 1',
@@ -639,6 +630,15 @@ describe('LaunchCalibrationPageComponent', () => {
           criterion: 'Claridad',
           evaluator: 62,
           original: 80,
+        },
+        {
+          key: 'c1|autonomia',
+          caseId: 'c1',
+          caseLabel: 'Caso 1',
+          dimension: 'autonomia',
+          criterion: 'Sin nombre',
+          evaluator: 71,
+          original: 70,
         },
       ]);
       expect(page.editPosition()).toEqual({ n: 1, total: 1 });

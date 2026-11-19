@@ -26,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../core/i18n';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
@@ -448,7 +448,7 @@ export class CalibrationRunPageComponent {
     if (!run) return '';
     return run.state === 'RUNNING'
       ? this.i18n.t('calibrationFlow.run.running', { progress: run.progress ?? 0 })
-      : this.i18n.t(`calibrationFlow.run.state.${run.state}`);
+      : translateOr(this.i18n, `calibrationFlow.run.state.${run.state}`, 'common.unknownValue');
   }
 
   stateTone(): Tone {

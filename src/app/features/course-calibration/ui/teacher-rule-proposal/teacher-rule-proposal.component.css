@@ -30,11 +30,6 @@
   padding-inline-start: var(--space-4);
 }
 
-.detail {
-  display: block;
-  margin-block-start: var(--space-1);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

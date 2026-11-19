@@ -33,8 +33,8 @@ describe('server errors by path', () => {
       step: 'levels',
       index: 1,
       where: {
-        key: 'calibrationFlow.problems.whereLevel',
-        params: { criterion: 'Corrección técnica', level: 'medium' },
+        key: 'calibrationFlow.problems.whereLevel.medium',
+        params: { criterion: 'Corrección técnica' },
       },
       what: { key: 'calibrationFlow.problems.required.example' },
     });
