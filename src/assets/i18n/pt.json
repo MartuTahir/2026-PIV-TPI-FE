@@ -2313,7 +2313,7 @@
       "skipped": "Ignorados",
       "testsNote": "Mostramos só o resumo que a entrega informa: os testes não são executados daqui.",
       "summaryFallback": "Detalhes da entrega congelada",
-      "desktopSummary": "Revisão no Desktop",
+      "desktopSummary": "Revisão no app de desktop",
       "notAvailable": "—",
       "loading": "Carregando o pacote da entrega...",
       "errorTitle": "Não foi possível carregar o pacote da entrega",
@@ -2322,7 +2322,7 @@
       "emptyBody": "Quando o aluno entregar, o pacote de revisão ficará disponível aqui.",
       "desktop": {
         "title": "Revisão no app de desktop",
-        "action": "Ver no desktop",
+        "action": "Ver no app de desktop",
         "actionHint": "Abre a entrega no app de desktop com um código de uso único. A revisão não abre no navegador.",
         "entryHint": "Abra esta entrega no app de desktop com um código de revisão e o comando para iniciar o modo de revisão.",
         "actionInSentence": "Abrir a revisão",

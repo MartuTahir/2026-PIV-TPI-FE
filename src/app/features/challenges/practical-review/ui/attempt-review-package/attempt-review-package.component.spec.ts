@@ -117,7 +117,7 @@ describe('AttemptReviewPackageComponent', () => {
     const entry = root().querySelector<HTMLButtonElement>(
       '[data-testid="review-desktop-open"] button',
     );
-    expect(entry?.textContent).toContain('Ver en desktop');
+    expect(entry?.textContent).toContain('Ver en la app de escritorio');
 
     entry?.click();
     fixture.detectChanges();
@@ -157,7 +157,7 @@ describe('AttemptReviewPackageComponent', () => {
   it('summarizes the tests of the package', () => {
     expect(textOf(root())).toContain('Paquete de entrega');
     expect(textOf(root())).toContain('9 de 10 pruebas');
-    expect(textOf(root())).toContain('Revisión en Desktop');
+    expect(textOf(root())).toContain('Revisión en la app de escritorio');
     expect(textOf(root())).toContain('9 / 10');
   });
 
@@ -168,7 +168,7 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.detectChanges();
 
     expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
-    expect(textOf(root())).not.toContain('Revisión en Desktop');
+    expect(textOf(root())).not.toContain('Revisión en la app de escritorio');
   });
 
   it('tells the package failure in place and retries the read', () => {

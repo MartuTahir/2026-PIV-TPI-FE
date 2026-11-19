@@ -53,7 +53,7 @@ describe('AttemptReviewDesktopActionComponent', () => {
     fixture.componentInstance.prepare.subscribe(prepare);
 
     const button = root.querySelector<HTMLButtonElement>('generic-button button');
-    expect(button?.textContent).toContain('Ver en desktop');
+    expect(button?.textContent).toContain('Ver en la app de escritorio');
     expect(textOf(root)).toContain('La revisión no se abre en el navegador.');
 
     button?.click();

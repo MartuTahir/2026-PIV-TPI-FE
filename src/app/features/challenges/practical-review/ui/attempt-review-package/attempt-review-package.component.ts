@@ -120,7 +120,7 @@ export class AttemptReviewPackageComponent {
   protected readonly failed = computed(() => this.reviewResource.status() === 'error');
 
   /**
-   * Whether the delivery tab shows the top “Ver en desktop” entry. It is visible before the package
+   * Whether the delivery tab shows the top “Ver en la app de escritorio” entry. It is visible before the package
    * is read, and hidden once it is known that the attempt has no delivery or cannot run in Desktop.
    */
   protected readonly desktopEntryVisible = computed(() => {
