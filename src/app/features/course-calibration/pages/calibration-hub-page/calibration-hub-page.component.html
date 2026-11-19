@@ -239,6 +239,11 @@
       }
     </generic-disclosure>
 
+    @if (!scope.platform) {
+      <app-teacher-rules-panel [courseId]="id" [canWrite]="canAuthor()" />
+      <app-verification-candidates-panel [courseId]="id" />
+    }
+
     <app-authoring-start-modal
       [(open)]="startOpen"
       [mode]="startMode()"

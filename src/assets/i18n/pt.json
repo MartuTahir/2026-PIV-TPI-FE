@@ -1345,6 +1345,48 @@
         "CORRECTED": "Você corrigiu a nota. Ela é liberada para o aluno com a sua correção.",
         "released": "Esta nota já foi liberada: o prazo venceu ou alguém respondeu antes. Nenhuma alteração foi registrada."
       },
+      "rule": {
+        "title": "Regra para a IA",
+        "loading": "Preparando a regra proposta…",
+        "lead": "A partir do que você resolveu, a IA propõe esta regra para corrigir melhor os próximos casos. Ela só vale depois que você aprovar.",
+        "editLabel": "Texto da regra",
+        "editHint": "Uma frase curta, sem código. Até {{ max }} caracteres; restam {{ left }}.",
+        "edit": "Editar",
+        "approve": "Aprovar regra",
+        "reject": "Rejeitar",
+        "back": "Voltar",
+        "retry": "Tentar de novo",
+        "conflictTitle": "Contradiz uma regra vigente",
+        "conflictBody": "Esta proposta entra em conflito com algo que você já aprovou. Escolha qual vale:",
+        "keepCurrent": "Manter a vigente",
+        "approveReplace": "Que valha a nova",
+        "done": {
+          "approved": "Você aprovou a regra.",
+          "rejected": "Você descartou a proposta. Nenhuma regra foi salva.",
+          "recalibrate": "Recalibre o curso para que a IA a leve em conta."
+        },
+        "errors": {
+          "criterion": {
+            "required": "Escreva a regra.",
+            "tooLong": "A regra é longa demais: no máximo {{ max }} caracteres.",
+            "code": "Escreva a regra com suas palavras, sem código."
+          },
+          "load": {
+            "validation": "Não conseguimos montar uma regra com este caso.",
+            "forbidden": "Você não tem permissão para propor regras neste curso.",
+            "notFound": "Este caso não foi encontrado.",
+            "conflict": "Este caso já tem uma regra proposta ou não há lugar para mais regras.",
+            "unavailable": "Não foi possível preparar a regra. Tente de novo."
+          },
+          "decide": {
+            "validation": "Revise o texto da regra: não é válido.",
+            "forbidden": "Você não tem permissão para decidir sobre esta regra.",
+            "notFound": "A regra não foi encontrada.",
+            "conflict": "A regra mudou enquanto você a olhava ou contradiz outra vigente. Abra-a de novo.",
+            "unavailable": "Não foi possível salvar sua decisão. Tente de novo."
+          }
+        }
+      },
       "errors": {
         "validation": "Revise as notas e o motivo: algum não é válido.",
         "forbidden": "Você não tem permissão para responder esta nota.",
@@ -41937,6 +41979,69 @@
       },
       "arbiterChose": "Deu razão a {{ side }}, pela regra:",
       "arbiterDoubt": "Não conseguiu resolver."
+    },
+    "teacherRules": {
+      "title": "Regras do docente",
+      "intro": "Critérios que você aprovou para que a IA corrija como você. Cada regra vem de um caso que você resolveu.",
+      "budget": "{{ count }} de {{ limit }} vigentes",
+      "empty": "Você ainda não aprovou nenhuma regra. Elas aparecem quando você resolve uma nota em dúvida.",
+      "retry": "Tentar de novo",
+      "criterionOf": "Critério",
+      "general": "Geral",
+      "origin": "Do caso {{ case }}",
+      "version": "Versão {{ version }}",
+      "noVersion": "Sem versão",
+      "state": {
+        "PROPOSED": "Pendente",
+        "APPROVED": "Vigente",
+        "REJECTED": "Rejeitada",
+        "RETIRED": "Retirada"
+      },
+      "retire": "Retirar",
+      "retireLabel": "Retirar a regra: {{ rule }}",
+      "retireTitle": "Retirar esta regra?",
+      "retireMessage": "A IA deixa de usar «{{ rule }}». Depois você precisa recalibrar o curso.",
+      "retireConfirm": "Retirar regra",
+      "retiring": "Retirando…",
+      "recalibrateTitle": "Recalibre o curso",
+      "recalibrateBody": "As regras aprovadas mudaram e a calibração vigente ainda não as tem. Recalibre para que a IA as use.",
+      "errors": {
+        "load": {
+          "validation": "Não conseguimos ler as regras.",
+          "forbidden": "Você não tem permissão para ver as regras deste curso.",
+          "notFound": "O curso não foi encontrado.",
+          "conflict": "Não conseguimos ler as regras agora.",
+          "unavailable": "Não foi possível carregar as regras. Tente de novo."
+        },
+        "retire": {
+          "validation": "Não foi possível retirar a regra.",
+          "forbidden": "Você não tem permissão para retirar regras.",
+          "notFound": "A regra não existe mais.",
+          "conflict": "A regra mudou enquanto você a olhava. Recarregue a lista.",
+          "unavailable": "Não foi possível retirar a regra. Tente de novo."
+        }
+      }
+    },
+    "candidates": {
+      "title": "Casos de teste candidatos",
+      "intro": "Notas em dúvida que você já resolveu. Servem para conferir que uma calibração nova continua respondendo como você. Cabem até 12.",
+      "empty": "Ainda não há casos resolvidos para usar.",
+      "retry": "Tentar de novo",
+      "case": "Caso {{ id }}",
+      "resolved": "Resolvido em {{ date }}",
+      "state": {
+        "CANDIDATE": "Válido",
+        "INVALID": "Não serve: falta a transcrição"
+      },
+      "missing": "{{ count }} caso(s) não podem ser usados porque falta a transcrição da conversa.",
+      "overflow": "Há {{ count }} caso(s) a mais que os 12 que cabem: usam-se os mais recentes.",
+      "errors": {
+        "validation": "Não conseguimos ler os casos.",
+        "forbidden": "Você não tem permissão para ver os casos deste curso.",
+        "notFound": "O curso não foi encontrado.",
+        "conflict": "Não conseguimos ler os casos agora.",
+        "unavailable": "Não foi possível carregar os casos. Tente de novo."
+      }
     },
     "routes": {
       "create": "Criar rubrica",
