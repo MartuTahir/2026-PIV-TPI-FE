@@ -448,6 +448,8 @@ describe('error code dictionary', () => {
       'package_mismatch',
       'insufficient_cohort_capacity',
       'cohort_capacity_restricted',
+      'credit_checkpoint_conflict',
+      'credit_checkpoint_organization_unverified',
     ];
     for (const code of Object.keys(codes(es))) {
       if (gatewayCodes.includes(code)) continue;
