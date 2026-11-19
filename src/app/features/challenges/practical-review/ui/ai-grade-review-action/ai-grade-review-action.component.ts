@@ -28,6 +28,7 @@ import {
   isUnderReview,
 } from '../../../../courses/data-access/ai-grade-review.models';
 import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
+import { TeacherRuleProposalComponent } from '../../../../course-calibration/ui/teacher-rule-proposal/teacher-rule-proposal.component';
 import {
   CorrectionRow,
   canSendCorrection,
@@ -94,6 +95,7 @@ interface TeamView {
     GenericCheckbox,
     GenericInput,
     GenericTextarea,
+    TeacherRuleProposalComponent,
     TPipe,
   ],
   templateUrl: './ai-grade-review-action.component.html',

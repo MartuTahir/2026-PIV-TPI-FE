@@ -12,6 +12,9 @@
       >
         {{ 'practicalReview.aiGradeReview.done.' + done | t }}
       </generic-callout>
+      @if (done !== 'released') {
+        <app-teacher-rule-proposal [courseId]="courseId()" [attemptId]="attemptId()" />
+      }
     } @else {
       <header class="head">
         <h3 class="title">{{ 'practicalReview.aiGradeReview.title' | t }}</h3>

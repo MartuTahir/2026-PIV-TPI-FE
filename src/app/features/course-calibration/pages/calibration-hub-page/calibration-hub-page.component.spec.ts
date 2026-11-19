@@ -1,5 +1,5 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -19,12 +19,25 @@ import {
 } from '../../data-access/authoring-scope';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher-rules-panel.component';
+import { VerificationCandidatesPanelComponent } from '../../ui/verification-candidates-panel/verification-candidates-panel.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {}
+
+@Component({ selector: 'app-teacher-rules-panel', template: '' })
+class RulesStub {
+  readonly courseId = input('');
+  readonly canWrite = input(false);
+}
+
+@Component({ selector: 'app-verification-candidates-panel', template: '' })
+class CandidatesStub {
+  readonly courseId = input('');
+}
 
 const resource = <T>(value: T | undefined) => ({
   value: signal(value),
@@ -133,8 +146,14 @@ describe('CalibrationHubPageComponent', () => {
           : []),
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
-      remove: { imports: [CourseAiHeaderComponent] },
-      add: { imports: [HeaderStub] },
+      remove: {
+        imports: [
+          CourseAiHeaderComponent,
+          TeacherRulesPanelComponent,
+          VerificationCandidatesPanelComponent,
+        ],
+      },
+      add: { imports: [HeaderStub, RulesStub, CandidatesStub] },
     });
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
     fixture.detectChanges();
@@ -207,6 +226,16 @@ describe('CalibrationHubPageComponent', () => {
       ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
       { queryParams: { mode: 'external', from: undefined } },
     );
+  });
+
+  it('shows the teacher rules and the candidate cases to the course, and not to the platform', () => {
+    create();
+    expect(host().querySelector('app-teacher-rules-panel')).not.toBeNull();
+    expect(host().querySelector('app-verification-candidates-panel')).not.toBeNull();
+    TestBed.resetTestingModule();
+    create({ platform: true });
+    expect(host().querySelector('app-teacher-rules-panel')).toBeNull();
+    expect(host().querySelector('app-verification-candidates-panel')).toBeNull();
   });
 
   it('offers the file loader to the course and to the platform, each in its scope', () => {

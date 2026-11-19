@@ -1,0 +1,54 @@
+<section class="panel" aria-labelledby="candidates-title" data-testid="verification-candidates">
+  <h3 id="candidates-title">{{ 'calibrationFlow.candidates.title' | t }}</h3>
+  <p class="muted">{{ 'calibrationFlow.candidates.intro' | t }}</p>
+
+  @if (loading()) {
+    <div aria-busy="true">
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (failure(); as problem) {
+    <div role="alert">
+      <generic-callout tone="danger" density="compact">
+        {{ 'calibrationFlow.candidates.errors.' + problem.kind | t }}
+        @if (problem.detail) {
+          <span class="detail">{{ problem.detail }}</span>
+        }
+      </generic-callout>
+    </div>
+    <generic-button variant="secondary" size="sm" (click)="retry()">
+      {{ 'calibrationFlow.candidates.retry' | t }}
+    </generic-button>
+  } @else if (list(); as current) {
+    @if (current.missing_transcripts > 0) {
+      <generic-callout tone="warning" density="compact" role="status">
+        {{ 'calibrationFlow.candidates.missing' | t: { count: current.missing_transcripts } }}
+      </generic-callout>
+    }
+    @if (current.overflow > 0) {
+      <generic-callout tone="info" density="compact" role="status">
+        {{ 'calibrationFlow.candidates.overflow' | t: { count: current.overflow } }}
+      </generic-callout>
+    }
+    @if (current.items.length === 0) {
+      <p class="muted">{{ 'calibrationFlow.candidates.empty' | t }}</p>
+    } @else {
+      <ul class="cases" role="list">
+        @for (candidate of current.items; track candidate.attempt_id) {
+          <li class="case">
+            <strong>{{ 'calibrationFlow.candidates.case' | t: { id: label(candidate) } }}</strong>
+            <span class="muted">
+              {{ 'calibrationFlow.candidates.resolved' | t: { date: resolvedOn(candidate) } }}
+            </span>
+            <generic-badge
+              size="sm"
+              [tone]="candidate.state === 'CANDIDATE' ? 'success' : 'danger'"
+            >
+              {{ 'calibrationFlow.candidates.state.' + candidate.state | t }}
+            </generic-badge>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

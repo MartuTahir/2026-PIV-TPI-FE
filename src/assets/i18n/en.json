@@ -1345,6 +1345,48 @@
         "CORRECTED": "You corrected the grade. It is released to the student with your correction.",
         "released": "This grade was already released: the deadline passed or someone answered it first. No change was recorded."
       },
+      "rule": {
+        "title": "Rule for the AI",
+        "loading": "Preparing the proposed rule…",
+        "lead": "From what you resolved, the AI proposes this rule to grade the next cases better. It does not apply until you approve it.",
+        "editLabel": "Rule text",
+        "editHint": "One short sentence, no code. Up to {{ max }} characters; {{ left }} left.",
+        "edit": "Edit",
+        "approve": "Approve rule",
+        "reject": "Reject",
+        "back": "Back",
+        "retry": "Try again",
+        "conflictTitle": "It contradicts a rule in force",
+        "conflictBody": "This proposal clashes with something you approved before. Choose which one rules:",
+        "keepCurrent": "Keep the current one",
+        "approveReplace": "Let the new one rule",
+        "done": {
+          "approved": "You approved the rule.",
+          "rejected": "You discarded the proposal. No rule was saved.",
+          "recalibrate": "Recalibrate the course so the AI takes it into account."
+        },
+        "errors": {
+          "criterion": {
+            "required": "Write the rule.",
+            "tooLong": "The rule is too long: {{ max }} characters at most.",
+            "code": "Write the rule in your own words, without code."
+          },
+          "load": {
+            "validation": "We could not build a rule from this case.",
+            "forbidden": "You do not have permission to propose rules in this course.",
+            "notFound": "This case was not found.",
+            "conflict": "This case already has a proposed rule, or there is no room for more rules.",
+            "unavailable": "The rule could not be prepared. Try again."
+          },
+          "decide": {
+            "validation": "Check the rule text: it is not valid.",
+            "forbidden": "You do not have permission to decide on this rule.",
+            "notFound": "The rule was not found.",
+            "conflict": "The rule changed while you were looking at it, or it contradicts another one in force. Open it again.",
+            "unavailable": "Your decision could not be saved. Try again."
+          }
+        }
+      },
       "errors": {
         "validation": "Check the grades and the reason: one is not valid.",
         "forbidden": "You are not allowed to answer this grade.",
@@ -41910,6 +41952,69 @@
     }
   },
   "calibrationFlow": {
+    "teacherRules": {
+      "title": "Teacher rules",
+      "intro": "Criteria you approved so the AI grades like you. Each rule comes from a case you resolved.",
+      "budget": "{{ count }} of {{ limit }} in force",
+      "empty": "You have not approved any rule yet. They appear when you resolve a doubtful grade.",
+      "retry": "Try again",
+      "criterionOf": "Criterion",
+      "general": "General",
+      "origin": "From case {{ case }}",
+      "version": "Version {{ version }}",
+      "noVersion": "No version",
+      "state": {
+        "PROPOSED": "Pending",
+        "APPROVED": "In force",
+        "REJECTED": "Rejected",
+        "RETIRED": "Retired"
+      },
+      "retire": "Retire",
+      "retireLabel": "Retire the rule: {{ rule }}",
+      "retireTitle": "Retire this rule?",
+      "retireMessage": "The AI stops using “{{ rule }}”. Then you need to recalibrate the course.",
+      "retireConfirm": "Retire rule",
+      "retiring": "Retiring…",
+      "recalibrateTitle": "Recalibrate the course",
+      "recalibrateBody": "The approved rules changed and the calibration in force does not have them yet. Recalibrate so the AI uses them.",
+      "errors": {
+        "load": {
+          "validation": "We could not read the rules.",
+          "forbidden": "You do not have permission to see the rules of this course.",
+          "notFound": "The course was not found.",
+          "conflict": "We could not read the rules right now.",
+          "unavailable": "The rules could not be loaded. Try again."
+        },
+        "retire": {
+          "validation": "The rule could not be retired.",
+          "forbidden": "You do not have permission to retire rules.",
+          "notFound": "The rule no longer exists.",
+          "conflict": "The rule changed while you were looking at it. Reload the list.",
+          "unavailable": "The rule could not be retired. Try again."
+        }
+      }
+    },
+    "candidates": {
+      "title": "Candidate test cases",
+      "intro": "Doubtful grades you already resolved. They check that a new calibration still answers like you. Up to 12 fit.",
+      "empty": "There are no resolved cases to use yet.",
+      "retry": "Try again",
+      "case": "Case {{ id }}",
+      "resolved": "Resolved on {{ date }}",
+      "state": {
+        "CANDIDATE": "Valid",
+        "INVALID": "Not usable: transcript missing"
+      },
+      "missing": "{{ count }} case(s) cannot be used because the conversation transcript is missing.",
+      "overflow": "There are {{ count }} more case(s) than the 12 that fit: the most recent ones are used.",
+      "errors": {
+        "validation": "We could not read the cases.",
+        "forbidden": "You do not have permission to see the cases of this course.",
+        "notFound": "The course was not found.",
+        "conflict": "We could not read the cases right now.",
+        "unavailable": "The cases could not be loaded. Try again."
+      }
+    },
     "routes": {
       "create": "Create rubric",
       "createDescription": "Criteria, levels and test cases of a new rubric, before calibrating.",

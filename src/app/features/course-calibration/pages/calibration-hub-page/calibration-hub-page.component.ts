@@ -26,6 +26,8 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { TeacherRulesPanelComponent } from '../../ui/teacher-rules-panel/teacher-rules-panel.component';
+import { VerificationCandidatesPanelComponent } from '../../ui/verification-candidates-panel/verification-candidates-panel.component';
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
@@ -76,7 +78,9 @@ interface HubOption {
     GenericViewToggle,
     HelpHintComponent,
     RouterLink,
+    TeacherRulesPanelComponent,
     TPipe,
+    VerificationCandidatesPanelComponent,
   ],
   templateUrl: './calibration-hub-page.component.html',
   styleUrl: './calibration-hub-page.component.css',

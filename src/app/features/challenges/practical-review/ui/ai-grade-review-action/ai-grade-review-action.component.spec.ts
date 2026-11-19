@@ -11,6 +11,8 @@ import {
   AiCorrectionResult,
 } from '../../../../courses/data-access/ai-grade-review.models';
 import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
+import { TeacherRulesService } from '../../../../course-calibration/data-access/teacher-rules-api';
+import { TeacherRule } from '../../../../course-calibration/data-access/teacher-rules.models';
 import {
   AiGradeReviewActionComponent,
   AiGradeReviewResult,
@@ -37,6 +39,15 @@ const evaluation = (patch: Partial<AiAttemptEvaluation> = {}): AiAttemptEvaluati
   ...patch,
 });
 
+const proposed: TeacherRule = {
+  id: 'r1',
+  origin_attempt_id: 'a1',
+  criterion: 'Pedir que el alumno explique el caso límite.',
+  state: 'PROPOSED',
+  proposed_by: 'SYSTEM',
+  conflicts: [],
+};
+
 const result: AiCorrectionResult = {
   correction_id: 'x',
   outcome: 'UPHELD',
@@ -50,6 +61,7 @@ describe('AiGradeReviewActionComponent', () => {
   let current: AiAttemptEvaluation;
   let correct: ReturnType<typeof vi.fn>;
   let resolved: AiGradeReviewResult[];
+  let propose: ReturnType<typeof vi.fn>;
 
   const settle = async (): Promise<void> => {
     for (let round = 0; round < 3; round++) {
@@ -67,10 +79,12 @@ describe('AiGradeReviewActionComponent', () => {
     current = served;
     correct = vi.fn(answer);
     resolved = [];
+    propose = vi.fn(() => of(proposed));
     TestBed.configureTestingModule({
       imports: [AiGradeReviewActionComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: TeacherRulesService, useValue: { propose } },
         {
           provide: AiGradeReviewService,
           useValue: { evaluation: (): Observable<AiAttemptEvaluation> => of(current), correct },
@@ -175,6 +189,22 @@ describe('AiGradeReviewActionComponent', () => {
     expect(resolved).toEqual(['UPHELD']);
     expect(component.result()).toBe('UPHELD');
     expect(textOf(fixture)).toContain('Confirmaste la nota de la IA');
+  });
+
+  it('asks for the rule of the case once the teacher answered, and not when the grade was already released', async () => {
+    await setup();
+    expect(propose).not.toHaveBeenCalled();
+    component.confirm();
+    await settle();
+
+    expect(propose).toHaveBeenCalledWith('c1', 'a1');
+    expect(textOf(fixture)).toContain('Pedir que el alumno explique el caso límite.');
+
+    await setup(undefined, failWith(409));
+    component.confirm();
+    await settle();
+    expect(propose).not.toHaveBeenCalled();
+    expect(textOf(fixture)).not.toContain('Regla para la IA');
   });
 
   it('shows the difference against the AI grade as it is typed, and the weighted total', async () => {
