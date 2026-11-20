@@ -1498,6 +1498,33 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('incomplete');
     });
 
+    it('says the material is missing, not the tests, when Motor gives that reason', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(409, {
+            code: 'ENGINE_CHALLENGE_INCOMPLETE',
+            params: { reason: 'CHALLENGE_MATERIAL_MISSING' },
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+    });
+
     it('stops at any other freeze refusal and keeps its diagnostic as the detail', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {

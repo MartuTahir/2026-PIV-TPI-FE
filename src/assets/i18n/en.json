@@ -863,6 +863,7 @@
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
       "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Open the practical challenge editor, save the template and publish it.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "The practical challenge has no material linked. Link it in the challenge editor and publish it.",
       "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "The practical challenge is missing content to be published (for example, its tests). Complete it in the editor and publish it.",
       "COURSE_IMPORT_PUBLISH_REFUSED": "The engine did not accept publishing the practical challenge. Review it in the editor and publish it again. The engine code is shown below.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",

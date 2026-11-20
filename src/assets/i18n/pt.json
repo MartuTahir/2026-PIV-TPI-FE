@@ -863,6 +863,7 @@
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "O desafio ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "Não foi possível criar o repositório do desafio prático. Tente novamente; se continuar falhando, revise-o no editor do desafio.",
       "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Abra o editor do desafio prático, salve o template e publique-o.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "O desafio prático não tem material associado. Associe-o no editor do desafio e publique-o.",
       "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "Ao desafio prático falta conteúdo para ser publicado (por exemplo, os testes). Complete-o no editor e publique-o.",
       "COURSE_IMPORT_PUBLISH_REFUSED": "O motor não aceitou publicar o desafio prático. Revise-o no editor e publique-o novamente. O código do motor aparece abaixo.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",

@@ -13,7 +13,13 @@ import {
   type Observable,
 } from 'rxjs';
 
-import { HttpGenericService, errorCode, errorStatus, skipErrorToast } from '../../../../core/http';
+import {
+  HttpGenericService,
+  errorBody,
+  errorCode,
+  errorStatus,
+  skipErrorToast,
+} from '../../../../core/http';
 import { pollUntil } from '../../../../core/http/polling';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
@@ -156,6 +162,12 @@ const WAITING_DIAGNOSTICS: ReadonlySet<string> = new Set([
   TEMPLATE_NOT_PROVISIONED,
   BASELINE_NOT_READY,
 ]);
+
+/** Motor's code for a challenge that cannot be published because something is missing. */
+const ENGINE_CHALLENGE_INCOMPLETE = 'ENGINE_CHALLENGE_INCOMPLETE';
+
+/** `params.reason` of an incomplete challenge that has no academic material linked. */
+const CHALLENGE_MATERIAL_MISSING = 'CHALLENGE_MATERIAL_MISSING';
 
 /** Code a freeze refusal carries when it has no diagnostic of its own. */
 const PUBLICATION_FREEZE_REJECTED = 'PUBLICATION_FREEZE_REJECTED';
@@ -508,5 +520,21 @@ function practicalRefusalOf(error: unknown): Error | null {
   }
   const status = errorStatus(error);
   if (status < 400 || status >= 500 || NOT_A_CONTENT_REFUSAL.has(status)) return null;
-  return new CoursePublishRefusedError(errorCode(error) ?? `HTTP_${status}`);
+  const code = errorCode(error);
+  // Motor names why a challenge is incomplete: missing material is not missing tests.
+  if (
+    code === ENGINE_CHALLENGE_INCOMPLETE &&
+    incompleteReasonOf(error) === CHALLENGE_MATERIAL_MISSING
+  ) {
+    return new CoursePublishRefusedError(CHALLENGE_MATERIAL_MISSING);
+  }
+  return new CoursePublishRefusedError(code ?? `HTTP_${status}`);
+}
+
+/** The `params.reason` Motor sends with `ENGINE_CHALLENGE_INCOMPLETE`, or null. */
+function incompleteReasonOf(error: unknown): string | null {
+  const params = errorBody(error)?.['params'];
+  if (typeof params !== 'object' || params === null) return null;
+  const reason = (params as Record<string, unknown>)['reason'];
+  return typeof reason === 'string' ? reason : null;
 }
