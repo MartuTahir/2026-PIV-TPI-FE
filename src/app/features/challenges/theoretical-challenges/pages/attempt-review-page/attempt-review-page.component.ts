@@ -298,7 +298,9 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
               }}
             </p>
             @if (current.correctionVisible) {
-              <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              @if (!current.answersRevealed) {
+                <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              }
             } @else {
               <p class="muted">{{ 'theoretical.attempt.review.correctionHidden' | t }}</p>
             }

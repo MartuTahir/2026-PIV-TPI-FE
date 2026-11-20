@@ -423,6 +423,7 @@ export const buildAttemptReview = (
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     correctionVisible: feedback?.correctionVisible !== false,
+    answersRevealed: feedback?.answersRevealed === true,
     annulled: feedback?.annulled === true,
     questions,
   };

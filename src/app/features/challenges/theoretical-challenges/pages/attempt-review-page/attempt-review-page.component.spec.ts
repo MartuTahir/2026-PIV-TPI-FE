@@ -1070,6 +1070,12 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
     expect(text()).toContain('Por ahora no se muestra la respuesta correcta.');
   });
 
+  it('drops the "no key" note once the review reveals the right answers (QA H-08)', () => {
+    render(keys);
+
+    expect(text()).not.toContain('Por ahora no se muestra la respuesta correcta.');
+  });
+
   it('keeps "Tu respuesta" for an answer whose type has no key view', () => {
     render({ answersRevealed: true, questions: [{ itemVersionId: 1, correctAnswer: null }] });
 

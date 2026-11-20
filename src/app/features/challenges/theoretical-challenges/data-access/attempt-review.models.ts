@@ -94,6 +94,8 @@ export interface AttemptReview {
   correctCount: number;
   /** False when the professor hid the questions: the page then shows only the summary. */
   correctionVisible: boolean;
+  /** The review shows the right answers: the note that it does not stays hidden. */
+  answersRevealed: boolean;
   /** The professor annulled the whole attempt (integrity); its grade stands as the back sends it. */
   annulled: boolean;
   questions: ReviewQuestion[];
