@@ -166,4 +166,66 @@ describe('QuizScoreFooterComponent', () => {
       expect(element.querySelector('.draw-field')).toBeNull();
     });
   });
+
+  describe('in the new challenge wizard (Figma 2.8b–f)', () => {
+    beforeEach(() => {
+      set('wizard', true);
+      set('canSplit', true);
+    });
+
+    it('lays «Cómo se responde» out as four selects with the hint of each value', () => {
+      const labels = [...element.querySelectorAll('.answer-grid label')].map(label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toEqual([
+        'Navegación',
+        'Orden de las preguntas',
+        'Preguntas por alumno',
+        'Corrección',
+      ]);
+      expect(element.textContent).toContain('Todos ven el orden en que las cargaste.');
+      expect(element.querySelector('.exit-button')).toBeNull();
+    });
+
+    it('turns each select into the output its switch used to emit', () => {
+      const footer = fixture.componentInstance;
+      const emitted: unknown[] = [];
+      footer.navigationChange.subscribe(value => emitted.push(value));
+      footer.randomOrderChange.subscribe(value => emitted.push(value));
+      footer.drawModeChange.subscribe(value => emitted.push(value));
+      footer.showCorrectionChange.subscribe(value => emitted.push(value));
+
+      footer.onAnswerChange('navigation', 'forward');
+      footer.onAnswerChange('order', 'random');
+      footer.onAnswerChange('perStudent', 'draw');
+      footer.onAnswerChange('correction', 'never');
+
+      expect(emitted).toEqual(['FORWARD_ONLY', true, true, false]);
+    });
+
+    it('locks the order on «Aleatorio» while the draw is on', () => {
+      set('drawMode', true);
+
+      const order = fixture.componentInstance.answerFields()[1];
+      expect(order.value).toBe('random');
+      expect(order.disabled).toBe(true);
+      expect(element.textContent).not.toContain('Repartir equitativamente');
+    });
+
+    it('paints a score that does not add up in red and says what is missing', () => {
+      set('totalCents', 6667);
+      set('blockedReason', 'Faltan 33,33');
+
+      expect(fixture.componentInstance.tone()).toBe('danger');
+      expect(element.querySelector('.score-total.is-danger')).not.toBeNull();
+      expect(element.querySelector('.score-error')?.textContent).toContain('Faltan 33,33');
+    });
+
+    it('leaves the score out while there are no questions (Figma 2.8a)', () => {
+      set('canSplit', false);
+
+      expect(element.querySelector('.score-row')).toBeNull();
+      expect(element.querySelector('.answer-grid')).not.toBeNull();
+    });
+  });
 });

@@ -32,4 +32,13 @@ describe('HtmlPageFrameComponent', () => {
     expect(srcdoc).toContain('style="color: red"');
     expect(srcdoc).not.toContain('<script>1');
   });
+
+  it('draws the frame as a box unless the screen asks for the bare page', () => {
+    expect(frame().classList.contains('frame-bare')).toBe(false);
+
+    fixture.componentRef.setInput('bare', true);
+    fixture.detectChanges();
+
+    expect(frame().classList.contains('frame-bare')).toBe(true);
+  });
 });

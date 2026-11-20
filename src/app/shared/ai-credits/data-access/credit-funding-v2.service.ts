@@ -1,12 +1,13 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { type Observable, catchError, tap, throwError, timeout } from 'rxjs';
+import { type Observable, catchError, map, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { errorCode, errorStatus } from '../../../core/http/user-error-message';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
+  CreditActivationDiagnosis,
   CreditActivationInput,
   CreditAdminContributionInput,
   CreditCheckpointInput,
@@ -25,6 +26,19 @@ export const CREDIT_FUNDING_TIMEOUT_MS = 30_000;
 
 /** Longest evidence or reference the service accepts (`Checkpoint.MAX_REFERENCE_LENGTH`). */
 export const CREDIT_REFERENCE_MAX_LENGTH = 200;
+
+/** Evidence of the frontend that enables Market sales, as `compatibility_reference`. */
+export const MARKET_SALES_COMPATIBILITY = 'frontend-ai-credits-demo';
+/** Reason of the activation that enables Market sales. */
+export const MARKET_SALES_REASON = 'Enable AI credit sales in Market';
+
+/**
+ * Checkpoint and transition reference of the Market sale of a course: always the same for the same
+ * course, so a repeated or retried activation replays instead of conflicting with itself.
+ */
+export function marketSalesReference(cohortId: string): string {
+  return 'market-sales:' + cohortId;
+}
 
 /** Positive exact USD with up to four decimals, the shape `amount_usd` accepts. */
 export function isValidFundingAmount(value: string): boolean {
@@ -199,6 +213,54 @@ export class CreditFundingV2Service {
       reason: input.reason.trim(),
       version: input.version,
     });
+  }
+
+  /**
+   * "Habilitar venta en Mercado" (G03 LF2): turns the cohort to MANAGED once, so Market can sell
+   * its credits. It cannot be undone: llm-service has no command back to TRACKING.
+   *
+   * 1. `GET /economy/activation`: a cohort already MANAGED is done (a 404 means no checkpoint yet).
+   * 2. `POST /economy/checkpoint` with a reference fixed per course, so a repeat is a replay.
+   * 3. `GET /economy/activation` again, for the version the activation must carry.
+   * 4. `POST /economy/activation` with that version and its own `Idempotency-Key`.
+   *
+   * Every request is quiet: the screen tells the outcome. A lost answer keeps the keys, so trying
+   * again replays the same commands instead of applying them twice.
+   *
+   * @param cohortId the course.
+   * @returns `'activated'` or `'already'` (the cohort was MANAGED before).
+   */
+  enableMarketSales(cohortId: string): Observable<'activated' | 'already'> {
+    if (!cohortId) return invalid();
+    const reference = marketSalesReference(cohortId);
+    const readiness = (): Observable<CreditActivationDiagnosis> =>
+      this.http
+        .get<CreditActivationDiagnosis>(creditEconomyBase(cohortId) + '/economy/activation', {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+        .pipe(timeout(CREDIT_FUNDING_TIMEOUT_MS));
+    return readiness().pipe(
+      catchError((error: unknown) =>
+        errorStatus(error) === 404 ? of(null) : throwError(() => error),
+      ),
+      switchMap(current => {
+        if (current?.mode === 'MANAGED') return of('already' as const);
+        return this.checkpoint(cohortId, { reference }).pipe(
+          switchMap(() => readiness()),
+          switchMap(state =>
+            state.mode === 'MANAGED'
+              ? of('already' as const)
+              : this.activate(cohortId, {
+                  checkpointReference: reference,
+                  transitionReference: reference,
+                  compatibilityReference: MARKET_SALES_COMPATIBILITY,
+                  reason: MARKET_SALES_REASON,
+                  version: state.version,
+                }).pipe(map(() => 'activated' as const)),
+          ),
+        );
+      }),
+    );
   }
 
   private send<T>(cohortId: string, path: string, body: object): Observable<T> {

@@ -128,3 +128,86 @@
 .add-row {
   align-self: flex-start;
 }
+
+/*
+ * «Agregar preguntas» panel (Figma 2.11a): the way of grading takes its own line across the panel,
+ * the rule is plain text, the options sit without a box, «Agregar opción» goes to the right and the
+ * penalty check, with its description, closes the section. Only the order and the look change.
+ */
+.penalty-note {
+  display: none;
+}
+
+:host-context(.add-write) .answers-head {
+  flex-direction: column;
+  align-items: stretch;
+  order: -3;
+  gap: var(--space-2);
+}
+
+:host-context(.add-write) .scoring-row {
+  margin-left: 0;
+}
+
+:host-context(.add-write) .scoring-row app-help-hint,
+:host-context(.add-write) .penalty-row app-help-hint {
+  display: none;
+}
+
+:host-context(.add-write) .mode-group {
+  display: block;
+  width: 100%;
+}
+
+:host-context(.add-write) .mode-group ::ng-deep .tpi-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  width: 100%;
+}
+
+/* Whichever way of grading is chosen, it takes the primary color (not one each). */
+:host-context(.add-write) .mode-group ::ng-deep .tpi-seg button[aria-pressed='true'] {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
+:host-context(.add-write) .rule-row,
+:host-context(.add-write) .grading-checks {
+  display: contents;
+}
+
+:host-context(.add-write) .rule-text {
+  flex: none;
+  order: -2;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+:host-context(.add-write) .partial-toggle,
+:host-context(.add-write) .penalty-row {
+  order: 1;
+}
+
+:host-context(.add-write) .penalty-row {
+  flex-wrap: wrap;
+}
+
+:host-context(.add-write) .penalty-note {
+  display: block;
+  flex-basis: 100%;
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+:host-context(.add-write) .option-row.is-correct {
+  border-color: transparent;
+  background: transparent;
+}
+
+:host-context(.add-write) .add-row {
+  align-self: flex-end;
+  border: var(--border-width, 1px) solid var(--tpi-border);
+}

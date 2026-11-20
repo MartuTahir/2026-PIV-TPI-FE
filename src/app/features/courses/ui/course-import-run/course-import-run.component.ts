@@ -114,6 +114,12 @@ const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
 /** Code of a practical whose course has no GitHub organization linked: the professor links it. */
 const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
 
+/**
+ * Section of the course settings that holds the GitHub link. The settings screen opens it from the
+ * fragment of the address.
+ */
+const COURSE_SETTINGS_INTEGRATIONS_FRAGMENT = 'integrations';
+
 /** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
 const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
 
@@ -143,6 +149,7 @@ interface ElementView {
   readonly link?: {
     readonly commands: unknown[];
     readonly queryParams?: Record<string, string>;
+    readonly fragment?: string;
     readonly label: string;
   };
 }
@@ -280,8 +287,15 @@ export class CourseImportRunComponent implements OnInit {
     () => this.practicalPublishes().filter(element => element.status === 'running').length,
   );
   readonly practicalsTotal = computed(() => this.practicalPublishes().length);
+  /**
+   * Practicals counted as ready: their repository is READY, whatever the publication outcome. The
+   * outcome of each publication is reported on its element, not in this count.
+   */
   readonly practicalsReady = computed(
-    () => this.practicalPublishes().filter(element => element.status === 'done').length,
+    () =>
+      this.practicalPublishes().filter(
+        element => element.provisioned === true || element.status === 'done',
+      ).length,
   );
 
   /** The notice is visible only while at least one practical publication is waiting. */
@@ -522,7 +536,9 @@ export class CourseImportRunComponent implements OnInit {
     this.gitPauseOpen.set(false);
     this.close();
     if (pause === 'course') {
-      void this.router.navigate(['/courses', this.cohortId(), 'settings']);
+      void this.router.navigate(['/courses', this.cohortId(), 'settings'], {
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
+      });
     } else if (pause === 'professor') {
       void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
     }
@@ -629,6 +645,7 @@ export class CourseImportRunComponent implements OnInit {
     if (element.errorCode === COURSE_GIT_MISSING_CODE) {
       return {
         commands: ['/courses', this.cohortId(), 'settings'],
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
         label: this.i18n.t(`${RUN_KEYS}.links.courseGit`),
       };
     }
