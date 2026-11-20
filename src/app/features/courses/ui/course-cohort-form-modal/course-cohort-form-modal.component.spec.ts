@@ -321,11 +321,20 @@ describe('CourseCohortFormModalComponent', () => {
     expect(optionTexts()).toEqual(['Prof. Casamayor casamayor@utn.edu.ar']);
   });
 
-  it('picks the modality from its radio group', () => {
+  /** A button of a kit segmented control (the creation mode, the modality) by its text. */
+  function segmentButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'generic-segmented button',
+      ),
+    ).find(button => button.textContent?.trim() === text);
+  }
+
+  it('picks the modality from its segmented control', () => {
     component.currentStep.set(1);
     fixture.detectChanges();
 
-    labelledControl('Híbrida (Combinada)')?.click();
+    segmentButton('Híbrida')?.click();
     fixture.detectChanges();
 
     expect(component.modality()).toBe('HYBRID');
@@ -348,9 +357,9 @@ describe('CourseCohortFormModalComponent', () => {
     component.currentStep.set(1);
     fixture.detectChanges();
     const before = component.modality();
-    labelledControl('Híbrida (Combinada)')?.click();
+    segmentButton('Híbrida')?.click();
     fixture.detectChanges();
-    expect(labelledControl('Híbrida (Combinada)')?.disabled).toBe(true);
+    expect(segmentButton('Híbrida')?.disabled).toBe(true);
     expect(component.modality()).toBe(before);
   });
 
@@ -634,8 +643,109 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
+    // A new course has two steps: the last one stays where it is.
     component.nextStep();
-    expect(component.currentStep()).toBe(2);
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('holds the period step valid only while its capacity and enrollment are right', () => {
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    expect(component.isStep1Valid()).toBe(true);
+
+    component.maxStudents.set('999');
+    expect(component.isStep1Valid()).toBe(false);
+
+    component.maxStudents.set('40');
+    component.enrollmentDeadline.set('2027-08-31');
+    expect(component.isStep1Valid()).toBe(false);
+
+    component.enrollmentDeadline.set('2027-04-15');
+    expect(component.isStep1Valid()).toBe(true);
+  });
+
+  it('sends the user back to the period step when the capacity is wrong at the submit', () => {
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.maxStudents.set('999');
+    const submitted = vi.fn();
+    component.submitted.subscribe(submitted);
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submitted).not.toHaveBeenCalled();
+    expect(component.currentStep()).toBe(1);
+  });
+
+  describe('class days', () => {
+    function submitWithDays(days: string[]): CreateCourseCohortRequest | undefined {
+      let payload: CreateCourseCohortRequest | undefined;
+      component.submitted.subscribe(value => (payload = value));
+      component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
+      component.startDate.set('2027-04-01');
+      component.endDate.set('2027-07-31');
+      component.classDays.set(days);
+      component.submit(new Event('submit') as SubmitEvent);
+      return payload;
+    }
+
+    it('sends the days in week order inside the settings', () => {
+      expect(submitWithDays(['THURSDAY', 'TUESDAY'])?.settings?.['classDays']).toEqual([
+        'TUESDAY',
+        'THURSDAY',
+      ]);
+    });
+
+    it('leaves the key out when no day is chosen', () => {
+      expect(Object.keys(submitWithDays([])?.settings ?? {})).not.toContain('classDays');
+    });
+
+    it('offers Monday to Saturday as chips and tells the chosen ones in the summary', () => {
+      component.currentStep.set(1);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const chips = (): HTMLButtonElement[] =>
+        Array.from(host.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'));
+
+      expect(chips().map(chip => chip.textContent?.trim())).toEqual([
+        'Lu',
+        'Ma',
+        'Mi',
+        'Ju',
+        'Vi',
+        'Sá',
+      ]);
+
+      chips()[3].click();
+      chips()[1].click();
+      fixture.detectChanges();
+
+      expect(component.classDays()).toEqual(['THURSDAY', 'TUESDAY']);
+      expect(component.summaryLines()[1]).toContain('Ma, Ju');
+    });
+
+    it('loads the days of a cohort being edited and sends an empty list when all are cleared', () => {
+      const editFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+      editFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+      editFixture.componentRef.setInput('initialCohort', {
+        ...MOCK_EXISTING_COHORTS[0],
+        startDate: '2027-03-01',
+        endDate: '2027-07-01',
+        settings: { classDays: ['WEDNESDAY', 'MONDAY'] },
+      } satisfies CourseCohortItem);
+      editFixture.detectChanges();
+      const edit = editFixture.componentInstance;
+      let payload: CreateCourseCohortRequest | undefined;
+      edit.submitted.subscribe(value => (payload = value));
+
+      expect(edit.classDays()).toEqual(['MONDAY', 'WEDNESDAY']);
+
+      edit.classDays.set([]);
+      edit.submit(new Event('submit') as SubmitEvent);
+
+      expect(payload?.settings?.['classDays']).toEqual([]);
+    });
   });
 
   it('blocks nextStep when required course base is missing in step 0', () => {
@@ -1368,18 +1478,12 @@ describe('CourseCohortFormModalComponent: course import', () => {
 
     component.onImportApply(IMPORTED_DOCUMENT);
 
-    expect(component.steps().map(step => step.id)).toEqual([
-      'basics',
-      'schedule',
-      'enrollment',
-      'content',
-    ]);
+    expect(component.steps().map(step => step.id)).toEqual(['basics', 'schedule', 'content']);
   });
 
   it('asks the server to check the document on entering the content step, without creating', () => {
     component.onImportApply(IMPORTED_DOCUMENT);
 
-    component.nextStep();
     component.nextStep();
     expect(dryRun).not.toHaveBeenCalled();
     component.nextStep();

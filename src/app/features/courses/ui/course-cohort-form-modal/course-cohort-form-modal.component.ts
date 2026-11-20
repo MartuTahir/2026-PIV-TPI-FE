@@ -26,12 +26,13 @@ import {
   GenericCheckbox,
   GenericDisclosure,
   GenericDateField,
+  GenericFilterChipOption,
+  GenericFilterChips,
+  GenericIcon,
   GenericInput,
   GenericDrawer,
   GenericPagination,
   GenericProgress,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -64,6 +65,7 @@ import {
   parseDisplayDate,
 } from '../../data-access/cohort-dates';
 import {
+  CLASS_DAYS,
   CLASSROOM_MAX_LENGTH,
   COHORT_COLOR_OPTIONS,
   COHORT_TAGS_MAX_LENGTH,
@@ -226,11 +228,12 @@ function cohortYear(startDate: string): number {
     GenericCheckbox,
     GenericDisclosure,
     GenericDateField,
+    GenericFilterChips,
+    GenericIcon,
     GenericInput,
     GenericDrawer,
     GenericPagination,
     GenericProgress,
-    GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
     GenericSearchField,
@@ -242,612 +245,105 @@ function cohortYear(startDate: string): number {
     TPipe,
   ],
   template: `
-    <generic-drawer
-      [closeLabel]="'common.actions.close' | t"
-      [open]="true"
-      [title]="modalTitle()"
-      [subtitle]="'courses.cohortForm.subtitle' | t"
-      size="lg"
-      [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
-    >
-      <div class="stepper-header">
-        <generic-stepper
-          [steps]="steps()"
-          [currentIndex]="currentStep()"
-          (stepClick)="onStepClick($event.index)"
-        />
-      </div>
+    <!-- The form wraps the drawer: the buttons live in the drawer's fixed footer, outside its
+         scrolling body, and still submit this form. -->
+    <form class="cohort-form" (submit)="submit($event)" novalidate>
+      <generic-drawer
+        [closeLabel]="'common.actions.close' | t"
+        [open]="true"
+        [title]="modalTitle()"
+        [subtitle]="'courses.cohortForm.subtitle' | t"
+        size="lg"
+        [dismissable]="!submitting()"
+        (closed)="cancelled.emit()"
+      >
+        <div class="stepper-header">
+          <generic-stepper
+            [steps]="steps()"
+            [currentIndex]="currentStep()"
+            (stepClick)="onStepClick($event.index)"
+          />
+        </div>
 
-      @if (importEnabled && !initialCohort() && importOpen()) {
-        <app-course-import-drawer
-          [open]="true"
-          (openChange)="importOpen.set($event)"
-          (applyLanguages)="importKeyLanguages.set($event)"
-          (apply)="onImportApply($event)"
-        />
-      }
-
-      <form class="modal-form" (submit)="submit($event)" novalidate>
-        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
-        @if (requestError()) {
-          <generic-callout
-            #requestErrorCallout
-            tone="danger"
-            [title]="'courses.cohortForm.errorTitle' | t"
-          >
-            <p>{{ requestError() }}</p>
-          </generic-callout>
-        }
-        @if (loadError()) {
-          <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
-            <p>{{ loadError() }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
-              {{ 'common.actions.retry' | t }}
-            </generic-button>
-          </generic-callout>
+        @if (importEnabled && !initialCohort() && importOpen()) {
+          <app-course-import-drawer
+            [open]="true"
+            (openChange)="importOpen.set($event)"
+            (applyLanguages)="importKeyLanguages.set($event)"
+            (apply)="onImportApply($event)"
+          />
         }
 
-        <!-- STEP 0: base course and assigned professors (or clone-origin course selection) -->
-        @if (currentStep() === 0) {
-          <div class="step-content">
-            @if (!initialCohort() && creationModeOptions().length > 1) {
-              <generic-segmented
-                fullWidth
-                [label]="'courses.cohortForm.modeLabel' | t"
-                [options]="creationModeOptions()"
-                [value]="creationMode()"
-                (valueChange)="onCreationModeChange($event)"
-              />
-            }
-            @if (creationMode() === 'CLONE') {
-              <!-- The origin is searched by its name or its subject: the picker leaves the
-                   filtering to the form. -->
-              <app-searchable-select
-                [label]="'courses.cohortForm.originLabel' | t"
-                [placeholder]="'courses.cohortForm.originPlaceholder' | t"
-                [noResultsLabel]="'courses.cohortForm.originEmpty' | t"
-                [filterLocally]="false"
-                [disabled]="submitting() || !!cloneOriginCohort()"
-                [options]="originCohortOptions()"
-                [error]="originCohortIdError()"
-                [value]="selectedOriginCohortId()"
-                (queryChange)="onOriginCohortSearchChange($event)"
-                (valueChange)="onOriginCohortPicked($event)"
-              />
+        <div class="modal-form">
+          <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
+          @if (requestError()) {
+            <generic-callout
+              #requestErrorCallout
+              tone="danger"
+              [title]="'courses.cohortForm.errorTitle' | t"
+            >
+              <p>{{ requestError() }}</p>
+            </generic-callout>
+          }
+          @if (loadError()) {
+            <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
+              <p>{{ loadError() }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
 
-              <div class="required-field">
-                <generic-input
-                  [label]="'courses.cohortForm.newName' | t"
-                  [placeholder]="
-                    'courses.cohortForm.newNamePlaceholder' | t: { year: exampleYear() }
-                  "
-                  [maxlength]="displayNameMaxLength"
-                  [error]="nameConflictError() || cohortNameError()"
-                  [disabled]="submitting()"
-                  [(value)]="cohortName"
+          <!-- STEP 0: base course and assigned professors (or clone-origin course selection) -->
+          @if (currentStep() === 0) {
+            <div class="step-content">
+              @if (!initialCohort() && creationModeOptions().length > 1) {
+                <generic-segmented
+                  fullWidth
+                  [label]="'courses.cohortForm.modeLabel' | t"
+                  [options]="creationModeOptions()"
+                  [value]="creationMode()"
+                  (valueChange)="onCreationModeChange($event)"
                 />
-                <div class="tpi-field name-foot">
-                  <span class="foot">
-                    <span class="tpi-messages"></span>
-                    <span class="tpi-hint tpi-num count">
-                      <span aria-hidden="true">
-                        {{ cohortName().length }}/{{ displayNameMaxLength }}
-                      </span>
-                      <span class="tpi-sr-only">
-                        {{
-                          'courses.settingsForm.displayNameCount'
-                            | t: { used: cohortName().length, max: displayNameMaxLength }
-                        }}
-                      </span>
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              <generic-input
-                [label]="'courses.cohortForm.gitOrg' | t"
-                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
-                [maxlength]="gitOrganizationMaxLength"
-                [hint]="gitOrgHint()"
-                [error]="gitOrgError()"
-                [disabled]="submitting()"
-                [(value)]="gitOrganization"
-              />
-
-              <!-- Opciones de Herencia / Clonación -->
-              <div class="card-box clone">
-                <h4 class="clone-options-title">{{ 'courses.cohortForm.cloneQuestion' | t }}</h4>
-
-                <div class="card-box inheritance-panel settings-panel">
-                  <div class="inheritance-panel-heading">
-                    <span class="field-label">{{ 'courses.cohortForm.settingsHeading' | t }}</span>
-                    <span class="inheritance-help">
-                      {{ 'courses.cohortForm.settingsHelp' | t }}
-                    </span>
-                  </div>
-                  <generic-segmented
-                    fullWidth
-                    [label]="'courses.cohortForm.settingsAria' | t"
-                    [options]="settingsInheritanceOptions()"
-                    [value]="settingsInheritanceMode()"
-                    (valueChange)="onSettingsInheritanceChange($event)"
-                  />
-
-                  @if (settingsInheritanceMode() === 'CUSTOM') {
-                    <fieldset class="inheritance-options">
-                      <legend class="inheritance-subtitle">
-                        {{ 'courses.cohortForm.settingsAvailable' | t }}
-                      </legend>
-                      @for (setting of inheritableSettings; track setting) {
-                        <generic-checkbox
-                          [label]="'courses.cohortForm.inherit.' + setting | t"
-                          [disabled]="submitting()"
-                          [checked]="isSettingInherited(setting)"
-                          (checkedChange)="setSettingInheritance(setting, $event)"
-                        />
-                      }
-                    </fieldset>
-                  }
-                </div>
-
-                <div class="card-box inheritance-panel content-panel">
-                  <div class="inheritance-panel-heading">
-                    <span class="field-label">{{ 'courses.cohortForm.otherHeading' | t }}</span>
-                    <span class="inheritance-help">{{ 'courses.cohortForm.otherHelp' | t }}</span>
-                  </div>
-                  <div class="inheritance-options content-inheritance-options">
-                    <generic-checkbox
-                      [label]="'courses.cohortForm.inherit.professors' | t"
-                      [checked]="inheritProfessors()"
-                      [disabled]="submitting()"
-                      (checkedChange)="inheritProfessors.set($event)"
-                    />
-                    <generic-checkbox
-                      [label]="'courses.cohortForm.inherit.sections' | t"
-                      [checked]="inheritSections()"
-                      [disabled]="submitting()"
-                      (checkedChange)="setInheritSections($event)"
-                    />
-                    <generic-checkbox
-                      [label]="'courses.cohortForm.inherit.materials' | t"
-                      [description]="
-                        !inheritSections()
-                          ? ('courses.cohortForm.inherit.materialsUnavailable' | t)
-                          : ''
-                      "
-                      [checked]="inheritMaterials()"
-                      [disabled]="submitting() || !inheritSections()"
-                      (checkedChange)="setInheritMaterials($event)"
-                    />
-                    <generic-checkbox
-                      [label]="'courses.cohortForm.inherit.restrictions' | t"
-                      [checked]="inheritRestrictions()"
-                      [disabled]="submitting()"
-                      (checkedChange)="inheritRestrictions.set($event)"
-                    />
-                  </div>
-                  @if (originRoadmapLoading()) {
-                    <p role="status">{{ 'courses.cohortForm.cloneContentLoading' | t }}</p>
-                  } @else if (originRoadmapError()) {
-                    <generic-callout
-                      tone="danger"
-                      [title]="'courses.cohortForm.cloneContentError' | t"
-                    >
-                      <p>{{ originRoadmapError() }}</p>
-                      <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
-                        {{ 'common.actions.retry' | t }}
-                      </generic-button>
-                    </generic-callout>
-                  }
-                  @if (originRoadmap()) {
-                    <generic-disclosure
-                      [title]="'courses.cohortForm.cloneContentTitle' | t"
-                      [summary]="'courses.cohortForm.cloneContentHelp' | t"
-                      [(open)]="isCloneContentDisclosureOpen"
-                    >
-                      <generic-button
-                        disclosureActions
-                        variant="link"
-                        size="sm"
-                        [disabled]="submitting()"
-                        (click)="selectAllCloneContent()"
-                      >
-                        {{ 'courses.cohortForm.cloneContentAll' | t }}
-                      </generic-button>
-                      <generic-button
-                        disclosureActions
-                        variant="link"
-                        size="sm"
-                        [disabled]="submitting()"
-                        (click)="clearCloneContentSelection()"
-                      >
-                        {{ 'courses.cohortForm.cloneContentNone' | t }}
-                      </generic-button>
-                      <div class="clone-content-picker">
-                        @for (material of generalCloneMaterials(); track material.id) {
-                          <div class="clone-content-item">
-                            <generic-checkbox
-                              [label]="material.title"
-                              [checked]="isCloneMaterialSelected(material.id)"
-                              [disabled]="submitting()"
-                              (checkedChange)="setCloneMaterialSelected(null, material.id, $event)"
-                            />
-                            <generic-badge tone="primary">
-                              {{ 'courses.cohortForm.cloneMaterialKind' | t }}
-                            </generic-badge>
-                          </div>
-                        }
-                        @for (section of cloneSections(); track section.id; let index = $index) {
-                          <generic-disclosure
-                            class="clone-section-choice"
-                            [title]="section.name"
-                            [count]="cloneSectionItemCount(section)"
-                            [open]="isCloneSectionOpen(section.id, index)"
-                            (openChange)="setCloneSectionOpen(section.id, $event)"
-                          >
-                            <generic-checkbox
-                              disclosureLead
-                              class="clone-section-toggle"
-                              [label]="
-                                'courses.cohortForm.cloneSectionSelectLabel'
-                                  | t: { name: section.name }
-                              "
-                              [checked]="isCloneSectionSelected(section.id)"
-                              [disabled]="submitting()"
-                              (checkedChange)="setCloneSectionSelected(section, $event)"
-                            />
-                            <div class="clone-section-content-grid">
-                              @for (
-                                material of unlinkedMaterialsForSection(section);
-                                track material.id
-                              ) {
-                                <div class="clone-content-item">
-                                  <generic-checkbox
-                                    [label]="material.title"
-                                    [checked]="isCloneMaterialSelected(material.id)"
-                                    [disabled]="submitting() || !isCloneSectionSelected(section.id)"
-                                    (checkedChange)="
-                                      setCloneMaterialSelected(section, material.id, $event)
-                                    "
-                                  />
-                                  <generic-badge tone="primary">
-                                    {{ 'courses.cohortForm.cloneMaterialKind' | t }}
-                                  </generic-badge>
-                                </div>
-                              }
-                              @for (activity of editableActivities(section); track activity.id) {
-                                @if (isCloneChallenge(activity)) {
-                                  <div class="clone-content-item">
-                                    <generic-checkbox
-                                      [label]="activity.name"
-                                      [checked]="isCloneActivitySelected(activity.id)"
-                                      [disabled]="
-                                        submitting() || !isCloneSectionSelected(section.id)
-                                      "
-                                      (checkedChange)="
-                                        setCloneActivitySelected(section, activity.id, $event)
-                                      "
-                                    />
-                                    <generic-badge tone="secondary">
-                                      {{ 'courses.cohortForm.cloneChallengeKind' | t }}
-                                    </generic-badge>
-                                  </div>
-                                } @else if (activity.contentId) {
-                                  <div class="clone-content-item">
-                                    <generic-checkbox
-                                      [label]="activity.name"
-                                      [checked]="isCloneMaterialSelected(activity.contentId)"
-                                      [disabled]="
-                                        submitting() || !isCloneSectionSelected(section.id)
-                                      "
-                                      (checkedChange)="
-                                        setCloneMaterialSelected(
-                                          section,
-                                          activity.contentId,
-                                          $event
-                                        )
-                                      "
-                                    />
-                                    <generic-badge tone="primary">
-                                      {{ 'courses.cohortForm.cloneMaterialKind' | t }}
-                                    </generic-badge>
-                                  </div>
-                                }
-                              }
-                            </div>
-                          </generic-disclosure>
-                        }
-                      </div>
-                    </generic-disclosure>
-                  }
-                  @if (selectedOriginCohortId()) {
-                    @if (originQuestionsLoading()) {
-                      <p role="status">{{ 'courses.cohortForm.cloneQuestionsLoading' | t }}</p>
-                    } @else if (originQuestionsError()) {
-                      <generic-callout
-                        tone="danger"
-                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
-                      >
-                        <p>{{ originQuestionsError() }}</p>
-                        <p>{{ 'courses.cohortForm.cloneQuestionsUnavailable' | t }}</p>
-                        <generic-button
-                          action
-                          variant="ghost"
-                          size="sm"
-                          (click)="loadRetried.emit()"
-                        >
-                          {{ 'common.actions.retry' | t }}
-                        </generic-button>
-                      </generic-callout>
-                    } @else {
-                      <generic-disclosure
-                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
-                        [summary]="'courses.cohortForm.cloneQuestionsHelp' | t"
-                        [(open)]="isCloneQuestionsDisclosureOpen"
-                      >
-                        <generic-badge disclosureActions tone="secondary">
-                          {{ cloneQuestionsSelectionSummary() }}
-                        </generic-badge>
-                        @if (selectedCloneQuestionIds().size < originQuestions().length) {
-                          <generic-button
-                            disclosureActions
-                            variant="link"
-                            size="sm"
-                            [disabled]="submitting()"
-                            (click)="selectAllCloneQuestions()"
-                          >
-                            {{ 'courses.cohortForm.cloneContentAll' | t }}
-                          </generic-button>
-                        }
-                        <generic-button
-                          disclosureActions
-                          variant="link"
-                          size="sm"
-                          [disabled]="submitting() || originQuestions().length === 0"
-                          (click)="clearCloneQuestionsSelection()"
-                        >
-                          {{ 'courses.cohortForm.cloneContentNone' | t }}
-                        </generic-button>
-                        @if (originQuestions().length === 0) {
-                          <p>{{ 'courses.cohortForm.cloneQuestionsEmpty' | t }}</p>
-                        } @else {
-                          <div class="clone-question-toolbar">
-                            <generic-search-field
-                              [label]="'courses.cohortForm.cloneQuestionsSearch' | t"
-                              [placeholder]="'courses.cohortForm.cloneQuestionsSearch' | t"
-                              [clearLabel]="'courses.cohortForm.cloneQuestionsClearSearch' | t"
-                              [disabled]="submitting()"
-                              [value]="cloneQuestionSearch()"
-                              (valueChange)="setCloneQuestionSearch($event)"
-                            />
-                            <generic-select
-                              [label]="'courses.cohortForm.cloneQuestionsType' | t"
-                              [labelHidden]="true"
-                              [options]="cloneQuestionTypeOptions()"
-                              [disabled]="submitting()"
-                              [value]="cloneQuestionType()"
-                              (valueChange)="setCloneQuestionType($event)"
-                            />
-                            <p class="clone-question-filter-hint">
-                              {{ 'courses.cohortForm.cloneQuestionsFilterHint' | t }}
-                            </p>
-                          </div>
-                          @if (filteredCloneQuestions().length === 0) {
-                            <p class="clone-question-no-results">
-                              {{ 'courses.cohortForm.cloneQuestionsNoResults' | t }}
-                            </p>
-                          } @else {
-                            <div class="clone-question-picker">
-                              @for (question of pagedCloneQuestions(); track question.itemId) {
-                                <div class="clone-question-row">
-                                  <generic-checkbox
-                                    [label]="question.statement"
-                                    [checked]="isCloneQuestionSelected(question.itemId)"
-                                    [disabled]="submitting()"
-                                    (checkedChange)="
-                                      setCloneQuestionSelected(question.itemId, $event)
-                                    "
-                                  />
-                                  <generic-badge tone="secondary">
-                                    {{ questionTypeLabel(question.type) }}
-                                  </generic-badge>
-                                </div>
-                              }
-                            </div>
-                            @if (filteredCloneQuestions().length > cloneQuestionPageSize) {
-                              <generic-pagination
-                                class="clone-question-pagination"
-                                [(page)]="cloneQuestionPage"
-                                [total]="filteredCloneQuestions().length"
-                                [pageSize]="cloneQuestionPageSize"
-                                [pageSizeOptions]="[]"
-                                [noun]="'courses.cohortForm.cloneQuestionsNoun' | t"
-                                [showingLabel]="'common.pagination.showing' | t"
-                                [ofLabel]="'common.pagination.of' | t"
-                                [navLabel]="'common.pagination.nav' | t"
-                                [previousLabel]="'common.pagination.previous' | t"
-                                [nextLabel]="'common.pagination.next' | t"
-                                [pageLabel]="'common.pagination.page' | t"
-                              />
-                            }
-                          }
-                        }
-                      </generic-disclosure>
-                    }
-                  }
-                </div>
-              </div>
-            } @else {
-              @if (creationMode() === 'IMPORT') {
-                <div class="import-entry">
-                  @if (importedDocument(); as doc) {
-                    <generic-callout
-                      tone="success"
-                      [title]="'courses.import.ui.modal.filled' | t: { count: importFilledCount() }"
-                    >
-                      <p>
-                        {{
-                          'courses.import.ui.modal.importedFrom'
-                            | t: { name: doc.cohort.displayName }
-                        }}
-                      </p>
-                      @if (importReviewText()) {
-                        <p>{{ importReviewText() }}</p>
-                      }
-                    </generic-callout>
-                    <div class="import-actions">
-                      <generic-button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        id="openCourseImport"
-                        [disabled]="submitting()"
-                        (click)="importOpen.set(true)"
-                      >
-                        {{ 'courses.import.ui.modal.reimportButton' | t }}
-                      </generic-button>
-                      <generic-button
-                        type="button"
-                        variant="ghost"
-                        destructive
-                        size="sm"
-                        [disabled]="submitting()"
-                        (click)="clearImport()"
-                      >
-                        {{ 'courses.import.ui.modal.removeImport' | t }}
-                      </generic-button>
-                    </div>
-                  } @else {
-                    <div class="card-box import-prompt">
-                      <div class="import-prompt-text">
-                        <span class="field-label">
-                          {{ 'courses.import.ui.modal.promptTitle' | t }}
-                        </span>
-                        <p class="inheritance-help">
-                          {{ 'courses.import.ui.modal.promptDescription' | t }}
-                        </p>
-                      </div>
-                      <generic-button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        id="openCourseImport"
-                        [disabled]="submitting()"
-                        (click)="importOpen.set(true)"
-                      >
-                        {{ 'courses.import.ui.modal.importButton' | t }}
-                      </generic-button>
-                    </div>
-                  }
-                </div>
               }
+              @if (creationMode() === 'CLONE') {
+                <!-- The origin is searched by its name or its subject: the picker leaves the
+                   filtering to the form. -->
+                <app-searchable-select
+                  [label]="'courses.cohortForm.originLabel' | t"
+                  [placeholder]="'courses.cohortForm.originPlaceholder' | t"
+                  [noResultsLabel]="'courses.cohortForm.originEmpty' | t"
+                  [filterLocally]="false"
+                  [disabled]="submitting() || !!cloneOriginCohort()"
+                  [options]="originCohortOptions()"
+                  [error]="originCohortIdError()"
+                  [value]="selectedOriginCohortId()"
+                  (queryChange)="onOriginCohortSearchChange($event)"
+                  (valueChange)="onOriginCohortPicked($event)"
+                />
 
-              @if (creationMode() === 'NEW' || importedDocument()) {
-                <!-- Searchable Dropdown de Materia -->
-                <div class="subject-input-row">
-                  <app-searchable-select
-                    class="subject-picker"
-                    [label]="'courses.cohortForm.subjectLabel' | t"
-                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                    [noResultsLabel]="'courses.cohortForm.subjectEmpty' | t"
-                    [disabled]="submitting()"
-                    [options]="courseBaseOptions()"
-                    [error]="courseBaseIdError()"
-                    [value]="courseBaseId()"
-                    [clearable]="true"
-                    (valueChange)="courseBaseId.set($event)"
-                  />
-                  @if (canCreateCourseBase()) {
-                    <generic-button
-                      type="button"
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="requestCreateCourseBase()"
-                    >
-                      {{ 'courses.cohortForm.createSubject' | t }}
-                    </generic-button>
-                  }
-                </div>
-
-                @switch (importSubjectNotice()) {
-                  @case ('multiple') {
-                    <generic-callout
-                      tone="warning"
-                      [title]="
-                        'courses.import.ui.modal.subjectAmbiguousTitle'
-                          | t: { name: importedSubjectName() }
-                      "
-                    >
-                      <p>
-                        {{
-                          'courses.import.ui.modal.subjectAmbiguous'
-                            | t: { candidates: importSubjectCandidates() }
-                        }}
-                      </p>
-                    </generic-callout>
-                  }
-                  @case ('create') {
-                    <generic-callout
-                      tone="info"
-                      [title]="
-                        'courses.import.ui.modal.subjectMissingTitle'
-                          | t: { name: importedSubjectName() }
-                      "
-                    >
-                      <p>
-                        {{
-                          'courses.import.ui.modal.subjectWillCreate'
-                            | t: { name: importedSubjectName() }
-                        }}
-                      </p>
-                    </generic-callout>
-                  }
-                  @case ('missing') {
-                    <generic-callout
-                      tone="warning"
-                      [title]="
-                        'courses.import.ui.modal.subjectMissingTitle'
-                          | t: { name: importedSubjectName() }
-                      "
-                    >
-                      <p>{{ 'courses.import.ui.modal.subjectMissingNoPermission' | t }}</p>
-                    </generic-callout>
-                  }
-                }
-
-                <!-- Nombre del curso -->
-                <div>
+                <div class="required-field">
                   <generic-input
-                    [label]="'courses.cohortForm.courseName' | t"
+                    [label]="'courses.cohortForm.newName' | t"
                     [placeholder]="
-                      'courses.cohortForm.courseNamePlaceholder' | t: { year: exampleYear() }
+                      'courses.cohortForm.newNamePlaceholder' | t: { year: exampleYear() }
                     "
                     [maxlength]="displayNameMaxLength"
-                    [error]="nameConflictError()"
+                    [error]="nameConflictError() || cohortNameError()"
                     [disabled]="submitting()"
-                    [(value)]="displayName"
+                    [(value)]="cohortName"
                   />
                   <div class="tpi-field name-foot">
                     <span class="foot">
-                      <span class="tpi-messages">
-                        @if (suggestedDisplayName()) {
-                          <span class="tpi-hint">
-                            {{
-                              'courses.cohortForm.courseNameHint'
-                                | t: { name: suggestedDisplayName() }
-                            }}
-                          </span>
-                        }
-                      </span>
+                      <span class="tpi-messages"></span>
                       <span class="tpi-hint tpi-num count">
                         <span aria-hidden="true">
-                          {{ displayName().length }}/{{ displayNameMaxLength }}
+                          {{ cohortName().length }}/{{ displayNameMaxLength }}
                         </span>
                         <span class="tpi-sr-only">
                           {{
                             'courses.settingsForm.displayNameCount'
-                              | t: { used: displayName().length, max: displayNameMaxLength }
+                              | t: { used: cohortName().length, max: displayNameMaxLength }
                           }}
                         </span>
                       </span>
@@ -855,73 +351,6 @@ function cohortYear(startDate: string): number {
                   </div>
                 </div>
 
-                <!-- Descripciones -->
-                <div class="descriptions">
-                  <generic-textarea
-                    [label]="'courses.cohortForm.description' | t"
-                    [placeholder]="'courses.cohortForm.descriptionPlaceholder' | t"
-                    [maxLength]="shortDescriptionMaxLength"
-                    [showCount]="true"
-                    [rows]="3"
-                    [disabled]="submitting()"
-                    [(value)]="description"
-                  />
-
-                  <generic-textarea
-                    [label]="'courses.cohortForm.longDescription' | t"
-                    [placeholder]="'courses.cohortForm.longDescriptionPlaceholder' | t"
-                    [maxLength]="longDescriptionMaxLength"
-                    [showCount]="true"
-                    [rows]="4"
-                    [disabled]="submitting()"
-                    [(value)]="longDescription"
-                  />
-                </div>
-
-                <!-- Uso de IA y Visibilidad -->
-                <div class="grid-2">
-                  <div class="field-box">
-                    <span class="field-label" id="ai-enabled-label">
-                      {{ 'courses.cohortForm.aiLabel' | t }}
-                    </span>
-                    <generic-switch
-                      [label]="'courses.cohortForm.aiSwitch' | t"
-                      aria-labelledby="ai-enabled-label"
-                      [disabled]="submitting() || !canEnableAi()"
-                      [(checked)]="aiEnabled"
-                    />
-                    @if (!canEnableAi()) {
-                      <span class="error-msg">
-                        {{ 'courses.cohortForm.aiBlocked' | t }}
-                      </span>
-                    }
-                  </div>
-
-                  <div class="field-box" role="group" aria-labelledby="visible-to-students-label">
-                    <span class="field-label" id="visible-to-students-label">
-                      {{ 'courses.cohortForm.visibility' | t }}
-                    </span>
-                    <generic-switch
-                      [label]="'courses.cohortForm.visibilityStudents' | t"
-                      [disabled]="submitting()"
-                      [checked]="visibility() === 'PUBLIC'"
-                      (checkedChange)="onVisibleToStudentsChange($event)"
-                    />
-                  </div>
-                </div>
-
-                <!-- Tags / Etiquetas -->
-                <generic-input
-                  [label]="'courses.cohortForm.tags' | t"
-                  [placeholder]="'courses.cohortForm.tagsPlaceholder' | t"
-                  [maxlength]="tagsMaxLength"
-                  [hint]="tagsHint()"
-                  [error]="tagsError()"
-                  [disabled]="submitting()"
-                  [(value)]="tags"
-                />
-
-                <!-- Integración GitHub -->
                 <generic-input
                   [label]="'courses.cohortForm.gitOrg' | t"
                   [placeholder]="
@@ -934,144 +363,678 @@ function cohortYear(startDate: string): number {
                   [(value)]="gitOrganization"
                 />
 
-                <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
-                <div class="grid-gap">
-                  <!-- Picking a professor adds it to the list below and leaves the picker empty for
-                     the next one. They are searched by name or email. -->
-                  <app-searchable-select
-                    [label]="'courses.cohortForm.staffLabel' | t"
-                    [placeholder]="'courses.cohortForm.profPlaceholder' | t"
-                    [noResultsLabel]="'courses.cohortForm.profEmpty' | t"
-                    [filterLocally]="false"
-                    [disabled]="submitting()"
-                    [options]="professorOptions()"
-                    value=""
-                    (queryChange)="professorSearch.set($event)"
-                    (valueChange)="onProfessorPicked($event)"
-                  />
+                <!-- Opciones de Herencia / Clonación -->
+                <div class="card-box clone">
+                  <h4 class="clone-options-title">{{ 'courses.cohortForm.cloneQuestion' | t }}</h4>
 
-                  <!-- Badges de profesores asignados -->
-                  <div
-                    class="assigned-chips-container"
-                    [attr.aria-label]="'courses.cohortForm.assignedAria' | t"
-                  >
-                    @if (assignedProfessors().length === 0) {
-                      <span class="no-prof-hint">
-                        {{ 'courses.cohortForm.autoAssignHint' | t }}
+                  <div class="card-box inheritance-panel settings-panel">
+                    <div class="inheritance-panel-heading">
+                      <span class="field-label">
+                        {{ 'courses.cohortForm.settingsHeading' | t }}
                       </span>
-                    } @else {
-                      @for (prof of assignedProfessors(); track prof.id) {
-                        <span class="prof-chip">
-                          <generic-badge tone="primary" appearance="solid" size="sm">
-                            {{ prof.name }}
-                          </generic-badge>
+                      <span class="inheritance-help">
+                        {{ 'courses.cohortForm.settingsHelp' | t }}
+                      </span>
+                    </div>
+                    <generic-segmented
+                      fullWidth
+                      [label]="'courses.cohortForm.settingsAria' | t"
+                      [options]="settingsInheritanceOptions()"
+                      [value]="settingsInheritanceMode()"
+                      (valueChange)="onSettingsInheritanceChange($event)"
+                    />
+
+                    @if (settingsInheritanceMode() === 'CUSTOM') {
+                      <fieldset class="inheritance-options">
+                        <legend class="inheritance-subtitle">
+                          {{ 'courses.cohortForm.settingsAvailable' | t }}
+                        </legend>
+                        @for (setting of inheritableSettings; track setting) {
+                          <generic-checkbox
+                            [label]="'courses.cohortForm.inherit.' + setting | t"
+                            [disabled]="submitting()"
+                            [checked]="isSettingInherited(setting)"
+                            (checkedChange)="setSettingInheritance(setting, $event)"
+                          />
+                        }
+                      </fieldset>
+                    }
+                  </div>
+
+                  <div class="card-box inheritance-panel content-panel">
+                    <div class="inheritance-panel-heading">
+                      <span class="field-label">{{ 'courses.cohortForm.otherHeading' | t }}</span>
+                      <span class="inheritance-help">{{ 'courses.cohortForm.otherHelp' | t }}</span>
+                    </div>
+                    <div class="inheritance-options content-inheritance-options">
+                      <generic-checkbox
+                        [label]="'courses.cohortForm.inherit.professors' | t"
+                        [checked]="inheritProfessors()"
+                        [disabled]="submitting()"
+                        (checkedChange)="inheritProfessors.set($event)"
+                      />
+                      <generic-checkbox
+                        [label]="'courses.cohortForm.inherit.sections' | t"
+                        [checked]="inheritSections()"
+                        [disabled]="submitting()"
+                        (checkedChange)="setInheritSections($event)"
+                      />
+                      <generic-checkbox
+                        [label]="'courses.cohortForm.inherit.materials' | t"
+                        [description]="
+                          !inheritSections()
+                            ? ('courses.cohortForm.inherit.materialsUnavailable' | t)
+                            : ''
+                        "
+                        [checked]="inheritMaterials()"
+                        [disabled]="submitting() || !inheritSections()"
+                        (checkedChange)="setInheritMaterials($event)"
+                      />
+                      <generic-checkbox
+                        [label]="'courses.cohortForm.inherit.restrictions' | t"
+                        [checked]="inheritRestrictions()"
+                        [disabled]="submitting()"
+                        (checkedChange)="inheritRestrictions.set($event)"
+                      />
+                    </div>
+                    @if (originRoadmapLoading()) {
+                      <p role="status">{{ 'courses.cohortForm.cloneContentLoading' | t }}</p>
+                    } @else if (originRoadmapError()) {
+                      <generic-callout
+                        tone="danger"
+                        [title]="'courses.cohortForm.cloneContentError' | t"
+                      >
+                        <p>{{ originRoadmapError() }}</p>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="loadRetried.emit()"
+                        >
+                          {{ 'common.actions.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    @if (originRoadmap()) {
+                      <generic-disclosure
+                        [title]="'courses.cohortForm.cloneContentTitle' | t"
+                        [summary]="'courses.cohortForm.cloneContentHelp' | t"
+                        [(open)]="isCloneContentDisclosureOpen"
+                      >
+                        <generic-button
+                          disclosureActions
+                          variant="link"
+                          size="sm"
+                          [disabled]="submitting()"
+                          (click)="selectAllCloneContent()"
+                        >
+                          {{ 'courses.cohortForm.cloneContentAll' | t }}
+                        </generic-button>
+                        <generic-button
+                          disclosureActions
+                          variant="link"
+                          size="sm"
+                          [disabled]="submitting()"
+                          (click)="clearCloneContentSelection()"
+                        >
+                          {{ 'courses.cohortForm.cloneContentNone' | t }}
+                        </generic-button>
+                        <div class="clone-content-picker">
+                          @for (material of generalCloneMaterials(); track material.id) {
+                            <div class="clone-content-item">
+                              <generic-checkbox
+                                [label]="material.title"
+                                [checked]="isCloneMaterialSelected(material.id)"
+                                [disabled]="submitting()"
+                                (checkedChange)="
+                                  setCloneMaterialSelected(null, material.id, $event)
+                                "
+                              />
+                              <generic-badge tone="primary">
+                                {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                              </generic-badge>
+                            </div>
+                          }
+                          @for (section of cloneSections(); track section.id; let index = $index) {
+                            <generic-disclosure
+                              class="clone-section-choice"
+                              [title]="section.name"
+                              [count]="cloneSectionItemCount(section)"
+                              [open]="isCloneSectionOpen(section.id, index)"
+                              (openChange)="setCloneSectionOpen(section.id, $event)"
+                            >
+                              <generic-checkbox
+                                disclosureLead
+                                class="clone-section-toggle"
+                                [label]="
+                                  'courses.cohortForm.cloneSectionSelectLabel'
+                                    | t: { name: section.name }
+                                "
+                                [checked]="isCloneSectionSelected(section.id)"
+                                [disabled]="submitting()"
+                                (checkedChange)="setCloneSectionSelected(section, $event)"
+                              />
+                              <div class="clone-section-content-grid">
+                                @for (
+                                  material of unlinkedMaterialsForSection(section);
+                                  track material.id
+                                ) {
+                                  <div class="clone-content-item">
+                                    <generic-checkbox
+                                      [label]="material.title"
+                                      [checked]="isCloneMaterialSelected(material.id)"
+                                      [disabled]="
+                                        submitting() || !isCloneSectionSelected(section.id)
+                                      "
+                                      (checkedChange)="
+                                        setCloneMaterialSelected(section, material.id, $event)
+                                      "
+                                    />
+                                    <generic-badge tone="primary">
+                                      {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                                    </generic-badge>
+                                  </div>
+                                }
+                                @for (activity of editableActivities(section); track activity.id) {
+                                  @if (isCloneChallenge(activity)) {
+                                    <div class="clone-content-item">
+                                      <generic-checkbox
+                                        [label]="activity.name"
+                                        [checked]="isCloneActivitySelected(activity.id)"
+                                        [disabled]="
+                                          submitting() || !isCloneSectionSelected(section.id)
+                                        "
+                                        (checkedChange)="
+                                          setCloneActivitySelected(section, activity.id, $event)
+                                        "
+                                      />
+                                      <generic-badge tone="secondary">
+                                        {{ 'courses.cohortForm.cloneChallengeKind' | t }}
+                                      </generic-badge>
+                                    </div>
+                                  } @else if (activity.contentId) {
+                                    <div class="clone-content-item">
+                                      <generic-checkbox
+                                        [label]="activity.name"
+                                        [checked]="isCloneMaterialSelected(activity.contentId)"
+                                        [disabled]="
+                                          submitting() || !isCloneSectionSelected(section.id)
+                                        "
+                                        (checkedChange)="
+                                          setCloneMaterialSelected(
+                                            section,
+                                            activity.contentId,
+                                            $event
+                                          )
+                                        "
+                                      />
+                                      <generic-badge tone="primary">
+                                        {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                                      </generic-badge>
+                                    </div>
+                                  }
+                                }
+                              </div>
+                            </generic-disclosure>
+                          }
+                        </div>
+                      </generic-disclosure>
+                    }
+                    @if (selectedOriginCohortId()) {
+                      @if (originQuestionsLoading()) {
+                        <p role="status">{{ 'courses.cohortForm.cloneQuestionsLoading' | t }}</p>
+                      } @else if (originQuestionsError()) {
+                        <generic-callout
+                          tone="danger"
+                          [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                        >
+                          <p>{{ originQuestionsError() }}</p>
+                          <p>{{ 'courses.cohortForm.cloneQuestionsUnavailable' | t }}</p>
                           <generic-button
+                            action
                             variant="ghost"
                             size="sm"
-                            destructive
-                            [ariaLabel]="
-                              'courses.cohortForm.removeProfessor' | t: { name: prof.name }
-                            "
-                            [disabled]="submitting()"
-                            (click)="removeProfessor(prof.id)"
+                            (click)="loadRetried.emit()"
                           >
-                            {{ 'common.actions.delete' | t }}
+                            {{ 'common.actions.retry' | t }}
                           </generic-button>
-                        </span>
+                        </generic-callout>
+                      } @else {
+                        <generic-disclosure
+                          [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                          [summary]="'courses.cohortForm.cloneQuestionsHelp' | t"
+                          [(open)]="isCloneQuestionsDisclosureOpen"
+                        >
+                          <generic-badge disclosureActions tone="secondary">
+                            {{ cloneQuestionsSelectionSummary() }}
+                          </generic-badge>
+                          @if (selectedCloneQuestionIds().size < originQuestions().length) {
+                            <generic-button
+                              disclosureActions
+                              variant="link"
+                              size="sm"
+                              [disabled]="submitting()"
+                              (click)="selectAllCloneQuestions()"
+                            >
+                              {{ 'courses.cohortForm.cloneContentAll' | t }}
+                            </generic-button>
+                          }
+                          <generic-button
+                            disclosureActions
+                            variant="link"
+                            size="sm"
+                            [disabled]="submitting() || originQuestions().length === 0"
+                            (click)="clearCloneQuestionsSelection()"
+                          >
+                            {{ 'courses.cohortForm.cloneContentNone' | t }}
+                          </generic-button>
+                          @if (originQuestions().length === 0) {
+                            <p>{{ 'courses.cohortForm.cloneQuestionsEmpty' | t }}</p>
+                          } @else {
+                            <div class="clone-question-toolbar">
+                              <generic-search-field
+                                [label]="'courses.cohortForm.cloneQuestionsSearch' | t"
+                                [placeholder]="'courses.cohortForm.cloneQuestionsSearch' | t"
+                                [clearLabel]="'courses.cohortForm.cloneQuestionsClearSearch' | t"
+                                [disabled]="submitting()"
+                                [value]="cloneQuestionSearch()"
+                                (valueChange)="setCloneQuestionSearch($event)"
+                              />
+                              <generic-select
+                                [label]="'courses.cohortForm.cloneQuestionsType' | t"
+                                [labelHidden]="true"
+                                [options]="cloneQuestionTypeOptions()"
+                                [disabled]="submitting()"
+                                [value]="cloneQuestionType()"
+                                (valueChange)="setCloneQuestionType($event)"
+                              />
+                              <p class="clone-question-filter-hint">
+                                {{ 'courses.cohortForm.cloneQuestionsFilterHint' | t }}
+                              </p>
+                            </div>
+                            @if (filteredCloneQuestions().length === 0) {
+                              <p class="clone-question-no-results">
+                                {{ 'courses.cohortForm.cloneQuestionsNoResults' | t }}
+                              </p>
+                            } @else {
+                              <div class="clone-question-picker">
+                                @for (question of pagedCloneQuestions(); track question.itemId) {
+                                  <div class="clone-question-row">
+                                    <generic-checkbox
+                                      [label]="question.statement"
+                                      [checked]="isCloneQuestionSelected(question.itemId)"
+                                      [disabled]="submitting()"
+                                      (checkedChange)="
+                                        setCloneQuestionSelected(question.itemId, $event)
+                                      "
+                                    />
+                                    <generic-badge tone="secondary">
+                                      {{ questionTypeLabel(question.type) }}
+                                    </generic-badge>
+                                  </div>
+                                }
+                              </div>
+                              @if (filteredCloneQuestions().length > cloneQuestionPageSize) {
+                                <generic-pagination
+                                  class="clone-question-pagination"
+                                  [(page)]="cloneQuestionPage"
+                                  [total]="filteredCloneQuestions().length"
+                                  [pageSize]="cloneQuestionPageSize"
+                                  [pageSizeOptions]="[]"
+                                  [noun]="'courses.cohortForm.cloneQuestionsNoun' | t"
+                                  [showingLabel]="'common.pagination.showing' | t"
+                                  [ofLabel]="'common.pagination.of' | t"
+                                  [navLabel]="'common.pagination.nav' | t"
+                                  [previousLabel]="'common.pagination.previous' | t"
+                                  [nextLabel]="'common.pagination.next' | t"
+                                  [pageLabel]="'common.pagination.page' | t"
+                                />
+                              }
+                            }
+                          }
+                        </generic-disclosure>
                       }
                     }
                   </div>
-                  <!-- An action, not one of the assigned professors: it goes under their list. -->
-                  @if (canAddSelf()) {
-                    <generic-button
-                      class="add-self"
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="submitting()"
-                      (click)="addSelfAsProfessor()"
-                    >
-                      {{ 'courses.cohortForm.addSelf' | t }}
-                    </generic-button>
-                  }
                 </div>
+              } @else {
+                @if (creationMode() === 'IMPORT') {
+                  <div class="import-entry">
+                    @if (importedDocument(); as doc) {
+                      <generic-callout
+                        tone="success"
+                        [title]="
+                          'courses.import.ui.modal.filled' | t: { count: importFilledCount() }
+                        "
+                      >
+                        <p>
+                          {{
+                            'courses.import.ui.modal.importedFrom'
+                              | t: { name: doc.cohort.displayName }
+                          }}
+                        </p>
+                        @if (importReviewText()) {
+                          <p>{{ importReviewText() }}</p>
+                        }
+                      </generic-callout>
+                      <div class="import-actions">
+                        <generic-button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          id="openCourseImport"
+                          [disabled]="submitting()"
+                          (click)="importOpen.set(true)"
+                        >
+                          {{ 'courses.import.ui.modal.reimportButton' | t }}
+                        </generic-button>
+                        <generic-button
+                          type="button"
+                          variant="ghost"
+                          destructive
+                          size="sm"
+                          [disabled]="submitting()"
+                          (click)="clearImport()"
+                        >
+                          {{ 'courses.import.ui.modal.removeImport' | t }}
+                        </generic-button>
+                      </div>
+                    } @else {
+                      <div class="card-box import-prompt">
+                        <div class="import-prompt-text">
+                          <span class="field-label">
+                            {{ 'courses.import.ui.modal.promptTitle' | t }}
+                          </span>
+                          <p class="inheritance-help">
+                            {{ 'courses.import.ui.modal.promptDescription' | t }}
+                          </p>
+                        </div>
+                        <generic-button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          id="openCourseImport"
+                          [disabled]="submitting()"
+                          (click)="importOpen.set(true)"
+                        >
+                          {{ 'courses.import.ui.modal.importButton' | t }}
+                        </generic-button>
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (creationMode() === 'NEW' || importedDocument()) {
+                  <!-- Subject and name side by side: the two things every course needs. -->
+                  <div class="grid-2 course-identity">
+                    <div class="subject-input-row">
+                      <app-searchable-select
+                        class="subject-picker"
+                        [label]="'courses.cohortForm.subjectLabel' | t"
+                        [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                        [noResultsLabel]="'courses.cohortForm.subjectEmpty' | t"
+                        [disabled]="submitting()"
+                        [options]="courseBaseOptions()"
+                        [error]="courseBaseIdError()"
+                        [value]="courseBaseId()"
+                        [clearable]="true"
+                        (valueChange)="courseBaseId.set($event)"
+                      />
+                      @if (canCreateCourseBase()) {
+                        <generic-button
+                          type="button"
+                          variant="secondary"
+                          [disabled]="submitting()"
+                          (click)="requestCreateCourseBase()"
+                        >
+                          {{ 'courses.cohortForm.createSubject' | t }}
+                        </generic-button>
+                      }
+                    </div>
+
+                    <!-- Nombre del curso -->
+                    <div>
+                      <generic-input
+                        [label]="'courses.cohortForm.courseName' | t"
+                        [placeholder]="
+                          'courses.cohortForm.courseNamePlaceholder' | t: { year: exampleYear() }
+                        "
+                        [maxlength]="displayNameMaxLength"
+                        [error]="nameConflictError()"
+                        [disabled]="submitting()"
+                        [(value)]="displayName"
+                      />
+                      <div class="tpi-field name-foot">
+                        <span class="foot">
+                          <span class="tpi-messages">
+                            @if (suggestedDisplayName()) {
+                              <span class="tpi-hint">
+                                {{
+                                  'courses.cohortForm.courseNameHint'
+                                    | t: { name: suggestedDisplayName() }
+                                }}
+                              </span>
+                            }
+                          </span>
+                          <span class="tpi-hint tpi-num count">
+                            <span aria-hidden="true">
+                              {{ displayName().length }}/{{ displayNameMaxLength }}
+                            </span>
+                            <span class="tpi-sr-only">
+                              {{
+                                'courses.settingsForm.displayNameCount'
+                                  | t: { used: displayName().length, max: displayNameMaxLength }
+                              }}
+                            </span>
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  @switch (importSubjectNotice()) {
+                    @case ('multiple') {
+                      <generic-callout
+                        tone="warning"
+                        [title]="
+                          'courses.import.ui.modal.subjectAmbiguousTitle'
+                            | t: { name: importedSubjectName() }
+                        "
+                      >
+                        <p>
+                          {{
+                            'courses.import.ui.modal.subjectAmbiguous'
+                              | t: { candidates: importSubjectCandidates() }
+                          }}
+                        </p>
+                      </generic-callout>
+                    }
+                    @case ('create') {
+                      <generic-callout
+                        tone="info"
+                        [title]="
+                          'courses.import.ui.modal.subjectMissingTitle'
+                            | t: { name: importedSubjectName() }
+                        "
+                      >
+                        <p>
+                          {{
+                            'courses.import.ui.modal.subjectWillCreate'
+                              | t: { name: importedSubjectName() }
+                          }}
+                        </p>
+                      </generic-callout>
+                    }
+                    @case ('missing') {
+                      <generic-callout
+                        tone="warning"
+                        [title]="
+                          'courses.import.ui.modal.subjectMissingTitle'
+                            | t: { name: importedSubjectName() }
+                        "
+                      >
+                        <p>{{ 'courses.import.ui.modal.subjectMissingNoPermission' | t }}</p>
+                      </generic-callout>
+                    }
+                  }
+
+                  <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
+                  <div class="grid-gap">
+                    <!-- Picking a professor adds it to the list below and leaves the picker empty for
+                     the next one. They are searched by name or email. -->
+                    <app-searchable-select
+                      [label]="'courses.cohortForm.staffLabel' | t"
+                      [placeholder]="'courses.cohortForm.profPlaceholder' | t"
+                      [noResultsLabel]="'courses.cohortForm.profEmpty' | t"
+                      [filterLocally]="false"
+                      [disabled]="submitting()"
+                      [options]="professorOptions()"
+                      value=""
+                      (queryChange)="professorSearch.set($event)"
+                      (valueChange)="onProfessorPicked($event)"
+                    />
+
+                    <!-- Badges de profesores asignados -->
+                    <div
+                      class="assigned-chips-container"
+                      [attr.aria-label]="'courses.cohortForm.assignedAria' | t"
+                    >
+                      @if (assignedProfessors().length === 0) {
+                        <span class="no-prof-hint">
+                          {{ 'courses.cohortForm.autoAssignHint' | t }}
+                        </span>
+                      } @else {
+                        @for (prof of assignedProfessors(); track prof.id) {
+                          <generic-badge
+                            interactive
+                            tone="primary"
+                            appearance="soft"
+                            [ariaLabel]="
+                              'courses.cohortForm.removeProfessor' | t: { name: prof.name }
+                            "
+                            (click)="removeProfessor(prof.id)"
+                          >
+                            {{ prof.name }}
+                            <generic-icon name="close" [size]="12" />
+                          </generic-badge>
+                        }
+                      }
+                    </div>
+                    <!-- An action, not one of the assigned professors: it goes under their list. -->
+                    @if (canAddSelf()) {
+                      <generic-button
+                        class="add-self"
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="submitting()"
+                        (click)="addSelfAsProfessor()"
+                      >
+                        {{ 'courses.cohortForm.addSelf' | t }}
+                      </generic-button>
+                    }
+                  </div>
+
+                  <!-- Everything optional waits under one closed section; its line says what is on. -->
+                  <generic-disclosure
+                    density="compact"
+                    [title]="'courses.cohortForm.advanced.title' | t"
+                    [summary]="'courses.cohortForm.advanced.summary' | t"
+                    [open]="!!tagsError() || !!gitOrgError()"
+                  >
+                    <div class="grid-gap advanced-fields">
+                      <!-- Descripciones -->
+                      <div class="descriptions">
+                        <generic-textarea
+                          [label]="'courses.cohortForm.description' | t"
+                          [placeholder]="'courses.cohortForm.descriptionPlaceholder' | t"
+                          [maxLength]="shortDescriptionMaxLength"
+                          [showCount]="true"
+                          [rows]="3"
+                          [disabled]="submitting()"
+                          [(value)]="description"
+                        />
+
+                        <generic-textarea
+                          [label]="'courses.cohortForm.longDescription' | t"
+                          [placeholder]="'courses.cohortForm.longDescriptionPlaceholder' | t"
+                          [maxLength]="longDescriptionMaxLength"
+                          [showCount]="true"
+                          [rows]="4"
+                          [disabled]="submitting()"
+                          [(value)]="longDescription"
+                        />
+                      </div>
+
+                      <!-- Uso de IA y Visibilidad -->
+                      <div class="grid-2">
+                        <div class="field-box">
+                          <span class="field-label" id="ai-enabled-label">
+                            {{ 'courses.cohortForm.aiLabel' | t }}
+                          </span>
+                          <generic-switch
+                            [label]="'courses.cohortForm.aiSwitch' | t"
+                            aria-labelledby="ai-enabled-label"
+                            [disabled]="submitting() || !canEnableAi()"
+                            [(checked)]="aiEnabled"
+                          />
+                          @if (!canEnableAi()) {
+                            <span class="error-msg">
+                              {{ 'courses.cohortForm.aiBlocked' | t }}
+                            </span>
+                          }
+                        </div>
+
+                        <div
+                          class="field-box"
+                          role="group"
+                          aria-labelledby="visible-to-students-label"
+                        >
+                          <span class="field-label" id="visible-to-students-label">
+                            {{ 'courses.cohortForm.visibility' | t }}
+                          </span>
+                          <generic-switch
+                            [label]="'courses.cohortForm.visibilityStudents' | t"
+                            [disabled]="submitting()"
+                            [checked]="visibility() === 'PUBLIC'"
+                            (checkedChange)="onVisibleToStudentsChange($event)"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Tags / Etiquetas -->
+                      <generic-input
+                        [label]="'courses.cohortForm.tags' | t"
+                        [placeholder]="'courses.cohortForm.tagsPlaceholder' | t"
+                        [maxlength]="tagsMaxLength"
+                        [hint]="tagsHint()"
+                        [error]="tagsError()"
+                        [disabled]="submitting()"
+                        [(value)]="tags"
+                      />
+
+                      <!-- Integración GitHub -->
+                      <generic-input
+                        [label]="'courses.cohortForm.gitOrg' | t"
+                        [placeholder]="
+                          'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }
+                        "
+                        [maxlength]="gitOrganizationMaxLength"
+                        [hint]="gitOrgHint()"
+                        [error]="gitOrgError()"
+                        [disabled]="submitting()"
+                        [(value)]="gitOrganization"
+                      />
+                    </div>
+                  </generic-disclosure>
+                }
               }
-            }
-          </div>
-        }
+            </div>
+          }
 
-        <!-- PASO 1: Período, Modalidad y Horarios -->
-        @if (currentStep() === 1) {
-          <div class="step-content">
-            @if (creationMode() !== 'CLONE') {
-              <div class="grid-2">
-                <generic-date-field
-                  [label]="'courses.cohortForm.startDate' | t"
-                  [placeholder]="'common.dateField.placeholder' | t"
-                  [pickerLabel]="'common.dateField.picker' | t"
-                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
-                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
-                  [invalidLabel]="'common.dateField.invalid' | t"
-                  [hint]="'courses.cohortForm.startDateHint' | t"
-                  [error]="startDateError()"
-                  [min]="todayIso"
-                  [disabled]="submitting()"
-                  [value]="startDate()"
-                  (valueChange)="onStartDate($event)"
-                />
-
-                <generic-date-field
-                  [label]="'courses.cohortForm.endDate' | t"
-                  [placeholder]="'common.dateField.placeholder' | t"
-                  [pickerLabel]="'common.dateField.picker' | t"
-                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
-                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
-                  [invalidLabel]="'common.dateField.invalid' | t"
-                  [hint]="'courses.cohortForm.endDateHint' | t"
-                  [error]="endDateError()"
-                  [min]="startDate() || todayIso"
-                  [disabled]="submitting()"
-                  [value]="endDate()"
-                  (valueChange)="onEndDate($event)"
-                />
-              </div>
-
-              <generic-radio-group
-                name="cohort-modality"
-                orientation="horizontal"
-                distribute="equal"
-                [label]="'courses.cohortForm.modalityLabel' | t"
-                [options]="modalityOptions()"
-                [value]="modality()"
-                (valueChange)="onModalityChange($event)"
-              />
-
-              <div class="grid-2">
-                <generic-time-field
-                  [label]="'courses.cohortForm.startTime' | t"
-                  [hint]="'courses.cohortForm.startTimeHint' | t"
-                  [disabled]="submitting()"
-                  [(value)]="startTime"
-                />
-
-                <generic-time-field
-                  [label]="'courses.cohortForm.endTime' | t"
-                  [hint]="'courses.cohortForm.endTimeHint' | t"
-                  [disabled]="submitting()"
-                  [(value)]="endTime"
-                />
-              </div>
-
-              <generic-input
-                [label]="'courses.cohortForm.classroom' | t"
-                [placeholder]="'courses.cohortForm.classroomPlaceholder' | t"
-                [maxlength]="classroomMaxLength"
-                [hint]="classroomHint()"
-                [error]="classroomError()"
-                [disabled]="submitting()"
-                [(value)]="classroom"
-              />
-            } @else {
-              <div class="clone-date-fields">
+          <!-- PASO 1: Período, Modalidad y Horarios -->
+          @if (currentStep() === 1) {
+            <div class="step-content">
+              @if (creationMode() !== 'CLONE') {
                 <div class="grid-2">
                   <generic-date-field
                     [label]="'courses.cohortForm.startDate' | t"
@@ -1080,13 +1043,13 @@ function cohortYear(startDate: string): number {
                     [previousMonthLabel]="'common.dateField.previousMonth' | t"
                     [nextMonthLabel]="'common.dateField.nextMonth' | t"
                     [invalidLabel]="'common.dateField.invalid' | t"
-                    [hint]="'courses.cohortForm.startDateHint' | t"
                     [error]="startDateError()"
                     [min]="todayIso"
                     [disabled]="submitting()"
                     [value]="startDate()"
                     (valueChange)="onStartDate($event)"
                   />
+
                   <generic-date-field
                     [label]="'courses.cohortForm.endDate' | t"
                     [placeholder]="'common.dateField.placeholder' | t"
@@ -1094,7 +1057,6 @@ function cohortYear(startDate: string): number {
                     [previousMonthLabel]="'common.dateField.previousMonth' | t"
                     [nextMonthLabel]="'common.dateField.nextMonth' | t"
                     [invalidLabel]="'common.dateField.invalid' | t"
-                    [hint]="'courses.cohortForm.endDateHint' | t"
                     [error]="endDateError()"
                     [min]="startDate() || todayIso"
                     [disabled]="submitting()"
@@ -1102,457 +1064,411 @@ function cohortYear(startDate: string): number {
                     (valueChange)="onEndDate($event)"
                   />
                 </div>
-                <div class="card-box">
-                  <h3 class="summary-title">{{ 'courses.cohortForm.cloneSummaryTitle' | t }}</h3>
-                  <div class="grid-gap">
-                    <div class="flex-between summary-row">
-                      <span class="summary-key">{{ 'courses.cohortForm.summary.name' | t }}</span>
-                      <span class="summary-val">{{ cohortName() }}</span>
-                    </div>
-                    <div class="flex-between summary-row">
-                      <span class="summary-key">
-                        {{ 'courses.cohortForm.summary.inheritsFrom' | t }}
-                      </span>
-                      <span class="summary-val">{{ selectedOriginCohortName() }}</span>
-                    </div>
-                    <div class="flex-between summary-row">
-                      <span class="summary-key">
-                        {{ 'courses.cohortForm.summary.courseBase' | t }}
-                      </span>
-                      <span class="summary-val">{{ inheritedCourseBaseName() }}</span>
-                    </div>
-                    <div class="flex-between summary-row">
-                      <span class="summary-key">
-                        {{ 'courses.cohortForm.summary.inherits' | t }}
-                      </span>
-                      <span class="summary-val">{{ inheritedItemsSummary() }}</span>
-                    </div>
-                    @if (gitOrganization().trim()) {
+
+                <div class="field-box">
+                  <span class="field-label" aria-hidden="true">
+                    {{ 'courses.cohortForm.modalityLabel' | t }}
+                  </span>
+                  <generic-segmented
+                    fullWidth
+                    [label]="'courses.cohortForm.modalityLabel' | t"
+                    [options]="modalityOptions()"
+                    [value]="modality()"
+                    (valueChange)="onModalityChange($event)"
+                  />
+                </div>
+
+                <div class="field-box">
+                  <span class="field-label" aria-hidden="true">
+                    {{ 'courses.cohortForm.classDays' | t }}
+                  </span>
+                  <generic-filter-chips
+                    [multiple]="true"
+                    appearance="pill"
+                    [label]="'courses.cohortForm.classDays' | t"
+                    [options]="classDayOptions()"
+                    [disabled]="submitting()"
+                    [(value)]="classDays"
+                  />
+                </div>
+
+                <div class="grid-3">
+                  <generic-time-field
+                    [label]="'courses.cohortForm.startTime' | t"
+                    [disabled]="submitting()"
+                    [(value)]="startTime"
+                  />
+
+                  <generic-time-field
+                    [label]="'courses.cohortForm.endTime' | t"
+                    [disabled]="submitting()"
+                    [(value)]="endTime"
+                  />
+
+                  <generic-input
+                    [label]="'courses.cohortForm.maxStudentsCompact' | t"
+                    type="number"
+                    inputmode="numeric"
+                    [min]="1"
+                    [max]="maxStudentsLimit"
+                    [step]="1"
+                    [placeholder]="'courses.cohortForm.maxStudentsCompactPlaceholder' | t"
+                    [error]="maxStudentsError()"
+                    [disabled]="submitting()"
+                    [(value)]="maxStudents"
+                  />
+                </div>
+
+                <generic-input
+                  [label]="'courses.cohortForm.classroom' | t"
+                  [placeholder]="'courses.cohortForm.classroomPlaceholder' | t"
+                  [maxlength]="classroomMaxLength"
+                  [hint]="classroom().length > 0 ? classroomHint() : ''"
+                  [error]="classroomError()"
+                  [disabled]="submitting()"
+                  [(value)]="classroom"
+                />
+
+                <!-- The enrollment window is optional: closed, its line says what is set. -->
+                <generic-disclosure
+                  density="compact"
+                  [title]="'courses.cohortForm.enrollmentTitle' | t"
+                  [summary]="enrollmentSummary()"
+                  [open]="!!enrollmentDeadlineError()"
+                >
+                  <div class="grid-2">
+                    <generic-input
+                      [label]="'courses.cohortForm.enrollmentStart' | t"
+                      type="date"
+                      [disabled]="submitting()"
+                      [(value)]="enrollmentStartDate"
+                    />
+
+                    <generic-input
+                      [label]="'courses.cohortForm.enrollmentDeadline' | t"
+                      type="date"
+                      [min]="enrollmentStartDate() || todayIso"
+                      [error]="enrollmentDeadlineError()"
+                      [disabled]="submitting()"
+                      [(value)]="enrollmentDeadline"
+                    />
+                  </div>
+                </generic-disclosure>
+
+                <!-- Summary of the course to create: what it is, when it is held, who teaches it. -->
+                <div class="card-box summary-card">
+                  <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
+                  @for (line of summaryLines(); track $index) {
+                    <p class="summary-line">{{ line }}</p>
+                  }
+                </div>
+              } @else {
+                <div class="clone-date-fields">
+                  <div class="grid-2">
+                    <generic-date-field
+                      [label]="'courses.cohortForm.startDate' | t"
+                      [placeholder]="'common.dateField.placeholder' | t"
+                      [pickerLabel]="'common.dateField.picker' | t"
+                      [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                      [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                      [invalidLabel]="'common.dateField.invalid' | t"
+                      [hint]="'courses.cohortForm.startDateHint' | t"
+                      [error]="startDateError()"
+                      [min]="todayIso"
+                      [disabled]="submitting()"
+                      [value]="startDate()"
+                      (valueChange)="onStartDate($event)"
+                    />
+                    <generic-date-field
+                      [label]="'courses.cohortForm.endDate' | t"
+                      [placeholder]="'common.dateField.placeholder' | t"
+                      [pickerLabel]="'common.dateField.picker' | t"
+                      [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                      [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                      [invalidLabel]="'common.dateField.invalid' | t"
+                      [hint]="'courses.cohortForm.endDateHint' | t"
+                      [error]="endDateError()"
+                      [min]="startDate() || todayIso"
+                      [disabled]="submitting()"
+                      [value]="endDate()"
+                      (valueChange)="onEndDate($event)"
+                    />
+                  </div>
+                  <div class="card-box">
+                    <h3 class="summary-title">{{ 'courses.cohortForm.cloneSummaryTitle' | t }}</h3>
+                    <div class="grid-gap">
+                      <div class="flex-between summary-row">
+                        <span class="summary-key">{{ 'courses.cohortForm.summary.name' | t }}</span>
+                        <span class="summary-val">{{ cohortName() }}</span>
+                      </div>
                       <div class="flex-between summary-row">
                         <span class="summary-key">
-                          {{ 'courses.cohortForm.summary.github' | t }}
+                          {{ 'courses.cohortForm.summary.inheritsFrom' | t }}
                         </span>
-                        <span class="summary-val">{{ gitOrganization() }}</span>
+                        <span class="summary-val">{{ selectedOriginCohortName() }}</span>
                       </div>
-                    }
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        }
-
-        <!-- PASO 2: Matrícula y Resumen -->
-        @if (currentStep() === 2 && creationMode() !== 'CLONE') {
-          <div class="step-content">
-            <div class="grid-2">
-              <generic-input
-                [label]="'courses.cohortForm.enrollmentStart' | t"
-                type="date"
-                [disabled]="submitting()"
-                [(value)]="enrollmentStartDate"
-              />
-
-              <generic-input
-                [label]="'courses.cohortForm.enrollmentDeadline' | t"
-                type="date"
-                [min]="enrollmentStartDate() || todayIso"
-                [error]="enrollmentDeadlineError()"
-                [disabled]="submitting()"
-                [(value)]="enrollmentDeadline"
-              />
-            </div>
-
-            <generic-input
-              [label]="'courses.cohortForm.maxStudents' | t"
-              type="number"
-              inputmode="numeric"
-              [min]="1"
-              [max]="maxStudentsLimit"
-              [step]="1"
-              [hint]="'courses.settingsForm.maxStudentsHint' | t: { max: maxStudentsLimit }"
-              [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
-              [error]="maxStudentsError()"
-              [disabled]="submitting()"
-              [(value)]="maxStudents"
-            />
-
-            <!-- Summary of the course to create -->
-            <div class="card-box">
-              <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
-              <div class="grid-gap">
-                @if (creationMode() === 'CLONE') {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.mode' | t }}</span>
-                    <span class="summary-val summary-val-cloned">
-                      {{
-                        'courses.cohortForm.summary.clonedFrom'
-                          | t: { name: selectedOriginCohortName() }
-                      }}
-                    </span>
-                  </div>
-                  @if (cohortName().trim()) {
-                    <div class="flex-between summary-row">
-                      <span class="summary-key">
-                        {{ 'courses.cohortForm.summary.commission' | t }}
-                      </span>
-                      <span class="summary-val">{{ cohortName() }}</span>
-                    </div>
-                  }
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.inherits' | t }}</span>
-                    <span class="summary-val">{{ inheritedItemsSummary() }}</span>
-                  </div>
-                }
-                <div class="flex-between summary-row">
-                  <span class="summary-key">
-                    {{ 'courses.cohortForm.summary.courseBaseTitle' | t }}
-                  </span>
-                  <span class="summary-val">
-                    {{ selectedCourseName() || ('courses.cohortForm.summary.notSelected' | t) }}
-                  </span>
-                </div>
-                @if (displayName().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">
-                      {{ 'courses.cohortForm.summary.commissionName' | t }}
-                    </span>
-                    <span class="summary-val">{{ displayName() }}</span>
-                  </div>
-                }
-                @if (creationMode() !== 'CLONE' || !inheritProfessors()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">
-                      {{ 'courses.cohortForm.summary.professors' | t }}
-                    </span>
-                    <span class="summary-val">
-                      @if (assignedProfessors().length === 0) {
-                        {{ 'courses.cohortForm.summary.autoAssign' | t }}
-                      } @else {
-                        {{ assignedProfessorsNames() }}
-                      }
-                    </span>
-                  </div>
-                }
-                <div class="flex-between summary-row">
-                  <span class="summary-key">{{ 'courses.cohortForm.summary.period' | t }}</span>
-                  <span class="summary-val">
-                    {{
-                      'courses.cohortForm.summary.periodValue'
-                        | t: { start: startDateText(), end: endDateText() }
-                    }}
-                  </span>
-                </div>
-                <div class="flex-between summary-row">
-                  <span class="summary-key">{{ 'courses.cohortForm.summary.modality' | t }}</span>
-                  <span class="summary-val">
-                    {{ modalityLabel() }}
-                    @if (startTime() && endTime()) {
-                      {{
-                        'courses.cohortForm.summary.timeRange'
-                          | t: { start: startTime(), end: endTime() }
-                      }}
-                    }
-                  </span>
-                </div>
-                @if (classroom().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">
-                      {{ 'courses.cohortForm.summary.classroom' | t }}
-                    </span>
-                    <span class="summary-val">{{ classroom() }}</span>
-                  </div>
-                }
-                @if (maxStudents().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.capacity' | t }}</span>
-                    <span class="summary-val">
-                      {{ 'courses.cohortForm.summary.capacityValue' | t: { count: maxStudents() } }}
-                    </span>
-                  </div>
-                }
-                @if (enrollmentStartDate().trim() || enrollmentDeadline().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">
-                      {{ 'courses.cohortForm.summary.enrollment' | t }}
-                    </span>
-                    <span class="summary-val">
-                      {{
-                        'courses.cohortForm.summary.enrollmentValue'
-                          | t
-                            : {
-                                start:
-                                  enrollmentStartDate() ||
-                                  ('courses.cohortForm.summary.enrollmentStart' | t),
-                                end:
-                                  enrollmentDeadline() ||
-                                  ('courses.cohortForm.summary.enrollmentNoLimit' | t),
-                              }
-                      }}
-                    </span>
-                  </div>
-                }
-                <div class="flex-between summary-row">
-                  <span class="summary-key">{{ 'courses.cohortForm.summary.ai' | t }}</span>
-                  <span class="summary-val">
-                    {{ (aiEnabled() ? 'courses.common.yes' : 'courses.common.no') | t }}
-                  </span>
-                </div>
-                @if (visibility()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">
-                      {{ 'courses.cohortForm.summary.visibility' | t }}
-                    </span>
-                    <span class="summary-val">
-                      {{
-                        (visibility() === 'PUBLIC'
-                          ? 'courses.cohortForm.summary.public'
-                          : 'courses.cohortForm.summary.private'
-                        ) | t
-                      }}
-                    </span>
-                  </div>
-                }
-                @if (tags().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.tags' | t }}</span>
-                    <span class="summary-val">{{ tags() }}</span>
-                  </div>
-                }
-                @if (gitOrganization().trim()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.github' | t }}</span>
-                    <span class="summary-val">{{ gitOrganization() }}</span>
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- STEP 3 (imports only): read-only content of the document, checked by the server -->
-        @if (currentStep() === 3 && importedDocument(); as doc) {
-          <div class="step-content import-content">
-            <p class="import-lead">{{ 'courses.import.ui.content.description' | t }}</p>
-
-            @switch (importCheck().status) {
-              @case ('checking') {
-                <p class="import-check" role="status">
-                  {{ 'courses.import.ui.content.validating' | t }}
-                </p>
-              }
-              @case ('valid') {
-                <generic-callout
-                  tone="success"
-                  [title]="'courses.import.ui.content.validTitle' | t"
-                >
-                  <p>{{ 'courses.import.ui.content.validOk' | t }}</p>
-                </generic-callout>
-              }
-              @case ('invalid') {
-                <generic-callout
-                  tone="danger"
-                  [title]="'courses.import.ui.content.issuesTitle' | t"
-                >
-                  <ul
-                    class="import-issues"
-                    [attr.aria-label]="'courses.import.ui.content.issuesTitle' | t"
-                  >
-                    @for (issue of serverIssueRows(); track $index) {
-                      <li class="import-issue">
-                        <code class="import-issue-path">{{ issue.path }}</code>
-                        <span class="import-issue-message">{{ issue.message }}</span>
-                        @if (issue.detail) {
-                          <span class="import-issue-detail">
-                            {{
-                              'courses.import.ui.content.serverDetail'
-                                | t: { message: issue.detail }
-                            }}
+                      <div class="flex-between summary-row">
+                        <span class="summary-key">
+                          {{ 'courses.cohortForm.summary.courseBase' | t }}
+                        </span>
+                        <span class="summary-val">{{ inheritedCourseBaseName() }}</span>
+                      </div>
+                      <div class="flex-between summary-row">
+                        <span class="summary-key">
+                          {{ 'courses.cohortForm.summary.inherits' | t }}
+                        </span>
+                        <span class="summary-val">{{ inheritedItemsSummary() }}</span>
+                      </div>
+                      @if (gitOrganization().trim()) {
+                        <div class="flex-between summary-row">
+                          <span class="summary-key">
+                            {{ 'courses.cohortForm.summary.github' | t }}
                           </span>
-                        }
-                      </li>
-                    }
-                  </ul>
-                  <p>{{ 'courses.import.ui.content.blocked' | t }}</p>
-                </generic-callout>
+                          <span class="summary-val">{{ gitOrganization() }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
               }
-              @case ('unavailable') {
-                <generic-callout
-                  tone="warning"
-                  [title]="'courses.import.ui.content.unavailableTitle' | t"
-                >
-                  <p>{{ unavailableMessageKey() | t }}</p>
-                  <generic-button
-                    action
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    (click)="checkImport()"
+            </div>
+          }
+
+          <!-- PASO 2: Matrícula y Resumen -->
+          <!-- STEP 3 (imports only): read-only content of the document, checked by the server -->
+          @if (currentStep() === 2 && importedDocument(); as doc) {
+            <div class="step-content import-content">
+              <p class="import-lead">{{ 'courses.import.ui.content.description' | t }}</p>
+
+              @switch (importCheck().status) {
+                @case ('checking') {
+                  <p class="import-check" role="status">
+                    {{ 'courses.import.ui.content.validating' | t }}
+                  </p>
+                }
+                @case ('valid') {
+                  <generic-callout
+                    tone="success"
+                    [title]="'courses.import.ui.content.validTitle' | t"
                   >
-                    {{ 'common.actions.retry' | t }}
-                  </generic-button>
-                </generic-callout>
+                    <p>{{ 'courses.import.ui.content.validOk' | t }}</p>
+                  </generic-callout>
+                }
+                @case ('invalid') {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'courses.import.ui.content.issuesTitle' | t"
+                  >
+                    <ul
+                      class="import-issues"
+                      [attr.aria-label]="'courses.import.ui.content.issuesTitle' | t"
+                    >
+                      @for (issue of serverIssueRows(); track $index) {
+                        <li class="import-issue">
+                          <code class="import-issue-path">{{ issue.path }}</code>
+                          <span class="import-issue-message">{{ issue.message }}</span>
+                          @if (issue.detail) {
+                            <span class="import-issue-detail">
+                              {{
+                                'courses.import.ui.content.serverDetail'
+                                  | t: { message: issue.detail }
+                              }}
+                            </span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    <p>{{ 'courses.import.ui.content.blocked' | t }}</p>
+                  </generic-callout>
+                }
+                @case ('unavailable') {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'courses.import.ui.content.unavailableTitle' | t"
+                  >
+                    <p>{{ unavailableMessageKey() | t }}</p>
+                    <generic-button
+                      action
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      (click)="checkImport()"
+                    >
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
               }
-            }
 
-            <h4 class="import-title">
-              {{ 'courses.import.ui.content.unitsTitle' | t: { count: doc.units.length } }}
-            </h4>
-            @if (doc.units.length === 0) {
-              <p class="import-text">{{ 'courses.import.ui.content.noUnits' | t }}</p>
-            }
-            @for (unit of doc.units; track unit.ref; let first = $first) {
-              <generic-disclosure [title]="unit.name" [summary]="unitSummary(unit)" [open]="first">
-                @if (unit.description) {
-                  <p class="import-text">{{ unit.description }}</p>
-                }
-                @if (!unit.isVisible) {
-                  <p class="import-text">{{ 'courses.import.ui.content.hiddenUnit' | t }}</p>
-                }
+              <h4 class="import-title">
+                {{ 'courses.import.ui.content.unitsTitle' | t: { count: doc.units.length } }}
+              </h4>
+              @if (doc.units.length === 0) {
+                <p class="import-text">{{ 'courses.import.ui.content.noUnits' | t }}</p>
+              }
+              @for (unit of doc.units; track unit.ref; let first = $first) {
+                <generic-disclosure
+                  [title]="unit.name"
+                  [summary]="unitSummary(unit)"
+                  [open]="first"
+                >
+                  @if (unit.description) {
+                    <p class="import-text">{{ unit.description }}</p>
+                  }
+                  @if (!unit.isVisible) {
+                    <p class="import-text">{{ 'courses.import.ui.content.hiddenUnit' | t }}</p>
+                  }
 
-                @if (unit.sections.length > 0) {
-                  <h5 class="import-subtitle">{{ 'courses.import.ui.content.sections' | t }}</h5>
-                  <ul class="import-tree">
-                    @for (section of unit.sections; track section.ref) {
-                      <li>
-                        <div class="import-section-head">
-                          <span class="import-name">{{ section.name }}</span>
-                          <generic-badge tone="neutral" size="sm">
+                  @if (unit.sections.length > 0) {
+                    <h5 class="import-subtitle">{{ 'courses.import.ui.content.sections' | t }}</h5>
+                    <ul class="import-tree">
+                      @for (section of unit.sections; track section.ref) {
+                        <li>
+                          <div class="import-section-head">
+                            <span class="import-name">{{ section.name }}</span>
+                            <generic-badge tone="neutral" size="sm">
+                              {{
+                                (section.isVisible
+                                  ? 'courses.import.ui.content.visible'
+                                  : 'courses.import.ui.content.hidden'
+                                ) | t
+                              }}
+                            </generic-badge>
+                          </div>
+                          @if (
+                            section.materials.length +
+                              section.quizzes.length +
+                              section.pendingFiles.length >
+                            0
+                          ) {
+                            <ul class="import-tree import-nested">
+                              @for (material of section.materials; track material.ref) {
+                                <li class="import-item">
+                                  <span class="import-line">
+                                    {{
+                                      'courses.import.ui.content.materialType.' + material.type | t
+                                    }}:
+                                    <span class="import-item-title">{{ material.title }}</span>
+                                  </span>
+                                  <span class="import-sub" [title]="material.url">
+                                    {{ material.url }}
+                                  </span>
+                                </li>
+                              }
+                              @for (quiz of section.quizzes; track quiz.ref) {
+                                <li class="import-item">
+                                  <span class="import-line">
+                                    {{ 'courses.import.ui.content.quiz' | t }}:
+                                    <span class="import-item-title">{{ quiz.title }}</span>
+                                  </span>
+                                  <span class="import-sub">
+                                    {{
+                                      'courses.import.ui.content.questionCount'
+                                        | t: { count: quiz.questions.length }
+                                    }}
+                                  </span>
+                                </li>
+                              }
+                              @for (file of section.pendingFiles; track file.name) {
+                                <li class="import-item">
+                                  <span class="import-line">
+                                    {{ 'courses.import.ui.content.pendingFile' | t }}:
+                                    <span class="import-item-title">{{ file.name }}</span>
+                                  </span>
+                                </li>
+                              }
+                            </ul>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+
+                  @if (unit.challenges.length > 0) {
+                    <h5 class="import-subtitle">
+                      {{ 'courses.import.ui.content.challenges' | t }}
+                    </h5>
+                    <ul class="import-tree">
+                      @for (challenge of unit.challenges; track challenge.ref) {
+                        <li>
+                          <span class="import-kind">
                             {{
-                              (section.isVisible
-                                ? 'courses.import.ui.content.visible'
-                                : 'courses.import.ui.content.hidden'
+                              (challenge.type === 'PRACTICAL'
+                                ? 'courses.import.ui.content.challengeKind.PRACTICAL'
+                                : 'courses.import.ui.content.challengeKind.THEORETICAL'
                               ) | t
                             }}
-                          </generic-badge>
-                        </div>
-                        @if (
-                          section.materials.length +
-                            section.quizzes.length +
-                            section.pendingFiles.length >
-                          0
-                        ) {
-                          <ul class="import-tree import-nested">
-                            @for (material of section.materials; track material.ref) {
-                              <li class="import-item">
-                                <span class="import-line">
-                                  {{
-                                    'courses.import.ui.content.materialType.' + material.type | t
-                                  }}:
-                                  <span class="import-item-title">{{ material.title }}</span>
-                                </span>
-                                <span class="import-sub" [title]="material.url">
-                                  {{ material.url }}
-                                </span>
-                              </li>
-                            }
-                            @for (quiz of section.quizzes; track quiz.ref) {
-                              <li class="import-item">
-                                <span class="import-line">
-                                  {{ 'courses.import.ui.content.quiz' | t }}:
-                                  <span class="import-item-title">{{ quiz.title }}</span>
-                                </span>
-                                <span class="import-sub">
-                                  {{
-                                    'courses.import.ui.content.questionCount'
-                                      | t: { count: quiz.questions.length }
-                                  }}
-                                </span>
-                              </li>
-                            }
-                            @for (file of section.pendingFiles; track file.name) {
-                              <li class="import-item">
-                                <span class="import-line">
-                                  {{ 'courses.import.ui.content.pendingFile' | t }}:
-                                  <span class="import-item-title">{{ file.name }}</span>
-                                </span>
-                              </li>
-                            }
-                          </ul>
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
+                          </span>
+                          {{ challenge.title }}
+                          ·
+                          {{ 'courses.import.ui.content.difficulty.' + challenge.difficulty | t }}
+                          ·
+                          @if (challenge.type === 'THEORETICAL') {
+                            {{
+                              'courses.import.ui.content.questionCount'
+                                | t: { count: challenge.questions.length }
+                            }}
+                          } @else {
+                            {{ challenge.language }}
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                </generic-disclosure>
+              }
 
-                @if (unit.challenges.length > 0) {
-                  <h5 class="import-subtitle">{{ 'courses.import.ui.content.challenges' | t }}</h5>
-                  <ul class="import-tree">
-                    @for (challenge of unit.challenges; track challenge.ref) {
-                      <li>
-                        <span class="import-kind">
-                          {{
-                            (challenge.type === 'PRACTICAL'
-                              ? 'courses.import.ui.content.challengeKind.PRACTICAL'
-                              : 'courses.import.ui.content.challengeKind.THEORETICAL'
-                            ) | t
-                          }}
-                        </span>
-                        {{ challenge.title }}
-                        ·
-                        {{ 'courses.import.ui.content.difficulty.' + challenge.difficulty | t }}
-                        ·
-                        @if (challenge.type === 'THEORETICAL') {
-                          {{
-                            'courses.import.ui.content.questionCount'
-                              | t: { count: challenge.questions.length }
-                          }}
-                        } @else {
-                          {{ challenge.language }}
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              </generic-disclosure>
-            }
+              <h4 class="import-title">{{ 'courses.import.ui.content.aiTitle' | t }}</h4>
+              <ul class="import-tree">
+                <li>
+                  {{
+                    (doc.cohort.aiEnabled
+                      ? 'courses.import.ui.content.aiOn'
+                      : 'courses.import.ui.content.aiOff'
+                    ) | t
+                  }}
+                </li>
+              </ul>
 
-            <h4 class="import-title">{{ 'courses.import.ui.content.aiTitle' | t }}</h4>
-            <ul class="import-tree">
-              <li>
+              @if (importHasChallenges()) {
+                <h4 class="import-title" id="import-publish-label">
+                  {{ 'courses.import.ui.content.publishTitle' | t }}
+                </h4>
+                <generic-switch
+                  [label]="'courses.import.ui.content.publishSwitch' | t"
+                  aria-labelledby="import-publish-label"
+                  [disabled]="submitting()"
+                  [(checked)]="publishImportedChallenges"
+                />
+                <p class="import-sub">{{ 'courses.import.ui.content.publishHint' | t }}</p>
+              }
+            </div>
+          }
+
+          <!-- Botones de Acción -->
+          @if (
+            creationMode() === 'CLONE' && submitting() && cloneQuestionsProgress();
+            as progress
+          ) {
+            <div class="clone-progress" role="status" aria-live="polite">
+              <p>
                 {{
-                  (doc.cohort.aiEnabled
-                    ? 'courses.import.ui.content.aiOn'
-                    : 'courses.import.ui.content.aiOff'
-                  ) | t
+                  'courses.cohortForm.cloneQuestionsProgress'
+                    | t: { completed: progress.completed, total: progress.total }
                 }}
-              </li>
-            </ul>
-
-            @if (importHasChallenges()) {
-              <h4 class="import-title" id="import-publish-label">
-                {{ 'courses.import.ui.content.publishTitle' | t }}
-              </h4>
-              <generic-switch
-                [label]="'courses.import.ui.content.publishSwitch' | t"
-                aria-labelledby="import-publish-label"
-                [disabled]="submitting()"
-                [(checked)]="publishImportedChallenges"
+              </p>
+              <generic-progress
+                [value]="progress.completed"
+                [max]="progress.total"
+                [label]="'courses.cohortForm.cloneQuestionsProgressLabel' | t"
+                [showValue]="true"
+                size="sm"
               />
-              <p class="import-sub">{{ 'courses.import.ui.content.publishHint' | t }}</p>
-            }
-          </div>
-        }
+            </div>
+          }
+        </div>
 
-        <!-- Botones de Acción -->
-        @if (creationMode() === 'CLONE' && submitting() && cloneQuestionsProgress(); as progress) {
-          <div class="clone-progress" role="status" aria-live="polite">
-            <p>
-              {{
-                'courses.cohortForm.cloneQuestionsProgress'
-                  | t: { completed: progress.completed, total: progress.total }
-              }}
-            </p>
-            <generic-progress
-              [value]="progress.completed"
-              [max]="progress.total"
-              [label]="'courses.cohortForm.cloneQuestionsProgressLabel' | t"
-              [showValue]="true"
-              size="sm"
-            />
-          </div>
-        }
-        <div class="modal-actions">
+        <div footer class="modal-actions">
           <!-- Standard footer: Cancel (red) on the left; Back then Next/Confirm on the right. -->
           <generic-button
             class="cancel-action"
@@ -1617,8 +1533,8 @@ function cohortYear(startDate: string): number {
             </generic-button>
           }
         </div>
-      </form>
-    </generic-drawer>
+      </generic-drawer>
+    </form>
   `,
   styles: `
     :host {
@@ -1835,16 +1751,20 @@ function cohortYear(startDate: string): number {
       align-items: center;
       justify-content: space-between;
     }
+    /* The footer slot of the drawer stays below its scrolling body: the buttons are always in view.
+       The kit's footer already brings the divider, the padding and the right alignment. */
     .modal-actions {
       display: flex;
-      justify-content: flex-end;
       align-items: center;
       gap: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: var(--line);
+      width: 100%;
     }
     .modal-actions .cancel-action {
       margin-inline-end: auto;
+    }
+    /* The form only groups the drawer for submitting; it must not draw a box of its own. */
+    .cohort-form {
+      display: contents;
     }
     .clone-progress {
       margin-block: 0.75rem;
@@ -1866,14 +1786,25 @@ function cohortYear(startDate: string): number {
     .add-self {
       justify-self: start;
     }
-    .prof-chip {
-      display: inline-flex;
-      align-items: center;
+    /* Subject and name share a row; the subject's "new subject" action hangs under its picker, so
+       the columns align at the top instead of stretching. */
+    .course-identity {
+      align-items: start;
+    }
+    .advanced-fields {
+      padding-block: 0.25rem;
+    }
+    /* The summary of a new course is three lines, not a table: it must not push the buttons off
+       the screen. */
+    .summary-card {
       gap: 0.25rem;
-      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-      border: 1px solid var(--tpi-primary);
-      border-radius: 4px;
-      padding: 0.15rem 0.4rem;
+      padding-block: 0.5rem;
+    }
+    .summary-line {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
     }
     .color-select-row {
       align-items: flex-end;
@@ -2234,8 +2165,7 @@ export class CourseCohortFormModalComponent {
         ]
       : [
           { id: 'basics', label: this.i18n.t('courses.cohortForm.steps.basics') },
-          { id: 'schedule', label: this.i18n.t('courses.cohortForm.steps.schedule') },
-          { id: 'enrollment', label: this.i18n.t('courses.cohortForm.steps.enrollment') },
+          { id: 'schedule', label: this.i18n.t('courses.cohortForm.steps.scheduleCapacity') },
           // Only a course created from an imported document shows what it will contain.
           ...(this.importedDocument()
             ? [{ id: CONTENT_STEP_ID, label: this.i18n.t('courses.cohortForm.steps.content') }]
@@ -2285,11 +2215,13 @@ export class CourseCohortFormModalComponent {
   /** True while the end date is the start + 4 months suggestion, so a new start moves it too. */
   private endDateSuggested = false;
   readonly modality = signal<CohortModality>('VIRTUAL');
+  /** Days of the week with class, as the chips emit them (ISO names in any order). */
+  readonly classDays = signal<string[]>([]);
   readonly startTime = signal('');
   readonly endTime = signal('');
   readonly classroom = signal('');
 
-  // Paso 2: Cupos y Matrícula
+  // Same step as the period: capacity and enrollment window
   readonly enrollmentStartDate = signal('');
   readonly maxStudents = signal('');
   readonly enrollmentDeadline = signal('');
@@ -2485,14 +2417,75 @@ export class CourseCohortFormModalComponent {
     ];
   });
 
-  readonly modalityOptions = computed<GenericRadioOption[]>(() => {
+  readonly modalityOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     const disabled = this.submitting();
     return MODALITIES.map(value => ({
       value,
-      label: this.i18n.t(`courses.cohortForm.modalityPills.${value}`),
+      label: this.i18n.t(`courses.modality.${value}`),
       disabled,
     }));
+  });
+
+  /** The days of the week a class can be held on, as chips: Monday to Saturday, like the design. */
+  readonly classDayOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    return CLASS_DAYS.filter(day => day !== 'SUNDAY').map(day => ({
+      value: day,
+      label: this.i18n.t(`courses.cohortForm.days.${day}`),
+    }));
+  });
+
+  /** Text of the closed "enrollment" section: the window dates, or that there are none. */
+  readonly enrollmentSummary = computed(() => {
+    this.i18n.lang();
+    const start = this.enrollmentStartDate().trim();
+    const end = this.enrollmentDeadline().trim();
+    // Opening today (the default) with no deadline restricts nothing: it reads as "no limits".
+    if (!end && (!start || start <= this.todayIso)) {
+      return this.i18n.t('courses.cohortForm.enrollmentNone');
+    }
+    return this.i18n.t('courses.cohortForm.summary.enrollmentValue', {
+      start: start
+        ? formatDisplayDate(start)
+        : this.i18n.t('courses.cohortForm.summary.enrollmentStart'),
+      end: end
+        ? formatDisplayDate(end)
+        : this.i18n.t('courses.cohortForm.summary.enrollmentNoLimit'),
+    });
+  });
+
+  /** The days of class as short names in week order ("Ma, Ju"), or an empty text. */
+  readonly classDaysText = computed(() => {
+    this.i18n.lang();
+    const chosen = this.classDays();
+    return CLASS_DAYS.filter(day => chosen.includes(day))
+      .map(day => this.i18n.t(`courses.cohortForm.days.${day}`))
+      .join(', ');
+  });
+
+  /**
+   * The lines of the summary of a new course, three at most: what it is, when it is held and who
+   * teaches it. A line that has nothing to say is left out.
+   */
+  readonly summaryLines = computed(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`courses.cohortForm.summary.${key}`, params);
+    const course = this.displayName().trim() || this.selectedCourseName() || t('notSelected');
+    const what = [course, this.modalityLabel()];
+    if (this.maxStudents().trim()) what.push(t('capacityValue', { count: this.maxStudents() }));
+    const when = [t('periodValue', { start: this.startDateText(), end: this.endDateText() })];
+    if (this.classDaysText()) when.push(this.classDaysText());
+    if (this.startTime() && this.endTime()) {
+      when.push(t('timeRange', { start: this.startTime(), end: this.endTime() }));
+    }
+    if (this.classroom().trim()) when.push(this.classroom().trim());
+    const who =
+      this.assignedProfessors().length === 0
+        ? t('autoAssign')
+        : `${t('professors')} ${this.assignedProfessorsNames()}`;
+    return [what.join(' · '), when.join(' · '), who];
   });
 
   /** Year shown in the name placeholder example: the start date's, or the current one. */
@@ -2869,6 +2862,7 @@ export class CourseCohortFormModalComponent {
         if (s.modality) this.modality.set(s.modality);
         this.startTime.set(s.startTime);
         this.endTime.set(s.endTime);
+        this.classDays.set(s.classDays);
         this.classroom.set(s.classroom);
         this.enrollmentStartDate.set(s.enrollmentStartDate);
         this.enrollmentDeadline.set(s.enrollmentDeadline);
@@ -3434,8 +3428,18 @@ export class CourseCohortFormModalComponent {
     return this.hasSubmitted() || text.trim().length >= 10;
   }
 
+  /**
+   * The period and the capacity of a new course share the second step. A clone has no capacity
+   * or enrollment fields: it takes them from the origin.
+   */
   isStep1Valid(): boolean {
     if (this.classroomError()) return false;
+    if (
+      this.creationMode() !== 'CLONE' &&
+      (this.maxStudentsError() || this.enrollmentDeadlineError())
+    ) {
+      return false;
+    }
     if (parseDisplayDate(this.startDateText()) === null) return false;
     if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();
@@ -3455,11 +3459,6 @@ export class CourseCohortFormModalComponent {
       if (index >= 2 && !this.isStep1Valid()) {
         this.hasSubmitted.set(true);
         this.currentStep.set(1);
-        return;
-      }
-      if (index === 3 && !this.isStep2Valid()) {
-        this.hasSubmitted.set(true);
-        this.currentStep.set(2);
         return;
       }
     }
@@ -3494,18 +3493,8 @@ export class CourseCohortFormModalComponent {
         this.hasSubmitted.set(true);
         return false;
       }
-    } else if (this.currentStep() === 2) {
-      if (!this.isStep2Valid()) {
-        this.hasSubmitted.set(true);
-        return false;
-      }
     }
     return true;
-  }
-
-  /** Capacity and enrollment deadline of the last step of a new course. */
-  private isStep2Valid(): boolean {
-    return !this.maxStudentsError() && !this.enrollmentDeadlineError();
   }
 
   /** Imported course: the content step asks the server to check the document. */
@@ -3556,7 +3545,7 @@ export class CourseCohortFormModalComponent {
     this.importKeyLanguages.set({});
     this.importMapping.set(null);
     this.importCheck.set({ status: 'idle' });
-    if (this.currentStep() > 2) this.currentStep.set(2);
+    if (this.currentStep() > 1) this.currentStep.set(1);
   }
 
   /** Asks the server to validate the imported document without creating anything (a dry run). */
@@ -3697,13 +3686,14 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
-    if (this.startDateError() || this.endDateError() || this.classroomError()) {
+    if (
+      this.startDateError() ||
+      this.endDateError() ||
+      this.classroomError() ||
+      this.maxStudentsError() ||
+      this.enrollmentDeadlineError()
+    ) {
       this.currentStep.set(1);
-      return;
-    }
-
-    if (this.maxStudentsError() || this.enrollmentDeadlineError()) {
-      this.currentStep.set(2);
       return;
     }
 
@@ -3753,6 +3743,14 @@ export class CourseCohortFormModalComponent {
       email: p.email,
       role: this.toCohortProfessorRole(p.role),
     }));
+    const chosenDays = this.classDays();
+    const classDaysList = CLASS_DAYS.filter(day => chosenDays.includes(day));
+    // An edit that clears every day has to say so: an omitted key keeps the days already stored.
+    const clearsClassDays =
+      classDaysList.length === 0 &&
+      readCohortSettings(this.initialCohort()?.settings).classDays.length > 0;
+    const classDaysPayload: { classDays?: string[] } =
+      classDaysList.length > 0 || clearsClassDays ? { classDays: classDaysList } : {};
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
       ...(dispNameVal ? { displayName: dispNameVal } : {}),
@@ -3764,6 +3762,7 @@ export class CourseCohortFormModalComponent {
       ...(gitOrg ? { gitOrganization: gitOrg } : {}),
       ...(startT ? { startTime: startT } : {}),
       ...(endT ? { endTime: endT } : {}),
+      ...classDaysPayload,
       ...(classroomVal ? { classroom: classroomVal } : {}),
       ...(maxStudentsNum ? { maxStudents: maxStudentsNum } : {}),
       ...(enrollStart ? { enrollmentStartDate: enrollStart } : {}),

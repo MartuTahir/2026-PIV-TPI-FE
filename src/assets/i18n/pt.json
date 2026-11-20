@@ -22119,8 +22119,7 @@
         "cloneBasics": "Origem, nome e herança",
         "cloneSchedule": "Datas e confirmação",
         "basics": "Disciplina e Docentes",
-        "schedule": "Período e Modalidade",
-        "enrollment": "Vagas e Confirmação",
+        "scheduleCapacity": "Aulas e vagas",
         "content": "Conteúdo"
       },
       "errorTitle": "Erro ao processar o curso",
@@ -22220,15 +22219,26 @@
       "startDateHint": "Formato dd/mm/aaaa.",
       "endDateHint": "Completa-se com 4 meses desde o início; você pode alterar.",
       "modalityLabel": "Modalidade do curso",
-      "modalityPills": {
-        "PRESENTIAL": "Presencial (Física)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Híbrido (Combinado)"
-      },
       "startTime": "Hora de início da aula (opcional)",
-      "startTimeHint": "A hora em que cada aula começa.",
       "endTime": "Hora de término da aula (opcional)",
-      "endTimeHint": "A hora em que cada aula termina.",
+      "classDays": "Dias de aula (opcional)",
+      "days": {
+        "MONDAY": "Seg",
+        "TUESDAY": "Ter",
+        "WEDNESDAY": "Qua",
+        "THURSDAY": "Qui",
+        "FRIDAY": "Sex",
+        "SATURDAY": "Sáb",
+        "SUNDAY": "Dom"
+      },
+      "advanced": {
+        "title": "Opcional",
+        "summary": "Você pode configurar depois"
+      },
+      "enrollmentTitle": "Inscrição",
+      "enrollmentNone": "Sem datas limite",
+      "maxStudentsCompact": "Máximo de alunos (opcional)",
+      "maxStudentsCompactPlaceholder": "Sem limite",
       "classroom": "Sala / Espaço ou link da reunião (opcional)",
       "classroomPlaceholder": "Ex. Sala 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumo do curso clonado",

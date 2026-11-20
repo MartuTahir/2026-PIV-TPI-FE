@@ -1005,6 +1005,9 @@ export class CohortSettingsFormComponent {
       modality: this.modality() as CohortModality | '',
       startTime: this.startTime(),
       endTime: this.endTime(),
+      // This form does not edit the class days yet: the saved ones go through as they are, so the
+      // same reference is never reported as a change.
+      classDays: saved.classDays,
       classroom: this.classroom().trim(),
       enrollmentStartDate: this.enrollmentStartDate(),
       enrollmentDeadline: this.enrollmentDeadline(),
