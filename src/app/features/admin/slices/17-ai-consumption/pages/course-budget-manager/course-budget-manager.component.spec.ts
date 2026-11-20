@@ -136,7 +136,8 @@ describe('CourseBudgetManagerComponent', () => {
   it('says how many credits the course has and shows the four figures as sent', async () => {
     pools = [
       ...Array.from({ length: 13 }, (_, i) => wirePool(i, 10000)),
-      wirePool(13, 5000, 'CLOSED'),
+      wirePool(13, 5000, 'CLOSING'),
+      wirePool(14, 5000, 'CLOSED'),
     ];
     const manager = await create();
     expect(text()).toContain(
@@ -145,10 +146,10 @@ describe('CourseBudgetManagerComponent', () => {
     expect(manager.figures().map(figure => [figure.label, figure.value])).toEqual([
       ['Créditos del curso', '1.000.000'],
       ['Repartidos', '300.000'],
-      ['En Mercado', '130.000'],
+      ['En Mercado', '135.000'],
       ['Disponibles', '600.000'],
     ]);
-    expect(manager.minimumCredits()).toBe('430000');
+    expect(manager.minimumCredits()).toBe('435000');
     expect(text()).not.toMatch(/Versión|auditoría|contable|gestionado|US\$/);
   });
 
@@ -197,6 +198,24 @@ describe('CourseBudgetManagerComponent', () => {
     expect(failing.marketTotal()).toBeNull();
     expect(failing.figures()[2].value).toBe('—');
     expect(failing.minimumCredits()).toBe('300000');
+  });
+
+  it('allows review at the amount already distributed if a Market page is malformed', async () => {
+    const badPool = wirePool(0, 10000);
+    delete badPool['allocated_credits'];
+    pools = [badPool];
+    const manager = await create();
+    expect(manager.figures()[2].value).toBe('—');
+    expect(manager.minimumCredits()).toBe('300000');
+    manager.openBudgetEditor();
+    step();
+    reads();
+    await settle();
+    manager.reviewBudget({ totalCredits: '300000', reason: 'Ajuste' });
+    step();
+    reads();
+    await settle();
+    expect(manager.budgetPhase()).toBe('confirming');
   });
 
   it('sends the total typed in credits as its exact USD', async () => {

@@ -114,7 +114,7 @@ interface BudgetRead {
  * Curso → IA → Créditos, so both routes write the same way:
  *
  * - "Este curso tiene N créditos…" and four figures: credits of the course, given out, in Market
- *   (every open pool) and available, each as llm-service sends it.
+ *   (every pool that is not closed) and available, each as llm-service sends it.
  * - The total is typed in credits, with "≈ US$" beside it; llm-service still receives the exact
  *   USD total (1 USD = 100 000 credits). It replaces the current total, is checked live against
  *   what the course already committed, reviewed against a fresh read, confirmed, and checked again
