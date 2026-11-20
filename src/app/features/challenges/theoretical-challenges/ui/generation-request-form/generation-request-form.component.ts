@@ -109,6 +109,8 @@ const FIELD_GROUPS: readonly {
           "
           [tone]="chosenCount() > 0 ? 'success' : 'neutral'"
           [hint]="'theoretical.generator.form.materialHint' | t: { max: maxDocuments }"
+          [collapsible]="collapsibleSections()"
+          [forceOpen]="!!errors().documents"
         >
           <fieldset
             class="group"
@@ -140,6 +142,8 @@ const FIELD_GROUPS: readonly {
           [tone]="total() > 0 ? 'success' : 'neutral'"
           [hint]="'theoretical.generator.form.typeSplitHint' | t: { max: maxQuestions }"
           hintId="type-hint"
+          [collapsible]="collapsibleSections()"
+          [forceOpen]="!!(errors().typeCount || errors().totalQuestions)"
         >
           <fieldset
             class="group"
@@ -207,6 +211,8 @@ const FIELD_GROUPS: readonly {
           [number]="3"
           [heading]="'theoretical.generator.form.topicAndInstructions' | t"
           [badge]="'theoretical.generator.form.optionalBadge' | t"
+          [collapsible]="collapsibleSections()"
+          [forceOpen]="!!(errors().focusTopic || errors().instructions)"
         >
           <fieldset class="group" data-group="optional">
             <legend class="visually-hidden">
@@ -267,6 +273,8 @@ export class GenerationRequestFormComponent {
   readonly value = model.required<GenerationFormValue>();
   /** Documents the generator can read for the selected cohort. */
   readonly material = input.required<GenerationMaterialDocument[]>();
+  /** Each section folds from its header (the narrow panel of «Agregar preguntas»). */
+  readonly collapsibleSections = input(false);
   /** Message of each invalid field, from the page's validation. */
   readonly errors = input<GenerationFormErrors>({});
   /** One polite region for the whole form instead of an alert per field. */

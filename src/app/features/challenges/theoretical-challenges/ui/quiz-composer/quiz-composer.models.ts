@@ -111,4 +111,6 @@ export interface QuizQuestionRow {
    * yet, so it has no points and its actions are the review ones the page projects.
    */
   aiReview?: 'PENDING' | 'APPROVED';
+  /** The professor's categories of a bank question, by name; empty for one written here. */
+  categories?: readonly string[];
 }

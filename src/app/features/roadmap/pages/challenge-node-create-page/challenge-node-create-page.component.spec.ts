@@ -1,25 +1,31 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import {
-  GenericCheckbox,
-  GenericConfirmModal,
-  GenericSegmented,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
-import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
+import { GenericCheckbox, GenericConfirmModal, GenericTooltip } from '@2026-p4-fe/ui';
+import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
 
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericSectionCard,
+  GenericSegmented,
+} from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CREATE_SETTINGS } from '../../../challenges/data-access/challenge-draft-form';
 import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
@@ -43,6 +49,7 @@ import {
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
+import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { WebStackChipsComponent } from '../../../challenges/practical-challenges/ui/web-stack-chips/web-stack-chips.component';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
@@ -78,6 +85,10 @@ import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryService } from '../../data-access/recovery/recovery.service';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
+import { ChallengeBasicsCardComponent } from '../../ui/challenge-basics-card/challenge-basics-card.component';
+import { ChallengeIconDrawerComponent } from '../../ui/challenge-icon-drawer/challenge-icon-drawer.component';
+import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
 const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
@@ -163,6 +174,66 @@ class RoadmapStoreStub {
   }
 }
 
+const EXISTING_CHALLENGES: Readonly<
+  Record<string, { catalog: Challenge; version: ChallengeVersion }>
+> = {
+  'existing-1': {
+    catalog: {
+      ...CREATED,
+      id: 'existing-1',
+      type: 'THEORETICAL',
+      title: 'Listas enlazadas',
+      description: 'Implementá una lista simplemente enlazada.',
+      difficulty: 'BASIC',
+      retries: 1,
+      approvalThreshold: 70,
+    },
+    version: {
+      id: 'version-existing-1',
+      versionNumber: 1,
+      title: 'Listas enlazadas',
+      description: 'Implementá una lista simplemente enlazada.',
+      difficulty: 'BASIC',
+      mandatory: true,
+      retries: 1,
+      approvalThreshold: 70,
+      settings: { ...CREATE_SETTINGS, timeLimitMinutes: 45, coins: 25 },
+      changedFields: [],
+      createdBy: 'author-1',
+      createdAt: CREATED.createdAt,
+    },
+  },
+  'existing-2': {
+    catalog: {
+      ...CREATED,
+      id: 'existing-2',
+      type: 'PRACTICAL',
+      title: 'Árboles binarios',
+      description: 'Recorrido en orden.',
+      difficulty: 'ADVANCED',
+      retries: 3,
+      approvalThreshold: 80,
+    },
+    version: {
+      id: 'version-existing-2',
+      versionNumber: 1,
+      title: 'Árboles binarios',
+      description: 'Recorrido en orden.',
+      difficulty: 'ADVANCED',
+      mandatory: true,
+      retries: 3,
+      approvalThreshold: 80,
+      settings: { ...CREATE_SETTINGS, timeLimitMinutes: 90 },
+      changedFields: [],
+      createdBy: 'author-1',
+      createdAt: CREATED.createdAt,
+    },
+  },
+};
+
+const editChallengeLoadingStub = signal(false);
+const editChallengeErrorStub = signal<unknown>(undefined);
+
 const EMPTY_POOL: ChallengePoolCatalog = {
   PRACTICAL: { status: 'ready', challenges: [] },
   THEORETICAL: {
@@ -221,12 +292,14 @@ const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<Chall
 async function createPage(
   options: {
     realTemplate?: boolean;
+    mountStep1?: boolean;
     canAuthor?: boolean;
     query?: boolean;
     recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
-  const realTemplate = options.realTemplate ?? false;
+  const realTemplate = options.realTemplate ?? options.mountStep1 ?? false;
+  const mountStep1 = options.mountStep1 ?? false;
   store = new RoadmapStoreStub();
   createChallenge = vi.fn(() => of(CREATED));
   navigate.mockReset().mockResolvedValue(true);
@@ -244,6 +317,8 @@ async function createPage(
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
   warning.mockReset();
+  editChallengeLoadingStub.set(false);
+  editChallengeErrorStub.set(undefined);
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -254,6 +329,7 @@ async function createPage(
           imports: [
             TechnologyIconComponent,
             WebStackChipsComponent,
+            WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
             GenericCheckbox,
@@ -261,6 +337,20 @@ async function createPage(
             GenericSegmented,
             GenericTooltip,
             TPipe,
+            ...(mountStep1
+              ? [
+                  PageComponent,
+                  ChallengeBasicsCardComponent,
+                  ChallengeIconDrawerComponent,
+                  ExistingChallengeDrawerComponent,
+                  GenericButton,
+                  GenericButtonStyle,
+                  GenericBadge,
+                  GenericCallout,
+                  GenericSectionCard,
+                  Icon3dComponent,
+                ]
+              : []),
           ],
           schemas: [NO_ERRORS_SCHEMA],
           styleUrls: [],
@@ -280,6 +370,7 @@ async function createPage(
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
+      ...(mountStep1 ? [{ provide: BreadcrumbService, useValue: { parent: signal(null) } }] : []),
       // Java, publishing the modality a practical challenge of the page is generated in.
       provideFakeLanguageCatalog([JAVA_LANGUAGE], {
         options: [
@@ -326,27 +417,34 @@ async function createPage(
           updateChallengeStatus: publishChallenge,
           getChallenge,
           getChallengeVersions,
-          getChallengeResource: (): unknown => ({
-            value: signal(CREATED),
-            isLoading: signal(false),
-            error: signal(undefined),
+          getChallengeResource: (id?: () => string | undefined): unknown => ({
+            value: computed(() => {
+              const target = id?.();
+              return (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+            }),
+            isLoading: editChallengeLoadingStub,
+            error: editChallengeErrorStub,
           }),
-          getChallengeVersionsResource: (): unknown => ({
-            value: signal([
-              {
-                id: 'version-1',
-                versionNumber: 1,
-                title: CREATED.title,
-                description: '',
-                difficulty: 'MEDIUM',
-                mandatory: true,
-                retries: 2,
-                approvalThreshold: 60,
-                changedFields: [],
-                createdBy: 'author-1',
-                createdAt: CREATED.createdAt,
-              },
-            ]),
+          getChallengeVersionsResource: (id?: () => string | undefined): unknown => ({
+            value: computed(() => {
+              const target = id?.();
+              const version = target ? EXISTING_CHALLENGES[target]?.version : undefined;
+              return [
+                version ?? {
+                  id: 'version-1',
+                  versionNumber: 1,
+                  title: CREATED.title,
+                  description: '',
+                  difficulty: 'MEDIUM',
+                  mandatory: true,
+                  retries: 2,
+                  approvalThreshold: 60,
+                  changedFields: [],
+                  createdBy: 'author-1',
+                  createdAt: CREATED.createdAt,
+                },
+              ];
+            }),
             isLoading: signal(false),
             error: signal(undefined),
           }),
@@ -1702,26 +1800,85 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   describe('«Siguiente» with invalid data', () => {
-    it('is blocked while the challenge step is invalid and free once it is valid', () => {
-      expect(page.nextBlocked()).toBe(true);
-
-      page.form.title.set('Parcial');
-
+    it('leaves step 1 unblocked and shows the missing summary on click', () => {
       expect(page.nextBlocked()).toBe(false);
+      page.next();
+
+      expect(page.step()).toBe('challenge');
+      expect(page.step1MissingHint()).toBe('Falta el título y el tipo de desafío.');
     });
 
-    it('is blocked again when the rules hold an invalid approval threshold', () => {
+    it('keeps «Siguiente» on in the rules and says to check an invalid approval threshold', () => {
       page.form.title.set('Parcial');
+      page.form.type.set('PRACTICAL');
       page.next();
       expect(page.step()).toBe('rules');
 
       for (const invalid of ['150', '-5', '60.5', '']) {
         page.form.approvalThreshold.set(invalid);
-        expect(page.nextBlocked()).toBe(true);
+        expect(page.nextBlocked()).toBe(false);
+        // It waits for the attempt, like the hints of the other steps.
+        page.next();
+        expect(page.rulesMissingHint()).toBe('Revisá la nota para aprobar.');
+        expect(page.step()).toBe('rules');
       }
 
       page.form.approvalThreshold.set('60');
-      expect(page.nextBlocked()).toBe(false);
+      expect(page.rulesMissingHint()).toBe('');
+      page.next();
+      expect(page.step()).toBe('course');
+    });
+
+    it('lays out a new challenge rules as the wizard step, lives included', () => {
+      page.form.title.set('Parcial');
+      page.form.type.set('THEORETICAL');
+      page.next();
+      fixture.detectChanges();
+
+      expect(page.rulesInWizard()).toBe(true);
+      expect(page.livesLabel()).toBe('Consume una vida si desaprueba');
+      page.setLivesMode('NONE');
+      expect(page.livesLabel()).toBe('No consume vidas');
+      expect(page.livesPolicy()).toBe('LLM');
+    });
+
+    it('puts the rules of the step back to the values a new challenge starts with', () => {
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('80');
+      page.form.retries.set('3');
+      page.setLivesMode('RECOVERY');
+      page.form.settings.update(settings => ({
+        ...settings,
+        scoreRounding: 'DOWN',
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        itemsAllowed: false,
+        allowedItemEffects: [],
+      }));
+
+      page.resetRules();
+
+      expect(page.form.difficulty()).toBe('MEDIUM');
+      expect(page.form.approvalThreshold()).toBe('60');
+      expect(page.form.retries()).toBe('0');
+      expect(page.livesMode()).toBe('STANDARD');
+      const settings = page.form.settings();
+      expect(settings.scoreRounding).toBe('HALF_UP');
+      expect(settings.timeLimitMinutes).toBeNull();
+      expect(settings.onTimeLimit).toBeNull();
+      expect(settings.itemsAllowed).toBe(true);
+      expect(settings.allowedItemEffects.length).toBeGreaterThan(0);
+    });
+
+    it('words an out-of-range approval threshold as «La nota va de 0 a 100.»', () => {
+      page.form.title.set('Parcial');
+      page.form.type.set('THEORETICAL');
+      page.next();
+
+      page.form.approvalThreshold.set('120');
+      expect(page.rulesThresholdError()).toBe('La nota va de 0 a 100.');
+      page.form.approvalThreshold.set('60.5');
+      expect(page.rulesThresholdError()).toBe(page.form.approvalThresholdError());
     });
   });
 
@@ -2777,6 +2934,56 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentState()).toBe('invalid');
+  });
+
+  describe('the course step of the wizard (Figma 2.7a–d)', () => {
+    it('keeps what was marked when «Sin prerrequisitos» and gives it back with «Con»', () => {
+      page.prerequisiteIds.set(['a', 'b']);
+      expect(page.prerequisitesOn()).toBe(true);
+
+      page.setPrerequisitesOn('none');
+      expect(page.prerequisitesOn()).toBe(false);
+      expect(page.prerequisiteIds()).toEqual([]);
+
+      page.setPrerequisitesOn('some');
+      expect(page.prerequisitesOn()).toBe(true);
+      expect(page.prerequisiteIds()).toEqual(['a', 'b']);
+    });
+
+    it('stays «Con prerrequisitos» with nothing marked yet, so the list opens to be filled', () => {
+      page.setPrerequisitesOn('some');
+
+      expect(page.prerequisitesOn()).toBe(true);
+      expect(page.prerequisitesOpen()).toBe(true);
+      expect(page.prerequisiteIds()).toEqual([]);
+    });
+
+    it('says under «Prerrequisitos» what the student finishes first', () => {
+      page.publishVisible.set(true);
+      expect(page.prerequisiteLine()).toBe(
+        'Sin prerrequisitos: el nodo queda disponible apenas se crea.',
+      );
+
+      page.prerequisiteIds.set(['a']);
+      expect(page.prerequisiteLine()).toBe('Tiene que completar 1 elemento antes: a');
+
+      page.prerequisiteIds.set(['a', 'b']);
+      expect(page.prerequisiteLine()).toBe('Tiene que completar 2 elementos antes: a, b');
+      page.setPrerequisiteMode('OR');
+      expect(page.prerequisiteLine()).toBe(
+        'Tiene que completar alguno de estos 2 elementos antes: a, b',
+      );
+    });
+
+    it('turns the window on with only the end typed, for a draft saved without dates', () => {
+      page.hasWindow.set(false);
+
+      page.setWindowDate('until', '2026-12-01T10:00');
+
+      expect(page.hasWindow()).toBe(true);
+      expect(page.availableFrom()).toBe('');
+      expect(page.availableUntil()).toBe('2026-12-01T10:00');
+    });
   });
 
   describe('publishing the new challenge', () => {
@@ -3973,6 +4180,22 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     );
   });
 
+  it('offers the stack only once a technology that has one is picked (Figma 2.10a/2.10b)', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    selection().replace([]);
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(0);
+
+    selection().replace(['java']);
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(1);
+    const selector = stackSelectors()[0].componentInstance as WebStackSelectorComponent;
+    expect(selector.layout()).toBe('select');
+  });
+
   it('brings the stack back when the editor hands «Contenido» back', async () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
@@ -4078,8 +4301,8 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       }),
     );
 
-    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
-    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+    const picked = draw().querySelectorAll('.cn-tech-card.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-card:not(.is-picked) generic-segmented');
 
     expect(picked.length).toBe(1);
     expect(others.length).toBe(0);
@@ -4089,8 +4312,8 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     publishCatalog([JAVA, TYPESCRIPT]);
     selection().selection.set(['typescript']);
 
-    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
-    expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+    expect(draw().querySelectorAll('.cn-tech-card generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-card.is-picked generic-checkbox').length).toBe(1);
   });
 
   it('leaves the control out when the pick already fills both halves', () => {
@@ -4098,12 +4321,12 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().selection.set(['javascript']);
     selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
 
-    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-card generic-segmented').length).toBe(0);
   });
 
   describe('function control of a lone JavaScript pick while the backend judges the answer', () => {
     const pickedControl = (): Element | null =>
-      draw().querySelector('.cn-tech-row.is-picked generic-segmented');
+      draw().querySelector('.cn-tech-card.is-picked generic-segmented');
 
     /** The backend asks the lone JavaScript pick which function it runs as, and the control is drawn. */
     function drawAskedControl(): Element {
@@ -4156,7 +4379,7 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       selection().state.set('loading');
 
       expect(pickedControl()).toBeNull();
-      expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+      expect(draw().querySelectorAll('.cn-tech-card.is-picked generic-checkbox').length).toBe(1);
     });
   });
 
@@ -4174,12 +4397,12 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
 
   it('draws one brand icon per technology row, the database one for SQL', () => {
     const root = draw();
-    const rows = root.querySelectorAll('.cn-tech-row');
+    const rows = root.querySelectorAll('.cn-tech-card');
 
     expect(rows).toHaveLength(2);
-    expect(root.querySelectorAll('.cn-tech-row app-technology-icon .icon-frame')).toHaveLength(2);
+    expect(root.querySelectorAll('.cn-tech-card app-technology-icon .icon-frame')).toHaveLength(2);
     // SQL keeps the database symbol of the shared icon component in both modes.
-    expect(root.querySelector('.cn-tech-row app-technology-icon .database-icon')).not.toBeNull();
+    expect(root.querySelector('.cn-tech-card app-technology-icon .database-icon')).not.toBeNull();
   });
 
   it('draws the SQL row as the H2 database of the project once Java is picked', () => {
@@ -4571,7 +4794,7 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
       .forEach(request => request.flush({}));
   });
 
-  it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
+  it('says beside «Siguiente» and on the empty quiz that a challenge to publish needs a question (Figma 2.8d)', () => {
     page.setPublishVisible(true);
     reachQuizContent();
 
@@ -4579,14 +4802,23 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     fixture.detectChanges();
 
     expect(page.step()).toBe('content');
-    expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
-    expect(warning).toHaveBeenCalledWith(
-      'Contenido obligatorio',
-      expect.stringContaining('quiz configurado'),
-    );
+    expect(warning).not.toHaveBeenCalled();
+    const hint = host().querySelector('[data-testid="quiz-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Falta agregar al menos una pregunta.');
   });
 
-  it('says in a passing notice why a quiz that does not add up cannot go on', () => {
+  it('lets an empty quiz that stays a draft go on, as before', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+
+    page.next();
+
+    expect(page.step()).toBe('review');
+    expect(page.quizMissingHint()).toBe('');
+  });
+
+  it('says beside «Siguiente» that a quiz that does not add up has to be checked (Figma 2.8f)', () => {
     page.publishVisible.set(false);
     reachQuizContent();
     Object.defineProperty(page, 'composer', {
@@ -4601,17 +4833,20 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     page.next();
 
     expect(page.step()).toBe('content');
-    expect(warning).toHaveBeenCalledWith('Faltan 20 puntos');
+    expect(warning).not.toHaveBeenCalled();
+    // It says what the quiz says is wrong, not always «puntajes».
+    expect(page.quizMissingHint()).toBe('Faltan 20 puntos');
   });
 
-  it('keeps the steps beside the title and the way on under the step, as every screen', () => {
+  it('places the steps below the header and Cancel first in the footer', () => {
     reachQuizContent();
 
-    expect(host().querySelector('[actions].cn-head .cn-steps')).not.toBeNull();
+    expect(host().querySelector('[actions] .cn-steps')).toBeNull();
+    expect(host().querySelector('app-page .cn-steps')).not.toBeNull();
     const buttons = [...host().querySelectorAll('footer.cn-actions generic-button')];
     expect(buttons.map(button => button.textContent?.trim())).toEqual([
-      'Atrás',
       'Cancelar',
+      'Atrás',
       'Siguiente',
     ]);
   });
@@ -4632,32 +4867,72 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     // The review grows with its cards too: on a short window none of them ends under the bar.
     page.step.set('review');
     fixture.detectChanges();
-    expect(host().querySelector('.cn-grid-review')).not.toBeNull();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
   });
 
-  it('reviews without edit buttons: the steps beside the title are the way back', () => {
+  it('reviews in four blocks, each with «Cambiar» back to its step (Figma 2.9a)', () => {
     reachQuizContent();
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- `reached` es private: TS no deja acceder por punto
+    page['reached'].set(4);
     page.step.set('review');
     fixture.detectChanges();
 
-    const labels = [
-      ...host().querySelectorAll('.cn-banner generic-button, .cn-grid-review generic-button'),
-    ].map(button => button.textContent?.trim());
-    expect(labels).toEqual([]);
-    expect(host().querySelector('.cn-banner-content generic-badge')?.textContent?.trim()).toBe(
-      page.reviewContent().label,
-    );
-    expect(host().querySelectorAll('.cn-steps button').length).toBe(page.steps().length);
+    const blocks = [...host().querySelectorAll('.cn-rv-block')];
+    expect(blocks.map(block => block.querySelector('h4')?.textContent?.trim())).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+    ]);
+    const rules = host().querySelector('[data-testid="review-rules"]');
+    const labels = [...(rules?.querySelectorAll('dt') ?? [])].map(dt => dt.textContent?.trim());
+    expect(labels.slice(0, 3)).toEqual(['Dificultad', 'Nota para aprobar', 'Vidas']);
+    expect(host().querySelector('.cn-grid-review')).toBeNull();
+
+    rules?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(page.step()).toBe('rules');
+  });
+
+  it('switches publishing from the review banner, with the save button worded to match (Figma 2.9a/b)', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+    const banner = (): Element | null => host().querySelector('[data-testid="review-publish"]');
+    const save = (): string | undefined =>
+      [...host().querySelectorAll('footer.cn-actions generic-button')].at(-1)?.textContent?.trim();
+
+    expect(banner()?.getAttribute('title')).toBe('Se publica al guardar');
+    expect(save()).toBe('Crear desafío');
+
+    banner()?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.publishVisible()).toBe(false);
+    expect(banner()?.getAttribute('title')).toBe('Queda en borrador');
+    expect(save()).toBe('Guardar borrador');
+  });
+
+  it('tells a failed save inside the review, once, with «Reintentar» (Figma 2.9d)', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.errorMessage.set('Ya existe un nodo con ese nombre.');
+    fixture.detectChanges();
+    const submit = vi.spyOn(page, 'submit').mockImplementation(() => undefined);
+
+    const error = host().querySelector('[data-testid="review-save-error"]');
+    expect(error?.getAttribute('title')).toBe('No pudimos crear el desafío');
+    expect(error?.textContent).toContain('Ya existe un nodo con ese nombre.');
+    expect(host().querySelectorAll('generic-callout[tone="danger"]').length).toBe(1);
+
+    error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    expect(submit).toHaveBeenCalled();
   });
 });
 
 describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const nextButton = (): Element | undefined =>
-    [...host().querySelectorAll('footer.cn-actions generic-button')].find(
-      button => button.textContent?.trim() === 'Siguiente',
-    );
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
@@ -4674,18 +4949,45 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
       .forEach(request => request.flush({}));
   });
 
-  it('is disabled with an invalid step and says why', () => {
-    expect(nextButton()).toBeDefined();
-    expect(page.nextBlocked()).toBe(true);
-    expect(host().querySelector('[data-testid="next-blocked-hint"]')).not.toBeNull();
-  });
-
-  it('is enabled once the step is valid', () => {
-    page.form.title.set('Parcial');
-    fixture.detectChanges();
-
+  it('keeps Siguiente enabled on an empty step 1 and shows the missing summary on click', () => {
+    const button = host().querySelector<HTMLElement & { disabled?: boolean }>(
+      '[data-testid="next-step"]',
+    );
+    expect(button).not.toBeNull();
+    expect(button?.textContent?.trim()).toBe('Siguiente');
+    expect(button?.disabled).toBeFalsy();
     expect(page.nextBlocked()).toBe(false);
     expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+
+    button?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('challenge');
+    const hint = host().querySelector('[data-testid="step1-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
+  });
+
+  it('keeps Siguiente on with the rules hint on invalid rules and drops it once valid', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.next();
+    page.form.approvalThreshold.set('150');
+    expect(host().querySelector('[data-testid="rules-missing-hint"]')).toBeNull();
+    page.next();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(page.nextBlocked()).toBe(false);
+    const hint = host().querySelector('[data-testid="rules-missing-hint"]');
+    expect(hint?.getAttribute('role')).toBe('status');
+    expect(hint?.textContent?.trim()).toBe('Revisá la nota para aprobar.');
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+
+    page.form.approvalThreshold.set('60');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[data-testid="rules-missing-hint"]')).toBeNull();
   });
 
   it('renders no separate “Generar desafío” action on Contenido', () => {
@@ -4740,30 +5042,72 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(page.generating()).toBe(false);
     expect(page.errorMessage()).not.toBe('');
     expect(host().querySelector('[data-testid="next-step"]')?.textContent?.trim()).toBe(
-      'Siguiente',
+      'Armar en el editor',
     );
   });
 
-  it('binds Siguiente disabled and generates nothing when Contenido cannot generate yet', async () => {
+  it('keeps «Armar en el editor» on and generates nothing when Contenido cannot generate yet', async () => {
     reachPracticalContent();
     (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
     fixture.detectChanges();
 
     expect(page.canGenerate()).toBe(false);
     // The kit button is not mounted here (NO_ERRORS_SCHEMA), so this reads the value bound to its
-    // `disabled` input, not the kit's own rendering of it.
+    // `disabled` input: in the wizard it stays on and says what is missing (Figma 2.10a).
     const next = host().querySelector<HTMLElement & { disabled?: boolean }>(
       '[data-testid="next-step"]',
     );
-    expect(next?.disabled).toBe(true);
+    expect(next?.textContent?.trim()).toBe('Armar en el editor');
+    expect(next?.disabled).toBe(false);
 
-    // Even if the click reached the page, the guard behind the action creates nothing.
+    // The guard behind the action still creates nothing.
     next?.dispatchEvent(new MouseEvent('click'));
     await settle();
 
     expect(page.generating()).toBe(false);
     expect(createChallenge).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says «Elegí al menos una tecnología.» once it tried to build with none (Figma 2.10a)', async () => {
+    reachPracticalContent();
+    // An empty pick never resolves: the fake keeps no resolution either.
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.replace([]);
+    selection.result.set(undefined);
+    selection.state.set('idle');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="technology-missing"]')).toBeNull();
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+    fixture.detectChanges();
+
+    const error = host().querySelector('[data-testid="technology-missing"]');
+    expect(error?.textContent?.trim()).toBe('Elegí al menos una tecnología.');
+    expect(error?.getAttribute('role')).toBe('alert');
+    expect(host().querySelectorAll('.cn-tech-card.is-invalid').length).toBeGreaterThan(0);
+    expect(createChallenge).not.toHaveBeenCalled();
+  });
+
+  it('draws one card with the draft notice in the wizard, and the usual layout once generated', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    expect(page.practicalInWizard()).toBe(true);
+    expect(host().querySelector('.cn-grid-practical')).toBeNull();
+    expect(host().querySelector('.cn-tech-cards')).not.toBeNull();
+    expect(host().textContent).toContain('Queda en borrador, con su nodo oculto');
+
+    // «ya armado» stays as it was: the two cards with the generation state.
+    page.practicalGeneration.set('ready');
+    fixture.detectChanges();
+
+    expect(page.practicalInWizard()).toBe(false);
+    expect(host().querySelector('.cn-grid-practical')).not.toBeNull();
+    expect(host().querySelector('.cn-tech-cards')).toBeNull();
   });
 
   it('reopens the editor without creating another challenge when the content was not saved', async () => {
@@ -4791,8 +5135,11 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
 
 describe('ChallengeNodeCreatePageComponent — technology summary', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** «Cómo se ejecuta» of the wizard (Figma 2.10b): one line per technology with its role. */
   const rows = (): readonly string[] =>
-    [...host().querySelectorAll('.cn-summary-tech li')].map(row => row.textContent?.trim() ?? '');
+    [...host().querySelectorAll('[data-testid="practical-runs"] .cn-runs-row')].map(
+      row => row.textContent?.trim() ?? '',
+    );
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
@@ -4803,17 +5150,14 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
     fixture.detectChanges();
   });
 
-  it('says no technology is picked, instead of an empty box', () => {
+  it('leaves «Cómo se ejecuta» out while no technology is picked, instead of an empty box', () => {
     const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
     selection.replace([]);
     selection.result.set(undefined);
     selection.state.set('idle');
     fixture.detectChanges();
 
-    expect(host().querySelector('.cn-summary-tech')).toBeNull();
-    expect(host().querySelector('.cn-summary-empty')?.textContent).toContain(
-      'Todavía no elegiste tecnologías',
-    );
+    expect(host().querySelector('[data-testid="practical-runs"]')).toBeNull();
   });
 
   it('lists one technology in its own row, with the role it runs as', () => {
@@ -4873,9 +5217,9 @@ describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
   });
 
   const card = (): Element | null =>
-    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-definition-card');
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-basics-card');
 
-  it('asks for a new challenge, its difficulty included, on «Desafío»', () => {
+  it('asks for a new challenge on «Desafío»', () => {
     expect(page.step()).toBe('challenge');
     expect(page.source()).toBe('new');
     expect(card()).not.toBeNull();
@@ -4928,6 +5272,485 @@ describe('ChallengeNodeCreatePageComponent recovery actions', () => {
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const buttonByText = (label: string): HTMLButtonElement => {
+    const button = [...host().querySelectorAll('button')].find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    if (!button) throw new Error(`Button "${label}" not found`);
+    return button;
+  };
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('does not render a page subtitle when creating or editing', async () => {
+    await createPage({ mountStep1: true });
+    expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
+
+    const node: Activity = {
+      id: 'node-edit',
+      name: 'Original',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
+  });
+
+  it('renders the stepper outside header actions and above the wizard', async () => {
+    await createPage({ mountStep1: true });
+
+    expect(host().querySelector('app-page header.head .actions .cn-steps')).toBeNull();
+    const pageSection = host().querySelector('app-page section.page');
+    const stepper = pageSection?.querySelector(':scope > nav.cn-steps');
+    const wizard = pageSection?.querySelector(':scope > .cn-wizard');
+    expect(stepper).not.toBeNull();
+    expect(wizard).not.toBeNull();
+    expect(Boolean(stepper && wizard && stepper.compareDocumentPosition(wizard) & 4)).toBe(true);
+  });
+
+  it('shows the basics card when creating with an unselected type and default icon', async () => {
+    await createPage({ mountStep1: true });
+
+    const card = host().querySelector('app-challenge-basics-card');
+    expect(card).not.toBeNull();
+    expect(page.basicsType()).toBe('');
+    expect(page.isDefaultIcon()).toBe(true);
+    expect(card?.textContent).toContain('Estrella · por defecto');
+  });
+
+  it('keeps Siguiente enabled on empty step 1, shows missing.titleAndType and focuses first invalid', async () => {
+    await createPage({ mountStep1: true });
+    document.body.appendChild(host());
+    try {
+      const nextBtn = host().querySelector<HTMLButtonElement>('[data-testid="next-step"] button')!;
+      expect(nextBtn.disabled).toBe(false);
+
+      nextBtn.click();
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('challenge');
+      const hint = host().querySelector('[data-testid="step1-missing-hint"]');
+      expect(hint?.getAttribute('role')).toBe('status');
+      expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
+      expect(document.activeElement).toBe(
+        host().querySelector('app-challenge-basics-card generic-input input'),
+      );
+
+      // Filling only the title updates the summary to missing.type and focuses the type options.
+      page.form.title.set('Consultas SQL');
+      fixture.detectChanges();
+      nextBtn.click();
+      fixture.detectChanges();
+
+      expect(hint?.textContent?.trim()).toBe('Falta el tipo de desafío.');
+      expect(document.activeElement).toBe(
+        host().querySelector('app-challenge-basics-card generic-list-item [role="radio"]'),
+      );
+
+      // Selecting a type without title shows missing.title.
+      page.form.title.set('');
+      page.setBasicsType('THEORETICAL');
+      fixture.detectChanges();
+      nextBtn.click();
+      fixture.detectChanges();
+      expect(hint?.textContent?.trim()).toBe('Falta el título del desafío.');
+    } finally {
+      host().remove();
+    }
+  });
+
+  it('opens existing drawer via «Usar uno existente», shows read-only basics card, and resets empty form on «Crear uno nuevo»', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+
+    expect(page.existingDrawerOpen()).toBe(true);
+    const existingRadio = host().querySelector<HTMLInputElement>(
+      'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+    );
+    expect(existingRadio).not.toBeNull();
+    existingRadio?.click();
+    fixture.detectChanges();
+
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.existingDrawerOpen()).toBe(false);
+    expect(page.source()).toBe('existing');
+    expect(page.existingId()).toBe('existing-1');
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(basicsCardDe).not.toBeNull();
+    const basicsCard = basicsCardDe.componentInstance as ChallengeBasicsCardComponent;
+    expect(basicsCard.readOnly()).toBe(true);
+    expect(basicsCard.canCreateNew()).toBe(true);
+
+    const cardEl = basicsCardDe.nativeElement as HTMLElement;
+    expect(cardEl.querySelector('.title-read')?.textContent?.trim()).toBe('Listas enlazadas');
+    expect(
+      cardEl.querySelector<HTMLTextAreaElement>('app-challenge-rich-text-field #rtEditor')?.value,
+    ).toBe('Implementá una lista simplemente enlazada.');
+    const radios = Array.from(
+      cardEl.querySelectorAll<HTMLButtonElement>('[role="radiogroup"] [role="radio"]'),
+    );
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios[1].getAttribute('aria-checked')).toBe('false');
+    expect(cardEl.textContent).toContain('El curso usa sus reglas tal como están.');
+    expect(cardEl.textContent).toContain('Cambiar');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('new');
+    expect(page.existingId()).toBe('');
+    const editableCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(editableCardDe).not.toBeNull();
+    expect((editableCardDe.componentInstance as ChallengeBasicsCardComponent).readOnly()).toBe(
+      false,
+    );
+    expect(host().querySelector('app-challenge-basics-card .title-read')).toBeNull();
+    expect(host().querySelector('app-challenge-basics-card generic-input input')).not.toBeNull();
+    expect(page.form.title()).toBe('');
+    expect(page.form.description()).toBe('');
+    expect(page.basicsType()).toBe('');
+    expect(page.form.difficulty()).toBe('MEDIUM');
+    expect(page.form.retries()).toBe('0');
+    expect(page.form.approvalThreshold()).toBe('60');
+    expect(page.form.settings()).toEqual(CREATE_SETTINGS);
+  });
+
+  it('restores the previous new-draft snapshot on «Crear uno nuevo» without letting another existing choice overwrite it', async () => {
+    await createPage({ mountStep1: true });
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'existing-2',
+            type: 'PRACTICAL',
+            title: 'Árboles binarios',
+            difficulty: 'ADVANCED',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+
+    page.form.title.set('Mi desafío');
+    page.form.description.set('Escribí una función pura.');
+    page.setBasicsType('PRACTICAL');
+    page.form.difficulty.set('ADVANCED');
+    page.form.retries.set('2');
+    page.form.approvalThreshold.set('85');
+    page.form.settings.update(current => ({
+      ...current,
+      timeLimitMinutes: 35,
+      llmAllowed: true,
+    }));
+    fixture.detectChanges();
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.form.title()).toBe('Listas enlazadas');
+    expect(page.basicsType()).toBe('THEORETICAL');
+
+    // Picking a second existing challenge while already in existing mode keeps the saved new draft.
+    buttonByText('Cambiar').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-2"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.form.title()).toBe('Árboles binarios');
+    expect(page.basicsType()).toBe('PRACTICAL');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('new');
+    expect(page.existingId()).toBe('');
+    expect(page.form.title()).toBe('Mi desafío');
+    expect(page.form.description()).toBe('Escribí una función pura.');
+    expect(page.basicsType()).toBe('PRACTICAL');
+    expect(page.form.difficulty()).toBe('ADVANCED');
+    expect(page.form.retries()).toBe('2');
+    expect(page.form.approvalThreshold()).toBe('85');
+    expect(page.form.settings().timeLimitMinutes).toBe(35);
+    expect(page.form.settings().llmAllowed).toBe(true);
+  });
+
+  it('re-hydrates the same existing challenge when chosen again after «Crear uno nuevo»', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+    expect(page.form.title()).toBe('Listas enlazadas');
+
+    buttonByText('Crear uno nuevo').click();
+    fixture.detectChanges();
+    expect(page.form.title()).toBe('');
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('existing');
+    expect(page.form.title()).toBe('Listas enlazadas');
+    expect(page.form.description()).toBe('Implementá una lista simplemente enlazada.');
+    expect(page.basicsType()).toBe('THEORETICAL');
+  });
+
+  it('shows the read-only basics card without «Crear uno nuevo» for non-authors after choosing a challenge', async () => {
+    await createPage({ mountStep1: true, canAuthor: false });
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect(basicsCardDe).not.toBeNull();
+    const basicsCard = basicsCardDe.componentInstance as ChallengeBasicsCardComponent;
+    expect(basicsCard.readOnly()).toBe(true);
+    expect(basicsCard.canCreateNew()).toBe(false);
+    expect(host().textContent).toContain('Listas enlazadas');
+    expect(host().textContent).toContain('Cambiar');
+    expect(host().textContent).not.toContain('Crear uno nuevo');
+  });
+
+  it('shows loading spinner in the read-only card and a danger callout if loading the existing challenge fails', async () => {
+    await createPage({ mountStep1: true });
+    editChallengeLoadingStub.set(true);
+
+    buttonByText('Usar uno existente').click();
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLInputElement>(
+        'app-existing-challenge-drawer generic-list-item[data-challenge-id="existing-1"] [role="radio"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+    buttonByText('Usar este desafío').click();
+    fixture.detectChanges();
+
+    const basicsCardDe = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent));
+    expect((basicsCardDe.componentInstance as ChallengeBasicsCardComponent).loading()).toBe(true);
+    expect(host().querySelector('app-challenge-basics-card generic-spinner')).not.toBeNull();
+
+    editChallengeLoadingStub.set(false);
+    editChallengeErrorStub.set(new Error('network error'));
+    fixture.detectChanges();
+
+    const callouts = fixture.debugElement.queryAll(By.directive(GenericCallout));
+    const failureCallout = callouts.find(
+      de => (de.componentInstance as GenericCallout).tone() === 'danger',
+    );
+    expect(failureCallout).not.toBeUndefined();
+    expect((failureCallout!.nativeElement as HTMLElement).textContent).toContain(
+      'El desafío y su nodo se guardaron, pero las preguntas no',
+    );
+  });
+
+  it('opens the icon drawer via «Cambiar ícono» and updates iconKey on chosen', async () => {
+    await createPage({ mountStep1: true });
+
+    buttonByText('Cambiar ícono').click();
+    fixture.detectChanges();
+
+    expect(page.iconDrawerOpen()).toBe(true);
+    const gemRadio = host().querySelector<HTMLButtonElement>(
+      'app-challenge-icon-drawer generic-icon-picker button[role="radio"][aria-label="Gema"]',
+    );
+    expect(gemRadio).not.toBeNull();
+    gemRadio?.click();
+    fixture.detectChanges();
+
+    buttonByText('Usar este ícono').click();
+    fixture.detectChanges();
+
+    expect(page.iconDrawerOpen()).toBe(false);
+    expect(page.iconKey()).toBe('generic_gem');
+    expect(page.isDefaultIcon()).toBe(false);
+    expect(host().querySelector('app-challenge-basics-card')?.textContent).toContain('Gema');
+  });
+
+  it('keeps non-authors in existing mode without «Crear uno nuevo» and shows missing.existing on submit', async () => {
+    await createPage({ mountStep1: true, canAuthor: false });
+
+    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    expect(host().textContent).not.toContain('Crear uno nuevo');
+
+    host().querySelector<HTMLButtonElement>('[data-testid="next-step"] button')?.click();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.existingError()).not.toBe('');
+    expect(host().querySelector('[data-testid="step1-missing-hint"]')?.textContent?.trim()).toBe(
+      'Falta elegir el desafío.',
+    );
+  });
+
+  it('derives poolStatus from both catalog modalities and resolves xpFor safely', async () => {
+    await createPage();
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+
+    expect(page.poolStatus()).toBe('ready');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'loading', challenges: [] },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('loading');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'error', challenges: [] },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('error');
+
+    pool.catalog.set({
+      THEORETICAL: { status: 'empty', challenges: [] },
+      PRACTICAL: { status: 'empty', challenges: [] },
+    });
+    expect(page.poolStatus()).toBe('empty');
+
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .match(req => req.url.endsWith(`/course-cohorts/${COHORT_ID}/configuration`))
+      .forEach(req =>
+        req.flush({
+          courseCohortId: COHORT_ID,
+          revision: 1,
+          parameters: { 'PAR-01': { value: { easy: 120, medium: 300, hard: 600 } } },
+        }),
+      );
+    await settle();
+    TestBed.tick();
+    expect(page.xpFor('BASIC')).toBe(120);
+    expect(page.xpFor('easy')).toBe(120);
+    expect(page.xpFor('CUSTOM')).toBeNull();
+  });
+
+  it('keeps rendering the old step-1 grid in edit mode', async () => {
+    await createPage({ realTemplate: true });
+    const node: Activity = {
+      id: 'node-edit',
+      name: 'Original',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-grid.cn-grid-side')).not.toBeNull();
+    expect(host().querySelector('app-challenge-definition-card')).not.toBeNull();
+    expect(host().querySelector('generic-icon-picker')).not.toBeNull();
+    expect(host().querySelector('.cn-preview')).not.toBeNull();
+    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Figma 2.7a–d)', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+  });
+
+  it('lays out one card, with the exam switch at the foot of the prerequisites (Figma 2.7b)', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.next();
+    page.next();
+    expect(page.step()).toBe('course');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const box = host.querySelector('.cn-prereq-box');
+    const disclosure = box?.querySelector('generic-disclosure');
+    expect(disclosure).toBeTruthy();
+    // «Sin prerrequisitos» by default: folded and out of reach.
+    expect(box!.hasAttribute('inert')).toBe(true);
+    const exam = Array.from(
+      host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
+    ).find(element => element.label === 'Modo examen');
+    expect(exam).toBeDefined();
+    // Outside the inert box: an exam needs no prerequisite, so it is reachable without any.
+    expect(exam!.closest('.cn-exam-row')).not.toBeNull();
+    expect(box!.contains(exam!)).toBe(false);
+    expect(exam!.closest('[inert]')).toBeNull();
+    page.setExamMode(true);
+    expect(page.prerequisitesOn()).toBe(false);
+    expect(page.examOn()).toBe(true);
+    expect(host.querySelector('.cn-course-checks generic-switch')).toBeNull();
+    page.setPrerequisitesOn('some');
+    fixture.detectChanges();
+    expect(box!.hasAttribute('inert')).toBe(false);
+    expect(disclosure!.querySelector('app-prerequisite-finder')).not.toBeNull();
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
   function editNode(ownChallenge: string, otherChallenge: string): void {
     store.sections.set([
@@ -4960,6 +5783,35 @@ describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
     fixture.detectChanges();
     page.source.set('existing');
   }
+
+  // Creating never blocks «Siguiente» (the wizard says what is missing), but editing a node does.
+  it('blocks «Siguiente» on the challenge step of an edited node while its data is invalid', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.source.set('new');
+    page.form.title.set('');
+    page.change('challenge');
+
+    expect(page.step()).toBe('challenge');
+    expect(page.nextBlocked()).toBe(true);
+
+    page.form.title.set('Parcial');
+    page.form.type.set('THEORETICAL');
+    expect(page.nextBlocked()).toBe(false);
+  });
+
+  it('blocks «Siguiente» on the rules of an edited node while the pass mark is invalid', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.source.set('new');
+    page.change('rules');
+    page.form.approvalThreshold.set('150');
+
+    expect(page.step()).toBe('rules');
+    expect(page.rulesInWizard()).toBe(false);
+    expect(page.nextBlocked()).toBe(true);
+
+    page.form.approvalThreshold.set('60');
+    expect(page.nextBlocked()).toBe(false);
+  });
 
   it('warns about another node while editing a node with unlocked identity', () => {
     editNode('own-challenge', 'other-challenge');
