@@ -10,12 +10,31 @@
   gap: var(--space-4);
 }
 
-/* Palettes, the free colour and the preview side by side; they wrap under each other when narrow. */
+/*
+ * Palettes, the free colour and the preview share one row when there is room, as in the design,
+ * and wrap under each other when narrow. The palettes take what the other two leave and wrap
+ * among themselves; the picker and the preview keep their own width. Plain flex wrapping (no
+ * container query) so the picker never depends on the width of whatever holds it.
+ */
 .cols {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-4) var(--space-7);
+}
+
+.palettes-col {
+  flex: 1 1 18rem;
+}
+
+.free-col {
+  flex: 0 0 15rem;
+  max-width: 100%;
+}
+
+.preview-col {
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .col {
@@ -72,8 +91,33 @@
   border-radius: 999px;
 }
 
+/* The swatch and the code field together stay as narrow as drawn in the design. */
 .color-field {
-  max-width: 16rem;
+  max-width: 13rem;
+}
+
+/*
+ * The colour fills its whole box, the same height as the code field beside it: the browser draws
+ * the native swatch inset by a few pixels, which left a small strip of colour inside a taller box.
+ * ui-review: GenericColorField has no input to make its swatch fill the box.
+ */
+.color-field ::ng-deep input[type='color'] {
+  block-size: auto;
+  align-self: stretch;
+}
+
+.color-field ::ng-deep input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-field ::ng-deep input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
+}
+
+.color-field ::ng-deep input[type='color']::-moz-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
 }
 
 .spectrum-wrap {
