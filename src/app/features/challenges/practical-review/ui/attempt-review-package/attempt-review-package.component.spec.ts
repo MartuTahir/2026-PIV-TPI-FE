@@ -39,7 +39,8 @@ const PACKAGE: AttemptReviewPackage = {
 const SESSION: AttemptReviewSession = {
   code: '7KQX-M2XP',
   expiresAt: '2099-01-01T00:00:00Z',
-  launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+  launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+  ticket: 'ticket.payload',
   downloadUrl: null,
   windowsLaunchCommand: null,
   unixLaunchCommand: null,

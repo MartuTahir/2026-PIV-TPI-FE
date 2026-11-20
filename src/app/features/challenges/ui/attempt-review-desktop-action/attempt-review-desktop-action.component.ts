@@ -81,6 +81,23 @@ export type ReviewSessionState = 'idle' | 'preparing' | 'ready' | 'expired' | 'e
               />
             </div>
 
+            @if (current.ticket; as ticket) {
+              <div class="code-row">
+                <span class="code-label" id="review-session-ticket-label">
+                  {{ 'practicalReview.package.desktop.ticketLabel' | t }}
+                </span>
+                <code class="code code-ticket" aria-labelledby="review-session-ticket-label">
+                  {{ ticket }}
+                </code>
+                <generic-copy-button
+                  [value]="ticket"
+                  [label]="'practicalReview.package.desktop.copy' | t"
+                  [copiedLabel]="'practicalReview.package.desktop.copied' | t"
+                  [errorLabel]="'practicalReview.package.desktop.copyFailed' | t"
+                />
+              </div>
+            }
+
             <p class="validity">
               <generic-icon name="clock" [size]="14" />
               <span>{{ 'practicalReview.package.desktop.validity' | t }}</span>

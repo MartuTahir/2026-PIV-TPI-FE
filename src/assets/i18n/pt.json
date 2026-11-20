@@ -2392,7 +2392,7 @@
         "actionInSentence": "Abrir a revisão",
         "preparing": "Preparando a revisão...",
         "preparingHint": "Estamos gerando o código para abrir a entrega no modo de revisão do app.",
-        "readyBody": "Tentamos abrir o app de desktop. Se não abriu, use “Abrir Desktop” com o código ou execute o comando abaixo.",
+        "readyBody": "Abrimos o app com o link. Se não abriu, execute o comando abaixo: ele vai pedir o código e o ticket.",
         "codeLabel": "Código de revisão",
         "copy": "Copiar o código",
         "copied": "Código copiado",
@@ -2402,14 +2402,15 @@
         "open": "Abrir Desktop",
         "download": "Baixar a entrega",
         "helpTitle": "Comando para iniciar o app",
-        "helpHint": "Execute o comando do seu sistema: ele baixa o app Desktop e abre esta revisão com o código já carregado.",
+        "helpHint": "Execute o comando do seu sistema: baixa o app Desktop e abre esta revisão. Ele vai pedir o código e o ticket acima.",
         "helpUnavailable": "O iniciador do app ainda não foi publicado. Enquanto isso, você pode revisar a entrega neste painel.",
         "regenerate": "Gerar outro código",
         "expiredTitle": "O código expirou",
         "expiredBody": "Gere outro código para abrir a revisão de novo.",
         "errorTitle": "Não foi possível preparar a revisão",
         "announcementReady": "Código de revisão pronto.",
-        "announcementExpired": "O código de revisão expirou."
+        "announcementExpired": "O código de revisão expirou.",
+        "ticketLabel": "Ticket de revisão"
       },
       "errors": {
         "generic": "Tente de novo em alguns minutos."
@@ -23546,7 +23547,8 @@
         "exported": "Os participantes foram exportados com sucesso.",
         "reactivated": "Participante reativado com sucesso.",
         "groupAdded": "Adicionado ao grupo {{ group }}.",
-        "groupRemoved": "Removido do grupo {{ group }}."
+        "groupRemoved": "Removido do grupo {{ group }}.",
+        "exportIncomplete": "A lista mudou enquanto era exportada e o arquivo ficaria incompleto. Exporte novamente."
       },
       "reactivateTitle": "Reativar o participante",
       "groupRemoveConfirm": {

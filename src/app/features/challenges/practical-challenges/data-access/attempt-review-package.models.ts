@@ -168,8 +168,13 @@ export interface AttemptReviewSession {
   readonly code: string;
   /** ISO-8601 instant after which the code no longer works. */
   readonly expiresAt: string;
-  /** Ready-made `tpi-assessment://review?code=...` link for an installed app. */
+  /** Ready-made `tpi-assessment://review?code=...&ticket=...` link for an installed app. */
   readonly launchUri: string;
+  /**
+   * Signed ticket the exchange requires. The link carries it, and the one-line launcher asks for it
+   * on the terminal; null when the backend does not send it.
+   */
+  readonly ticket: string | null;
   /**
    * Teacher-authenticated archive (ZIP) of the frozen submission, when the backend can pack it.
    * Null hides the download link instead of hardcoding a URL in the frontend.
@@ -226,6 +231,8 @@ interface AttemptReviewSessionWire {
   expiresAt?: unknown;
   launch_uri?: unknown;
   launchUri?: unknown;
+  review_ticket?: unknown;
+  reviewTicket?: unknown;
   download_url?: unknown;
   downloadUrl?: unknown;
   windows_launch_command?: unknown;
@@ -456,6 +463,7 @@ export function parseAttemptReviewSession(raw: unknown): AttemptReviewSession | 
     code,
     expiresAt,
     launchUri,
+    ticket: textOf(dto.reviewTicket ?? dto.review_ticket),
     downloadUrl: downloadUrlOf(dto.downloadUrl ?? dto.download_url),
     windowsLaunchCommand: textOf(dto.windowsLaunchCommand ?? dto.windows_launch_command),
     unixLaunchCommand: textOf(dto.unixLaunchCommand ?? dto.unix_launch_command),

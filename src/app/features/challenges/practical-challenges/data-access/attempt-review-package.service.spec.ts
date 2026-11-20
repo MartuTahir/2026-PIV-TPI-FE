@@ -47,10 +47,11 @@ function wireSession(overrides: Record<string, unknown> = {}): Record<string, un
   return {
     code: '7KQX-M2XP',
     expires_at: '2026-10-10T11:00:00Z',
-    launch_uri: 'tpi-assessment://review?code=7KQX-M2XP',
+    launch_uri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+    review_ticket: 'ticket.payload',
     download_url: 'https://preview.invalid/desktop-app',
-    windows_launch_command: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-    unix_launch_command: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+    windows_launch_command: "irm 'https://preview.invalid/review.ps1' | iex",
+    unix_launch_command: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     ...overrides,
   };
 }
@@ -281,10 +282,11 @@ describe('attempt review session model', () => {
     expect(parseAttemptReviewSession(wireSession())).toEqual({
       code: '7KQX-M2XP',
       expiresAt: '2026-10-10T11:00:00Z',
-      launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+      launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+      ticket: 'ticket.payload',
       downloadUrl: 'https://preview.invalid/desktop-app',
-      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1' | iex",
+      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     });
   });
 
@@ -438,10 +440,11 @@ describe('AttemptReviewPackageService', () => {
     expect(session).toEqual({
       code: '7KQX-M2XP',
       expiresAt: '2026-10-10T11:00:00Z',
-      launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+      launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+      ticket: 'ticket.payload',
       downloadUrl: 'https://preview.invalid/desktop-app',
-      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1' | iex",
+      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     });
   });
 

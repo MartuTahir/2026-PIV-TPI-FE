@@ -2392,7 +2392,7 @@
         "actionInSentence": "Abrir la revisión",
         "preparing": "Preparando la revisión...",
         "preparingHint": "Estamos generando el código para abrir la entrega en el modo de revisión de la app.",
-        "readyBody": "Intentamos abrir la app de escritorio. Si no se abrió, usá «Abrir Desktop» con el código o ejecutá el comando de abajo.",
+        "readyBody": "Abrimos la app con el link. Si no se abrió, ejecutá el comando de abajo: te va a pedir el código y el ticket.",
         "codeLabel": "Código de revisión",
         "copy": "Copiar el código",
         "copied": "Código copiado",
@@ -2402,14 +2402,15 @@
         "open": "Abrir Desktop",
         "download": "Descargar la entrega",
         "helpTitle": "Comando para iniciar la app",
-        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión con el código ya cargado.",
+        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión. Te va a pedir el código y el ticket que están arriba.",
         "helpUnavailable": "El lanzador de la app todavía no está publicado. Mientras tanto, podés revisar la entrega desde este panel.",
         "regenerate": "Generar otro código",
         "expiredTitle": "El código venció",
         "expiredBody": "Generá otro código para volver a abrir la revisión.",
         "errorTitle": "No pudimos preparar la revisión",
         "announcementReady": "Código de revisión listo.",
-        "announcementExpired": "El código de revisión venció."
+        "announcementExpired": "El código de revisión venció.",
+        "ticketLabel": "Ticket de revisión"
       },
       "errors": {
         "generic": "Volvé a intentarlo en unos minutos."

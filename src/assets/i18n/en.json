@@ -2392,7 +2392,7 @@
         "actionInSentence": "Open the review",
         "preparing": "Preparing the review...",
         "preparingHint": "We are generating the code that opens the submission in the app's reviewer mode.",
-        "readyBody": "We tried to open the desktop app. If it did not open, use “Open Desktop” with the code or run the command below.",
+        "readyBody": "We opened the app with the link. If it did not open, run the command below: it will ask for the code and the ticket.",
         "codeLabel": "Review code",
         "copy": "Copy the code",
         "copied": "Code copied",
@@ -2402,14 +2402,15 @@
         "open": "Open Desktop",
         "download": "Download the submission",
         "helpTitle": "Command to start the app",
-        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review with the code already loaded.",
+        "helpHint": "Run the command of your system: it downloads the Desktop app and opens this review. It will ask for the code and the ticket above.",
         "helpUnavailable": "The app launcher is not published yet. You can still review the submission from this panel.",
         "regenerate": "Generate another code",
         "expiredTitle": "The code expired",
         "expiredBody": "Generate another code to open the review again.",
         "errorTitle": "We couldn't prepare the review",
         "announcementReady": "Review code ready.",
-        "announcementExpired": "The review code expired."
+        "announcementExpired": "The review code expired.",
+        "ticketLabel": "Review ticket"
       },
       "errors": {
         "generic": "Try again in a few minutes."
