@@ -4578,12 +4578,6 @@
             "help": "Texto que agregó una edición del agente de IA y que el estudiante aceptó. Nadie lo tipeó ni lo pegó."
           }
         },
-        "columns": {
-          "origin": "Cómo apareció",
-          "meaning": "Qué significa",
-          "chars": "Caracteres",
-          "percent": "Porcentaje"
-        },
         "caption": "Cómo apareció el código del intento, por origen estimado",
         "level": {
           "warning": {
@@ -4600,12 +4594,11 @@
         "title": "Cómo se fue armando el código",
         "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
         "noActivity": "Sin actividad registrada",
-        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
+        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados como burbujas.",
+        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
         "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
-        "absence": "Fuera de la app",
         "summary": "Fuera de la app en total: {{ away }} en {{ absences }} salidas. Pegados o bloques insertados: {{ insertions }}.",
         "insertionsTitle": "Pegados y bloques insertados",
         "duration": "{{ minutes }} min {{ seconds }} s",
@@ -4662,8 +4655,6 @@
       "origin": {
         "title": "Origen de las líneas del código final",
         "lines": "{{ lines }} líneas ({{ percent }} %)",
-        "linesCount": "{{ lines }} líneas",
-        "note": "Es una estimación por momento de aparición: dice cómo apareció cada línea, no quién la escribió.",
         "keys": {
           "human": "Escritas a mano",
           "agentApplied": "Aplicadas por el agente",
@@ -4743,28 +4734,8 @@
       }
     },
     "aiProfile": {
-      "title": "Perfil de uso de la IA",
       "note": "Describe cómo se usó el asistente. Es una lectura de apoyo para la revisión: no califica ni cambia la nota.",
       "loadError": "No se pudo cargar el perfil de uso de la IA.",
-      "patterns": {
-        "title": "Patrones de uso",
-        "codes": {
-          "FULL_DELEGATION": "Delegación total",
-          "ITERATIVE_BUILDING": "Construcción iterativa",
-          "PLAN_FIRST": "Plan primero",
-          "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
-          "TRIAL_AND_ERROR": "Prueba y error",
-          "LIMIT_PUSHING": "Exploración de límites"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Le pidió a la IA que resolviera la consigna y se quedó con lo que le devolvió.",
-          "ITERATIVE_BUILDING": "Fue armando la solución en vueltas: pedía, probaba por su cuenta y volvía a pedir.",
-          "PLAN_FIRST": "Planteó un plan por pasos antes de pedir ayuda y lo usó para guiar los pedidos.",
-          "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
-          "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
-          "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
-        }
-      },
       "feedback": {
         "strengths": "Fortalezas",
         "improvements": "A mejorar",

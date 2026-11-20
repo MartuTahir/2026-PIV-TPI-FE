@@ -60,8 +60,7 @@ import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
-import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
-import { EvidenceAiUsageComponent } from '../../ui/evidence-ai-usage/evidence-ai-usage.component';
+import { EvidenceOriginOverviewComponent } from '../../ui/evidence-origin-overview/evidence-origin-overview.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
 import {
   EVIDENCE_TELEMETRY_CONFIG,
@@ -129,8 +128,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceReviewMarksComponent,
     EvidenceTimelineComponent,
     EvidenceSimilarityComponent,
-    EvidenceProvenanceComponent,
-    EvidenceAiUsageComponent,
+    EvidenceOriginOverviewComponent,
     EvidenceWorkProfileComponent,
   ],
   template: `
@@ -427,13 +425,14 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
               </header>
               @if (activeTab() === 'origin') {
-                <!-- Each reading at full width, one under the other, the build-up of the code last. -->
-                <app-evidence-provenance [attemptId]="data.attemptId" />
-                <app-evidence-ai-usage [attemptId]="data.attemptId" />
-                <app-evidence-work-profile
-                  [attemptId]="data.attemptId"
-                  (eventSelected)="onTelemetryReference($event)"
-                />
+                <!-- The AI use and the origin of the code side by side, the build-up of the code below. -->
+                <app-evidence-origin-overview [attemptId]="data.attemptId" />
+                <generic-card>
+                  <app-evidence-work-profile
+                    [attemptId]="data.attemptId"
+                    (eventSelected)="onTelemetryReference($event)"
+                  />
+                </generic-card>
               }
             </section>
           }

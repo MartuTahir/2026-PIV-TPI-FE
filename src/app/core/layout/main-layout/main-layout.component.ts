@@ -376,6 +376,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         min-height: 0;
       }
 
+      /* The evidence of an attempt (process, panels side by side, the chart of the code) reads better
+         across the whole screen than in the reading width. Only the width. */
+      .content:has(app-evidence-panel-page) {
+        max-width: none;
+        margin-inline: 0;
+      }
+
       /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
          bar of actions run to the edges. Only the width: the wizard manages its own height. */
       .content:has(app-challenge-node-create-page) {

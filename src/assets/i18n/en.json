@@ -4578,12 +4578,6 @@
             "help": "Text an AI agent edit added, accepted by the student. Nobody typed or pasted it."
           }
         },
-        "columns": {
-          "origin": "How it appeared",
-          "meaning": "What it means",
-          "chars": "Characters",
-          "percent": "Share"
-        },
         "caption": "How the code of the attempt appeared, by estimated origin",
         "level": {
           "warning": {
@@ -4600,12 +4594,11 @@
         "title": "How the code was built up",
         "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
         "noActivity": "No activity recorded",
-        "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
-        "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. Shaded band: the app was not in the foreground. Both are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
+        "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked as bubbles.",
+        "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. They are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
         "lines": "Lines added",
         "paste": "Paste",
         "insertion": "Inserted block",
-        "absence": "Away from the app",
         "summary": "Away from the app in total: {{ away }} over {{ absences }} departures. Pastes or inserted blocks: {{ insertions }}.",
         "insertionsTitle": "Pastes and inserted blocks",
         "duration": "{{ minutes }} min {{ seconds }} s",
@@ -4662,8 +4655,6 @@
       "origin": {
         "title": "Origin of the lines of the final code",
         "lines": "{{ lines }} lines ({{ percent }} %)",
-        "linesCount": "{{ lines }} lines",
-        "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
         "keys": {
           "human": "Written by hand",
           "agentApplied": "Applied by the agent",
@@ -4743,28 +4734,8 @@
       }
     },
     "aiProfile": {
-      "title": "AI usage profile",
       "note": "Describes how the assistant was used. It supports the review: it does not grade or change the grade.",
       "loadError": "The AI usage profile could not be loaded.",
-      "patterns": {
-        "title": "Usage patterns",
-        "codes": {
-          "FULL_DELEGATION": "Full delegation",
-          "ITERATIVE_BUILDING": "Iterative building",
-          "PLAN_FIRST": "Plan first",
-          "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
-          "TRIAL_AND_ERROR": "Trial and error",
-          "LIMIT_PUSHING": "Limit pushing"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Asked the AI to solve the assignment and kept what it returned.",
-          "ITERATIVE_BUILDING": "Built the solution in rounds: asked, tried it alone and asked again.",
-          "PLAN_FIRST": "Laid out a step-by-step plan before asking for help and used it to guide the requests.",
-          "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
-          "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
-          "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
-        }
-      },
       "feedback": {
         "strengths": "Strengths",
         "improvements": "To improve",

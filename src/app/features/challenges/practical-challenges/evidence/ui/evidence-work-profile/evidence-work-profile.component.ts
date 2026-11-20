@@ -32,6 +32,8 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { EvidenceInfoHintComponent } from '../evidence-info-hint/evidence-info-hint.component';
+// Registers the ECharts pieces the kit's time chart loses when bundled (see the file).
+import './evidence-chart-engine';
 import { workProfileOptions } from '../../data-access/evidence-work-profile-options';
 import {
   WORK_PROFILE_TYPES,
@@ -52,7 +54,7 @@ const MAX_PAGES = 40;
 
 /**
  * How the code of the attempt grew and when the student was away: a running line count with the pastes and
- * the blocks inserted at once marked on it, the absences from the app shaded on it, their total in one line
+ * the blocks inserted at once marked on it, the total time away from the app in one line
  * and the pastes listed below. The absences one by one are already in the process, so they are not listed
  * here. It reads only the five event types it needs. It describes the timing; it never says that being away
  * or pasting was wrong.
@@ -180,11 +182,10 @@ export class EvidenceWorkProfileComponent {
   readonly absences = computed(() => focusAbsences(this.items()));
   readonly options = computed(() => {
     this.i18n.lang();
-    return workProfileOptions(this.points(), this.insertions(), this.absences(), {
+    return workProfileOptions(this.points(), this.insertions(), {
       lines: this.i18n.t('evidencePanel.integrity.work.lines'),
       paste: this.i18n.t('evidencePanel.integrity.work.paste'),
       insertion: this.i18n.t('evidencePanel.integrity.work.insertion'),
-      absence: this.i18n.t('evidencePanel.integrity.work.absence'),
       time: atMs => formatEvidenceTick(new Date(atMs).toISOString(), this.regionalFormat),
     });
   });

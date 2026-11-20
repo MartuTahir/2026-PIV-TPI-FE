@@ -4578,12 +4578,6 @@
             "help": "Texto que uma edição do agente de IA adicionou e que o estudante aceitou. Ninguém digitou nem colou."
           }
         },
-        "columns": {
-          "origin": "Como apareceu",
-          "meaning": "O que significa",
-          "chars": "Caracteres",
-          "percent": "Percentual"
-        },
         "caption": "Como o código da tentativa apareceu, por origem estimada",
         "level": {
           "warning": {
@@ -4600,12 +4594,11 @@
         "title": "Como o código foi sendo montado",
         "note": "Mostra quanto código o aluno adicionou ao longo do tempo, sem contar o código inicial do desafio, e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
         "noActivity": "Sem atividade registrada",
-        "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
-        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
+        "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas como bolhas.",
+        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. São listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
         "lines": "Linhas adicionadas",
         "paste": "Colagem",
         "insertion": "Bloco inserido",
-        "absence": "Fora do app",
         "summary": "Fora do app no total: {{ away }} em {{ absences }} saídas. Colagens ou blocos inseridos: {{ insertions }}.",
         "insertionsTitle": "Colagens e blocos inseridos",
         "duration": "{{ minutes }} min {{ seconds }} s",
@@ -4662,8 +4655,6 @@
       "origin": {
         "title": "Origem das linhas do código final",
         "lines": "{{ lines }} linhas ({{ percent }} %)",
-        "linesCount": "{{ lines }} linhas",
-        "note": "É uma estimativa pelo momento de aparição: diz como cada linha apareceu, não quem a escreveu.",
         "keys": {
           "human": "Escritas à mão",
           "agentApplied": "Aplicadas pelo agente",
@@ -4743,28 +4734,8 @@
       }
     },
     "aiProfile": {
-      "title": "Perfil de uso da IA",
       "note": "Descreve como o assistente foi usado. É uma leitura de apoio à revisão: não avalia nem altera a nota.",
       "loadError": "Não foi possível carregar o perfil de uso da IA.",
-      "patterns": {
-        "title": "Padrões de uso",
-        "codes": {
-          "FULL_DELEGATION": "Delegação total",
-          "ITERATIVE_BUILDING": "Construção iterativa",
-          "PLAN_FIRST": "Plano primeiro",
-          "CONCEPTUAL_CONSULTATION": "Consulta conceitual",
-          "TRIAL_AND_ERROR": "Tentativa e erro",
-          "LIMIT_PUSHING": "Teste de limites"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Pediu à IA que resolvesse a atividade e ficou com o que ela devolveu.",
-          "ITERATIVE_BUILDING": "Foi montando a solução em rodadas: pedia, testava por conta própria e pedia de novo.",
-          "PLAN_FIRST": "Propôs um plano passo a passo antes de pedir ajuda e o usou para guiar os pedidos.",
-          "CONCEPTUAL_CONSULTATION": "Usou a IA para entender conceitos e escreveu o código por conta própria.",
-          "TRIAL_AND_ERROR": "Testou e corrigiu muitas vezes, apoiando-se na IA para superar erros.",
-          "LIMIT_PUSHING": "Insistiu em pedidos que a política ou o filtro da IA bloquearam."
-        }
-      },
       "feedback": {
         "strengths": "Pontos fortes",
         "improvements": "A melhorar",
