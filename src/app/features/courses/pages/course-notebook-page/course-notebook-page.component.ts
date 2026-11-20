@@ -28,7 +28,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { errorCode, errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
+import { valueOr } from '../../../../core/http/safe-resource';
+import {
+  errorCode,
+  errorDetail,
+  errorStatus,
+  userErrorMessage,
+} from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -54,6 +60,7 @@ import {
   isProcessing,
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { policyMessageKey } from '../../ui/course-agent-chat/course-agent-chat.state';
 import {
   NotebookFailureDetail,
   isTurnInProgress,
@@ -336,6 +343,9 @@ export class CourseNotebookPageComponent {
   protected readonly currentConversation = computed(
     () => this.conversations().find(item => item.id === this.conversationId()) ?? null,
   );
+
+  /** The tutor profile, or undefined while it has none (loading or failed). */
+  protected readonly profile = computed(() => valueOr(this.profileRef, undefined));
 
   /** The failure the chat tells; `forbidden` reads as "not available", as there is nothing to retry. */
   protected readonly chatFailure = computed(() => {
@@ -1068,7 +1078,7 @@ export class CourseNotebookPageComponent {
           const failure = notebookFailure(error);
           const detail = notebookFailureDetail(error);
           this.failureDetail.set(detail);
-          this.state.fail(failure);
+          this.state.fail(failure, errorDetail(error), policyMessageKey(error));
           if (failure === 'interactionLimit') this.blockUntil(blockedInstant(detail, new Date()));
           this.info.reload();
           // A chosen source is gone or not ready: the list comes again to pick another.

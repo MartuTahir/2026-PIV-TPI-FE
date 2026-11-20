@@ -257,6 +257,11 @@
           {{ 'courses.notebook.chat.unavailable' | t }}
         </generic-callout>
       }
+      @case ('policy') {
+        <generic-callout tone="info" density="compact">
+          {{ policyMessageKey() ?? 'courses.notebook.chat.unavailable' | t }}
+        </generic-callout>
+      }
       @case ('blocked') {
         <generic-callout tone="warning" density="compact">
           {{ 'courses.notebook.chat.blocked' | t }}

@@ -166,6 +166,24 @@ describe('NotebookState questions', () => {
     expect(state.pending()).toBeNull();
   });
 
+  it('keeps the neutral message of a policy cut and the detail of a block, and clears them on send', () => {
+    const state = ready();
+    state.begin();
+    state.fail('policy', 'La función está apagada en la organización', 'aiPolicy.student.off');
+    expect(state.failure()).toBe('policy');
+    expect(state.policyMessageKey()).toBe('aiPolicy.student.off');
+    expect(state.failureDetail()).toBeNull();
+    expect(state.pending()).toBeNull();
+
+    state.begin();
+    expect(state.policyMessageKey()).toBeNull();
+    state.fail('blocked', 'Estás enviando consultas demasiado rápido', 'ignored');
+    expect(state.failureDetail()).toBe('Estás enviando consultas demasiado rápido');
+    expect(state.policyMessageKey()).toBeNull();
+    state.leaveConversation();
+    expect(state.failureDetail()).toBeNull();
+  });
+
   it('dismisses a failure about the text when the text changes', () => {
     const state = ready();
     state.begin();
@@ -258,6 +276,8 @@ describe('notebook failures', () => {
     expect(notebookFailure(error(429, 'LLM_QUOTA_EXCEEDED'))).toBe('quotaExceeded');
     expect(notebookFailure(error(429, 'LLM_AI_BALANCE_EXHAUSTED'))).toBe('balanceExhausted');
     expect(notebookFailure(error(500))).toBe('failed');
+    // A policy cut (the function is off) is not a 409 to retry with the same key.
+    expect(notebookFailure(error(409, 'LLM_FUNCTION_OFF'))).toBe('policy');
   });
 
   it('maps the upload failures', () => {
