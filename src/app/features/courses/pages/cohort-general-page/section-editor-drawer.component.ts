@@ -93,7 +93,7 @@ import {
 import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 /** Tabs of the section drawer. */
-type SectionTab = 'identity' | 'rules';
+type SectionTab = 'general' | 'rules' | 'content';
 
 /**
  * Editor of a Courses section from the course content page: its settings, its map biome, the
@@ -161,7 +161,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
-  readonly activeTab = signal<SectionTab>('identity');
+  readonly activeTab = signal<SectionTab>('general');
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
@@ -182,11 +182,18 @@ export class SectionEditorDrawerComponent implements OnInit {
     }));
   });
 
+  /** The part of the settings form the tab shows; Rules has none, it is the drawer's own. */
+  readonly editorPart = computed(() => {
+    const tab = this.activeTab();
+    return tab === 'rules' ? 'none' : tab;
+  });
+
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'identity', label: this.i18n.t('sectionDrawer.tabs.identity') },
+      { id: 'general', label: this.i18n.t('sectionDrawer.tabs.general') },
       { id: 'rules', label: this.i18n.t('sectionDrawer.tabs.rules') },
+      { id: 'content', label: this.i18n.t('sectionDrawer.tabs.content') },
     ];
   });
 
@@ -575,20 +582,26 @@ export class SectionEditorDrawerComponent implements OnInit {
     const draft = this.currentRuleDraft();
     if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
       this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      this.activeTab.set('rules');
       return;
     }
     const value = this.settingsEditor()?.collect();
-    if (!value) return;
+    if (!value) {
+      this.activeTab.set('general');
+      return;
+    }
     if (
       this.visibleFrom() &&
       this.visibleUntil() &&
       Date.parse(this.visibleFrom()) >= Date.parse(this.visibleUntil())
     ) {
       this.saveError.set(this.i18n.t('courses.restrictionEditor.errors.dateOrder'));
+      this.activeTab.set('general');
       return;
     }
     if (this.visibilityDirty() && !this.restrictionsLoaded) {
       this.saveError.set(this.i18n.t('sectionDrawer.visibility.loadError'));
+      this.activeTab.set('general');
       return;
     }
     this.saving.set(true);

@@ -52,28 +52,12 @@ describe('CohortFinalStatusCardComponent', () => {
     return [...host().querySelectorAll<HTMLElement>('.students .student')];
   }
 
-  function badgeOf(index: number): string | undefined {
-    return students()[index].querySelector('generic-badge')?.textContent?.trim();
+  function nameOf(index: number): string | undefined {
+    return students()[index].querySelector('.name')?.textContent?.trim();
   }
 
-  /** The button that opens or folds the row of a student. */
-  function toggle(index: number): HTMLButtonElement {
-    return students()[index].querySelector<HTMLButtonElement>('button.toggle')!;
-  }
-
-  /** The four status buttons of a row. */
-  function options(index: number): HTMLButtonElement[] {
-    return [...students()[index].querySelectorAll<HTMLButtonElement>('generic-segmented button')];
-  }
-
-  function pressed(index: number): string | undefined {
-    return options(index)
-      .find(button => button.getAttribute('aria-pressed') === 'true')
-      ?.textContent?.trim();
-  }
-
-  function saveButton(): HTMLButtonElement {
-    return host().querySelectorAll<HTMLButtonElement>('.card-footer-action button')[0];
+  function statusOf(index: number): string {
+    return component.rows()[index].value;
   }
 
   beforeEach(async () => {
@@ -111,17 +95,18 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(text()).toContain('No hay alumnos con la inscripción aprobada en este curso.');
   });
 
-  it('lists the students by email, one below the other, with the status in the header', () => {
+  it('lists the students by email with the legajo under it and a status select each', () => {
     render({
       enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
     });
 
-    expect(students().map(row => row.querySelector('.toggle')?.textContent?.trim())).toEqual([
+    expect(students().map((row, index) => nameOf(index))).toEqual([
       'a@frc.utn.edu.ar',
       'b@frc.utn.edu.ar',
     ]);
-    expect(badgeOf(0)).toBe('Regular');
-    expect(badgeOf(1)).toBe('Sin cargar');
+    expect(students()[0].querySelector('.detail')?.textContent?.trim()).toBe('Legajo 4a');
+    expect(students().every(row => row.querySelector('generic-select.status'))).toBe(true);
+    expect([statusOf(0), statusOf(1)]).toEqual(['REGULAR', '']);
     expect(text()).toContain('Falta 1 de 2 alumnos.');
   });
 
@@ -133,52 +118,52 @@ describe('CohortFinalStatusCardComponent', () => {
       ],
     });
 
-    expect(students()[0].querySelector('.toggle')?.textContent?.trim()).toBe('4a');
-    expect(students()[1].querySelector('.toggle')?.textContent?.trim()).toBe('Alumno 2');
+    expect(nameOf(0)).toBe('4a');
+    expect(students()[0].querySelector('.detail')).toBeNull();
+    expect(nameOf(1)).toBe('Alumno 2');
   });
 
-  it('keeps the options folded until the row is opened, one row at a time', () => {
-    render({ enrollments: [enrollment('a'), enrollment('b')] });
-
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
-
-    toggle(0).click();
-    fixture.detectChanges();
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('true');
-
-    toggle(1).click();
-    fixture.detectChanges();
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
-    expect(toggle(1).getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('offers the four statuses and marks the current one', () => {
+  it('labels the select of each row with the student, and offers the four statuses', () => {
     render({ enrollments: [enrollment('a', { finalAcademicStatus: 'PROMOTED' })] });
 
-    expect(options(0).map(button => button.textContent?.trim())).toEqual([
+    expect(component.rows()[0].label).toBe('Situación final de a@frc.utn.edu.ar');
+    expect(component.statusOptions().map(option => option.label)).toEqual([
       'Promocionado',
       'Regular',
       'Libre',
       'Abandono',
     ]);
-    expect(pressed(0)).toBe('Promocionado');
-    expect(students()[0].querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
-      'Situación final de a@frc.utn.edu.ar',
-    );
+    expect(statusOf(0)).toBe('PROMOTED');
   });
 
-  it('picking a status updates the header, folds the row and marks it unsaved', () => {
+  it('only offers the empty option until a student has a selected status', () => {
+    render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')] });
+
+    const select = (index: number): HTMLSelectElement =>
+      students()[index].querySelector<HTMLSelectElement>('generic-select.status select')!;
+
+    expect(select(0).value).toBe('REGULAR');
+    expect([...select(0).options].some(option => option.value === '')).toBe(false);
+    expect([...select(1).options].some(option => option.value === '')).toBe(true);
+
+    select(1).value = 'PROMOTED';
+    select(1).dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(select(1).value).toBe('PROMOTED');
+    expect([...select(1).options].some(option => option.value === '')).toBe(false);
+  });
+
+  it('picking a status keeps it as an unsaved change of that student only', () => {
     render({ enrollments: [enrollment('a'), enrollment('b')] });
-    toggle(0).click();
+
+    component.choose('a', 'NOT_REGULAR');
     fixture.detectChanges();
 
-    options(0)[2].click();
-    fixture.detectChanges();
-
-    expect(badgeOf(0)).toBe('Libre · sin guardar');
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
-    expect(component.rows()[0].unsaved).toBe(true);
-    expect(component.rows()[1].unsaved).toBe(false);
+    expect(statusOf(0)).toBe('NOT_REGULAR');
+    expect(component.changes()).toEqual([
+      { enrollmentId: 'a', finalAcademicStatus: 'NOT_REGULAR' },
+    ]);
   });
 
   it('saves only the rows that changed', () => {
@@ -188,14 +173,14 @@ describe('CohortFinalStatusCardComponent', () => {
       enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
     });
 
-    expect(saveButton().disabled).toBe(true);
+    expect(component.saveDisabled()).toBe(true);
 
     component.choose('b', 'PROMOTED');
     fixture.detectChanges();
     expect(text()).toContain('Todos los alumnos tienen la situación final cargada.');
-    expect(saveButton().disabled).toBe(false);
+    expect(component.saveDisabled()).toBe(false);
 
-    saveButton().click();
+    component.submit();
     expect(saved).toEqual([[{ enrollmentId: 'b', finalAcademicStatus: 'PROMOTED' }]]);
   });
 
@@ -216,12 +201,13 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(component.draft()).toEqual({});
   });
 
-  it('keeps the bulk fill folded, and only for more than one missing student', () => {
+  it('shows the bulk fill row, only for more than one missing student', () => {
     render({ enrollments: [enrollment('a'), enrollment('b')] });
-    expect(host().querySelector('generic-disclosure.bulk')).toBeTruthy();
+    expect(host().querySelector('.bulk generic-select')).toBeTruthy();
+    expect(host().querySelector('.bulk')?.textContent).toContain('Completar los que faltan con');
 
     render({ enrollments: [enrollment('a')] });
-    expect(host().querySelector('generic-disclosure.bulk')).toBeNull();
+    expect(host().querySelector('.bulk')).toBeNull();
   });
 
   it('starts the bulk fill without a status, so one click cannot load the same one to the whole course', () => {
@@ -234,29 +220,16 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(component.fillDisabled()).toBe(false);
   });
 
-  it('draws a status as a soft badge and the idle state as an outlined neutral one', () => {
-    render({
-      enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
-    });
-
-    expect(component.rows().map(row => [row.tone, row.appearance])).toEqual([
-      ['primary', 'soft'],
-      ['neutral', 'outline'],
-    ]);
-  });
-
-  it('discards the unsaved choices and folds the open row', () => {
+  it('discards the unsaved choices', () => {
     render({ enrollments: [enrollment('a'), enrollment('b')] });
     component.choose('a', 'REGULAR');
-    component.setOpen('b', true);
 
     component.discard();
     fixture.detectChanges();
 
     expect(component.draft()).toEqual({});
-    expect(component.openId()).toBeNull();
-    expect(badgeOf(0)).toBe('Sin cargar');
-    expect(saveButton().disabled).toBe(true);
+    expect(statusOf(0)).toBe('');
+    expect(component.saveDisabled()).toBe(true);
   });
 
   it('fills only the students still without a status', () => {
@@ -273,10 +246,10 @@ describe('CohortFinalStatusCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.draft()).toEqual({ b: 'DROPPED_OUT', c: 'DROPPED_OUT' });
-    expect([badgeOf(0), badgeOf(1), badgeOf(2)]).toEqual([
-      'Promocionado',
-      'Abandono · sin guardar',
-      'Abandono · sin guardar',
+    expect([statusOf(0), statusOf(1), statusOf(2)]).toEqual([
+      'PROMOTED',
+      'DROPPED_OUT',
+      'DROPPED_OUT',
     ]);
   });
 
@@ -290,15 +263,14 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(text()).toContain('El único alumno tiene la situación final cargada.');
   });
 
-  it('locks the options and shows the failure of the save', () => {
+  it('locks the actions and shows the failure of the save', () => {
     render({
       enrollments: [enrollment('a')],
       saving: true,
       saveError: 'Esto solo se puede hacer mientras el curso está activo.',
     });
 
-    expect(options(0).every(button => button.disabled)).toBe(true);
-    expect(text()).toContain('Guardando...');
+    expect(component.saveDisabled()).toBe(true);
     expect(text()).toContain('No se guardó la situación final');
     expect(text()).toContain('Esto solo se puede hacer mientras el curso está activo.');
   });

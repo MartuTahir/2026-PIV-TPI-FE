@@ -69,12 +69,22 @@ export class EconomyNavComponent {
   readonly course = input<string | null>(null);
   /** Root of the hub when it is embedded in a course; the course is then in the path. */
   readonly base = input<string | null>(null);
+  /**
+   * Internal path of the challenge the student left to equip items, already checked by the page:
+   * the tabs carry it, so a detour through the wallet does not lose "Volver al desafío".
+   */
+  readonly returnTo = input<string | null>(null);
 
   protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
   protected readonly inventoryPath = computed(() => economyPath(this.base(), 'inventory'));
 
   protected readonly params = computed(() => {
     const course = this.course();
-    return course && !this.base() ? { course } : null;
+    const returnTo = this.returnTo();
+    const params = {
+      ...(course && !this.base() ? { course } : {}),
+      ...(returnTo ? { returnTo } : {}),
+    };
+    return Object.keys(params).length > 0 ? params : null;
   });
 }

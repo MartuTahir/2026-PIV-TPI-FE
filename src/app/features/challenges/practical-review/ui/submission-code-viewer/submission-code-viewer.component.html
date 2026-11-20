@@ -20,69 +20,6 @@
   }
 </div>
 
-@if (reviewable()) {
-  <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
-    <div class="review-info">
-      @if (draftCount() > 0) {
-        <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
-      } @else if (reviewReady()) {
-        <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
-      }
-      @if (gradeLine(); as line) {
-        <p class="grade-line">{{ line }}</p>
-      }
-    </div>
-    @if (integrityGrade()) {
-      <generic-callout tone="danger" density="compact">
-        <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
-        {{ 'practicalReview.code.review.grade.integrity.message' | t }}
-      </generic-callout>
-    }
-    <div class="review-foot">
-      <div class="regrade-status" role="status">
-        @if (regradeResult(); as result) {
-          <p class="regrade-result">{{ result }}</p>
-        } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
-          <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
-        }
-      </div>
-      <div class="review-action">
-        @if (!regradeHidden()) {
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="!canRegrade()"
-            (click)="regradeRequest.emit()"
-          >
-            {{ 'practicalReview.code.review.regrade.action' | t }}
-          </generic-button>
-        }
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="!adjustAvailable() || reviewBusy()"
-          (click)="openAdjust()"
-        >
-          {{ 'practicalReview.code.review.grade.adjustAction' | t }}
-        </generic-button>
-        <generic-button
-          variant="primary"
-          size="sm"
-          [disabled]="!canPublish()"
-          (click)="openPublish()"
-        >
-          {{ 'practicalReview.code.review.publish' | t }}
-        </generic-button>
-      </div>
-    </div>
-    @if (barNotice(); as key) {
-      <generic-callout tone="danger" density="compact" class="review-notice">
-        {{ key | t }}
-      </generic-callout>
-    }
-  </section>
-}
-
 <p class="status">
   {{
     (reviewable() ? 'practicalReview.code.review.readOnlyTeacher' : 'practicalReview.code.readOnly')
@@ -325,6 +262,8 @@
                         <article
                           class="thread"
                           [class.thread-draft]="item.comment.draft"
+                          [class.is-revealed]="revealedId() === item.comment.commentId"
+                          tabindex="-1"
                           [attr.data-comment-id]="item.comment.commentId"
                         >
                           <header class="thread-head">
@@ -470,110 +409,6 @@
     </div>
   }
 </ng-template>
-
-@if (reviewable()) {
-  <generic-modal
-    [closeLabel]="'common.actions.close' | t"
-    size="md"
-    [title]="'practicalReview.code.review.publishTitle' | t"
-    [open]="publishOpen()"
-    [dismissable]="!reviewBusy()"
-    (closed)="cancelPublish()"
-  >
-    <p class="status">
-      @if (draftCount() > 0) {
-        {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
-      } @else {
-        {{ 'practicalReview.code.review.publishConfirmEmpty' | t }}
-      }
-    </p>
-    <generic-textarea
-      [label]="'practicalReview.code.review.summaryLabel' | t"
-      [hint]="'practicalReview.code.review.summaryHint' | t"
-      [rows]="3"
-      [value]="publishSummary()"
-      (valueChange)="setPublishSummary($event)"
-    />
-    <app-grade-adjustment-form
-      [(quality)]="adjustQuality"
-      [(reason)]="adjustReason"
-      [(minimumsWaived)]="adjustWaived"
-      [currentQuality]="currentQuality()"
-      [regradeQuality]="regradeQuality()"
-      [requiredMinimumsMet]="requiredMinimumsMet()"
-      [disabled]="reviewBusy()"
-    />
-    @if (publishNotice(); as key) {
-      <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
-    }
-    @if (waiverConfirming()) {
-      <div class="waiver-confirm" role="alert">
-        <generic-callout tone="warning" density="compact">
-          <strong>{{ 'practicalReview.code.review.grade.minimums.confirmTitle' | t }}</strong>
-          {{ 'practicalReview.code.review.grade.minimums.confirmMessage' | t }}
-        </generic-callout>
-      </div>
-    }
-    <div footer class="modal-actions">
-      <generic-button variant="ghost" [disabled]="reviewBusy()" (click)="cancelPublish()">
-        {{ 'practicalReview.code.review.cancel' | t }}
-      </generic-button>
-      <generic-button variant="primary" [disabled]="!canPublish()" (click)="confirmPublish()">
-        {{
-          (waiverConfirming()
-            ? 'practicalReview.code.review.grade.minimums.confirmAction'
-            : 'practicalReview.code.review.publish'
-          ) | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
-}
-
-@if (reviewable()) {
-  <generic-modal
-    [closeLabel]="'common.actions.close' | t"
-    size="md"
-    [title]="'practicalReview.code.review.grade.adjustTitle' | t"
-    [open]="adjustOpen()"
-    [dismissable]="!reviewBusy()"
-    (closed)="cancelAdjust()"
-  >
-    <app-grade-adjustment-form
-      [(quality)]="adjustQuality"
-      [(reason)]="adjustReason"
-      [(minimumsWaived)]="adjustWaived"
-      [currentQuality]="currentQuality()"
-      [regradeQuality]="regradeQuality()"
-      [requiredMinimumsMet]="requiredMinimumsMet()"
-      [disabled]="reviewBusy()"
-    />
-    @if (adjustNotice(); as key) {
-      <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
-    }
-    @if (waiverConfirming()) {
-      <div class="waiver-confirm" role="alert">
-        <generic-callout tone="warning" density="compact">
-          <strong>{{ 'practicalReview.code.review.grade.minimums.confirmTitle' | t }}</strong>
-          {{ 'practicalReview.code.review.grade.minimums.confirmMessage' | t }}
-        </generic-callout>
-      </div>
-    }
-    <div footer class="modal-actions">
-      <generic-button variant="ghost" [disabled]="reviewBusy()" (click)="cancelAdjust()">
-        {{ 'practicalReview.code.review.cancel' | t }}
-      </generic-button>
-      <generic-button variant="primary" [disabled]="!canAdjust()" (click)="confirmAdjust()">
-        {{
-          (waiverConfirming()
-            ? 'practicalReview.code.review.grade.minimums.confirmAction'
-            : 'practicalReview.code.review.grade.confirm'
-          ) | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
-}
 
 @if (reviewable()) {
   <generic-confirm-modal

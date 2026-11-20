@@ -49,7 +49,10 @@ describe('ChestRouletteComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChestRouletteComponent],
       providers: [
-        provideFakeI18n({ 'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas' }),
+        provideFakeI18n({
+          'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
+          'marketplace.chests.xpPrize.name': '{{ amount }} XP',
+        }),
       ],
     }).compileComponents();
 
@@ -110,6 +113,29 @@ describe('ChestRouletteComponent', () => {
     const icons = fixture.debugElement.queryAll(By.directive(GenericItemIcon));
     const winnerIcon = icons[ROULETTE_WINNER_INDEX].componentInstance as GenericItemIcon;
     expect(winnerIcon.kind()).toBe('coin');
+  });
+
+  it('draws an XP winner with the xp sprite, named by its amount (DEC-033)', () => {
+    const xpWinner: OrderChestReward = {
+      rewardId: 97,
+      chestId: 10,
+      chestName: 'Cofre',
+      rewardName: '1.500 XP (backend)',
+      rarity: 'RARE',
+      rewardKind: 'XP',
+      xpAmount: 1500,
+    };
+    fixture.componentRef.setInput('round', { winner: xpWinner, nonce: 1 });
+    fixture.detectChanges();
+
+    const winnerTile = (fixture.nativeElement as HTMLElement).querySelectorAll('li.tile')[
+      ROULETTE_WINNER_INDEX
+    ];
+    expect(winnerTile.textContent).toContain('1.500 XP');
+    expect(winnerTile.textContent).not.toContain('(backend)');
+    const icons = fixture.debugElement.queryAll(By.directive(GenericItemIcon));
+    const winnerIcon = icons[ROULETTE_WINNER_INDEX].componentInstance as GenericItemIcon;
+    expect(winnerIcon.kind()).toBe('xp');
   });
 
   it('loops the strip while the draw is pending and stops looping when the round arrives', () => {

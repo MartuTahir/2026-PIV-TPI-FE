@@ -17,6 +17,8 @@ export const environment = {
   gradingPlanEnabled: true,
   // Coins prizes in chests (DEC-035 H6). Off until Accounting credits them; on with the backend flag.
   chestCoinPrizesEnabled: false,
+  // XP prizes in chests (DEC-033). Off until Roadmap credits them; on with the backend flag.
+  chestXpPrizesEnabled: false,
   // Mock AI credits template in the publish form (see environment.ts). Never on in production.
   aiCreditsMockEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).

@@ -28,7 +28,6 @@ import { ResultSummaryComponent } from './result-summary.component';
     />
     <app-result-breakdown
       [breakdown]="breakdown"
-      [experienceRows]="experienceBreakdown.rows"
       [selectedRowId]="selectedId()"
       [activeRowId]="selectedId()"
       [selectionControlled]="true"

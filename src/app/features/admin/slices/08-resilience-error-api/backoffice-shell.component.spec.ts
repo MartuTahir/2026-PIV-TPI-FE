@@ -433,7 +433,8 @@ describe('BackofficeShellComponent', () => {
     it('names the group and the active tab on a section', async () => {
       const { shell } = await openAt('/admin/users');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios');
+      // The group is named like its only tab, so the trail names it once.
+      expect(trail(shell)).toBe('Usuarios');
     });
 
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
@@ -445,7 +446,7 @@ describe('BackofficeShellComponent', () => {
     it('keeps the user screens under the Users section', async () => {
       const { shell } = await openAt('/admin/users/new');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios / Nuevo administrador');
+      expect(trail(shell)).toBe('Usuarios / Nuevo administrador');
     });
 
     describe('the course of the teacher panel', () => {

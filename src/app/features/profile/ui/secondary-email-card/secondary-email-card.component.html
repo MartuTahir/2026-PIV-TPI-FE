@@ -9,7 +9,7 @@
     <div class="srow-actions">
       <generic-button
         [block]="true"
-        variant="secondary"
+        variant="primary"
         size="sm"
         [disabled]="busy()"
         (click)="openForm()"
@@ -30,7 +30,7 @@
       @if (verified()) {
         <generic-button
           [block]="true"
-          variant="secondary"
+          variant="primary"
           size="sm"
           [disabled]="busy()"
           (click)="openForm()"
@@ -41,7 +41,7 @@
       } @else {
         <generic-button
           [block]="true"
-          variant="secondary"
+          variant="primary"
           size="sm"
           [disabled]="busy()"
           (click)="resend.emit()"

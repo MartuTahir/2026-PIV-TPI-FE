@@ -24,6 +24,7 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+const POOLS_URL = '/api/llm/v2/credits/courses/C1/market/pools';
 
 /** The page sizes of the screen (cards, list): the requests that carry one are the list, the rest are counts. */
 const LIST_SIZES: readonly (string | null)[] = ['12', '10'];
@@ -974,6 +975,199 @@ describe('CatalogManagePageComponent', () => {
       expect(error).toHaveBeenCalledWith('La oferta cambió mientras la editabas.');
       expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
       http.expectNone(isCatalogRead);
+    });
+  });
+
+  describe('AI credits packages', () => {
+    /** An AI credits offer as tpi-market answers it. */
+    function aiOffer(overrides: Partial<FakeOffer>): FakeOffer {
+      return {
+        id: 201,
+        courseId: 'C1',
+        templateId: 'tpl-ai-credits',
+        itemType: 'AI_CREDITS',
+        name: 'Créditos x5000',
+        coinPrice: 250,
+        totalStock: null,
+        availableStock: null,
+        unitsSold: 0,
+        limitedStock: false,
+        active: false,
+        capacityPoolId: null,
+        packagesAvailable: null,
+        creditsQuantity: 5000,
+        configuration: { effectSummary: 'Otorga 5000 créditos' },
+        ...overrides,
+      };
+    }
+
+    const pausedWithoutQuota = aiOffer({});
+    const isPoolsList = (request: HttpRequest<unknown>): boolean =>
+      request.method === 'GET' && request.url === POOLS_URL;
+
+    afterEach(() => localStorage.clear());
+
+    it('tells the packages left as the stock, "Agotado" at zero, and "Disponible" when unknown', async () => {
+      await renderOffers([
+        aiOffer({
+          id: 201,
+          name: 'Con cupo',
+          active: true,
+          capacityPoolId: 'p-1',
+          packagesAvailable: 3,
+        }),
+        aiOffer({
+          id: 202,
+          name: 'Sin paquetes',
+          active: true,
+          capacityPoolId: 'p-2',
+          packagesAvailable: 0,
+        }),
+        aiOffer({ id: 203, name: 'Sin dato', active: true, capacityPoolId: 'p-3' }),
+      ]);
+
+      expect(cardOf('Con cupo').textContent).toContain('Quedan 3 paquetes');
+      expect(cardOf('Sin paquetes').textContent).toContain('Agotado');
+      expect(cardOf('Sin dato').textContent).toContain('Disponible');
+      expect(cardOf('Sin dato').textContent).not.toContain('Quedan');
+    });
+
+    it('marks a paused offer without a quota and offers to finish it, not the plain activation', async () => {
+      await renderOffers([pausedWithoutQuota, managementOffers[1]]);
+
+      expect(cardOf('Créditos x5000').textContent).toContain('Pausada · falta reservar el cupo');
+      expect(buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))).toBeDefined();
+      expect(buttonNamed('Activar', cardOf('Créditos x5000'))).toBeUndefined();
+      // Another paused offer keeps its plain activation.
+      expect(buttonNamed('Activar', cardOf('Vida extra'))).toBeDefined();
+      expect(buttonNamed('Terminar de publicar', cardOf('Vida extra'))).toBeUndefined();
+    });
+
+    it('does not mark a paused offer that has its quota, or when the backend does not say', async () => {
+      await renderOffers([
+        aiOffer({ id: 201, name: 'Con cupo', capacityPoolId: 'p-1', packagesAvailable: 3 }),
+        aiOffer({ id: 202, name: 'Sin campo', capacityPoolId: undefined }),
+      ]);
+
+      expect(buttonNamed('Terminar de publicar')).toBeUndefined();
+      expect(buttonNamed('Activar', cardOf('Con cupo'))).toBeDefined();
+      expect(buttonNamed('Activar', cardOf('Sin campo'))).toBeDefined();
+    });
+
+    it('goes to the activation when LLM already holds the quota of the offer, reserving nothing', async () => {
+      await renderOffers([pausedWithoutQuota]);
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+      buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({
+        items: [{ capacityPoolId: 'p-1', offerId: '201' }],
+        total: 1,
+        limit: 200,
+        offset: 0,
+      });
+      const activation = http.expectOne(`${CATALOG_URL}/201`);
+      expect(activation.request.method).toBe('PATCH');
+      expect(activation.request.body).toEqual({ active: true });
+      served = [
+        { ...pausedWithoutQuota, active: true, capacityPoolId: 'p-1', packagesAvailable: 40 },
+      ];
+      activation.flush(served[0]);
+      await settle();
+
+      http.expectNone(request => request.method === 'POST' && request.url === POOLS_URL);
+      expect(success).toHaveBeenCalledWith('"Créditos x5000" vuelve a estar en la tienda.');
+      expect(cardOf('Créditos x5000').textContent).toContain('Quedan 40 paquetes');
+    });
+
+    it('reserves the quota with a fresh key, from the packages this browser remembers, then activates', async () => {
+      localStorage.setItem('tpi.market.ai-credits-packages.C1.201', '40');
+      await renderOffers([pausedWithoutQuota]);
+
+      buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({ items: [], total: 0, limit: 200, offset: 0 });
+      const reserve = http.expectOne(
+        request => request.method === 'POST' && request.url === POOLS_URL,
+      );
+      // The page spec has no case converter: the body is still in the camelCase the service sends.
+      expect(reserve.request.body).toEqual({ offerId: '201', packageCredits: 5000, packages: 40 });
+      expect(reserve.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+      reserve.flush({ capacity_pool_id: 'p-1', offer_id: '201' });
+
+      const activation = http.expectOne(`${CATALOG_URL}/201`);
+      expect(activation.request.body).toEqual({ active: true });
+      activation.flush({});
+    });
+
+    it('asks how many packages when this browser lost them and a quota has to be reserved', async () => {
+      await renderOffers([pausedWithoutQuota]);
+
+      buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({ items: [], total: 0, limit: 200, offset: 0 });
+      fixture.detectChanges();
+
+      expect(text()).toContain('¿Cuántos paquetes querés reservar?');
+      http.expectNone(request => request.method === 'POST' && request.url === POOLS_URL);
+
+      const input = element().querySelector<HTMLInputElement>('.finish-prompt input');
+      input!.value = '25';
+      input!.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      buttonNamed('Reservar y publicar')?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({ items: [], total: 0, limit: 200, offset: 0 });
+      const reserve = http.expectOne(
+        request => request.method === 'POST' && request.url === POOLS_URL,
+      );
+      expect(reserve.request.body).toEqual({ offerId: '201', packageCredits: 5000, packages: 25 });
+      reserve.flush({ capacity_pool_id: 'p-1', offer_id: '201' });
+      http.expectOne(`${CATALOG_URL}/201`).flush({});
+    });
+
+    it('does not accept an empty or invalid amount of packages', async () => {
+      await renderOffers([pausedWithoutQuota]);
+      buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({ items: [], total: 0, limit: 200, offset: 0 });
+      fixture.detectChanges();
+
+      buttonNamed('Reservar y publicar')?.click();
+      fixture.detectChanges();
+
+      expect(text()).toContain('La cantidad de paquetes tiene que ser un número entero');
+      http.expectNone(isPoolsList);
+    });
+
+    it('says the quota could not be reserved and leaves the offer paused, ready to try again', async () => {
+      localStorage.setItem('tpi.market.ai-credits-packages.C1.201', '40');
+      await renderOffers([pausedWithoutQuota]);
+      const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+      buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.click();
+      fixture.detectChanges();
+      http.expectOne(isPoolsList).flush({ items: [], total: 0, limit: 200, offset: 0 });
+      http
+        .expectOne(request => request.method === 'POST' && request.url === POOLS_URL)
+        .flush(
+          { status: 409, code: 'credit_state_conflict' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      fixture.detectChanges();
+
+      expect(error).toHaveBeenCalledWith(
+        'No se pudo reservar el cupo. Revisá que el curso tenga créditos disponibles y la venta habilitada.',
+      );
+      http.expectNone(`${CATALOG_URL}/201`);
+      expect(buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))?.disabled).toBe(false);
+    });
+
+    it('shows no "Terminar de publicar" to a read-only professor', async () => {
+      readOnlyProfessor.set(true);
+      await renderOffers([pausedWithoutQuota]);
+
+      expect(buttonNamed('Terminar de publicar')).toBeUndefined();
     });
   });
 
