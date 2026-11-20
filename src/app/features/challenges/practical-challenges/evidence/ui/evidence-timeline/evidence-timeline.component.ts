@@ -35,7 +35,7 @@ import { SystemSettingsService } from '../../../../../../core/config/system-sett
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { EvidenceDetailState } from '../../evidence-event-detail.state';
+import { EvidenceDetailState, commandOutputCandidates } from '../../evidence-event-detail.state';
 import {
   EVIDENCE_EVENT_CATALOG,
   EVIDENCE_TRAIL_CATEGORIES,
@@ -174,6 +174,18 @@ const PREFETCH_THRESHOLD_ROWS = 10;
  * items, and keeps the focus and the active filters while it appends. The gaps of
  * the attempt are interleaved as explicit blocks (DSH-003).
  */
+/** An event a link of a detail points at; `output` asks for the output of that command. */
+export interface EvidenceReference {
+  readonly eventId: string;
+  readonly output?: boolean;
+}
+
+/** A detail left by a link: the fact it showed, and the event the link went to (null: the page picks it). */
+interface DetailStep {
+  readonly from: TimelineItem;
+  readonly to: string | null;
+}
+
 @Component({
   selector: 'app-evidence-timeline',
   imports: [
@@ -637,6 +649,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     [attemptId]="attemptId()"
                     [timelineItems]="items()"
                     (eventSelected)="openDetailById($event)"
+                    (outputRequested)="openOutputOf($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -1783,8 +1796,11 @@ export class EvidenceTimelineComponent {
   /** Emitted when the professor retries a failed detail read. */
   readonly detailRetry = output<void>();
 
-  /** Emitted with an event a link of the open detail points at when it is not among the loaded rows. */
-  readonly referenceRequested = output<string>();
+  /**
+   * Emitted with an event a link of the open detail points at when it is not among the loaded rows, for the
+   * page to read and open beside the list; `output` asks for the output of that command instead.
+   */
+  readonly referenceRequested = output<EvidenceReference>();
 
   private readonly detailPane = viewChild<ElementRef<HTMLElement>>('detailPane');
   private detailTrigger: HTMLElement | null = null;
@@ -1793,14 +1809,18 @@ export class EvidenceTimelineComponent {
    * The details opened from a link of another detail, oldest first: each step remembers the fact it left
    * and the event it went to, so the inspector can offer to go back while it still shows that event.
    */
-  private readonly detailTrail = signal<
-    readonly { readonly from: TimelineItem; readonly to: string }[]
-  >([]);
+  private readonly detailTrail = signal<readonly DetailStep[]>([]);
 
-  /** The fact to go back to: the one the inspector left by a link, while it shows where the link went. */
+  /**
+   * The fact to go back to: the one the inspector left by a link, while it shows where the link went (or,
+   * when the page picks the target, anything but the fact it left).
+   */
   readonly backTarget = computed<TimelineItem | null>(() => {
     const last = this.detailTrail().at(-1);
-    return last && this.inspectedItem()?.eventId === last.to ? last.from : null;
+    const shown = this.inspectedItem()?.eventId;
+    if (!last || !shown) return null;
+    const there = last.to === null ? shown !== last.from.eventId : shown === last.to;
+    return there ? last.from : null;
   });
 
   /** Opens the detail of a fact the professor picked: a new start, so nothing is left to go back to. */
@@ -1840,8 +1860,24 @@ export class EvidenceTimelineComponent {
     if (target) {
       this.showDetail(target);
     } else {
-      this.referenceRequested.emit(eventId);
+      this.referenceRequested.emit({ eventId });
     }
+  }
+
+  /**
+   * Opens the output of a command of a turn: its first chunk among the loaded rows, or else the page reads
+   * it, so the list and its filters stay as they are and the inspector offers to go back to the turn.
+   * @param commandEventId the `PTY_COMMAND` whose output was asked for
+   */
+  openOutputOf(commandEventId: string): void {
+    const chunk = commandOutputCandidates(this.items(), commandEventId)[0];
+    if (chunk) {
+      this.openDetailById(chunk);
+      return;
+    }
+    const from = this.inspectedItem();
+    if (from) this.detailTrail.update(trail => [...trail, { from, to: null }]);
+    this.referenceRequested.emit({ eventId: commandEventId, output: true });
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */

@@ -118,7 +118,12 @@ const MS_PER_SECOND = 1000;
                   </generic-badge>
                 }
                 @if (row.outputEventId; as eventId) {
-                  <generic-button variant="link" size="sm" (click)="eventSelected.emit(eventId)">
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="view-output"
+                    (click)="eventSelected.emit(eventId)"
+                  >
                     {{ 'evidencePanel.aiTurn.viewOutput' | t }}
                   </generic-button>
                 }
@@ -170,7 +175,7 @@ export class EvidenceAiTurnComponent {
   readonly attemptId = input.required<string>();
   readonly turnId = input.required<string>();
 
-  /** Emitted with the event whose output a command row points at. */
+  /** Emitted with the command event of a command row, whose output the professor asked to see. */
   readonly eventSelected = output<string>();
 
   readonly turn = this.http.resource<AiTurn>(() => ({

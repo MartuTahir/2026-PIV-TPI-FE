@@ -9,7 +9,11 @@ import { DECORATIVE_ICON_NAMES, GenericIcon } from '@2026-p4-fe/ui';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
-import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
+import {
+  EvidenceTimelineComponent,
+  type EvidenceReference,
+  TIMELINE_TYPE_FILTERS,
+} from './evidence-timeline.component';
 
 /** One timeline item, minimal but complete. */
 const item = (overrides: Partial<TimelineItem> = {}): TimelineItem => ({
@@ -1067,7 +1071,7 @@ describe('EvidenceTimelineComponent', () => {
     const output = item({ eventId: 'evt-b', payloadAvailable: true });
     render([turn, output]);
     const requested: string[] = [];
-    const references: string[] = [];
+    const references: EvidenceReference[] = [];
     component.detailRequested.subscribe(value => requested.push(value.eventId));
     component.referenceRequested.subscribe(value => references.push(value));
     fixture.componentRef.setInput('selectedItem', turn);
@@ -1090,9 +1094,46 @@ describe('EvidenceTimelineComponent', () => {
     expect(component.backTarget()).toBeNull();
 
     component.openDetailById('evt-unloaded');
-    expect(references).toEqual(['evt-unloaded']);
+    expect(references).toEqual([{ eventId: 'evt-unloaded' }]);
     component.openDetail(output);
     expect(component.backTarget()).toBeNull();
+  });
+
+  it('opens the output of a command of a turn, and asks the page when it is not loaded', () => {
+    const turn = item({ eventId: 'evt-turn', type: 'AI_REQUEST', payloadAvailable: true });
+    const command = item({
+      eventId: 'evt-cmd',
+      type: 'PTY_COMMAND',
+      serverTs: '2026-01-01T00:01:00Z',
+    });
+    const chunk = item({
+      eventId: 'evt-out',
+      type: 'PTY_OUTPUT',
+      serverTs: '2026-01-01T00:01:01Z',
+      payloadAvailable: true,
+    });
+    render([turn, command, chunk]);
+    const requested: string[] = [];
+    const references: EvidenceReference[] = [];
+    component.detailRequested.subscribe(value => requested.push(value.eventId));
+    component.referenceRequested.subscribe(value => references.push(value));
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+
+    component.openOutputOf('evt-cmd');
+    expect(requested).toEqual(['evt-out']);
+    fixture.componentRef.setInput('selectedItem', chunk);
+    fixture.detectChanges();
+    expect(component.backTarget()).toEqual(turn);
+
+    render([turn]);
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    component.openOutputOf('evt-cmd');
+    expect(references).toEqual([{ eventId: 'evt-cmd', output: true }]);
+    fixture.componentRef.setInput('selectedItem', chunk);
+    fixture.detectChanges();
+    expect(component.backTarget()).toEqual(turn);
   });
 
   it('walks the sequence from the inspector, gaps included', () => {

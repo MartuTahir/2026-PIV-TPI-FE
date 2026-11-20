@@ -376,8 +376,10 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         min-height: 0;
       }
 
-      /* The evidence of an attempt (process, panels side by side, the chart of the code) reads better
-         wider than the reading width: most of the screen, never narrower than the usual width. */
+      /* The review of an attempt and its evidence (process, panels side by side, the chart of the code)
+         read better wider than the reading width: most of the screen, never narrower than the usual
+         width. The whole review takes it, so the width does not jump when the telemetry opens. */
+      .content:has(app-practical-review-page),
       .content:has(app-evidence-panel-page) {
         max-width: max(1600px, 92%);
       }

@@ -58,7 +58,10 @@ import {
 
 import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-review-marks.component';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
-import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
+import {
+  EvidenceTimelineComponent,
+  type EvidenceReference,
+} from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
 import { EvidenceOriginOverviewComponent } from '../../ui/evidence-origin-overview/evidence-origin-overview.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
@@ -87,7 +90,7 @@ import {
   ParentCrumb,
 } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 import {
   EvidenceAttemptTab,
   EvidenceAttemptTabsComponent,
@@ -335,7 +338,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   (loadMore)="loadNextPage()"
                   (retryPage)="loadNextPage(true)"
                   (detailRequested)="onDetailRequested($event)"
-                  (referenceRequested)="onTelemetryReference($event)"
+                  (referenceRequested)="openReference($event)"
                   (rowSelected)="onRowSelected()"
                   (detailClosed)="onDetailClosed()"
                   (detailRetry)="onDetailRetry()"
@@ -1575,6 +1578,33 @@ export class EvidencePanelPageComponent {
   }
 
   /** References only select timeline context; payload remains an explicit, authorized action. */
+  /**
+   * Opens the event a link of a detail points at, beside the list: the list, its filters and the open
+   * turn stay as they are, so the inspector's Volver returns to them. For an output it opens the first
+   * chunk the command printed, else the command, which shows its whole output. When the event cannot be
+   * read it falls back to finding it in the process.
+   * @param reference the event, and whether its output was asked for
+   */
+  openReference(reference: EvidenceReference): void {
+    const attemptId = this.intentoId();
+    if (!attemptId || !EVIDENCE_UUID.test(reference.eventId)) return;
+    this.service
+      .readEvent(attemptId, reference.eventId)
+      .pipe(
+        switchMap(event =>
+          event && reference.output && event.type === 'PTY_COMMAND'
+            ? this.service.readCommandOutput(attemptId, event).pipe(map(chunk => chunk ?? event))
+            : of(event),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: event =>
+          event ? this.onDetailRequested(event) : this.onTelemetryReference(reference.eventId),
+        error: () => this.onTelemetryReference(reference.eventId),
+      });
+  }
+
   onTelemetryReference(eventId: string): void {
     if (!EVIDENCE_UUID.test(eventId)) return;
     // Exact references must remain reachable even outside the selected chart range.

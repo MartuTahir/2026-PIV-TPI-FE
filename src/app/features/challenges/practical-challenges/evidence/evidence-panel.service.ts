@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
+import { Observable, map } from 'rxjs';
+
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
@@ -10,6 +12,7 @@ import {
   ConfidenceLabel,
   ErasureAuditPayload,
   EvidenceSummary,
+  TimelineItem,
   TimelinePage,
 } from './evidence-panel.models';
 
@@ -316,6 +319,42 @@ export class EvidencePanelService {
    */
   clearTimelineQuery(): void {
     this.timelineQuery.set(undefined);
+  }
+
+  /**
+   * Reads one event of the timeline by its id, leaving the timeline query alone: a link of a detail
+   * opens its event beside the list the professor is on, whatever that list filters.
+   * @param attemptId the attempt of the event
+   * @param eventId the event to read
+   * @returns the event, or undefined when the attempt has no such event
+   */
+  readEvent(attemptId: string, eventId: string): Observable<TimelineItem | undefined> {
+    return this.http
+      .get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
+        params: timelineParams({ eventId, limit: 1 }),
+        context: skipErrorToast(),
+      })
+      .pipe(map(page => page.items.find(item => item.eventId === eventId)));
+  }
+
+  /**
+   * Reads the first output chunk recorded from a command on, where "Ver la salida" lands. Commands run
+   * one after the other, so the first chunk after one is its output; the detail of the chunk names its
+   * command, and the command shows its whole output.
+   * @param attemptId the attempt of the command
+   * @param command the `PTY_COMMAND` event
+   * @returns the chunk, or undefined when the command printed nothing that was recorded
+   */
+  readCommandOutput(
+    attemptId: string,
+    command: TimelineItem,
+  ): Observable<TimelineItem | undefined> {
+    return this.http
+      .get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
+        params: timelineParams({ types: ['PTY_OUTPUT'], fromTs: command.serverTs, limit: 1 }),
+        context: skipErrorToast(),
+      })
+      .pipe(map(page => page.items.find(item => item.type === 'PTY_OUTPUT')));
   }
 }
 

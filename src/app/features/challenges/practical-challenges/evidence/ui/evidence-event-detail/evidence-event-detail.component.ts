@@ -256,7 +256,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
             <app-evidence-ai-turn
               [attemptId]="attemptId() ?? ''"
               [turnId]="turnId() ?? ''"
-              (eventSelected)="eventSelected.emit($event)"
+              (eventSelected)="outputRequested.emit($event)"
             />
             <generic-disclosure
               density="compact"
@@ -352,7 +352,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   @if (d.commandEventId; as commandId) {
                     @if (hasItem(commandId)) {
                       <generic-button
-                        variant="link"
+                        variant="secondary"
                         size="sm"
                         data-testid="view-command"
                         (click)="eventSelected.emit(commandId)"
@@ -1249,6 +1249,9 @@ export class EvidenceEventDetailComponent {
 
   /** Emitted with the event a link of the detail points at (the command of an output chunk). */
   readonly eventSelected = output<string>();
+
+  /** Emitted with a command of the turn whose output the professor asked to see. */
+  readonly outputRequested = output<string>();
 
   /** The `PTY_OUTPUT` events of the loaded page that can belong to the open command. */
   protected readonly outputCandidates = computed(() =>
