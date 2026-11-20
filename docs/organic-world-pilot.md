@@ -10,6 +10,11 @@ and orchards, oases and dune camps, temple gardens, frozen lakes, volcanic pools
 overgrown yards, crypt gardens, neon plazas and tidal lagoons. Original biome models and effects
 remain in use. Terrain keeps the original beveled hex assets.
 
+Zombie scenery leaves more open ground, with small junk, sparse dead trees and limited fires and
+characters. Street lights use a separate roadside placement pass: roughly one per ten nodes,
+at least nine hexes apart, facing the path and scaled below the original full-size props. They
+never enter the vegetation pool (the substring `tree` in `street-light` previously caused that).
+
 Buildings use measured, rotated footprints for movement, route planning and interaction distances.
 Decorative houses are solid too; torii gates and open arches remain passages. Roofs no longer rely
 on a small fixed collision circle. The original circular obstacles remain supported for other props.

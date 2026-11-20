@@ -2,6 +2,13 @@ import { genSectionWorld, type WorldLayout, type Placed } from './world-gen';
 import { NB, dd, dist, faceDoor, hash, key, rng, type TileRef } from './hex-math';
 import { getRoadModelAndRot, G } from './auto-tiler';
 import { JAPAN_KIT } from './japan-kit';
+import {
+  ZOMBIE_MODELS,
+  ZOMBIE_DEAD_TREE,
+  ZOMBIE_CAMPFIRE,
+  ZOMBIE_WRECK_FIRE,
+  isZombieCharacter,
+} from './zombie-assets';
 import type { Section } from './world-types';
 import type { HexTerrainCell, HexTerrainData, OrganicBiome } from './hex-terrain-data';
 
@@ -629,9 +636,15 @@ export function genOrganicSectionWorld(
   const reserved = new Set(
     [...rewardChestArea.tiles, ...rewardChestArea.connection].map(p => key(p.q, p.r)),
   );
-  const templates = [...new Map(source.decor.map(d => [d.model, d])).values()].sort((a, b) =>
-    a.model.localeCompare(b.model),
-  );
+  const zombie = biome === 'zombie';
+  // Street lights are roadside accents, never part of the vegetation/junk scatter pool.
+  const templates = [
+    ...new Map(
+      source.decor
+        .filter(d => !zombie || d.model !== ZOMBIE_MODELS.streetLight)
+        .map(d => [d.model, d]),
+    ).values(),
+  ].sort((a, b) => a.model.localeCompare(b.model));
   if (biome === 'snow' && !templates.some(d => d.model.endsWith('/pine_snow.glb')))
     templates.push({
       q: 0,
@@ -666,12 +679,26 @@ export function genOrganicSectionWorld(
         0.28 * Math.sin(cell.q * 0.28 + phase) * Math.cos(cell.r * 0.23 - phase) +
         0.22 * Math.sin((cell.q + cell.r) * 0.19 + phase);
     if (
-      chance > (grove > 0.5 ? 0.62 : 0.16) ||
-      decor.some(d => dd(d, cell) < (hash(`${seed}:${k}:spacing`) % 2 ? 2 : 1))
+      chance > (zombie ? (grove > 0.5 ? 0.16 : 0.055) : grove > 0.5 ? 0.62 : 0.16) ||
+      decor.some(d => dd(d, cell) < (zombie || hash(`${seed}:${k}:spacing`) % 2 ? 2 : 1))
     )
       continue;
-    const pool = forest.length && grove > 0.35 ? forest : templates,
+    const pool = !zombie && forest.length && grove > 0.35 ? forest : templates,
       template = pool[hash(`${seed}:${k}:model`) % pool.length];
+    if (zombie && template) {
+      const character = isZombieCharacter(template.model);
+      const limit = character
+        ? 3
+        : template.model === ZOMBIE_DEAD_TREE
+          ? Math.max(1, Math.ceil(section.modules.length / 4))
+          : template.model === ZOMBIE_CAMPFIRE || template.model === ZOMBIE_WRECK_FIRE
+            ? 2
+            : Infinity;
+      const repeats = decor.filter(d =>
+        character ? isZombieCharacter(d.model) : d.model === template.model,
+      ).length;
+      if (repeats >= limit) continue;
+    }
     if (template)
       decor.push({
         ...template,
@@ -680,7 +707,48 @@ export function genOrganicSectionWorld(
         ox: ((hash(k) % 5) - 2) * 0.04,
         oz: ((hash(`${k}:z`) % 5) - 2) * 0.04,
         rotY: (hash(`${seed}:${k}:turn`) / 2 ** 32) * Math.PI * 2,
+        ...(zombie && template.model === ZOMBIE_DEAD_TREE ? { s: 0.8 } : {}),
       });
+  }
+  if (zombie) {
+    const lamps: Placed[] = [];
+    const budget = Math.max(1, Math.ceil(section.modules.length / 10));
+    const adjacentRoads = (p: TileRef): TileRef[] =>
+      NB.map(([q, r]) => ({ q: p.q + q, r: p.r + r })).filter(n => graph.has(key(n.q, n.r)));
+    const junction = (p: TileRef): number =>
+      Math.max(0, ...adjacentRoads(p).map(n => graph.get(key(n.q, n.r))!.size));
+    const candidates = terrain.cells
+      .filter(
+        c =>
+          c.surface !== 'water' &&
+          !graph.has(key(c.q, c.r)) &&
+          !reserved.has(key(c.q, c.r)) &&
+          adjacentRoads(c).length > 0 &&
+          plots.every(p => dd(p, c) >= 2) &&
+          decor.every(d => dd(d, c) >= 2) &&
+          dd(c, spawn) >= 3 &&
+          dd(c, chest) >= 3,
+      )
+      .sort(
+        (a, b) =>
+          junction(b) - junction(a) ||
+          hash(`${seed}:${a.q}:${a.r}:lamp`) - hash(`${seed}:${b.q}:${b.r}:lamp`),
+      );
+    for (const p of candidates) {
+      if (lamps.length >= budget) break;
+      if (lamps.some(lamp => dd(lamp, p) < 9)) continue;
+      const road = adjacentRoads(p)[0];
+      lamps.push({
+        q: p.q,
+        r: p.r,
+        model: ZOMBIE_MODELS.streetLight,
+        ox: 0,
+        oz: 0,
+        s: 0.72,
+        rotY: faceDoor(p.q, p.r, road.q, road.r),
+      });
+    }
+    decor.push(...lamps);
   }
   if (biome === 'japan') {
     for (const scene of scenes) {
