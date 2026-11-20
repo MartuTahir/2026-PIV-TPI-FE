@@ -273,6 +273,7 @@ describe('MyAiCreditsPageComponent', () => {
     await new Promise(resolve => setTimeout(resolve, RANGE_APPLY_DELAY_MS + 20));
     tick();
     expect(page.page()).toBe(0);
+    expect(page.movements()).toEqual([]);
     await historyRead(historyPage([]));
     expect(text()).toContain('No hay resultados con estos filtros');
   });
@@ -332,6 +333,76 @@ describe('MyAiCreditsPageComponent', () => {
       'a',
       'older',
     ]);
+  });
+
+  it('fills a gap through the new cursor when the newest page has no overlap', async () => {
+    const older = movement('older', 'DEBIT', '9000');
+    await load(summary(), historyPage([older]));
+    const page = fixture.componentInstance;
+    const newest = Array.from({ length: 100 }, (_, i) => movement('new-' + i, 'DEBIT', '10'));
+
+    page.history.refreshLatest();
+    const head = await historyRead(historyPage(newest, 'gap'));
+    expect(head.request.params.has('cursor')).toBe(false);
+    expect(page.history.isLoading()).toBe(true);
+    expect(page.movements().some(item => item.id === 'older')).toBe(false);
+
+    const gap = await historyRead(historyPage([movement('missed', 'DEBIT', '10'), older]));
+    expect(gap.request.params.get('cursor')).toBe('gap');
+    http.expectNone(req => req.url === HISTORY_URL);
+    expect(page.history.isLoading()).toBe(false);
+    expect(
+      page
+        .movements()
+        .slice(-3)
+        .map(item => item.id),
+    ).toEqual(['new-99', 'missed', 'older']);
+  });
+
+  it('preserves the active page and clears the old error while retrying a full history', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => movement('new-' + i, 'DEBIT', '10'));
+    const rest = Array.from({ length: 60 }, (_, i) => movement('old-' + i, 'DEBIT', '10'));
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    await historyRead(historyPage(first, 'older'));
+    await historyRead(historyPage(rest));
+
+    const page = fixture.componentInstance;
+    const activePage = Math.ceil(100 / page.pageSize());
+    page.goToPage(activePage);
+    tick();
+    const before = page.pageItems();
+    expect(before.length).toBeGreaterThan(0);
+
+    page.history.refreshLatest();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === HISTORY_URL)
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(page.history.error()).toBeDefined();
+    const retry = host().querySelector<HTMLButtonElement>('.history .body generic-callout button');
+    expect(retry?.textContent?.trim()).toBe('Reintentar');
+    retry?.click();
+    await flushMicrotasks();
+    const head = http.expectOne(r => r.url === HISTORY_URL);
+    expect(page.history.error()).toBeUndefined();
+    expect(host().querySelector('.history .body generic-callout')).toBeNull();
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
+    page.history.reload();
+    await flushMicrotasks();
+    expect(head.cancelled).toBe(false);
+    http.expectNone(req => req.url === HISTORY_URL);
+
+    head.flush(historyPage(first, 'older'));
+    await flushMicrotasks();
+    expect(page.history.isLoading()).toBe(true);
+    expect(page.page()).toBe(activePage);
+    expect(page.pageItems()).toEqual(before);
+    await historyRead(historyPage(rest));
+    expect(page.history.isLoading()).toBe(false);
+    expect(page.page()).toBe(activePage);
+    expect(page.pageItems()).toEqual(before);
   });
 
   it('keeps the streamed first page when the next page fails and retries from the beginning', async () => {
