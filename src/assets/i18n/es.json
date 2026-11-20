@@ -43447,6 +43447,7 @@
     },
     "newCases": {
       "title": "Casos de prueba nuevos",
+      "updateTemplate": "Actualizar el texto para copiar",
       "intro": "Casos nuevos para «{{ name }}». La rúbrica no cambia.",
       "count": "¿Cuántos casos?",
       "whoLabel": "¿Quién arma las conversaciones?",
