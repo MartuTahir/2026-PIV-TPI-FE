@@ -648,6 +648,23 @@ describe('AccountingPageComponent', () => {
       ).toBe(true);
     });
 
+    it('does not bring the movements drawer back open when the student returns to the backpack', async () => {
+      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      const drawerHead = (): Element | null => document.querySelector('.tpi-drawer-head');
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(drawerHead()).not.toBeNull();
+
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.fixture.whenStable();
+
+      expect(drawerHead()).toBeNull();
+    });
+
     it('goes back to the resources from the full list of movements', async () => {
       const { harness, host } = await open(`/accounting/movements?course=${second.courseId}`);
       expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');

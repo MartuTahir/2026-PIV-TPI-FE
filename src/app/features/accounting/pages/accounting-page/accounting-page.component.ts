@@ -246,9 +246,6 @@ export class AccountingPageComponent {
     ),
     { initialValue: 'wallet' },
   );
-  /** The drawer with the movements of the items, opened from the header of the inventory. */
-  protected readonly ledgerOpen = signal(false);
-
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
   /** Section the switch marks: the full list of movements counts as the wallet. */
@@ -522,6 +519,19 @@ export class AccountingPageComponent {
   >({
     source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
     computation: () => null,
+  });
+
+  /**
+   * The drawer with the movements of the items, opened from the header of the inventory. It closes
+   * when the course or the view changes: one page draws the three views, so a drawer left open
+   * would otherwise come back open when the student returns to the backpack.
+   */
+  protected readonly ledgerOpen = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    boolean
+  >({
+    source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
+    computation: () => false,
   });
 
   /** Why the list of courses could not be read, explained without the backend message. */
