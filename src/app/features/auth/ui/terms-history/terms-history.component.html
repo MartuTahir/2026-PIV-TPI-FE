@@ -1,13 +1,12 @@
-@let showCurrent = page() === 0 && currentTerms.value();
+@let showCurrent = shownCurrent();
 @let retired = historyPage();
-@let currentCode = showCurrent ? showCurrent.versionCode : null;
-@let hasList = !!showCurrent || (!!retired && retired.content.length > 0);
 
 <!--
   With versions, the title (and the withdraw action) sit on top and the versions run under them
-  across the whole width; each one opens its text. The current one is listed once, first.
+  across the whole width; each one opens its text. The current one goes first (the history only
+  returns retired versions). While another page loads, the last one stays on screen.
 -->
-@if (hasList) {
+@if (stacked()) {
   <section class="srow stacked" aria-labelledby="terms-versions-title">
     <div class="srow-label">
       <h3 id="terms-versions-title">{{ 'termsHistory.title' | t }}</h3>
@@ -48,20 +47,18 @@
         }
         @if (retired) {
           @for (entry of retired.content; track entry.versionCode) {
-            @if (entry.versionCode !== currentCode) {
-              <li class="version-row">
-                <button
-                  type="button"
-                  class="version-link"
-                  genericButton
-                  variant="link"
-                  size="md"
-                  (click)="openVersion(entry.versionCode)"
-                >
-                  {{ 'termsHistory.entryTitle' | t: { version: entry.versionCode } }}
-                </button>
-              </li>
-            }
+            <li class="version-row">
+              <button
+                type="button"
+                class="version-link"
+                genericButton
+                variant="link"
+                size="md"
+                (click)="openVersion(entry.versionCode)"
+              >
+                {{ 'termsHistory.entryTitle' | t: { version: entry.versionCode } }}
+              </button>
+            </li>
           }
         }
       </ul>

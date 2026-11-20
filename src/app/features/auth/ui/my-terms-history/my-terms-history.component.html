@@ -1,7 +1,4 @@
-<div
-  class="srow"
-  [class.stacked]="!historyResource.error() && (historyResource.value()?.content?.length ?? 0) > 0"
->
+<div class="srow" [class.stacked]="stacked()">
   <div class="srow-label">
     <h3>{{ 'myTermsHistory.title' | t }}</h3>
     <app-help-hint

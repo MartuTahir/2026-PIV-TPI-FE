@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -22,7 +23,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { valueOr } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
-import { Role } from '../../../../core/models/auth.model';
+import { Role, TermsHistoryPageResponse } from '../../../../core/models/auth.model';
 import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
@@ -83,8 +84,30 @@ export class TermsHistoryComponent {
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
   protected readonly currentTerms = this.termsService.currentTermsResource();
-  /** The page of retired versions; undefined while it loads or when it failed (see its callout). */
-  protected readonly historyPage = computed(() => valueOr(this.historyResource, undefined));
+  /**
+   * The page of retired versions; undefined when it failed (see its callout) or before the first
+   * one arrives. While another page loads the last one stays, so the list, its layout and the pager
+   * (with the focus on it) are not torn down and rebuilt on every page change.
+   */
+  protected readonly historyPage = linkedSignal<
+    { value: TermsHistoryPageResponse | undefined; loading: boolean },
+    TermsHistoryPageResponse | undefined
+  >({
+    source: () => ({
+      value: valueOr(this.historyResource, undefined),
+      loading: this.historyResource.isLoading(),
+    }),
+    computation: (source, previous) =>
+      source.value ?? (source.loading ? previous?.value : undefined),
+  });
+  /** The current version, listed first on the first page only. */
+  protected readonly shownCurrent = computed(() =>
+    this.page() === 0 ? this.currentTerms.value() : undefined,
+  );
+  /** With versions to list, the title goes on top and the list runs under it at full width. */
+  protected readonly stacked = computed(
+    () => !!this.shownCurrent() || (this.historyPage()?.content.length ?? 0) > 0,
+  );
 
   /** Every version the person can open: the retired ones plus the current one. */
   protected readonly totalVersions = computed(
