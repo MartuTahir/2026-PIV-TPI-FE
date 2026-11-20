@@ -2445,9 +2445,9 @@ export class ComposeQuizPageComponent {
             this.submitting.set(false);
             return;
           }
-          // A new weighting changes the grade of every delivery the quiz has: when the backend counts none
-          // but the quiz does show deliveries, the professor is still told before saving.
-          const affected = impact.affectedCount || (this.editAttempts()?.submitted ?? 0);
+          // The backend counts the deliveries of every earlier version of the quiz the new weighting reaches
+          // (QA H-01). Its count is the only one: the deliveries the quiz shows may be out of that reach.
+          const affected = impact.affectedCount;
           if (affected === 0) {
             this.persistPoints(edit.contentId, items, id, context);
             return;
