@@ -8983,7 +8983,9 @@
         "unavailable": "Resta menos de um minuto de curso. Já não é possível configurar uma publicação.",
         "hint": "Opcional. Se deixar em branco, a publicação dura até o fim do curso.",
         "enable": "Definir vencimento",
-        "enableHint": "Sem vencimento, fica à venda até o fim do curso. Ao ativar, começa em uma semana e você pode mudar."
+        "enableHint": "Sem vencimento, fica à venda até o fim do curso. Ao ativar, começa em uma semana e você pode mudar.",
+        "untilDate": "Data",
+        "untilTime": "Hora"
       },
       "icon": {
         "label": "Ícone",
@@ -9724,7 +9726,10 @@
           "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} tentativas",
           "multiplier": "{{ multiplier }}x",
-          "closingAt": "Fecha em {{ date }}"
+          "closingAt": "Fecha em {{ date }}",
+          "coinOne": "moeda",
+          "studentOne": "{{ count }} aluno",
+          "studentMany": "{{ count }} alunos"
         },
         "facts": {
           "contributors": "Contribuintes",
@@ -9987,7 +9992,15 @@
           },
           "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
           "onFailureRefundShort": "Reembolso total",
-          "onFailureForfeitShort": "Reter moedas"
+          "onFailureForfeitShort": "Reter moedas",
+          "closesDate": "Data",
+          "closesTime": "Hora",
+          "unreachableTitle": "O objetivo não pode ser alcançado com os alunos atuais",
+          "unreachableMessage": "Com {{ students }}, é possível juntar no máximo {{ maxCoins }}.",
+          "unreachableForfeitExtra": "Com «Reter moedas», os alunos perderão o que contribuírem se a meta não for atingida.",
+          "unreachableConfirmTitle": "Publicar esta meta mesmo sem poder ser alcançada?",
+          "unreachableConfirmAction": "Publicar mesmo assim",
+          "unreachableConfirmCancel": "Voltar a editar"
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -10618,7 +10631,7 @@
             "boostDuration": "Digite de 1 a 20.160 minutos.",
             "attempts": "Digite de 1 a 99 tentativas.",
             "duration": "O encerramento deve ficar entre 1 hora e 14 dias após a abertura.",
-            "base": "Digite um valor inteiro de 0 a 999.999 moedas.",
+            "base": "Digite um valor inteiro de 1 a 999.999 moedas.",
             "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
             "start": "Escolha uma abertura no futuro.",
@@ -10642,7 +10655,9 @@
           "tips": {
             "base": "O menor lance aceito: ninguém pode oferecer menos do que isso. Vazio: o leilão começa em 1 moeda. Não depende do preço do item na loja.",
             "increment": "Quanto cada lance precisa superar o melhor do momento. Por exemplo, com 10, se o melhor é 100 o próximo precisa ser 110 ou mais. Vazio: basta superar por 1 moeda. Só existe no lance visível."
-          }
+          },
+          "previewEmptyName": "Escolha um item para o leilão",
+          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
@@ -10882,7 +10897,11 @@
             "discardTitle": "Descartar o rascunho?",
             "discardBody": "“{{ name }}” e seus prêmios são apagados e não podem ser recuperados.",
             "discardConfirm": "Descartar rascunho",
-            "keepDraft": "Manter rascunho"
+            "keepDraft": "Manter rascunho",
+            "deactivateTitle": "Desativar baú?",
+            "deactivateBody": "«{{ name }}» deixará de ficar disponível para os alunos comprarem. Você pode reativá-lo mais tarde.",
+            "deactivateConfirm": "Desativar",
+            "keepPublished": "Manter publicado"
           },
           "toasts": {
             "published": "Você publicou “{{ name }}”.",
@@ -11049,7 +11068,8 @@
             "title": "XP",
             "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
             "add": "Adicionar XP"
-          }
+          },
+          "pausedReason": "Oferta pausada: ative-a para adicioná-la como prêmio."
         },
         "rarities": {
           "intro": "Atribua raridades e pesos",
@@ -21079,7 +21099,8 @@
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
         "selectedNotAllowed": "Escolher vários alunos não está habilitado: escolha apenas um.",
-        "tooMany": "Você pode escolher até {{ max }} alunos por movimento."
+        "tooMany": "Você pode escolher até {{ max }} alunos por movimento.",
+        "tooManyOne": "Você pode escolher até {{ max }} aluno por movimento."
       },
       "reason": {
         "label": "Motivo",
@@ -21088,7 +21109,8 @@
         "conceptInvalid": "Esse motivo não está mais disponível para esta operação: escolha outro.",
         "description": "Descrição",
         "descriptionHint": "O aluno a vê no histórico: não inclua dados pessoais.",
-        "descriptionRequired": "Escreva uma descrição de até 100 caracteres."
+        "descriptionRequired": "Escreva uma descrição de até 100 caracteres.",
+        "descriptionTooLong": "A descrição pode ter no máximo {{ max }} caracteres."
       },
       "amount": {
         "label": "Valor por aluno",
@@ -21106,11 +21128,13 @@
         "concept": "Escolher um motivo.",
         "description": "Escrever a descrição do motivo.",
         "amount": "Escrever um valor válido.",
-        "students": "Escolher pelo menos um aluno."
+        "students": "Escolher pelo menos um aluno.",
+        "descriptionTooLong": "Encurtar a descrição para no máximo 100 caracteres."
       },
       "summary": {
         "selected": "{{ count }} alunos selecionados",
-        "total": "Total {{ total }}"
+        "total": "Total {{ total }}",
+        "selectedOne": "{{ count }} aluno selecionado"
       },
       "submit": {
         "credit": "Creditar",
@@ -21123,14 +21147,16 @@
           "debit": "Descontar as moedas?"
         },
         "message": {
-          "credit": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
-          "debit": "Você vai descontar {{ amount }} moedas de {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
+          "credit": "Você vai creditar {{ coins }} para {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+          "debit": "Você vai descontar {{ coins }} de {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
         },
         "back": "Voltar"
       },
       "success": {
-        "credit": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
-        "debit": "{{ amount }} moedas foram descontadas de {{ count }} alunos."
+        "credit": "{{ coins }} foram creditadas para {{ students }}.",
+        "debit": "{{ coins }} foram descontadas de {{ students }}.",
+        "creditOne": "{{ coins }} foi creditada para {{ students }}.",
+        "debitOne": "{{ coins }} foi descontada de {{ students }}."
       },
       "skipped": {
         "title": "{{ count }} alunos não receberam o movimento",
@@ -21141,7 +21167,8 @@
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
           "INSUFFICIENT_AVAILABLE_BALANCE": "Não tem moedas disponíveis suficientes",
           "unknown": "Não foi possível aplicar"
-        }
+        },
+        "titleOne": "{{ count }} aluno não recebeu o movimento"
       },
       "errors": {
         "validation": "Revise os dados marcados e tente de novo.",
@@ -21157,6 +21184,12 @@
         "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
         "disabled": "O ajuste manual de moedas ainda não está habilitado neste curso.",
         "retry": "Não conseguimos concluir a operação. Tente de novo."
+      },
+      "units": {
+        "coinOne": "{{ count }} moeda",
+        "coinMany": "{{ count }} moedas",
+        "studentOne": "{{ count }} aluno",
+        "studentMany": "{{ count }} alunos"
       }
     }
   },

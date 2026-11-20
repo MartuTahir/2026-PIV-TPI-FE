@@ -8983,7 +8983,9 @@
         "unavailable": "Less than one minute remains in the course. A publication can no longer be configured.",
         "hint": "Optional. Leave it blank and the offer lasts until the course ends.",
         "enable": "Give it an expiry",
-        "enableHint": "With no expiry it is on sale until the course ends. Turned on, it starts at one week and you can move it."
+        "enableHint": "With no expiry it is on sale until the course ends. Turned on, it starts at one week and you can move it.",
+        "untilDate": "Date",
+        "untilTime": "Time"
       },
       "icon": {
         "label": "Icon",
@@ -9724,7 +9726,10 @@
           "chargesCountOne": "{{ count }} charge",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
-          "closingAt": "Closes on {{ date }}"
+          "closingAt": "Closes on {{ date }}",
+          "coinOne": "coin",
+          "studentOne": "{{ count }} student",
+          "studentMany": "{{ count }} students"
         },
         "facts": {
           "contributors": "Contributors",
@@ -9987,7 +9992,15 @@
           },
           "previewEmpty": "Pick the reward item to see its card.",
           "onFailureRefundShort": "Full refund",
-          "onFailureForfeitShort": "Keep the coins"
+          "onFailureForfeitShort": "Keep the coins",
+          "closesDate": "Date",
+          "closesTime": "Time",
+          "unreachableTitle": "The target cannot be reached with the current students",
+          "unreachableMessage": "With {{ students }}, at most {{ maxCoins }} can be collected.",
+          "unreachableForfeitExtra": "With \"Retain coins\", students will lose their contributions if the goal is not reached.",
+          "unreachableConfirmTitle": "Publish this goal even though it cannot be reached?",
+          "unreachableConfirmAction": "Publish anyway",
+          "unreachableConfirmCancel": "Back to editing"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -10618,7 +10631,7 @@
             "boostDuration": "Enter from 1 to 20,160 minutes.",
             "attempts": "Enter from 1 to 99 attempts.",
             "duration": "The close must be 1 hour to 14 days after the opening.",
-            "base": "Enter a whole amount from 0 to 999,999 coins.",
+            "base": "Enter a whole amount from 1 to 999,999 coins.",
             "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future.",
@@ -10642,7 +10655,9 @@
           "tips": {
             "base": "The lowest bid accepted: nobody can bid less than this. Empty: the auction starts from 1 coin. It is independent of the item price in the shop.",
             "increment": "How much each bid has to beat the current best by. For example, with 10, if the best is 100 the next one has to be 110 or more. Empty: beating it by 1 coin is enough. Only for visible bidding."
-          }
+          },
+          "previewEmptyName": "Choose an item for the auction",
+          "previewEmptyMeta": "The type and mechanics appear once you choose a template."
         },
         "viewLabel": "Auctions view",
         "bids": {
@@ -10882,7 +10897,11 @@
             "discardTitle": "Discard the draft?",
             "discardBody": "“{{ name }}” and its prizes are deleted and cannot be recovered.",
             "discardConfirm": "Discard draft",
-            "keepDraft": "Keep draft"
+            "keepDraft": "Keep draft",
+            "deactivateTitle": "Deactivate chest?",
+            "deactivateBody": "\"{{ name }}\" will no longer be available for students to buy. You can reactivate it later.",
+            "deactivateConfirm": "Deactivate",
+            "keepPublished": "Keep published"
           },
           "toasts": {
             "published": "You published “{{ name }}”.",
@@ -11049,7 +11068,8 @@
             "title": "XP",
             "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
             "add": "Add XP"
-          }
+          },
+          "pausedReason": "Paused offer: activate it to add it as a prize."
         },
         "rarities": {
           "intro": "Assign rarities and weights",
@@ -21079,7 +21099,8 @@
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
         "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
-        "tooMany": "You can pick up to {{ max }} students per movement."
+        "tooMany": "You can pick up to {{ max }} students per movement.",
+        "tooManyOne": "You can pick up to {{ max }} student per adjustment."
       },
       "reason": {
         "label": "Reason",
@@ -21088,7 +21109,8 @@
         "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
         "description": "Description",
         "descriptionHint": "The student sees it in their history: do not include personal data.",
-        "descriptionRequired": "Write a description of up to 100 characters."
+        "descriptionRequired": "Write a description of up to 100 characters.",
+        "descriptionTooLong": "The description can be at most {{ max }} characters."
       },
       "amount": {
         "label": "Amount per student",
@@ -21106,11 +21128,13 @@
         "concept": "Pick a reason.",
         "description": "Write the description of the reason.",
         "amount": "Write a valid amount.",
-        "students": "Pick at least one student."
+        "students": "Pick at least one student.",
+        "descriptionTooLong": "Shorten the description to at most 100 characters."
       },
       "summary": {
         "selected": "{{ count }} students selected",
-        "total": "Total {{ total }}"
+        "total": "Total {{ total }}",
+        "selectedOne": "{{ count }} student selected"
       },
       "submit": {
         "credit": "Credit",
@@ -21123,14 +21147,16 @@
           "debit": "Debit the coins?"
         },
         "message": {
-          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
-          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+          "credit": "You are about to credit {{ coins }} to {{ students }} (total {{ total }}). Reason: \"{{ reason }}\". This action cannot be undone from here.",
+          "debit": "You are about to debit {{ coins }} from {{ students }} (total {{ total }}). Reason: \"{{ reason }}\". This action cannot be undone from here."
         },
         "back": "Go back"
       },
       "success": {
-        "credit": "{{ amount }} coins were credited to {{ count }} students.",
-        "debit": "{{ amount }} coins were debited from {{ count }} students."
+        "credit": "Credited {{ coins }} to {{ students }}.",
+        "debit": "Debited {{ coins }} from {{ students }}.",
+        "creditOne": "Credited {{ coins }} to {{ students }}.",
+        "debitOne": "Debited {{ coins }} from {{ students }}."
       },
       "skipped": {
         "title": "{{ count }} students did not get the movement",
@@ -21141,7 +21167,8 @@
           "ACCOUNT_NOT_FOUND": "Has no account in this course",
           "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
           "unknown": "It could not be applied"
-        }
+        },
+        "titleOne": "{{ count }} student did not receive the adjustment"
       },
       "errors": {
         "validation": "Check the highlighted data and try again.",
@@ -21157,6 +21184,12 @@
         "session": "Your session expired. Sign in again and retry.",
         "disabled": "Adjusting coins by hand is not enabled in this course yet.",
         "retry": "We could not complete the operation. Try again."
+      },
+      "units": {
+        "coinOne": "{{ count }} coin",
+        "coinMany": "{{ count }} coins",
+        "studentOne": "{{ count }} student",
+        "studentMany": "{{ count }} students"
       }
     }
   },

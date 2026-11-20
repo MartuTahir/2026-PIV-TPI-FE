@@ -441,4 +441,31 @@ describe('auction-form', () => {
     expect(localDateTimeValue(new Date(2026, 9, 22, 23, 30, 45))).toBe('2026-10-22T23:30');
     expect(localDateTimeValue(new Date(2026, 0, 5, 0, 7))).toBe('2026-01-05T00:07');
   });
+
+  it('rejects base 0, negatives, decimals, and scientific notation everywhere (R4, R6)', () => {
+    expect(auctionFormErrors({ ...shield, base: '0' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, base: '-10' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, base: '10,5' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, base: '1e2' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, increment: '0' }, 2)).toEqual({ increment: 'increment' });
+    expect(auctionFormErrors({ ...shield, increment: '-5' }, 2)).toEqual({
+      increment: 'increment',
+    });
+    expect(auctionFormErrors({ ...shield, charges: '1e1' }, 1)).toEqual({ charges: 'charges' });
+    expect(auctionFormErrors({ ...shield, finalPhase: '0' }, 2)).toEqual({
+      finalPhase: 'finalPhase',
+    });
+    expect(auctionFormErrors({ ...shield, closes: '', finalPhase: '999999' }, 2)).toEqual({
+      duration: 'duration',
+      finalPhase: 'finalPhase',
+    });
+  });
+
+  it('emits empty configuration before a template is chosen and omits invalid numeric fields (P10, R5)', () => {
+    expect(toLaunchRequest(emptyAuctionForm()).lot.configuration).toEqual({});
+    expect(JSON.stringify(toLaunchRequest({ ...shield, charges: '-1' }).lot)).not.toContain(
+      'charges',
+    );
+    expect(toLaunchRequest({ ...shield, base: '0' }).baseAmount).toBeUndefined();
+  });
 });

@@ -323,6 +323,7 @@ export class ChestsManagePageComponent {
   // Status actions of the cards and rows (Taiga #14150), like the goals page.
   readonly publishModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
+  readonly deactivateModalOpen = signal(false);
   /** The chest the open dialog asks about. */
   readonly pendingChest = signal<ChestResponse | null>(null);
   /** The command running in the list: every command button waits, and this one shows its busy text. */
@@ -350,6 +351,13 @@ export class ChestsManagePageComponent {
     this.discardModalOpen.set(true);
   }
 
+  openDeactivateModal(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.pendingChest.set(chest);
+    this.deactivateModalOpen.set(true);
+  }
+
   confirmPublish(): void {
     const chest = this.pendingChest();
     this.closeModals();
@@ -362,17 +370,21 @@ export class ChestsManagePageComponent {
     if (chest) this.run('discardDraft', chest);
   }
 
+  confirmDeactivate(): void {
+    const chest = this.pendingChest();
+    this.closeModals();
+    if (chest) this.run('deactivate', chest);
+  }
+
   /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
   dismissDialog(): void {
     this.closeModals();
     this.restoreFocus();
   }
 
-  /** Deactivating and reactivating ask for no confirmation (US-14145, CA2). */
+  /** Deactivating asks for destructive confirmation before disabling the chest. */
   deactivate(chest: ChestResponse): void {
-    if (!this.canAct()) return;
-    this.opener = overlayTrigger(this.document);
-    this.run('deactivate', chest);
+    this.openDeactivateModal(chest);
   }
 
   reactivate(chest: ChestResponse): void {
@@ -388,6 +400,7 @@ export class ChestsManagePageComponent {
   private closeModals(): void {
     this.publishModalOpen.set(false);
     this.discardModalOpen.set(false);
+    this.deactivateModalOpen.set(false);
     this.pendingChest.set(null);
   }
 

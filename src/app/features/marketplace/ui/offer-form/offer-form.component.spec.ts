@@ -2042,12 +2042,15 @@ describe('OfferFormComponent', () => {
       expect(submit()).toEqual([]);
     });
 
-    it('caps typing and paste at 50 through the native maxlength', () => {
+    it('caps typing and paste at 50 through the native maxlength and onNameChange (P5)', () => {
       seedCreate('Escudo');
 
       const input = nameInput();
       expect(input.getAttribute('maxlength')).toBe('50');
       expect(input.maxLength).toBe(50);
+
+      component.onNameChange('X'.repeat(65));
+      expect(component.customName()).toBe('X'.repeat(50));
     });
 
     describe('edit mode', () => {
