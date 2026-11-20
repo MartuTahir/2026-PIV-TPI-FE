@@ -33,6 +33,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -162,6 +163,7 @@ const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[
     GenericCallout,
     GenericDrawer,
     GenericFilterChips,
+    OverlayFocusDirective,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
