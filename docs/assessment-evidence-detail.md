@@ -13,6 +13,30 @@ each event type renders, what the erasure notice shows, and which states the det
 take. It is derived from the backend read model and the shared event catalog; the frontend
 never invents payload shapes that the backend does not write.
 
+## Explorar proceso and Origen y proceso (2026-11-20)
+
+The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-11-19-evidence-process-tabs-design.md`).
+
+- **Explorar proceso** is the attempt step by step: the signal notice, the stat band and the trail. The band's
+  second figure is the **AI spend** (tokens, steps and turns used of the limit, with the limit as the stat bar)
+  when the attempt used AI, else the captured activity. The evidence summary chart left this tab: the trail
+  and Origen y proceso tell the same.
+- **One row per AI turn.** A turn is the row of the request that opened it, named by the student's question
+  (`questionPreview` of the AI usage read) and qualified by its steps, tools and edits. There is no expand
+  button: the other events of the turn only show as rows when a flag or a mark reveals one of them, or when a
+  subfilter or a search lists the events one by one. A request without a turn (web tutor) folds the answers
+  that follow it until the next request.
+- **Subfilters name their category.** `generic-filter-chips` only carries its `label` as `aria-label`, so a
+  visible caption ("Dentro de Tutor IA") sits above the chips, with a hint on how the tutor rows group.
+- **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
+  directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
+  `generic-disclosure` ("Datos del pedido").
+- **Origen y proceso** is the whole attempt in figures: provenance and AI usage side by side when they fit, the
+  build-up of the code below. The AI usage card no longer lists the turns.
+- **Data limits.** The timeline preview carries no tokens and no question text, and there are no tokens per
+  profile: per-turn tokens appear in the turn detail (`ai-turns/{turnId}`), totals in the band and in the AI
+  usage card. The AI usage read follows `EVIDENCE_TELEMETRY_CONFIG.enabled`, like the other analytical reads.
+
 ## Task-based review tabs (2026-10-25)
 
 Both roles start on Summary by default. The practical review accepts `?tab=` for an
