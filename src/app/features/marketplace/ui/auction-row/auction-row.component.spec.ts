@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings/system-settings.models';
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -15,14 +16,22 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
 import { AuctionRowComponent } from './auction-row.component';
 
-/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
+/**
+ * `dd/MM/yyyy HH:mm` a person reads for a tpi-market UTC date-time: in the zone the app writes
+ * dates in (SYS-02), not in the one of the machine that runs the spec.
+ */
 function localText(utc: string): string {
-  const date = new Date(`${utc}Z`);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+  const parts = new Intl.DateTimeFormat('es-AR', {
+    timeZone: DEFAULT_SYSTEM_SETTINGS.timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(`${utc}Z`));
+  const part = (type: string): string => parts.find(entry => entry.type === type)?.value ?? '';
+  return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
 const AUCTION: AuctionListItem = {
