@@ -46606,7 +46606,14 @@
         "buyInExactLabel": "Cantidad exacta",
         "buyInRangeHint": "Permitido: {{ range }} monedas.",
         "buyButton": "Comprar fichas",
-        "buying": "Comprando fichas…"
+        "buying": "Comprando fichas…",
+        "walletBalance": "Tenés {{ coins }} en este curso.",
+        "insufficientBalance": "No te alcanza: necesitás al menos {{ min }} para entrar a esta sala.",
+        "clamped": {
+          "min": "Ajustamos a {{ amount }}, el mínimo de la sala.",
+          "max": "Ajustamos a {{ amount }}, el máximo de la sala.",
+          "balance": "Ajustamos a {{ amount }}, lo que tenés en tu billetera."
+        }
       },
       "waiting": {
         "title": "Preparando tus fichas…",
@@ -46671,6 +46678,8 @@
         "description": "Tu sesión está activa y tus fichas están listas. La mesa de juego se habilita muy pronto."
       },
       "savedPlays": {
+        "soonTitle": "Disponible pronto",
+        "soonDescription": "Muy pronto vas a poder guardar tus jugadas para repetirlas en un toque.",
         "title": "Mis jugadas",
         "nameLabel": "Guardar jugada actual",
         "namePlaceholder": "Ej.: Docenas seguras",
@@ -46769,6 +46778,10 @@
         "payoutWithCapTooltip": "Paga {{ payout }} a 1 · Tope {{ cap }}",
         "disabledTooltip": "Este tipo de apuesta no está habilitado en la sala.",
         "removeHint": "Clic izquierdo agrega una ficha; clic derecho o modo «Quitar» saca una ficha."
+      },
+      "layout": {
+        "hideBoard": "Ocultar paño",
+        "showBoard": "Mostrar paño"
       },
       "controls": {
         "chipRack": "Selector de valor de ficha",

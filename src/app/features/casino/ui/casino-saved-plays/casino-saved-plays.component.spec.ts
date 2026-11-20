@@ -107,4 +107,16 @@ describe('CasinoSavedPlaysComponent', () => {
 
     expect(onRemove).toHaveBeenCalledWith(1);
   });
+
+  it('shows "Disponible pronto" instead of the form when the endpoint is not deployed (R12)', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    fixture = TestBed.createComponent(CasinoSavedPlaysComponent);
+    fixture.componentRef.setInput('unavailable', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('Disponible pronto');
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).not.toContain('No pudimos');
+  });
 });

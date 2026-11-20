@@ -81,6 +81,12 @@ describe('roulette-board.model', () => {
     expect(deriveChipDenominations(10, 10)).toEqual([10]);
   });
 
+  it('only offers standard casino chips clipped to the room limits', () => {
+    expect(deriveChipDenominations(1, 10)).toEqual([1, 5, 10]);
+    expect(deriveChipDenominations(5, 100)).toEqual([5, 10, 25, 50, 100]);
+    expect(deriveChipDenominations(3, 4)).toEqual([3]);
+  });
+
   it('maps denominations to standard European clay-chip color tiers', () => {
     expect(chipColorTier(1)).toBe('white');
     expect(chipColorTier(5)).toBe('red');
