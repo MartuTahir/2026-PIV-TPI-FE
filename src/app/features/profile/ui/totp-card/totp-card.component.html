@@ -21,11 +21,12 @@
     </div>
     <div class="srow-actions"></div>
   } @else if (status()?.enabled) {
+    <!-- The detail first and its status after it, like the Google and backup e-mail rows. -->
     <div class="srow-body">
-      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
       <span>
         {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
       </span>
+      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
       @if (lowOnCodes()) {
         <generic-badge tone="gold">{{ 'profile.totp.lowBadge' | t }}</generic-badge>
       }
