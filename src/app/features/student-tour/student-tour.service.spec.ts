@@ -3,13 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import type { Config, HookOpts, PopoverDOM } from 'driver.js';
 import { Subject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
+import type { provideSpanishI18n as ProvideSpanishI18n } from '../../core/i18n/i18n-testing';
 import type { MascotKind } from '../../core/mascot/mascot.models';
-import { MascotVisibilityService } from '../../core/mascot/mascot-visibility.service';
-import { OrganizationScopedStorageService } from '../../core/organization/organization-scoped-storage.service';
-import { StudentTourService } from './student-tour.service';
+import type { MascotVisibilityService } from '../../core/mascot/mascot-visibility.service';
+import type { OrganizationScopedStorageService } from '../../core/organization/organization-scoped-storage.service';
+import type { StudentTourService } from './student-tour.service';
 
 const drive = vi.fn();
 const destroy = vi.fn();
@@ -34,6 +34,29 @@ vi.mock('driver.js', () => ({
 }));
 
 describe('StudentTourService', () => {
+  // The service and what it injects are imported here, after the module registry is emptied, and
+  // not at the top of the file. The test process is shared by many files (no isolation): any
+  // earlier file that imports the service (a page that injects it) leaves it evaluated with the
+  // real driver.js, and the mock above would never reach it, so `drive` would not be called and
+  // the tour would run for real, leaving its document listeners behind.
+  let tourModule: typeof StudentTourService;
+  let mascotModule: typeof MascotVisibilityService;
+  let storageModule: typeof OrganizationScopedStorageService;
+  let spanishI18n: typeof ProvideSpanishI18n;
+
+  beforeAll(async () => {
+    vi.resetModules();
+    ({ StudentTourService: tourModule } = await import('./student-tour.service'));
+    ({ MascotVisibilityService: mascotModule } =
+      await import('../../core/mascot/mascot-visibility.service'));
+    ({ OrganizationScopedStorageService: storageModule } =
+      await import('../../core/organization/organization-scoped-storage.service'));
+    ({ provideSpanishI18n: spanishI18n } = await import('../../core/i18n/i18n-testing'));
+  });
+
+  // The next file gets the service evaluated again with whatever driver.js it has, not this one.
+  afterAll(() => vi.resetModules());
+
   const events = new Subject<unknown>();
   const router = { url: '/', events, navigateByUrl: vi.fn().mockResolvedValue(true) };
   const mascot = signal<MascotKind>('ROBOT');
@@ -51,11 +74,11 @@ describe('StudentTourService', () => {
     moveNext.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideSpanishI18n(),
+        spanishI18n(),
         { provide: Router, useValue: router },
-        { provide: MascotVisibilityService, useValue: { appMascot: mascot } },
+        { provide: mascotModule, useValue: { appMascot: mascot } },
         {
-          provide: OrganizationScopedStorageService,
+          provide: storageModule,
           useValue: {
             getItem: (_feature: string, key: string) => saved.get(key) ?? null,
             setItem: (_feature: string, key: string, value: string) => saved.set(key, value),
@@ -68,7 +91,7 @@ describe('StudentTourService', () => {
         },
       ],
     });
-    tour = TestBed.inject(StudentTourService);
+    tour = TestBed.inject(tourModule);
   });
 
   afterEach(() => {
