@@ -21,8 +21,10 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericModal,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
@@ -129,9 +131,11 @@ function markIntroSeen(id: string): void {
     GenericButtonStyle,
     GenericEmptyState,
     GenericInput,
+    GenericModal,
     GenericTextarea,
     GenericSegmented,
     GenericSkeleton,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './calibration-copilot-page.component.html',
@@ -156,6 +160,19 @@ export class CalibrationCopilotPageComponent {
   /** The change request in progress; the next message carries its path. */
   readonly focus = signal<FocusRequest | null>(null);
   readonly journeyOpen = signal(false);
+  /** The confirmation before starting the conversation again is open. */
+  readonly restartOpen = signal(false);
+  /** When the resumed conversation started, in the screen's language; null for a new one. */
+  readonly resumedFromText = computed(() => {
+    const from = this.store.resumedFrom();
+    if (!from) return null;
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(from));
+  });
   readonly introDismissed = signal(false);
   /** Narrow screens: which of the two columns is shown. */
   readonly tab = signal<'guide' | 'assistant'>('guide');
@@ -197,6 +214,8 @@ export class CalibrationCopilotPageComponent {
     caseRows(this.session(), this.session()?.bundle_draft.dimensions ?? [], this.translate),
   );
   readonly canSend = this.store.canSend;
+  /** Starting again waits for the turn in progress and for a save to finish. */
+  readonly canRestart = computed(() => !this.store.saving() && !this.store.hasPendingTurn());
   /** Only the skills task needs the catalog and the course skills, so they are read on that task. */
   private readonly inSkills = computed(() => this.stage() === 'SKILLS');
   private readonly catalog = this.skillsApi.catalogResource(() => this.inSkills());
@@ -380,6 +399,12 @@ export class CalibrationCopilotPageComponent {
   next(): void {
     const next = this.nextStage();
     if (next) this.store.goToStage(next);
+  }
+
+  /** Deletes the conversation and its draft, and opens a new one. */
+  restart(): void {
+    this.restartOpen.set(false);
+    this.store.abandon();
   }
 
   dismissIntro(): void {

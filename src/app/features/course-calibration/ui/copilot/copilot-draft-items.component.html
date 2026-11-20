@@ -79,22 +79,10 @@
     <p class="sum" [class.is-ok]="weightsOk()" aria-live="polite">
       @if (weightsOk()) {
         <span class="pill good">
-          {{ 'calibrationCopilot.weights.ok' | t: { sum: weightSum() } }}
-        </span>
-      } @else if (weightSum() < weightsTotal) {
-        <span class="pill warn">
-          {{
-            'calibrationCopilot.weights.missing'
-              | t: { sum: weightSum(), missing: weightsTotal - weightSum() }
-          }}
+          {{ 'calibrationCopilot.weights.ok' | t: { shares: shares() } }}
         </span>
       } @else {
-        <span class="pill warn">
-          {{
-            'calibrationCopilot.weights.extra'
-              | t: { sum: weightSum(), extra: weightSum() - weightsTotal }
-          }}
-        </span>
+        <span class="pill warn">{{ 'calibrationCopilot.weights.missing' | t }}</span>
       }
     </p>
   }

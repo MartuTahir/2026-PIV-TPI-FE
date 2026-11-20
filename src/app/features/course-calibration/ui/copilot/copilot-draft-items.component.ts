@@ -31,7 +31,6 @@ import {
   SCORE_MIN,
   WEIGHT_MAX,
   WEIGHT_MIN,
-  WEIGHTS_TOTAL,
 } from './copilot-items.models';
 import { CopilotSkillsTaskComponent } from './copilot-skills-task.component';
 
@@ -103,7 +102,6 @@ export class CopilotDraftItemsComponent {
   readonly weightMax = WEIGHT_MAX;
   readonly scoreMin = SCORE_MIN;
   readonly scoreMax = SCORE_MAX;
-  readonly weightsTotal = WEIGHTS_TOTAL;
 
   /**
    * The sum of the weights as it stands, with the value being typed in the open edit: "95 de 100"
@@ -125,8 +123,34 @@ export class CopilotDraftItemsComponent {
   readonly doubtGap = DOUBT_GAP;
   readonly levelKey = LEVEL_KEY;
 
-  /** The weights add up to 100: the rule that unlocks "Continuar" (the server decides; this is the hint). */
-  readonly weightsOk = computed(() => this.weightSum() === WEIGHTS_TOTAL);
+  /**
+   * The weights as they stand, with the value being typed in the open edit. They do not have to
+   * add up to anything: by default all criteria weigh the same, and each one counts in proportion.
+   */
+  readonly liveWeights = computed(() => {
+    const view = this.view();
+    if (view.kind !== 'dimensions') return [];
+    const open = this.editing();
+    return view.rows.map(row => ({
+      name: row.name,
+      weight: open === `dim:${row.key}` ? Number(this.editWeight()) || 0 : row.weight,
+    }));
+  });
+
+  /** Every criterion has a weight above zero: the rule that unlocks "Continuar" (the server decides; this is the hint). */
+  readonly weightsOk = computed(() => {
+    const weights = this.liveWeights();
+    return weights.length > 0 && weights.every(row => row.weight > 0);
+  });
+
+  /** How much each criterion counts, in percent of the grade, e.g. "Claridad 63 %, Autonomía 37 %". */
+  readonly shares = computed(() => {
+    const total = this.weightSum();
+    if (total <= 0) return '';
+    return this.liveWeights()
+      .map(row => `${row.name} ${Math.round((row.weight * 100) / total)} %`)
+      .join(', ');
+  });
 
   rowsAsDimensions(): readonly CopilotDimensionRow[] {
     const view = this.view();

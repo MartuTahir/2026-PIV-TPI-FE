@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, Observable, Subscription, throwError } from 'rxjs';
+import { catchError, finalize, Observable, Subscription, throwError, tap } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
 import { failureAnswer } from '../calibration.models';
@@ -115,6 +115,11 @@ export class CopilotStore {
   readonly challengeId = signal<string | null>(null);
   readonly session = signal<SessionView | null>(null);
   readonly loading = signal(false);
+  /**
+   * When the conversation started (its first turn), if entering resumed a session that already
+   * had one; null for a new one. The screen says so, and offers starting again.
+   */
+  readonly resumedFrom = signal<string | null>(null);
   /** A write is in flight ("Guardando…"). */
   readonly saving = signal(false);
   /** The copilot's turn in progress (PENDING or RUNNING), restored after a reload too. */
@@ -178,9 +183,11 @@ export class CopilotStore {
     this.handedOffDraftId.set(null);
     this.skillProblems.set([]);
     this.loading.set(true);
+    this.resumedFrom.set(null);
     this.api
       .activeSession(courseId, challengeId)
       .pipe(
+        tap(session => this.resumedFrom.set(session.turns[0]?.created_at ?? null)),
         catchError((failure: unknown) =>
           failureAnswer(failure)?.status === 404
             ? this.api.createSession(courseId, challengeId)
@@ -314,7 +321,10 @@ export class CopilotStore {
       });
   }
 
-  /** Abandons the session: the server deletes it, and the screen starts again from nothing. */
+  /**
+   * Starts again: the server deletes the session (its conversation and its draft) and a new one
+   * opens in its place.
+   */
   abandon(): void {
     const session = this.session();
     if (!session || !this.course) return;
@@ -330,6 +340,8 @@ export class CopilotStore {
           this.sessionId = null;
           this.composer.set('');
           this.notice.set(null);
+          this.resumedFrom.set(null);
+          if (this.course) this.enter(this.course, this.challengeId());
         },
         error: failure => this.onFailure(failure),
       });

@@ -45977,7 +45977,7 @@
       "PROPOSAL_PENDING": "Revise a proposta pendente",
       "SCOPE_SET": "Você escolheu o que calibrar",
       "DIMENSIONS_COUNT": "Você definiu os critérios a avaliar",
-      "WEIGHTS_SUM_100": "Os pesos somam 100",
+      "WEIGHTS_SUM_100": "Cada critério tem seu peso",
       "CRITERIA_ALL": "Cada critério tem sua descrição",
       "LEVELS_ALL": "Cada critério tem suas três notas: baixa, média e alta",
       "SKILLS_DECIDED": "Você decidiu se o avaliador usa skills",
@@ -46032,7 +46032,7 @@
     },
     "taskLead": {
       "scope": "Definimos o que vai ser calibrado: o curso inteiro ou um desafio.",
-      "focus": "Escolhemos de 3 a 5 aspectos e quanto pesa cada um.",
+      "focus": "Escolhemos de 2 a 5 critérios. Por padrão todos pesam o mesmo; se quiser, você muda quanto pesa cada um.",
       "criteria": "Para cada dimensão, uma frase que diga como é um bom resultado.",
       "skills": "Diretrizes próprias que o avaliador seguirá neste curso.",
       "cases": "De 6 a 12 conversas de teste, com notas que você confirma.",
@@ -46062,10 +46062,9 @@
       "skillsInherit": "As skills da disciplina"
     },
     "weights": {
-      "ok": "{{ sum }} de 100 ✓",
-      "missing": "{{ sum }} de 100 · faltam {{ missing }}",
-      "extra": "{{ sum }} de 100 · sobram {{ extra }}",
-      "hint": "Os pesos precisam somar 100"
+      "ok": "Assim conta cada critério: {{ shares }}",
+      "missing": "Cada critério precisa de um peso maior que 0",
+      "hint": "Cada critério precisa de um peso maior que 0"
     },
     "edit": {
       "edit": "Editar",
@@ -46204,6 +46203,13 @@
       "inheritUnavailable": "O curso ainda não tem uma calibração ativa, então não há rubrica para herdar. Monte uma própria ou calibre o curso primeiro.",
       "inheritHint": "O desafio é avaliado com as dimensões da calibração ativa do curso. Só montamos as conversas de teste dele.",
       "ownHint": "Definimos os critérios deste desafio nos próximos passos."
+    },
+    "resumed": "Você continua a conversa que começou em {{ from }}.",
+    "restart": {
+      "title": "Começar de novo?",
+      "body": "Esta conversa e tudo o que você montou nela são apagados. As calibrações que você já enviou não mudam.",
+      "confirm": "Apagar e começar de novo",
+      "cancel": "Continuar com esta"
     }
   }
 }
