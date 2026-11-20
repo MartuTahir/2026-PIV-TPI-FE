@@ -70,6 +70,10 @@ export class NotebookState {
    */
   readonly queued = signal(false);
   readonly failure = signal<NotebookFailure | null>(null);
+  /** The backend's own explanation of a `blocked` failure (e.g. sending too fast). */
+  readonly failureDetail = signal<string | null>(null);
+  /** Translation key of the neutral message of a `policy` failure (the function is off, etc.). */
+  readonly policyMessageKey = signal<string | null>(null);
   readonly pending = signal<NotebookPending | null>(null);
 
   readonly courseSources = computed(() => this.sources().filter(s => s.origin === 'course'));
@@ -138,7 +142,7 @@ export class NotebookState {
     this.draft.set('');
     this.sending.set(false);
     this.queued.set(false);
-    this.failure.set(null);
+    this.clearFailure();
     this.pending.set(null);
   }
 
@@ -164,7 +168,7 @@ export class NotebookState {
    */
   leaveConversation(): void {
     this.messages.set([]);
-    this.failure.set(null);
+    this.clearFailure();
     this.sending.set(false);
     this.queued.set(false);
     this.pending.set(null);
@@ -242,7 +246,7 @@ export class NotebookState {
     const changed = text !== this.draft();
     this.draft.set(text);
     const failure = this.failure();
-    if (changed && (failure === 'blocked' || failure === 'failed')) this.failure.set(null);
+    if (changed && (failure === 'blocked' || failure === 'failed')) this.clearFailure();
     const pending = this.pending();
     if (pending && pending.text !== text.trim()) this.pending.set(null);
   }
@@ -264,7 +268,7 @@ export class NotebookState {
         ? previous
         : { text, key: this.newKey(), documentIds, ownSourceIds };
     this.pending.set(pending);
-    this.failure.set(null);
+    this.clearFailure();
     this.sending.set(true);
     return pending;
   }
@@ -296,10 +300,28 @@ export class NotebookState {
     return pending;
   }
 
-  /** Only a server or network failure (`failed`) keeps the key to retry; any other drops it. */
-  fail(failure: NotebookFailure): void {
+  private clearFailure(): void {
+    this.failure.set(null);
+    this.failureDetail.set(null);
+    this.policyMessageKey.set(null);
+  }
+
+  /**
+   * Only a server or network failure (`failed`) keeps the key to retry; any other drops it.
+   *
+   * @param failure what the page tells
+   * @param detail the backend's explanation, kept only for a `blocked` failure
+   * @param policyKey the neutral message of a `policy` failure, kept only for that failure
+   */
+  fail(
+    failure: NotebookFailure,
+    detail: string | null = null,
+    policyKey: string | null = null,
+  ): void {
     this.sending.set(false);
     this.failure.set(failure);
+    this.failureDetail.set(failure === 'blocked' ? detail : null);
+    this.policyMessageKey.set(failure === 'policy' ? policyKey : null);
     if (failure !== 'failed') this.pending.set(null);
     if (failure === 'quotaExceeded') this.remaining.set(0);
   }

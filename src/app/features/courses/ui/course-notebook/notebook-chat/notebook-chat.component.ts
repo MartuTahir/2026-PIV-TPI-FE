@@ -72,6 +72,8 @@ export class NotebookChatComponent {
   readonly queued = input(false);
   readonly failure = input<NotebookFailure | null>(null);
   readonly failureDetail = input<string | null>(null);
+  /** Translation key of the neutral message of a `policy` failure. */
+  readonly policyMessageKey = input<string | null>(null);
   readonly canRetry = input(false);
   readonly canSend = input(false);
   readonly remaining = input(0);

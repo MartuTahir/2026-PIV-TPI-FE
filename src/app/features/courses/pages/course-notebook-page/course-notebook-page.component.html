@@ -73,10 +73,12 @@
         [sending]="state.sending()"
         [queued]="state.queued()"
         [failure]="chatFailure()"
+        [failureDetail]="state.failureDetail()"
+        [policyMessageKey]="state.policyMessageKey()"
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
         [remaining]="state.remaining() ?? 0"
-        [dailyQuota]="info.value()?.dailyQuota ?? 0"
+        [dailyQuota]="dailyQuota()"
         [selectedCount]="state.selectedCount()"
         [outOfQuestions]="state.outOfQuestions()"
         [noSourceSelected]="state.noSourceSelected()"
@@ -132,7 +134,7 @@
     [title]="'courses.notebook.profile.title' | t"
     [closeLabel]="'courses.notebook.profile.close' | t"
   >
-    @if (profileRef.value(); as profile) {
+    @if (profile(); as profile) {
       <app-notebook-profile-form
         [profile]="profile"
         [inConversation]="conversationId() !== ''"

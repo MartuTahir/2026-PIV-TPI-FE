@@ -25,7 +25,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { errorCode, errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
+import { valueOr } from '../../../../core/http/safe-resource';
+import {
+  errorCode,
+  errorDetail,
+  errorStatus,
+  userErrorMessage,
+} from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -47,6 +53,7 @@ import {
   isProcessing,
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { policyMessageKey } from '../../ui/course-agent-chat/course-agent-chat.state';
 import { notebookAddFailure, notebookFailure } from '../../ui/course-notebook/notebook.state';
 import {
   NotebookAddSourceModalComponent,
@@ -260,6 +267,11 @@ export class CourseNotebookPageComponent {
   protected readonly currentConversation = computed(
     () => this.conversations().find(item => item.id === this.conversationId()) ?? null,
   );
+
+  /** Questions a day, or 0 while the info has no value: `value()` throws while it failed. */
+  protected readonly dailyQuota = computed(() => valueOr(this.info, undefined)?.dailyQuota ?? 0);
+  /** The tutor profile, or undefined while it has none (loading or failed). */
+  protected readonly profile = computed(() => valueOr(this.profileRef, undefined));
 
   /** The failure the chat tells; `forbidden` reads as "not available", as there is nothing to retry. */
   protected readonly chatFailure = computed(() => {
@@ -758,7 +770,7 @@ export class CourseNotebookPageComponent {
         },
         error: (error: unknown) => {
           const failure = notebookFailure(error);
-          this.state.fail(failure);
+          this.state.fail(failure, errorDetail(error), policyMessageKey(error));
           // A chosen source is gone or not ready: the list comes again to pick another.
           if (failure === 'noSources' || failure === 'sourcesNotReady') this.sourcesRef.reload();
           // A 409 may mean the turn was being saved: the history then brings it back.
