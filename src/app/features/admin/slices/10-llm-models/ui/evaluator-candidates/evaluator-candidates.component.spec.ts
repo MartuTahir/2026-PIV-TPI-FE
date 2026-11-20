@@ -99,7 +99,9 @@ describe('EvaluatorCandidatesComponent', () => {
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
     expect(calls).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Candidato para la organización');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Candidato para la organización',
+    );
   });
 
   it('countsThePrincipalAmongTheThreePlaces_andShowsTheFreeOnes', () => {
