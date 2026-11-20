@@ -515,6 +515,7 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "That node is still a prerequisite of another node: remove that dependency before turning it into a recovery node.",
+      "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "The platform creates the life recovery node automatically: a node cannot be created as or turned into a recovery node from the editor.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "To rank by grades, create a primary roadmap or select XP.",
       "ROADMAP_COURSE_NOT_OWNER": "Only the professor in charge of the course can manage its roadmaps.",
@@ -860,7 +861,12 @@
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
+      "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Open the practical challenge editor, save the template and publish it.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "The practical challenge has no material linked. Link it in the challenge editor and publish it.",
+      "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "The practical challenge is missing content to be published (for example, its tests). Complete it in the editor and publish it.",
+      "COURSE_IMPORT_PUBLISH_REFUSED": "The engine did not accept publishing the practical challenge. Review it in the editor and publish it again. The engine code is shown below.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "A practical challenge could not be created because GitHub is not linked. Link it and resume the import.",
@@ -910,7 +916,19 @@
       "PASS_NOT_FOUND": "This pass does not belong to this class.",
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
-      "SCANNER_NOT_FOUND": "That phone is no longer enabled."
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
+      "BYOK_TUTOR_NOT_ALLOWED": "The Socratic tutor does not use student keys.",
+      "capacity_pool_not_found": "We could not find that Market quota in this course. Refresh the page to see the current quotas.",
+      "capacity_pool_closed": "That Market quota is already closed and cannot be extended. To sell more credits, create a new package in Market.",
+      "capacity_pool_version_conflict": "The quota changed while you were editing it. Review the updated data and try again.",
+      "offer_mismatch": "The quota belongs to another Market package. Refresh the page and try again.",
+      "package_not_configured": "That quota has no package size, so it cannot be extended. Create a new package in Market.",
+      "package_mismatch": "The package size does not match the quota. Refresh the page and try again.",
+      "insufficient_cohort_capacity": "The course does not have enough available credits. Lower the amount or ask an administrator for more credits.",
+      "cohort_capacity_restricted": "The course's available credits cannot be used in Market yet. Try again later or ask an administrator for help.",
+      "credit_checkpoint_conflict": "This course already has a different credit setup, so sales could not be enabled. Let the LLM team know.",
+      "credit_checkpoint_organization_unverified": "The course has not finished registering with the AI service yet. Try again in a few minutes."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1736,9 +1754,6 @@
         "clear": "Clear the filter",
         "none": "No file matches the filter."
       },
-      "tree": {
-        "label": "Files of the submission"
-      },
       "noChanges": "The submission has no changes from the starting template.",
       "truncated": "Not every changed file is shown: the submission is too large.",
       "diffUnavailable": "The diff of this file cannot be shown.",
@@ -2425,12 +2440,6 @@
       "region": "AI grading",
       "done": "Request sent: the AI is grading now and the grade updates by itself.",
       "error": "The AI retry could not be requested. Try again in a moment."
-    },
-    "gradedWith": {
-      "personal": "Graded with: your key ({{ model }})",
-      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
-      "organization": "Graded with: organization key ({{ model }})",
-      "unknownModel": "model not reported"
     },
     "aiNotes": "AI notes for the teacher"
   },
@@ -5876,7 +5885,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Economy",
-      "wallet": "Inventory",
+      "wallet": "Wallet",
       "resources": "Wallet",
       "backpack": "Backpack",
       "gameRooms": "Game Room",
@@ -7426,6 +7435,98 @@
         "saved": "Changes saved."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Agent access (MCP)",
+        "lead": "Create personal tokens so an AI agent (Claude Code, Codex, etc.) can read your courses and quizzes and prepare drafts.",
+        "action": "Manage access"
+      },
+      "back": "Security",
+      "title": "Agent access (MCP)",
+      "lead": "A token gives an AI agent limited access to your professor account: it can read and prepare drafts, never publish. You can revoke it at any time.",
+      "create": "Create token",
+      "loading": "Loading tokens…",
+      "loadError": "Your tokens could not be loaded.",
+      "retry": "Retry",
+      "emptyTitle": "You have not created any tokens yet",
+      "emptyText": "Create one to connect an AI agent to your courses.",
+      "listLabel": "Agent access tokens",
+      "neverUsed": "Never used",
+      "columns": {
+        "name": "Name",
+        "client": "Client",
+        "scopes": "Permissions",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "expires": "Expires",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "EXPIRED": "Expired",
+        "REVOKED": "Revoked"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Read",
+          "description": "Look up your courses, quizzes and rubrics."
+        },
+        "agent.draft": {
+          "label": "Prepare drafts",
+          "description": "Create and edit drafts. Nothing is published without your review."
+        }
+      },
+      "dialog": {
+        "title": "Create agent token",
+        "lead": "For security, confirm your password. The token is shown only once.",
+        "name": "Name",
+        "nameHint": "For example, the laptop where you use the agent.",
+        "client": "Client",
+        "clientHint": "Agent identifier: lowercase letters, digits, dot, hyphen.",
+        "clientInvalid": "Use lowercase letters, digits, dot, hyphen or underscore (up to 64).",
+        "scopes": "Permissions",
+        "scopesRequired": "Choose at least one scope.",
+        "days": "Expires in (days)",
+        "daysHint": "Between {{ min }} and {{ max }} days.",
+        "daysInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+        "password": "Current password",
+        "passwordHint": "Confirms it is you creating the token.",
+        "code": "Verification code",
+        "codeHint": "Code from your authenticator app or a recovery code.",
+        "cancel": "Cancel",
+        "create": "Create token",
+        "creating": "Creating…",
+        "close": "Close",
+        "errorTitle": "The token could not be created"
+      },
+      "created": {
+        "title": "Token created",
+        "warningTitle": "Copy the token now",
+        "warning": "It will not be shown again. If you lose it, revoke it and create another.",
+        "lead": "Token for \"{{ name }}\". Paste it into your agent's configuration.",
+        "saved": "I saved it in a safe place",
+        "copied": "Token copied to the clipboard.",
+        "done": "Done"
+      },
+      "revoke": {
+        "action": "Revoke",
+        "title": "Revoke token",
+        "message": "The agent using \"{{ name }}\" loses access immediately.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Token revoked.",
+        "errorTitle": "Could not revoke",
+        "errorText": "Try again in a moment."
+      },
+      "errors": {
+        "invalidPassword": "The password is not correct.",
+        "invalidCode": "The code is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "ineligible": "Your account cannot create agent tokens.",
+        "limit": "You reached the maximum of active tokens. Revoke one to create another.",
+        "unknown": "The token could not be created. Check the data and try again."
+      }
+    },
     "assistantKey": {
       "title": "My AI key",
       "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
@@ -7691,6 +7792,10 @@
       "drawer": {
         "close": "Close",
         "stored": "Saved key: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Your organization has student keys turned off",
+        "body": "For now the assistant answers with your teacher's or the organization's models. Your keys are not deleted: they are used again if they turn them on."
       }
     }
   },
@@ -7889,6 +7994,94 @@
     }
   },
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "You have not added questions yet",
+      "emptyHint": "You need at least one to publish the challenge.",
+      "emptyMissing": "Add at least one question to go on.",
+      "add": {
+        "label": "Add questions",
+        "write": "Write",
+        "bank": "Bank",
+        "ai": "AI"
+      },
+      "panel": {
+        "title": "Add questions",
+        "subtitle": "Pick as many as you want and add them to the challenge together.",
+        "close": "Close the questions panel",
+        "tabsLabel": "How to add questions",
+        "picked": "Picked ({{ count }})",
+        "pickedNone": "None yet",
+        "view": "View",
+        "category": "Category (optional)",
+        "noCategory": "No category",
+        "noCategoriesHint": "You don't have categories yet. You can create one here without leaving the form.",
+        "origin": {
+          "write": "Write",
+          "bank": "Bank",
+          "ai": "AI"
+        },
+        "removePicked": "Remove «{{ statement }}» from the picked ones",
+        "cancel": "Cancel",
+        "confirm": "Add to the challenge ({{ count }})",
+        "type": "Question type",
+        "typesHint": "{{ count }} types: {{ some }} and more.",
+        "writeHint": "It joins the list and the form is cleared.",
+        "written": "Added to the picked ones. The form is clear for the next one.",
+        "addQuestion": "Add this question",
+        "selectAll": "Select all",
+        "bankTotal": "{{ count }} questions in the bank",
+        "aiSummary": "{{ count }} drafts generated",
+        "aiAgain": "Change and generate others",
+        "drafts": "Drafts ({{ count }})",
+        "draftsHint": "Review them before adding them",
+        "draftBadge": "Draft",
+        "discard": {
+          "title": "Discard the picked questions?",
+          "message": "What you picked or wrote in this panel will not be added to the challenge.",
+          "confirm": "Discard",
+          "stay": "Keep picking"
+        }
+      },
+      "points": "Points",
+      "rowMenu": "Actions of question {{ position }}",
+      "lockPoints": "Fix points",
+      "unlockPoints": "Release points",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "scoreLabel": "Score assigned",
+      "pointsMissing": "The points must add up to {{ total }}. {{ amount }} missing: assign them or use «Split evenly».",
+      "answer": {
+        "title": "How it is answered",
+        "navigation": {
+          "label": "Navigation",
+          "free": "Free",
+          "forward": "Sequential",
+          "freeHint": "They can go back and change their answers.",
+          "forwardHint": "Each answer is locked when moving to the next one."
+        },
+        "order": {
+          "label": "Question order",
+          "same": "Same for everyone",
+          "random": "Random",
+          "sameHint": "Everyone sees the order you loaded them in.",
+          "randomHint": "Each student sees them in their own order."
+        },
+        "perStudent": {
+          "label": "Questions per student",
+          "all": "All",
+          "draw": "Draw",
+          "allHint": "Each student gets every question.",
+          "drawHint": "Each student gets a different selection, in random order."
+        },
+        "correction": {
+          "label": "Correction",
+          "end": "When finished",
+          "never": "Do not show",
+          "endHint": "Otherwise, the student only sees their grade.",
+          "neverHint": "The student only sees their grade."
+        }
+      }
+    },
     "readOnly": {
       "title": "Read-only quiz",
       "description": "You can view this version and its history, but cannot change the challenge."
@@ -12896,6 +13089,8 @@
     },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
+    "optional": "optional",
+    "selectHint": "If you do not pick one, the platform uses its default stack.",
     "notOffered": "Not offered for this challenge type",
     "unavailable": "Not available now",
     "loading": "Loading the backend stacks…",
@@ -15049,12 +15244,12 @@
         }
       },
       "credits": {
-        "title": "Credits of the course students",
-        "lead": "Set the budget that teachers can distribute among the students in this course.",
+        "title": "AI credits of the courses",
+        "lead": "Assign credits to each course. The teaching team gives them out to students or sells them in Market.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
-          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
+          "emptyDescription": "You will see the course credits and whether they can be sold in Market; the per-student detail is for the teaching team.",
           "balanceTitle": "Student Credits summary",
           "accounts": "Credit accounts included: {{ count }}",
           "noAccountsTitle": "No Credit accounts yet",
@@ -15140,59 +15335,41 @@
           "version": "Version"
         },
         "budget": {
-          "title": "Course student budget",
-          "total": "Authorized budget",
-          "credits": "{{ amount }} Credits",
-          "distributable": "Credits available to allocate",
-          "configure": "Configure budget",
-          "modify": "Change budget",
-          "newTotal": "New total budget in USD",
-          "currentTotal": "Current budget",
+          "title": "Course credits",
+          "configure": "Assign credits",
+          "modify": "Change credits",
+          "newTotal": "New course credit total",
+          "currentTotal": "Current total",
           "course": "Course",
           "reason": "Reason for the change",
           "review": "Review change",
-          "checking": "Checking…",
-          "confirm": "Confirm change",
-          "loading": "Loading budget…",
-          "notConfigured": "No budget configured",
-          "notConfiguredDescription": "Set it so the teaching team can share credits among their students.",
-          "notConfiguredNote": "This course has no budget yet.",
-          "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
-          "amountPlaceholder": "e.g. 10.00",
-          "zero": "The budget is 0: there are no credits to distribute.",
-          "pool": {
-            "title": "View budget details",
-            "allocated": "Credits allocated to students",
-            "committed": "Adjustments and pending commitments",
-            "available": "Pool accounting balance",
-            "version": "Budget version",
-            "asOf": "Data retrieved on",
-            "exact": "{{ value }} (exact: {{ exact }})",
-            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
-            "auditTitle": "Audit details",
-            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
-          },
-          "negative": "The course budget balance is negative.",
-          "courseUnavailable": "Wait for the course name to load before changing its budget.",
-          "saved": "Budget updated.",
-          "readError": "Could not load the budget",
-          "readFailed": "Could not load the budget. Retry the query before continuing.",
-          "changed": "The budget changed. Review the current value before confirming again.",
-          "unchanged": "The budget already has that value.",
-          "minimum": "The total budget cannot be less than {{ amount }}. Review the amount.",
-          "denied": "You do not have permission to change this budget. Check your session.",
-          "rejected": "Could not save the change. Review the amount and reason before continuing.",
-          "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
+          "confirm": "Save credits",
+          "loading": "Loading the course credits…",
+          "notConfigured": "The course has no credits yet",
+          "notConfiguredDescription": "Assign credits so the teaching team can give them out to students or sell them in Market.",
+          "notConfiguredNote": "This course has no credits yet.",
+          "totalHint": "It replaces the current total; it is not added. 1 US$ = 100,000 credits.",
+          "amountPlaceholder": "E.g.: 200000",
+          "courseUnavailable": "Wait for the course name to load before changing its credits.",
+          "saved": "Course credits updated.",
+          "readError": "We could not show the course credits",
+          "readFailed": "Try again in a few minutes.",
+          "changed": "The course credits changed. Review the current total before confirming.",
+          "unchanged": "The course already has that credit total.",
+          "minimum": "The total cannot be lower than {{ amount }}. Review the amount.",
+          "denied": "You do not have permission to change the credits of this course.",
+          "rejected": "The change could not be saved. Review the amount and the reason.",
+          "contributionsManaged": "The total of this course cannot be changed here. Ask the LLM team for help; nothing was saved.",
           "checkingResult": "We are checking whether the change was applied. Do not send it again.",
-          "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "uncertain": "We could not confirm whether the change was saved. Check the result before trying another one.",
           "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
           "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
           "notFound": "The course was not found. Pick it again from the list.",
-          "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
-          "reconciled": "The current budget matches the requested amount.",
+          "differentResult": "The current total differs from the one you asked for. Review it before confirming another change.",
+          "reconciled": "The current total matches the one you asked for.",
           "checkResult": "Check result",
           "discardTitle": "Discard pending changes?",
-          "discardMessage": "The draft will be lost. If a submission was not confirmed, check the budget before changing it again.",
+          "discardMessage": "What you typed will be lost.",
           "discard": "Discard changes",
           "keepEditing": "Keep editing",
           "validation": {
@@ -15202,12 +15379,22 @@
             "amountLimit": "The amount exceeds the allowed maximum.",
             "amountDecimals": "Up to four decimal places are allowed.",
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
-            "maxLength": "Use a reason of up to 500 characters."
+            "maxLength": "Use a reason of up to 500 characters.",
+            "invalid": "Enter a whole number of credits, a multiple of 10 and up to 13 digits.",
+            "belowMinimum": "The course already has {{ allocated }} given out and {{ market }} in Market: the minimum is {{ minimum }}.",
+            "belowAllocated": "The course already has {{ allocated }} given out: the minimum is {{ minimum }}."
           },
-          "distributableHint": "What teachers can distribute among students now.",
-          "revision": "Version {{ version }} · updated: {{ date }}",
-          "managedByContributions": "This course has approved teacher contributions: its total is handled by the contributions and the institutional contribution, not from here.",
-          "managedHint": "In managed mode, raising the total creates an institutional backing and lowering it withdraws only uncommitted capacity."
+          "managedByContributions": "The total of this course cannot be changed here. Ask the LLM team for help.",
+          "lead": "This course has {{ credits }} credits. The teaching team gives them out to students or sells them in Market.",
+          "figures": {
+            "total": "Course credits",
+            "allocated": "Given out",
+            "market": "In Market",
+            "distributable": "Available"
+          },
+          "unit": "credits",
+          "usdHint": "≈ {{ usd }}. It replaces the current total; it is not added.",
+          "creditsWithUsd": "{{ credits }} credits (≈ {{ usd }})"
         },
         "economy": {
           "title": "Course economy and contributions",
@@ -15325,6 +15512,26 @@
             "backing": "Freezing, reviewing, reactivating or substituting backings needs the llm.funding-backing.write permission, which your account does not have yet.",
             "limit": "Setting the contribution limit needs the llm.funding-limits.write permission, which your account does not have yet.",
             "contribute": "Recording the institutional contribution needs the llm.funding-admin.write permission, which your account does not have yet."
+          }
+        },
+        "sales": {
+          "title": "Market sales",
+          "description": "Once enabled, the teaching team can create credit packages in Market and students buy them with coins.",
+          "irreversibleHint": "Once enabled, sales cannot be undone in this course.",
+          "enable": "Enable sales in Market",
+          "enabled": "Enabled",
+          "enabledDescription": "The teaching team can now create credit packages in Market.",
+          "confirmTitle": "Enable credit sales in Market?",
+          "confirmMessage": "The teaching team will be able to create credit packages in Market and students will buy them with coins. Each package reserves part of the course credits.",
+          "confirmIrreversible": "This action cannot be undone. To stop selling, the teaching team can pause their packages in Market.",
+          "confirm": "Enable sales",
+          "enabling": "Enabling…",
+          "enabledToast": "Done: credit sales in Market are enabled.",
+          "errors": {
+            "denied": "You do not have permission to enable credit sales in this course.",
+            "unavailable": "Credit sales in Market are not available yet. Let the LLM team know.",
+            "conditions": "The course does not meet the conditions to sell credits yet. Let the LLM team know.",
+            "unknown": "We could not confirm whether sales were enabled. Try again: they will not be enabled twice."
           }
         }
       }
@@ -15878,7 +16085,8 @@
         "organization": "Organization",
         "permissions": "Roles and permissions",
         "aiCredits": "Credits",
-        "academicSummary": "Academic summary"
+        "academicSummary": "Academic summary",
+        "studentKeys": "Student keys"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -20071,7 +20279,7 @@
         }
       },
       "search": "Search",
-      "searchPlaceholder": "Student number or institutional email",
+      "searchPlaceholder": "Name or institutional email",
       "status": {
         "label": "Invitation status",
         "all": "All statuses",
@@ -21200,6 +21408,7 @@
         "INVALID_COLOR": "The color must use the #RRGGBB format, for example #1E88E5.",
         "INVALID_EMAIL": "Enter a valid email address, for example name@domain.edu.",
         "INVALID_ENUM": "The value \"{{ value }}\" is not a valid option.",
+        "RECOVERY_SYSTEM_MANAGED": "Life recovery challenges are generated by the platform. Remove this challenge from the JSON or use another lives policy.",
         "INVALID_DATE": "The date must use the YYYY-MM-DD format and exist in the calendar.",
         "INVALID_TIME": "The time must use the HH:mm format on a 24-hour clock.",
         "DATE_ORDER": "The date or time is out of order with respect to {{ field }}.",
@@ -21303,7 +21512,8 @@
         },
         "links": {
           "courseGit": "Link the course's GitHub",
-          "professorGit": "Link my GitHub account"
+          "professorGit": "Link my GitHub account",
+          "practicalEditor": "Open the practical challenge editor"
         },
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",
@@ -21312,7 +21522,7 @@
         "practicalWait": {
           "title": "Preparing the practical challenges' repositories… This can take a few minutes. Do not close this screen.",
           "progressLabel": "Import progress",
-          "count": "{{ ready }} of {{ total }} practical challenges ready"
+          "count": "{{ ready }} of {{ total }} practical challenge repositories ready"
         },
         "leaveConfirm": "Close anyway",
         "leaveCancel": "Keep it open",
@@ -22130,8 +22340,7 @@
         "cloneBasics": "Source, name and inheritance",
         "cloneSchedule": "Dates and confirmation",
         "basics": "Subject and Professors",
-        "schedule": "Period and Modality",
-        "enrollment": "Capacity and Confirmation",
+        "scheduleCapacity": "Schedule and capacity",
         "content": "Content"
       },
       "errorTitle": "Couldn't process the course",
@@ -22231,15 +22440,26 @@
       "startDateHint": "Format dd/mm/yyyy.",
       "endDateHint": "Filled in 4 months after the start; you can change it.",
       "modalityLabel": "Course modality",
-      "modalityPills": {
-        "PRESENTIAL": "In person (On site)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Hybrid (Mixed)"
-      },
       "startTime": "Class start time (optional)",
-      "startTimeHint": "When each class starts.",
       "endTime": "Class end time (optional)",
-      "endTimeHint": "When each class ends.",
+      "classDays": "Class days (optional)",
+      "days": {
+        "MONDAY": "Mon",
+        "TUESDAY": "Tue",
+        "WEDNESDAY": "Wed",
+        "THURSDAY": "Thu",
+        "FRIDAY": "Fri",
+        "SATURDAY": "Sat",
+        "SUNDAY": "Sun"
+      },
+      "advanced": {
+        "title": "Optional",
+        "summary": "You can set this up later"
+      },
+      "enrollmentTitle": "Enrollment",
+      "enrollmentNone": "No date limits",
+      "maxStudentsCompact": "Max students (optional)",
+      "maxStudentsCompactPlaceholder": "No limit",
       "classroom": "Classroom / Space or meeting link (optional)",
       "classroomPlaceholder": "E.g. Room 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Cloned course summary",
@@ -22604,6 +22824,10 @@
       "teacherPanel": {
         "title": "Teacher panel",
         "description": "The students of the course with their risk level, to know who to support first."
+      },
+      "studentKeys": {
+        "title": "Student keys",
+        "description": "Which providers and models your students can use with their own key."
       }
     },
     "archiveErrors": {
@@ -23551,6 +23775,7 @@
         "withdrawn": "Participant withdrawn successfully.",
         "roleUpdated": "Role updated successfully",
         "exported": "Participants exported successfully.",
+        "exportIncomplete": "The list changed while it was being exported and the file would be incomplete. Export again.",
         "reactivated": "Participant reactivated successfully.",
         "groupAdded": "Added to the group {{ group }}.",
         "groupRemoved": "Removed from the group {{ group }}."
@@ -26342,6 +26567,16 @@
       "previewErrorBody": "Try again, or open it in a new tab or download it with the buttons above.",
       "unsupportedTitle": "This file has no preview",
       "unsupportedBody": "The browser cannot show Word, Excel or PowerPoint files. Download it to open it on your device.",
+      "terminal": "Terminal",
+      "fileDetails": "{{ kind }} · {{ size }}",
+      "kindPdf": "PDF",
+      "kindWord": "Word",
+      "kindExcel": "Excel",
+      "kindPowerpoint": "PowerPoint",
+      "kindCsv": "CSV",
+      "kindText": "Text",
+      "kindImage": "Image",
+      "kindFile": "File",
       "truncatedTitle": "Partial preview",
       "textTruncated": "The file is very long: only the beginning is shown. Download it to see all of it.",
       "tableTruncated": "The first {{ rows }} rows are shown. Download it to see all of it.",
@@ -26434,7 +26669,8 @@
       "calibration": "Calibration",
       "label": "Course AI sections",
       "consumption": "Consumption",
-      "credits": "Credits"
+      "credits": "Credits",
+      "studentKeys": "Student keys"
     },
     "repository": {
       "routeTitle": "Repository",
@@ -27065,138 +27301,6 @@
       "loadError": "The course AI status could not be loaded.",
       "pendingNotice": "The administration scheduled a change for {{ date }}: {{ mode }}."
     },
-    "studentKeys": {
-      "title": "Students’ own keys",
-      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
-      "loading": "Loading the students’ key policy",
-      "loadError": "We could not load the students’ key policy.",
-      "retry": "Retry",
-      "enable": {
-        "text": "The course currently uses only the platform key.",
-        "action": "Enable student keys"
-      },
-      "effective": {
-        "title": "Function status",
-        "empty": "There is no function status information yet.",
-        "levels": {
-          "SOCRATIC_TUTOR": "Socratic tutor",
-          "ASSISTED": "Ask",
-          "AGENT": "Agent"
-        },
-        "available": "Responding",
-        "unavailable": "Not responding",
-        "reasons": {
-          "FUNCTION_DISABLED": "The function is turned off for the organization.",
-          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
-          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
-          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
-        },
-        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled.",
-        "byokNotApplicable": "The student key is not used at this level."
-      },
-      "mode": {
-        "label": "Practice",
-        "SYSTEM_ONLY": {
-          "label": "Platform key only",
-          "description": "Students cannot use their own key."
-        },
-        "STUDENT_THEN_SYSTEM": {
-          "label": "Student key and, if it fails or is missing, the platform key",
-          "description": "Recommended: the student never ends up without an assistant."
-        },
-        "STUDENT_ONLY": {
-          "label": "Student key only",
-          "description": "Without a valid own key, the student has no assistant in practice."
-        }
-      },
-      "assessment": {
-        "label": "Exams",
-        "value": "The platform key is always used."
-      },
-      "models": {
-        "title": "Model per provider",
-        "tutor": "Socratic tutor model",
-        "codeAgent": "Ask and Agent model",
-        "placeholder": "No model",
-        "empty": "The admin has not enabled models for this function yet.",
-        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
-        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save.",
-        "assistedBlocked": "This model is only used with the student key in the Socratic tutor until the admin accepts it for Ask and Agent. At those levels the platform key is used, or there is no assistant if the course is student-key only."
-      },
-      "actions": {
-        "save": "Save policy",
-        "reset": "Back to the platform key"
-      },
-      "resetConfirm": {
-        "title": "Back to the platform key",
-        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
-        "confirm": "Back to the platform",
-        "cancel": "Cancel"
-      },
-      "removeConfirm": {
-        "title": "Remove provider from the policy",
-        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
-        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
-        "confirm": "Remove and save",
-        "cancel": "Cancel"
-      },
-      "feedback": {
-        "saved": "The students’ key policy was saved.",
-        "reset": "The course went back to the platform key.",
-        "error": "We could not save the changes. Check the data and try again.",
-        "notFound": {
-          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
-          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
-        },
-        "invalid": {
-          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
-          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
-          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
-        },
-        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
-      },
-      "status": {
-        "title": "Status of the students’ keys",
-        "loading": "Loading the keys status",
-        "error": "We could not load the status of the students’ keys.",
-        "empty": "The course has no students yet.",
-        "caption": "Status of each student’s own key",
-        "columns": {
-          "student": "Student",
-          "key": "Own key"
-        },
-        "values": {
-          "CONFIGURED": "Configured",
-          "FAILING": "Failing",
-          "MISSING": "No key"
-        },
-        "summary": {
-          "total": "Students",
-          "withoutKey": "No key",
-          "failing": "Failing"
-        },
-        "unknownStudent": "Unnamed student"
-      },
-      "unavailable": {
-        "title": "The student keys policy is not available for this course",
-        "body": "The AI service did not find this course, for example because it is not enabled in your organization yet. Students use the platform key. Try again later or ask an administrator."
-      },
-      "noModels": {
-        "title": "No models are enabled for student keys yet",
-        "body": "The organization administrator has not enabled models for student keys yet. Ask them to do it in Admin → AI → LLM models → BYOK models. Until then you can only use the platform key.",
-        "action": "Open LLM models"
-      },
-      "saveBlock": {
-        "noModels": "This policy cannot be saved because the administrator has not enabled models for student keys. Pick \"Platform key only\" or ask them to enable some.",
-        "pickModel": "Pick at least one model to save this policy, or switch to \"Platform key only\"."
-      },
-      "retention": {
-        "FORCED_NO_STORE": "We ask the provider not to store what it receives.",
-        "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
-        "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
-        "UNKNOWN": "It is not known how the provider retains what it receives."
-      }
-    },
     "notebook": {
       "pageTitle": "My notebook",
       "title": "Notebook of {{ course }}",
@@ -27239,6 +27343,7 @@
         },
         "notReady": "You can tick it once it is ready.",
         "opError": "We could not complete the action on the source. Try again.",
+        "findingMaterial": "Looking for the material…",
         "note": "Note",
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",
@@ -27249,7 +27354,9 @@
         },
         "inUse": "Asking about {{ used }} of {{ total }} sources",
         "unitInUse": "{{ used }} of {{ total }} in use",
-        "wholeUnit": "The whole unit"
+        "wholeUnit": "The whole unit",
+        "filesCount": "Files {{ used }}/{{ max }} · up to {{ mb }} MB per file",
+        "linksAndNotesCount": "Links and notes {{ used }}/{{ max }}"
       },
       "drawer": {
         "open": "Sources ({{ selected }}/{{ total }})",
@@ -27268,7 +27375,7 @@
         "answering": "Answering with {{ count }} sources",
         "log": "Messages",
         "you": "You",
-        "agent": "Agent",
+        "agent": "Notebook",
         "placeholder": "Ask about {{ count }} sources…",
         "question": "Your question",
         "send": "Send",
@@ -27280,7 +27387,7 @@
         "noSources": "Tick at least one ready source to ask.",
         "tooMany": "You can ask about up to {{ max }} own sources at a time.",
         "quotaExceeded": "You reached today's question limit. Come back tomorrow.",
-        "balanceExhausted": "Your course ran out of AI credits. Ask your teacher for more.",
+        "balanceExhausted": "You have no credits left; ask your teacher to top you up.",
         "balanceLink": "See my credits",
         "unavailable": "The notebook is not available right now.",
         "blocked": "We cannot answer that question. Try rewording it.",
@@ -27291,12 +27398,22 @@
         "rename": "Rename conversation",
         "queued": "Sending in a few seconds.",
         "undo": "Undo",
-        "profile": "Tutor",
         "clear": "Clear chat",
         "saveSummary": "Save as a note",
         "summarySaved": "Saved in your sources",
         "cancel": "Cancel question",
-        "cancelled": "You cancelled the question. It was not taken from your quota."
+        "cancelled": "You cancelled the question. It was not taken from your quota.",
+        "interactionLimit": "You reached the interaction limit. It resets {{ when }}.",
+        "interactionLimitNoTime": "You reached the interaction limit. Try again once it resets.",
+        "keyFailed": "Your {{ provider }} key failed ({{ reason }}). Check it or remove it to keep going with the course's.",
+        "settings": "Settings",
+        "dailyCapLimit": "You reached the daily cap with your key. It resets {{ when }}.",
+        "dailyCapLimitNoTime": "You reached the daily cap with your key. Try again once it resets.",
+        "keyFailedReason": {
+          "invalid_key": "Your {{ provider }} key was rejected. Check it or remove it.",
+          "rate_limited": "Your {{ provider }} key is rate limited by the provider. Try again in a while.",
+          "quota_exhausted": "Your {{ provider }} key ran out of balance."
+        }
       },
       "add": {
         "title": "Add source",
@@ -27319,15 +27436,20 @@
           "empty": "The file is empty.",
           "tooLarge": "The file is over {{ mb }} MB. Try splitting or compressing it.",
           "notAccepted": "This kind of file cannot be used as a source.",
-          "limitReached": "You reached the maximum of own sources."
+          "limitReached": "You reached the maximum of own sources.",
+          "fileLimitReached": "You reached the course file limit ({{ max }}). Delete one to upload another; links are still allowed.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes ({{ max }}). Delete one to add another; files are still allowed."
         },
         "failure": {
           "limitReached": "You reached the maximum of own sources. Delete one to add another.",
-          "tooLarge": "The file is too large.",
+          "tooLarge": "The file is larger than {{ mb }} MB. Try splitting or compressing it.",
           "notAccepted": "This kind of source cannot be read.",
           "unavailable": "The notebook is not available right now.",
-          "failed": "We could not upload the source. Check your connection and try again."
-        }
+          "failed": "We could not upload the source. Check your connection and try again.",
+          "fileLimitReached": "You already have every file the course allows. Delete one to upload another.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes. Delete one to add another."
+        },
+        "filesCount": "{{ used }}/{{ max }} files · up to {{ mb }} MB per file"
       },
       "edit": {
         "title": "Edit source",
@@ -27349,7 +27471,7 @@
         "cancel": "Cancel",
         "clearTitle": "Clear the chat?",
         "clearMessage": "The messages of this conversation are deleted. Questions used today are not given back.",
-        "clearDefaultMessage": "Its messages are deleted, also those of the agent bubble. Questions used today are not given back.",
+        "clearDefaultMessage": "Its messages are deleted. Interactions already used are not given back.",
         "clearConfirm": "Clear"
       },
       "history": {
@@ -27396,7 +27518,8 @@
           "tooLarge": "The note is too long.",
           "notAccepted": "We could not use this note: check it has enough text and does not repeat another source.",
           "unavailable": "The notebook is not available now.",
-          "failed": "We could not save the note. Check your connection and try again."
+          "failed": "We could not save the note. Check your connection and try again.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes. Delete one to add another."
         },
         "subtitle": "Private {{ format }} file: only your notebook uses it.",
         "placeholder": "# Title\n\nWrite your summary. You can use **bold**, lists and `code`.",
@@ -27409,19 +27532,8 @@
         "tooLong": "The note is longer than {{ max }} characters."
       },
       "profile": {
-        "title": "How the agent explains",
-        "close": "Close",
         "loading": "Loading the profile…",
         "loadError": "We could not load the profile.",
-        "save": "Save",
-        "saving": "Saving…",
-        "source": {
-          "conversation": "This profile belongs to this conversation.",
-          "default": "This is your default profile in the course.",
-          "system": "You are using the system profile."
-        },
-        "displayName": "Tutor name",
-        "displayNameHint": "Optional. Letters, numbers, spaces and . ' -",
         "displayNameInvalid": "Use only letters, numbers, spaces and . ' -",
         "tone": {
           "label": "Tone",
@@ -27449,10 +27561,111 @@
           "normal": "Normal"
         },
         "instructions": "Instructions",
-        "instructionsHint": "Optional. How you prefer it to explain; they do not change the agent's rules.",
-        "saveAsDefault": "Also use it as my default profile",
-        "resetConversation": "Back to default",
-        "reset": "Back to the system profile"
+        "instructionsHint": "Optional. How you prefer it to explain; they do not change the notebook's rules."
+      },
+      "usage": {
+        "interactions": "Interactions {{ remaining }}/{{ limit }}",
+        "resets": "Resets {{ when }}",
+        "ownKey": "Your key",
+        "reset": {
+          "today": "today {{ time }}",
+          "tomorrow": "tomorrow {{ time }}",
+          "weekday": "on {{ day }} {{ time }}",
+          "date": "on {{ day }}"
+        },
+        "dailyCap": "Daily cap {{ remaining }}/{{ limit }}"
+      },
+      "credits": {
+        "amount": "{{ amount }} credits",
+        "help": "Credits do not renew on their own: your teacher tops them up."
+      },
+      "key": {
+        "addOwn": "Add my key to have no limit",
+        "providerMismatch": "Your key does not work with this course's model. You need a key from: {{ providers }}.",
+        "manage": "Check my keys",
+        "someProvider": "your provider",
+        "reason": {
+          "invalid_key": "the key is not valid",
+          "rate_limited": "the provider limited the requests",
+          "timeout": "the provider took too long",
+          "quota_exhausted": "your key ran out of quota",
+          "other": "provider error"
+        },
+        "noCourseModel": "The course has no model for the notebook yet."
+      },
+      "labels": {
+        "manage": "Labels",
+        "title": "Labels",
+        "intro": "Organize your own sources with labels. Deleting a label does not delete the sources: it only takes the label off.",
+        "newLabel": "New label",
+        "create": "Create",
+        "list": "Your labels",
+        "usage": "Sources with this label: {{ count }}",
+        "rename": "Rename",
+        "renameAria": "Rename the label {{ name }}",
+        "renameLabel": "New name for {{ name }}",
+        "delete": "Delete",
+        "deleteAria": "Delete the label {{ name }}",
+        "confirmTitle": "Delete “{{ name }}”?",
+        "confirmDelete": "It is taken off your sources (in use: {{ count }}); the sources are not deleted.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "We could not save the change. Check your connection and try again.",
+        "emptyTitle": "You have no labels yet",
+        "emptyBody": "Create one to group your sources, for example “midterm” or “Assignment 2”.",
+        "problem": {
+          "empty": "Type a name.",
+          "tooLong": "Use up to {{ max }} characters.",
+          "duplicate": "You already have a label with that name."
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "close": "Close settings",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "tabs": {
+          "assistant": "Assistant",
+          "key": "Key and model"
+        },
+        "assistant": {
+          "name": "Name",
+          "nameHint": "Optional. How the assistant introduces itself. Letters, numbers, spaces and . ' -",
+          "everywhere": "Use in all my conversations",
+          "everywhereHint": "When off, it only applies to this conversation.",
+          "everywhereDefault": "The default conversation always applies it to all of them.",
+          "reset": "Reset from scratch",
+          "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
+        },
+        "resetConfirm": {
+          "title": "Reset from scratch?",
+          "message": "The name, your instructions and what you chose for tone, way of explaining, depth and length are cleared. Once you save, the assistant goes back to its base settings.",
+          "messageConversation": "What is set only for this conversation is cleared. Once you save, it follows the settings of all your conversations again.",
+          "messageInherited": "This conversation already uses the settings of all your conversations. To go back to the base, turn on “Use in all my conversations” before saving.",
+          "confirm": "Reset from scratch"
+        },
+        "leaveConfirm": {
+          "title": "Leave the settings?",
+          "message": "To manage your keys you will go to your profile. Whatever you did not save here is lost.",
+          "confirm": "Go to my keys"
+        },
+        "key": {
+          "label": "Which key answers",
+          "course": "Course key",
+          "courseCredits": "credits {{ amount }}",
+          "own": "My key",
+          "ownSummary": "No course interactions or credits · daily cap {{ cap }}",
+          "ownMissing": "You have not added a key in your profile yet.",
+          "periodHint": "Switching keys does not reset your interactions of the period.",
+          "soon": "Soon you will be able to choose which key answers.",
+          "model": "Model with your key",
+          "modelHint": "Only the models your teacher enabled for student keys.",
+          "keysTitle": "Your keys",
+          "keysHint": "Add, change or remove your keys from your profile.",
+          "manage": "Manage my keys"
+        }
       }
     }
   },
@@ -27813,6 +28026,10 @@
       "notStarted": "The attempt never started: no academic time was consumed.",
       "startAgain": "Back to the challenge",
       "recheck": "Check again",
+      "startFailures": {
+        "PRACTICAL_BUG_FIX_BASELINE_NOT_READY": "The challenge is not ready to start yet: the teacher still has to finish preparing it. Try again in a few minutes.",
+        "PRACTICAL_STUDENT_GIT_NOT_CONFIGURED": "To start this attempt you need to link your GitHub account. Link it in your settings and try again."
+      },
       "reasons": {
         "PREPARATION_TIMEOUT": "Repository preparation exceeded the 2-minute limit.",
         "PROVIDER_TERMINAL_FAILURE": "The Git provider rejected the repository creation.",
@@ -30000,6 +30217,9 @@
         "node": "Node"
       },
       "noMatches": "No element matches the search or the filters.",
+      "emptySearch": "No section or node is called “{{ query }}”",
+      "emptyHint": "Try another name or clear the filters.",
+      "clearSearch": "Clear search",
       "clearFilters": "Clear filters",
       "summaryHeading": "The student has to complete",
       "summaryNone": "No prerequisites · 0 selected",
@@ -30078,6 +30298,7 @@
       "search": "Search by name",
       "searchPlaceholder": "Item name…",
       "type": "Item type",
+      "allTypes": "All types",
       "emptyFilter": "No item matches the search or the filter.",
       "columns": {
         "icon": "Item",
@@ -30090,7 +30311,8 @@
         "SHIELD": "Shield",
         "BOOST_XP": "XP boost",
         "BOOST_COINS": "Coin boost"
-      }
+      },
+      "allowedCount": "{{ count }} of {{ total }} allowed"
     },
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
@@ -31143,6 +31365,9 @@
       "unitPicked": "{{ n }} in the rule",
       "leafOrder": "prerequisite {{ n }} of the rule",
       "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
+      "cardsHint": "Check what has to be completed first. The arrow opens or closes a section.",
+      "elementsOne": "{{ tag }} · 1 element",
+      "elementsMany": "{{ tag }} · {{ n }} elements",
       "expandAria": "Show the content of “{{ name }}”",
       "collapseAria": "Hide the content of “{{ name }}”",
       "collapsedCount": "{{ n }} items",
@@ -38753,8 +38978,33 @@
             "lastMonths": "Last {{ count }} months",
             "lastOneYear": "Last year",
             "lastYears": "Last {{ count }} years",
-            "yearOption": "Year {{ year }}"
-          }
+            "yearOption": "Year {{ year }}",
+            "lastWeekOne": "Last week",
+            "lastWeeksMany": "Last {{ count }} weeks",
+            "lastMonthOne": "Last month",
+            "lastMonthsMany": "Last {{ count }} months",
+            "lastYearOne": "Last year",
+            "lastYearsMany": "Last {{ count }} years",
+            "view": "View"
+          },
+          "changeColumn": "Change vs. previous week",
+          "accumulatedColumn": "Accumulated XP",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Change vs. previous month",
+          "changeColumnYear": "Change vs. previous year",
+          "monthColumn": "Month",
+          "yearColumn": "Year",
+          "noDataMonth": {
+            "title": "No XP in these months yet",
+            "description": "Once you earn XP, you will see it here month by month."
+          },
+          "noDataYear": {
+            "title": "No XP in these years yet",
+            "description": "Once you earn XP, you will see it here year by year."
+          },
+          "periodSummary": "{{ range }}, through {{ to }}"
         },
         "error": {
           "title": "We couldn't load the summary",
@@ -39165,7 +39415,7 @@
       "list": "List",
       "emptyTitle": "No records to display",
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
-      "empty": "There are no records in this view yet.",
+      "empty": "There are no movements yet.",
       "loaded": "Loaded records: {{ count }}.",
       "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
       "more": "Load more",
@@ -39428,11 +39678,72 @@
         "failed": "We could not read the Market pools. The rest of the screen still applies.",
         "noun": "pools"
       }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Initial allocation",
+        "PROFESSOR": "Given by your teacher",
+        "ADMIN": "Top-up",
+        "MARKET": "Market purchase"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Teacher allocation"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Code agent",
+        "other": "AI use"
+      },
+      "received": "Credits received",
+      "other": "Movement",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unit": "credits",
+      "noun": "movements",
+      "capped": "Showing the last {{ count }} movements. Use the date filter to see earlier ones."
+    },
+    "marketPools": {
+      "title": "Market packages",
+      "description": "Each package reserves part of the course credits so students can buy it with coins in Market.",
+      "create": "Create a package in Market",
+      "loading": "Loading the packages…",
+      "noun": "packages",
+      "packageTitle": "Package of {{ credits }} credits",
+      "packageUnknown": "Package without a defined size",
+      "available": "Available",
+      "capacity": "Total quota: {{ total }} credits",
+      "sold": "Sold",
+      "soldValue": "{{ count }} packages",
+      "state": {
+        "CLOSING": "Closing",
+        "CLOSED": "Closed"
+      },
+      "replenish": "Extend quota",
+      "replenishFor": "Extend quota: {{ title }}",
+      "packages": "Packages to add",
+      "packagesUnit": "packages",
+      "packagesHint": "You will add {{ total }} credits to the quota.",
+      "packagesRequired": "Enter how many packages you want to add.",
+      "packagesInvalid": "Enter a whole number of packages, from 1 to {{ max }}.",
+      "packagesExceeds": "You are about to add {{ total }} credits and the course has {{ available }} available. Lower the number of packages.",
+      "submit": "Extend",
+      "submitting": "Extending…",
+      "replenished": "Quota extended: {{ total }} more credits in Market.",
+      "replenishFailed": "We could not extend the quota. Try again in a few minutes.",
+      "empty": {
+        "title": "There are no credit packages in Market yet",
+        "description": "Creating a package in Market reserves part of the course credits, and students can buy it with coins."
+      },
+      "loadError": {
+        "title": "We could not show the packages",
+        "description": "Try again in a few minutes."
+      },
+      "forbidden": "You do not have access to the Market packages of this course."
     }
   },
   "courseAiCredits": {
     "title": "Credits",
-    "description": "View balances and manage your students’ credit allocations.",
+    "description": "The AI credits of the course: how many there are, who you gave them to and the packages in Market.",
     "studentTitle": "Student credits",
     "studentDescription": "Current balance, availability and student history in this course.",
     "readOnly": "You can view this information, but cannot change it.",
@@ -39473,27 +39784,28 @@
       "unknownName": "Student name unavailable",
       "namesUnavailable": "Names could not be loaded. Amounts are still available.",
       "cost": "Spent in the period (USD)",
-      "consumed": "Consumed",
+      "consumed": "Used",
       "domains": "On what",
       "moreDomains": "+{{ count }}",
       "alert": "Status",
       "actions": "Actions",
-      "charge": "Add credits",
-      "chargeFor": "Add credits to {{ name }}",
+      "charge": "Give credits",
+      "chargeFor": "Give credits to {{ name }}",
       "noLimit": "In this course credits do not limit AI use.",
       "noMatches": "No student in the list matches the search.",
-      "creditsTitle": "Credits per student",
-      "allocated": "Allocated",
+      "creditsTitle": "Students",
+      "allocated": "Received",
       "available": "Available",
       "noRecords": "No credit account",
       "noRecordsValue": "—",
-      "noStudents": "No students to show",
+      "noStudents": "Once the course has active students, you will see their credits here.",
       "status": {
         "overspent": "Spent more than allocated"
       },
       "noUsage": "No AI use in the period",
       "accounting": "Accounting balance",
-      "managedNote": "The course is in managed mode: the accounting balance may include frozen or restricted credits, so it is not what each student can use now. That is on each student detail."
+      "managedNote": "The course is in managed mode: the accounting balance may include frozen or restricted credits, so it is not what each student can use now. That is on each student detail.",
+      "emptyTitle": "There are no students yet"
     },
     "reservation": {
       "original": "Original amount",
@@ -39504,7 +39816,7 @@
       "students": "Students",
       "activity": "Activity",
       "history": "History",
-      "balanceTitle": "Current balance",
+      "balanceTitle": "Student credits",
       "balanceHint": "Current balance; date filters do not affect it.",
       "exactBalance": "Exact balance details",
       "exactHint": "View amounts with all decimal places.",
@@ -39527,14 +39839,12 @@
       "updated": "Updated: {{ date }}"
     },
     "balance": {
-      "title": "Course credits",
-      "hint": "Current balance of every student account.",
       "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
-      "title": "Distribute credits",
+      "title": "Give credits",
       "allocation": "Set allocated total",
-      "topUp": "Add credits",
+      "topUp": "Give these credits?",
       "topUpDescription": "Adds the amount to what each student already has allocated.",
       "allocationDescription": "Replaces each student's allocated total. It can lower it down to the minimum their usage allows.",
       "amountAllocation": "New allocated total per student",
@@ -39543,15 +39853,15 @@
       "confirmReason": "Reason: {{ reason }}",
       "retryAllocation": "Review and retry the same allocation",
       "operation": "Operation",
-      "amount": "Credits to add per student",
+      "amount": "Credits per student",
       "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
       "reason": "Comments",
       "allocationHint": "Replaces the total of each selected student; it does not add to the previous one. Selecting all includes the whole course, regardless of the search or the page.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
-      "review": "Review top-up",
-      "confirm": "Add Credits",
+      "review": "Review",
+      "confirm": "Give credits",
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
@@ -39563,7 +39873,7 @@
       "reasonRequired": "Write a comment for a top-up.",
       "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
-      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} are still available; review the amount or the students.",
       "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
       "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
       "retryAfter": "Try again in {{ seconds }} seconds.",
@@ -39580,27 +39890,39 @@
       "searchPlaceholder": "Type a name",
       "noMatches": "No active student matches the search.",
       "noStudents": "There are no active students in the course yet. Students whose enrollment is pending do not receive credits.",
-      "unconfiguredTitle": "You cannot distribute credits yet",
-      "unconfigured": "The course has no Credits budget yet.",
+      "unconfiguredTitle": "You cannot give credits yet",
+      "unconfigured": "The course has no credits yet. Ask an administrator to assign them.",
       "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
       "allChosen": "All active students selected ({{ count }})",
       "moreSelected": "and {{ count }} more",
       "remove": "Remove {{ name }}",
-      "incrementHint": "The same amount is added to each selected student. Select all includes the entire course, regardless of search or page.",
-      "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
+      "incrementHint": "The same amount is added to what each chosen student already has. Choosing everyone includes the whole course, regardless of the search or the page.",
+      "confirmIncrement": "{{ count }} student(s) × {{ credits }} credits = {{ total }} credits. Reason: {{ reason }}",
       "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
-      "retryOperation": "Review and retry the same top-up"
+      "retryOperation": "Review and retry the same top-up",
+      "unit": "credits",
+      "clearSearch": "Clear the search",
+      "exceedsAvailable": "You are about to give {{ total }} credits and the course has {{ available }} available. Lower the amount or choose fewer students.",
+      "splitAll": "Split everything equally",
+      "splitSummary": "{{ count }} students × {{ credits }} = {{ total }} credits · {{ leftover }} left over",
+      "splitTooSmall": "The {{ available }} available credits are not enough to give at least 10 to each of the {{ count }} students.",
+      "splitTooMany": "The course has more than {{ max }} active students: give credits by groups, choosing up to {{ max }} at a time.",
+      "splitReason": "Equal split"
     },
     "refresh": "Refresh data",
     "pool": {
-      "title": "Course budget",
-      "total": "Total budget in Credits",
-      "distributable": "Credits available to distribute",
-      "unconfigured": "The course budget is not configured yet. An administrator has to configure it before credits can be shared."
+      "title": "Course credits",
+      "total": "Total",
+      "distributable": "Available",
+      "unconfigured": "Ask an administrator to assign credits to the course so you can give them out.",
+      "allocated": "Given out",
+      "market": "In Market",
+      "unconfiguredTitle": "The course has no credits yet",
+      "loadError": "We could not show the course credits"
     },
     "discard": {
       "title": "Leave without sending what you typed?",
-      "message": "There are credit amounts, comments or references not sent yet. If you leave, they are lost.",
+      "message": "There are amounts or comments not sent. If you leave, they are lost.",
       "confirm": "Leave and discard",
       "keepEditing": "Keep editing"
     },
@@ -39613,48 +39935,24 @@
   },
   "myAiCredits": {
     "title": "My AI credits",
-    "description": "How much you have left to use AI assistance in this course.",
-    "balanceTitle": "Your balance",
-    "available": "Available",
-    "availableHint": "Credits you can still use.",
-    "allocated": "Allocated",
-    "consumed": "Consumed",
-    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
-    "blocked": {
-      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
-      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
-    },
+    "description": "The credits you have to use the Tutor and the Code agent in this course.",
+    "balanceTitle": "Your credits",
+    "available": "You have",
+    "allocated": "You received",
+    "consumed": "You used",
     "updated": "Updated: {{ date }}",
-    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
-      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
       "empty": "There are no movements yet.",
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "unit": "credits",
       "filters": "Filter movements by date",
-      "emptyRange": "There are no movements in those dates.",
-      "kinds": {
-        "allocation": "Course allocation",
-        "topUp": "Top-up",
-        "usage": "Assistance use",
-        "refund": "Credits refunded",
-        "extraCharge": "Extra charge",
-        "confirmed": "Cost confirmed",
-        "reservation": "Reservation",
-        "other": "Recorded movement"
-      },
-      "notes": {
-        "refund": "The use cost less than estimated",
-        "extraCharge": "The use cost more than estimated",
-        "confirmed": "No change to your credits"
-      }
+      "emptyRange": "There are no movements in those dates."
     },
-    "spendableHint": "Credits you can use now with the AI assistance.",
-    "accountingHint": "Includes frozen or restricted credits you cannot use yet.",
-    "checking": "Checking…",
-    "availableUnverifiedHint": "We could not confirm the course mode: this balance may include restricted credits."
+    "usage": {
+      "title": "What you used your credits on",
+      "caption": "Credits used per feature",
+      "emptyTitle": "You have not used credits yet",
+      "emptyDescription": "When you use the Tutor or the Code agent, you will see here what you used them on."
+    }
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",
@@ -43432,6 +43730,7 @@
     },
     "newCases": {
       "title": "New test cases",
+      "updateTemplate": "Update the text to copy",
       "intro": "New cases for «{{ name }}». The rubric does not change.",
       "count": "How many cases?",
       "whoLabel": "Who writes the conversations?",
@@ -43793,7 +44092,38 @@
       "livesMany": "{{ count }} lives",
       "livesToTake": "Lives it takes",
       "livesToRecover": "Lives it gives back",
-      "livesWarning": "Some students may not have the lives it needs."
+      "livesWarning": "Some students may not have the lives it needs.",
+      "kindContent": "Content",
+      "kindSubsection": "Subsection",
+      "kindMilestone": "Milestone"
+    },
+    "reviewStep": {
+      "title": "Review and create the challenge",
+      "hint": "See how it looks. «Change» takes you back to its step.",
+      "publishTitle": "Published on save",
+      "publishBody": "Students see it as soon as you create it.",
+      "toDraft": "Keep as draft",
+      "draftTitle": "Stays as a draft",
+      "draftBody": "Students will not see it until you publish it.",
+      "toPublish": "Publish on save",
+      "errorTitle": "We could not create the challenge",
+      "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
+      "changeLabel": "Change {{ step }}",
+      "icon": "Icon",
+      "statement": "Statement",
+      "noStatement": "No statement",
+      "difficultyXp": "{{ difficulty }} · {{ xp }} XP",
+      "thresholdOf": "{{ value }} out of {{ max }}",
+      "lives": "Lives",
+      "itemsOff": "Not allowed",
+      "opens": "Opens",
+      "opensOnPublish": "When published",
+      "closes": "Closes",
+      "noClose": "No closing date",
+      "prerequisites": "Prerequisites",
+      "questions": "Questions",
+      "create": "Create challenge",
+      "saveDraft": "Save draft"
     },
     "review": {
       "name": "Name",
@@ -43859,7 +44189,8 @@
           "label": "Configured",
           "detail": "{{ count }} questions · {{ total }} pts",
           "detailOne": "1 question · {{ total }} pts",
-          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts"
+          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
+          "detailDrawOne": "Each student receives {{ draw }} of {{ count }} question · {{ total }} pts"
         },
         "invalid": {
           "label": "Unfinished",
@@ -43907,7 +44238,9 @@
         "navigationForward": "Sequential navigation",
         "correctionShown": "Shows the correction at the end",
         "correctionHidden": "Shows only the grade"
-      }
+      },
+      "alreadyLinkedTitle": "This challenge is already in the roadmap",
+      "alreadyLinked": "This challenge is already linked to node “{{ name }}” in this roadmap."
     },
     "actions": {
       "addToCourse": "Add to the course",
@@ -43942,7 +44275,18 @@
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
     "content": {
+      "missing": {
+        "questions": "Add at least one question.",
+        "points": "Check the points."
+      },
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
+      "practicalWizard": {
+        "title": "How the practical challenge is built",
+        "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
+        "technologyMissing": "Choose at least one technology.",
+        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "buildInEditor": "Build in the editor"
+      },
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {
@@ -44017,6 +44361,139 @@
       "timeLimit": "Time per attempt",
       "ai": "AI use",
       "inheritAll": "Use challenge values"
+    },
+    "subtitle": "Added to “{{ section }}”. Fields marked * are required.",
+    "basics": {
+      "title": "What challenge will you create?",
+      "heading": "Challenge details",
+      "requiredLegend": "Fields marked * are required.",
+      "useExisting": "Use an existing one",
+      "required": "required",
+      "optional": "optional",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g.: Queries with JOIN",
+      "titleRequired": "Give the challenge a title.",
+      "typeLabel": "Type",
+      "typeRequired": "Choose whether it is theoretical or practical.",
+      "theoreticalTitle": "Theoretical",
+      "theoreticalDescription": "Questions. Closed ones grade themselves; open ones are graded by you or the AI.",
+      "practicalTitle": "Practical",
+      "practicalDescription": "The student writes code. The tests you define grade it.",
+      "descriptionLabel": "Instructions",
+      "descriptionPlaceholder": "Write what the student has to do. You can use bold, lists and links.",
+      "iconLabel": "Icon",
+      "iconDefault": "{{ name }} · default",
+      "changeIcon": "Change icon",
+      "chosenTitle": "Chosen challenge",
+      "chosenRules": "The course uses its rules as they are.",
+      "change": "Change",
+      "createNew": "Create a new one"
+    },
+    "missing": {
+      "title": "The challenge title is missing.",
+      "type": "The challenge type is missing.",
+      "titleAndType": "The challenge title and type are missing.",
+      "existing": "Choose the challenge first."
+    },
+    "iconDrawer": {
+      "title": "Choose an icon",
+      "subtitle": "It is the image that identifies the challenge in the course.",
+      "current": "Chosen now",
+      "grid": "Icons",
+      "confirm": "Use this icon"
+    },
+    "existingDrawer": {
+      "title": "Use an existing challenge",
+      "subtitle": "Its rules are already set: the course uses them as they are.",
+      "searchLabel": "Search challenge",
+      "searchPlaceholder": "Search by name",
+      "filterLabel": "Filter by type",
+      "theoretical": "Theoretical",
+      "practical": "Practical",
+      "listLabel": "Existing challenges",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "You have no challenges to reuse yet.",
+      "confirm": "Use this challenge",
+      "pagination": {
+        "noun": "challenges",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Existing challenges pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      }
+    },
+    "courseStep": {
+      "title": "When it opens",
+      "description": "By default the student sees it and can start it as soon as you publish it.",
+      "opens": "Opens",
+      "opensHint": "Empty: opens when published.",
+      "closes": "Closes (optional)",
+      "closesHint": "Empty: no closing date.",
+      "prerequisite": "Prerequisite",
+      "prerequisiteNone": "No prerequisites",
+      "prerequisiteSome": "With prerequisites",
+      "mandatory": "Mandatory",
+      "mandatoryHint": "It counts to complete the unit and in the ranking.",
+      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "prerequisitesTitle": "Prerequisites",
+      "summaryOne": "Has to complete 1 element first: {{ names }}",
+      "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
+      "summaryAny": "Has to complete any of these {{ count }} elements first: {{ names }}",
+      "modeLabel": "Has to complete"
+    },
+    "rulesStep": {
+      "title": "Challenge rules",
+      "description": "They come with default values. Change only what you need.",
+      "resetDefaults": "Reset to default values",
+      "difficultyLabel": "Difficulty",
+      "difficulty": {
+        "BASIC": "Easy",
+        "MEDIUM": "Medium",
+        "ADVANCED": "Hard"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Passes with more than {{ value }} out of {{ max }}.",
+      "thresholdAtLeast": "Passes with {{ value }} or more out of {{ max }}.",
+      "thresholdRange": "The mark goes from 0 to {{ max }}.",
+      "gradingLabel": "How it is graded",
+      "itemsLabel": "Store items",
+      "itemsAllow": "Allow",
+      "itemsDeny": "Do not allow",
+      "itemsTitle": "Allowed items",
+      "attemptsTitle": "Attempts and time",
+      "livesLabel": "Lives",
+      "lives": {
+        "NONE": "Takes no lives",
+        "STANDARD": "Takes a life on a fail",
+        "RECOVERY": "Gives lives back instead of taking them"
+      },
+      "retriesLabel": "Attempts without losing a life",
+      "retriesNone": "None",
+      "time": {
+        "none": "No limit",
+        "minutes": "{{ minutes }} minutes",
+        "hour": "1 hour",
+        "hours": "{{ hours }} hours",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Only applies if you set a time.",
+      "summary": {
+        "retries": "{{ count }} attempts without losing a life",
+        "noRetries": "no attempt without losing a life",
+        "time": "{{ time }} per attempt",
+        "noTime": "no time limit"
+      },
+      "aiTitle": "Artificial intelligence",
+      "aiSummary": "AI tutor and evaluator",
+      "missing": {
+        "threshold": "Check the pass mark.",
+        "items": "Choose at least one allowed item.",
+        "other": "Check the rules."
+      }
     }
   },
   "gitLocalClone": {
@@ -45527,7 +46004,54 @@
     },
     "detail": {
       "back": "Rooms of the course",
-      "loading": "Loading the room"
+      "loading": "Loading the room",
+      "summaryTitle": "Summary",
+      "commission": "House commission",
+      "commissionHint": "of what the losing team loses",
+      "match": "Match",
+      "matchWithFlor": "To {{ n }} points, with flor",
+      "matchWithoutFlor": "To {{ n }} points, without flor",
+      "range": "{{ min }} to {{ max }}",
+      "maxCashOut": "Maximum cash-out",
+      "maxPayoutSpin": "Maximum payout per spin",
+      "maxPayoutRound": "Maximum payout per round",
+      "ofBudget": "{{ percent }} % of the bank budget",
+      "overBudget": "Over the bank",
+      "betTypes": "Bet types",
+      "betTypesCount": "{{ n }} of {{ total }}",
+      "argentineTime": "Argentine time",
+      "sessionsPerDay": "Sessions per day",
+      "sessionsValue": "Up to {{ n }} per student",
+      "idleTruco": "Outside a match",
+      "bank": "Bank",
+      "trucoBank": "Does not play: it only takes the commission",
+      "perTurn": "Per turn",
+      "plays": "Plays",
+      "toBet": "To bet",
+      "flor": "Flor",
+      "withFlor": "With flor",
+      "withoutFlor": "Without flor",
+      "betGroup": {
+        "straight": "Straight",
+        "simple": "Even-money",
+        "dozens": "Dozen and column"
+      },
+      "notOffered": "Not offered",
+      "payout": "{{ n }} to 1",
+      "noCap": "Up to the bet per spin",
+      "columnType": "Bet type",
+      "columnPayout": "Payout",
+      "columnCap": "Cap per spin",
+      "betsCaption": "Roulette bet types by group, with what each one pays and its cap per spin",
+      "rulesTitle": {
+        "roulette": "Bet types and payouts",
+        "blackjack": "Table rules",
+        "truco": "Match rules"
+      },
+      "openSessions": "Sessions already open keep the settings they started with: your changes apply to the next ones.",
+      "pausedNotice": "The room is paused: it takes no new sessions or bets. Whoever was playing can only cash out their chips.",
+      "beforePublish": "Before publishing",
+      "bankShort": "The bank does not cover the maximum payout per {{ per }}: it needs {{ need }} coins and the budget is {{ budget }}. Raise the bank budget or lower the maximum bet."
     },
     "status": {
       "draft": "Draft",
@@ -45713,52 +46237,187 @@
       "paused": "Room paused",
       "deleted": "Room deleted",
       "created": "Room created as a draft",
-      "saved": "Changes saved"
+      "saved": "Changes saved",
+      "editRoom": "Edit room",
+      "publishRoom": "Publish room",
+      "pauseRoom": "Pause room",
+      "deleteRoom": "Delete room",
+      "publishTitle": "Publish the room?",
+      "publishMessage": "Students will see it in the list of rooms and can play during its hours.",
+      "publishConfirm": "Publish",
+      "pauseTitle": "Pause the room?",
+      "pauseMessage": "It will take no new sessions or bets. Whoever is playing can only cash out. You can publish it again whenever you want.",
+      "pauseConfirm": "Pause"
     },
     "form": {
       "createTitle": "New room",
       "editTitle": "Edit room",
-      "createSubtitle": "Pick the game and a template, then adjust anything you want. The room stays a draft until you publish it.",
+      "createSubtitle": "Pick the game, start from a template and adjust what you want. The room stays a draft until you publish it.",
       "editSubtitle": "Changes do not affect the sessions that are already open.",
       "loading": "Loading the form",
+      "steps": {
+        "game": "Game",
+        "room": "Room",
+        "coins": "Coins",
+        "rules": "Rules",
+        "review": "Review"
+      },
+      "backTo": "Back to {{ step }}",
+      "nextTo": "Next: {{ step }}",
+      "stepInvalid": "Check the marked fields before going on.",
+      "gameTitle": "Which room do you want to open?",
       "game": "Game",
       "template": "Template",
-      "templateHint": "Changing the game or the template replaces the values of the form.",
+      "fixedTitle": "It cannot be changed",
+      "fixed": "The game and the template stay fixed once the room is created. Change the values in the next steps.",
+      "gameCard": {
+        "roulette": "Each student bets chips on numbers, colours or groups, against the bank of the course.",
+        "blackjack": "Each student plays their hand against the bank: whoever gets closest to 21 without going over wins.",
+        "truco": "Matches between students. The bank does not play: it can keep a commission."
+      },
+      "gameTag": {
+        "banked": "Against the bank",
+        "players": "Between students"
+      },
       "difficulty": {
         "easy": "Easy",
         "medium": "Medium",
         "hard": "Hard"
       },
+      "difficultyWhy": {
+        "easy": "Low bets and rules in favour of the student.",
+        "medium": "Medium bets.",
+        "hard": "High bets and rules in favour of the bank."
+      },
+      "tierFacts": "Buy-in from {{ min }} to {{ max }} coins, bets up to {{ bet }} chips.",
+      "tierFactsTruco": "{{ mode }}, {{ stake }} coins per player, {{ commission }} % commission.",
+      "infoLabel": "More information",
+      "roomTitle": "Room details",
       "name": "Room name",
+      "nameCount": "{{ n }} of {{ max }} characters",
+      "sessionsPerDay": "Sessions per day",
+      "scheduleBlock": "When it is played",
+      "allDay": "Open all day",
+      "allDayOn": "Students can come in at any time.",
+      "allDayOff": "Sessions only open within the schedule.",
       "opensAt": "Opens at",
       "closesAt": "Closes at",
-      "scheduleHint": "Leave both times empty to keep it open all day.",
       "hour": "Hour",
       "minute": "Minutes",
+      "coinsTitle": "How much goes in and out",
+      "coinsTrucoTitle": "How much is played",
+      "buyInBlock": "Buy-in and cash-out",
+      "betsBlock": "Bets",
+      "bank": {
+        "covered": "A round can pay up to {{ need }} coins; the bank budget ({{ budget }}) covers it.",
+        "short": "A round can pay up to {{ need }} coins and the bank budget is {{ budget }}: you will not be able to publish it like this.",
+        "notConfigured": "The course has no bank yet: set it up before publishing the room.",
+        "unknown": "We could not read the bank of the course: if it falls short, you will see it when publishing."
+      },
+      "rulesTitle": {
+        "roulette": "Roulette rules",
+        "blackjack": "Blackjack rules",
+        "truco": "Truco rules"
+      },
+      "timesBlock": "Times",
+      "tableBlock": "Table",
+      "playsBlock": "Allowed plays",
+      "matchBlock": "Match",
+      "betTypesBlock": "Bet types and payouts",
+      "betTable": {
+        "label": "Bet types",
+        "type": "Type",
+        "payout": "Pays",
+        "cap": "Cap per spin",
+        "payoutOf": "Payout of {{ type }}",
+        "capOf": "Cap of {{ type }}",
+        "payoutUnit": "to 1"
+      },
+      "reviewTitle": "Review the room",
+      "review": {
+        "template": "Template",
+        "name": "Name",
+        "buyIn": "Buy-in",
+        "bet": "Bet",
+        "offered": "Bets offered",
+        "offeredValue": "{{ n }} of {{ total }}",
+        "table": "Table",
+        "tableValue": "{{ seats }} seats · {{ decks }} decks",
+        "plays": "Double / split / insure",
+        "soft17": "Hits on soft 17",
+        "waitSeconds": "Table wait",
+        "none": "No"
+      },
+      "preview": {
+        "title": "How your students see it",
+        "sub": "It updates while you fill in the form.",
+        "unnamed": "Unnamed room",
+        "draft": "While it is a draft, only the teaching team sees it.",
+        "edit": "The changes show in the next session that opens."
+      },
+      "reading": {
+        "banked": "A student comes in with {{ buyIn }} and bets {{ bet }} per {{ per }}.",
+        "perSpin": "spin",
+        "perRound": "round",
+        "buyInRange": "{{ min }} to {{ max }} coins",
+        "betRange": "{{ min }} to {{ max }} chips",
+        "cashOut": "Once they reach {{ chips }} they can no longer bet and leave with all of them.",
+        "truco": "Each player puts in {{ stake }}. If their team wins, they get it back and add {{ each }}; if it loses, they are left with nothing.",
+        "trucoBank": "The bank keeps {{ coins }} per match.",
+        "trucoNoBank": "No commission: the bank neither wins nor loses."
+      },
       "unit": {
         "coins": "coins",
         "chips": "chips",
         "seconds": "seconds",
         "percent": "%"
       },
-      "hint": {
-        "seats": "From 1 to 5.",
-        "decks": "From 1 to 8.",
-        "bettingWindow": "From 5 to 120 seconds.",
-        "commission": "From 0 to 50%.",
-        "waitSeconds": "From 30 to 3600 seconds.",
-        "disconnectTolerance": "From 30 to 600 seconds.",
-        "stake": "It is also the buy-in of each player."
-      },
       "flor": {
         "label": "Flor",
         "yes": "With flor",
         "no": "Without flor"
       },
-      "betTypes": {
-        "hint": "Leave the payout empty to not offer that bet type. The maximum is optional.",
-        "payoutOf": "{{ type }}: pays (to 1)",
-        "maxBetOf": "{{ type }}: maximum per spin"
+      "tips": {
+        "template": "Fills in every value of the room. Easy: low bets and rules in favour of the student. Hard: high bets and rules in favour of the bank. You adjust whatever you want afterwards.",
+        "name": "It is what students see in the list of rooms. Up to 150 characters.",
+        "schedule": "Outside this schedule nobody can open a session, bet or sit at a table. Argentina time.",
+        "sessionsPerDay": "How many times a day each student can open a session in this room. The day is counted in Argentina time.",
+        "buyIn": "In coins of the student wallet. When opening a session they pick how many become chips; when leaving, every chip left goes back to their wallet.",
+        "minBuyIn": "The least a student has to turn into chips to open a session.",
+        "maxBuyIn": "The most they can turn into chips when opening a session.",
+        "maxCashOut": "When the chips of the session reach this amount, the student can no longer bet and has to leave. They take all their chips. It cannot be lower than the maximum buy-in.",
+        "bets": "In chips: one chip is worth one coin.",
+        "minBet": "The smallest bet accepted.",
+        "maxBet": "The largest bet accepted per round. Each bet reserves in the bank what it could pay.",
+        "maxBetPerSpin": "The sum of every bet of one spin. Each spin reserves in the bank what it could pay.",
+        "betType": "Turn off the bet types you do not want to offer.",
+        "payout": "How much it pays per chip bet, on top of returning it: «35 to 1» returns the chip and adds 35.",
+        "cap": "Cap of what can be bet on that type in one spin. Empty: only the maximum bet per spin limits it.",
+        "times": "How long each player is waited for before going on without them.",
+        "turnBlackjack": "If the student does not play their turn in time, they stand automatically.",
+        "turnTruco": "If the player does not play in time, the system plays for them: it declines the pending call or plays their lowest card.",
+        "idleTimeoutSeconds": "If the student does nothing for this long, the session closes and their chips go back to their wallet.",
+        "idleTruco": "If the student does nothing for this long, the session closes and their chips go back to their wallet. It does not apply during a match in play: there the disconnection tolerance counts.",
+        "bettingWindowSeconds": "Starts with the first bet of the round. When it ends, cards are dealt to those who bet; if everyone seated bet, they are dealt earlier.",
+        "seats": "How many students play at once at a table.",
+        "decks": "With more decks it is harder to keep count of the cards already played.",
+        "blackjackPayout": "What the student gets for a blackjack with their first two cards. 3 to 2 favours them; 6 to 5 favours the bank.",
+        "allowDouble": "With the first two cards, double the bet in exchange for a single extra card.",
+        "allowSplit": "Split two cards of the same value into two hands, once per round.",
+        "allowInsurance": "When the bank shows an ace, bet half the bet aside that it has blackjack.",
+        "dealerHitsSoft17": "With 17 counting an ace as 11, the bank draws another card instead of standing. Favours the bank.",
+        "mode": "How many players each team has. The match starts when the table is full.",
+        "points": "How many points the match is played to.",
+        "withFlor": "Three cards of the same suit are worth 3 points. Played without contraflor.",
+        "stake": "What each player puts in when sitting down; it is also their buy-in. If their team loses, they lose it; if it wins, they take their share of what the other team lost.",
+        "commissionPercent": "The part of what the losing team loses that the bank keeps.",
+        "waitSeconds": "If the table is not full within this time, it closes and every player gets their buy-in back.",
+        "disconnectToleranceSeconds": "If a player lets their turns pass for this long, their team loses the match."
+      },
+      "hint": {
+        "stake": "It is also the buy-in of each player.",
+        "range": "From {{ min }} to {{ max }}.",
+        "rangeUnit": "From {{ min }} to {{ max }} {{ unit }}."
       },
       "save": "Save changes",
       "create": "Create room",
@@ -45770,15 +46429,566 @@
         "blank": "Fill in this field.",
         "maxLength": "Use up to 150 characters.",
         "integer": "Enter a whole number, without decimals.",
-        "min": "It must be 1 or more.",
-        "range": "It is outside the allowed range.",
+        "range": "It must be between {{ min }} and {{ max }}.",
         "belowMin": "It cannot be lower than the minimum.",
         "belowBuyIn": "It cannot be lower than the maximum buy-in.",
-        "pair": "Fill in both the opening and the closing, or leave both empty.",
-        "noTypes": "Enable at least one bet type: set its payout.",
-        "typeCap": "It must be between the minimum bet and the maximum per spin."
+        "aboveBuyIn": "It cannot be higher than the maximum buy-in.",
+        "sameTime": "Opening and closing cannot be at the same time.",
+        "noTypes": "Enable at least one bet type.",
+        "typeCap": "It must be between the minimum bet and the maximum per spin.",
+        "server": "The server did not accept this value: check it."
+      }
+    },
+    "help": {
+      "roomEditor": {
+        "title": "New room",
+        "step1": "Pick the game, start from a template and adjust what you want."
       },
-      "clearSchedule": "Remove schedule"
+      "roomGame": {
+        "title": "Which room to open",
+        "step1": "The game stays fixed once the room is created. The template only fills in the values: you change them in the next steps."
+      },
+      "roomData": {
+        "title": "The room",
+        "step1": "How it shows in the list of rooms, when it can be played and how many times a day each student comes in."
+      },
+      "roomCoins": {
+        "title": "Coins",
+        "step1": "How much a student brings in and how much they can bet. Each bet reserves in the bank of the course what it could pay: to publish the room, the bank has to cover the payout of the largest bet."
+      },
+      "roomCoinsTruco": {
+        "title": "Truco coins",
+        "step1": "In truco the bank does not play: what one team loses goes to the other, minus the commission."
+      },
+      "roomRules": {
+        "title": "Rules",
+        "step1": "How long players are waited for and the rules of the game."
+      },
+      "roomReview": {
+        "title": "Review",
+        "step1": "The room is saved as a draft: students do not see it until you publish it from its detail."
+      }
+    },
+    "play": {
+      "actions": {
+        "play": "Play"
+      },
+      "backToRoom": "Back to room",
+      "backToRooms": "Back to rooms",
+      "roomDetailLabel": "Room details",
+      "roomsListLabel": "Course rooms",
+      "loadingSession": "Loading your session",
+      "lobby": {
+        "title": "Buy your chips to start",
+        "chipsExplain": "1 chip equals 1 coin. When you cash out, your remaining chips go back to your wallet.",
+        "sessionsWarning": "We could not check whether you already have an open session. You can start a new one or reload the page.",
+        "closedTitle": "This room is closed right now",
+        "closedSchedule": "This room is open from {{ schedule }} (Argentina time). Come back during that window to play.",
+        "closedGeneric": "This room is not accepting entries right now. Please come back later.",
+        "fixedStakeLabel": "Fixed match buy-in",
+        "fixedStakeHint": "In truco every player enters with the table fixed stake.",
+        "buyInLabel": "Choose how many coins to bring",
+        "buyInExactLabel": "Exact amount",
+        "buyInRangeHint": "Allowed: {{ range }} coins.",
+        "buyButton": "Buy chips",
+        "buying": "Buying chips…"
+      },
+      "waiting": {
+        "title": "Preparing your chips…",
+        "description": "We are confirming your entry with your wallet. This only takes a few seconds.",
+        "spinnerLabel": "Confirming chip purchase",
+        "announced": "Confirming your entry to prepare your chips.",
+        "timeoutError": "We have not received confirmation from your wallet yet. Try checking again.",
+        "retry": "Check again"
+      },
+      "rejected": {
+        "title": "Could not complete your entry",
+        "description": "Your wallet rejected the chip purchase, likely due to insufficient balance. Try a smaller amount or check your coins.",
+        "announced": "The chip purchase was rejected.",
+        "tryAgain": "Try another amount"
+      },
+      "active": {
+        "readyAnnounced": "Session ready with {{ chips }}."
+      },
+      "hud": {
+        "region": "Game bar",
+        "chipsLabel": "Your chips",
+        "chipsUnit": "chips",
+        "rules": "Rules",
+        "rulesTitle": "Room rules",
+        "closeRules": "Close rules",
+        "cashOut": "Cash out",
+        "cashingOut": "Cashing out…",
+        "cashOutTitle": "Cash out from this room?",
+        "cashOutMessage": "Your {{ chips }} will be credited as {{ coins }} to your wallet.",
+        "cashOutEmptyMessage": "You have no chips left to credit. The session will close.",
+        "cashOutConfirm": "Yes, cash out",
+        "cancel": "Keep playing"
+      },
+      "summary": {
+        "title": "Session summary",
+        "buyIn": "Buy-in",
+        "cashedOut": "Cashed out",
+        "net": "Net result",
+        "reasonLabel": "Close reason",
+        "statusPending": "Crediting coins…",
+        "statusCredited": "Coins credited",
+        "statusNoPayout": "Session closed",
+        "statusFailed": "Payout pending review",
+        "pendingHint": "Your coins are on their way to your wallet. You can wait here or go back to the rooms.",
+        "failedHint": "We could not credit your coins yet. Staff can review it and it retries automatically.",
+        "pendingAnnounced": "Cash-out requested. Crediting your coins.",
+        "closedAnnounced": "Session closed.",
+        "playAgain": "Play again"
+      },
+      "closeReason": {
+        "cashOut": "Voluntary cash-out",
+        "busted": "Out of chips",
+        "idle": "Closed due to inactivity",
+        "roomPaused": "Room paused by instructor",
+        "unenrolled": "Unenrolled from course",
+        "courseArchived": "Course archived"
+      },
+      "comingSoon": {
+        "rouletteTitle": "Roulette table coming soon",
+        "blackjackTitle": "Blackjack table coming soon",
+        "trucoTitle": "Truco table coming soon",
+        "description": "Your session is active and your chips are ready. The game table will be available shortly."
+      },
+      "savedPlays": {
+        "title": "My plays",
+        "nameLabel": "Save current play",
+        "namePlaceholder": "e.g. Safe dozens",
+        "saveAction": "Save",
+        "saving": "Saving…",
+        "loading": "Loading your saved plays",
+        "emptyTitle": "No saved plays yet",
+        "emptyDescription": "Set up your play and save it with a name to apply it in one tap in any room for this game.",
+        "apply": "Apply",
+        "renameLabel": "New play name",
+        "renameAria": "Rename {{ name }}",
+        "deleteAria": "Delete {{ name }}",
+        "saveRename": "Save name",
+        "cancel": "Cancel",
+        "deleteTitle": "Delete \"{{ name }}\"?",
+        "deleteMessage": "This saved play will be removed from all your devices.",
+        "deleteConfirm": "Delete",
+        "rouletteSummary": "{{ count }} bets · {{ chips }}",
+        "errors": {
+          "nameRequired": "Enter a name to save this play.",
+          "nameTooLong": "Name can be at most {{ max }} characters long.",
+          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another.",
+          "busy": "We are still saving your previous change. Wait a moment and try again."
+        }
+      },
+      "errors": {
+        "roomClosed": "This room is closed or paused right now.",
+        "sessionNotFound": "We could not find that session. Return to the room to start again.",
+        "sessionNotActive": "Your session is no longer active for playing.",
+        "limitReached": "You reached the allowed limit for this room or game.",
+        "betOutOfLimits": "The amount is outside the limits of this room.",
+        "tableNotFound": "We could not find that table. Try sitting down again.",
+        "notYourTurn": "It is not your turn at the table yet.",
+        "tableStateConflict": "You cannot do that while a hand or match is in progress.",
+        "savedPlayNameTaken": "You already have a saved play with that name. Choose another.",
+        "savedPlayNotFound": "That saved play no longer exists. Your list has been refreshed.",
+        "savedPlayVersionConflict": "That play changed on another device. Your list has been refreshed so you can try again."
+      }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAYS 3 TO 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAYS 6 TO 5",
+      "blackjackDealerRuleStand17": "Dealer draws to 16 and stands on all 17s",
+      "blackjackDealerRuleHitSoft17": "Dealer draws to 16 and hits soft 17",
+      "blackjackInsurance": "INSURANCE PAYS 2 TO 1",
+      "roulettePlaceBets": "Place your bets",
+      "rouletteNoMoreBets": "No more bets",
+      "fallbackNotice": "2D view active because WebGL is not available in this browser."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Green",
+        "red": "Red",
+        "black": "Black"
+      },
+      "wheel": {
+        "spinning": "Spinning the wheel…"
+      },
+      "croupier": {
+        "resultReady": "Winning number",
+        "sessionEnded": "Session ended"
+      },
+      "window": {
+        "timerLabel": "Time left to place bets",
+        "restartedNoBets": "30 seconds passed with no bets. Starting a new betting window: place your bets."
+      },
+      "history": {
+        "label": "Recent winning numbers",
+        "title": "Last 10:",
+        "empty": "No spins yet in this session.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Roulette betting board",
+        "gridLabel": "European roulette betting spots",
+        "totalBet": "Total wagered",
+        "availableChips": "Available chips",
+        "limitsLine": "Bet: {{ min }} to {{ max }} chips",
+        "twoToOne": "2:1",
+        "dozen1": "1st 12 (1–12)",
+        "dozen2": "2nd 12 (13–24)",
+        "dozen3": "3rd 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "EVEN",
+        "oddShort": "ODD",
+        "redShort": "RED",
+        "blackShort": "BLACK",
+        "straightName": "Straight {{ n }}",
+        "dozenName": "Dozen {{ n }}",
+        "columnName": "Column {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, no chips",
+        "cellAriaDisabled": "{{ name }}, disabled in this room",
+        "payoutTooltip": "Pays {{ payout }} to 1",
+        "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
+        "disabledTooltip": "This bet type is not enabled in this room.",
+        "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
+      },
+      "controls": {
+        "chipRack": "Chip denomination selector",
+        "chipAria": "{{ chips }} chip",
+        "modeLabel": "Board click mode",
+        "modePlace": "Place",
+        "modeRemove": "Remove"
+      },
+      "actions": {
+        "spin": "Spin",
+        "spinning": "Spinning…",
+        "clear": "Clear",
+        "repeat": "Repeat last",
+        "double": "Double"
+      },
+      "validation": {
+        "empty": "Place at least one chip on the board to spin.",
+        "typeDisabled": "That bet type is not enabled in this room.",
+        "invalidSelection": "The selected spot is not valid for that bet type.",
+        "belowMinBet": "Each bet must be at least {{ min }}.",
+        "aboveTypeCap": "That bet exceeds the maximum cap for its bet type.",
+        "aboveSpinCap": "Total wager exceeds the maximum of {{ max }} per spin.",
+        "insufficientChips": "Your {{ chips }} cannot cover that bet.",
+        "maxBetsReached": "You can place up to {{ max }} distinct bets per spin."
+      },
+      "notices": {
+        "lockedDuringSpin": "Wait for the current spin to finish before changing your bets.",
+        "savedPlayCannotApply": "Could not apply \"{{ name }}\": {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "No more bets! Spinning the wheel.",
+        "boardCleared": "Board cleared.",
+        "lastRepeated": "Repeated your last bet layout.",
+        "boardDoubled": "Doubled all bets on the board.",
+        "savedPlayApplied": "Saved play \"{{ name }}\" applied and ready to spin.",
+        "resultWon": "Landed on {{ number }} {{ color }}. You won {{ chips }}.",
+        "resultLost": "Landed on {{ number }} {{ color }}. You lost {{ chips }}.",
+        "resultPush": "Landed on {{ number }} {{ color }}. You broke even."
+      },
+      "errors": {
+        "bankInsufficient": "The room bank cannot cover the maximum payout of this play. Try lowering your wager."
+      }
+    },
+    "truco": {
+      "checkingSeat": "Checking if you are already seated at a table…",
+      "streamReconnecting": "Reconnecting to the live table…",
+      "tableRegion": "Truco table",
+      "tableEmpty": "No cards have been played in this hand yet.",
+      "controlsRegion": "Hand cards and turn actions",
+      "yourCards": "Your cards",
+      "turnTimeoutNote": "If your turn expires, the server plays automatically for you.",
+      "cardLabel": "{{ number }} of {{ suit }}",
+      "playCardAria": "Play {{ card }} (key {{ key }})",
+      "teamNumber": "Team {{ team }}",
+      "manoBadge": "First",
+      "turnBadge": "Turn",
+      "yourTurnBadge": "Your turn",
+      "trickRow": "Trick {{ trick }}",
+      "trickShort": "Trick {{ trick }}",
+      "tricksSummaryLabel": "Cards played per trick",
+      "parda": "Tie",
+      "envidoWonByYou": "Envido: you won with {{ points }}",
+      "envidoWonByPlayer": "Envido: Player {{ seat }} won with {{ points }}",
+      "badges": {
+        "points": "To {{ points }} pts",
+        "withFlor": "With flor",
+        "withoutFlor": "No flor",
+        "stake": "Stake: {{ stake }}"
+      },
+      "suits": {
+        "espadas": "Swords",
+        "bastos": "Clubs",
+        "oros": "Coins",
+        "copas": "Cups"
+      },
+      "seats": {
+        "you": "You",
+        "player": "Player {{ seat }}",
+        "empty": "Open seat",
+        "rosterTitle": "Players at the table",
+        "rosterLabel": "Table seats and teams",
+        "cardsLeft": "{{ count }} cards"
+      },
+      "join": {
+        "title": "Take a seat at a Truco table",
+        "teamLabel": "Team preference (optional)",
+        "teamAny": "Any team",
+        "teamOne": "Team 1 (odd seats)",
+        "teamTwo": "Team 2 (even seats)",
+        "teamHint": "Team 1 takes odd seats and Team 2 takes even seats.",
+        "quickTitle": "Quick match",
+        "quickDescription": "Sit at the first open table or start a new one for your group.",
+        "findTable": "Find a table",
+        "joining": "Joining table…",
+        "codeTitle": "Join with a code",
+        "codeDescription": "If a classmate already opened a table, enter their invite code.",
+        "codeLabel": "Invite code",
+        "codePlaceholder": "E.g. AB12CD34",
+        "codeHint": "{{ length }} uppercase letters or digits (A–Z, 0–9).",
+        "codeInvalidChars": "Use only letters (A–Z) and digits (0–9).",
+        "codeTooShort": "The code must be {{ length }} characters long.",
+        "joinByCode": "Join with code"
+      },
+      "waiting": {
+        "title": "Waiting room",
+        "subtitle": "Share the code or QR with your classmates. The match starts as soon as every seat is filled.",
+        "tableNote": "Waiting for players to fill all seats…",
+        "deadlineLabel": "Wait time remaining",
+        "deadlineExpired": "Wait time expired",
+        "codeLabel": "Invite code",
+        "copyCode": "Copy code",
+        "copyLink": "Copy invite link",
+        "copied": "Copied",
+        "qrLabel": "Link to join Truco table {{ code }}",
+        "seatsLabel": "Waiting seats",
+        "seatsCount": "Seats ({{ current }} / {{ total }})",
+        "seatReady": "Ready",
+        "seatOpen": "Open",
+        "leave": "Leave table",
+        "leaving": "Leaving…",
+        "leftAnnounced": "You left the waiting table.",
+        "seatsAnnounced": "{{ current }} of {{ total }} players seated."
+      },
+      "status": {
+        "handNumber": "Hand {{ hand }}",
+        "handValue": "Hand worth {{ value }}",
+        "manoIs": "First: {{ player }}",
+        "yourTurn": "It is your turn!",
+        "otherTurn": "Player {{ seat }}'s turn",
+        "turnTimerLabel": "Turn timer",
+        "turnTimerExpired": "Turn time expired"
+      },
+      "groups": {
+        "response": "Respond to call",
+        "envido": "Envido & Flor",
+        "truco": "Truco",
+        "mazo": "Fold hand"
+      },
+      "actions": {
+        "playCard": "Play card",
+        "envido": "Envido",
+        "realEnvido": "Real envido",
+        "faltaEnvido": "Falta envido",
+        "flor": "Flor",
+        "truco": "Truco",
+        "retruco": "Retruco",
+        "valeCuatro": "Vale cuatro",
+        "quiero": "Accept (Quiero)",
+        "noQuiero": "Decline (No quiero)",
+        "mazo": "Fold hand (Mazo)"
+      },
+      "calls": {
+        "envido": "Envido!",
+        "realEnvido": "Real envido!",
+        "faltaEnvido": "Falta envido!",
+        "flor": "Flor!",
+        "truco": "Truco!",
+        "retruco": "Retruco!",
+        "valeCuatro": "Vale cuatro!",
+        "quiero": "Accepted!",
+        "noQuiero": "Declined",
+        "mazo": "Folded"
+      },
+      "scoreboard": {
+        "title": "Scoreboard",
+        "region": "Truco match scoreboard",
+        "us": "Us",
+        "them": "Them",
+        "target": "To {{ points }}",
+        "malas": "Malas (1–15)",
+        "buenas": "Buenas (16–30)",
+        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (to {{ target }} points)"
+      },
+      "mazoConfirm": {
+        "title": "Fold this hand?",
+        "message": "Your team concedes this hand for {{ value }} point(s) and the next hand is dealt.",
+        "confirm": "Yes, fold hand",
+        "cancel": "Keep playing"
+      },
+      "abandon": {
+        "button": "Abandon match",
+        "leaving": "Abandoning…",
+        "title": "Abandon the match?",
+        "message": "If you abandon now, your team immediately loses the match and forfeits your stake.",
+        "confirm": "Yes, abandon match",
+        "cancel": "Keep playing"
+      },
+      "end": {
+        "wonBadge": "Victory",
+        "lostBadge": "Defeat",
+        "wonTitle": "You won!",
+        "lostTitle": "You lost",
+        "wonSubtitle": "Great match! The pot has been split across your team and will be credited to your wallet.",
+        "lostSubtitle": "They took this one. You can review your session summary or play another match.",
+        "finalScore": "Final score",
+        "potLabel": "Net pot won",
+        "perWinnerLabel": "Net gain per player",
+        "commissionLabel": "Room commission",
+        "viewSummary": "View session summary",
+        "loadingSummary": "Updating session…",
+        "wonAnnounced": "Your team won the Truco match!",
+        "lostAnnounced": "Your team lost the Truco match."
+      },
+      "announcements": {
+        "call": "{{ player }} called {{ call }}",
+        "newHand": "New hand {{ hand }} dealt."
+      }
+    },
+    "blackjack": {
+      "joining": "Taking a seat at the Blackjack table…",
+      "retrySit": "Try again",
+      "tableHeader": "Table · {{ occupied }}/{{ total }} seats",
+      "streamDisconnected": "Live table connection was lost. Reconnect to see the latest moves.",
+      "reconnect": "Reconnect",
+      "tableRegion": "Blackjack table",
+      "seatsRegion": "Table seats",
+      "controlsRegion": "Blackjack controls",
+      "total": "Total {{ total }}",
+      "cardLabel": "{{ rank }} of {{ suit }}",
+      "handNumber": "Hand {{ number }}",
+      "insuranceBadge": "Insurance: {{ chips }}",
+      "suits": {
+        "spades": "spades",
+        "hearts": "hearts",
+        "diamonds": "diamonds",
+        "clubs": "clubs"
+      },
+      "dealer": {
+        "title": "Dealer",
+        "waiting": "Waiting for bets",
+        "cardsAria": "Dealer cards",
+        "holeCard": "Face-down hole card"
+      },
+      "seat": {
+        "you": "You",
+        "player": "Player {{ number }}",
+        "empty": "Seat {{ number }} open",
+        "numberShort": "Seat {{ number }}",
+        "mySeatLabel": "Your seat: {{ number }}",
+        "leaving": "Leaving after round",
+        "sittingOut": "Sitting out this round",
+        "noBetYet": "No bet yet"
+      },
+      "hand": {
+        "doubled": "Doubled"
+      },
+      "phase": {
+        "waiting": "Waiting for bets",
+        "betting": "Betting open",
+        "playing": "Playing"
+      },
+      "timer": {
+        "bettingLabel": "Betting countdown",
+        "turnLabel": "Turn countdown",
+        "expired": "Time expired"
+      },
+      "turn": {
+        "activeBadge": "Current turn",
+        "yours": "Your turn",
+        "other": "Player {{ number }}'s turn",
+        "dealerPlaying": "Dealer playing",
+        "waitNote": "Wait for the current turn to finish.",
+        "yourTurnAnnounced": "It is your turn at the Blackjack table."
+      },
+      "bet": {
+        "windowOpen": "Choose your chips before betting closes",
+        "waitingHint": "Place a bet to open the next round",
+        "bettorsAria": "Players who already placed a bet",
+        "alreadyBet": "Already bet:",
+        "placedBadge": "Bet {{ chips }}",
+        "confirmed": "Your bet of {{ chips }} is on the table. Waiting for other seats…",
+        "chipsAria": "Chip selector",
+        "addChipAria": "Add {{ amount }} chip",
+        "min": "Min",
+        "max": "Max",
+        "clear": "Clear",
+        "amountLabel": "Your bet",
+        "rangeHint": "Between {{ min }} and {{ max }} chips.",
+        "repeat": "Repeat bet ({{ chips }})",
+        "submit": "Place bet",
+        "betting": "Placing bet…",
+        "notEnoughChips": "You do not have enough chips for the minimum bet. You can cash out from the top bar.",
+        "validation": {
+          "invalidAmount": "Enter a valid bet greater than zero.",
+          "belowMinBet": "The minimum bet for this room is {{ min }} chips.",
+          "aboveMaxBet": "The maximum bet for this room is {{ max }} chips.",
+          "insufficientChips": "You do not have enough chips for that bet."
+        }
+      },
+      "actions": {
+        "barAria": "Available actions on your turn",
+        "buttonAria": "{{ action }} (shortcut {{ key }})",
+        "shortcutHint": "Keyboard shortcuts: H Hit · S Stand · D Double · P Split · I Insurance",
+        "hit": "Hit",
+        "stand": "Stand",
+        "double": "Double",
+        "split": "Split",
+        "insurance": "Insurance"
+      },
+      "outcome": {
+        "win": "Win",
+        "lose": "Lose",
+        "push": "Push",
+        "blackjack": "Blackjack",
+        "bust": "Bust"
+      },
+      "settlement": {
+        "region": "Round result",
+        "title": "Round settled",
+        "dealerSummary": "Dealer finished on {{ total }}",
+        "announced": "Round settled. Dealer finished on {{ dealerTotal }}. Your outcome: {{ outcomes }}. Net: {{ net }}.",
+        "tableAnnounced": "Round settled. Dealer finished on {{ dealerTotal }}."
+      },
+      "savedPlays": {
+        "cannotApplyNow": "You can only apply a saved bet while the table is accepting bets."
+      },
+      "leave": {
+        "button": "Leave table",
+        "leavingButton": "Leaving table…",
+        "confirmTitle": "Leave the table with a hand in play?",
+        "confirmMessage": "Your active hand will stand automatically and your seat will be released once the round ends.",
+        "confirmAction": "Yes, leave table",
+        "cancel": "Keep playing",
+        "leftTitle": "You left the table",
+        "leftDescription": "Your chips are still in your session. You can take a seat again or cash out from the top bar.",
+        "rejoin": "Sit back down",
+        "leftAnnounced": "You left the Blackjack table.",
+        "leavingAnnounced": "Your hand stood automatically and you will leave once the round finishes."
+      },
+      "errors": {
+        "bankInsufficient": "The course bank cannot cover that bet right now. Try a smaller amount.",
+        "betOutOfLimits": "That amount is outside this table's allowed limits.",
+        "limitReached": "You reached the room limit or the table hit its live connection limit.",
+        "tableStateConflict": "The table state changed and does not allow that action right now."
+      }
     }
   },
   "studentTour": {
@@ -45879,6 +47089,233 @@
         "title": "Any questions left?",
         "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
       }
+    }
+  },
+  "studentKeys": {
+    "title": "Student keys",
+    "intro": {
+      "admin": "Lets each student use their own key or plan in challenges with the Assisted mode.",
+      "teacher": "Lets your students use their own key or plan in challenges with the Assisted mode."
+    },
+    "tutorNote": {
+      "admin": "The Socratic tutor never uses student keys: it always answers with the organization's or the teacher's models.",
+      "teacher": "The Socratic tutor never uses student keys: it answers with your key or the organization's."
+    },
+    "main": {
+      "on": "On",
+      "off": "Off",
+      "lockedByAgent": "Off: code agent turned off",
+      "lockedByOrg": "Turned off by the organization"
+    },
+    "fallback": {
+      "legend": "If the student's key does not work",
+      "system": {
+        "label": "Answer with my key or the organization's",
+        "hint": "The student always gets an answer. First your key (if you turned it on in this course), then the organization's."
+      },
+      "student": {
+        "label": "Do not answer: the student has to fix their key",
+        "hint": "Nothing of yours or the organization's is spent."
+      },
+      "warning": {
+        "title": "In this mode, if the student's key fails, there is no AI.",
+        "body": "The assistant does not answer with your key or the organization's: the student continues the challenge without help until they fix their key."
+      }
+    },
+    "notice": {
+      "agentOff": {
+        "title": "The code agent is turned off in the organization",
+        "body": {
+          "admin": "Without it there is no Assisted mode: student keys were turned off and cannot be turned on or changed until you turn the code agent on. The configured providers and models are kept.",
+          "teacher": "Without it there is no Assisted mode, so there are no student keys. The organization's administrator turns it on."
+        },
+        "link": "Go to LLM models"
+      },
+      "orgOff": {
+        "title": "The organization has student keys turned off",
+        "body": "While they stay off, no course can use them. If you need them, ask the organization's administrator."
+      },
+      "off": {
+        "title": {
+          "admin": "Student keys are turned off for the organization",
+          "teacher": "Student keys are turned off in this course"
+        },
+        "body": {
+          "admin": "No student can use their key in the IDE: every turn uses the organization's models. Keys already stored are not deleted and work again if you turn them on.",
+          "teacher": "Your students use your key (if you turned it on) or the organization's. Keys they already stored are not deleted."
+        }
+      }
+    },
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "providers": {
+      "title": "Providers",
+      "hint": {
+        "admin": "Pick one to see and enable its models.",
+        "teacher": "The ones the organization enabled. Pick one to see and enable its models in your course."
+      },
+      "filter": {
+        "enabled": "Enabled only",
+        "all": "All"
+      },
+      "auth": {
+        "apiKey": "API key",
+        "chatgptAccount": "ChatGPT Plus/Pro account"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "count": "{{ enabled }} of {{ total }} models enabled",
+      "empty": {
+        "title": {
+          "admin": "No providers enabled for student keys",
+          "teacher": "No providers enabled in this course"
+        },
+        "body": {
+          "admin": "Choose \"All\" to turn one on.",
+          "teacher": "Choose \"All\" to turn on one of those the organization enabled."
+        }
+      },
+      "columns": {
+        "provider": "Provider",
+        "auth": "Authentication",
+        "state": "Status"
+      },
+      "select": "View models",
+      "selected": "Selected"
+    },
+    "models": {
+      "title": "{{ provider }} models",
+      "hint": {
+        "admin": "Models from the organization's {{ provider }} credentials.",
+        "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
+        "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
+      },
+      "providerState": {
+        "admin": {
+          "on": "Enabled for student keys",
+          "off": "Disabled for student keys"
+        },
+        "teacher": {
+          "on": "Enabled in this course",
+          "off": "Disabled in this course"
+        }
+      },
+      "providerOff": {
+        "admin": "{{ provider }} is disabled for student keys. Its models are not offered to any student even if they are enabled.",
+        "teacher": "{{ provider }} is disabled in this course. Its models are not offered to any student."
+      },
+      "search": {
+        "label": "Search model",
+        "placeholder": "Search in {{ provider }}"
+      },
+      "addFromProviders": "Add models in LLM providers",
+      "add": "Add model",
+      "count": "{{ count }} models",
+      "columns": {
+        "order": "Order",
+        "model": "Model",
+        "retention": "Retention",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "toggle": {
+        "on": "Disable {{ model }}",
+        "off": "Enable {{ model }}"
+      },
+      "needsAcceptance": "Accept the retention in Details to enable it.",
+      "lastEnabled": "Keep at least one model enabled or turn off student keys for the course.",
+      "details": "Details",
+      "moveUp": "Move {{ model }} up",
+      "moveDown": "Move {{ model }} down",
+      "noResults": "No model matches \"{{ query }}\"",
+      "clearSearch": "Clear search"
+    },
+    "view": {
+      "group": "View",
+      "list": "List",
+      "listTitle": "Show as list",
+      "cards": "Cards",
+      "cardsTitle": "Show as cards"
+    },
+    "retention": {
+      "title": "Provider retention",
+      "badge": {
+        "none": "No retention",
+        "accepted": "Accepted",
+        "pending": "Not accepted yet"
+      },
+      "text": {
+        "FORCED_NO_STORE": "It does not store or train on what it receives, according to its data policy.",
+        "NOT_VISIBLE_TO_OWNER": "It may store what it receives, but the key's owner cannot see it.",
+        "OWNER_VISIBLE_POSSIBLE": "What it receives may stay visible to the account owner, for example in their history.",
+        "UNKNOWN": "We do not know how it retains it."
+      },
+      "accept": "I accept that this model receives the students' code and questions.",
+      "acceptedByAdmin": "The organization's administrator accepted it."
+    },
+    "probe": {
+      "legend": "How we check that the student's key works",
+      "models": {
+        "label": "Ask for the model list (free)",
+        "hint": "With the student's key we ask the provider which models it can use. It costs nothing."
+      },
+      "chat": {
+        "label": "Send a test message (minimal cost)",
+        "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
+      }
+    },
+    "drawer": {
+      "subtitle": "Model details",
+      "provider": "Provider",
+      "state": "Status",
+      "order": "Order",
+      "orderValue": "{{ position }} of {{ total }}",
+      "close": "Close"
+    },
+    "catalog": {
+      "addTitle": "Add a Codex model",
+      "addSubtitle": "Organization catalog",
+      "idLabel": "Codex model id",
+      "idHint": "Letters, numbers and . _ : - (up to 160). It starts disabled.",
+      "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
+      "duplicate": "{{ model }} is already in the organization's catalog.",
+      "addSubmit": "Add to catalog",
+      "remove": "Remove from catalog",
+      "removeConfirm": {
+        "title": "Remove {{ model }} from the catalog?",
+        "message": "Courses that use it will see it as not valid and their students move to the next model on the list. It cannot be undone.",
+        "confirm": "Remove"
+      }
+    },
+    "toast": {
+      "mainOn": "Student keys turned on.",
+      "mainOff": "Student keys turned off.",
+      "saved": "Changes saved.",
+      "added": "{{ model }} added to the catalog. Accept the retention in Details to enable it.",
+      "removed": "{{ model }} removed from the catalog."
+    },
+    "introMore": {
+      "admin": "Each teacher then decides which providers and models their course uses.",
+      "teacher": "You can only choose among the providers and models the organization enabled."
+    },
+    "info": {
+      "label": "More information"
+    },
+    "providerOff": {
+      "title": "Remove {{ provider }} from the course?",
+      "message": "{{ primary }} students use it as their main key and {{ backup }} as a backup. They will stop using this provider.",
+      "confirm": "Remove"
+    },
+    "errors": {
+      "needOneModel": "The course needs at least one enabled model. Keep another one on or turn student keys off.",
+      "noModels": "The organization has no models enabled for this course.",
+      "modelGone": "That model is no longer available. Refresh the screen."
     }
   }
 }

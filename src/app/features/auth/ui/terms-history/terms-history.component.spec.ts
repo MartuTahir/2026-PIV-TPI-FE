@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -162,6 +163,64 @@ describe('TermsHistoryComponent', () => {
     const root = elementOf(fixture);
     expect(rows(fixture)).toHaveLength(3);
     expect(root.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('lists the current version once even when the history also returns it', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({
+        value: historyPage([
+          { ...ENTRY, versionCode: 'v2', status: 'ACTIVE', retiredAt: null },
+          ENTRY,
+        ]),
+      }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    const titles = rows(fixture).map(row => row.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toContain('termsHistory.currentEntryTitle');
+  });
+
+  it('keeps the layout and the pager while another page loads, without its old rows', async () => {
+    const state = signal<{ value?: HistoryPage; isLoading?: boolean }>({
+      value: { ...historyPage([ENTRY]), totalElements: 50, totalPages: 5 },
+    });
+    const live: FakeResource<HistoryPage> = {
+      value: () => state().value,
+      isLoading: () => state().isLoading ?? false,
+      error: () => undefined,
+      hasValue: () => state().value !== undefined,
+      reload: vi.fn(() => true),
+    };
+    const fixture = await createFixture({ history: live });
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveLength(1);
+
+    // Like httpResource when its request changes: loading, with no value until the page arrives.
+    state.set({ isLoading: true });
+    fixture.detectChanges();
+
+    const root = elementOf(fixture);
+    expect(root.querySelector('.srow.stacked')).not.toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    // The rows of the page being left are not offered while the next one loads.
+    expect(rows(fixture)).toHaveLength(0);
+  });
+
+  it('puts the title on top and the versions under it when there are versions', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked .version-list')).not.toBeNull();
+  });
+
+  it('keeps the plain row, without stacking, when there is nothing to list', async () => {
+    const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked')).toBeNull();
   });
 
   it('lists just the current version when there is nothing retired', async () => {

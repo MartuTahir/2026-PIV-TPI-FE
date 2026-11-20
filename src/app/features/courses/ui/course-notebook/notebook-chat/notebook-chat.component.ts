@@ -15,10 +15,10 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCoinCounter,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -27,10 +27,19 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { AutoGrowTextareaDirective } from '../../../../../core/ui/auto-grow-textarea/auto-grow-textarea.directive';
 import { AppTimePipe } from '../../../../../core/format';
 import { AgentSourcesComponent } from '../../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../../data-access/agent-chat.models';
-import { NotebookFailure } from '../notebook.state';
+import { NotebookLane } from '../../../data-access/notebook.models';
+import { NotebookCounter, NotebookKeyNotice } from '../../../data-access/notebook-usage';
+import { NotebookFailure, NotebookFailureDetail } from '../notebook.state';
+
+/** Reasons a student's key fails that have a sentence of their own (424, 4.107.0). */
+const KEY_FAILURE_SENTENCES = ['invalid_key', 'rate_limited', 'quota_exhausted'];
+
+/** Reasons a student's key fails that have their own words in the general sentence. */
+const KEY_FAILURE_REASONS = ['invalid_key', 'rate_limited', 'timeout', 'quota_exhausted'];
 
 /** The id that stands for the implicit, default conversation, which the backend does not list. */
 export const DEFAULT_CONVERSATION = '';
@@ -45,10 +54,11 @@ export const DEFAULT_CONVERSATION = '';
   imports: [
     AgentSourcesComponent,
     AppTimePipe,
+    AutoGrowTextareaDirective,
     GenericButton,
     GenericButtonStyle,
+    GenericBadge,
     GenericCallout,
-    GenericCoinCounter,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -72,10 +82,29 @@ export class NotebookChatComponent {
   readonly queued = input(false);
   readonly failure = input<NotebookFailure | null>(null);
   readonly failureDetail = input<string | null>(null);
+  /** Translation key of the neutral message of a `policy` failure. */
+  readonly policyMessageKey = input<string | null>(null);
   readonly canRetry = input(false);
   readonly canSend = input(false);
-  readonly remaining = input(0);
-  readonly dailyQuota = input(0);
+  /** What the header counts: interactions left, an own key with no limit, or nothing. */
+  readonly counter = input<NotebookCounter>({ kind: 'none' });
+  /** Whose limit counts now: the course interactions, or the daily cap of the own key. */
+  readonly lane = input<NotebookLane>('COURSE');
+  /** "Configuración" is open: its button says so (`aria-expanded`). */
+  readonly settingsOpen = input(false);
+  /** When the interactions start over, already written ("mañana 00:00"). */
+  readonly resetsLabel = input('');
+  /** Credits left as the backend wrote them; `null` hides the chip. */
+  readonly credits = input<string | null>(null);
+  readonly keyNotice = input<NotebookKeyNotice | null>(null);
+  /** Providers whose key serves the course, already joined. */
+  readonly courseProviders = input('');
+  /** The student's own keys, in their profile. */
+  readonly keysLink = input('');
+  /** What the last failed question carried (when it starts over, which key failed and why). */
+  readonly failureInfo = input<NotebookFailureDetail | null>(null);
+  /** Until when nothing can be sent, already written; empty when nothing blocks. */
+  readonly blockedLabel = input('');
   readonly selectedCount = input(0);
   readonly outOfQuestions = input(false);
   readonly noSourceSelected = input(false);
@@ -109,10 +138,12 @@ export class NotebookChatComponent {
   readonly clearChat = output<void>();
   /** Saves a summary of the agent as an own note. */
   readonly saveSummary = output<AgentChatMessage>();
-  /** Opens the tutor profile of the conversation on screen. */
-  readonly openProfile = output<void>();
+  /** Opens "Configuración": the assistant of the conversation on screen and the key. */
+  readonly openSettings = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  /** The counter only shows once the question nears the limit: until then it is noise. */
+  protected readonly nearLimit = computed(() => this.draft().length >= this.maxLength * 0.8);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
   protected readonly heading = computed(
@@ -123,8 +154,37 @@ export class NotebookChatComponent {
 
   protected readonly composerDisabled = computed(
     () =>
-      this.sending() || this.outOfQuestions() || this.noSourceSelected() || this.tooManySources(),
+      this.sending() ||
+      this.outOfQuestions() ||
+      this.noSourceSelected() ||
+      this.tooManySources() ||
+      this.blockedLabel() !== '',
   );
+
+  /**
+   * The sentence of a 429: the course interactions, or the daily cap of the own key. The lane of
+   * the error wins over the one on screen, which may be older.
+   */
+  protected readonly limitKey = computed(() =>
+    (this.failureInfo()?.lane ?? this.lane()) === 'STUDENT_KEY'
+      ? 'courses.notebook.chat.dailyCapLimit'
+      : 'courses.notebook.chat.interactionLimit',
+  );
+
+  /** "Tu key de OpenAI fue rechazada…": one sentence per reason, or the general one. */
+  protected readonly keyFailureText = computed(() => {
+    const info = this.failureInfo();
+    const provider = info?.provider ?? this.i18n.t('courses.notebook.key.someProvider');
+    if (info?.reason && KEY_FAILURE_SENTENCES.includes(info.reason)) {
+      return this.i18n.t(`courses.notebook.chat.keyFailedReason.${info.reason}`, { provider });
+    }
+    const reason =
+      info?.reason && KEY_FAILURE_REASONS.includes(info.reason) ? info.reason : 'other';
+    return this.i18n.t('courses.notebook.chat.keyFailed', {
+      provider,
+      reason: this.i18n.t(`courses.notebook.key.reason.${reason}`),
+    });
+  });
 
   constructor() {
     // The newest message is always in view: a long answer or a new turn scrolls the log down.

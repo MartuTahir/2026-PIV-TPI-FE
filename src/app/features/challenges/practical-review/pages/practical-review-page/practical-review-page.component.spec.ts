@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, Observable, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { PendingCorrectionQueue } from '../../../../courses/data-access/pending-correction-queue';
@@ -505,7 +505,7 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
-    it('shows which key graded from the Practical correction', async () => {
+    it('reads the Practical correction when a criterion was graded by the AI', async () => {
       await openTeacher({
         ...DELIVERED,
         criteria: [
@@ -515,18 +515,11 @@ describe('PracticalReviewPageComponent', () => {
       await answerDelivery();
       await answerSummary();
       await answerName();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush({
-        attempt_id: 'a1',
-        status: 'COMPLETED',
-        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
-      });
+      // Its grading plan can carry AI criteria the Motor result lacks.
+      http
+        .expectOne(PRACTICAL('a1', 'correction'))
+        .flush({ attempt_id: 'a1', status: 'COMPLETED' });
       await tick();
-
-      expect(fixture.componentInstance.gradedWith()).toEqual({
-        credentialScope: 'PERSONAL',
-        modelId: 'gpt-x',
-        fallbackReason: null,
-      });
     });
 
     it('does not read the Practical correction when no criterion was graded by the AI', async () => {
@@ -536,7 +529,6 @@ describe('PracticalReviewPageComponent', () => {
       await answerName();
 
       http.expectNone(PRACTICAL('a1', 'correction'));
-      expect(fixture.componentInstance.gradedWith()).toBeNull();
     });
 
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
@@ -2132,6 +2124,7 @@ describe('PracticalReviewPageComponent', () => {
 
   describe('code review', () => {
     const REVIEWS = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
+    const REVIEWER_CARD = '/api/users/profile/teacher-1/mini';
 
     it('reads the published rounds from the student route, never the teacher one', async () => {
       await openReady();
@@ -2274,6 +2267,19 @@ describe('PracticalReviewPageComponent', () => {
       reread.flush(gradesBody());
       await tick();
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+
+      // The round names its reviewer: the profile card gives the name and photo shown.
+      http.expectOne(REVIEWER_CARD).flush({
+        id: 'teacher-1',
+        first_names: 'Ana',
+        last_names: 'Pérez',
+        avatar_url: 'https://cdn.test/ana.png',
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewers().get('teacher-1')).toEqual({
+        name: 'Ana Pérez',
+        avatarUrl: 'https://cdn.test/ana.png',
+      });
     });
 
     it('publishes without asking for a grade when the teacher left it empty', async () => {
@@ -2288,6 +2294,10 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+      // A card that cannot be read leaves the reviewer as the generic "Teacher".
+      http.expectOne(REVIEWER_CARD).flush(null, { status: 500, statusText: 'Server Error' });
+      await tick();
+      expect(fixture.componentInstance.reviewers().size).toBe(0);
     });
 
     it('does not publish while the draft is still being read', async () => {
@@ -2325,6 +2335,7 @@ describe('PracticalReviewPageComponent', () => {
       // The tray floats on its own, outside the tabs, with the count of comments waiting.
       const pill = (fixture.nativeElement as HTMLElement).querySelector('app-review-bar .pill');
       expect(pill?.textContent).toContain('practicalReview.code.review.tray.pendingOne');
+      http.expectOne(REVIEWER_CARD);
     });
 
     it('does not read the grade revisions in student mode', async () => {
@@ -3144,6 +3155,11 @@ describe('PracticalReviewPageComponent', () => {
   });
 
   describe('code section', () => {
+    // The worktree tree scrolls its current file into view; jsdom does not implement it.
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
     const openCode = async (): Promise<void> => {
       await openReady();
 
@@ -3176,6 +3192,22 @@ describe('PracticalReviewPageComponent', () => {
         http.expectNone(PRACTICAL('a1', 'inline/result'));
       },
     );
+
+    it('does not report the files as loading before they are asked for', async () => {
+      await openCode();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      http.expectNone(PRACTICAL('a1', 'submission/files'));
+      expect(fixture.componentInstance.codeState()).toBe('ready');
+
+      fixture.componentInstance.filesNeeded.set(true);
+      await tick();
+      const files = http.expectOne(PRACTICAL('a1', 'submission/files'));
+      expect(fixture.componentInstance.codeState()).toBe('loading');
+      files.flush({ attempt_id: 'a1', files: [{ path: 'Main.java', content: 'class A {}' }] });
+      await tick();
+      expect(fixture.componentInstance.codeState()).toBe('ready');
+    });
 
     it.each([404, 503])(
       'keeps project reads usable when challenge metadata fails with %s',

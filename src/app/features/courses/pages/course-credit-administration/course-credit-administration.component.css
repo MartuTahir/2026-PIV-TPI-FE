@@ -58,6 +58,21 @@
   color: var(--tpi-text-secondary);
 }
 
-.field-error {
-  color: var(--tpi-danger);
+.search {
+  max-inline-size: 32rem;
+  min-width: 0;
+}
+
+/* The equal split and its explanation sit above the recipients they fill. */
+.split {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }

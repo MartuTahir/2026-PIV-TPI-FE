@@ -244,6 +244,20 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
+  it('mounts the student keys tab under the AI area, for the course professor', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/student-keys',
+    );
+    if (!route?.loadComponent) throw new Error('student keys is not lazy loaded');
+    const { CohortAiStudentKeysPageComponent } =
+      await import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component');
+
+    expect(route.canActivate).toEqual([cohortProfessorGuard]);
+    expect(route.data?.['section']).toBe('student-keys');
+    expect(await route.loadComponent()).toBe(CohortAiStudentKeysPageComponent);
+    expect(es.t('courses.routes.studentKeys.title')).toBe('Keys de alumnos');
+  });
+
   it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const progress = children.find(child => child.path === 'progress');

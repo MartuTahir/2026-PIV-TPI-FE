@@ -1,11 +1,13 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { SubmissionDiff, SubmissionFile } from '../../data-access/attempt-feedback.models';
+import { AuthoringWorktreeComponent } from '../../../practical-challenges/ui/authoring-worktree/authoring-worktree.component';
 import { CODE_TOKENIZER, SubmissionCodeViewerComponent } from './submission-code-viewer.component';
 
 const CALCULATOR_PATCH = [
@@ -70,6 +72,8 @@ describe('SubmissionCodeViewerComponent', () => {
   };
 
   beforeEach(() => {
+    // The worktree tree scrolls its current file into view; jsdom does not implement it.
+    Element.prototype.scrollIntoView = vi.fn();
     TestBed.configureTestingModule({
       imports: [SubmissionCodeViewerComponent],
       providers: [
@@ -128,8 +132,8 @@ describe('SubmissionCodeViewerComponent', () => {
     expect(text()).toContain('practicalReview.code.summary');
     expect(box('src/Calculator.java')).not.toBeNull();
     expect(box('src/Stats.java')).not.toBeNull();
-    expect(root.querySelectorAll('.tree-file').length).toBe(3);
-    expect(root.querySelectorAll('.tree-folder').length).toBe(2);
+    expect(root.querySelector('app-authoring-worktree')).not.toBeNull();
+    expect(component().treePaths()).toHaveLength(3);
     expect(box('src/Calculator.java')?.querySelector('.stat-add')?.textContent).toContain('2');
     expect(box('src/Calculator.java')?.querySelector('.stat-del')?.textContent).toContain('1');
   });
@@ -184,6 +188,32 @@ describe('SubmissionCodeViewerComponent', () => {
     expect(box('src/Calculator.java')).toBeNull();
   });
 
+  it('ignores a folder picked in the tree and keeps the file on screen', () => {
+    fixture.componentRef.setInput('files', [
+      { path: 'src/a/One.java', content: 'class One {}\n' },
+      { path: 'src/b/Two.java', content: 'class Two {}\n' },
+    ]);
+    fixture.componentRef.setInput('selectedPath', 'src/b/Two.java');
+    component().setView('files');
+    flush();
+    const picked: string[] = [];
+    component().selected.subscribe(path => picked.push(path));
+    const tree = fixture.debugElement.query(By.directive(AuthoringWorktreeComponent))
+      .componentInstance as AuthoringWorktreeComponent;
+
+    // Folding a folder, or a segment of a compressed chain, reports the folder path.
+    tree.selected.emit('src');
+    tree.selected.emit('src/a');
+    flush();
+
+    expect(picked).toEqual([]);
+    expect(box('src/b/Two.java')).not.toBeNull();
+    expect(box('src/a/One.java')).toBeNull();
+
+    tree.selected.emit('src/a/One.java');
+    expect(picked).toEqual(['src/a/One.java']);
+  });
+
   it('ignores unknown view values', () => {
     component().setView('comments');
     expect(component().view()).toBe('changes');
@@ -198,7 +228,11 @@ describe('SubmissionCodeViewerComponent', () => {
 
     expect(box('src/Stats.java')).not.toBeNull();
     expect(box('src/Calculator.java')).toBeNull();
-    expect(root.querySelectorAll('.tree-file')).toHaveLength(1);
+    expect(
+      component()
+        .treePaths()
+        .map(file => file.path),
+    ).toEqual(['src/Stats.java']);
   });
 
   it('shows the state message and retries the changes when they fail', () => {

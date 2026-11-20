@@ -1,6 +1,7 @@
 import { CohortSettings, cohortDisplayName, readCohortSettings } from './cohort-settings.models';
 
 const EMPTY_SETTINGS: CohortSettings = {
+  classDays: [],
   displayName: '',
   description: '',
   shortDescription: '',
@@ -49,6 +50,7 @@ describe('cohort settings helpers', () => {
       generalLinks: [],
       color: '#3A86FF',
       modality: 'HYBRID',
+      classDays: [],
       startTime: '18:30',
       endTime: '22:30',
       classroom: 'Aula 304',
@@ -104,6 +106,7 @@ describe('cohort settings helpers', () => {
       generalLinks: [],
       color: '#FF5733',
       modality: 'VIRTUAL',
+      classDays: [],
       startTime: '19:00',
       endTime: '23:00',
       classroom: 'Meet',
@@ -116,6 +119,14 @@ describe('cohort settings helpers', () => {
       registrationAlertDays: 3,
       gitOrganization: 'utn-noche',
     });
+  });
+
+  it('reads the class days in week order and ignores what is not a day of the week', () => {
+    expect(
+      readCohortSettings({ classDays: ['thursday', 'MONDAY', ' friday ', 'FUNDAY', 7] }).classDays,
+    ).toEqual(['MONDAY', 'THURSDAY', 'FRIDAY']);
+    expect(readCohortSettings({ classDays: 'MONDAY' }).classDays).toEqual([]);
+    expect(readCohortSettings({}).classDays).toEqual([]);
   });
 
   it('ignores missing, unknown and malformed values', () => {

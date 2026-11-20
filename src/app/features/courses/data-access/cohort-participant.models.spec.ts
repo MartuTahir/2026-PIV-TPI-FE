@@ -11,6 +11,8 @@ import {
   isParticipantInactive,
   isParticipantPending,
   matchesParticipantStatusFilter,
+  cohortParticipantsParams,
+  participantStatusesForFilter,
   toCohortParticipantsPaginatedResponse,
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -468,5 +470,37 @@ describe('participant status filter', () => {
     expect(matchesParticipantStatusFilter('VALIDATED', 'PENDING')).toBe(false);
     expect(matchesParticipantStatusFilter('WITHDRAWN', 'INACTIVE')).toBe(true);
     expect(matchesParticipantStatusFilter('VALIDATED', 'INACTIVE')).toBe(false);
+  });
+});
+
+describe('participant status filter sent to Courses', () => {
+  it('maps each option of the filter to the wire statuses, leaving the rejected ones out', () => {
+    expect(participantStatusesForFilter('')).toEqual(['PENDING', 'VALIDATED', 'ACTIVE']);
+    expect(participantStatusesForFilter('ACTIVE')).toEqual(['VALIDATED', 'ACTIVE']);
+    expect(participantStatusesForFilter('PENDING')).toEqual(['PENDING']);
+    expect(participantStatusesForFilter('INACTIVE')).toEqual(['WITHDRAWN']);
+    for (const option of ['', 'ACTIVE', 'PENDING', 'INACTIVE']) {
+      expect(participantStatusesForFilter(option)).not.toContain('REJECTED');
+    }
+  });
+
+  it('writes the query string in the snake_case Courses reads', () => {
+    const params = cohortParticipantsParams(
+      {
+        cohortId: 'c-1',
+        search: '',
+        role: '',
+        statuses: ['PENDING'],
+        groupId: null,
+        withoutGroup: true,
+        sort: 'NEWEST_CONNECTION',
+      },
+      3,
+      25,
+    );
+
+    expect(params.toString()).toBe(
+      'page=3&size=25&sort=NEWEST_CONNECTION&status=PENDING&without_group=true',
+    );
   });
 });
