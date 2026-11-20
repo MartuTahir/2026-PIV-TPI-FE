@@ -333,7 +333,9 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       next: () => {
         this.saving.set(false);
         this.toast.success(this.successMessage(value));
-        this.leave.leaveAfterSave(this.sectionLink());
+        this.leave.leaveAfterSave(
+          this.embedded() ? this.link(this.courseId()) : this.sectionLink(),
+        );
       },
       error: (error: unknown) => {
         this.saving.set(false);

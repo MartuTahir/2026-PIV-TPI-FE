@@ -1101,6 +1101,7 @@ describe('OfferFormComponent', () => {
     it('still flags a description over 500 characters on create', () => {
       pickType('tpl-shield-base');
       component.customName.set('Escudo');
+      component.customName.set('Escudo rúnico');
       component.customDescription.set('x'.repeat(501));
 
       expect(component.customDescriptionRawError()).toBe(
@@ -2364,6 +2365,20 @@ describe('OfferFormComponent', () => {
 
       expect(submitted.length).toBe(0);
       expect(host().querySelector('.offer-pane [aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('focuses the invalid description of «Más opciones», not the first type radio', async () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+      component.customName.set('Escudo rúnico');
+      component.customDescription.set('x'.repeat(501));
+
+      component.onNext(new Event('submit'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // The description is the only invalid field, and it lives in the folded «Más opciones».
+      expect(document.activeElement?.tagName).toBe('TEXTAREA');
     });
 
     it('shows the preview complete from the start: nothing waits for a later step', () => {

@@ -371,6 +371,7 @@ export class ChestEditorComponent {
       const target = Math.min(...fields.map(chestEditorFieldStep));
       untracked(() => {
         this.step.set(target);
+        this.revealSingle(target);
         this.focusStep();
       });
     });
@@ -394,8 +395,9 @@ export class ChestEditorComponent {
 
   /**
    * Runs an action of the review step. Every step is checked first, and the first invalid one
-   * opens. Publishing does not ask again here: the professor already went through the review step,
-   * and only the card and the row of the chest list confirm it (CA2, US-14145 #14228).
+   * opens. Publishing does not ask again here: the stepped editor already had a review step, the
+   * single layout (the side panel) publishes with one click from its footer, and only the card
+   * and the row of the chest list confirm it (CA2, US-14145 #14228).
    */
   act(action: ChestEditorAction): void {
     if (this.isBusy()) return;

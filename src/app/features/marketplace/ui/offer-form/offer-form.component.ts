@@ -206,6 +206,8 @@ const ADVANCED_FIELDS: readonly string[] = [
 ];
 
 const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
+/** The single layout has no panes: the invalid field may sit in «Más opciones» too. */
+const FOCUS_INVALID_SINGLE = '[aria-invalid="true"]';
 const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
 
 /** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
@@ -2356,6 +2358,10 @@ export class OfferFormComponent {
     this.activeStepId.set(step);
   }
 
+  private invalidSelector(): string {
+    return this.single() ? FOCUS_INVALID_SINGLE : FOCUS_INVALID;
+  }
+
   private focus(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
@@ -2377,7 +2383,7 @@ export class OfferFormComponent {
     if (step === 'template') {
       this.stepMessage.set(this.i18n.t('marketplace.offerForm.noType'));
     }
-    this.focus(FOCUS_INVALID);
+    this.focus(this.invalidSelector());
   }
 
   /**
@@ -2420,7 +2426,7 @@ export class OfferFormComponent {
       this.revealAdvanced(['publicationDurationMinutes']);
       this.activate('pricing');
       this.submitAttempted.set(true);
-      this.focus(FOCUS_INVALID);
+      this.focus(this.invalidSelector());
       return;
     }
     this.durationSubmitError.set(false);

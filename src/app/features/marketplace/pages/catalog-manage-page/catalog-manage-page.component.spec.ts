@@ -980,6 +980,19 @@ describe('CatalogManagePageComponent', () => {
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
+    it('reloads the catalog when the side panel closes, so a new or edited offer shows up', async () => {
+      await renderOffers();
+      expect(http.match(isCatalogRead).length).toBe(0);
+
+      (fixture.componentInstance as unknown as { onEditorDeactivate(): void }).onEditorDeactivate();
+      fixture.detectChanges();
+
+      const reloads = http.match(isCatalogRead);
+      expect(reloads.some(reload => isListRead(reload.request))).toBe(true);
+      reloads.forEach(answer);
+      await settle();
+    });
+
     it('activates a paused offer with unlimited stock without re-sending its stock', async () => {
       await renderOffers();
       const success = vi.spyOn(TestBed.inject(ToastService), 'success');

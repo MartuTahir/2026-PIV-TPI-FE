@@ -86,7 +86,10 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   readonly session = new ChestEditorSession({
     courseId: (): string => this.courseId(),
     chest: (): null => null,
-    done: (): void => this.leave.leaveAfterSave(this.link(this.courseId(), 'chests')),
+    done: (): void =>
+      this.leave.leaveAfterSave(
+        this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests'),
+      ),
   });
 
   readonly forbidden = computed(() => isMarketForbidden(this.prizePicker.error()));

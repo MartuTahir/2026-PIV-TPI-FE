@@ -499,6 +499,13 @@ export class CatalogManagePageComponent {
   protected onEditorDeactivate(): void {
     this.editorOpen.set(false);
     this.editorKind.set(undefined);
+    // The catalog stays mounted under the panel: what was published or edited shows up now.
+    this.catalog.reload();
+    this.statusTotals.forEach(total => total.reload());
+    this.typeTotals.forEach(total => total.reload());
+    this.publishedResource.reload();
+    this.pausedResource.reload();
+    this.weekSales.reload();
   }
 
   /**

@@ -297,7 +297,9 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.leave.leaveAfterSave(this.link(this.courseId(), 'goals'));
+        this.leave.leaveAfterSave(
+          this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
+        );
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

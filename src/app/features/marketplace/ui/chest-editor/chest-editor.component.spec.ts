@@ -406,6 +406,16 @@ describe('ChestEditorComponent', () => {
       expect(text()).toContain('Todavía sin premios');
     });
 
+    it('opens the folded section of a field the server refused', () => {
+      fixture.detectChanges();
+      expect(component.prizesOpen()).toBe(false);
+
+      fixture.componentRef.setInput('serverErrors', { prizes: 'No se puede premiar eso.' });
+      fixture.detectChanges();
+
+      expect(component.prizesOpen()).toBe(true);
+    });
+
     it('keeps cancel, save and publish in view, and cancel leaves the editor', () => {
       let cancelled = 0;
       component.cancelled.subscribe(() => cancelled++);
