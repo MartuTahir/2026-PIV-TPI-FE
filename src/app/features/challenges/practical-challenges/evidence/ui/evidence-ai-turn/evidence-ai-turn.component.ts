@@ -34,8 +34,9 @@ const MS_PER_SECOND = 1000;
 
 /**
  * One agent turn as the conversation the student had: the question, what the agent said and the
- * tools it used in each step, in order, then the answer and a footer with the totals. It tells
- * what happened and in which order; it does not say whether the student should have accepted it.
+ * tools it used in each step, in order, then the answer. What the turn spent (steps, time and tokens)
+ * leads, so the professor reads the cost before the conversation. It tells what happened and in which
+ * order; it does not say whether the student should have accepted it.
  * A turn recorded before the conversation was kept shows only its tools.
  */
 @Component({
@@ -68,6 +69,9 @@ const MS_PER_SECOND = 1000;
             </generic-badge>
           }
         </p>
+      }
+      @if (spend(); as line) {
+        <p class="turn__spend">{{ line }}</p>
       }
       @if (conversation().blocks.length === 0) {
         <p>{{ 'evidencePanel.aiTurn.noSteps' | t }}</p>
@@ -123,9 +127,6 @@ const MS_PER_SECOND = 1000;
           </ul>
         }
       }
-      @if (footer(); as line) {
-        <p class="turn__footer">{{ line }}</p>
-      }
     }
   `,
   styles: `
@@ -137,7 +138,7 @@ const MS_PER_SECOND = 1000;
       min-width: 0;
     }
     .turn__context,
-    .turn__footer,
+    .turn__spend,
     .turn__call {
       display: flex;
       flex-wrap: wrap;
@@ -145,7 +146,7 @@ const MS_PER_SECOND = 1000;
       gap: var(--space-2);
       margin: 0;
     }
-    .turn__footer {
+    .turn__spend {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
@@ -220,7 +221,8 @@ export class EvidenceAiTurnComponent {
   });
 
   /** Steps, duration, tokens, model and reason, only the ones the turn carries. */
-  readonly footer = computed(() => {
+  /** What the turn spent: steps, time, tokens (input and output), the model and why it ended. */
+  readonly spend = computed(() => {
     this.i18n.lang();
     const value = this.data();
     if (!value) return null;
@@ -233,7 +235,13 @@ export class EvidenceAiTurnComponent {
       value.durationMs
         ? t('duration', { value: (value.durationMs / MS_PER_SECOND).toFixed(1) })
         : '',
-      tokens > 0 ? t('tokens', { count: tokens }) : '',
+      tokens > 0
+        ? t('tokens', {
+            count: tokens,
+            prompt: value.promptTokens ?? 0,
+            completion: value.completionTokens ?? 0,
+          })
+        : '',
       value.model ?? '',
       value.reason ? this.reasonText(value.reason) : '',
     ].filter(part => part !== '');
