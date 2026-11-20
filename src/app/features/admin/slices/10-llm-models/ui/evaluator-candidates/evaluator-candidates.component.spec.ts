@@ -1,8 +1,11 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvaluatorSlot } from '../../data-access/evaluator-slots';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorCandidatesComponent } from './evaluator-candidates.component';
 
 const slot = (
@@ -23,11 +26,21 @@ const slot = (
 describe('EvaluatorCandidatesComponent', () => {
   let fixture: ComponentFixture<EvaluatorCandidatesComponent>;
   let component: EvaluatorCandidatesComponent;
+  let counts: Record<string, number | 'fails'> = {};
 
   function render(slots: EvaluatorSlot[], extra: Record<string, unknown> = {}): HTMLElement {
     TestBed.configureTestingModule({
       imports: [EvaluatorCandidatesComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: FunctionModelsService,
+          useValue: {
+            calibratedCourses: (id: string) =>
+              counts[id] === 'fails' ? throwError(() => new Error('x')) : of(counts[id] ?? 0),
+          },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EvaluatorCandidatesComponent);
     component = fixture.componentInstance;
@@ -42,6 +55,52 @@ describe('EvaluatorCandidatesComponent', () => {
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
   const discardButtons = (host: HTMLElement): HTMLElement[] =>
     Array.from(host.querySelectorAll<HTMLElement>('.row generic-button'));
+
+  beforeEach(() => {
+    counts = {};
+  });
+
+  it('saysACandidateIsForTheOrganization_andHowManyCalibratedCoursesUseIt', () => {
+    counts = { b: 2, c: 1, d: 0 };
+    const host = render([
+      slot('a', 'inUse', 1),
+      slot('b', 'candidate', 2),
+      slot('c', 'candidate', 3),
+    ]);
+    const scopes = Array.from(host.querySelectorAll('.scope')).map(item =>
+      item.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(scopes).toEqual([
+      'Candidato para la organización · En uso en 2 cursos calibrados',
+      'Candidato para la organización · En uso en 1 curso calibrado',
+    ]);
+  });
+
+  it('saysOnlyCandidateForTheOrganization_whenNoCourseUsesIt_orTheCountFails', () => {
+    counts = { b: 0, c: 'fails' };
+    const host = render([slot('b', 'candidate', 2), slot('c', 'candidate', 3)]);
+    const scopes = Array.from(host.querySelectorAll('.scope')).map(item =>
+      item.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(scopes).toEqual(['Candidato para la organización', 'Candidato para la organización']);
+  });
+
+  it('countsNothing_forTheTeacherWhoOnlyReads', () => {
+    const calls = vi.fn(() => of(5));
+    TestBed.configureTestingModule({
+      imports: [EvaluatorCandidatesComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: FunctionModelsService, useValue: { calibratedCourses: calls } },
+      ],
+    });
+    fixture = TestBed.createComponent(EvaluatorCandidatesComponent);
+    fixture.componentRef.setInput('slots', [slot('b', 'candidate', 2)]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    expect(calls).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Candidato para la organización');
+  });
 
   it('countsThePrincipalAmongTheThreePlaces_andShowsTheFreeOnes', () => {
     const host = render([slot('a', 'inUse', 1), slot('b', 'candidate', 2)]);

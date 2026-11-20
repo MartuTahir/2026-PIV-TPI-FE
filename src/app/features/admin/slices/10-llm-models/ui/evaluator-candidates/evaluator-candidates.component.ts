@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -8,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import {
   EvaluatorSlot,
   MAX_EVALUATOR_PLACES,
@@ -49,8 +60,30 @@ export class EvaluatorCandidatesComponent {
   readonly free = computed(() =>
     Array.from({ length: Math.max(0, MAX_EVALUATOR_PLACES - this.taken()) }),
   );
+  private readonly models = inject(FunctionModelsService);
+  /** Courses with an active calibration on each candidate; a model without an answer is absent. */
+  readonly courses = signal<Readonly<Record<string, number>>>({});
+  private readonly asked = new Set<string>();
   readonly confirming = signal(false);
   readonly target = signal<EvaluatorSlot | null>(null);
+
+  constructor() {
+    // Only the administrator sees the count; a candidate is asked once, a failure leaves it out.
+    effect(() => {
+      const slots = this.slots();
+      if (this.readOnly()) return;
+      untracked(() => {
+        for (const item of slots) {
+          if (item.role !== 'candidate' || this.asked.has(item.id)) continue;
+          this.asked.add(item.id);
+          this.models.calibratedCourses(item.id).subscribe({
+            next: count => this.courses.update(current => ({ ...current, [item.id]: count })),
+            error: () => this.asked.delete(item.id),
+          });
+        }
+      });
+    });
+  }
 
   protected ask(slot: EvaluatorSlot): void {
     this.target.set(slot);

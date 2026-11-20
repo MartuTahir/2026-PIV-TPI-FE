@@ -46,15 +46,27 @@ describe('the course calibration scope', () => {
     const history = liveResource(() => ({ value: { items: [] } }));
     TestBed.configureTestingModule({
       providers: [
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+        },
         { provide: PermissionsService, useValue: { can: () => true } },
         {
           provide: CourseCalibrationRunsService,
           useValue: { historyResource: () => history, activeResource: () => active },
         },
-        { provide: ChallengeCalibrationService, useValue: { runResource: () => liveResource(() => ({})) } },
-        { provide: CourseGoldenSetsService, useValue: { goldenSetsResource: () => liveResource(() => ({})) } },
-        { provide: CourseRubricPacksService, useValue: { packsResource: () => liveResource(() => ({})) } },
+        {
+          provide: ChallengeCalibrationService,
+          useValue: { runResource: () => liveResource(() => ({})) },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: { goldenSetsResource: () => liveResource(() => ({})) },
+        },
+        {
+          provide: CourseRubricPacksService,
+          useValue: { packsResource: () => liveResource(() => ({})) },
+        },
         { provide: GoldenSetCorrectionService, useValue: {} },
         {
           provide: AUTHORING_SCOPE,
