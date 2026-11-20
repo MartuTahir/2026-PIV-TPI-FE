@@ -525,19 +525,15 @@ describe('PracticalReviewPageComponent', () => {
         await answerName();
       };
 
-      it('hides the bar when no desktop review is alive', async () => {
+      it('reads the live session quietly and keeps it inactive when there is none', async () => {
         await openTeacherWithSession();
         http.expectOne(SESSION_CURRENT).flush({ active: false, can_extend: false });
         await tick();
 
-        expect(
-          (fixture.nativeElement as HTMLElement).querySelector(
-            'app-review-session-bar .session-bar',
-          ),
-        ).toBeNull();
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(false);
       });
 
-      it('keeps the extension hidden until the last minutes open', async () => {
+      it('keeps the session status the package disclosure shows', async () => {
         await openTeacherWithSession();
         const now = Date.now();
         http.expectOne(SESSION_CURRENT).flush({
@@ -549,16 +545,14 @@ describe('PracticalReviewPageComponent', () => {
         });
         await tick();
 
-        const bar = (fixture.nativeElement as HTMLElement).querySelector(
-          'app-review-session-bar .session-bar',
-        );
-        expect(bar).not.toBeNull();
-        expect(bar?.textContent).toContain('Revisión abierta · vence en 2 h 0 min');
-        expect(bar?.querySelector('.session-bar-action')).toBeNull();
-        expect(bar?.querySelector('.session-bar-cap')).toBeNull();
+        expect(fixture.componentInstance.reviewSessionStatus()).toMatchObject({
+          active: true,
+          canExtend: false,
+        });
+        expect(fixture.componentInstance.reviewSessionNow()).toBeGreaterThan(0);
       });
 
-      it('warns once with a three-second toast and extends from the bar', async () => {
+      it('warns once with a three-second toast and extends the session', async () => {
         vi.useFakeTimers();
         await openTeacherWithSession();
         const show = vi.spyOn(TestBed.inject(ToastService), 'show');
@@ -584,14 +578,11 @@ describe('PracticalReviewPageComponent', () => {
         await settle();
         expect(show.mock.calls.filter(([kind]) => kind === 'warning')).toHaveLength(1);
 
-        const action = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-          'app-review-session-bar .session-bar-action',
-        );
-        expect(action).not.toBeNull();
-        action?.click();
+        fixture.componentInstance.extendReviewSession();
+        const extended = new Date(now + 70 * 60_000).toISOString();
         http.expectOne(SESSION_EXTEND).flush({
           active: true,
-          expires_at: new Date(now + 70 * 60_000).toISOString(),
+          expires_at: extended,
           extendable_at: new Date(now + 55 * 60_000).toISOString(),
           can_extend: false,
           max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
@@ -599,6 +590,7 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
 
         expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
+        expect(fixture.componentInstance.reviewSessionStatus()?.expiresAt).toBe(extended);
         vi.useRealTimers();
       });
     });

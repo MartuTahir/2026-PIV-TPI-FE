@@ -36,6 +36,14 @@ const PACKAGE: AttemptReviewPackage = {
   sql: null,
 };
 
+const ACTIVE_SESSION = {
+  active: true,
+  expiresAt: '2099-01-01T02:00:00Z',
+  extendableAt: '2099-01-01T01:45:00Z',
+  canExtend: true,
+  maxExpiresAt: '2099-01-01T04:00:00Z',
+} as const;
+
 const SESSION: AttemptReviewSession = {
   code: '7KQX-M2XP',
   expiresAt: '2099-01-01T00:00:00Z',
@@ -114,6 +122,21 @@ describe('AttemptReviewPackageComponent', () => {
     expect(
       root().querySelector('generic-disclosure app-attempt-review-desktop-action'),
     ).not.toBeNull();
+  });
+
+  it('shows the live review bar inside the disclosure, above the code', () => {
+    fixture.componentRef.setInput('sessionStatus', ACTIVE_SESSION);
+    fixture.componentRef.setInput('sessionNow', Date.parse('2099-01-01T01:50:00Z'));
+    const extended: void[] = [];
+    fixture.componentInstance.extendSession.subscribe(() => extended.push(undefined));
+    fixture.detectChanges();
+
+    const bar = root().querySelector('generic-disclosure app-review-session-bar .session-bar');
+    expect(bar).not.toBeNull();
+    expect(bar?.textContent).toContain('Revisión abierta · vence en');
+    expect(bar?.querySelector('.session-bar-action')).not.toBeNull();
+    bar?.querySelector<HTMLElement>('.session-bar-action')?.click();
+    expect(extended).toHaveLength(1);
   });
 
   it('hides the desktop action when the delivery cannot run in the desktop app', () => {

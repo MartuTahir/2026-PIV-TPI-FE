@@ -1,9 +1,4 @@
-/* Below the review header and visible while the page scrolls: the teacher reads the remaining
-   time without leaving the code. */
 :host {
-  position: sticky;
-  top: var(--space-2);
-  z-index: 2;
   display: block;
   min-width: 0;
 }

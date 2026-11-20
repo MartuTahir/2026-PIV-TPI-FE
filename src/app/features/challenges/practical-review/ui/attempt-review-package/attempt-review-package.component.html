@@ -7,6 +7,12 @@
   flush
 >
   <div class="package-body">
+    <app-review-session-bar
+      [status]="sessionStatus()"
+      [now]="sessionNow()"
+      [extending]="extendingSession()"
+      (extend)="extendSession.emit()"
+    />
     @if (loading()) {
       <div class="package-loading" aria-busy="true">
         <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />

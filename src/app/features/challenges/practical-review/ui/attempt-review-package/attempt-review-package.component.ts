@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -25,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   AttemptReviewPackage,
   AttemptReviewSession,
+  AttemptReviewSessionStatus,
   PREVIEW_REVIEW_MODES,
 } from '../../../practical-challenges/data-access/attempt-review-package.models';
 import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
@@ -37,6 +39,7 @@ import {
   AttemptReviewDesktopActionComponent,
   ReviewSessionState,
 } from '../../../ui/attempt-review-desktop-action/attempt-review-desktop-action.component';
+import { ReviewSessionBarComponent } from '../review-session-bar/review-session-bar.component';
 
 /**
  * Grace period of the desktop deep link. A browser cannot ask whether the protocol handler is
@@ -62,6 +65,7 @@ export const DESKTOP_LAUNCH_GRACE_MS = 2500;
   selector: 'app-attempt-review-package',
   imports: [
     AttemptReviewDesktopActionComponent,
+    ReviewSessionBarComponent,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -83,6 +87,14 @@ export class AttemptReviewPackageComponent {
 
   /** Attempt whose frozen package is shown. */
   readonly attemptId = input.required<string>();
+  /** Live desktop review of the attempt, when there is one. */
+  readonly sessionStatus = input<AttemptReviewSessionStatus | null>(null);
+  /** Current instant, refreshed by the page every second. */
+  readonly sessionNow = input(Date.now());
+  /** An extension is in flight: the bar keeps its button disabled. */
+  readonly extendingSession = input(false);
+  /** The teacher asked for one more hour of review. */
+  readonly extendSession = output<void>();
 
   /** Whether the teacher opened the package details. Closed on arrival so the code stays visible. */
   protected readonly open = signal(false);

@@ -54,7 +54,6 @@ import {
   AiRetryState,
 } from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
-import { ReviewSessionBarComponent } from '../../ui/review-session-bar/review-session-bar.component';
 import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
 import { AttemptReviewSessionStatus } from '../../../practical-challenges/data-access/attempt-review-package.models';
 import { describeWriteHttpError } from '../../../practical-challenges/data-access/write-http-error';
@@ -307,7 +306,6 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
   imports: [
-    ReviewSessionBarComponent,
     NgTemplateOutlet,
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
