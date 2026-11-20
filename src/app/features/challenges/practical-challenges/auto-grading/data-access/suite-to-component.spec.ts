@@ -117,6 +117,52 @@ describe('syncSuiteToComponent', () => {
     expect(syncSuiteToComponent(crlf, FILES)).toBe(crlf + MAP.replaceAll('\n', '\r\n'));
   });
 
+  // Review of PR 2932: the backend resolves the C# types declared in a component folder, so the
+  // editor must too, or a C# + frontend composition keeps an unsynced map.
+  describe('with C# tests in a component folder', () => {
+    const CSHARP_TEST = [
+      '// namespace Commented.Out;',
+      'namespace Exercise.Hidden;',
+      '',
+      '[TestClass]',
+      'public class SomeTests',
+      '{',
+      '    [TestMethod] public void Adds() { }',
+      '}',
+      '',
+    ].join('\n');
+    const csharpFiles: WorkspaceFileDto[] = [
+      selecting('api', 'web'),
+      { path: 'tests/components/api/tests/hidden/SomeTests.cs', content: CSHARP_TEST },
+      { path: WEB_TEST, content: "it('works', () => {});" },
+    ];
+    const csharpSuites = SUITES.replace(
+      '["ar.edu.utn.hidden.GeneratedBugFixTest", "ar.edu.utn.hidden.MainTest"]',
+      '["Exercise.Hidden.SomeTests"]',
+    );
+
+    it('maps a suite to the component whose folder declares its qualified type', () => {
+      expect(syncSuiteToComponent(HEADER + csharpSuites, csharpFiles)).toBe(
+        HEADER + csharpSuites + MAP,
+      );
+    });
+
+    it('reads block namespaces and ignores the commented ones', () => {
+      const block = CSHARP_TEST.replace(
+        'namespace Exercise.Hidden;',
+        'namespace Exercise.Hidden {',
+      ).concat('}\n');
+      const files = [csharpFiles[0], { ...csharpFiles[1], content: block }, csharpFiles[2]];
+      const commented = csharpSuites.replace(
+        'Exercise.Hidden.SomeTests',
+        'Commented.Out.SomeTests',
+      );
+
+      expect(syncSuiteToComponent(HEADER + csharpSuites, files)).toBe(HEADER + csharpSuites + MAP);
+      expect(syncSuiteToComponent(HEADER + commented, files)).toBe(HEADER + commented);
+    });
+  });
+
   describe('leaves the text as it is', () => {
     it('without an evaluation that selects components', () => {
       const withoutEvaluation = FILES.slice(1);

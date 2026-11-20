@@ -8,7 +8,7 @@ import {
   parseOrThrow,
   patchGradingSuiteToComponent,
 } from './grading-yaml.util';
-import { testTreeFromFiles } from './test-tree/test-tree-from-files';
+import { COMPONENT_TESTS_ROOT, testTreeFromFiles } from './test-tree/test-tree-from-files';
 
 /** Root key of the map in `grading.yml`. */
 const MAP_KEY = 'suite_to_component';
@@ -144,16 +144,67 @@ function suiteSelectors(text: string): {
   return { suites, current };
 }
 
-/** The components whose folder holds each test class, by the name a suite selects it with. */
+/**
+ * The components whose folder holds each test class, by the name a suite selects it with: the Java
+ * and Vitest classes of the test tree, plus the C# types declared in a component folder, which the
+ * tree does not list but the backend resolves (`SuiteToComponentDerivation`).
+ */
 function classHolders(files: readonly WorkspaceFileDto[]): Map<string, string[]> {
   const holders = new Map<string, string[]>();
+  const add = (name: string, component: string): void => {
+    const key = selectorKey(name);
+    holders.set(key, [...(holders.get(key) ?? []), component]);
+  };
   testTreeFromFiles(files).forEach(testClass => {
     if (testClass.component) {
-      const key = selectorKey(testClass.name);
-      holders.set(key, [...(holders.get(key) ?? []), testClass.component]);
+      add(testClass.name, testClass.component);
+    }
+  });
+  files.forEach(file => {
+    const component = componentOf(file.path);
+    if (component && file.path.toLowerCase().endsWith('.cs')) {
+      csharpDeclaredTypes(file.content).forEach(type => add(type, component));
     }
   });
   return holders;
+}
+
+/** The id of the folder `tests/components/<id>/` a file sits in, below that folder; null otherwise. */
+function componentOf(path: string): string | null {
+  const normalized = path.replaceAll('\\', '/');
+  if (!normalized.startsWith(COMPONENT_TESTS_ROOT)) {
+    return null;
+  }
+  const below = normalized.slice(COMPONENT_TESTS_ROOT.length);
+  const slash = below.indexOf('/');
+  return slash > 0 && slash < below.length - 1 ? below.slice(0, slash) : null;
+}
+
+/** Comments of a C# source, so a commented declaration does not count. */
+const CSHARP_COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
+/** A block or file-scoped C# namespace. */
+const CSHARP_NAMESPACE = /\bnamespace\s+([A-Za-z_][\w.]*)\s*[;{]/g;
+
+/** A C# type that can hold test methods. */
+const CSHARP_TYPE = /\b(?:class|record|struct)\s+([A-Za-z_]\w*)/g;
+
+/**
+ * The qualified names a C# source declares, with the rule of the backend's
+ * `CSharpSourceTypes.declaredTypes`: every type under each namespace and under all of them joined,
+ * since a .NET runner names a case by the qualified class and the namespace is not in the path.
+ * @param source the C# source
+ * @returns the qualified type names
+ */
+function csharpDeclaredTypes(source: string): Set<string> {
+  const code = source.replace(CSHARP_COMMENT, ' ');
+  const namespaces = [...code.matchAll(CSHARP_NAMESPACE)].map(match => match[1]);
+  const qualifiers = new Set([...namespaces, namespaces.join('.')]);
+  const types = new Set<string>();
+  for (const [, type] of code.matchAll(CSHARP_TYPE)) {
+    qualifiers.forEach(qualifier => types.add(qualifier === '' ? type : `${qualifier}.${type}`));
+  }
+  return types;
 }
 
 /** A selector as the tree names its class: no `./`, `/` separators and no nested `$Inner` part. */
