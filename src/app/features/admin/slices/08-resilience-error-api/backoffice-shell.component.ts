@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericIcon, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -44,24 +44,9 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [
-    GenericIcon,
-    GenericNavTabs,
-    RouterLink,
-    RouterOutlet,
-    TPipe,
-    AdminNotificationCenterComponent,
-  ],
+  imports: [GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
-    @if (showBackToHome()) {
-      <div class="back-to-home">
-        <a class="back-to-home-link" [routerLink]="homeLink()">
-          <generic-icon name="arrow-left" [size]="16" />
-          {{ 'admin.backoffice.nav.backToHome' | t }}
-        </a>
-      </div>
-    }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
         <generic-nav-tabs
@@ -95,13 +80,6 @@ export class BackofficeShellComponent {
   );
   private readonly routePrefix = computed(() => organizationPathPrefix(this.url()));
   private readonly featurePath = computed(() => stripOrganizationRoutePrefix(this.url()));
-  readonly isHome = computed(
-    () => this.featurePath() === '/admin' || this.featurePath() === '/admin/',
-  );
-  readonly showBackToHome = computed(
-    () => !this.isHome() && this.permissions.can('openBackoffice'),
-  );
-  readonly homeLink = computed(() => this.scopeRoute('/admin'));
 
   private scopeRoute(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);

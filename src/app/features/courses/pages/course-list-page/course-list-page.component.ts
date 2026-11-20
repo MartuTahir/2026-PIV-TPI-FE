@@ -21,7 +21,6 @@ import {
   GenericConfirmModal,
   GenericCourseCard,
   GenericEmptyState,
-  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
@@ -141,7 +140,6 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericIcon,
     GenericPagination,
     GenericSearchField,
     GenericSpinner,
@@ -241,20 +239,17 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        @if (showBackToHome()) {
-          <div class="back-to-home">
-            <a class="back-to-home-link" [routerLink]="backofficeHomeLink()">
-              <generic-icon name="arrow-left" [size]="16" />
-              {{ 'admin.backoffice.nav.backToHome' | t }}
-            </a>
-          </div>
-        }
         <header class="page-header">
           <div class="page-titles">
             <h1>{{ 'courses.list.title' | t }}</h1>
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (showGoToBackoffice()) {
+              <a genericButton variant="secondary" [routerLink]="backofficeLink()">
+                {{ 'courses.list.goToBackoffice' | t }}
+              </a>
+            }
             @if (canManageSubjects()) {
               <a genericButton variant="secondary" routerLink="subjects">
                 {{ 'courses.list.manageSubjects' | t }}
@@ -703,13 +698,15 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
-  readonly showBackToHome = computed(() => {
+  /** ADMIN and GESTOR with Backoffice access get a shortcut to it; it is a destination, not a way back. */
+  readonly showGoToBackoffice = computed(() => {
     const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
     return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
   });
-  readonly backofficeHomeLink = computed(() =>
-    scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin'),
-  );
+  /** Backoffice home under the organization of the current URL, read at render like the other scoped links. */
+  protected backofficeLink(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin');
+  }
 
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
