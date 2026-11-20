@@ -616,6 +616,7 @@ app-challenge-node-create-page {
   .cn-runs {
     display: grid;
     gap: var(--space-1);
+    margin-top: var(--space-4);
   }
 
   /* What the stack decides, as a plain list: the mark, the technology and what it runs as. */
