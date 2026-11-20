@@ -3527,6 +3527,8 @@ export class CourseCohortFormModalComponent {
     this.modality.set(patch.modality);
     this.startTime.set(patch.startTime);
     this.endTime.set(patch.endTime);
+    // An imported document carries no class days: drop any picked before the import.
+    this.classDays.set([]);
     this.classroom.set(patch.classroom);
     this.enrollmentStartDate.set(patch.enrollmentStartDate);
     this.maxStudents.set(patch.maxStudents);

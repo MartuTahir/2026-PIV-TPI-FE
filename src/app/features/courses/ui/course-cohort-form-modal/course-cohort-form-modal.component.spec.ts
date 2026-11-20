@@ -540,6 +540,30 @@ describe('CourseCohortFormModalComponent', () => {
     expect(submittedSelection?.questionIds).toEqual([]);
   });
 
+  it('keeps the footer submit button inside the form so clicking it submits', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('Programación IV - copia');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.currentStep.set(1);
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const submitButton = host.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submitButton).not.toBeNull();
+    // The drawer lives in the top layer (popover), so the button stays a descendant of the form.
+    expect(submitButton?.form).toBe(host.querySelector('form.cohort-form'));
+
+    let submitted = false;
+    component.cloneSubmitted.subscribe(() => (submitted = true));
+    submitButton?.click();
+
+    expect(submitted).toBe(true);
+  });
+
   it('filters and paginates source questions without changing selections on other pages', () => {
     component.setCreationMode('CLONE');
     component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
@@ -1426,6 +1450,14 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(component.importedDocument()).toBe(IMPORTED_DOCUMENT);
     expect(submitted).not.toHaveBeenCalled();
     expect(submittedImport).not.toHaveBeenCalled();
+  });
+
+  it('drops the class days picked before the import, since the document carries none', () => {
+    component.classDays.set(['MONDAY', 'WEDNESDAY']);
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    expect(component.classDays()).toEqual([]);
   });
 
   it('lists the professors without an account and the subject choice in the summary', () => {
