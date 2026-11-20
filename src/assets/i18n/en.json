@@ -27342,6 +27342,7 @@
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",
         "view": "View material",
+        "viewOwn": "View",
         "tabs": {
           "course": "Course · {{ used }}/{{ total }}",
           "own": "Mine · {{ used }}/{{ total }}"
@@ -27359,7 +27360,6 @@
       },
       "chat": {
         "region": "Notebook chat",
-        "default": "Default conversation",
         "new": "New",
         "newTitle": "New conversation",
         "delete": "Delete conversation",
@@ -27473,7 +27473,6 @@
         "close": "Close history",
         "search": "Search conversation",
         "searchHint": "Search by title…",
-        "defaultMeta": "Pinned · the usual one",
         "period": {
           "today": "Today",
           "week": "Last 7 days",
@@ -27482,7 +27481,10 @@
         "options": "Options for {{ name }}",
         "rename": "Rename",
         "delete": "Delete",
-        "empty": "You have no other conversations yet. Start one with \"New\".",
+        "pinned": "Pinned",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "pinFailed": "We could not change the pinned ones. Try again.",
         "noMatchTitle": "No results",
         "noMatchBody": "No conversation has that title."
       },
@@ -27629,7 +27631,6 @@
           "nameHint": "Optional. How the assistant introduces itself. Letters, numbers, spaces and . ' -",
           "everywhere": "Use in all my conversations",
           "everywhereHint": "When off, it only applies to this conversation.",
-          "everywhereDefault": "The default conversation always applies it to all of them.",
           "reset": "Reset from scratch",
           "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
         },
@@ -27660,6 +27661,16 @@
           "keysHint": "Add, change or remove your keys from your profile.",
           "manage": "Manage my keys"
         }
+      },
+      "sourceText": {
+        "title": "Own source",
+        "subtitle": "Text read from the file, read-only",
+        "loading": "Loading the text…",
+        "notice": "This is the text read from the file, the one the agent uses: it is not the original file, and it leaves out code blocks and very short fragments.",
+        "page": "Page {{ number }}",
+        "empty": "There is no text read from this source yet.",
+        "failed": "We could not open the text of the source. Try again.",
+        "close": "Close"
       }
     }
   },

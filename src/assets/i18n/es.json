@@ -27342,6 +27342,7 @@
         "noteAria": "Escribir una nota como fuente propia",
         "editNote": "Abrir nota",
         "view": "Ver material",
+        "viewOwn": "Ver",
         "tabs": {
           "course": "Del curso · {{ used }}/{{ total }}",
           "own": "Mías · {{ used }}/{{ total }}"
@@ -27359,7 +27360,6 @@
       },
       "chat": {
         "region": "Chat del cuaderno",
-        "default": "Conversación por defecto",
         "new": "Nueva",
         "newTitle": "Nueva conversación",
         "delete": "Borrar conversación",
@@ -27473,7 +27473,6 @@
         "close": "Cerrar historial",
         "search": "Buscar conversación",
         "searchHint": "Buscá por título…",
-        "defaultMeta": "Fijada · la de siempre",
         "period": {
           "today": "Hoy",
           "week": "Últimos 7 días",
@@ -27482,7 +27481,10 @@
         "options": "Opciones de {{ name }}",
         "rename": "Renombrar",
         "delete": "Borrar",
-        "empty": "Todavía no tenés otras conversaciones. Creá una con «Nueva».",
+        "pinned": "Fijados",
+        "pin": "Fijar",
+        "unpin": "Quitar de fijados",
+        "pinFailed": "No pudimos cambiar los fijados. Probá de nuevo.",
         "noMatchTitle": "Sin resultados",
         "noMatchBody": "Ninguna conversación tiene ese título."
       },
@@ -27629,7 +27631,6 @@
           "nameHint": "Opcional. Cómo se presenta el asistente. Letras, números, espacios y . ' -",
           "everywhere": "Usar en todas mis conversaciones",
           "everywhereHint": "Si está apagado, solo vale para esta conversación.",
-          "everywhereDefault": "En la conversación por defecto siempre vale para todas.",
           "reset": "Restablecer de cero",
           "inheritedNotice": "Esta conversación ya usa la configuración de todas tus conversaciones, así que no hay nada propio para borrar. Para volver a la base, prendé «Usar en todas mis conversaciones» y guardá."
         },
@@ -27660,6 +27661,16 @@
           "keysHint": "Cargá, cambiá o quitá tus keys desde tu perfil.",
           "manage": "Administrar mis keys"
         }
+      },
+      "sourceText": {
+        "title": "Fuente propia",
+        "subtitle": "Texto leído del archivo, solo lectura",
+        "loading": "Cargando el texto…",
+        "notice": "Es el texto que se leyó del archivo y usa el agente: no es el archivo original, y no incluye los bloques de código ni los fragmentos muy cortos.",
+        "page": "Página {{ number }}",
+        "empty": "No hay texto leído de esta fuente todavía.",
+        "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
+        "close": "Cerrar"
       }
     }
   },

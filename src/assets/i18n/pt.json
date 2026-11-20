@@ -27342,6 +27342,7 @@
         "noteAria": "Escrever uma nota como fonte própria",
         "editNote": "Abrir nota",
         "view": "Ver material",
+        "viewOwn": "Ver",
         "tabs": {
           "course": "Do curso · {{ used }}/{{ total }}",
           "own": "Minhas · {{ used }}/{{ total }}"
@@ -27359,7 +27360,6 @@
       },
       "chat": {
         "region": "Chat do caderno",
-        "default": "Conversa padrão",
         "new": "Nova",
         "newTitle": "Nova conversa",
         "delete": "Apagar conversa",
@@ -27473,7 +27473,6 @@
         "close": "Fechar histórico",
         "search": "Buscar conversa",
         "searchHint": "Busque pelo título…",
-        "defaultMeta": "Fixada · a de sempre",
         "period": {
           "today": "Hoje",
           "week": "Últimos 7 dias",
@@ -27482,7 +27481,10 @@
         "options": "Opções de {{ name }}",
         "rename": "Renomear",
         "delete": "Excluir",
-        "empty": "Você ainda não tem outras conversas. Crie uma com «Nova».",
+        "pinned": "Fixadas",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "pinFailed": "Não conseguimos alterar as fixadas. Tente de novo.",
         "noMatchTitle": "Sem resultados",
         "noMatchBody": "Nenhuma conversa tem esse título."
       },
@@ -27629,7 +27631,6 @@
           "nameHint": "Opcional. Como o assistente se apresenta. Letras, números, espaços e . ' -",
           "everywhere": "Usar em todas as minhas conversas",
           "everywhereHint": "Se estiver desligado, vale só para esta conversa.",
-          "everywhereDefault": "Na conversa padrão sempre vale para todas.",
           "reset": "Redefinir do zero",
           "inheritedNotice": "Esta conversa já usa a configuração de todas as suas conversas, então não há nada próprio para apagar. Para voltar à base, ative «Usar em todas as minhas conversas» e salve."
         },
@@ -27660,6 +27661,16 @@
           "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
           "manage": "Gerenciar minhas keys"
         }
+      },
+      "sourceText": {
+        "title": "Fonte própria",
+        "subtitle": "Texto lido do arquivo, somente leitura",
+        "loading": "Carregando o texto…",
+        "notice": "É o texto lido do arquivo, o que o agente usa: não é o arquivo original e não inclui os blocos de código nem os fragmentos muito curtos.",
+        "page": "Página {{ number }}",
+        "empty": "Ainda não há texto lido desta fonte.",
+        "failed": "Não conseguimos abrir o texto da fonte. Tente de novo.",
+        "close": "Fechar"
       }
     }
   },
