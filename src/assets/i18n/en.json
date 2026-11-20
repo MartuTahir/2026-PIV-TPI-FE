@@ -15438,6 +15438,8 @@
           "confirm": "Enable sales",
           "enabling": "Enabling…",
           "enabledToast": "Done: credit sales in Market are enabled.",
+          "serverDisabled": "The course is ready to sell, but Market sales are turned off on the server. Let the LLM team know.",
+          "verificationFailed": "The course is ready to sell, but we could not confirm whether Market sales are enabled. Try again.",
           "errors": {
             "denied": "You do not have permission to enable credit sales in this course.",
             "unavailable": "Credit sales in Market are not available yet. Let the LLM team know.",

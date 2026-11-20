@@ -14815,6 +14815,8 @@
           "confirm": "Habilitar venda",
           "enabling": "Habilitando…",
           "enabledToast": "Pronto: a venda de créditos no Mercado foi habilitada.",
+          "serverDisabled": "O curso está pronto para vender, mas a venda no Mercado está desativada no servidor. Avise a equipe de LLM.",
+          "verificationFailed": "O curso está pronto para vender, mas não foi possível confirmar se a venda no Mercado está habilitada. Tente de novo.",
           "errors": {
             "denied": "Você não tem permissão para habilitar a venda de créditos neste curso.",
             "unavailable": "A venda de créditos no Mercado ainda não está disponível. Avise a equipe de LLM.",

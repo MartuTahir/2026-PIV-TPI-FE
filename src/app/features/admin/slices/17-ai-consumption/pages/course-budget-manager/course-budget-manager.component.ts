@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { timeout } from 'rxjs';
+import { catchError, of, switchMap, timeout } from 'rxjs';
 
 import {
   GenericBadge,
@@ -330,6 +330,7 @@ export class CourseBudgetManagerComponent {
       this.cohortId() &&
       this.budgetPhase() === 'idle' &&
       !this.budgetEditorOpen() &&
+      !this.salesBusy() &&
       !deniedRead(this.budget.error()) &&
       !deniedRead(this.pool.error())
     ) {
@@ -520,8 +521,8 @@ export class CourseBudgetManagerComponent {
 
   /**
    * "Habilitar venta" in the confirmation: turns the course to MANAGED once. The confirmation stays
-   * open, with both buttons disabled, until it ends; the outcome is one toast and the pool is read
-   * again, so the card says the sale is enabled.
+   * open with both buttons disabled while the activation and fresh pool read are in flight.
+   * The server's pool flag decides whether sales are enabled.
    */
   enableSales(): void {
     const cohortId = this.cohortId();
@@ -529,14 +530,30 @@ export class CourseBudgetManagerComponent {
     this.salesBusy.set(true);
     this.funding
       .enableMarketSales(cohortId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        switchMap(() =>
+          // error-toast-exempt: an unreadable flag is reported by the verification warning below.
+          this.service.readPool(cohortId).pipe(
+            timeout(30_000),
+            catchError(() => of(null)),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: () => {
+        next: pool => {
           this.salesBusy.set(false);
           this.salesConfirmOpen.set(false);
           if (this.cohortId() !== cohortId) return;
-          this.toast.success(this.i18n.t('admin.aiConsumption.credits.sales.enabledToast'));
-          this.pool.reload();
+          const key = 'admin.aiConsumption.credits.sales.';
+          if (pool?.courseCohortId !== cohortId) {
+            this.toast.warning(this.i18n.t(key + 'verificationFailed'));
+            return;
+          }
+          this.pool.set(pool);
+          if (pool.marketSalesEnabled === false)
+            this.toast.warning(this.i18n.t(key + 'serverDisabled'));
+          else this.toast.success(this.i18n.t(key + 'enabledToast'));
           this.saved.emit();
         },
         error: (error: unknown) => {

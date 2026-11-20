@@ -49,7 +49,7 @@ describe('CourseBudgetManagerComponent', () => {
   let fixture: ComponentFixture<CourseBudgetManagerComponent>;
   let http: HttpTestingController | undefined;
   const capabilities = signal<ReadonlySet<string>>(new Set());
-  const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
+  const toast = { success: vi.fn(), warning: vi.fn(), info: vi.fn(), error: vi.fn() };
   /** Every pool of the course; null answers 404 (Market cannot sell). */
   let pools: Record<string, unknown>[] | null = null;
   /** `market_sales_enabled` of the course pool; undefined leaves it out. */
@@ -95,6 +95,7 @@ describe('CourseBudgetManagerComponent', () => {
     capabilities.set(new Set(inputs.can ?? ['manageCourseAiBudget']));
     toast.success.mockClear();
     toast.error.mockClear();
+    toast.warning.mockClear();
     TestBed.configureTestingModule({
       imports: [CourseBudgetManagerComponent],
       providers: [
@@ -353,17 +354,19 @@ describe('CourseBudgetManagerComponent', () => {
         version: 3,
       });
       activation.flush({ id: '99999999-9999-4999-8999-999999999999' });
-      expect(manager.salesBusy()).toBe(false);
-      expect(manager.salesConfirmOpen()).toBe(false);
-      expect(toast.success).toHaveBeenCalledWith(
-        'Listo: la venta de créditos en Mercado quedó habilitada.',
-      );
-      salesEnabled = true;
-      step();
+      expect(manager.salesBusy()).toBe(true);
+      expect(toast.success).not.toHaveBeenCalled();
       http!
         .expectOne(`${BASE}/credits`)
         .flush({ ...poolFixture(COURSE, 1), market_sales_enabled: true });
       await settle();
+      expect(manager.salesBusy()).toBe(false);
+      expect(manager.salesConfirmOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledOnce();
+      expect(toast.success).toHaveBeenCalledWith(
+        'Listo: la venta de créditos en Mercado quedó habilitada.',
+      );
+      expect(toast.warning).not.toHaveBeenCalled();
       expect(text()).toContain('Habilitada');
       expect(button('Habilitar venta en Mercado')).toBeUndefined();
     });
@@ -380,11 +383,38 @@ describe('CourseBudgetManagerComponent', () => {
         configured: true,
       });
       http!.expectNone(`${ECONOMY}/checkpoint`);
-      expect(toast.success).toHaveBeenCalled();
-      step();
+      expect(toast.success).not.toHaveBeenCalled();
       http!.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 1));
       await settle();
+      expect(toast.success).toHaveBeenCalledOnce();
+      expect(toast.warning).not.toHaveBeenCalled();
     });
+
+    it.each(['disabled', 'unverified'] as const)(
+      'warns and keeps the button when sales are %s after a MANAGED response',
+      async status => {
+        salesEnabled = false;
+        const manager = await create({ can: admin });
+        manager.salesConfirmOpen.set(true);
+        manager.enableSales();
+        http!.expectOne(`${ECONOMY}/activation`).flush({ mode: 'MANAGED' });
+        http!.expectNone(`${ECONOMY}/checkpoint`);
+        const poolRead = http!.expectOne(`${BASE}/credits`);
+        if (status === 'disabled')
+          poolRead.flush({ ...poolFixture(COURSE, 1), market_sales_enabled: false });
+        else poolRead.flush({}, { status: 503, statusText: 'Unavailable' });
+        await settle();
+        expect(manager.salesBusy()).toBe(false);
+        expect(manager.salesConfirmOpen()).toBe(false);
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledOnce();
+        expect(toast.warning.mock.calls[0][0]).toContain(
+          status === 'disabled' ? 'está apagada en el servidor' : 'no pudimos confirmar',
+        );
+        expect(button('Habilitar venta en Mercado')?.disabled).toBe(false);
+      },
+    );
 
     it.each([
       [403, null, 'No tenés permiso para habilitar la venta de créditos en este curso.'],
