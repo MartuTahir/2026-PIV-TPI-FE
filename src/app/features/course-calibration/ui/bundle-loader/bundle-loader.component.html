@@ -80,6 +80,7 @@
       (dragover)="dragOver($event)"
       (dragleave)="dragging.set(false)"
       (drop)="drop($event)"
+      (paste)="paste($event)"
     >
       <generic-icon name="upload" [size]="24" />
       <strong>{{ 'calibrationFlow.bundle.zoneTitle' | t }}</strong>
@@ -161,7 +162,7 @@
         }
         @case ('check') {
           <generic-callout tone="danger" [live]="true">
-            <p>{{ 'calibrationFlow.bundle.checkError' | t }}</p>
+            <p>{{ problemText() || ('calibrationFlow.bundle.checkError' | t) }}</p>
             <generic-button variant="ghost" size="sm" (click)="recheck()">
               {{ 'calibrationFlow.bundle.retryCheck' | t }}
             </generic-button>
@@ -169,7 +170,39 @@
         }
         @case ('create') {
           <generic-callout tone="danger" [live]="true">
-            {{ 'calibrationFlow.bundle.createError' | t }}
+            <p>{{ problemText() || ('calibrationFlow.bundle.createError' | t) }}</p>
+            <generic-button variant="secondary" size="sm" (click)="retry()">
+              {{ 'calibrationFlow.bundle.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @case ('unavailable') {
+          <generic-callout
+            tone="danger"
+            [live]="true"
+            [title]="'calibrationFlow.bundle.unavailableTitle' | t"
+          >
+            <p>{{ 'calibrationFlow.bundle.unavailable' | t }}</p>
+            <generic-button variant="secondary" size="sm" (click)="retry()">
+              {{ 'calibrationFlow.bundle.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @case ('platform') {
+          <generic-callout
+            tone="danger"
+            [live]="true"
+            [title]="'calibrationFlow.bundle.platformTitle' | t"
+          >
+            <p>{{ 'calibrationFlow.bundle.platform' | t }}</p>
+            @if (requestId()) {
+              <p class="muted">
+                {{ 'calibrationFlow.bundle.requestNumber' | t: { id: requestId() } }}
+              </p>
+            }
+            <generic-button variant="secondary" size="sm" (click)="retry()">
+              {{ 'calibrationFlow.bundle.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
         @case ('conflict') {
