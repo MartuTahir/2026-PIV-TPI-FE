@@ -74,6 +74,10 @@
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 }
 
+.section-card generic-disclosure ::ng-deep .head {
+  background: transparent;
+}
+
 .section-card.has-accent.banner generic-disclosure ::ng-deep .head {
   background: var(--summary-image);
 }

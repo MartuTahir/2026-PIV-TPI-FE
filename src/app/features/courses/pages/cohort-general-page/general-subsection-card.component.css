@@ -9,9 +9,6 @@
      inherit the color of the section or subsection around it. The inline binding overrides it. */
   --section-accent: initial;
 
-  /* The chosen color; without one (removed with the cross) the designs tint with a neutral. */
-  --subsection-tint: var(--section-accent, var(--tpi-text));
-
   /* As on a section: light needs about twice the tint dark does to read on its background. */
   --tint-banner: 45%;
   --tint-body: 26%;
@@ -153,15 +150,16 @@
   padding-block: var(--space-2);
 }
 
-/* The painted subsection carries the color on the whole block and on the rows of its nodes. */
-.subsection-card.painted {
+/* The painted subsection carries the color on the whole block and on the rows of its nodes only when an accent is present.
+   Without an accent, the subsection remains neutral/transparent and adapts to dark and light mode. */
+.subsection-card.has-accent.painted {
   padding-inline-end: var(--space-3);
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--subsection-tint) var(--tint-body), var(--tpi-bg));
+  background: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
 }
 
-.subsection-card.painted app-section-resources-container {
-  --tpi-surface: color-mix(in srgb, var(--subsection-tint) var(--tint-node), var(--tpi-bg));
+.subsection-card.has-accent.painted app-section-resources-container {
+  --tpi-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 }
 
 .subsection-body {

@@ -177,7 +177,7 @@ export class GeneralSectionCardComponent {
 
   /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
   readonly accentColor = computed(() => {
-    const color = this.section().settings.presentation.accentColor;
+    const color = this.section().settings.presentation.accentColor?.trim();
     return !color ||
       color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
       ? null
