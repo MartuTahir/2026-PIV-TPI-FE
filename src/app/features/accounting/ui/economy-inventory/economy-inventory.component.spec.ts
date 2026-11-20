@@ -418,6 +418,24 @@ describe('EconomyInventoryComponent', () => {
     expect(href).toContain('returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1');
   });
 
+  it('moves the focus into the movements panel when it opens, and back to where it was when it closes', async () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const panel = document.querySelector('.ledger-drawer [role="dialog"]');
+    expect(panel?.contains(document.activeElement)).toBe(true);
+
+    fixture.componentInstance.ledgerOpen.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it('closes the panel when the footer leads to the full list', async () => {
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();

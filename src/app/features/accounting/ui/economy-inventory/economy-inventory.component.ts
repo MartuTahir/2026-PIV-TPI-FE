@@ -92,6 +92,7 @@ import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { MascotMood } from '../../../../core/mascot/mascot.models';
@@ -167,6 +168,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
     ItemLedgerComponent,
+    OverlayFocusDirective,
     SlotItemMenuComponent,
     HelpHintComponent,
   ],
