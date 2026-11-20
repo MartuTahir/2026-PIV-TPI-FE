@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Params, Router } from '@angular/router';
 import { finalize, map, Observable } from 'rxjs';
 
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -72,7 +74,24 @@ interface IssueGroup {
 }
 
 /** What went wrong with a request, to say it in words next to the button that retries it. */
-type Problem = 'read' | 'notJson' | 'zip' | 'check' | 'create' | 'conflict' | 'forbidden' | null;
+type Problem =
+  | 'read'
+  | 'notJson'
+  | 'zip'
+  | 'check'
+  | 'create'
+  | 'conflict'
+  | 'forbidden'
+  | 'unavailable'
+  | 'platform'
+  | null;
+
+/** A header name (`Idempotency-Key`): the platform's own, never a place in the teacher's file. */
+const HEADER_NAME = /^[A-Z][A-Za-z]*(-[A-Za-z]+)+$/;
+
+/** Words that only a person would write; a header, a code or a path is not one. */
+const TECHNICAL_WORDS =
+  /[A-Z][A-Za-z]*-[A-Za-z-]+|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\/|\bheader\b|\bnull\b/;
 
 /**
  * Hub of the course calibration: the teacher downloads the package for their AI agent, loads the
@@ -193,6 +212,12 @@ export class BundleLoaderComponent {
   readonly checking = signal(false);
   readonly creating = signal(false);
   readonly problem = signal<Problem>(null);
+  /** What the platform said in the teacher's words, when it did and nothing technical is in it. */
+  readonly problemText = signal('');
+  /** The request number to give to support when the platform failed. */
+  readonly requestId = signal('');
+  /** What "Retry" repeats: the check or the creation that failed. */
+  private retrying: 'check' | 'create' = 'check';
   /** The file as the agent wrote it: sent untouched to create. */
   private readonly bundleText = signal('');
   private readonly bundle = signal<unknown>(null);
@@ -301,6 +326,31 @@ export class BundleLoaderComponent {
     this.copy(this.i18n.t('calibrationFlow.bundle.clipboardRegenerate'), 'copiedRequest');
   }
 
+  /** Repeats what failed: the creation of the draft or the check of the file. */
+  retry(): void {
+    if (this.retrying === 'create' && this.valid()) this.create();
+    else this.recheck();
+  }
+
+  /** @param event the paste on the zone: a pasted file or JSON text is checked like a picked one */
+  paste(event: ClipboardEvent): void {
+    if (!this.canWrite() || this.checking() || this.creating()) return;
+    const data = event.clipboardData;
+    const files = [...(data?.files ?? [])];
+    const text = data?.getData('text/plain') ?? '';
+    if (files.length === 0 && text.trim() === '') return;
+    event.preventDefault();
+    this.pick(
+      files.length > 0
+        ? files
+        : [
+            new File([text], this.i18n.t('calibrationFlow.bundle.pastedName'), {
+              type: 'application/json',
+            }),
+          ],
+    );
+  }
+
   /** Checks the file again, for when the check could not be done. */
   recheck(): void {
     if (this.bundleText()) this.check();
@@ -335,7 +385,8 @@ export class BundleLoaderComponent {
   create(): void {
     if (!this.valid() || this.creating() || !this.canWrite()) return;
     this.creating.set(true);
-    this.problem.set(null);
+    this.clearProblem();
+    this.retrying = 'create';
     this.keys
       .send(this.bundleText(), key => this.load$(key))
       .pipe(
@@ -431,7 +482,8 @@ export class BundleLoaderComponent {
 
   private check(): void {
     this.checking.set(true);
-    this.problem.set(null);
+    this.clearProblem();
+    this.retrying = 'check';
     this.validate$()
       .pipe(
         finalize(() => this.checking.set(false)),
@@ -443,21 +495,44 @@ export class BundleLoaderComponent {
           this.warnings.set(result.warnings ?? []);
           this.valid.set(result.valid && (result.errors ?? []).length === 0);
         },
-        error: (failure: unknown) =>
-          this.problem.set(failureAnswer(failure)?.status === 403 ? 'forbidden' : 'check'),
+        error: (failure: unknown) => this.failed(failure, 'check'),
       });
   }
 
+  private clearProblem(): void {
+    this.problem.set(null);
+    this.problemText.set('');
+    this.requestId.set('');
+  }
+
   private createFailed(failure: unknown): void {
-    const status = failureAnswer(failure)?.status;
-    const issues = bundleIssuesOf(failure);
-    if (status === 422 && issues.length > 0) {
+    this.failed(failure, 'create');
+  }
+
+  /**
+   * Says why the check or the creation failed, never silently: the file's own errors when the
+   * server found some, the platform's words when they are plain, a retry when it is unreachable,
+   * and the request number for support when the failure is the platform's.
+   */
+  private failed(failure: unknown, step: 'check' | 'create'): void {
+    const status = failureAnswer(failure)?.status ?? 0;
+    const issues = bundleIssuesOf(failure).filter(issue => !HEADER_NAME.test(issue.path));
+    if (status === 422 && issues.length > 0 && issues.length === bundleIssuesOf(failure).length) {
       // The server found what the check did not: the file is not valid after all.
       this.errors.set(issues);
       this.valid.set(false);
       return;
     }
-    this.problem.set(status === 409 ? 'conflict' : status === 403 ? 'forbidden' : 'create');
+    this.requestId.set(requestIdOf(failure));
+    if (status === 403) this.problem.set('forbidden');
+    else if (status === 409 && step === 'create') this.problem.set('conflict');
+    else if (status === 0 || status === 502 || status === 503 || status === 504)
+      this.problem.set('unavailable');
+    else {
+      const text = plainDetailOf(failure);
+      this.problemText.set(text);
+      this.problem.set(text !== '' ? step : 'platform');
+    }
   }
 
   private reset(): void {
@@ -467,7 +542,7 @@ export class BundleLoaderComponent {
     this.errors.set([]);
     this.warnings.set([]);
     this.valid.set(false);
-    this.problem.set(null);
+    this.clearProblem();
   }
 
   /** Groups the issues by the place they are in, in the order the file has them. */
@@ -560,4 +635,26 @@ export class BundleLoaderComponent {
     const label = (name: string): string => this.i18n.t(`calibrationFlow.bundle.place.${name}`);
     return `${describeIssuePlace(path, label)} (${path || '/'})`;
   }
+}
+
+/** @returns the request number the platform gave to the failure, or '' */
+function requestIdOf(failure: unknown): string {
+  const body = failureAnswer(failure)?.body;
+  const id = body?.['requestId'] ?? body?.['request_id'];
+  if (typeof id === 'string') return id;
+  const header = failure instanceof HttpErrorResponse ? failure.headers?.get('X-Request-Id') : null;
+  return header ?? '';
+}
+
+/** @returns the platform's own words for the failure when a person can read them, else '' */
+function plainDetailOf(failure: unknown): string {
+  if (failure instanceof ApiError) {
+    return failure.hidesServerDetail || TECHNICAL_WORDS.test(failure.message)
+      ? ''
+      : failure.message;
+  }
+  const detail = failureAnswer(failure)?.body?.['detail'];
+  return typeof detail === 'string' && detail.includes(' ') && !TECHNICAL_WORDS.test(detail)
+    ? detail
+    : '';
 }

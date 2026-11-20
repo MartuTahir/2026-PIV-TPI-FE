@@ -330,10 +330,10 @@ describe('BundleLoaderComponent', () => {
   it('says a failed check in a banner and checks again on request', async () => {
     api.validate.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     await load();
-    expect(element.textContent).toContain('calibrationFlow.bundle.checkError');
+    expect(element.textContent).toContain('calibrationFlow.bundle.platform');
     expect(page.valid()).toBe(false);
 
-    click('calibrationFlow.bundle.retryCheck');
+    click('calibrationFlow.bundle.retry');
     expect(api.validate).toHaveBeenCalledTimes(2);
     expect(page.valid()).toBe(true);
   });
@@ -341,7 +341,12 @@ describe('BundleLoaderComponent', () => {
   it('creates the draft with a key and opens its review (201)', async () => {
     await load();
     page.create();
-    expect(api.create).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), expect.any(String), 'COURSE');
+    expect(api.create).toHaveBeenCalledWith(
+      'c1',
+      JSON.parse(FILE_TEXT),
+      expect.any(String),
+      'COURSE',
+    );
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
@@ -386,7 +391,7 @@ describe('BundleLoaderComponent', () => {
     await load();
     page.create();
     fixture.detectChanges();
-    expect(element.textContent).toContain('calibrationFlow.bundle.createError');
+    expect(element.textContent).toContain('calibrationFlow.bundle.unavailable');
     expect(navigate).not.toHaveBeenCalled();
 
     page.create();
@@ -427,7 +432,12 @@ describe('BundleLoaderComponent', () => {
         'Recursión',
         'Desafío sin nombre',
       ]);
-      expect(page.targetOptions().map(option => option.label).join(' ')).not.toContain('ch-');
+      expect(
+        page
+          .targetOptions()
+          .map(option => option.label)
+          .join(' '),
+      ).not.toContain('ch-');
       expect(page.targetSummary()).toBe('calibrationFlow.bundle.target.currentCourse');
       expect(element.querySelector('generic-select')).not.toBeNull();
     });
@@ -459,7 +469,9 @@ describe('BundleLoaderComponent', () => {
         challengeTitle: 'Búsqueda binaria',
       });
       await load();
-      expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), { challengeId: 'ch-1' });
+      expect(api.validate).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), {
+        challengeId: 'ch-1',
+      });
       page.create();
       expect(api.create).toHaveBeenCalledWith('c1', JSON.parse(FILE_TEXT), expect.any(String), {
         challengeId: 'ch-1',
@@ -600,6 +612,89 @@ describe('BundleLoaderComponent', () => {
 
       expect(page.valid()).toBe(false);
       expect(page.errorGroups()[0].id).toBe('target');
+    });
+  });
+
+  describe('when loading or checking fails', () => {
+    it('lists the errors of the file with their place when the server gives them (422)', async () => {
+      api.create.mockReturnValueOnce(
+        throwError(() =>
+          llmProblem(422, {
+            errors: [
+              {
+                field: '/golden_cases/2/transcript',
+                code: 'REQUIRED',
+                params: { message: 'falta' },
+              },
+            ],
+          }),
+        ),
+      );
+      await load();
+      page.create();
+      fixture.detectChanges();
+      expect(page.valid()).toBe(false);
+      expect(page.problem()).toBeNull();
+      expect(element.textContent).toContain('calibrationFlow.bundle.errorsTitle');
+    });
+
+    it('blames the platform, with the request number, on a technical 422', async () => {
+      api.create.mockReturnValueOnce(
+        throwError(() =>
+          llmProblem(422, {
+            detail: 'Required header Idempotency-Key is missing',
+            errors: [{ field: 'Idempotency-Key', code: 'REQUIRED', params: { message: 'falta' } }],
+          }),
+        ),
+      );
+      await load();
+      page.create();
+      fixture.detectChanges();
+      expect(page.problem()).toBe('platform');
+      expect(page.valid()).toBe(true);
+      expect(element.textContent).toContain('calibrationFlow.bundle.platform');
+      expect(element.textContent).toContain('calibrationFlow.bundle.requestNumber');
+      expect(element.textContent).not.toContain('Idempotency');
+    });
+
+    it('offers to retry when the service is unavailable (503)', async () => {
+      api.create
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValue(of(CREATED));
+      await load();
+      page.create();
+      fixture.detectChanges();
+      expect(page.problem()).toBe('unavailable');
+      click('calibrationFlow.bundle.retry');
+      expect(api.create).toHaveBeenCalledTimes(2);
+      expect(navigate).toHaveBeenCalled();
+    });
+
+    it('says the service is unavailable when the network is down, on the check too', async () => {
+      api.validate
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValue(of(VALID));
+      await load();
+      expect(page.problem()).toBe('unavailable');
+      expect(element.textContent).toContain('calibrationFlow.bundle.unavailable');
+      click('calibrationFlow.bundle.retry');
+      expect(page.problem()).toBeNull();
+      expect(page.valid()).toBe(true);
+    });
+
+    it('checks the file by itself as soon as it is picked or pasted', async () => {
+      await load();
+      expect(api.validate).toHaveBeenCalledTimes(1);
+      expect(page.valid()).toBe(true);
+
+      page.clear();
+      const data = { files: [], getData: () => FILE_TEXT };
+      const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', { value: data });
+      page.paste(event);
+      await flush();
+      expect(api.validate).toHaveBeenCalledTimes(2);
+      expect(page.valid()).toBe(true);
     });
   });
 });
