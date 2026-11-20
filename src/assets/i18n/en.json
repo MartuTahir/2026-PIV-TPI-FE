@@ -6551,6 +6551,7 @@
       "hue": "Spectrum hue",
       "hex": "Colour hex code",
       "hexInvalid": "The code must have 6 hexadecimal characters (0-9, A-F).",
+      "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
       "saved": "Colour saved",

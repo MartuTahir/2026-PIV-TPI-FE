@@ -18,28 +18,14 @@
     </div>
 
     <div class="col free-col">
-      <!--
-        The code field with the colour beside it, the same height. The swatch only shows the colour
-        (the spectrum below picks it), so it is hidden from assistive tech; the field keeps its own
-        label, visually hidden because the caption above shows the same text.
-      -->
-      <div class="color-field">
-        <span class="color-caption" aria-hidden="true">
-          {{ 'profile.appearance.freePicker' | t }}
-        </span>
-        <div class="color-row">
-          <span class="color-swatch" aria-hidden="true" [style.background-color]="current()"></span>
-          <generic-input
-            class="color-code"
-            [label]="'profile.appearance.freePicker' | t"
-            [labelHidden]="true"
-            autocomplete="off"
-            [value]="'#' + hexDraft()"
-            [error]="hexValid() ? '' : ('profile.appearance.hexInvalid' | t)"
-            (valueChange)="onHexText($event)"
-          />
-        </div>
-      </div>
+      <generic-color-field
+        class="color-field"
+        [label]="'profile.appearance.freePicker' | t"
+        [swatchLabel]="'profile.appearance.eyedropper' | t"
+        [value]="'#' + hexDraft()"
+        [error]="hexValid() ? '' : ('profile.appearance.hexInvalid' | t)"
+        (valueChange)="onHexText($event)"
+      />
       <div class="spectrum-wrap">
         <div
           class="spectrum"

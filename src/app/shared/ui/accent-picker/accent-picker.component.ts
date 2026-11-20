@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericColorField } from '@2026-p4-fe/ui';
 
 import {
   ACCENT_PRESETS,
@@ -32,7 +32,7 @@ import { TPipe } from '../../../core/i18n';
 @Component({
   selector: 'app-accent-picker',
   standalone: true,
-  imports: [GenericButton, GenericInput, TPipe],
+  imports: [GenericButton, GenericColorField, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accent-picker.component.html',
   styleUrl: './accent-picker.component.css',
