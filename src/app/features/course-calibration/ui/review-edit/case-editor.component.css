@@ -37,8 +37,10 @@
   border-radius: var(--radius-md, 8px);
 }
 
+/* El número vive entre los botones – y +; con 12rem la caja del valor quedaba en ~96 px
+   y la etiqueta se partía en dos líneas. 16rem deja el valor de 0 a 100 entero y holgado. */
 .score {
-  max-inline-size: 12rem;
+  inline-size: min(100%, 16rem);
 }
 
 .live {

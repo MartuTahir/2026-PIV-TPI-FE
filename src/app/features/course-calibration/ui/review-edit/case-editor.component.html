@@ -39,6 +39,9 @@
           <generic-input
             class="score"
             type="number"
+            [min]="0"
+            [max]="100"
+            [step]="1"
             [label]="'calibrationFlow.edit.case.score' | t: { name: row.name }"
             [hint]="'calibrationFlow.edit.case.scoreHint' | t"
             [value]="row.value"

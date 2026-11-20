@@ -155,6 +155,9 @@
           <generic-input
             class="score"
             type="number"
+            [min]="0"
+            [max]="100"
+            [step]="1"
             [label]="'calibrationFlow.edit.levels.score' | t"
             [hint]="'calibrationFlow.edit.levels.scoreHint' | t"
             [value]="

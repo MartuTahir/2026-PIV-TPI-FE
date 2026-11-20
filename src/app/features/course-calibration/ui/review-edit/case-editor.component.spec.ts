@@ -100,6 +100,18 @@ describe('ReviewCaseEditorComponent', () => {
     expect(text()).toContain('Conversación: 2 turnos');
   });
 
+  it('declares the 0 to 100 range of each score so the whole number fits and the steppers stop at the ends', () => {
+    mount();
+    for (const index of [0, 1]) {
+      const input = scoreInput(index);
+      expect(input.type).toBe('number');
+      expect(input.min).toBe('0');
+      expect(input.max).toBe('100');
+      expect(input.step).toBe('1');
+      expect(input.closest('generic-input')?.classList.contains('score')).toBe(true);
+    }
+  });
+
   it('recalculates the level and the gap with the model as the score is typed', () => {
     mount();
     expect(text()).toContain('La IA puso 45 · diferencia de 25 puntos');
