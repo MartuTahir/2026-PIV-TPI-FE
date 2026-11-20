@@ -22,8 +22,8 @@ import {
   GenericDataList,
   GenericDrawer,
   GenericEmptyState,
-  GenericIcon,
-  GenericIconButton,
+  GenericPopover,
+  GenericStatusIcon,
   GenericInput,
   GenericPagination,
   GenericRadioGroup,
@@ -116,8 +116,8 @@ const RETENTION_BADGE: Readonly<
     GenericDataList,
     GenericDrawer,
     GenericEmptyState,
-    GenericIcon,
-    GenericIconButton,
+    GenericPopover,
+    GenericStatusIcon,
     GenericInput,
     GenericPagination,
     GenericRadioGroup,
@@ -161,6 +161,7 @@ export class StudentKeysPanelComponent {
 
   protected readonly providerFilter = signal<ProviderFilter>('all');
   protected readonly search = signal('');
+  protected readonly infoOpen = signal(false);
   protected readonly infoText = computed(() => {
     this.i18n.lang();
     const role = this.view().role;
