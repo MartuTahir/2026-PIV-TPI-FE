@@ -7,16 +7,27 @@
     (valueChange)="query.set($event)"
   />
 
-  <div class="list" role="list">
-    <generic-list-item
-      icon="chat"
-      [title]="'courses.notebook.chat.default' | t"
-      [meta]="'courses.notebook.history.defaultMeta' | t"
-      [clickable]="true"
-      [active]="activeId() === defaultId"
-      (itemClick)="choose(defaultId)"
-    />
-  </div>
+  @if (pinFailed()) {
+    <generic-callout tone="danger" density="compact" [live]="true">
+      {{ 'courses.notebook.history.pinFailed' | t }}
+    </generic-callout>
+  }
+
+  @if (pinned().length > 0) {
+    <section class="group" aria-labelledby="notebook-history-pinned">
+      <h3 class="group-title" id="notebook-history-pinned">
+        {{ 'courses.notebook.history.pinned' | t }}
+      </h3>
+      <div class="list" role="list">
+        @for (item of pinned(); track item.id) {
+          <ng-container
+            [ngTemplateOutlet]="row"
+            [ngTemplateOutletContext]="{ $implicit: item, items: pinnedMenu() }"
+          />
+        }
+      </div>
+    </section>
+  }
 
   @for (group of groups(); track group.period) {
     <section class="group" [attr.aria-labelledby]="'notebook-history-' + group.period">
@@ -25,39 +36,47 @@
       </h3>
       <div class="list" role="list">
         @for (item of group.items; track item.id) {
-          <generic-list-item
-            [title]="item.title"
-            [titleLines]="2"
-            [clickable]="true"
-            [active]="item.id === activeId()"
-            (itemClick)="choose(item.id)"
-          >
-            <span trailing class="trailing">
-              <time class="when" [attr.datetime]="item.updatedAt">
-                {{ item.updatedAt | appDateTime }}
-              </time>
-              <generic-dropdown
-                iconOnly
-                size="sm"
-                align="right"
-                [label]="'courses.notebook.history.options' | t: { name: item.title }"
-                [items]="menu()"
-                [disabled]="disabled()"
-                (itemSelect)="onMenu(item, $event)"
-              />
-            </span>
-          </generic-list-item>
+          <ng-container
+            [ngTemplateOutlet]="row"
+            [ngTemplateOutletContext]="{ $implicit: item, items: menu() }"
+          />
         }
       </div>
     </section>
   } @empty {
-    @if (query().trim() !== '') {
+    @if (pinned().length === 0 && query().trim() !== '') {
       <generic-empty-state
         [title]="'courses.notebook.history.noMatchTitle' | t"
         [description]="'courses.notebook.history.noMatchBody' | t"
       />
-    } @else {
-      <p class="hint">{{ 'courses.notebook.history.empty' | t }}</p>
     }
   }
 </div>
+
+<!-- One conversation: the same look and menu in every section, pinned or not. -->
+<ng-template #row let-item let-items="items">
+  <!-- ui-kit#583: star stands in for a pin icon until the kit has one. -->
+  <generic-list-item
+    [icon]="item.pinnedAt ? 'star' : 'chat'"
+    [title]="item.title"
+    [titleLines]="2"
+    [clickable]="true"
+    [active]="item.id === activeId()"
+    (itemClick)="choose(item.id)"
+  >
+    <span trailing class="trailing">
+      <time class="when" [attr.datetime]="item.updatedAt">
+        {{ item.updatedAt | appDateTime }}
+      </time>
+      <generic-dropdown
+        iconOnly
+        size="sm"
+        align="right"
+        [label]="'courses.notebook.history.options' | t: { name: item.title }"
+        [items]="items"
+        [disabled]="disabled()"
+        (itemSelect)="onMenu(item, $event)"
+      />
+    </span>
+  </generic-list-item>
+</ng-template>

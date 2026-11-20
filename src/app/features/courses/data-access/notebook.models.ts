@@ -59,6 +59,45 @@ export interface NotebookSource {
    * carry it, and a backend that does not send it yet leaves it out: then there is no way to open it.
    */
   readonly contentId?: string | null;
+  /**
+   * Address of an own link or video, to open it in a new tab. Files, notes and course sources have
+   * none, and a backend that does not send it yet leaves it out.
+   */
+  readonly url?: string | null;
+}
+
+/**
+ * The address of an own link or video, only when it is http or https: anything else (javascript:,
+ * data:, a malformed address) is never opened.
+ */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === 'http:' || protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One page of the text read from an own source. */
+export interface NotebookSourcePage {
+  readonly pageNumber: number;
+  /** Shown as plain text, never as HTML. */
+  readonly text: string;
+}
+
+/**
+ * `GET .../sources/{id}/text`: the text read from an own source, page by page. It is not the
+ * original file (the backend does not keep it): code blocks and very short fragments are left out.
+ * `pages` is empty until the source is ready.
+ */
+export interface NotebookSourceText {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: NotebookSourceKind;
+  readonly state: NotebookSourceState;
+  readonly pages: readonly NotebookSourcePage[];
 }
 
 /** `GET /llm/courses/{cohortId}/agent/notebook/sources`. */
@@ -169,6 +208,8 @@ export interface NotebookConversation {
   readonly title: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** When the student pinned it (4.109.0); `null` or missing when it is not pinned. */
+  readonly pinnedAt?: string | null;
 }
 
 /** Longest title of a conversation, in characters. */
