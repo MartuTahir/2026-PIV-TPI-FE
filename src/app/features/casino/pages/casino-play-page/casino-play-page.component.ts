@@ -39,6 +39,7 @@ import { AccountingService } from '../../../accounting/data-access/accounting.se
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { extractMarketSlug } from '../../../marketplace/data-access/market-api-error';
+import { recordCourseAccess } from '../../../courses/data-access/course-access.util';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
   CasinoSession,
@@ -348,6 +349,9 @@ export class CasinoPlayPageComponent {
       clearCardTextureCache();
       clearChipTextureCache();
     });
+
+    // Playing counts as opening the course: Billetera and the sidebar shortcuts open it next time.
+    effect(() => recordCourseAccess(this.courseId()));
 
     // Resumes the latest open session of this room once room + sessions have loaded.
     effect(() => {
