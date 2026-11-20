@@ -39763,6 +39763,7 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Code agent",
+        "agent": "My notebook",
         "other": "AI use"
       },
       "received": "Credits received",

@@ -39900,6 +39900,7 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Agente de código",
+        "agent": "Meu caderno",
         "other": "Uso de IA"
       },
       "received": "Créditos recebidos",

@@ -93,6 +93,18 @@ describe('creditMovementLabel', () => {
     );
   });
 
+  it('names only notebook movements as My notebook when the agent domain is shared', () => {
+    expect(
+      creditMovementLabel({ ...use('agent'), kind: 'NOTEBOOK_CONSUMPTION' }, 'student'),
+    ).toEqual({
+      key: 'aiCredits.movements.usage.agent',
+      icon: 'book',
+    });
+    expect(creditMovementLabel({ ...use('agent'), kind: 'CONSUMPTION' }, 'student')).toEqual(
+      creditUsageLabel(null),
+    );
+  });
+
   it('falls back on the direction when an older service sends no source', () => {
     expect(creditMovementLabel(entry(undefined), 'student').key).toBe(
       'aiCredits.movements.received',
@@ -124,6 +136,7 @@ describe('creditMovementLabel', () => {
       ...['tutor', 'assistant', null].map(
         domain => creditMovementLabel(use(domain), 'student').key,
       ),
+      creditUsageLabel('agent').key,
       creditMovementLabel(entry(null), 'student').key,
       creditMovementLabel(entry(null, 'NONE'), 'student').key,
     ];
