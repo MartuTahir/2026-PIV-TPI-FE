@@ -14,7 +14,7 @@
             <app-casino-canvas
               [stageOptions]="stageOptions"
               (ready)="onStageReady($event)"
-              (unavailable)="use2dFallback.set(true)"
+              (unavailable)="onStageUnavailable()"
             />
           }
         </div>

@@ -338,6 +338,23 @@ describe('RouletteGameComponent', () => {
     expect(host.querySelector('button.board-cell[aria-label*="Rojo, sin fichas"]')).toBeTruthy();
   });
 
+  it('disposes the 3D wheel when WebGL is lost so an in-flight spin resolves', () => {
+    mount();
+    const dispose = vi.fn();
+    const component = fixture.componentInstance as unknown as {
+      wheelScene: { dispose: () => void } | null;
+      use2dFallback: () => boolean;
+      onStageUnavailable: () => void;
+    };
+    component.wheelScene = { dispose };
+
+    component.onStageUnavailable();
+
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(component.wheelScene).toBeNull();
+    expect(component.use2dFallback()).toBe(true);
+  });
+
   it('handles room-closed and session-not-active errors while preserving board bets', () => {
     spinSpy.mockReturnValueOnce(throwError(() => marketError(409, 'casino-room-closed')));
     spinSpy.mockReturnValueOnce(throwError(() => marketError(409, 'casino-session-not-active')));

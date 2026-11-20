@@ -261,6 +261,13 @@ export class RouletteGameComponent {
     });
   }
 
+  /** WebGL lost: dispose the wheel so an in-flight `spin()` resolves and the 2D wheel takes over. */
+  protected onStageUnavailable(): void {
+    this.wheelScene?.dispose();
+    this.wheelScene = null;
+    this.use2dFallback.set(true);
+  }
+
   protected onStageReady(stage: CasinoStage): void {
     this.wheelScene?.dispose();
     this.wheelScene = new RouletteWheelScene(stage, {
