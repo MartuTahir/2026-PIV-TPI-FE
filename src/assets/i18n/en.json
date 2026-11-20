@@ -22236,8 +22236,7 @@
         "cloneBasics": "Source, name and inheritance",
         "cloneSchedule": "Dates and confirmation",
         "basics": "Subject and Professors",
-        "schedule": "Period and Modality",
-        "enrollment": "Capacity and Confirmation",
+        "scheduleCapacity": "Schedule and capacity",
         "content": "Content"
       },
       "errorTitle": "Couldn't process the course",
@@ -22337,15 +22336,26 @@
       "startDateHint": "Format dd/mm/yyyy.",
       "endDateHint": "Filled in 4 months after the start; you can change it.",
       "modalityLabel": "Course modality",
-      "modalityPills": {
-        "PRESENTIAL": "In person (On site)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Hybrid (Mixed)"
-      },
       "startTime": "Class start time (optional)",
-      "startTimeHint": "When each class starts.",
       "endTime": "Class end time (optional)",
-      "endTimeHint": "When each class ends.",
+      "classDays": "Class days (optional)",
+      "days": {
+        "MONDAY": "Mon",
+        "TUESDAY": "Tue",
+        "WEDNESDAY": "Wed",
+        "THURSDAY": "Thu",
+        "FRIDAY": "Fri",
+        "SATURDAY": "Sat",
+        "SUNDAY": "Sun"
+      },
+      "advanced": {
+        "title": "Optional",
+        "summary": "You can set this up later"
+      },
+      "enrollmentTitle": "Enrollment",
+      "enrollmentNone": "No date limits",
+      "maxStudentsCompact": "Max students (optional)",
+      "maxStudentsCompactPlaceholder": "No limit",
       "classroom": "Classroom / Space or meeting link (optional)",
       "classroomPlaceholder": "E.g. Room 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Cloned course summary",
