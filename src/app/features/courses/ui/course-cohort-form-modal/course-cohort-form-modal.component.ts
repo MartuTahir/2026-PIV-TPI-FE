@@ -153,6 +153,9 @@ const MODALITIES: readonly CohortModality[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'
 /** Id of the read-only step that shows an imported document's content. */
 const CONTENT_STEP_ID = 'content';
 
+/** There are no classes on Sundays: the form never offers, loads or sends that day. */
+const OFFERED_CLASS_DAYS = CLASS_DAYS.filter(day => day !== 'SUNDAY');
+
 /**
  * Why the server's dry run did not answer: the endpoint is not there (404, 501), the teacher may not
  * use it (403), the server failed (5xx), the network is down (status 0), or any other failure.
@@ -2443,7 +2446,7 @@ export class CourseCohortFormModalComponent {
   /** The days of the week a class can be held on, as chips: Monday to Saturday, like the design. */
   readonly classDayOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
-    return CLASS_DAYS.filter(day => day !== 'SUNDAY').map(day => ({
+    return OFFERED_CLASS_DAYS.map(day => ({
       value: day,
       label: this.i18n.t(`courses.cohortForm.days.${day}`),
     }));
@@ -2472,7 +2475,7 @@ export class CourseCohortFormModalComponent {
   readonly classDaysText = computed(() => {
     this.i18n.lang();
     const chosen = this.classDays();
-    return CLASS_DAYS.filter(day => chosen.includes(day))
+    return OFFERED_CLASS_DAYS.filter(day => chosen.includes(day))
       .map(day => this.i18n.t(`courses.cohortForm.days.${day}`))
       .join(', ');
   });
@@ -2885,7 +2888,7 @@ export class CourseCohortFormModalComponent {
         if (s.modality) this.modality.set(s.modality);
         this.startTime.set(s.startTime);
         this.endTime.set(s.endTime);
-        this.classDays.set(s.classDays);
+        this.classDays.set(s.classDays.filter(day => day !== 'SUNDAY'));
         this.classroom.set(s.classroom);
         this.enrollmentStartDate.set(s.enrollmentStartDate);
         this.enrollmentDeadline.set(s.enrollmentDeadline);
@@ -3775,7 +3778,7 @@ export class CourseCohortFormModalComponent {
       role: this.toCohortProfessorRole(p.role),
     }));
     const chosenDays = this.classDays();
-    const classDaysList = CLASS_DAYS.filter(day => chosenDays.includes(day));
+    const classDaysList = OFFERED_CLASS_DAYS.filter(day => chosenDays.includes(day));
     // An edit that clears every day has to say so: an omitted key keeps the days already stored.
     const clearsClassDays =
       classDaysList.length === 0 &&

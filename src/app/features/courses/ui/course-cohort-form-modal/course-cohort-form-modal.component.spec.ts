@@ -768,6 +768,26 @@ describe('CourseCohortFormModalComponent', () => {
       expect(component.summaryLines()[1]).toContain('Ma, Ju');
     });
 
+    it('ignores a stored Sunday when editing, so it is never shown or sent back', () => {
+      const editFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+      editFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+      editFixture.componentRef.setInput('initialCohort', {
+        ...MOCK_EXISTING_COHORTS[0],
+        startDate: '2027-03-01',
+        endDate: '2027-07-01',
+        settings: { classDays: ['SUNDAY', 'TUESDAY'] },
+      } satisfies CourseCohortItem);
+      editFixture.detectChanges();
+      const edit = editFixture.componentInstance;
+      let payload: CreateCourseCohortRequest | undefined;
+      edit.submitted.subscribe(value => (payload = value));
+
+      expect(edit.classDays()).toEqual(['TUESDAY']);
+      edit.submit(new Event('submit') as SubmitEvent);
+
+      expect(payload?.settings?.['classDays']).toEqual(['TUESDAY']);
+    });
+
     it('loads the days of a cohort being edited and sends an empty list when all are cleared', () => {
       const editFixture = TestBed.createComponent(CourseCohortFormModalComponent);
       editFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
