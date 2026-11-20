@@ -150,6 +150,11 @@
     </section>
   }
 
+  @if (inheritedNotice()) {
+    <generic-callout tone="warning" density="compact" [live]="true">
+      {{ 'courses.notebook.settings.assistant.inheritedNotice' | t }}
+    </generic-callout>
+  }
   @if (error(); as message) {
     <generic-callout tone="danger" density="compact" [live]="true">{{ message }}</generic-callout>
   }

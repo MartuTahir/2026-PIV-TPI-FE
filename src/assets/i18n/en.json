@@ -27522,12 +27522,14 @@
           "everywhere": "Use in all my conversations",
           "everywhereHint": "When off, it only applies to this conversation.",
           "everywhereDefault": "The default conversation always applies it to all of them.",
-          "reset": "Reset from scratch"
+          "reset": "Reset from scratch",
+          "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
         },
         "resetConfirm": {
           "title": "Reset from scratch?",
           "message": "The name, your instructions and what you chose for tone, way of explaining, depth and length are cleared. Once you save, the assistant goes back to its base settings.",
           "messageConversation": "What is set only for this conversation is cleared. Once you save, it follows the settings of all your conversations again.",
+          "messageInherited": "This conversation already uses the settings of all your conversations. To go back to the base, turn on “Use in all my conversations” before saving.",
           "confirm": "Reset from scratch"
         },
         "leaveConfirm": {

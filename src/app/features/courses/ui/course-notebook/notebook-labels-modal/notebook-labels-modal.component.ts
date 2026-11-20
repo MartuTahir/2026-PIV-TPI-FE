@@ -74,6 +74,8 @@ export interface NotebookLabelRename {
     GenericEmptyState,
     GenericInput,
     GenericModal,
+    // Applied by its selector to the <generic-modal> below (focus trap and return), not by an
+    // attribute; check:overlay-focus asks for it in every component with a modal or a drawer.
     OverlayFocusDirective,
     TPipe,
   ],

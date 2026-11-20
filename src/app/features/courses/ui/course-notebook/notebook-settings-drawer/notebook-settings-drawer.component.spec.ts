@@ -213,6 +213,30 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(restored).toEqual([{ everywhere: false, ownProfile: true }]);
   });
 
+  it('tells a conversation that inherits that only "Usar en todas" goes back to the base', () => {
+    render({ profile: { ...saved, source: 'default' } });
+    const restored: NotebookProfileRestore[] = [];
+    fixture.componentInstance.restore.subscribe(change => restored.push(change));
+    click('Restablecer de cero');
+    const [reset] = confirms();
+    expect(reset.message()).toContain('ya usa la configuración de todas tus conversaciones');
+    reset.confirmed.emit();
+    fixture.detectChanges();
+    click('Guardar');
+    // Nothing of its own to drop: the drawer stays open and says what to do.
+    expect(restored).toEqual([]);
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(text()).toContain('no hay nada propio para borrar');
+
+    const toggle = fixture.debugElement.query(By.directive(GenericSwitch))
+      .componentInstance as GenericSwitch;
+    toggle.checked.set(true);
+    fixture.detectChanges();
+    expect(text()).not.toContain('no hay nada propio para borrar');
+    click('Guardar');
+    expect(restored).toEqual([{ everywhere: true, ownProfile: false }]);
+  });
+
   it('drops the default too when restarting the default conversation', () => {
     render({ inConversation: false, profile: { ...saved, source: 'default' } });
     const restored: NotebookProfileRestore[] = [];

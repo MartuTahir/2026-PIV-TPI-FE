@@ -27522,12 +27522,14 @@
           "everywhere": "Usar en todas mis conversaciones",
           "everywhereHint": "Si está apagado, solo vale para esta conversación.",
           "everywhereDefault": "En la conversación por defecto siempre vale para todas.",
-          "reset": "Restablecer de cero"
+          "reset": "Restablecer de cero",
+          "inheritedNotice": "Esta conversación ya usa la configuración de todas tus conversaciones, así que no hay nada propio para borrar. Para volver a la base, prendé «Usar en todas mis conversaciones» y guardá."
         },
         "resetConfirm": {
           "title": "¿Restablecer de cero?",
           "message": "Se borran el nombre, tus indicaciones y lo que elegiste en tono, forma de explicar, profundidad y largo. Al guardar, el asistente vuelve a su configuración de base.",
           "messageConversation": "Se borra lo propio de esta conversación. Al guardar, vuelve a seguir la configuración de todas tus conversaciones.",
+          "messageInherited": "Esta conversación ya usa la configuración de todas tus conversaciones. Para volver a la base, prendé «Usar en todas mis conversaciones» antes de guardar.",
           "confirm": "Restablecer de cero"
         },
         "leaveConfirm": {

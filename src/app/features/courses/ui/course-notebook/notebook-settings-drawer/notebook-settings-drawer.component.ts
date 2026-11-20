@@ -156,6 +156,8 @@ interface OptionGroup {
   selector: 'app-notebook-settings-drawer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    // Applied by its selector to the <generic-drawer> below (focus trap and return), not by an
+    // attribute; check:overlay-focus asks for it in every component with a modal or a drawer.
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -224,12 +226,28 @@ export class NotebookSettingsDrawerComponent {
     return !draft || isBlank(draft);
   });
 
-  /** In a conversation that keeps its own, only its own is dropped: the confirmation says so. */
-  protected readonly resetMessage = computed(() =>
-    this.inConversation() && !this.draft()?.saveAsDefault
-      ? 'courses.notebook.settings.resetConfirm.messageConversation'
-      : 'courses.notebook.settings.resetConfirm.message',
+  /** A conversation that follows the default: it has no profile of its own to drop. */
+  protected readonly inherits = computed(
+    () => this.inConversation() && this.profile()?.source !== 'conversation',
   );
+  /**
+   * "Guardar" after "Restablecer de cero" in a conversation that inherits, with "Usar en todas"
+   * off: nothing can be dropped, so the drawer says so instead of closing with nothing done.
+   */
+  protected readonly inheritedNotice = signal(false);
+
+  /**
+   * In a conversation only its own profile is dropped: the confirmation says so, and says that one
+   * that inherits needs "Usar en todas" on to go back to the base.
+   */
+  protected readonly resetMessage = computed(() => {
+    if (!this.inConversation() || this.draft()?.saveAsDefault) {
+      return 'courses.notebook.settings.resetConfirm.message';
+    }
+    return this.inherits()
+      ? 'courses.notebook.settings.resetConfirm.messageInherited'
+      : 'courses.notebook.settings.resetConfirm.messageConversation';
+  });
 
   protected readonly nameInvalid = computed(
     () => !DISPLAY_NAME.test(this.draft()?.displayName ?? ''),
@@ -287,6 +305,7 @@ export class NotebookSettingsDrawerComponent {
         if (!open) {
           this.wasOpen = false;
           this.draft.set(null);
+          this.inheritedNotice.set(false);
           this.resetOpen.set(false);
           this.leaveOpen.set(false);
           return;
@@ -311,6 +330,7 @@ export class NotebookSettingsDrawerComponent {
   protected patch(changes: Partial<NotebookAssistantDraft>): void {
     const draft = this.draft();
     if (draft) this.draft.set({ ...draft, ...changes });
+    this.inheritedNotice.set(false);
   }
 
   /** Chooses an option; the one already chosen, touched again, is left unchosen. */
@@ -351,6 +371,10 @@ export class NotebookSettingsDrawerComponent {
       return;
     }
     if (isBlank(draft)) {
+      if (this.inherits() && !draft.saveAsDefault) {
+        this.inheritedNotice.set(true);
+        return;
+      }
       this.restore.emit({
         everywhere: draft.saveAsDefault,
         ownProfile: profile.source === 'conversation',

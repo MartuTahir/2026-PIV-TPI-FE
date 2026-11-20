@@ -27521,12 +27521,14 @@
           "everywhere": "Usar em todas as minhas conversas",
           "everywhereHint": "Se estiver desligado, vale só para esta conversa.",
           "everywhereDefault": "Na conversa padrão sempre vale para todas.",
-          "reset": "Redefinir do zero"
+          "reset": "Redefinir do zero",
+          "inheritedNotice": "Esta conversa já usa a configuração de todas as suas conversas, então não há nada próprio para apagar. Para voltar à base, ative «Usar em todas as minhas conversas» e salve."
         },
         "resetConfirm": {
           "title": "Redefinir do zero?",
           "message": "O nome, suas indicações e o que você escolheu em tom, forma de explicar, profundidade e tamanho são apagados. Ao salvar, o assistente volta à configuração de base.",
           "messageConversation": "O que é só desta conversa é apagado. Ao salvar, ela volta a seguir a configuração de todas as suas conversas.",
+          "messageInherited": "Esta conversa já usa a configuração de todas as suas conversas. Para voltar à base, ative «Usar em todas as minhas conversas» antes de salvar.",
           "confirm": "Redefinir do zero"
         },
         "leaveConfirm": {
