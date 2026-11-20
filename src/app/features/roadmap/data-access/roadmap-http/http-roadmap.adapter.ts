@@ -643,7 +643,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
-        const ordered = [...roadmap.sections].sort((a: Section, b: Section) => a.order - b.order);
+        const allSections = withSubsections(roadmap.sections);
+        const currentSection = allSections.find(section => section.id === sectionId);
+        const siblings = currentSection?.parentSectionId
+          ? (allSections.find(section => section.id === currentSection.parentSectionId)
+              ?.subsections ?? [])
+          : roadmap.sections;
+        const ordered = [...siblings].sort((a: Section, b: Section) => a.order - b.order);
         const index = ordered.findIndex((section: Section) => section.id === sectionId);
         const neighbor = direction === 'up' ? ordered[index - 1] : ordered[index + 1];
         if (index < 0 || !neighbor) {

@@ -33,7 +33,7 @@
   <!-- The unit waits for others: why it is closed, where it sits in the course order
        (edited in the course list) and what the student has to do next. -->
   <generic-empty-state
-    [title]="'hexWorld.unitLockedTitle' | t"
+    [title]="(isZone() ? 'hexWorld.zoneLockedTitle' : 'hexWorld.unitLockedTitle') | t"
     [description]="unitLockDescription() || lockText"
   >
     <a
@@ -178,7 +178,7 @@
       [open]="contentsOpen()"
       (openChange)="contentsOpen.set($event)"
       [triggerLabel]="'nodeMenu.toggle' | t: { count: unitEntries().length }"
-      [panelLabel]="'hexWorld.contentsTitle' | t"
+      [panelLabel]="(isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t"
       placement="bottom"
       alignment="start"
       [width]="300"
@@ -194,12 +194,12 @@
         #contentsPanel
         id="unit-contents-panel"
         class="node-menu-surface"
-        [attr.aria-label]="'hexWorld.contentsTitle' | t"
+        [attr.aria-label]="(isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t"
       >
         <!-- Titled like the toggle that opens it, with the close control on the same row. -->
         <div class="hud-contents-head">
           <generic-title [level]="2" class="hud-title">
-            {{ 'hexWorld.contentsTitle' | t }}
+            {{ (isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t }}
           </generic-title>
           <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
           @if (contentsOpen()) {
@@ -286,7 +286,10 @@
         }
         @if (unitContent.isLoading()) {
           <div aria-busy="true">
-            <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
+            <generic-spinner
+              size="sm"
+              [label]="(isZone() ? 'hexWorld.zoneContentsLoading' : 'hexWorld.contentsLoading') | t"
+            />
           </div>
         } @else if (unitContent.error()) {
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
@@ -303,11 +306,18 @@
           </generic-button>
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
-            <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
+            <generic-callout
+              tone="warning"
+              [title]="(isZone() ? 'hexWorld.zoneLockedTitle' : 'hexWorld.lockedTitle') | t"
+            >
               <p>
                 {{
-                  (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
-                    | t
+                  (unitOutOfLives()
+                    ? 'roadmapLabels.blockReason.no_lives'
+                    : isZone()
+                      ? 'hexWorld.zoneLockedBody'
+                      : 'hexWorld.lockedBody'
+                  ) | t
                 }}
               </p>
               @if (unitLockedNextStep(); as nextStepText) {
@@ -318,7 +328,9 @@
             </generic-callout>
           }
           @if (unitEntries().length === 0) {
-            <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
+            <p class="hud-text">
+              {{ (isZone() ? 'hexWorld.noNodesZone' : 'hexWorld.noNodesUnit') | t }}
+            </p>
           } @else if (contentsOpen()) {
             <!-- Only while the panel is open: this content is projected into the popover, so it would
                  outlive it, and a tooltip under the pointer when it closes would stay on screen. -->
