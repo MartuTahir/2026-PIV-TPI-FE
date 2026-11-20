@@ -1754,9 +1754,6 @@
         "clear": "Clear the filter",
         "none": "No file matches the filter."
       },
-      "tree": {
-        "label": "Files of the submission"
-      },
       "noChanges": "The submission has no changes from the starting template.",
       "truncated": "Not every changed file is shown: the submission is too large.",
       "diffUnavailable": "The diff of this file cannot be shown.",
@@ -2443,12 +2440,6 @@
       "region": "AI grading",
       "done": "Request sent: the AI is grading now and the grade updates by itself.",
       "error": "The AI retry could not be requested. Try again in a moment."
-    },
-    "gradedWith": {
-      "personal": "Graded with: your key ({{ model }})",
-      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
-      "organization": "Graded with: organization key ({{ model }})",
-      "unknownModel": "model not reported"
     },
     "aiNotes": "AI notes for the teacher"
   },
@@ -46483,6 +46474,527 @@
       "roomReview": {
         "title": "Review",
         "step1": "The room is saved as a draft: students do not see it until you publish it from its detail."
+      }
+    },
+    "play": {
+      "actions": {
+        "play": "Play"
+      },
+      "backToRoom": "Back to room",
+      "backToRooms": "Back to rooms",
+      "roomDetailLabel": "Room details",
+      "roomsListLabel": "Course rooms",
+      "loadingSession": "Loading your session",
+      "lobby": {
+        "title": "Buy your chips to start",
+        "chipsExplain": "1 chip equals 1 coin. When you cash out, your remaining chips go back to your wallet.",
+        "sessionsWarning": "We could not check whether you already have an open session. You can start a new one or reload the page.",
+        "closedTitle": "This room is closed right now",
+        "closedSchedule": "This room is open from {{ schedule }} (Argentina time). Come back during that window to play.",
+        "closedGeneric": "This room is not accepting entries right now. Please come back later.",
+        "fixedStakeLabel": "Fixed match buy-in",
+        "fixedStakeHint": "In truco every player enters with the table fixed stake.",
+        "buyInLabel": "Choose how many coins to bring",
+        "buyInExactLabel": "Exact amount",
+        "buyInRangeHint": "Allowed: {{ range }} coins.",
+        "buyButton": "Buy chips",
+        "buying": "Buying chips…"
+      },
+      "waiting": {
+        "title": "Preparing your chips…",
+        "description": "We are confirming your entry with your wallet. This only takes a few seconds.",
+        "spinnerLabel": "Confirming chip purchase",
+        "announced": "Confirming your entry to prepare your chips.",
+        "timeoutError": "We have not received confirmation from your wallet yet. Try checking again.",
+        "retry": "Check again"
+      },
+      "rejected": {
+        "title": "Could not complete your entry",
+        "description": "Your wallet rejected the chip purchase, likely due to insufficient balance. Try a smaller amount or check your coins.",
+        "announced": "The chip purchase was rejected.",
+        "tryAgain": "Try another amount"
+      },
+      "active": {
+        "readyAnnounced": "Session ready with {{ chips }}."
+      },
+      "hud": {
+        "region": "Game bar",
+        "chipsLabel": "Your chips",
+        "chipsUnit": "chips",
+        "rules": "Rules",
+        "rulesTitle": "Room rules",
+        "closeRules": "Close rules",
+        "cashOut": "Cash out",
+        "cashingOut": "Cashing out…",
+        "cashOutTitle": "Cash out from this room?",
+        "cashOutMessage": "Your {{ chips }} will be credited as {{ coins }} to your wallet.",
+        "cashOutEmptyMessage": "You have no chips left to credit. The session will close.",
+        "cashOutConfirm": "Yes, cash out",
+        "cancel": "Keep playing"
+      },
+      "summary": {
+        "title": "Session summary",
+        "buyIn": "Buy-in",
+        "cashedOut": "Cashed out",
+        "net": "Net result",
+        "reasonLabel": "Close reason",
+        "statusPending": "Crediting coins…",
+        "statusCredited": "Coins credited",
+        "statusNoPayout": "Session closed",
+        "statusFailed": "Payout pending review",
+        "pendingHint": "Your coins are on their way to your wallet. You can wait here or go back to the rooms.",
+        "failedHint": "We could not credit your coins yet. Staff can review it and it retries automatically.",
+        "pendingAnnounced": "Cash-out requested. Crediting your coins.",
+        "closedAnnounced": "Session closed.",
+        "playAgain": "Play again"
+      },
+      "closeReason": {
+        "cashOut": "Voluntary cash-out",
+        "busted": "Out of chips",
+        "idle": "Closed due to inactivity",
+        "roomPaused": "Room paused by instructor",
+        "unenrolled": "Unenrolled from course",
+        "courseArchived": "Course archived"
+      },
+      "comingSoon": {
+        "rouletteTitle": "Roulette table coming soon",
+        "blackjackTitle": "Blackjack table coming soon",
+        "trucoTitle": "Truco table coming soon",
+        "description": "Your session is active and your chips are ready. The game table will be available shortly."
+      },
+      "savedPlays": {
+        "title": "My plays",
+        "nameLabel": "Save current play",
+        "namePlaceholder": "e.g. Safe dozens",
+        "saveAction": "Save",
+        "saving": "Saving…",
+        "loading": "Loading your saved plays",
+        "emptyTitle": "No saved plays yet",
+        "emptyDescription": "Set up your play and save it with a name to apply it in one tap in any room for this game.",
+        "apply": "Apply",
+        "renameLabel": "New play name",
+        "renameAria": "Rename {{ name }}",
+        "deleteAria": "Delete {{ name }}",
+        "saveRename": "Save name",
+        "cancel": "Cancel",
+        "deleteTitle": "Delete \"{{ name }}\"?",
+        "deleteMessage": "This saved play will be removed from all your devices.",
+        "deleteConfirm": "Delete",
+        "rouletteSummary": "{{ count }} bets · {{ chips }}",
+        "errors": {
+          "nameRequired": "Enter a name to save this play.",
+          "nameTooLong": "Name can be at most {{ max }} characters long.",
+          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another.",
+          "busy": "We are still saving your previous change. Wait a moment and try again."
+        }
+      },
+      "errors": {
+        "roomClosed": "This room is closed or paused right now.",
+        "sessionNotFound": "We could not find that session. Return to the room to start again.",
+        "sessionNotActive": "Your session is no longer active for playing.",
+        "limitReached": "You reached the allowed limit for this room or game.",
+        "betOutOfLimits": "The amount is outside the limits of this room.",
+        "tableNotFound": "We could not find that table. Try sitting down again.",
+        "notYourTurn": "It is not your turn at the table yet.",
+        "tableStateConflict": "You cannot do that while a hand or match is in progress.",
+        "savedPlayNameTaken": "You already have a saved play with that name. Choose another.",
+        "savedPlayNotFound": "That saved play no longer exists. Your list has been refreshed.",
+        "savedPlayVersionConflict": "That play changed on another device. Your list has been refreshed so you can try again."
+      }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAYS 3 TO 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAYS 6 TO 5",
+      "blackjackDealerRuleStand17": "Dealer draws to 16 and stands on all 17s",
+      "blackjackDealerRuleHitSoft17": "Dealer draws to 16 and hits soft 17",
+      "blackjackInsurance": "INSURANCE PAYS 2 TO 1",
+      "roulettePlaceBets": "Place your bets",
+      "rouletteNoMoreBets": "No more bets",
+      "fallbackNotice": "2D view active because WebGL is not available in this browser."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Green",
+        "red": "Red",
+        "black": "Black"
+      },
+      "wheel": {
+        "spinning": "Spinning the wheel…"
+      },
+      "croupier": {
+        "resultReady": "Winning number",
+        "sessionEnded": "Session ended"
+      },
+      "window": {
+        "timerLabel": "Time left to place bets",
+        "restartedNoBets": "30 seconds passed with no bets. Starting a new betting window: place your bets."
+      },
+      "history": {
+        "label": "Recent winning numbers",
+        "title": "Last 10:",
+        "empty": "No spins yet in this session.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Roulette betting board",
+        "gridLabel": "European roulette betting spots",
+        "totalBet": "Total wagered",
+        "availableChips": "Available chips",
+        "limitsLine": "Bet: {{ min }} to {{ max }} chips",
+        "twoToOne": "2:1",
+        "dozen1": "1st 12 (1–12)",
+        "dozen2": "2nd 12 (13–24)",
+        "dozen3": "3rd 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "EVEN",
+        "oddShort": "ODD",
+        "redShort": "RED",
+        "blackShort": "BLACK",
+        "straightName": "Straight {{ n }}",
+        "dozenName": "Dozen {{ n }}",
+        "columnName": "Column {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, no chips",
+        "cellAriaDisabled": "{{ name }}, disabled in this room",
+        "payoutTooltip": "Pays {{ payout }} to 1",
+        "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
+        "disabledTooltip": "This bet type is not enabled in this room.",
+        "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
+      },
+      "controls": {
+        "chipRack": "Chip denomination selector",
+        "chipAria": "{{ chips }} chip",
+        "modeLabel": "Board click mode",
+        "modePlace": "Place",
+        "modeRemove": "Remove"
+      },
+      "actions": {
+        "spin": "Spin",
+        "spinning": "Spinning…",
+        "clear": "Clear",
+        "repeat": "Repeat last",
+        "double": "Double"
+      },
+      "validation": {
+        "empty": "Place at least one chip on the board to spin.",
+        "typeDisabled": "That bet type is not enabled in this room.",
+        "invalidSelection": "The selected spot is not valid for that bet type.",
+        "belowMinBet": "Each bet must be at least {{ min }}.",
+        "aboveTypeCap": "That bet exceeds the maximum cap for its bet type.",
+        "aboveSpinCap": "Total wager exceeds the maximum of {{ max }} per spin.",
+        "insufficientChips": "Your {{ chips }} cannot cover that bet.",
+        "maxBetsReached": "You can place up to {{ max }} distinct bets per spin."
+      },
+      "notices": {
+        "lockedDuringSpin": "Wait for the current spin to finish before changing your bets.",
+        "savedPlayCannotApply": "Could not apply \"{{ name }}\": {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "No more bets! Spinning the wheel.",
+        "boardCleared": "Board cleared.",
+        "lastRepeated": "Repeated your last bet layout.",
+        "boardDoubled": "Doubled all bets on the board.",
+        "savedPlayApplied": "Saved play \"{{ name }}\" applied and ready to spin.",
+        "resultWon": "Landed on {{ number }} {{ color }}. You won {{ chips }}.",
+        "resultLost": "Landed on {{ number }} {{ color }}. You lost {{ chips }}.",
+        "resultPush": "Landed on {{ number }} {{ color }}. You broke even."
+      },
+      "errors": {
+        "bankInsufficient": "The room bank cannot cover the maximum payout of this play. Try lowering your wager."
+      }
+    },
+    "truco": {
+      "checkingSeat": "Checking if you are already seated at a table…",
+      "streamReconnecting": "Reconnecting to the live table…",
+      "tableRegion": "Truco table",
+      "tableEmpty": "No cards have been played in this hand yet.",
+      "controlsRegion": "Hand cards and turn actions",
+      "yourCards": "Your cards",
+      "turnTimeoutNote": "If your turn expires, the server plays automatically for you.",
+      "cardLabel": "{{ number }} of {{ suit }}",
+      "playCardAria": "Play {{ card }} (key {{ key }})",
+      "teamNumber": "Team {{ team }}",
+      "manoBadge": "First",
+      "turnBadge": "Turn",
+      "yourTurnBadge": "Your turn",
+      "trickRow": "Trick {{ trick }}",
+      "trickShort": "Trick {{ trick }}",
+      "tricksSummaryLabel": "Cards played per trick",
+      "parda": "Tie",
+      "envidoWonByYou": "Envido: you won with {{ points }}",
+      "envidoWonByPlayer": "Envido: Player {{ seat }} won with {{ points }}",
+      "badges": {
+        "points": "To {{ points }} pts",
+        "withFlor": "With flor",
+        "withoutFlor": "No flor",
+        "stake": "Stake: {{ stake }}"
+      },
+      "suits": {
+        "espadas": "Swords",
+        "bastos": "Clubs",
+        "oros": "Coins",
+        "copas": "Cups"
+      },
+      "seats": {
+        "you": "You",
+        "player": "Player {{ seat }}",
+        "empty": "Open seat",
+        "rosterTitle": "Players at the table",
+        "rosterLabel": "Table seats and teams",
+        "cardsLeft": "{{ count }} cards"
+      },
+      "join": {
+        "title": "Take a seat at a Truco table",
+        "teamLabel": "Team preference (optional)",
+        "teamAny": "Any team",
+        "teamOne": "Team 1 (odd seats)",
+        "teamTwo": "Team 2 (even seats)",
+        "teamHint": "Team 1 takes odd seats and Team 2 takes even seats.",
+        "quickTitle": "Quick match",
+        "quickDescription": "Sit at the first open table or start a new one for your group.",
+        "findTable": "Find a table",
+        "joining": "Joining table…",
+        "codeTitle": "Join with a code",
+        "codeDescription": "If a classmate already opened a table, enter their invite code.",
+        "codeLabel": "Invite code",
+        "codePlaceholder": "E.g. AB12CD34",
+        "codeHint": "{{ length }} uppercase letters or digits (A–Z, 0–9).",
+        "codeInvalidChars": "Use only letters (A–Z) and digits (0–9).",
+        "codeTooShort": "The code must be {{ length }} characters long.",
+        "joinByCode": "Join with code"
+      },
+      "waiting": {
+        "title": "Waiting room",
+        "subtitle": "Share the code or QR with your classmates. The match starts as soon as every seat is filled.",
+        "tableNote": "Waiting for players to fill all seats…",
+        "deadlineLabel": "Wait time remaining",
+        "deadlineExpired": "Wait time expired",
+        "codeLabel": "Invite code",
+        "copyCode": "Copy code",
+        "copyLink": "Copy invite link",
+        "copied": "Copied",
+        "qrLabel": "Link to join Truco table {{ code }}",
+        "seatsLabel": "Waiting seats",
+        "seatsCount": "Seats ({{ current }} / {{ total }})",
+        "seatReady": "Ready",
+        "seatOpen": "Open",
+        "leave": "Leave table",
+        "leaving": "Leaving…",
+        "leftAnnounced": "You left the waiting table.",
+        "seatsAnnounced": "{{ current }} of {{ total }} players seated."
+      },
+      "status": {
+        "handNumber": "Hand {{ hand }}",
+        "handValue": "Hand worth {{ value }}",
+        "manoIs": "First: {{ player }}",
+        "yourTurn": "It is your turn!",
+        "otherTurn": "Player {{ seat }}'s turn",
+        "turnTimerLabel": "Turn timer",
+        "turnTimerExpired": "Turn time expired"
+      },
+      "groups": {
+        "response": "Respond to call",
+        "envido": "Envido & Flor",
+        "truco": "Truco",
+        "mazo": "Fold hand"
+      },
+      "actions": {
+        "playCard": "Play card",
+        "envido": "Envido",
+        "realEnvido": "Real envido",
+        "faltaEnvido": "Falta envido",
+        "flor": "Flor",
+        "truco": "Truco",
+        "retruco": "Retruco",
+        "valeCuatro": "Vale cuatro",
+        "quiero": "Accept (Quiero)",
+        "noQuiero": "Decline (No quiero)",
+        "mazo": "Fold hand (Mazo)"
+      },
+      "calls": {
+        "envido": "Envido!",
+        "realEnvido": "Real envido!",
+        "faltaEnvido": "Falta envido!",
+        "flor": "Flor!",
+        "truco": "Truco!",
+        "retruco": "Retruco!",
+        "valeCuatro": "Vale cuatro!",
+        "quiero": "Accepted!",
+        "noQuiero": "Declined",
+        "mazo": "Folded"
+      },
+      "scoreboard": {
+        "title": "Scoreboard",
+        "region": "Truco match scoreboard",
+        "us": "Us",
+        "them": "Them",
+        "target": "To {{ points }}",
+        "malas": "Malas (1–15)",
+        "buenas": "Buenas (16–30)",
+        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (to {{ target }} points)"
+      },
+      "mazoConfirm": {
+        "title": "Fold this hand?",
+        "message": "Your team concedes this hand for {{ value }} point(s) and the next hand is dealt.",
+        "confirm": "Yes, fold hand",
+        "cancel": "Keep playing"
+      },
+      "abandon": {
+        "button": "Abandon match",
+        "leaving": "Abandoning…",
+        "title": "Abandon the match?",
+        "message": "If you abandon now, your team immediately loses the match and forfeits your stake.",
+        "confirm": "Yes, abandon match",
+        "cancel": "Keep playing"
+      },
+      "end": {
+        "wonBadge": "Victory",
+        "lostBadge": "Defeat",
+        "wonTitle": "You won!",
+        "lostTitle": "You lost",
+        "wonSubtitle": "Great match! The pot has been split across your team and will be credited to your wallet.",
+        "lostSubtitle": "They took this one. You can review your session summary or play another match.",
+        "finalScore": "Final score",
+        "potLabel": "Net pot won",
+        "perWinnerLabel": "Net gain per player",
+        "commissionLabel": "Room commission",
+        "viewSummary": "View session summary",
+        "loadingSummary": "Updating session…",
+        "wonAnnounced": "Your team won the Truco match!",
+        "lostAnnounced": "Your team lost the Truco match."
+      },
+      "announcements": {
+        "call": "{{ player }} called {{ call }}",
+        "newHand": "New hand {{ hand }} dealt."
+      }
+    },
+    "blackjack": {
+      "joining": "Taking a seat at the Blackjack table…",
+      "retrySit": "Try again",
+      "tableHeader": "Table · {{ occupied }}/{{ total }} seats",
+      "streamDisconnected": "Live table connection was lost. Reconnect to see the latest moves.",
+      "reconnect": "Reconnect",
+      "tableRegion": "Blackjack table",
+      "seatsRegion": "Table seats",
+      "controlsRegion": "Blackjack controls",
+      "total": "Total {{ total }}",
+      "cardLabel": "{{ rank }} of {{ suit }}",
+      "handNumber": "Hand {{ number }}",
+      "insuranceBadge": "Insurance: {{ chips }}",
+      "suits": {
+        "spades": "spades",
+        "hearts": "hearts",
+        "diamonds": "diamonds",
+        "clubs": "clubs"
+      },
+      "dealer": {
+        "title": "Dealer",
+        "waiting": "Waiting for bets",
+        "cardsAria": "Dealer cards",
+        "holeCard": "Face-down hole card"
+      },
+      "seat": {
+        "you": "You",
+        "player": "Player {{ number }}",
+        "empty": "Seat {{ number }} open",
+        "numberShort": "Seat {{ number }}",
+        "mySeatLabel": "Your seat: {{ number }}",
+        "leaving": "Leaving after round",
+        "sittingOut": "Sitting out this round",
+        "noBetYet": "No bet yet"
+      },
+      "hand": {
+        "doubled": "Doubled"
+      },
+      "phase": {
+        "waiting": "Waiting for bets",
+        "betting": "Betting open",
+        "playing": "Playing"
+      },
+      "timer": {
+        "bettingLabel": "Betting countdown",
+        "turnLabel": "Turn countdown",
+        "expired": "Time expired"
+      },
+      "turn": {
+        "activeBadge": "Current turn",
+        "yours": "Your turn",
+        "other": "Player {{ number }}'s turn",
+        "dealerPlaying": "Dealer playing",
+        "waitNote": "Wait for the current turn to finish.",
+        "yourTurnAnnounced": "It is your turn at the Blackjack table."
+      },
+      "bet": {
+        "windowOpen": "Choose your chips before betting closes",
+        "waitingHint": "Place a bet to open the next round",
+        "bettorsAria": "Players who already placed a bet",
+        "alreadyBet": "Already bet:",
+        "placedBadge": "Bet {{ chips }}",
+        "confirmed": "Your bet of {{ chips }} is on the table. Waiting for other seats…",
+        "chipsAria": "Chip selector",
+        "addChipAria": "Add {{ amount }} chip",
+        "min": "Min",
+        "max": "Max",
+        "clear": "Clear",
+        "amountLabel": "Your bet",
+        "rangeHint": "Between {{ min }} and {{ max }} chips.",
+        "repeat": "Repeat bet ({{ chips }})",
+        "submit": "Place bet",
+        "betting": "Placing bet…",
+        "notEnoughChips": "You do not have enough chips for the minimum bet. You can cash out from the top bar.",
+        "validation": {
+          "invalidAmount": "Enter a valid bet greater than zero.",
+          "belowMinBet": "The minimum bet for this room is {{ min }} chips.",
+          "aboveMaxBet": "The maximum bet for this room is {{ max }} chips.",
+          "insufficientChips": "You do not have enough chips for that bet."
+        }
+      },
+      "actions": {
+        "barAria": "Available actions on your turn",
+        "buttonAria": "{{ action }} (shortcut {{ key }})",
+        "shortcutHint": "Keyboard shortcuts: H Hit · S Stand · D Double · P Split · I Insurance",
+        "hit": "Hit",
+        "stand": "Stand",
+        "double": "Double",
+        "split": "Split",
+        "insurance": "Insurance"
+      },
+      "outcome": {
+        "win": "Win",
+        "lose": "Lose",
+        "push": "Push",
+        "blackjack": "Blackjack",
+        "bust": "Bust"
+      },
+      "settlement": {
+        "region": "Round result",
+        "title": "Round settled",
+        "dealerSummary": "Dealer finished on {{ total }}",
+        "announced": "Round settled. Dealer finished on {{ dealerTotal }}. Your outcome: {{ outcomes }}. Net: {{ net }}.",
+        "tableAnnounced": "Round settled. Dealer finished on {{ dealerTotal }}."
+      },
+      "savedPlays": {
+        "cannotApplyNow": "You can only apply a saved bet while the table is accepting bets."
+      },
+      "leave": {
+        "button": "Leave table",
+        "leavingButton": "Leaving table…",
+        "confirmTitle": "Leave the table with a hand in play?",
+        "confirmMessage": "Your active hand will stand automatically and your seat will be released once the round ends.",
+        "confirmAction": "Yes, leave table",
+        "cancel": "Keep playing",
+        "leftTitle": "You left the table",
+        "leftDescription": "Your chips are still in your session. You can take a seat again or cash out from the top bar.",
+        "rejoin": "Sit back down",
+        "leftAnnounced": "You left the Blackjack table.",
+        "leavingAnnounced": "Your hand stood automatically and you will leave once the round finishes."
+      },
+      "errors": {
+        "bankInsufficient": "The course bank cannot cover that bet right now. Try a smaller amount.",
+        "betOutOfLimits": "That amount is outside this table's allowed limits.",
+        "limitReached": "You reached the room limit or the table hit its live connection limit.",
+        "tableStateConflict": "The table state changed and does not allow that action right now."
       }
     }
   },

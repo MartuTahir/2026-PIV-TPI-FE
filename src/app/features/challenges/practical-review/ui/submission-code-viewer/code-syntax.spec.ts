@@ -42,6 +42,11 @@ describe('code-syntax', () => {
     ['number.hex', 'number'],
     ['type.identifier', 'type'],
     ['annotation.java', 'meta'],
+    ['tag.xml', 'keyword'],
+    ['attribute.name.xml', 'type'],
+    ['attribute.value.xml', 'string'],
+    ['metatag.xml', 'meta'],
+    ['string.key.json', 'string'],
     ['delimiter.bracket', 'plain'],
     ['identifier', 'plain'],
   ])('maps the Monaco token %s to %s', (tokenType, kind) => {
@@ -90,6 +95,27 @@ describe('code-syntax', () => {
     expect(spans[0]).toEqual([{ text: '@@ -1 +1 @@', kind: 'plain' }]);
     expect(spans[1].map(span => span.text).join('')).toBe('class A {}');
     expect(spans[2]).toEqual([]);
+  });
+
+  it('colours JSON with the JavaScript grammar, which the bare tokenizer has loaded', async () => {
+    const asked: string[] = [];
+    const tokenizer = (): Promise<CodeTokenizer> =>
+      Promise.resolve((_text: string, languageId: string) => {
+        asked.push(languageId);
+        return [[{ offset: 0, type: 'string.js' }]];
+      });
+
+    const spans = await highlightRows(
+      {
+        path: 'package.json',
+        languageId: 'json',
+        rows: [{ kind: 'context', oldLine: null, newLine: 1, text: '"name"' }],
+      },
+      tokenizer,
+    );
+
+    expect(asked.every(id => id === 'javascript')).toBe(true);
+    expect(spans).toEqual([[{ text: '"name"', kind: 'string' }]]);
   });
 
   it('highlights plain text without loading Monaco', async () => {

@@ -238,7 +238,7 @@ describe('CasinoRoomDetailPageComponent', () => {
     };
   }
 
-  it('shows a student no action', async () => {
+  it('shows a student the Play action and no staff actions', async () => {
     const host = mount(false);
 
     http.expectOne(`${BASE}/rooms/9`).flush({ ...truco('PUBLISHED'), status: undefined });
@@ -248,6 +248,10 @@ describe('CasinoRoomDetailPageComponent', () => {
     expect(text).not.toContain('Editar');
     expect(text).not.toContain('Publicar');
     expect(text).not.toContain('Eliminar');
+    const playLink = Array.from(host.querySelectorAll('a')).find(link =>
+      link.textContent.includes('Jugar'),
+    );
+    expect(playLink?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/9/play');
   });
 
   it('publishes a draft only after the confirmation, and tells why the publish failed', async () => {
