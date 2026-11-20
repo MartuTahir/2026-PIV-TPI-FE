@@ -1312,6 +1312,17 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviewSession": {
+      "label": "Sessão de revisão no aplicativo de desktop",
+      "expires": "Revisão aberta · vence em {{ time }}",
+      "warning": "A revisão vence em 15 minutos. Estenda na barra da sessão.",
+      "extend": "Estender 1 h",
+      "extended": "Revisão estendida.",
+      "extendAction": "estender a revisão",
+      "extendErrorTitle": "Não foi possível estender a revisão",
+      "extendFailed": "A revisão continua com o tempo que restava. Tente novamente na barra da sessão.",
+      "max": "Máximo atingido"
+    },
     "reviews": {
       "failed": "Não foi possível carregar a revisão publicada",
       "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
