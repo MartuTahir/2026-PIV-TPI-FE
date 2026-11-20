@@ -36,13 +36,6 @@ export const CASINO_ROUTES: Routes = [
       ),
   },
   {
-    path: ':courseId/rooms/:roomId/play',
-    loadComponent: () =>
-      import('./pages/casino-play-page/casino-play-page.component').then(
-        m => m.CasinoPlayPageComponent,
-      ),
-  },
-  {
     path: ':courseId/rooms/:roomId',
     loadComponent: () =>
       import('./pages/casino-room-detail-page/casino-room-detail-page.component').then(

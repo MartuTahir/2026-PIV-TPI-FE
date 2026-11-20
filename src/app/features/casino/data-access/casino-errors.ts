@@ -14,20 +14,6 @@ const SLUG_KEYS: Record<string, string> = {
   'casino-disabled-for-course': 'disabledForCourse',
 };
 
-/** Student-play business error slugs mapped under `casino.play.errors.*`. */
-const PLAY_SLUG_KEYS: Record<string, string> = {
-  'casino-room-closed': 'roomClosed',
-  'casino-session-not-found': 'sessionNotFound',
-  'casino-session-not-active': 'sessionNotActive',
-  'casino-limit-reached': 'limitReached',
-  'casino-bet-out-of-limits': 'betOutOfLimits',
-  'casino-table-not-found': 'tableNotFound',
-  'casino-not-your-turn': 'notYourTurn',
-  'casino-table-state-conflict': 'tableStateConflict',
-  'casino-saved-play-name-taken': 'savedPlayNameTaken',
-  'casino-saved-play-not-found': 'savedPlayNotFound',
-};
-
 /** Wire field of a `validation-error` (without `config.`) and the label the screens give it. */
 const FIELD_LABELS: Record<string, string> = {
   name: 'form.name',
@@ -73,7 +59,6 @@ export function isVersionConflict(error: unknown): boolean {
 export function casinoErrorText(i18n: I18nPort, error: unknown): string {
   const slug = extractMarketSlug(error);
   if (slug && SLUG_KEYS[slug]) return i18n.t(`casino.errors.${SLUG_KEYS[slug]}`);
-  if (slug && PLAY_SLUG_KEYS[slug]) return i18n.t(`casino.play.errors.${PLAY_SLUG_KEYS[slug]}`);
   const field = marketProblemOf(error)?.errors[0]?.field;
   const label = field && FIELD_LABELS[field.replace(/^config\./, '').split('.')[0]];
   if (label) return i18n.t('casino.errors.invalidField', { field: i18n.t(`casino.${label}`) });
