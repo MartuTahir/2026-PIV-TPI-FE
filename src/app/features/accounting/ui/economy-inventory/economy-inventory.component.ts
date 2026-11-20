@@ -113,7 +113,10 @@ const STACKED_LAYOUT = '(width < 900px)';
 /** Rows of tiles a page keeps at least, however short the card is. */
 const MIN_POOL_ROWS = 2;
 
-/** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
+/** The kit tile is a 52px square; the list draws it `--tile-zoom` times larger (styles.css). */
+const KIT_TILE_SIZE = 52;
+
+/** Height of a tile of the list when none is drawn to measure and the zoom is not known. */
 const TILE_HEIGHT = 65;
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
@@ -556,7 +559,9 @@ export class EconomyInventoryComponent {
   protected pickForSlot(itemId: string): void {
     const target = this.targetInfo();
     if (!target || this.saving()) return;
-    this.equipInto(itemId, target);
+    // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
+    if (!this.equipInto(itemId, target))
+      this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
     this.target.set(null);
   }
 
@@ -983,7 +988,8 @@ export class EconomyInventoryComponent {
       const room =
         list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const drawn = list.querySelector('.drag')?.getBoundingClientRect().height ?? 0;
-      const tile = drawn > 0 ? drawn : TILE_HEIGHT;
+      const zoom = parseFloat(style.getPropertyValue('--tile-zoom'));
+      const tile = drawn > 0 ? drawn : zoom > 0 ? KIT_TILE_SIZE * zoom : TILE_HEIGHT;
       const rows = Math.max(MIN_POOL_ROWS, Math.floor((room + gap) / (tile + gap)));
       this.pageSize.set(columns * rows);
     };
@@ -1001,12 +1007,13 @@ export class EconomyInventoryComponent {
     return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
   }
 
-  private equipInto(itemId: string, slot: BagSlot): void {
+  /** Puts a free unit of the item in the slot; `false` when there is none to place. */
+  private equipInto(itemId: string, slot: BagSlot): boolean {
     const entry = this.stock().get(itemId);
     const unit = entry?.free[0];
-    if (!entry || !unit) return;
+    if (!entry || !unit) return false;
     const next = placeUnit(this.layout(), unit, entry.item, slot);
-    if (!next) return;
+    if (!next) return false;
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
       this.picked.set({ from: 'slot', instanceId: unit });
     }
@@ -1017,6 +1024,7 @@ export class EconomyInventoryComponent {
     }
     this.stashMove.set({ direction: 'in' });
     this.commit(next);
+    return true;
   }
 
   /** Every change of the backpack goes through here, so an old notice never stays behind. */

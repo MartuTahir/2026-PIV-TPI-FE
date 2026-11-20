@@ -147,7 +147,7 @@
    It goes by a class of the draggable and not by the list it sits in, because the copy that floats
    while it is dragged hangs from the body, outside of the list. */
 .drag.large-tile app-accounting-item-slot {
-  zoom: 1.25;
+  zoom: var(--tile-zoom);
 }
 
 .pool:focus-visible {

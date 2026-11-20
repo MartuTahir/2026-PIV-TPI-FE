@@ -66,6 +66,7 @@
    the kit sizes here and the rest is set to the design: the control border, a semibold label, the
    1.67px strokes and the 16px arrow, which turns when the panel opens. */
 .filter {
+  --count-size: 1.25rem;
   --control-height: 38px;
   --control-padding-x: 12px;
   --control-bg: transparent;
@@ -98,7 +99,7 @@
    grow. With none yet, its room (the 20px circle and the 8px gap) stays free before the arrow, so
    the button is the same width with or without the number. */
 .filter ::ng-deep .trigger.has-label:not(:has(.count))::after {
-  margin-inline-start: calc(1.25rem + var(--space-2));
+  margin-inline-start: calc(var(--count-size) + var(--space-2));
 }
 
 /* TODO(ui-kit): with filters on, the kit floats a red 16px badge on the corner of the button. The
@@ -107,8 +108,8 @@
 .filter ::ng-deep .trigger.has-label .count {
   position: static;
   inset: auto;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--count-size);
+  block-size: var(--count-size);
   color: var(--on-accent-primary);
   font-size: var(--fs-micro);
   font-weight: 600;

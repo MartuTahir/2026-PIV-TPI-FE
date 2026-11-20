@@ -448,7 +448,7 @@
    goes by a class of the draggable, which also reaches the copy that floats while it is dragged
    from the body. */
 .drag.large-tile app-accounting-item-slot {
-  zoom: 1.25;
+  zoom: var(--tile-zoom);
 }
 
 /* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */

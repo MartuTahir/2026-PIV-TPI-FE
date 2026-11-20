@@ -96,6 +96,8 @@ h6 {
    still follow the active theme/appearance. Components had been hardcoding a
    light-mode fallback color for each of these instead (wrong in dark mode). */
 :root {
+  /* The kit item tile is a fixed 52px square; the backpack draws it this much larger, as a whole. */
+  --tile-zoom: 1.25;
   --tpi-surface-alt: var(--bg-surface-alt);
   --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
   --tpi-radius-sm: 4px;
