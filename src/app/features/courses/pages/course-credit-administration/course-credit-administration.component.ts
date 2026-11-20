@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -232,10 +233,14 @@ export class CourseCreditAdministrationComponent {
   );
   /**
    * The equal share "Repartir todo en partes iguales" proposed, kept while the form still holds it:
-   * every active student chosen and that amount typed. Changing either drops the explanation. A
-   * share of 0 stays said until something else changes.
+   * every active student chosen and that amount typed. Editing the form clears either notice.
    */
-  private readonly proposedSplit = signal<EqualSplit | null>(null);
+  private readonly proposedSplit = linkedSignal<EqualSplit | null>(() => {
+    this.selected();
+    this.credits();
+    this.reason();
+    return null;
+  });
   readonly split = computed(() => {
     const split = this.proposedSplit();
     if (!split) return null;
@@ -355,13 +360,14 @@ export class CourseCreditAdministrationComponent {
     if (!this.editable() || !this.canSplit()) return;
     const split = equalSplit(this.distributable() ?? '', this.studentIds().length);
     if (!split) return;
+    if (split.perStudent !== '0') {
+      this.selected.set(this.studentIds());
+      this.query.set('');
+      this.credits.set(split.perStudent);
+      if (!this.reason().trim()) this.reason.set(this.t('splitReason'));
+      this.submitted.set(false);
+    }
     this.proposedSplit.set(split);
-    if (split.perStudent === '0') return;
-    this.selected.set(this.studentIds());
-    this.query.set('');
-    this.credits.set(split.perStudent);
-    if (!this.reason().trim()) this.reason.set(this.t('splitReason'));
-    this.submitted.set(false);
   }
   toggleAll(checked: boolean): void {
     if (!this.editable()) return;
