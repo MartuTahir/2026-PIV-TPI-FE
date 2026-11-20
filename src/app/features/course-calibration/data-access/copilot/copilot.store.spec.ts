@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CopilotApi } from './copilot-api';
 import { COPILOT_POLL_CLOCK } from './copilot-polling';
 import {
@@ -91,6 +92,7 @@ describe('CopilotStore', () => {
     api = fakeApi();
     TestBed.configureTestingModule({
       providers: [
+        provideFakeI18n(),
         CopilotStore,
         { provide: CopilotApi, useValue: api as unknown as CopilotApi },
         { provide: COPILOT_POLL_CLOCK, useValue: (): number => Date.now() },
@@ -245,6 +247,50 @@ describe('CopilotStore', () => {
       expect.any(String),
     );
     expect(store.revision()).toBe(8);
+  });
+
+  describe('guide mode', () => {
+    it('registers the choice with the revision seen and the language of the screen', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(of(sessionView({ revision: 8, guide_mode: 'FIRST_TIME' })));
+
+      store.chooseGuideMode('FIRST_TIME');
+
+      expect(api.patchDraft).toHaveBeenCalledWith(
+        'c-1',
+        'session-1',
+        { revision: 7, patch: [{ op: 'set_guide_mode', mode: 'FIRST_TIME', lang: 'es' }] },
+        expect.any(String),
+      );
+      expect(store.session()?.guide_mode).toBe('FIRST_TIME');
+      expect(store.revision()).toBe(8);
+    });
+
+    it('does not send the mode the session already has', () => {
+      setUp();
+      api.activeSession.mockReturnValue(of(sessionView({ guide_mode: 'DIRECT' })));
+      store.enter('c-1');
+
+      store.chooseGuideMode('DIRECT');
+
+      expect(api.patchDraft).not.toHaveBeenCalled();
+    });
+
+    it('on a revision conflict: reads the session again and shows the notice', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() => copilotFailure(409, 'COPILOT_REVISION_CONFLICT')),
+      );
+      api.session.mockReturnValue(of(sessionView({ revision: 9 })));
+
+      store.chooseGuideMode('DIRECT');
+
+      expect(api.session).toHaveBeenCalledWith('c-1', 'session-1');
+      expect(store.notice()).toBe('COPILOT_REVISION_CONFLICT');
+      expect(store.revision()).toBe(9);
+    });
   });
 
   describe('skills edits', () => {

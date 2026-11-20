@@ -212,6 +212,8 @@ function sessionOut(session) {
     pending_proposals: session.pending_proposals,
     edits: session.edits,
     skills_decision: session.skills_decision,
+    // Optional and additive: absent until the teacher chooses how to be guided.
+    ...(session.guide_mode ? { guide_mode: session.guide_mode } : {}),
     own_rubric: session.challenge_id === null ? null : session.own_rubric,
     course_calibration_active: courseHasCalibration(session.course_id),
     // Optional and additive: only a frozen challenge carries it.
@@ -521,6 +523,12 @@ function applyOps(session, ops, author, turnNo) {
       }
       case 'approve_summary':
         session.summary_approved = true;
+        break;
+      case 'set_guide_mode':
+        if (op.mode !== 'FIRST_TIME' && op.mode !== 'DIRECT') {
+          return { path: `${path}.mode`, code: 'invalid_guide_mode' };
+        }
+        session.guide_mode = op.mode;
         break;
       case 'set_levels': {
         const dimension = session.bundle_draft.dimensions.find(item => item.key === op.key);

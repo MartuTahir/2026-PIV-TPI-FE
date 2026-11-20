@@ -46135,6 +46135,16 @@
       "remove": "Quitar el tema",
       "placeholder": "Contá qué querés cambiar…"
     },
+    "guideMode": {
+      "title": "¿Cómo preferís que te acompañe?",
+      "firstTime": "Es mi primera vez: explicame todo",
+      "direct": "Ya lo hice: vamos al grano",
+      "recommended": "Recomendado",
+      "currentFirstTime": "Modo: primera vez",
+      "currentDirect": "Modo: al grano",
+      "switchToDirect": "Cambiar a al grano",
+      "switchToFirstTime": "Cambiar a primera vez"
+    },
     "chat": {
       "author": "Asistente",
       "placeholder": "Escribí lo que quieras evaluar…",

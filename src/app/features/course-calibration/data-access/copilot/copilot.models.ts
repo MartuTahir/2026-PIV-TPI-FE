@@ -243,6 +243,9 @@ export interface TurnView {
   created_at: string;
 }
 
+/** How the teacher wants to be guided: the first time (everything explained) or straight to the point. */
+export type GuideMode = 'FIRST_TIME' | 'DIRECT';
+
 export interface SessionView {
   id: string;
   course_id: string;
@@ -265,6 +268,8 @@ export interface SessionView {
   }[];
   edits: readonly DraftEdit[];
   skills_decision: SkillsDecision;
+  /** How the teacher chose to be guided. Absent until they choose (additive, optional). */
+  guide_mode?: GuideMode;
   /**
    * Challenge session only: whether the challenge has a rubric of its own (`true`) or inherits the
    * one of the active calibration of the course (`false`). Null in a course; absent in older servers.
@@ -319,7 +324,8 @@ export type CopilotPatchOp =
   | { op: 'skip_rehearsal'; case: number }
   | { op: 'approve_summary' }
   | { op: 'set_skills_decision'; use_skills: boolean }
-  | { op: 'set_skills_decision'; inherit: true };
+  | { op: 'set_skills_decision'; inherit: true }
+  | { op: 'set_guide_mode'; mode: GuideMode; lang: 'es' | 'en' | 'pt' };
 
 /** The `set_levels` operation that writes one grade of a dimension (the other two stay as they are). */
 export function setLevelOp(
