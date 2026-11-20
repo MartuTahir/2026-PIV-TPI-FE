@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterRenderEffect,
@@ -15,7 +16,7 @@ import {
 import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, catchError, of, switchMap, tap } from 'rxjs';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -53,6 +54,10 @@ import {
   AiRetryState,
 } from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
+import { ReviewSessionBarComponent } from '../../ui/review-session-bar/review-session-bar.component';
+import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
+import { AttemptReviewSessionStatus } from '../../../practical-challenges/data-access/attempt-review-package.models';
+import { describeWriteHttpError } from '../../../practical-challenges/data-access/write-http-error';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
@@ -302,6 +307,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
   imports: [
+    ReviewSessionBarComponent,
     NgTemplateOutlet,
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
@@ -352,8 +358,10 @@ export class PracticalReviewPageComponent {
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviewPackages = inject(AttemptReviewPackageService);
   private readonly httpService = inject(HttpGenericService);
   private readonly reviews = inject(CodeReviewService);
   private readonly llmRubric = inject(LlmGradingRubricService);
@@ -433,6 +441,26 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+
+  /**
+   * Live desktop review of this attempt. The read is quiet and only runs for the teacher: without
+   * a live token the bar stays hidden, which is the normal state of the page.
+   */
+  private readonly reviewSessionResource = this.reviewPackages.getReviewSessionStatusResource(() =>
+    this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** Bar data: null while loading, failed or without a live desktop review. */
+  readonly reviewSessionStatus = computed<AttemptReviewSessionStatus | null>(() =>
+    this.reviewSessionResource.status() === 'error'
+      ? null
+      : (this.reviewSessionResource.value() ?? null),
+  );
+  /** One-second tick of the bar countdown. */
+  readonly reviewSessionNow = signal(Date.now());
+  /** An extension is in flight: the bar keeps its button disabled. */
+  readonly extendingReviewSession = signal(false);
+  /** Expiry whose warning was already told, so the toast is not repeated every second. */
+  private warnedSessionExpiry: string | null = null;
   /**
    * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;
    * the summary otherwise. Each new attempt opens on it again.
@@ -3082,6 +3110,15 @@ export class PracticalReviewPageComponent {
     // the embedded panel, so the summary is read once for both.
     if (this.isTeacher) {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
+      // The web learns an extension made from the desktop, and the other way round.
+      pollEvery(() => this.reviewSessionResource.reload(), { intervalMs: 30_000 });
+      const clock = setInterval(() => this.reviewSessionNow.set(Date.now()), 1_000);
+      this.destroyRef.onDestroy(() => clearInterval(clock));
+      effect(() => {
+        const status = this.reviewSessionStatus();
+        const now = this.reviewSessionNow();
+        untracked(() => this.warnExpiringReview(status, now));
+      });
     }
     // Connects review breadcrumbs to the course hierarchy (grades, tracking, or attempts)
     // instead of referencing the challenge catalog.
@@ -3090,6 +3127,60 @@ export class PracticalReviewPageComponent {
 
   retryLifeOutcome(): void {
     this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
+  /** Asks for one more hour of desktop review; the screen tells its own failure. */
+  extendReviewSession(): void {
+    const attemptId = this.attemptId();
+    if (!attemptId || this.extendingReviewSession()) return;
+    this.extendingReviewSession.set(true);
+    this.reviewPackages
+      .extendReviewSession(attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: status => {
+          this.extendingReviewSession.set(false);
+          this.reviewSessionResource.set(status);
+          this.toast.success(this.i18n.t('practicalReview.reviewSession.extended'));
+        },
+        error: (error: unknown) => {
+          this.extendingReviewSession.set(false);
+          const action = this.i18n.t('practicalReview.reviewSession.extendAction');
+          this.toast.error(
+            this.i18n.t('practicalReview.reviewSession.extendErrorTitle'),
+            describeWriteHttpError(this.i18n, error, action) ??
+              this.i18n.t('practicalReview.reviewSession.extendFailed'),
+          );
+        },
+      });
+  }
+
+  /**
+   * Tells the last-minutes warning once per expiry. The bar keeps counting down afterwards; the
+   * toast is only the nudge, it carries no action.
+   */
+  private warnExpiringReview(status: AttemptReviewSessionStatus | null, now: number): void {
+    if (status === null || !status.active || status.expiresAt === null) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    const expires = Date.parse(status.expiresAt);
+    if (Number.isNaN(expires) || now >= expires) return;
+    const lastMinutes = 15 * 60 * 1_000;
+    const opens = status.extendableAt === null ? Number.NaN : Date.parse(status.extendableAt);
+    const opensAt = Number.isNaN(opens) ? expires - lastMinutes : opens;
+    if (now < opensAt) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    if (this.warnedSessionExpiry === status.expiresAt) return;
+    this.warnedSessionExpiry = status.expiresAt;
+    this.toast.show(
+      'warning',
+      this.i18n.t('practicalReview.reviewSession.warning'),
+      undefined,
+      3_000,
+    );
   }
 
   reloadResult(): void {

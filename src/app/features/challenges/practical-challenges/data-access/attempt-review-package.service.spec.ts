@@ -15,12 +15,15 @@ import {
   isAttemptReviewMode,
   parseAttemptReviewPackage,
   parseAttemptReviewSession,
+  parseAttemptReviewSessionStatus,
 } from './attempt-review-package.models';
 import {
   AttemptReviewPackageService,
   AttemptReviewSessionError,
   attemptReviewPackageEndpoint,
   attemptReviewSessionEndpoint,
+  attemptReviewSessionExtendEndpoint,
+  attemptReviewSessionStatusEndpoint,
 } from './attempt-review-package.service';
 
 /** Wire body of the endpoint, snake_case as the backend sends it. */
@@ -320,6 +323,51 @@ describe('attempt review session model', () => {
   });
 });
 
+describe('attempt review session status model', () => {
+  it('parses the live snake_case status', () => {
+    expect(
+      parseAttemptReviewSessionStatus({
+        active: true,
+        expires_at: '2026-10-10T12:00:00Z',
+        extendable_at: '2026-10-10T11:45:00Z',
+        can_extend: true,
+        max_expires_at: '2026-10-10T14:00:00Z',
+      }),
+    ).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T12:00:00Z',
+      extendableAt: '2026-10-10T11:45:00Z',
+      canExtend: true,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
+  });
+
+  it('accepts the camelCase shape and treats an inactive answer as no session', () => {
+    expect(
+      parseAttemptReviewSessionStatus({
+        active: true,
+        expiresAt: '2026-10-10T12:00:00Z',
+        canExtend: false,
+      }),
+    ).toMatchObject({ active: true, expiresAt: '2026-10-10T12:00:00Z', canExtend: false });
+    expect(parseAttemptReviewSessionStatus({ active: false })).toEqual({
+      active: false,
+      expiresAt: null,
+      extendableAt: null,
+      canExtend: false,
+      maxExpiresAt: null,
+    });
+  });
+
+  it('refuses an active status without a usable expiry', () => {
+    expect(parseAttemptReviewSessionStatus(null)).toBeNull();
+    expect(parseAttemptReviewSessionStatus({ active: true })).toBeNull();
+    expect(
+      parseAttemptReviewSessionStatus({ active: true, expires_at: 'not-an-instant' }),
+    ).toBeNull();
+  });
+});
+
 describe('AttemptReviewPackageService', () => {
   let service: AttemptReviewPackageService;
   let http: HttpTestingController;
@@ -359,6 +407,70 @@ describe('AttemptReviewPackageService', () => {
     expect(attemptReviewSessionEndpoint('att 1')).toBe(
       '/practical-challenge/attempts/att%201/review-sessions',
     );
+    expect(attemptReviewSessionStatusEndpoint('att 1')).toBe(
+      '/practical-challenge/attempts/att%201/review-sessions/current',
+    );
+    expect(attemptReviewSessionExtendEndpoint('att 1')).toBe(
+      '/practical-challenge/attempts/att%201/review-sessions/extend',
+    );
+  });
+
+  it('reads the live session quietly and delivers its lifecycle', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.getReviewSessionStatusResource(() => 'att-1'),
+    );
+    await settleResourceReads();
+
+    const request = http.expectOne(
+      '/api/practical-challenge/attempts/att-1/review-sessions/current',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    request.flush({
+      active: true,
+      expires_at: '2026-10-10T12:00:00Z',
+      extendable_at: '2026-10-10T11:45:00Z',
+      can_extend: true,
+      max_expires_at: '2026-10-10T14:00:00Z',
+    });
+    await settleResourceReads();
+
+    expect(resource.value()).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T12:00:00Z',
+      extendableAt: '2026-10-10T11:45:00Z',
+      canExtend: true,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
+  });
+
+  it('extends the live session quietly and delivers the new lifecycle', () => {
+    let status: unknown;
+    service.extendReviewSession('att 1').subscribe(value => {
+      status = value;
+    });
+
+    const request = http.expectOne(
+      '/api/practical-challenge/attempts/att%201/review-sessions/extend',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      active: true,
+      expires_at: '2026-10-10T13:00:00Z',
+      extendable_at: '2026-10-10T12:45:00Z',
+      can_extend: false,
+      max_expires_at: '2026-10-10T14:00:00Z',
+    });
+
+    expect(status).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T13:00:00Z',
+      extendableAt: '2026-10-10T12:45:00Z',
+      canExtend: false,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
   });
 
   it('reads the package quietly and delivers it as camelCase', async () => {

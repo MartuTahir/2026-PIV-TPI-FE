@@ -224,6 +224,32 @@ interface AttemptReviewPackageWire {
   sql?: unknown;
 }
 
+/** Lifecycle of the desktop review token, without the token itself. */
+export interface AttemptReviewSessionStatus {
+  readonly active: boolean;
+  /** When the token expires; null when there is no live desktop review. */
+  readonly expiresAt: string | null;
+  /** When the last-minutes extension window opens. */
+  readonly extendableAt: string | null;
+  /** Whether one extension is allowed now. */
+  readonly canExtend: boolean;
+  /** Absolute cap of the session. */
+  readonly maxExpiresAt: string | null;
+}
+
+/** Raw body of the review-session status endpoint, in both spellings. */
+interface AttemptReviewSessionStatusWire {
+  active?: unknown;
+  expires_at?: unknown;
+  expiresAt?: unknown;
+  extendable_at?: unknown;
+  extendableAt?: unknown;
+  can_extend?: unknown;
+  canExtend?: unknown;
+  max_expires_at?: unknown;
+  maxExpiresAt?: unknown;
+}
+
 /** Raw body of the review-session endpoint, in both spellings. */
 interface AttemptReviewSessionWire {
   code?: unknown;
@@ -448,6 +474,41 @@ function downloadUrlOf(value: unknown): string | null {
 
 /**
  * Normalizes the body of a review-session request. A body without a code, an expiry and a launch
+ * link cannot open anything, so it is refused as an invalid answer.
+ * @param raw response body
+ * @returns the session, or null when the body is not a usable one
+ */
+const INACTIVE_REVIEW_SESSION: AttemptReviewSessionStatus = {
+  active: false,
+  expiresAt: null,
+  extendableAt: null,
+  canExtend: false,
+  maxExpiresAt: null,
+};
+
+/**
+ * Parses the lifecycle of the desktop review token. An inactive answer has no dates; an active one
+ * must name when it expires so the bar can count down.
+ * @param raw response body
+ * @returns the status, or null when an active body has no usable expiry
+ */
+export function parseAttemptReviewSessionStatus(raw: unknown): AttemptReviewSessionStatus | null {
+  const dto = recordOf(raw) as AttemptReviewSessionStatusWire | null;
+  if (!dto) return null;
+  if (dto.active !== true) return INACTIVE_REVIEW_SESSION;
+  const expiresAt = textOf(dto.expiresAt ?? dto.expires_at);
+  if (expiresAt === null || Number.isNaN(Date.parse(expiresAt))) return null;
+  return {
+    active: true,
+    expiresAt,
+    extendableAt: textOf(dto.extendableAt ?? dto.extendable_at),
+    canExtend: (dto.canExtend ?? dto.can_extend) === true,
+    maxExpiresAt: textOf(dto.maxExpiresAt ?? dto.max_expires_at),
+  };
+}
+
+/**
+ * Parses the review-session answer. The code and the signed ticket are kept as sent; a launch
  * link cannot open anything, so it is refused as an invalid answer.
  * @param raw response body
  * @returns the session, or null when the body is not a usable one

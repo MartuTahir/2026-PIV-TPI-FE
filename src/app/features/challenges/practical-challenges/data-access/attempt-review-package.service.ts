@@ -9,8 +9,10 @@ import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 import {
   AttemptReviewPackage,
   AttemptReviewSession,
+  AttemptReviewSessionStatus,
   parseAttemptReviewPackage,
   parseAttemptReviewSession,
+  parseAttemptReviewSessionStatus,
 } from './attempt-review-package.models';
 import {
   WriteHttpError,
@@ -26,6 +28,14 @@ export const attemptReviewPackageEndpoint = (attemptId: string): string =>
 /** Builds the endpoint that opens a reviewed attempt in the desktop app. */
 export const attemptReviewSessionEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encodeURIComponent(attemptId)}/review-sessions`;
+
+/** Builds the endpoint that reads the live desktop review session of an attempt. */
+export const attemptReviewSessionStatusEndpoint = (attemptId: string): string =>
+  `${attemptReviewSessionEndpoint(attemptId)}/current`;
+
+/** Builds the endpoint that extends the live desktop review by one step. */
+export const attemptReviewSessionExtendEndpoint = (attemptId: string): string =>
+  `${attemptReviewSessionEndpoint(attemptId)}/extend`;
 
 /**
  * Failure of a review-session request. Carries the HTTP status and the problem details, so the
@@ -51,6 +61,20 @@ export class AttemptReviewSessionError extends WriteHttpError {
 export class AttemptReviewPackageService {
   private readonly http = inject(HttpGenericService);
 
+  getReviewSessionStatusResource(
+    attemptId: () => string | null | undefined,
+  ): HttpResourceRef<AttemptReviewSessionStatus | null | undefined> {
+    return this.http.resource<AttemptReviewSessionStatus | null>(
+      () => {
+        const id = attemptId()?.trim();
+        return id
+          ? { url: attemptReviewSessionStatusEndpoint(id), context: skipErrorToast() }
+          : undefined;
+      },
+      { parse: parseAttemptReviewSessionStatus },
+    );
+  }
+
   getReviewPackageResource(
     attemptId: () => string | null | undefined,
   ): HttpResourceRef<AttemptReviewPackage | null | undefined> {
@@ -71,6 +95,29 @@ export class AttemptReviewPackageService {
    * @param attemptId attempt to open
    * @returns the code, its expiry, the launch link and an optional download link
    */
+  extendReviewSession(attemptId: string): Observable<AttemptReviewSessionStatus> {
+    const path = attemptReviewSessionExtendEndpoint(attemptId);
+    const operation = `POST ${path}`;
+    return this.http.post<unknown>(path, {}, { context: skipErrorToast() }).pipe(
+      catchError(error =>
+        throwError(() =>
+          toWriteHttpError(
+            error,
+            operation,
+            (status, message, details) => new AttemptReviewSessionError(status, message, details),
+          ),
+        ),
+      ),
+      map(body => {
+        const status = parseAttemptReviewSessionStatus(body);
+        if (!status) {
+          throw new WriteHttpResponseError('invalid-json', operation);
+        }
+        return status;
+      }),
+    );
+  }
+
   createReviewSession(attemptId: string): Observable<AttemptReviewSession> {
     const path = attemptReviewSessionEndpoint(attemptId);
     const operation = `POST ${path}`;

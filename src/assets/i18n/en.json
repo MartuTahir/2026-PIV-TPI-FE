@@ -1312,6 +1312,17 @@
   },
   "practicalReview": {
     "reviewQueueLink": "See in the review queue",
+    "reviewSession": {
+      "label": "Desktop app review session",
+      "expires": "Review open · expires in {{ time }}",
+      "warning": "The review expires in 15 minutes. Extend it from the session bar.",
+      "extend": "Extend 1 h",
+      "extended": "Review extended.",
+      "extendAction": "extend the review",
+      "extendErrorTitle": "We could not extend the review",
+      "extendFailed": "The review keeps the time it had left. Try again from the session bar.",
+      "max": "Maximum reached"
+    },
     "reviews": {
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."

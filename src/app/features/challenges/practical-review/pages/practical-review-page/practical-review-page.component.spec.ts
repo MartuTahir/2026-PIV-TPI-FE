@@ -291,6 +291,7 @@ describe('PracticalReviewPageComponent', () => {
             'practicalReview.gradingFeedback',
             'practicalReview.aiUsageFeedback',
             'practicalReview.refactoring',
+            'practicalReview.reviewSession',
             'challengeVariants',
             'navbar.items',
             'courses.routes.grades',
@@ -424,6 +425,14 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url === PRACTICAL('a1', 'submission/files'))
       .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's session bar reads the live desktop review; most attempts have none.
+    http
+      .match(req => req.url.endsWith('/review-sessions/current'))
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({ active: false, can_extend: false }, { status: 200, statusText: 'OK' }),
+      );
     // The teacher's summary shows the student's lives, read from the student's course account.
     http
       .match(req =>
@@ -505,6 +514,95 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
+    describe('desktop review session', () => {
+      const SESSION_CURRENT = PRACTICAL('a1', 'review-sessions/current');
+      const SESSION_EXTEND = PRACTICAL('a1', 'review-sessions/extend');
+
+      const openTeacherWithSession = async (): Promise<void> => {
+        await openTeacher();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+      };
+
+      it('hides the bar when no desktop review is alive', async () => {
+        await openTeacherWithSession();
+        http.expectOne(SESSION_CURRENT).flush({ active: false, can_extend: false });
+        await tick();
+
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector(
+            'app-review-session-bar .session-bar',
+          ),
+        ).toBeNull();
+      });
+
+      it('keeps the extension hidden until the last minutes open', async () => {
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        const bar = (fixture.nativeElement as HTMLElement).querySelector(
+          'app-review-session-bar .session-bar',
+        );
+        expect(bar).not.toBeNull();
+        expect(bar?.textContent).toContain('Revisión abierta · vence en 2 h 0 min');
+        expect(bar?.querySelector('.session-bar-action')).toBeNull();
+        expect(bar?.querySelector('.session-bar-cap')).toBeNull();
+      });
+
+      it('warns once with a three-second toast and extends from the bar', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 10 * 60_000).toISOString(),
+          extendable_at: new Date(now - 5 * 60_000).toISOString(),
+          can_extend: true,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 15 minutos. Extendé desde la barra de sesión.',
+          undefined,
+          3_000,
+        );
+        // The one-second countdown runs a few times without repeating the warning.
+        vi.advanceTimersByTime(4_000);
+        fixture.detectChanges();
+        await settle();
+        expect(show.mock.calls.filter(([kind]) => kind === 'warning')).toHaveLength(1);
+
+        const action = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+          'app-review-session-bar .session-bar-action',
+        );
+        expect(action).not.toBeNull();
+        action?.click();
+        http.expectOne(SESSION_EXTEND).flush({
+          active: true,
+          expires_at: new Date(now + 70 * 60_000).toISOString(),
+          extendable_at: new Date(now + 55 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
+        vi.useRealTimers();
+      });
+    });
+
     it('shows which key graded from the Practical correction', async () => {
       await openTeacher({
         ...DELIVERED,
@@ -620,7 +718,11 @@ describe('PracticalReviewPageComponent', () => {
         const summary = root.querySelector<HTMLElement>('#student-review-panel-summary')!;
         expect(summary.hidden).toBe(false);
         expect(root.querySelector('#student-review-panel-technical')).toBeNull();
-        http.expectNone(req => req.url.includes('/practical-challenge/'));
+        http.expectNone(
+          req =>
+            req.url.includes('/practical-challenge/') &&
+            !req.url.includes('/review-sessions/current'),
+        );
       },
     );
 

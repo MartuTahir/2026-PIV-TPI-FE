@@ -89,6 +89,12 @@
   </header>
 
   @if (isTeacher) {
+    <app-review-session-bar
+      [status]="reviewSessionStatus()"
+      [now]="reviewSessionNow()"
+      [extending]="extendingReviewSession()"
+      (extend)="extendReviewSession()"
+    />
     <app-pending-correction-bar [attemptId]="attemptId()" />
     <app-ai-grading-status
       [gradedWith]="gradedWith()"
