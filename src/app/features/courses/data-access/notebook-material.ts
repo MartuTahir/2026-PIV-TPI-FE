@@ -37,8 +37,8 @@ export function materialSectionOrder(
 }
 
 /**
- * The section that holds a content, reading the sections a few at a time, in order, and stopping
- * at the first batch that has it, so a click costs one batch in the usual case.
+ * The section that holds a content. The first section (the one titled as the unit, nearly always
+ * right) is read alone; the rest a few at a time, in order, stopping at the first that has it.
  * @param order the sections to read, in order
  * @param read reads the contents of one section
  * @param contentId the content of the source
@@ -49,8 +49,8 @@ export function findMaterialSection(
   read: (sectionId: string) => Observable<readonly { readonly id: string }[]>,
   contentId: string,
 ): Observable<string | null> {
-  const batches: string[][] = [];
-  for (let start = 0; start < order.length; start += MATERIAL_BATCH) {
+  const batches: string[][] = order.length > 0 ? [order.slice(0, 1)] : [];
+  for (let start = 1; start < order.length; start += MATERIAL_BATCH) {
     batches.push(order.slice(start, start + MATERIAL_BATCH));
   }
   return from(batches).pipe(

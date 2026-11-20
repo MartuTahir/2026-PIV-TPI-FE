@@ -50,6 +50,14 @@ export type NotebookKeyChoice = 'course' | 'student';
 
 type OptionField = 'tone' | 'teachingStyle' | 'depth' | 'answerLength';
 
+/** "Guardar" after "Restablecer de cero": which saved profiles to drop. */
+export interface NotebookProfileRestore {
+  /** "Usar en todas" was on: the default profile goes too. */
+  readonly everywhere: boolean;
+  /** The conversation has a profile of its own; an inherited one has nothing to drop. */
+  readonly ownProfile: boolean;
+}
+
 /** What the student is editing in "Asistente"; nothing of it is saved until "Guardar". */
 export interface NotebookAssistantDraft {
   readonly displayName: string;
@@ -190,9 +198,9 @@ export class NotebookSettingsDrawerComponent {
   /**
    * "Guardar" after "Restablecer de cero": drop what was saved (`DELETE .../profile`) instead of
    * saving a blank one, so a conversation inherits the default again and the default goes back to
-   * the base. `true` when the default goes too ("Usar en todas" on).
+   * the base. Sent with the loaded profile, so it says whether there is one of its own.
    */
-  readonly restore = output<boolean>();
+  readonly restore = output<NotebookProfileRestore>();
   readonly reloadProfile = output<void>();
   /** The student confirmed leaving for their keys in the profile. */
   readonly manageKeys = output<void>();
@@ -343,7 +351,10 @@ export class NotebookSettingsDrawerComponent {
       return;
     }
     if (isBlank(draft)) {
-      this.restore.emit(draft.saveAsDefault);
+      this.restore.emit({
+        everywhere: draft.saveAsDefault,
+        ownProfile: profile.source === 'conversation',
+      });
       return;
     }
     this.save.emit(profileInput(draft, this.inConversation()));

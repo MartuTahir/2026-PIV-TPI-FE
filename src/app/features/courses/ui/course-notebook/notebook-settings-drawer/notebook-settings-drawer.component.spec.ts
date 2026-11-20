@@ -7,6 +7,7 @@ import { GenericConfirmModal, GenericDrawer, GenericSwitch } from '@2026-p4-fe/u
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookProfile, NotebookProfileInput } from '../../../data-access/notebook.models';
 import {
+  NotebookProfileRestore,
   NotebookSettingsDrawerComponent,
   blankDraft,
   isBlank,
@@ -191,7 +192,7 @@ describe('NotebookSettingsDrawerComponent', () => {
   it('asks before restarting from scratch, and drops what was saved only on Guardar', () => {
     render();
     const sent: NotebookProfileInput[] = [];
-    const restored: boolean[] = [];
+    const restored: NotebookProfileRestore[] = [];
     fixture.componentInstance.save.subscribe(input => sent.push(input));
     fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
     click('Restablecer de cero');
@@ -209,12 +210,12 @@ describe('NotebookSettingsDrawerComponent', () => {
     click('Guardar');
     // Not a blank profile saved: the conversation inherits the default again.
     expect(sent).toEqual([]);
-    expect(restored).toEqual([false]);
+    expect(restored).toEqual([{ everywhere: false, ownProfile: true }]);
   });
 
   it('drops the default too when restarting the default conversation', () => {
-    render({ inConversation: false });
-    const restored: boolean[] = [];
+    render({ inConversation: false, profile: { ...saved, source: 'default' } });
+    const restored: NotebookProfileRestore[] = [];
     fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
     click('Restablecer de cero');
     const [reset] = confirms();
@@ -222,7 +223,7 @@ describe('NotebookSettingsDrawerComponent', () => {
     reset.confirmed.emit();
     fixture.detectChanges();
     click('Guardar');
-    expect(restored).toEqual([true]);
+    expect(restored).toEqual([{ everywhere: true, ownProfile: false }]);
   });
 
   it('offers restarting from scratch only when something is written or chosen', () => {

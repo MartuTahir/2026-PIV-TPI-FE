@@ -89,7 +89,10 @@ import {
   NotebookHistoryRequest,
 } from '../../ui/course-notebook/notebook-history/notebook-history.component';
 import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
-import { NotebookSettingsDrawerComponent } from '../../ui/course-notebook/notebook-settings-drawer/notebook-settings-drawer.component';
+import {
+  NotebookProfileRestore,
+  NotebookSettingsDrawerComponent,
+} from '../../ui/course-notebook/notebook-settings-drawer/notebook-settings-drawer.component';
 import { NOTEBOOK_KEY_CHOICE_ENABLED } from '../../data-access/notebook-key-choice.flag';
 import {
   forgetNotebookSelection,
@@ -1176,11 +1179,10 @@ export class CourseNotebookPageComponent {
    * the default again, and the default too when asked, so it goes back to the base. Then reads the
    * profile in force again and closes.
    */
-  protected restoreSettings(everywhere: boolean): void {
+  protected restoreSettings({ everywhere, ownProfile }: NotebookProfileRestore): void {
     const cohortId = this.cohortId();
     const conversationId = this.conversationId() || undefined;
     // A conversation that inherits the default has no profile of its own to drop.
-    const ownProfile = this.profileRef.value()?.source === 'conversation';
     const drops = [
       ...(conversationId && ownProfile
         ? [this.service.resetProfile(cohortId, conversationId)]

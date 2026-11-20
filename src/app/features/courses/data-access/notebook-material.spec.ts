@@ -41,11 +41,18 @@ describe('findMaterialSection', () => {
     };
   }
 
-  it('reads three sections at a time and stops at the batch that holds the content', async () => {
+  it('reads the first section alone, as it nearly always holds the content', async () => {
+    const { read, reads } = reader();
+    const order = ['s1', 's2', 's3', 's4', 's5'];
+    expect(await firstValueFrom(findMaterialSection(order, read, 'a'))).toBe('s1');
+    expect(reads).toEqual(['s1']);
+  });
+
+  it('then reads three at a time and stops at the batch that holds the content', async () => {
     const { read, reads } = reader();
     const order = ['s1', 's2', 's3', 's4', 's5'];
     expect(await firstValueFrom(findMaterialSection(order, read, 'c'))).toBe('s2');
-    expect(reads).toEqual(['s1', 's2', 's3']);
+    expect(reads).toEqual(['s1', 's2', 's3', 's4']);
   });
 
   it('tries the other sections when the one titled as the unit does not hold it', async () => {
