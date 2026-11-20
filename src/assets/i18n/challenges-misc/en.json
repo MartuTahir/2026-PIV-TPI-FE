@@ -1108,6 +1108,17 @@
       "STACK_WITHOUT_DATABASE": "The chosen stack has no database. Pick a stack that includes one, or drop the database from the project."
     }
   },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "“{{ name }}” is no longer available: {{ reason }} Choose another stack or clear it.",
+    "chosenBlocked": "“{{ name }}” cannot be used with what you picked: {{ reason }} Choose another stack or clear it.",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Default",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
+    }
+  },
   "webStackSelector": {
     "legend": "Backend stack",
     "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
@@ -3231,6 +3242,43 @@
     },
     "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
+  "assistantUsageBudget": {
+    "title": "Assistant turn budget",
+    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
+    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
+    "readOnly": "You can see this budget, but you do not have permission to change it.",
+    "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
+    "mode": {
+      "unlimited": "Unlimited",
+      "custom": "Custom"
+    },
+    "unlimitedHint": "No turn limit in each attempt.",
+    "customLabel": "Custom value",
+    "turns": {
+      "label": "Turns per attempt",
+      "hint": "Whole number between 1 and 200.",
+      "unit": "turns"
+    },
+    "save": "Save budget",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Assistant budget saved. It applies to new attempts.",
+    "errors": {
+      "required": "Enter a value or choose \"Unlimited\".",
+      "notInteger": "Enter a whole number.",
+      "tooSmall": "The minimum is 1.",
+      "tooLarge": "The maximum is 200 turns.",
+      "load": "We could not read the assistant budget",
+      "loadBody": "Try again in a few seconds.",
+      "save": "We could not save the assistant budget.",
+      "forbidden": "You do not have permission to change the budget of this challenge.",
+      "notFound": "We could not find this challenge.",
+      "loadForbidden": "You do not have permission to see the budget of this challenge",
+      "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
+      "loadNotFound": "We could not find the budget of this challenge",
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
+    }
+  },
   "challengeRubricPage": {
     "title": "Corrector rubric",
     "subtitle": "Criteria the AI uses to grade this challenge's submissions.",
@@ -4348,54 +4396,6 @@
       "outOfRange": "Date outside the allowed range",
       "picker": "Open calendar",
       "today": "Today"
-    }
-  },
-  "webStackChips": {
-    "fullName": "{{ framework }} · {{ persistence }}",
-    "chosenUnavailable": "“{{ name }}” is no longer available: {{ reason }} Choose another stack or clear it.",
-    "chosenBlocked": "“{{ name }}” cannot be used with what you picked: {{ reason }} Choose another stack or clear it.",
-    "withDescription": "{{ name }}: {{ description }}",
-    "default": "Default",
-    "badge": {
-      "jpaH2": "H2",
-      "efcoreSqlite": "SQLite"
-    }
-  },
-  "assistantUsageBudget": {
-    "title": "Assistant turn budget",
-    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
-    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
-    "readOnly": "You can see this budget, but you do not have permission to change it.",
-    "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
-    "mode": {
-      "unlimited": "Unlimited",
-      "custom": "Custom"
-    },
-    "unlimitedHint": "No turn limit in each attempt.",
-    "customLabel": "Custom value",
-    "turns": {
-      "label": "Turns per attempt",
-      "hint": "Whole number between 1 and 200.",
-      "unit": "turns"
-    },
-    "save": "Save budget",
-    "saving": "Saving…",
-    "retry": "Retry",
-    "saved": "Assistant budget saved. It applies to new attempts.",
-    "errors": {
-      "required": "Enter a value or choose \"Unlimited\".",
-      "notInteger": "Enter a whole number.",
-      "tooSmall": "The minimum is 1.",
-      "tooLarge": "The maximum is 200 turns.",
-      "load": "We could not read the assistant budget",
-      "loadBody": "Try again in a few seconds.",
-      "save": "We could not save the assistant budget.",
-      "forbidden": "You do not have permission to change the budget of this challenge.",
-      "notFound": "We could not find this challenge.",
-      "loadForbidden": "You do not have permission to see the budget of this challenge",
-      "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
-      "loadNotFound": "We could not find the budget of this challenge",
-      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
     }
   }
 }

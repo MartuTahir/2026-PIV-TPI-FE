@@ -74,6 +74,8 @@ import {
 import { CorrectionGradeFormComponent } from '../../ui/correction-grade-form/correction-grade-form.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
 import { CorrectionReanalysisComponent } from '../../ui/correction-reanalysis/correction-reanalysis.component';
+import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   CORRECTION_HISTORY_AVAILABLE,
   MAX_REANALYSIS_CONTEXT_LENGTH,
@@ -218,6 +220,7 @@ interface GroupDeadline {
     CorrectionGradeFormComponent,
     CorrectionSuggestionComponent,
     CorrectionReanalysisComponent,
+    KeyTermsPanelComponent,
     TPipe,
   ],
   template: `
@@ -746,6 +749,23 @@ interface GroupDeadline {
                               }
                             </section>
                           </generic-card>
+                        }
+                        <!-- The key terms of the question (llm 4.109.0), also under the "no material" note. -->
+                        @if (canCorrect() && !answer.graded) {
+                          <app-key-terms-panel
+                            [view]="viewOf(answer.item)"
+                            [open]="keyTerms.openFor() === answer.item.correctionId"
+                            [loading]="keyTerms.loading()"
+                            [terms]="keyTerms.editorTerms()"
+                            [own]="keyTerms.own()"
+                            [saving]="keyTerms.saving()"
+                            [error]="keyTerms.error()"
+                            [confirmation]="keyTerms.confirmationOf(answer.item.correctionId)"
+                            [disabled]="busy()"
+                            (opened)="keyTerms.open(answer.item.correctionId, viewOf(answer.item))"
+                            (closed)="keyTerms.close()"
+                            (saved)="keyTerms.save(answer.item.correctionId, $event)"
+                          />
                         }
                       </div>
 
@@ -2306,6 +2326,9 @@ export class ManualCorrectionPageComponent {
   protected readonly busy = computed(
     () => this.submitting() !== null || this.reanalysisSending() !== null,
   );
+
+  /** The key terms of the answer being adjusted (llm 4.109.0); a save reads the queue again. */
+  protected readonly keyTerms = new KeyTermsAdjustment(() => this.service.reload());
 
   /**
    * The answer whose context for the AI is open, if any: one at a time. Closed when a read of the

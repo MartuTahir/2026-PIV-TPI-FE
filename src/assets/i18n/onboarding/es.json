@@ -1,4 +1,39 @@
 {
+  "desktopSetup": {
+    "lead": "Dejá tu computadora lista para los desafíos prácticos antes de necesitarlos.",
+    "what": {
+      "title": "Qué es y para qué sirve",
+      "body": "Los desafíos prácticos usan un IDE y varias herramientas que se descargan una sola vez. Si lo hacés ahora, en tu casa y con buena conexión, no dependés de la red de la universidad cuando llegue el momento de practicar.",
+      "stepOpen": "Abrí la app con el comando de abajo.",
+      "stepReview": "Tocá «Preparar mi equipo para practicar» y revisá lo que se va a bajar, con su tamaño real.",
+      "stepHello": "Bajalo, abrí el hello-world en Java que te propone la app y terminá.",
+      "size": "La app te muestra cuánto ocupa todo antes de empezar. Conviene hacerlo con buena conexión."
+    },
+    "unavailable": {
+      "title": "Todavía no disponible",
+      "body": "Esta plataforma todavía no ofrece la preparación del equipo. Podés seguir y volver a esta pantalla más adelante desde tu perfil."
+    },
+    "error": {
+      "title": "No pudimos cargar los datos",
+      "body": "No pudimos consultar el entorno de prácticos. Volvé a intentarlo."
+    },
+    "command": {
+      "title": "Abrir la app",
+      "lead": "Pegá este comando en la terminal. Abre la app sin pedirte un código de vinculación.",
+      "osLabel": "Sistema operativo",
+      "missingForOs": "Todavía no hay un comando para este sistema."
+    },
+    "updateNote": "Si en la app no ves «Preparar mi equipo para practicar», actualizá la app.",
+    "actions": {
+      "skip": "Omitir",
+      "done": "Ya terminé"
+    },
+    "profile": {
+      "title": "Preparar mi equipo",
+      "lead": "Antes del primer desafío práctico, seguí una guía paso a paso con lo que tenés que instalar y configurar en tu computadora.",
+      "action": "Ver la guía de instalación"
+    }
+  },
   "onboarding": {
     "loading": "Cargando…",
     "entering": "Entrando al portal…",
@@ -112,41 +147,6 @@
       "repositories": {
         "body": "Con uno alcanza. Usá la cuenta con el mismo mail de tu invitación."
       }
-    }
-  },
-  "desktopSetup": {
-    "lead": "Dejá tu computadora lista para los desafíos prácticos antes de necesitarlos.",
-    "what": {
-      "title": "Qué es y para qué sirve",
-      "body": "Los desafíos prácticos usan un IDE y varias herramientas que se descargan una sola vez. Si lo hacés ahora, en tu casa y con buena conexión, no dependés de la red de la universidad cuando llegue el momento de practicar.",
-      "stepOpen": "Abrí la app con el comando de abajo.",
-      "stepReview": "Tocá «Preparar mi equipo para practicar» y revisá lo que se va a bajar, con su tamaño real.",
-      "stepHello": "Bajalo, abrí el hello-world en Java que te propone la app y terminá.",
-      "size": "La app te muestra cuánto ocupa todo antes de empezar. Conviene hacerlo con buena conexión."
-    },
-    "unavailable": {
-      "title": "Todavía no disponible",
-      "body": "Esta plataforma todavía no ofrece la preparación del equipo. Podés seguir y volver a esta pantalla más adelante desde tu perfil."
-    },
-    "error": {
-      "title": "No pudimos cargar los datos",
-      "body": "No pudimos consultar el entorno de prácticos. Volvé a intentarlo."
-    },
-    "command": {
-      "title": "Abrir la app",
-      "lead": "Pegá este comando en la terminal. Abre la app sin pedirte un código de vinculación.",
-      "osLabel": "Sistema operativo",
-      "missingForOs": "Todavía no hay un comando para este sistema."
-    },
-    "updateNote": "Si en la app no ves «Preparar mi equipo para practicar», actualizá la app.",
-    "actions": {
-      "skip": "Omitir",
-      "done": "Ya terminé"
-    },
-    "profile": {
-      "title": "Preparar mi equipo",
-      "lead": "Antes del primer desafío práctico, seguí una guía paso a paso con lo que tenés que instalar y configurar en tu computadora.",
-      "action": "Ver la guía de instalación"
     }
   }
 }

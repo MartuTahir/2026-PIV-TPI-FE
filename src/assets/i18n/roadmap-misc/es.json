@@ -1,4 +1,276 @@
 {
+  "resourceWizard": {
+    "edit": {
+      "title": "Editar recurso",
+      "lead": "Cambiá lo que necesites. Podés ir a cualquier paso y guardar cuando quieras.",
+      "locked": "el tipo no se cambia. Para otro tipo, agregá un recurso nuevo.",
+      "renameHint": "El nombre también cambia en el mapa del curso.",
+      "scope": "Esta configuración se aplica solo a «{{ title }}».",
+      "replaceHint": "Al reemplazarlo, los alumnos que ya lo vieron no pierden su avance.",
+      "replaceOnSave": "Se reemplaza al guardar.",
+      "currentFile": "Archivo actual",
+      "panelLegend": "En verde, el recurso que estás editando.",
+      "editing": "Editando",
+      "delete": "Eliminar recurso",
+      "loading": "Cargando el recurso…"
+    },
+    "eyebrow": "Unidad · Recursos",
+    "title": "Agregar recursos",
+    "lead": "Creá el contenido que verán tus estudiantes",
+    "stepsLabel": "Pasos",
+    "stepOf": "Paso {{ step }} de {{ total }}",
+    "steps": {
+      "content": "Contenido",
+      "availability": "Disponibilidad",
+      "requirements": "Requisitos"
+    },
+    "list": {
+      "label": "Recursos de esta carga",
+      "heading": "Recursos",
+      "order": "Se agregan en este orden",
+      "count": "({{ count }})",
+      "add": "Agregar recurso",
+      "full": "Llegaste al máximo de {{ max }} por carga.",
+      "remove": "Quitar {{ name }}",
+      "actions": "Acciones de {{ name }}",
+      "previous": "Recurso anterior",
+      "next": "Recurso siguiente",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "drag": "Arrastrá para cambiar el orden",
+      "moved": "Recurso movido a la posición {{ position }} de {{ total }}",
+      "untitled": "Sin título"
+    },
+    "content": {
+      "typeLabel": "Tipo de recurso",
+      "heading": "Contenido",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ej. Introducción a SQL",
+      "descriptionLabel": "Descripción",
+      "descriptionPlaceholder": "¿De qué trata este recurso?",
+      "optional": "(opcional)",
+      "pickFirstTitle": "Elegí un tipo para cargar el contenido",
+      "pickFirstBody": "Archivo, enlace, video o una página escrita en Markdown o HTML.",
+      "kept": "Guardamos lo que escribiste en {{ kinds }}. Solo se usa el tipo que elijas al agregar."
+    },
+    "kinds": {
+      "file": "Archivo",
+      "link": "Enlace",
+      "video": "Video",
+      "text": "Texto / HTML"
+    },
+    "bulk": {
+      "resources": "Recursos",
+      "label": "Aplicar configuración",
+      "applyTo": "Aplicar configuración a:",
+      "all": "Todos",
+      "selected": "Seleccionados",
+      "applySelected": "Aplicar esta configuración a los seleccionados"
+    },
+    "errors": {
+      "conflict": "Alguien guardó cambios antes que vos. Revisá el recurso y volvé a guardar.",
+      "loadFailed": "No se pudo leer el recurso. Probá de nuevo.",
+      "kindMissing": "Elegí qué tipo de recurso es.",
+      "titleMissing": "Escribí un título: es lo que ven los alumnos.",
+      "titleLength": "El título tiene que tener entre {{ min }} y {{ max }} caracteres.",
+      "descriptionLength": "La descripción no puede superar los {{ max }} caracteres.",
+      "urlLength": "La dirección no puede superar los {{ max }} caracteres.",
+      "fieldRefused": "El roadmap no acepta este dato. Revisalo y probá de nuevo.",
+      "fileMissing": "Falta el archivo.",
+      "fileInvalid": "Ese archivo no se puede subir. Elegí un PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
+      "linkMissing": "Pegá la dirección.",
+      "linkInvalid": "La dirección no es válida. Tiene que empezar con https://",
+      "videoMissing": "Pegá el link del video.",
+      "videoInvalid": "No reconocemos ese link de YouTube.",
+      "textMissing": "Escribí el contenido o importá un archivo.",
+      "stepContent": "Falta completar el contenido para seguir.",
+      "stepAvailability": "Falta completar la disponibilidad para seguir.",
+      "stepRequirements": "Falta completar los requisitos para agregar.",
+      "courseNotLoaded": "El curso todavía no está cargado. Probá de nuevo en un momento.",
+      "unknownReason": "sin detalle",
+      "storageRefused": "el almacenamiento rechazó el archivo (código {{ status }})",
+      "storageUnreachable": "no se pudo conectar con el almacenamiento de archivos",
+      "contentFailed": "No se pudo subir el recurso: {{ reason }}. Revisá lo escrito y probá de nuevo.",
+      "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez.",
+      "uploadFailed": "No se pudo subir el archivo: {{ reason }}. Elegilo otra vez.",
+      "partialDone": "Se agregaron {{ created }} de {{ total }}.",
+      "itemFailed": "«{{ name }}»:"
+    },
+    "file": {
+      "heading": "Archivo",
+      "replace": "Reemplazar",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "choose": "Elegir archivo",
+      "hint": "PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
+      "pickerTitle": "Elegir archivo",
+      "pickerSubtitle": "Se sube apenas lo elegís, mientras completás lo demás.",
+      "dropzone": "Arrastrá el archivo o hacé clic para elegirlo",
+      "uploading": "subiendo… {{ percent }} %",
+      "uploaded": "Archivo cargado"
+    },
+    "link": {
+      "label": "Dirección de la página",
+      "placeholder": "https://…",
+      "hint": "Se abre en otra pestaña cuando el alumno entra al recurso."
+    },
+    "video": {
+      "label": "Link del video (YouTube)",
+      "placeholder": "https://www.youtube.com/watch?v=…",
+      "hint": "Sirven los links de youtube.com/watch?v=, youtu.be/ y shorts/.",
+      "frameTitle": "Vista previa del video",
+      "invalidPreview": "No reconocemos ese link. Probá con youtube.com/watch?v=… o youtu.be/…",
+      "emptyPreview": "Pegá el link y acá vas a ver el video."
+    },
+    "text": {
+      "formatLabel": "Formato",
+      "formatMarkdown": "Markdown",
+      "formatHtml": "HTML",
+      "interactiveHint": "Escribí o importá HTML con JavaScript. Funciona en un marco aislado, sin recursos externos. Máximo 20 MB.",
+      "convert": "Convertir a HTML",
+      "import": "Importar .md / .html",
+      "replaceTitle": {
+        "import": "¿Reemplazar tu texto con el archivo?",
+        "convert": "¿Reemplazar el HTML con la conversión?"
+      },
+      "replaceBody": "Lo que ya escribiste en este formato se reemplaza.",
+      "keepMine": "Dejar como está",
+      "replaceConfirm": "Reemplazar",
+      "sourceLabel": {
+        "markdown": "Contenido en Markdown",
+        "html": "Contenido en HTML",
+        "interactive": "HTML interactivo con JavaScript"
+      },
+      "placeholder": {
+        "markdown": "# Título\n\nEscribí en Markdown…",
+        "html": "<h2>Título</h2>\n<p>Pegá tu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Hola')\">Probar</button>"
+      },
+      "previewLabel": "Vista previa",
+      "otherFormatKept": "También tenés texto en el otro formato. Se guarda el formato que esté elegido.",
+      "importTitle": "Importar texto",
+      "importSubtitle": "Elegí un archivo .md o .html.",
+      "importDropzone": "Arrastrá el archivo o hacé clic para elegirlo",
+      "importHint": "Markdown (.md) o HTML (.html).",
+      "viewLabel": "Vista",
+      "viewCode": "Código",
+      "viewPreview": "Vista previa",
+      "viewSplit": "Dividido"
+    },
+    "scope": {
+      "one": "Esta configuración se aplicará al recurso que estás agregando.",
+      "many": "Esta configuración se aplicará a los {{ count }} recursos que estás agregando."
+    },
+    "availability": {
+      "question": "¿Cuándo lo pueden ver?",
+      "label": "Disponibilidad",
+      "always": "Siempre",
+      "alwaysHint": "Sin límite de tiempo, mientras la unidad esté visible para los estudiantes.",
+      "from": "Desde una fecha",
+      "fromHint": "Queda oculto hasta ese día.",
+      "range": "Durante un período",
+      "rangeHint": "Se ve solo entre dos fechas.",
+      "datesTitle": "Fechas",
+      "fromLabel": "Desde",
+      "toLabel": "Hasta",
+      "noDate": "Falta la fecha",
+      "errors": {
+        "fromMissing": "Elegí la fecha de inicio.",
+        "rangeMissing": "Elegí las dos fechas.",
+        "rangeOrder": "La fecha final tiene que ser posterior a la inicial."
+      },
+      "summary": {
+        "always": "No hace falta elegir fechas: lo ven mientras la unidad esté visible.",
+        "from": "Lo ven a partir del {{ date }}, sin fecha de cierre.",
+        "fromEmpty": "Elegí desde cuándo lo ven.",
+        "rangeEmpty": "Elegí las dos fechas.",
+        "rangeOne": "Lo ven del {{ from }} al {{ to }} (1 día). Después deja de verse.",
+        "range": "Lo ven del {{ from }} al {{ to }} ({{ days }} días). Después deja de verse."
+      }
+    },
+    "requirements": {
+      "question": "¿Qué tienen que completar antes?",
+      "label": "Requisitos",
+      "order": "Seguir el orden de la unidad",
+      "orderHint": "Cada recurso se desbloquea cuando el estudiante completa el que está justo antes.",
+      "none": "Nada",
+      "noneHint": "Lo pueden abrir en cualquier momento.",
+      "pick": "Recursos que elijo",
+      "pickHint": "Tienen que completar los que marques. Solo se puede elegir lo que está antes en el recorrido.",
+      "searchLabel": "Buscar recursos",
+      "searchPlaceholder": "Buscar en el curso…",
+      "noneChosen": "Ninguno elegido",
+      "chosenOne": "1 elegido",
+      "chosen": "{{ count }} elegidos",
+      "noneHere": "No hay recursos para elegir en esta unidad.",
+      "noResults": "No hay recursos con ese nombre.",
+      "laterNote": "Los grises están más adelante: si los eligieras, el estudiante quedaría bloqueado.",
+      "laterUnit": "Está más adelante en el recorrido",
+      "afterMany": "Después de {{ count }} recursos",
+      "pending": "Requisito sin elegir",
+      "errors": {
+        "pickEmpty": "Marcá al menos un recurso, o elegí otra opción."
+      }
+    },
+    "panel": {
+      "aria": "Vista previa de {{ unit }}",
+      "title": "Así queda {{ unit }}",
+      "legend": "En verde, lo que vas a agregar.",
+      "untitled": "Sin título",
+      "new": "Nuevo"
+    },
+    "actions": {
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "back": "← Anterior",
+      "next": "Continuar →",
+      "adding": "Agregando…",
+      "finishOne": "Agregar 1 recurso a {{ unit }}",
+      "finishMany": "Agregar {{ count }} recursos a {{ unit }}",
+      "waitingOne": "Esperando 1 subida…",
+      "waitingMany": "Esperando {{ count }} subidas…"
+    },
+    "leave": {
+      "title": "¿Salir sin agregar el recurso?",
+      "body": "Se pierde lo que escribiste. No se puede deshacer.",
+      "confirm": "Salir y descartar"
+    },
+    "added": "Se agregó 1 recurso a {{ unit }}",
+    "editor": {
+      "position": "Recurso {{ index }}",
+      "of": "de {{ total }}",
+      "untitled": "Nuevo recurso"
+    },
+    "batch": {
+      "failed": "No se pudo agregar",
+      "uploading": "Subiendo {{ percent }} %",
+      "ready": "Listo",
+      "missing": "Falta {{ what }}",
+      "what": {
+        "type": "tipo",
+        "title": "título",
+        "content": "contenido"
+      },
+      "invalid": "Revisar el contenido",
+      "stillUploading": "Hay archivos que se están subiendo. Podés agregar cuando terminen.",
+      "readyCount": "{{ ready }} de {{ total }} recursos listos",
+      "readyOne": "{{ ready }} de 1 recurso listo"
+    },
+    "leftovers": {
+      "title": "Se descarta contenido que no usás",
+      "body": "Cambiaste de tipo y quedó guardado contenido del tipo anterior en {{ lines }}. Se descarta al continuar.",
+      "line": "«{{ title }}» ({{ kinds }})",
+      "confirm": "Descartar y continuar",
+      "keep": "Volver"
+    },
+    "remove": {
+      "title": "¿Quitar «{{ name }}»?",
+      "body": "Se quita del lote y se pierde lo que escribiste.",
+      "confirm": "Quitar"
+    },
+    "addedMany": "Se agregaron {{ count }} recursos a {{ unit }}"
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -1830,6 +2102,78 @@
     "goToRecovery": "Ir al nodo de recuperación",
     "backToRoadmap": "Volver al roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Recuperación de vida",
+    "drawerTitle": "Recuperación de vida",
+    "drawerSubtitle": "Los desafíos de esta sección rotan cuando el alumno ya completó el activo o después de un intento de recuperación.",
+    "pendingSection": "Recuperación pendiente",
+    "rotationSection": "Desafíos de la sección",
+    "pendingReview": "Revisión pendiente",
+    "empty": "Todavía no hay desafíos de recuperación en esta sección.",
+    "newChallenge": "Nuevo desafío",
+    "review": "Revisión",
+    "saveDraft": "Guardar como borrador",
+    "publishAndCreate": "Publicar y crear recuperación",
+    "regenerate": "Regenerar",
+    "change": "Cambiar",
+    "regenerateTitle": "Regenerar la propuesta",
+    "regenerateBody": "Podés guardar la propuesta actual como borrador antes de generar otra.",
+    "saveDraftRegenerate": "Guardar como borrador",
+    "confirmRegenerate": "Confirmar",
+    "changeTitle": "Cambiar el tipo de recuperación",
+    "changeBody": "Se genera una propuesta de la otra modalidad. Podés guardar la actual como borrador o descartarla.",
+    "saveAndChange": "Guardar como borrador y cambiar",
+    "discardAndChange": "Descartar y cambiar",
+    "regenerateFailed": "No se pudo regenerar la propuesta. Probá de nuevo.",
+    "generationExhausted": "No se pudo generar la recuperación después de varios intentos. La sección quedó con la revisión pendiente.",
+    "retryExhausted": "La recuperación no se pudo generar después de varios intentos.",
+    "reviewPending": "Hay una recuperación pendiente de revisión.",
+    "savedForReview": "Propuesta guardada. Queda pendiente de revisión.",
+    "published": "Recuperación publicada.",
+    "saveFailed": "No se pudo guardar la propuesta de recuperación.",
+    "publishFailed": "No se pudo publicar la recuperación. Probá de nuevo.",
+    "genericError": "No se pudo completar la recuperación.",
+    "activate": "Activar",
+    "resume": "Reanudar",
+    "defer": "Omitir por ahora",
+    "retry": "Reintentar",
+    "active": "Activo",
+    "rotation": "En rotación",
+    "draft": "Borrador",
+    "steps": {
+      "challenge": "Tipo",
+      "content": "Contenido",
+      "review": "Revisión"
+    },
+    "type": {
+      "title": "Tipo de recuperación",
+      "label": "Modalidad",
+      "hint": "La recuperación automática genera un cuestionario teórico con los contenidos de la sección. El práctico automático estará disponible más adelante.",
+      "rules": "La IA elige el material, la cantidad de preguntas (5 a 10), los tipos y las dificultades. Solo revisás el resultado."
+    },
+    "actions": {
+      "review": "Revisar propuesta",
+      "reviewBlocked": "Agregá las preguntas generadas para continuar."
+    },
+    "reviewStep": {
+      "next": "Al publicar, el desafío se publica y se crea o amplía la recuperación de la sección.",
+      "rulesTitle": "Reglas fijas de la recuperación",
+      "rulesBody": "El nodo es obligatorio, no consume vidas y no tiene prerrequisitos. Al publicar se crea o amplía la recuperación de la sección."
+    },
+    "modality": {
+      "theoretical": "Teórico",
+      "practical": "Práctico"
+    },
+    "status": {
+      "queued": "En cola",
+      "generating": "Generando recuperación…",
+      "review": "Revisión pendiente",
+      "draftSaved": "Borrador guardado",
+      "deferred": "Omitido por ahora",
+      "publishing": "Publicando recuperación…",
+      "failed": "No se pudo generar"
+    }
+  },
   "recoveryRequired": {
     "short": "{{ count }} secciones necesitan un nodo de recuperación",
     "shortAction": "Crear",
@@ -1945,349 +2289,5 @@
     "showCountdown": "Mostrar el tiempo restante al alumno",
     "showCountdownHint": "Permite ver cuánto falta para el próximo cofre.",
     "minimumDuration": "Elegí al menos 1 minuto para cada duración activa."
-  },
-  "resourceWizard": {
-    "edit": {
-      "title": "Editar recurso",
-      "lead": "Cambiá lo que necesites. Podés ir a cualquier paso y guardar cuando quieras.",
-      "locked": "el tipo no se cambia. Para otro tipo, agregá un recurso nuevo.",
-      "renameHint": "El nombre también cambia en el mapa del curso.",
-      "scope": "Esta configuración se aplica solo a «{{ title }}».",
-      "replaceHint": "Al reemplazarlo, los alumnos que ya lo vieron no pierden su avance.",
-      "replaceOnSave": "Se reemplaza al guardar.",
-      "currentFile": "Archivo actual",
-      "panelLegend": "En verde, el recurso que estás editando.",
-      "editing": "Editando",
-      "delete": "Eliminar recurso",
-      "loading": "Cargando el recurso…"
-    },
-    "eyebrow": "Unidad · Recursos",
-    "title": "Agregar recursos",
-    "lead": "Creá el contenido que verán tus estudiantes",
-    "stepsLabel": "Pasos",
-    "stepOf": "Paso {{ step }} de {{ total }}",
-    "steps": {
-      "content": "Contenido",
-      "availability": "Disponibilidad",
-      "requirements": "Requisitos"
-    },
-    "list": {
-      "label": "Recursos de esta carga",
-      "heading": "Recursos",
-      "order": "Se agregan en este orden",
-      "count": "({{ count }})",
-      "add": "Agregar recurso",
-      "full": "Llegaste al máximo de {{ max }} por carga.",
-      "remove": "Quitar {{ name }}",
-      "actions": "Acciones de {{ name }}",
-      "previous": "Recurso anterior",
-      "next": "Recurso siguiente",
-      "moveUp": "Subir",
-      "moveDown": "Bajar",
-      "drag": "Arrastrá para cambiar el orden",
-      "moved": "Recurso movido a la posición {{ position }} de {{ total }}",
-      "untitled": "Sin título"
-    },
-    "content": {
-      "typeLabel": "Tipo de recurso",
-      "heading": "Contenido",
-      "titleLabel": "Título",
-      "titlePlaceholder": "Ej. Introducción a SQL",
-      "descriptionLabel": "Descripción",
-      "descriptionPlaceholder": "¿De qué trata este recurso?",
-      "optional": "(opcional)",
-      "pickFirstTitle": "Elegí un tipo para cargar el contenido",
-      "pickFirstBody": "Archivo, enlace, video o una página escrita en Markdown o HTML.",
-      "kept": "Guardamos lo que escribiste en {{ kinds }}. Solo se usa el tipo que elijas al agregar."
-    },
-    "kinds": {
-      "file": "Archivo",
-      "link": "Enlace",
-      "video": "Video",
-      "text": "Texto / HTML"
-    },
-    "bulk": {
-      "resources": "Recursos",
-      "label": "Aplicar configuración",
-      "applyTo": "Aplicar configuración a:",
-      "all": "Todos",
-      "selected": "Seleccionados",
-      "applySelected": "Aplicar esta configuración a los seleccionados"
-    },
-    "errors": {
-      "conflict": "Alguien guardó cambios antes que vos. Revisá el recurso y volvé a guardar.",
-      "loadFailed": "No se pudo leer el recurso. Probá de nuevo.",
-      "kindMissing": "Elegí qué tipo de recurso es.",
-      "titleMissing": "Escribí un título: es lo que ven los alumnos.",
-      "titleLength": "El título tiene que tener entre {{ min }} y {{ max }} caracteres.",
-      "descriptionLength": "La descripción no puede superar los {{ max }} caracteres.",
-      "urlLength": "La dirección no puede superar los {{ max }} caracteres.",
-      "fieldRefused": "El roadmap no acepta este dato. Revisalo y probá de nuevo.",
-      "fileMissing": "Falta el archivo.",
-      "fileInvalid": "Ese archivo no se puede subir. Elegí un PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
-      "linkMissing": "Pegá la dirección.",
-      "linkInvalid": "La dirección no es válida. Tiene que empezar con https://",
-      "videoMissing": "Pegá el link del video.",
-      "videoInvalid": "No reconocemos ese link de YouTube.",
-      "textMissing": "Escribí el contenido o importá un archivo.",
-      "stepContent": "Falta completar el contenido para seguir.",
-      "stepAvailability": "Falta completar la disponibilidad para seguir.",
-      "stepRequirements": "Falta completar los requisitos para agregar.",
-      "courseNotLoaded": "El curso todavía no está cargado. Probá de nuevo en un momento.",
-      "unknownReason": "sin detalle",
-      "storageRefused": "el almacenamiento rechazó el archivo (código {{ status }})",
-      "storageUnreachable": "no se pudo conectar con el almacenamiento de archivos",
-      "contentFailed": "No se pudo subir el recurso: {{ reason }}. Revisá lo escrito y probá de nuevo.",
-      "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez.",
-      "uploadFailed": "No se pudo subir el archivo: {{ reason }}. Elegilo otra vez.",
-      "partialDone": "Se agregaron {{ created }} de {{ total }}.",
-      "itemFailed": "«{{ name }}»:"
-    },
-    "file": {
-      "heading": "Archivo",
-      "replace": "Reemplazar",
-      "change": "Cambiar",
-      "remove": "Quitar",
-      "choose": "Elegir archivo",
-      "hint": "PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
-      "pickerTitle": "Elegir archivo",
-      "pickerSubtitle": "Se sube apenas lo elegís, mientras completás lo demás.",
-      "dropzone": "Arrastrá el archivo o hacé clic para elegirlo",
-      "uploading": "subiendo… {{ percent }} %",
-      "uploaded": "Archivo cargado"
-    },
-    "link": {
-      "label": "Dirección de la página",
-      "placeholder": "https://…",
-      "hint": "Se abre en otra pestaña cuando el alumno entra al recurso."
-    },
-    "video": {
-      "label": "Link del video (YouTube)",
-      "placeholder": "https://www.youtube.com/watch?v=…",
-      "hint": "Sirven los links de youtube.com/watch?v=, youtu.be/ y shorts/.",
-      "frameTitle": "Vista previa del video",
-      "invalidPreview": "No reconocemos ese link. Probá con youtube.com/watch?v=… o youtu.be/…",
-      "emptyPreview": "Pegá el link y acá vas a ver el video."
-    },
-    "text": {
-      "formatLabel": "Formato",
-      "formatMarkdown": "Markdown",
-      "formatHtml": "HTML",
-      "interactiveHint": "Escribí o importá HTML con JavaScript. Funciona en un marco aislado, sin recursos externos. Máximo 20 MB.",
-      "convert": "Convertir a HTML",
-      "import": "Importar .md / .html",
-      "replaceTitle": {
-        "import": "¿Reemplazar tu texto con el archivo?",
-        "convert": "¿Reemplazar el HTML con la conversión?"
-      },
-      "replaceBody": "Lo que ya escribiste en este formato se reemplaza.",
-      "keepMine": "Dejar como está",
-      "replaceConfirm": "Reemplazar",
-      "sourceLabel": {
-        "markdown": "Contenido en Markdown",
-        "html": "Contenido en HTML",
-        "interactive": "HTML interactivo con JavaScript"
-      },
-      "placeholder": {
-        "markdown": "# Título\n\nEscribí en Markdown…",
-        "html": "<h2>Título</h2>\n<p>Pegá tu HTML…</p>",
-        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Hola')\">Probar</button>"
-      },
-      "previewLabel": "Vista previa",
-      "otherFormatKept": "También tenés texto en el otro formato. Se guarda el formato que esté elegido.",
-      "importTitle": "Importar texto",
-      "importSubtitle": "Elegí un archivo .md o .html.",
-      "importDropzone": "Arrastrá el archivo o hacé clic para elegirlo",
-      "importHint": "Markdown (.md) o HTML (.html).",
-      "viewLabel": "Vista",
-      "viewCode": "Código",
-      "viewPreview": "Vista previa",
-      "viewSplit": "Dividido"
-    },
-    "scope": {
-      "one": "Esta configuración se aplicará al recurso que estás agregando.",
-      "many": "Esta configuración se aplicará a los {{ count }} recursos que estás agregando."
-    },
-    "availability": {
-      "question": "¿Cuándo lo pueden ver?",
-      "label": "Disponibilidad",
-      "always": "Siempre",
-      "alwaysHint": "Sin límite de tiempo, mientras la unidad esté visible para los estudiantes.",
-      "from": "Desde una fecha",
-      "fromHint": "Queda oculto hasta ese día.",
-      "range": "Durante un período",
-      "rangeHint": "Se ve solo entre dos fechas.",
-      "datesTitle": "Fechas",
-      "fromLabel": "Desde",
-      "toLabel": "Hasta",
-      "noDate": "Falta la fecha",
-      "errors": {
-        "fromMissing": "Elegí la fecha de inicio.",
-        "rangeMissing": "Elegí las dos fechas.",
-        "rangeOrder": "La fecha final tiene que ser posterior a la inicial."
-      },
-      "summary": {
-        "always": "No hace falta elegir fechas: lo ven mientras la unidad esté visible.",
-        "from": "Lo ven a partir del {{ date }}, sin fecha de cierre.",
-        "fromEmpty": "Elegí desde cuándo lo ven.",
-        "rangeEmpty": "Elegí las dos fechas.",
-        "rangeOne": "Lo ven del {{ from }} al {{ to }} (1 día). Después deja de verse.",
-        "range": "Lo ven del {{ from }} al {{ to }} ({{ days }} días). Después deja de verse."
-      }
-    },
-    "requirements": {
-      "question": "¿Qué tienen que completar antes?",
-      "label": "Requisitos",
-      "order": "Seguir el orden de la unidad",
-      "orderHint": "Cada recurso se desbloquea cuando el estudiante completa el que está justo antes.",
-      "none": "Nada",
-      "noneHint": "Lo pueden abrir en cualquier momento.",
-      "pick": "Recursos que elijo",
-      "pickHint": "Tienen que completar los que marques. Solo se puede elegir lo que está antes en el recorrido.",
-      "searchLabel": "Buscar recursos",
-      "searchPlaceholder": "Buscar en el curso…",
-      "noneChosen": "Ninguno elegido",
-      "chosenOne": "1 elegido",
-      "chosen": "{{ count }} elegidos",
-      "noneHere": "No hay recursos para elegir en esta unidad.",
-      "noResults": "No hay recursos con ese nombre.",
-      "laterNote": "Los grises están más adelante: si los eligieras, el estudiante quedaría bloqueado.",
-      "laterUnit": "Está más adelante en el recorrido",
-      "afterMany": "Después de {{ count }} recursos",
-      "pending": "Requisito sin elegir",
-      "errors": {
-        "pickEmpty": "Marcá al menos un recurso, o elegí otra opción."
-      }
-    },
-    "panel": {
-      "aria": "Vista previa de {{ unit }}",
-      "title": "Así queda {{ unit }}",
-      "legend": "En verde, lo que vas a agregar.",
-      "untitled": "Sin título",
-      "new": "Nuevo"
-    },
-    "actions": {
-      "save": "Guardar cambios",
-      "saving": "Guardando…",
-      "cancel": "Cancelar",
-      "back": "← Anterior",
-      "next": "Continuar →",
-      "adding": "Agregando…",
-      "finishOne": "Agregar 1 recurso a {{ unit }}",
-      "finishMany": "Agregar {{ count }} recursos a {{ unit }}",
-      "waitingOne": "Esperando 1 subida…",
-      "waitingMany": "Esperando {{ count }} subidas…"
-    },
-    "leave": {
-      "title": "¿Salir sin agregar el recurso?",
-      "body": "Se pierde lo que escribiste. No se puede deshacer.",
-      "confirm": "Salir y descartar"
-    },
-    "added": "Se agregó 1 recurso a {{ unit }}",
-    "editor": {
-      "position": "Recurso {{ index }}",
-      "of": "de {{ total }}",
-      "untitled": "Nuevo recurso"
-    },
-    "batch": {
-      "failed": "No se pudo agregar",
-      "uploading": "Subiendo {{ percent }} %",
-      "ready": "Listo",
-      "missing": "Falta {{ what }}",
-      "what": {
-        "type": "tipo",
-        "title": "título",
-        "content": "contenido"
-      },
-      "invalid": "Revisar el contenido",
-      "stillUploading": "Hay archivos que se están subiendo. Podés agregar cuando terminen.",
-      "readyCount": "{{ ready }} de {{ total }} recursos listos",
-      "readyOne": "{{ ready }} de 1 recurso listo"
-    },
-    "leftovers": {
-      "title": "Se descarta contenido que no usás",
-      "body": "Cambiaste de tipo y quedó guardado contenido del tipo anterior en {{ lines }}. Se descarta al continuar.",
-      "line": "«{{ title }}» ({{ kinds }})",
-      "confirm": "Descartar y continuar",
-      "keep": "Volver"
-    },
-    "remove": {
-      "title": "¿Quitar «{{ name }}»?",
-      "body": "Se quita del lote y se pierde lo que escribiste.",
-      "confirm": "Quitar"
-    },
-    "addedMany": "Se agregaron {{ count }} recursos a {{ unit }}"
-  },
-  "recovery": {
-    "nodeTitle": "Recuperación de vida",
-    "drawerTitle": "Recuperación de vida",
-    "drawerSubtitle": "Los desafíos de esta sección rotan cuando el alumno ya completó el activo o después de un intento de recuperación.",
-    "pendingSection": "Recuperación pendiente",
-    "rotationSection": "Desafíos de la sección",
-    "pendingReview": "Revisión pendiente",
-    "empty": "Todavía no hay desafíos de recuperación en esta sección.",
-    "newChallenge": "Nuevo desafío",
-    "review": "Revisión",
-    "saveDraft": "Guardar como borrador",
-    "publishAndCreate": "Publicar y crear recuperación",
-    "regenerate": "Regenerar",
-    "change": "Cambiar",
-    "regenerateTitle": "Regenerar la propuesta",
-    "regenerateBody": "Podés guardar la propuesta actual como borrador antes de generar otra.",
-    "saveDraftRegenerate": "Guardar como borrador",
-    "confirmRegenerate": "Confirmar",
-    "changeTitle": "Cambiar el tipo de recuperación",
-    "changeBody": "Se genera una propuesta de la otra modalidad. Podés guardar la actual como borrador o descartarla.",
-    "saveAndChange": "Guardar como borrador y cambiar",
-    "discardAndChange": "Descartar y cambiar",
-    "regenerateFailed": "No se pudo regenerar la propuesta. Probá de nuevo.",
-    "generationExhausted": "No se pudo generar la recuperación después de varios intentos. La sección quedó con la revisión pendiente.",
-    "retryExhausted": "La recuperación no se pudo generar después de varios intentos.",
-    "reviewPending": "Hay una recuperación pendiente de revisión.",
-    "savedForReview": "Propuesta guardada. Queda pendiente de revisión.",
-    "published": "Recuperación publicada.",
-    "saveFailed": "No se pudo guardar la propuesta de recuperación.",
-    "publishFailed": "No se pudo publicar la recuperación. Probá de nuevo.",
-    "genericError": "No se pudo completar la recuperación.",
-    "activate": "Activar",
-    "resume": "Reanudar",
-    "defer": "Omitir por ahora",
-    "retry": "Reintentar",
-    "active": "Activo",
-    "rotation": "En rotación",
-    "draft": "Borrador",
-    "steps": {
-      "challenge": "Tipo",
-      "content": "Contenido",
-      "review": "Revisión"
-    },
-    "type": {
-      "title": "Tipo de recuperación",
-      "label": "Modalidad",
-      "hint": "La recuperación automática genera un cuestionario teórico con los contenidos de la sección. El práctico automático estará disponible más adelante.",
-      "rules": "La IA elige el material, la cantidad de preguntas (5 a 10), los tipos y las dificultades. Solo revisás el resultado."
-    },
-    "actions": {
-      "review": "Revisar propuesta",
-      "reviewBlocked": "Agregá las preguntas generadas para continuar."
-    },
-    "reviewStep": {
-      "next": "Al publicar, el desafío se publica y se crea o amplía la recuperación de la sección.",
-      "rulesTitle": "Reglas fijas de la recuperación",
-      "rulesBody": "El nodo es obligatorio, no consume vidas y no tiene prerrequisitos. Al publicar se crea o amplía la recuperación de la sección."
-    },
-    "modality": {
-      "theoretical": "Teórico",
-      "practical": "Práctico"
-    },
-    "status": {
-      "queued": "En cola",
-      "generating": "Generando recuperación…",
-      "review": "Revisión pendiente",
-      "draftSaved": "Borrador guardado",
-      "deferred": "Omitido por ahora",
-      "publishing": "Publicando recuperación…",
-      "failed": "No se pudo generar"
-    }
   }
 }

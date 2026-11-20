@@ -1,4 +1,276 @@
 {
+  "resourceWizard": {
+    "edit": {
+      "title": "Edit resource",
+      "lead": "Change what you need. You can go to any step and save whenever you want.",
+      "locked": "the type does not change. For another type, add a new resource.",
+      "renameHint": "The name also changes on the course map.",
+      "scope": "These settings apply only to “{{ title }}”.",
+      "replaceHint": "When you replace it, students who already saw it keep their progress.",
+      "replaceOnSave": "It is replaced when you save.",
+      "currentFile": "Current file",
+      "panelLegend": "In green, the resource you are editing.",
+      "editing": "Editing",
+      "delete": "Delete resource",
+      "loading": "Loading the resource…"
+    },
+    "eyebrow": "Unit · Resources",
+    "title": "Add resources",
+    "lead": "Create the content your students will see",
+    "stepsLabel": "Steps",
+    "stepOf": "Step {{ step }} of {{ total }}",
+    "steps": {
+      "content": "Content",
+      "availability": "Availability",
+      "requirements": "Requirements"
+    },
+    "list": {
+      "label": "Resources in this batch",
+      "heading": "Resources",
+      "order": "Added in this order",
+      "count": "({{ count }})",
+      "add": "Add resource",
+      "full": "You reached the maximum of {{ max }} per batch.",
+      "remove": "Remove {{ name }}",
+      "actions": "Actions for {{ name }}",
+      "previous": "Previous resource",
+      "next": "Next resource",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "drag": "Drag to change the order",
+      "moved": "Resource moved to position {{ position }} of {{ total }}",
+      "untitled": "Untitled"
+    },
+    "content": {
+      "typeLabel": "Resource type",
+      "heading": "Content",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g. Introduction to SQL",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "What is this resource about?",
+      "optional": "(optional)",
+      "pickFirstTitle": "Choose a type to load the content",
+      "pickFirstBody": "File, link, video or a page written in Markdown or HTML.",
+      "kept": "We keep what you wrote in {{ kinds }}. Only the type you choose is used when you add it."
+    },
+    "kinds": {
+      "file": "File",
+      "link": "Link",
+      "video": "Video",
+      "text": "Text / HTML"
+    },
+    "bulk": {
+      "resources": "Resources",
+      "label": "Apply settings",
+      "applyTo": "Apply settings to:",
+      "all": "All",
+      "selected": "Selected",
+      "applySelected": "Apply these settings to the selected ones"
+    },
+    "errors": {
+      "conflict": "Someone saved changes before you did. Check the resource and save again.",
+      "loadFailed": "The resource could not be read. Try again.",
+      "kindMissing": "Choose what kind of resource it is.",
+      "titleMissing": "Write a title: students see it.",
+      "titleLength": "The title must be between {{ min }} and {{ max }} characters long.",
+      "descriptionLength": "The description can't be longer than {{ max }} characters.",
+      "urlLength": "The address can't be longer than {{ max }} characters.",
+      "fieldRefused": "The roadmap does not accept this value. Check it and try again.",
+      "fileMissing": "The file is missing.",
+      "fileInvalid": "That file cannot be uploaded. Choose a PDF, presentation, document or image of up to {{ maxMb }} MB.",
+      "linkMissing": "Paste the address.",
+      "linkInvalid": "The address is not valid. It must start with https://",
+      "videoMissing": "Paste the video link.",
+      "videoInvalid": "We do not recognize that YouTube link.",
+      "textMissing": "Write the content or import a file.",
+      "stepContent": "Complete the content to continue.",
+      "stepAvailability": "Complete the availability to continue.",
+      "stepRequirements": "Complete the requirements to add.",
+      "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
+      "unknownReason": "no details",
+      "storageRefused": "the file storage refused the file (code {{ status }})",
+      "storageUnreachable": "the file storage could not be reached",
+      "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
+      "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
+      "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
+      "partialDone": "Added {{ created }} of {{ total }}.",
+      "itemFailed": "“{{ name }}”:"
+    },
+    "file": {
+      "heading": "File",
+      "replace": "Replace",
+      "change": "Change",
+      "remove": "Remove",
+      "choose": "Choose file",
+      "hint": "PDF, presentation, document or image of up to {{ maxMb }} MB.",
+      "pickerTitle": "Choose file",
+      "pickerSubtitle": "It uploads as soon as you pick it, while you fill in the rest.",
+      "dropzone": "Drag the file here or click to choose it",
+      "uploading": "uploading… {{ percent }} %",
+      "uploaded": "File uploaded"
+    },
+    "link": {
+      "label": "Page address",
+      "placeholder": "https://…",
+      "hint": "It opens in another tab when the student enters the resource."
+    },
+    "video": {
+      "label": "Video link (YouTube)",
+      "placeholder": "https://www.youtube.com/watch?v=…",
+      "hint": "Links from youtube.com/watch?v=, youtu.be/ and shorts/ work.",
+      "frameTitle": "Video preview",
+      "invalidPreview": "We do not recognize that link. Try youtube.com/watch?v=… or youtu.be/…",
+      "emptyPreview": "Paste the link and you will see the video here."
+    },
+    "text": {
+      "formatLabel": "Format",
+      "formatMarkdown": "Markdown",
+      "formatHtml": "HTML",
+      "interactiveHint": "Write or import HTML with JavaScript. It runs in an isolated frame without external resources. Maximum 20 MB.",
+      "convert": "Convert to HTML",
+      "import": "Import .md / .html",
+      "replaceTitle": {
+        "import": "Replace your text with the file?",
+        "convert": "Replace the HTML with the conversion?"
+      },
+      "replaceBody": "What you already wrote in this format is replaced.",
+      "keepMine": "Keep as it is",
+      "replaceConfirm": "Replace",
+      "sourceLabel": {
+        "markdown": "Content in Markdown",
+        "html": "Content in HTML",
+        "interactive": "Interactive HTML with JavaScript"
+      },
+      "placeholder": {
+        "markdown": "# Title\n\nWrite in Markdown…",
+        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>",
+        "interactive": "<h2>Title</h2>\n<button onclick=\"alert('Hello')\">Try it</button>"
+      },
+      "previewLabel": "Preview",
+      "otherFormatKept": "You also have text in the other format. The chosen format is saved.",
+      "importTitle": "Import text",
+      "importSubtitle": "Choose a .md or .html file.",
+      "importDropzone": "Drag the file here or click to choose it",
+      "importHint": "Markdown (.md) or HTML (.html).",
+      "viewLabel": "View",
+      "viewCode": "Code",
+      "viewPreview": "Preview",
+      "viewSplit": "Split"
+    },
+    "scope": {
+      "one": "This setting applies to the resource you are adding.",
+      "many": "This setting applies to the {{ count }} resources you are adding."
+    },
+    "availability": {
+      "question": "When can they see it?",
+      "label": "Availability",
+      "always": "Always",
+      "alwaysHint": "No time limit, while the unit is visible to students.",
+      "from": "From a date",
+      "fromHint": "Hidden until that day.",
+      "range": "For a period",
+      "rangeHint": "Visible only between two dates.",
+      "datesTitle": "Dates",
+      "fromLabel": "From",
+      "toLabel": "Until",
+      "noDate": "Date missing",
+      "errors": {
+        "fromMissing": "Choose the start date.",
+        "rangeMissing": "Choose both dates.",
+        "rangeOrder": "The end date must be after the start date."
+      },
+      "summary": {
+        "always": "No need to choose dates: they see it while the unit is visible.",
+        "from": "They see it from {{ date }}, with no end date.",
+        "fromEmpty": "Choose from when they see it.",
+        "rangeEmpty": "Choose both dates.",
+        "rangeOne": "They see it from {{ from }} to {{ to }} (1 day). Then it stops being visible.",
+        "range": "They see it from {{ from }} to {{ to }} ({{ days }} days). Then it stops being visible."
+      }
+    },
+    "requirements": {
+      "question": "What do they have to complete first?",
+      "label": "Requirements",
+      "order": "Follow the unit order",
+      "orderHint": "Each resource unlocks when the student completes the one just before it.",
+      "none": "None",
+      "noneHint": "They can open it at any time.",
+      "pick": "Resources I choose",
+      "pickHint": "They have to complete the ones you mark. Only resources before it in the path can be chosen.",
+      "searchLabel": "Search resources",
+      "searchPlaceholder": "Search the course…",
+      "noneChosen": "None chosen",
+      "chosenOne": "1 chosen",
+      "chosen": "{{ count }} chosen",
+      "noneHere": "There are no resources to choose in this unit.",
+      "noResults": "No resources with that name.",
+      "laterNote": "Greyed ones come later: if you chose them, the student would be blocked.",
+      "laterUnit": "It comes later in the path",
+      "afterMany": "After {{ count }} resources",
+      "pending": "Requirement not chosen",
+      "errors": {
+        "pickEmpty": "Mark at least one resource, or choose another option."
+      }
+    },
+    "panel": {
+      "aria": "Preview of {{ unit }}",
+      "title": "This is how {{ unit }} looks",
+      "legend": "In green, what you are adding.",
+      "untitled": "Untitled",
+      "new": "New"
+    },
+    "actions": {
+      "save": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "back": "← Back",
+      "next": "Continue →",
+      "adding": "Adding…",
+      "finishOne": "Add 1 resource to {{ unit }}",
+      "finishMany": "Add {{ count }} resources to {{ unit }}",
+      "waitingOne": "Waiting for 1 upload…",
+      "waitingMany": "Waiting for {{ count }} uploads…"
+    },
+    "leave": {
+      "title": "Leave without adding the resource?",
+      "body": "What you wrote is lost. This cannot be undone.",
+      "confirm": "Leave and discard"
+    },
+    "added": "1 resource was added to {{ unit }}",
+    "editor": {
+      "position": "Resource {{ index }}",
+      "of": "of {{ total }}",
+      "untitled": "New resource"
+    },
+    "batch": {
+      "failed": "Could not add",
+      "uploading": "Uploading {{ percent }} %",
+      "ready": "Ready",
+      "missing": "Missing {{ what }}",
+      "what": {
+        "type": "type",
+        "title": "title",
+        "content": "content"
+      },
+      "invalid": "Check the content",
+      "stillUploading": "Some files are still uploading. You can add them when they finish.",
+      "readyCount": "{{ ready }} of {{ total }} resources ready",
+      "readyOne": "{{ ready }} of 1 resource ready"
+    },
+    "leftovers": {
+      "title": "Unused content will be discarded",
+      "body": "You changed the type, and the content of the previous type was kept in {{ lines }}. It is discarded when you continue.",
+      "line": "“{{ title }}” ({{ kinds }})",
+      "confirm": "Discard and continue",
+      "keep": "Go back"
+    },
+    "remove": {
+      "title": "Remove “{{ name }}”?",
+      "body": "It is removed from the batch and what you wrote is lost.",
+      "confirm": "Remove"
+    },
+    "addedMany": "Added {{ count }} resources to {{ unit }}"
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -1830,6 +2102,78 @@
     "goToRecovery": "Go to the recovery node",
     "backToRoadmap": "Back to the roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Life recovery",
+    "drawerTitle": "Life recovery",
+    "drawerSubtitle": "The challenges of this section rotate when the student has already completed the active one or after a recovery attempt.",
+    "pendingSection": "Pending recovery",
+    "rotationSection": "Section challenges",
+    "pendingReview": "Review pending",
+    "empty": "There are no recovery challenges in this section yet.",
+    "newChallenge": "New challenge",
+    "review": "Review",
+    "saveDraft": "Save as draft",
+    "publishAndCreate": "Publish and create recovery",
+    "regenerate": "Regenerate",
+    "change": "Change",
+    "regenerateTitle": "Regenerate the proposal",
+    "regenerateBody": "You can save the current proposal as a draft before generating another one.",
+    "saveDraftRegenerate": "Save as draft",
+    "confirmRegenerate": "Confirm",
+    "changeTitle": "Change the recovery type",
+    "changeBody": "A proposal of the other modality is generated. You can save the current one as a draft or discard it.",
+    "saveAndChange": "Save as draft and change",
+    "discardAndChange": "Discard and change",
+    "regenerateFailed": "The proposal could not be regenerated. Try again.",
+    "generationExhausted": "The recovery could not be generated after several attempts. The section keeps the review pending.",
+    "retryExhausted": "The recovery could not be generated after several attempts.",
+    "reviewPending": "A recovery is pending review.",
+    "savedForReview": "Proposal saved. It is pending review.",
+    "published": "Recovery published.",
+    "saveFailed": "The recovery proposal could not be saved.",
+    "publishFailed": "The recovery could not be published. Try again.",
+    "genericError": "The recovery could not be completed.",
+    "activate": "Activate",
+    "resume": "Resume",
+    "defer": "Defer for now",
+    "retry": "Retry",
+    "active": "Active",
+    "rotation": "In rotation",
+    "draft": "Draft",
+    "steps": {
+      "challenge": "Type",
+      "content": "Content",
+      "review": "Review"
+    },
+    "type": {
+      "title": "Recovery type",
+      "label": "Modality",
+      "hint": "The automatic recovery creates a theoretical quiz from the section contents. The automatic practical one will be available later.",
+      "rules": "AI chooses the material, the number of questions (5 to 10), the types and the difficulties. You only review the result."
+    },
+    "actions": {
+      "review": "Review proposal",
+      "reviewBlocked": "Add the generated questions to continue."
+    },
+    "reviewStep": {
+      "next": "When published, the challenge is published and the section recovery is created or extended.",
+      "rulesTitle": "Fixed recovery rules",
+      "rulesBody": "The node is mandatory, does not consume lives and has no prerequisites. Publishing creates or extends the section recovery."
+    },
+    "modality": {
+      "theoretical": "Theoretical",
+      "practical": "Practical"
+    },
+    "status": {
+      "queued": "Queued",
+      "generating": "Generating recovery…",
+      "review": "Review pending",
+      "draftSaved": "Draft saved",
+      "deferred": "Deferred for now",
+      "publishing": "Publishing recovery…",
+      "failed": "Could not generate"
+    }
+  },
   "recoveryRequired": {
     "short": "{{ count }} sections need a recovery node",
     "shortAction": "Create",
@@ -1945,349 +2289,5 @@
     "showCountdown": "Show students the remaining time",
     "showCountdownHint": "Let students see how long until their next chest.",
     "minimumDuration": "Choose at least 1 minute for each active duration."
-  },
-  "resourceWizard": {
-    "edit": {
-      "title": "Edit resource",
-      "lead": "Change what you need. You can go to any step and save whenever you want.",
-      "locked": "the type does not change. For another type, add a new resource.",
-      "renameHint": "The name also changes on the course map.",
-      "scope": "These settings apply only to “{{ title }}”.",
-      "replaceHint": "When you replace it, students who already saw it keep their progress.",
-      "replaceOnSave": "It is replaced when you save.",
-      "currentFile": "Current file",
-      "panelLegend": "In green, the resource you are editing.",
-      "editing": "Editing",
-      "delete": "Delete resource",
-      "loading": "Loading the resource…"
-    },
-    "eyebrow": "Unit · Resources",
-    "title": "Add resources",
-    "lead": "Create the content your students will see",
-    "stepsLabel": "Steps",
-    "stepOf": "Step {{ step }} of {{ total }}",
-    "steps": {
-      "content": "Content",
-      "availability": "Availability",
-      "requirements": "Requirements"
-    },
-    "list": {
-      "label": "Resources in this batch",
-      "heading": "Resources",
-      "order": "Added in this order",
-      "count": "({{ count }})",
-      "add": "Add resource",
-      "full": "You reached the maximum of {{ max }} per batch.",
-      "remove": "Remove {{ name }}",
-      "actions": "Actions for {{ name }}",
-      "previous": "Previous resource",
-      "next": "Next resource",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "drag": "Drag to change the order",
-      "moved": "Resource moved to position {{ position }} of {{ total }}",
-      "untitled": "Untitled"
-    },
-    "content": {
-      "typeLabel": "Resource type",
-      "heading": "Content",
-      "titleLabel": "Title",
-      "titlePlaceholder": "E.g. Introduction to SQL",
-      "descriptionLabel": "Description",
-      "descriptionPlaceholder": "What is this resource about?",
-      "optional": "(optional)",
-      "pickFirstTitle": "Choose a type to load the content",
-      "pickFirstBody": "File, link, video or a page written in Markdown or HTML.",
-      "kept": "We keep what you wrote in {{ kinds }}. Only the type you choose is used when you add it."
-    },
-    "kinds": {
-      "file": "File",
-      "link": "Link",
-      "video": "Video",
-      "text": "Text / HTML"
-    },
-    "bulk": {
-      "resources": "Resources",
-      "label": "Apply settings",
-      "applyTo": "Apply settings to:",
-      "all": "All",
-      "selected": "Selected",
-      "applySelected": "Apply these settings to the selected ones"
-    },
-    "errors": {
-      "conflict": "Someone saved changes before you did. Check the resource and save again.",
-      "loadFailed": "The resource could not be read. Try again.",
-      "kindMissing": "Choose what kind of resource it is.",
-      "titleMissing": "Write a title: students see it.",
-      "titleLength": "The title must be between {{ min }} and {{ max }} characters long.",
-      "descriptionLength": "The description can't be longer than {{ max }} characters.",
-      "urlLength": "The address can't be longer than {{ max }} characters.",
-      "fieldRefused": "The roadmap does not accept this value. Check it and try again.",
-      "fileMissing": "The file is missing.",
-      "fileInvalid": "That file cannot be uploaded. Choose a PDF, presentation, document or image of up to {{ maxMb }} MB.",
-      "linkMissing": "Paste the address.",
-      "linkInvalid": "The address is not valid. It must start with https://",
-      "videoMissing": "Paste the video link.",
-      "videoInvalid": "We do not recognize that YouTube link.",
-      "textMissing": "Write the content or import a file.",
-      "stepContent": "Complete the content to continue.",
-      "stepAvailability": "Complete the availability to continue.",
-      "stepRequirements": "Complete the requirements to add.",
-      "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
-      "unknownReason": "no details",
-      "storageRefused": "the file storage refused the file (code {{ status }})",
-      "storageUnreachable": "the file storage could not be reached",
-      "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
-      "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
-      "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
-      "partialDone": "Added {{ created }} of {{ total }}.",
-      "itemFailed": "“{{ name }}”:"
-    },
-    "file": {
-      "heading": "File",
-      "replace": "Replace",
-      "change": "Change",
-      "remove": "Remove",
-      "choose": "Choose file",
-      "hint": "PDF, presentation, document or image of up to {{ maxMb }} MB.",
-      "pickerTitle": "Choose file",
-      "pickerSubtitle": "It uploads as soon as you pick it, while you fill in the rest.",
-      "dropzone": "Drag the file here or click to choose it",
-      "uploading": "uploading… {{ percent }} %",
-      "uploaded": "File uploaded"
-    },
-    "link": {
-      "label": "Page address",
-      "placeholder": "https://…",
-      "hint": "It opens in another tab when the student enters the resource."
-    },
-    "video": {
-      "label": "Video link (YouTube)",
-      "placeholder": "https://www.youtube.com/watch?v=…",
-      "hint": "Links from youtube.com/watch?v=, youtu.be/ and shorts/ work.",
-      "frameTitle": "Video preview",
-      "invalidPreview": "We do not recognize that link. Try youtube.com/watch?v=… or youtu.be/…",
-      "emptyPreview": "Paste the link and you will see the video here."
-    },
-    "text": {
-      "formatLabel": "Format",
-      "formatMarkdown": "Markdown",
-      "formatHtml": "HTML",
-      "interactiveHint": "Write or import HTML with JavaScript. It runs in an isolated frame without external resources. Maximum 20 MB.",
-      "convert": "Convert to HTML",
-      "import": "Import .md / .html",
-      "replaceTitle": {
-        "import": "Replace your text with the file?",
-        "convert": "Replace the HTML with the conversion?"
-      },
-      "replaceBody": "What you already wrote in this format is replaced.",
-      "keepMine": "Keep as it is",
-      "replaceConfirm": "Replace",
-      "sourceLabel": {
-        "markdown": "Content in Markdown",
-        "html": "Content in HTML",
-        "interactive": "Interactive HTML with JavaScript"
-      },
-      "placeholder": {
-        "markdown": "# Title\n\nWrite in Markdown…",
-        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>",
-        "interactive": "<h2>Title</h2>\n<button onclick=\"alert('Hello')\">Try it</button>"
-      },
-      "previewLabel": "Preview",
-      "otherFormatKept": "You also have text in the other format. The chosen format is saved.",
-      "importTitle": "Import text",
-      "importSubtitle": "Choose a .md or .html file.",
-      "importDropzone": "Drag the file here or click to choose it",
-      "importHint": "Markdown (.md) or HTML (.html).",
-      "viewLabel": "View",
-      "viewCode": "Code",
-      "viewPreview": "Preview",
-      "viewSplit": "Split"
-    },
-    "scope": {
-      "one": "This setting applies to the resource you are adding.",
-      "many": "This setting applies to the {{ count }} resources you are adding."
-    },
-    "availability": {
-      "question": "When can they see it?",
-      "label": "Availability",
-      "always": "Always",
-      "alwaysHint": "No time limit, while the unit is visible to students.",
-      "from": "From a date",
-      "fromHint": "Hidden until that day.",
-      "range": "For a period",
-      "rangeHint": "Visible only between two dates.",
-      "datesTitle": "Dates",
-      "fromLabel": "From",
-      "toLabel": "Until",
-      "noDate": "Date missing",
-      "errors": {
-        "fromMissing": "Choose the start date.",
-        "rangeMissing": "Choose both dates.",
-        "rangeOrder": "The end date must be after the start date."
-      },
-      "summary": {
-        "always": "No need to choose dates: they see it while the unit is visible.",
-        "from": "They see it from {{ date }}, with no end date.",
-        "fromEmpty": "Choose from when they see it.",
-        "rangeEmpty": "Choose both dates.",
-        "rangeOne": "They see it from {{ from }} to {{ to }} (1 day). Then it stops being visible.",
-        "range": "They see it from {{ from }} to {{ to }} ({{ days }} days). Then it stops being visible."
-      }
-    },
-    "requirements": {
-      "question": "What do they have to complete first?",
-      "label": "Requirements",
-      "order": "Follow the unit order",
-      "orderHint": "Each resource unlocks when the student completes the one just before it.",
-      "none": "None",
-      "noneHint": "They can open it at any time.",
-      "pick": "Resources I choose",
-      "pickHint": "They have to complete the ones you mark. Only resources before it in the path can be chosen.",
-      "searchLabel": "Search resources",
-      "searchPlaceholder": "Search the course…",
-      "noneChosen": "None chosen",
-      "chosenOne": "1 chosen",
-      "chosen": "{{ count }} chosen",
-      "noneHere": "There are no resources to choose in this unit.",
-      "noResults": "No resources with that name.",
-      "laterNote": "Greyed ones come later: if you chose them, the student would be blocked.",
-      "laterUnit": "It comes later in the path",
-      "afterMany": "After {{ count }} resources",
-      "pending": "Requirement not chosen",
-      "errors": {
-        "pickEmpty": "Mark at least one resource, or choose another option."
-      }
-    },
-    "panel": {
-      "aria": "Preview of {{ unit }}",
-      "title": "This is how {{ unit }} looks",
-      "legend": "In green, what you are adding.",
-      "untitled": "Untitled",
-      "new": "New"
-    },
-    "actions": {
-      "save": "Save changes",
-      "saving": "Saving…",
-      "cancel": "Cancel",
-      "back": "← Back",
-      "next": "Continue →",
-      "adding": "Adding…",
-      "finishOne": "Add 1 resource to {{ unit }}",
-      "finishMany": "Add {{ count }} resources to {{ unit }}",
-      "waitingOne": "Waiting for 1 upload…",
-      "waitingMany": "Waiting for {{ count }} uploads…"
-    },
-    "leave": {
-      "title": "Leave without adding the resource?",
-      "body": "What you wrote is lost. This cannot be undone.",
-      "confirm": "Leave and discard"
-    },
-    "added": "1 resource was added to {{ unit }}",
-    "editor": {
-      "position": "Resource {{ index }}",
-      "of": "of {{ total }}",
-      "untitled": "New resource"
-    },
-    "batch": {
-      "failed": "Could not add",
-      "uploading": "Uploading {{ percent }} %",
-      "ready": "Ready",
-      "missing": "Missing {{ what }}",
-      "what": {
-        "type": "type",
-        "title": "title",
-        "content": "content"
-      },
-      "invalid": "Check the content",
-      "stillUploading": "Some files are still uploading. You can add them when they finish.",
-      "readyCount": "{{ ready }} of {{ total }} resources ready",
-      "readyOne": "{{ ready }} of 1 resource ready"
-    },
-    "leftovers": {
-      "title": "Unused content will be discarded",
-      "body": "You changed the type, and the content of the previous type was kept in {{ lines }}. It is discarded when you continue.",
-      "line": "“{{ title }}” ({{ kinds }})",
-      "confirm": "Discard and continue",
-      "keep": "Go back"
-    },
-    "remove": {
-      "title": "Remove “{{ name }}”?",
-      "body": "It is removed from the batch and what you wrote is lost.",
-      "confirm": "Remove"
-    },
-    "addedMany": "Added {{ count }} resources to {{ unit }}"
-  },
-  "recovery": {
-    "nodeTitle": "Life recovery",
-    "drawerTitle": "Life recovery",
-    "drawerSubtitle": "The challenges of this section rotate when the student has already completed the active one or after a recovery attempt.",
-    "pendingSection": "Pending recovery",
-    "rotationSection": "Section challenges",
-    "pendingReview": "Review pending",
-    "empty": "There are no recovery challenges in this section yet.",
-    "newChallenge": "New challenge",
-    "review": "Review",
-    "saveDraft": "Save as draft",
-    "publishAndCreate": "Publish and create recovery",
-    "regenerate": "Regenerate",
-    "change": "Change",
-    "regenerateTitle": "Regenerate the proposal",
-    "regenerateBody": "You can save the current proposal as a draft before generating another one.",
-    "saveDraftRegenerate": "Save as draft",
-    "confirmRegenerate": "Confirm",
-    "changeTitle": "Change the recovery type",
-    "changeBody": "A proposal of the other modality is generated. You can save the current one as a draft or discard it.",
-    "saveAndChange": "Save as draft and change",
-    "discardAndChange": "Discard and change",
-    "regenerateFailed": "The proposal could not be regenerated. Try again.",
-    "generationExhausted": "The recovery could not be generated after several attempts. The section keeps the review pending.",
-    "retryExhausted": "The recovery could not be generated after several attempts.",
-    "reviewPending": "A recovery is pending review.",
-    "savedForReview": "Proposal saved. It is pending review.",
-    "published": "Recovery published.",
-    "saveFailed": "The recovery proposal could not be saved.",
-    "publishFailed": "The recovery could not be published. Try again.",
-    "genericError": "The recovery could not be completed.",
-    "activate": "Activate",
-    "resume": "Resume",
-    "defer": "Defer for now",
-    "retry": "Retry",
-    "active": "Active",
-    "rotation": "In rotation",
-    "draft": "Draft",
-    "steps": {
-      "challenge": "Type",
-      "content": "Content",
-      "review": "Review"
-    },
-    "type": {
-      "title": "Recovery type",
-      "label": "Modality",
-      "hint": "The automatic recovery creates a theoretical quiz from the section contents. The automatic practical one will be available later.",
-      "rules": "AI chooses the material, the number of questions (5 to 10), the types and the difficulties. You only review the result."
-    },
-    "actions": {
-      "review": "Review proposal",
-      "reviewBlocked": "Add the generated questions to continue."
-    },
-    "reviewStep": {
-      "next": "When published, the challenge is published and the section recovery is created or extended.",
-      "rulesTitle": "Fixed recovery rules",
-      "rulesBody": "The node is mandatory, does not consume lives and has no prerequisites. Publishing creates or extends the section recovery."
-    },
-    "modality": {
-      "theoretical": "Theoretical",
-      "practical": "Practical"
-    },
-    "status": {
-      "queued": "Queued",
-      "generating": "Generating recovery…",
-      "review": "Review pending",
-      "draftSaved": "Draft saved",
-      "deferred": "Deferred for now",
-      "publishing": "Publishing recovery…",
-      "failed": "Could not generate"
-    }
   }
 }

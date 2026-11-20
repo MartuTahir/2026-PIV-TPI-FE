@@ -1108,6 +1108,17 @@
       "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
     }
   },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "«{{ name }}» ya no está disponible: {{ reason }} Elegí otro stack o quitalo.",
+    "chosenBlocked": "«{{ name }}» no se puede usar con lo elegido: {{ reason }} Elegí otro stack o quitalo.",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Por defecto",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
+    }
+  },
   "webStackSelector": {
     "legend": "Stack del backend",
     "hint": "Elija con qué stack se ejecuta el backend del desafío. Las opciones apagadas no están disponibles ahora.",
@@ -3231,6 +3242,43 @@
     },
     "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
   },
+  "assistantUsageBudget": {
+    "title": "Presupuesto de turnos del asistente",
+    "intro": "Cuántas preguntas (turnos) puede hacer el alumno al asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio.",
+    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno. No rige para el tutor socrático: solo cuentan los modos Consulta (Ask) y Agente. Los pasos (idas y vueltas del asistente con el modelo) se registran como métrica y no se limitan, porque cuántos pasos necesita un turno depende del modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
+    "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
+    "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
+    "mode": {
+      "unlimited": "Sin límite",
+      "custom": "Personalizado"
+    },
+    "unlimitedHint": "Sin límite de turnos en cada intento.",
+    "customLabel": "Valor personalizado",
+    "turns": {
+      "label": "Turnos por intento",
+      "hint": "Número entero entre 1 y 200.",
+      "unit": "turnos"
+    },
+    "save": "Guardar presupuesto",
+    "saving": "Guardando…",
+    "retry": "Reintentar",
+    "saved": "Presupuesto del asistente guardado. Aplica a los intentos nuevos.",
+    "errors": {
+      "required": "Ingresá un valor o elegí «Sin límite».",
+      "notInteger": "Ingresá un número entero.",
+      "tooSmall": "El mínimo es 1.",
+      "tooLarge": "El máximo es 200 turnos.",
+      "load": "No pudimos leer el presupuesto del asistente",
+      "loadBody": "Reintentá en unos segundos.",
+      "save": "No pudimos guardar el presupuesto del asistente.",
+      "forbidden": "No tenés permiso para cambiar el presupuesto de este desafío.",
+      "notFound": "No encontramos este desafío.",
+      "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
+      "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
+      "loadNotFound": "No encontramos el presupuesto de este desafío",
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
+    }
+  },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
     "subtitle": "Criterios con los que la IA corrige las entregas de este desafío.",
@@ -4348,54 +4396,6 @@
       "outOfRange": "Fecha fuera del rango permitido",
       "picker": "Abrir calendario",
       "today": "Hoy"
-    }
-  },
-  "webStackChips": {
-    "fullName": "{{ framework }} · {{ persistence }}",
-    "chosenUnavailable": "«{{ name }}» ya no está disponible: {{ reason }} Elegí otro stack o quitalo.",
-    "chosenBlocked": "«{{ name }}» no se puede usar con lo elegido: {{ reason }} Elegí otro stack o quitalo.",
-    "withDescription": "{{ name }}: {{ description }}",
-    "default": "Por defecto",
-    "badge": {
-      "jpaH2": "H2",
-      "efcoreSqlite": "SQLite"
-    }
-  },
-  "assistantUsageBudget": {
-    "title": "Presupuesto de turnos del asistente",
-    "intro": "Cuántas preguntas (turnos) puede hacer el alumno al asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio.",
-    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno. No rige para el tutor socrático: solo cuentan los modos Consulta (Ask) y Agente. Los pasos (idas y vueltas del asistente con el modelo) se registran como métrica y no se limitan, porque cuántos pasos necesita un turno depende del modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
-    "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
-    "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
-    "mode": {
-      "unlimited": "Sin límite",
-      "custom": "Personalizado"
-    },
-    "unlimitedHint": "Sin límite de turnos en cada intento.",
-    "customLabel": "Valor personalizado",
-    "turns": {
-      "label": "Turnos por intento",
-      "hint": "Número entero entre 1 y 200.",
-      "unit": "turnos"
-    },
-    "save": "Guardar presupuesto",
-    "saving": "Guardando…",
-    "retry": "Reintentar",
-    "saved": "Presupuesto del asistente guardado. Aplica a los intentos nuevos.",
-    "errors": {
-      "required": "Ingresá un valor o elegí «Sin límite».",
-      "notInteger": "Ingresá un número entero.",
-      "tooSmall": "El mínimo es 1.",
-      "tooLarge": "El máximo es 200 turnos.",
-      "load": "No pudimos leer el presupuesto del asistente",
-      "loadBody": "Reintentá en unos segundos.",
-      "save": "No pudimos guardar el presupuesto del asistente.",
-      "forbidden": "No tenés permiso para cambiar el presupuesto de este desafío.",
-      "notFound": "No encontramos este desafío.",
-      "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
-      "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
-      "loadNotFound": "No encontramos el presupuesto de este desafío",
-      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
     }
   }
 }
