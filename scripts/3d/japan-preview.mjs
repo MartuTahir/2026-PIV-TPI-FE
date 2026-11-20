@@ -7,7 +7,14 @@ import { AvatarModularService } from '../../src/app/features/roadmap/engine/avat
 import { AudioService } from '../../src/app/features/roadmap/engine/audio.service.ts';
 import { LoggerService } from '../../src/app/core/logger/logger.service.ts';
 import { genCitySectionWorld as genSectionWorld } from '../../src/app/features/roadmap/domain/world-gen/city-world.ts';
+import { genOrganicSectionWorld } from '../../src/app/features/roadmap/domain/world-gen/organic-world.ts';
 
+// The isolated viewer can serve its own assets behind the local edge's preview prefix.
+const assetBase = import.meta.env.BASE_URL;
+if (assetBase !== '/')
+  THREE.DefaultLoadingManager.setURLModifier(url =>
+    url.startsWith('/assets/') ? `${assetBase}${url.slice(1)}` : url,
+  );
 const assets = new AssetCacheService();
 const avatars = {
   read: () => null,
@@ -37,7 +44,8 @@ const world = runInInjectionContext(injector, () => new World3dService());
 const parameters = new URLSearchParams(location.search);
 const biome = parameters.get('biome') ?? 'japan';
 const nodes = Math.max(1, Math.min(200, Number(parameters.get('nodes') ?? 1)));
-const layout = genSectionWorld(
+const generator = parameters.get('layout') === 'organic' ? genOrganicSectionWorld : genSectionWorld;
+const layout = generator(
   {
     id: 'japan-scenery-review',
     title: 'Japón',

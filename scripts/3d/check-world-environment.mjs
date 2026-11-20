@@ -28,7 +28,9 @@ try {
       page.on('response', response => {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
       });
-      await page.goto(`${server.resolvedUrls.local[0]}japan?biome=${biome}&nodes=${count}`);
+      await page.goto(
+        `${server.resolvedUrls.local[0]}japan?biome=${biome}&nodes=${count}&layout=${process.env.WORLD_QA_LAYOUT ?? 'city'}`,
+      );
       await page.waitForFunction(() => window.japanPreview?.ready, {}, { timeout: 240_000 });
       const navigation = await page.evaluate(() => {
         const { world, layout } = window.japanPreview;
@@ -43,7 +45,19 @@ try {
           elevated.at(-1),
         ].filter(Boolean);
         return goals.map(m => {
-          const [x, z] = world.ax(m.q, m.r - 1);
+          const door = layout.terrain
+            ? layout.roads
+                .filter(
+                  p =>
+                    Math.max(
+                      Math.abs(p.q - m.q),
+                      Math.abs(p.r - m.r),
+                      Math.abs(p.q + p.r - m.q - m.r),
+                    ) === 1,
+                )
+                .sort((a, b) => a.q - b.q || a.r - b.r)[0]
+            : { q: m.q, r: m.r - 1 };
+          const [x, z] = world.ax(door.q, door.r);
           world.walkTo(x, z);
           for (let frame = 0; frame < 6000; frame++)
             ctl.update(0.05, frame * 0.05, 0, false, world.colliders, world.walk, 10000, null);
@@ -115,6 +129,10 @@ try {
       await page.evaluate(() => {
         const { world } = window.japanPreview;
         const { cx, cz, radius } = world.islandBounds();
+        if (world.scene.fog) {
+          world.scene.fog.near = Math.max(80, radius * 2.5);
+          world.scene.fog.far = Math.max(160, radius * 5);
+        }
         world.charController.char.position.set(cx, world.groundY(cx, cz), cz);
         world.camController.dist = Math.max(25, radius * 1.2);
         world.camController.height = Math.max(20, radius * 1.3);
@@ -122,6 +140,15 @@ try {
       });
       await page.waitForTimeout(150);
       await page.screenshot({ path: resolve(output, `${biome}-${count}-overview.png`) });
+      await page.evaluate(() => {
+        const { world, layout } = window.japanPreview;
+        const p = layout.roads[Math.floor(layout.roads.length * 0.2)];
+        const [x, z] = world.ax(p.q, p.r);
+        world.placeCharacter(x, z, 0);
+        world.camController.dist = 16;
+        world.camController.height = 8;
+        world.camController.snapTo(world.charController.char);
+      });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(200);
       await page.screenshot({ path: resolve(output, `${biome}-${count}-mobile.png`) });

@@ -4,6 +4,22 @@ import { buildJapanScenery } from './japan-scenery';
 import { genSectionWorld } from '../domain/world-gen/world-gen';
 
 describe('Japanese landscape geometry', () => {
+  it('keeps Fuji and the coast without detached settlements when the playable map owns its village', () => {
+    const scenery = buildJapanScenery(
+      0,
+      0,
+      20,
+      [{ x: 0, z: 0 }],
+      2,
+      [{ x: 0, z: 0, radius: 5 }],
+      true,
+    );
+    expect(scenery.group.getObjectByName('mount-fuji')).toBeDefined();
+    expect(scenery.group.getObjectByName('coastal-terrain')).toBeDefined();
+    expect(scenery.group.getObjectByName('coastal-villages')).toBeUndefined();
+    expect(scenery.group.getObjectByName('shrine-islets')).toBeUndefined();
+    scenery.dispose();
+  });
   it('keeps small islets near every stretch of a long translated coast', () => {
     const cx = 340;
     const cz = -210;

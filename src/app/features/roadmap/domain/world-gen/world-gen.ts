@@ -302,6 +302,8 @@ export interface Cloud {
   model: string;
 }
 export interface WorldLayout {
+  /** Opt-in pilot: original hex assets with biome-specific terrain and connected level changes. */
+  terrain?: import('./hex-terrain-data').HexTerrainData;
   /** Continuous compact city with traversable elevation corridors. */
   city?: boolean;
   /** Dedicated reward clearing and its approach, always in the open starting stretch. */

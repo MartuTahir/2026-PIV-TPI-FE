@@ -232,6 +232,7 @@ export function buildJapanScenery(
   tiles: readonly { x: number; z: number; q?: number; r?: number }[] = [],
   tileWidth = 2,
   land: readonly JapanLandObstacle[] = [],
+  playableSettlement = false,
 ): JapanScenery {
   const group = new THREE.Group();
   group.name = 'japan-landscape';
@@ -243,7 +244,17 @@ export function buildJapanScenery(
     return result;
   };
   try {
-    return buildScenery(group, batch, cx, cz, islandRadius, tiles, tileWidth, land);
+    return buildScenery(
+      group,
+      batch,
+      cx,
+      cz,
+      islandRadius,
+      tiles,
+      tileWidth,
+      land,
+      playableSettlement,
+    );
   } catch (error) {
     // Construction is transactional: a failed batch must not retain earlier GPU resources.
     group.traverse(object => {
@@ -271,6 +282,7 @@ function buildScenery(
   tiles: readonly { x: number; z: number; q?: number; r?: number }[],
   tileWidth: number,
   land: readonly JapanLandObstacle[],
+  playableSettlement: boolean,
 ): JapanScenery {
   const coast = batch();
   const villages = batch();
@@ -431,7 +443,8 @@ function buildScenery(
       const offset = (i - 3.5) * 3.2;
       const hx = x - Math.sin(angle) * offset - Math.cos(angle) * 6;
       const hz = z + Math.cos(angle) * offset - Math.sin(angle) * 6;
-      house(hx, hz, 0.8 + (i % 3) * 0.12, i === 4 && bay % 3 === 0 ? 3 : 1);
+      if (!playableSettlement)
+        house(hx, hz, 0.8 + (i % 3) * 0.12, i === 4 && bay % 3 === 0 ? 3 : 1);
       if (i % 3 === 0) cherry(hx + 1.3, 0.7, hz + 1.7, 1);
       pine(
         x - Math.sin(angle) * offset + Math.cos(angle) * 4,
@@ -443,13 +456,15 @@ function buildScenery(
   }
 
   // Small rocky islets leave a navigable visual gap around the playable board.
-  const islets = land.length
-    ? footprint.anchors(10, 24, 2.5)
-    : Array.from({ length: 7 }, (_, i) => {
-        const a = i * 2.399 + 0.4;
-        const r = islandRadius + 12 + (i % 3) * 4;
-        return { x: Math.cos(a) * r, z: Math.sin(a) * r };
-      });
+  const islets = playableSettlement
+    ? []
+    : land.length
+      ? footprint.anchors(10, 24, 2.5)
+      : Array.from({ length: 7 }, (_, i) => {
+          const a = i * 2.399 + 0.4;
+          const r = islandRadius + 12 + (i % 3) * 4;
+          return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+        });
   for (const { x, z } of islets) {
     if (land.length && !available(x, z, 2.5)) continue;
     reserved.push({ x, z, radius: 2.5 });
@@ -460,55 +475,56 @@ function buildScenery(
     shoreAnchors.push({ x, z });
   }
 
-  // A shrine garden and arched footbridge on an independent scenery island.
-  const shrine = land.length
-    ? footprint.anchors(10, 28, 13).find(p => available(p.x, p.z, 13))
-    : undefined;
-  const sx = shrine?.x ?? islandRadius + 15;
-  const sz = shrine?.z ?? -islandRadius * 0.6 - 8;
-  obstacles.push({ x: sx, z: sz, radius: 5.3 });
-  rock(details, PALETTE.rock, sx, -0.7, sz, 5, 2.5, 3.6);
-  rock(details, PALETTE.grass, sx, 0.9, sz, 4.7, 0.8, 3.3);
-  house(sx, sz, 1.25, 2, 1.7);
-  cherry(sx + 2.3, 1.2, sz, 1.2);
-  // Torii in front of the shrine.
-  for (const dx of [-1, 1]) box(details, PALETTE.red, sx + dx, 1.8, sz - 2.3, 0.2, 2.8, 0.2);
-  box(details, PALETTE.red, sx, 3, sz - 2.3, 2.7, 0.24, 0.3);
-  box(details, PALETTE.roof, sx, 3.35, sz - 2.3, 3.1, 0.18, 0.42);
-  for (let step = 0; step < 18; step++) {
-    const t = step / 17;
-    const x = sx - 4 - t * 7;
-    obstacles.push({ x, z: sz, radius: 1.1 });
-    const y = 0.7 + Math.sin(t * Math.PI) * 1.1;
-    box(details, PALETTE.wood, x, y, sz, 0.43, 0.14, 1.45);
-    for (const side of [-1, 1]) {
-      box(details, PALETTE.red, x, y + 0.65, sz + side * 0.76, 0.46, 0.12, 0.1);
-      if (step % 3 === 0) box(details, PALETTE.red, x, y + 0.35, sz + side * 0.76, 0.1, 0.9, 0.1);
+  if (!playableSettlement) {
+    // A shrine garden and arched footbridge on an independent scenery island.
+    const shrine = land.length
+      ? footprint.anchors(10, 28, 13).find(p => available(p.x, p.z, 13))
+      : undefined;
+    const sx = shrine?.x ?? islandRadius + 15;
+    const sz = shrine?.z ?? -islandRadius * 0.6 - 8;
+    obstacles.push({ x: sx, z: sz, radius: 5.3 });
+    rock(details, PALETTE.rock, sx, -0.7, sz, 5, 2.5, 3.6);
+    rock(details, PALETTE.grass, sx, 0.9, sz, 4.7, 0.8, 3.3);
+    house(sx, sz, 1.25, 2, 1.7);
+    cherry(sx + 2.3, 1.2, sz, 1.2);
+    // Torii in front of the shrine.
+    for (const dx of [-1, 1]) box(details, PALETTE.red, sx + dx, 1.8, sz - 2.3, 0.2, 2.8, 0.2);
+    box(details, PALETTE.red, sx, 3, sz - 2.3, 2.7, 0.24, 0.3);
+    box(details, PALETTE.roof, sx, 3.35, sz - 2.3, 3.1, 0.18, 0.42);
+    for (let step = 0; step < 18; step++) {
+      const t = step / 17;
+      const x = sx - 4 - t * 7;
+      obstacles.push({ x, z: sz, radius: 1.1 });
+      const y = 0.7 + Math.sin(t * Math.PI) * 1.1;
+      box(details, PALETTE.wood, x, y, sz, 0.43, 0.14, 1.45);
+      for (const side of [-1, 1]) {
+        box(details, PALETTE.red, x, y + 0.65, sz + side * 0.76, 0.46, 0.12, 0.1);
+        if (step % 3 === 0) box(details, PALETTE.red, x, y + 0.35, sz + side * 0.76, 0.1, 0.9, 0.1);
+      }
     }
-  }
-  rock(details, PALETTE.rock, sx - 11, -0.5, sz, 1.8, 1.3, 2);
-  obstacles.push({ x: sx - 11, z: sz, radius: 2.1 });
+    rock(details, PALETTE.rock, sx - 11, -0.5, sz, 1.8, 1.3, 2);
+    obstacles.push({ x: sx - 11, z: sz, radius: 2.1 });
 
-  // Bamboo by the shrine, with visible segmented stems and a compact leaf canopy.
-  for (let i = 0; i < 9; i++) {
-    const x = sx + 2 + Math.sin(i * 2.4) * 0.8;
-    const z = sz + 1.2 + Math.cos(i * 2.4) * 0.65;
-    const height = 2.2 + (i % 4) * 0.35;
-    trees.add(new THREE.CylinderGeometry(0.055, 0.075, height, 6), 0x8ca66b, [
-      x,
-      1.3 + height / 2,
-      z,
-    ]);
-    for (let joint = 0; joint < 4; joint++) {
-      trees.add(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 6), PALETTE.pine, [
+    // Bamboo by the shrine, with visible segmented stems and a compact leaf canopy.
+    for (let i = 0; i < 9; i++) {
+      const x = sx + 2 + Math.sin(i * 2.4) * 0.8;
+      const z = sz + 1.2 + Math.cos(i * 2.4) * 0.65;
+      const height = 2.2 + (i % 4) * 0.35;
+      trees.add(new THREE.CylinderGeometry(0.055, 0.075, height, 6), 0x8ca66b, [
         x,
-        1.6 + (joint * height) / 4,
+        1.3 + height / 2,
         z,
       ]);
+      for (let joint = 0; joint < 4; joint++) {
+        trees.add(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 6), PALETTE.pine, [
+          x,
+          1.6 + (joint * height) / 4,
+          z,
+        ]);
+      }
+      rock(trees, 0x87a86b, x + 0.2, 1.3 + height, z, 0.55, 0.12, 0.25);
     }
-    rock(trees, 0x87a86b, x + 0.2, 1.3 + height, z, 0.55, 0.12, 0.25);
   }
-
   // Wind streaks travel and fade using one instanced batch.
   const streakAnchors = land.length ? footprint.anchors(5, 12) : null;
   for (let i = 0; i < (streakAnchors?.length ?? 55); i++) {
@@ -573,11 +589,13 @@ function buildScenery(
   }
   group.add(fuji.finish('mount-fuji'));
   group.add(coast.finish('coastal-terrain'));
-  group.add(villages.finish('coastal-villages'));
+  if (!playableSettlement) group.add(villages.finish('coastal-villages'));
   group.add(trees.finish('coastal-gardens'));
-  group.add(details.finish('shrine-islets'));
-  group.add(lamps.finish('village-lanterns', true));
-  if (tiles.length) group.add(edgeBatch.finish('island-rock-skirt'));
+  if (!playableSettlement) {
+    group.add(details.finish('shrine-islets'));
+    group.add(lamps.finish('village-lanterns', true));
+  }
+  if (tiles.length && !playableSettlement) group.add(edgeBatch.finish('island-rock-skirt'));
   const foam = buildWaterBands(shoreAnchors, true);
   group.add(foam.mesh);
   const streaks = buildWaterBands(waterAnchors, false);

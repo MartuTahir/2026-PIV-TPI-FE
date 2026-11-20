@@ -15,6 +15,8 @@ import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scen
 import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import { buildCityTerrain, cityGroundHeight } from './city-terrain';
+import { buildHexTerrain, organicGroundHeight, type BuiltHexTerrain } from './hex-terrain';
+import { hexTerrainCanStep } from '../domain/world-gen/hex-terrain-data';
 import { cityCanStep } from '../domain/world-gen/city-world';
 import { batchCityDecor } from './city-decor';
 import { buildJapanScenery, JAPAN_ATMOSPHERE, type JapanScenery } from './japan-scenery';
@@ -823,13 +825,20 @@ export class World3dService {
   private cyberpunkSkylineShell: THREE.InstancedMesh | null = null;
   private tileTop = 0.5;
   private cityTerrain: THREE.Group | null = null;
+  private originalHexTerrain: BuiltHexTerrain | null = null;
   private cityDecor: THREE.Group | null = null;
 
   private groundY(x: number, z: number): number {
+    if (this.layout?.terrain) return organicGroundHeight(this.layout, x, z, this.sx, this.sz);
     return cityGroundHeight(this.layout, x, z, this.sx, this.sz);
   }
 
   private disposeCityTerrain(): void {
+    if (this.originalHexTerrain) {
+      this.originalHexTerrain.dispose();
+      this.originalHexTerrain = null;
+      this.cityTerrain = null;
+    }
     this.cityDecor?.removeFromParent();
     this.cityDecor?.traverse(object => {
       if (object instanceof THREE.InstancedMesh) object.dispose();
@@ -2687,7 +2696,43 @@ export class World3dService {
       this.biome === 'japan';
     const style = BIOME_STYLE[this.biome];
 
-    if (layout.city) {
+    if (layout.terrain) {
+      const palettes = {
+        japan: { land: 0x8ba471, rock: 0x7e8974, path: 0xded5bf },
+        snow: { land: 0xe4eef1, rock: 0x94afbd, path: 0xb7ced9 },
+        lava: { land: 0x494449, rock: 0x302c32, path: 0x81716c },
+      };
+      const palette = palettes[layout.terrain.style];
+      this.originalHexTerrain = await buildHexTerrain(
+        layout,
+        this.sx,
+        this.sz,
+        model => this.assets.load(model),
+        (root, kind) => {
+          if (kind === 'water') {
+            if (lava) this.magma(root);
+            else this.sand(root, style.water, false);
+          } else
+            trailRoad(
+              root,
+              kind === 'ice' ? 0x90c5d8 : palette.land,
+              kind === 'road' ? palette.path : kind === 'ice' ? 0x6799b7 : palette.rock,
+              true,
+              true,
+            );
+          root.traverse(o => {
+            if ((o as THREE.Mesh).isMesh) {
+              const mesh = o as THREE.Mesh;
+              const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const m of materials)
+                m.customProgramCacheKey = () => `organic:${this.biome}:${kind}`;
+            }
+          });
+        },
+      );
+      this.cityTerrain = this.originalHexTerrain.group;
+      this.scene.add(this.cityTerrain);
+    } else if (layout.city) {
       this.cityTerrain = buildCityTerrain(layout, this.sx, this.sz);
       this.scene.add(this.cityTerrain);
     }
@@ -2753,6 +2798,7 @@ export class World3dService {
       const [x, z] = this.ax(p.q, p.r, p.ox, p.oz);
       const m = zombie ? await this.loadModel(p.model) : await this.assets.load(p.model);
       m.position.set(x, 0, z);
+      if (layout.terrain) m.position.y = this.groundY(x, z);
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
       if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
@@ -3832,7 +3878,13 @@ export class World3dService {
     const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
       walkable: this.walk,
       road: this.roadKeys,
+      blocked: tile => {
+        if (!this.layout?.terrain) return false;
+        const [x, z] = this.ax(tile.q, tile.r);
+        return insideAny({ x, z }, this.colliders, this.charPad());
+      },
       canStep: (a, b) => {
+        if (this.layout?.terrain) return hexTerrainCanStep(this.layout.terrain, a, b);
         return !this.layout?.city || cityCanStep(a, b);
       },
     });
@@ -6014,9 +6066,18 @@ export class World3dService {
     this.japanScenery?.dispose();
     this.japanScenery = null;
     this.japanCityGroup = null;
-    if (this.isDestroyed || this.biome !== 'japan' || this.layout?.city) return Promise.resolve();
+    if (this.isDestroyed || this.biome !== 'japan' || (this.layout?.city && !this.layout.terrain))
+      return Promise.resolve();
     try {
-      const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
+      const scenery = buildJapanScenery(
+        cx,
+        cz,
+        islandR,
+        tiles,
+        this.sx,
+        land,
+        Boolean(this.layout?.terrain),
+      );
       this.japanScenery = scenery;
       this.japanCityGroup = scenery.group;
       this.scene.add(scenery.group);

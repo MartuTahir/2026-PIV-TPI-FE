@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 export async function createJapanPreviewServer(
   port = 5187,
   cacheDir = 'node_modules/.cache/japan-preview',
+  base = '/',
 ) {
   const server = await createServer({
     configFile: false,
+    base,
     cacheDir,
     optimizeDeps: { entries: ['scripts/3d/japan-preview.mjs'] },
-    server: { host: '127.0.0.1', port, strictPort: true },
+    server: { host: process.env.WORLD_PILOT_HOST ?? '127.0.0.1', port, strictPort: true },
     appType: 'custom',
     plugins: [
       {
@@ -22,23 +24,32 @@ export async function createJapanPreviewServer(
               _response.writeHead(204).end();
               return;
             }
-            if (request.url?.startsWith('/assets/')) request.url = '/src' + request.url;
+            if (base !== '/' && request.url?.startsWith(`${base}assets/`))
+              request.url = `${base}src/${request.url.slice(base.length)}`;
+            else if (request.url?.startsWith('/assets/')) request.url = '/src' + request.url;
             next();
           });
         },
       },
     ],
   });
-  server.middlewares.use('/japan', async (_request, response) => {
+  server.middlewares.use('/japan', async (request, response) => {
+    const parameters = new URL(request.url, 'http://preview.invalid').searchParams;
+    const pilot = parameters.get('layout') === 'organic';
+    const names = { japan: 'Japón', snow: 'Hielo', lava: 'Lava' };
+    const title = pilot
+      ? `${names[parameters.get('biome')] ?? 'Japón'} · ${parameters.get('nodes') ?? 10} nodos · Piloto`
+      : 'Japón · Escenario real';
     response.setHeader('Content-Type', 'text/html');
     response.end(
       await server.transformIndexHtml(
         '/japan',
         `<!doctype html>
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Japón · Escenario real</title>
+<title>${title}</title>
 <style>html,body{margin:0;height:100%;overflow:hidden}canvas{display:block;width:100%!important;height:100%!important}</style>
 <canvas aria-label="Vista de prueba del escenario de Japón"></canvas>
+${pilot ? `<p style="position:absolute;left:16px;bottom:12px;margin:0;padding:8px 12px;background:#151d25df;color:white;font:14px system-ui;pointer-events:none">${title} · Datos de prueba, modelos reales</p>` : ''}
 <script type="module" src="/scripts/3d/japan-preview.mjs"></script></html>`,
       ),
     );
