@@ -25,6 +25,7 @@ import {
   GenericDataValue,
   GenericDropdown,
   GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericTextarea,
   type GenericDataItem,
@@ -287,6 +288,7 @@ interface RowView {
     GenericDataValue,
     GenericDropdown,
     GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericTextarea,
     CodeCommentCardComponent,
@@ -627,6 +629,21 @@ export class ResultBreakdownComponent {
     return text === dotSpanish || text === commaSpanish;
   }
 
+  /** Rows whose student preview is expanded while they are being edited. */
+  readonly studentPreviewOpen = signal<ReadonlySet<string>>(new Set());
+
+  toggleStudentPreview(id: string): void {
+    this.studentPreviewOpen.update(open => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  isStudentPreviewOpen(id: string): boolean {
+    return this.studentPreviewOpen().has(id);
+  }
+
   isEditingRow(id: string): boolean {
     return this.editingRows().has(id);
   }
@@ -786,6 +803,7 @@ export class ResultBreakdownComponent {
   }
 
   private closeEditingSession(): void {
+    this.studentPreviewOpen.set(new Set());
     this.editingRows.set(new Map());
     this.editingSessionStart.set(new Map());
     this.sessionOpenIds.set(new Set());

@@ -150,6 +150,7 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).not.toContain('Agregar comentario en el código');
 
     component.startEditingAll();
+    component.toggleStudentPreview(style.id);
     fixture.detectChanges();
     const requests: unknown[] = [];
     component.codeCommentRequest.subscribe(request => requests.push(request));
@@ -287,6 +288,7 @@ describe('ResultBreakdownComponent', () => {
     expect(component.breakdown().rows[0].contribution).toBe(25);
 
     const host = fixture.nativeElement as HTMLElement;
+    component.toggleStudentPreview(view.id);
     fixture.detectChanges();
     const shown = host.querySelector('.student-view.is-preview');
     expect(shown?.textContent).toContain('Explicación nueva para el alumno');
@@ -297,6 +299,20 @@ describe('ResultBreakdownComponent', () => {
     expect(component.studentPreviewFor(view.id)?.row.contribution).toBe(25);
     component.editingRows.set(new Map());
     expect(component.studentPreviewFor(view.id)).toBeNull();
+  });
+
+  it('keeps the student preview hidden while editing until the toggle is clicked', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
+    fixture.detectChanges();
+    component.startEditingAll();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.student-view.is-preview')).toBeNull();
+    host.querySelector<HTMLElement>('.preview-student-toggle button')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('.student-view.is-preview')).not.toBeNull();
   });
 
   it('marks the achievement a criterion without its own minimum needs for the attempt to pass', () => {
@@ -2143,7 +2159,10 @@ describe('ResultBreakdownComponent', () => {
       expect(miniBar?.getAttribute('aria-valuenow')).toBe('45');
       expect(host.querySelector<HTMLInputElement>('.preview-exact input')?.value).toBe('45');
       expect(component.estimatedTotalNumber()).toBe(16.5);
-      expect(host.querySelector('.preview-result-hint.fail')?.textContent).toContain(
+      expect(host.querySelector('.preview-strip-status')?.textContent).toContain(
+        'No llega al mínimo',
+      );
+      expect(host.querySelector('.criterion-preview generic-callout')?.textContent).toContain(
         'Con este logro el intento quedaría desaprobado',
       );
     });
@@ -2245,7 +2264,7 @@ describe('ResultBreakdownComponent', () => {
 
       const buttons = fixture.debugElement.queryAll(By.css('.editing-banner generic-button'));
       expect(buttons.length).toBe(1);
-      expect((buttons[0].componentInstance as GenericButton).variant()).toBe('link');
+      expect((buttons[0].componentInstance as GenericButton).variant()).toBe('ghost');
       expect((buttons[0].nativeElement as HTMLElement).textContent).toContain('Desplegar todas');
     });
 

@@ -1139,7 +1139,7 @@ describe('ResultOutcomeComponent', () => {
       );
       expect(firstBar).not.toBeNull();
       expect(document.activeElement).toBe(firstBar);
-      expect(scrolls.some(options => options?.block === 'center')).toBe(true);
+      expect(scrolls.some(options => options?.block === 'start')).toBe(true);
       expect(host.querySelector('app-result-breakdown .final-grade input')).not.toBe(
         document.activeElement,
       );

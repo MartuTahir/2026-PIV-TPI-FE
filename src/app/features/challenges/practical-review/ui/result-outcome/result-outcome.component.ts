@@ -237,7 +237,7 @@ export class ResultOutcomeComponent {
   }
 
   /**
-   * Takes the focus to the first criterion when editing starts: its editable mini achievement bar
+   * Scrolls the criteria section to the top and takes the focus to the first criterion when editing starts: its editable mini achievement bar
    * in the table cell, or, when the bars are disabled, the first control of its opened editor, or
    * its row toggle. The final grade never takes it.
    */
@@ -260,7 +260,10 @@ export class ResultOutcomeComponent {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    this.criteriaSection()?.nativeElement.scrollIntoView?.({
+      block: 'start',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
     target.focus?.({ preventScroll: true });
   });
 
@@ -449,6 +452,7 @@ export class ResultOutcomeComponent {
       return;
     }
     this.pendingRowFocus = true;
+    this.criteriaOpen.set(true);
     if (!this.editingSessionOpen()) this.onStartGlobalEdit();
   }
 
