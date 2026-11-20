@@ -1,0 +1,186 @@
+@if (sitting() && !table()) {
+  <generic-card>
+    <div class="center-state" role="status">
+      <generic-spinner size="md" [label]="'casino.blackjack.joining' | t" />
+      <p class="state-copy">{{ 'casino.blackjack.joining' | t }}</p>
+    </div>
+  </generic-card>
+} @else if (sitError() && !table()) {
+  <generic-card>
+    <div class="center-state">
+      <generic-callout tone="danger" [live]="true">
+        {{ sitError() }}
+        <generic-button action type="button" variant="secondary" size="sm" (click)="sitAtTable()">
+          {{ 'casino.blackjack.retrySit' | t }}
+        </generic-button>
+      </generic-callout>
+    </div>
+  </generic-card>
+} @else if (leftTable()) {
+  <generic-card>
+    <generic-empty-state
+      appearance="plain"
+      [title]="'casino.blackjack.leave.leftTitle' | t"
+      [description]="'casino.blackjack.leave.leftDescription' | t"
+    >
+      <generic-button type="button" variant="primary" (click)="sitAtTable()">
+        {{ 'casino.blackjack.leave.rejoin' | t }}
+      </generic-button>
+    </generic-empty-state>
+  </generic-card>
+} @else if (table(); as currentTable) {
+  <div class="blackjack-layout">
+    <div class="table-column">
+      <div class="table-toolbar">
+        <div class="toolbar-meta">
+          <generic-badge size="sm" tone="neutral" appearance="outline">
+            {{
+              'casino.blackjack.tableHeader'
+                | t: { occupied: currentTable.seats.length, total: config().seats }
+            }}
+          </generic-badge>
+          @if (mySeat(); as seat) {
+            <generic-badge size="sm" tone="primary" appearance="soft">
+              {{ 'casino.blackjack.seat.mySeatLabel' | t: { number: seat.seatNo } }}
+            </generic-badge>
+          }
+        </div>
+
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="sm"
+          [disabled]="leaving() || (mySeat()?.leaving ?? false)"
+          (click)="onRequestLeave()"
+        >
+          <generic-icon name="logout" [size]="16" />
+          {{
+            (leaving() ? 'casino.blackjack.leave.leavingButton' : 'casino.blackjack.leave.button')
+              | t
+          }}
+        </generic-button>
+      </div>
+
+      @if (streamWarning(); as warning) {
+        <generic-callout tone="warning" density="compact" [live]="true">
+          {{ warning }}
+          <generic-button
+            action
+            type="button"
+            variant="secondary"
+            size="sm"
+            (click)="refetchTableManually()"
+          >
+            {{ 'casino.blackjack.reconnect' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
+      @if (actionError(); as message) {
+        <generic-callout tone="danger" density="compact" [live]="true">
+          {{ message }}
+        </generic-callout>
+      }
+
+      @if (settledBanner(); as settled) {
+        @if (mySettledSeat(); as mine) {
+          <section
+            class="settlement-banner"
+            aria-live="polite"
+            aria-atomic="true"
+            [attr.aria-label]="'casino.blackjack.settlement.region' | t"
+          >
+            <div class="settlement-text">
+              <strong class="settlement-title">
+                {{ 'casino.blackjack.settlement.title' | t }}
+              </strong>
+              <span class="settlement-dealer">
+                {{
+                  'casino.blackjack.settlement.dealerSummary' | t: { total: settled.dealerTotal }
+                }}
+              </span>
+            </div>
+            <generic-coin-delta [amount]="mine.net" [unit]="'casino.play.hud.chipsUnit' | t" />
+          </section>
+        }
+      }
+
+      @if (use2dFallback()) {
+        <app-blackjack-table-2d
+          mode="full"
+          [phase]="phase()"
+          [dealer]="dealerDisplay()"
+          [seats]="seatDisplays()"
+          [payoutLine]="payoutLine()"
+          [dealerRuleLine]="dealerRuleLine()"
+          [insuranceLine]="insuranceLine()"
+          [showFallbackNotice]="true"
+        />
+      } @else {
+        <div class="canvas-wrap">
+          <app-casino-canvas
+            [stageOptions]="stageOptions"
+            (ready)="onStageReady($event)"
+            (unavailable)="onWebGlUnavailable()"
+          />
+        </div>
+
+        <app-blackjack-table-2d
+          mode="compact"
+          [phase]="phase()"
+          [dealer]="dealerDisplay()"
+          [seats]="seatDisplays()"
+        />
+      }
+
+      <app-blackjack-controls
+        [phase]="phase()"
+        [phaseDeadline]="phaseDeadline()"
+        [minBet]="config().minBet"
+        [maxBet]="config().maxBet"
+        [chips]="session().chips"
+        [betAmount]="betAmount()"
+        [lastBetAmount]="lastBetAmount()"
+        [canBet]="canBetNow()"
+        [myPlacedBet]="myPlacedBet()"
+        [isMyTurn]="isTurnMine()"
+        [currentTurnSeat]="turnSeatNo()"
+        [currentTurnIsMe]="currentTurnIsMe()"
+        [legalActions]="orderedLegalActions()"
+        [busy]="actionBusy()"
+        [roomClosed]="roomClosed()"
+        [seats]="seatDisplays()"
+        (betAmountChange)="onBetAmountChange($event)"
+        (placeBet)="onPlaceBet($event)"
+        (repeatBet)="onRepeatBet()"
+        (takeAction)="onTakeAction($event)"
+        (deadlineExpired)="onDeadlineExpired()"
+      />
+    </div>
+
+    <aside class="side-column" [attr.aria-label]="'casino.play.savedPlays.title' | t">
+      <app-casino-saved-plays
+        [plays]="savedPlaysStore.plays()"
+        [canSave]="canSaveCurrentBet()"
+        [busy]="savedPlaysStore.busy() || actionBusy()"
+        [loading]="savedPlaysStore.loading()"
+        [error]="savedPlaysStore.error()"
+        (save)="onSavePlay($event)"
+        (apply)="onApplySavedPlay($event)"
+        (rename)="onRenameSavedPlay($event)"
+        (remove)="onRemoveSavedPlay($event)"
+      />
+    </aside>
+  </div>
+}
+
+<generic-confirm-modal
+  [open]="leaveConfirmOpen()"
+  destructive
+  [title]="'casino.blackjack.leave.confirmTitle' | t"
+  [message]="'casino.blackjack.leave.confirmMessage' | t"
+  [confirmLabel]="'casino.blackjack.leave.confirmAction' | t"
+  [cancelLabel]="'casino.blackjack.leave.cancel' | t"
+  (confirmed)="confirmLeave()"
+  (cancelled)="cancelLeave()"
+/>

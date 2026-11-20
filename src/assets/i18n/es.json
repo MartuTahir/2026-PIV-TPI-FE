@@ -46614,6 +46614,134 @@
       "roulettePlaceBets": "Hagan sus apuestas",
       "rouletteNoMoreBets": "No va más",
       "fallbackNotice": "Vista 2D activa porque WebGL no está disponible en este navegador."
+    },
+    "blackjack": {
+      "joining": "Sentándote en la mesa de Blackjack…",
+      "retrySit": "Reintentar",
+      "tableHeader": "Mesa · {{ occupied }}/{{ total }} asientos",
+      "streamDisconnected": "Se perdió la conexión en vivo con la mesa. Reconectá para ver los últimos movimientos.",
+      "reconnect": "Reconectar",
+      "tableRegion": "Mesa de Blackjack",
+      "seatsRegion": "Asientos de la mesa",
+      "controlsRegion": "Controles de Blackjack",
+      "total": "Total {{ total }}",
+      "cardLabel": "{{ rank }} de {{ suit }}",
+      "handNumber": "Mano {{ number }}",
+      "insuranceBadge": "Seguro: {{ chips }}",
+      "suits": {
+        "spades": "picas",
+        "hearts": "corazones",
+        "diamonds": "diamantes",
+        "clubs": "tréboles"
+      },
+      "dealer": {
+        "title": "Banca",
+        "waiting": "Esperando apuestas",
+        "cardsAria": "Cartas de la banca",
+        "holeCard": "Carta tapada"
+      },
+      "seat": {
+        "you": "Vos",
+        "player": "Jugador {{ number }}",
+        "empty": "Asiento {{ number }} libre",
+        "numberShort": "Asiento {{ number }}",
+        "mySeatLabel": "Tu asiento: {{ number }}",
+        "leaving": "Saliendo al cerrar ronda",
+        "sittingOut": "Sin apuesta en esta ronda",
+        "noBetYet": "Sin apuesta todavía"
+      },
+      "hand": {
+        "doubled": "Doblada"
+      },
+      "phase": {
+        "waiting": "Esperando apuestas",
+        "betting": "Apuestas abiertas",
+        "playing": "En juego"
+      },
+      "timer": {
+        "bettingLabel": "Tiempo para apostar",
+        "turnLabel": "Tiempo del turno",
+        "expired": "Tiempo agotado"
+      },
+      "turn": {
+        "activeBadge": "Turno actual",
+        "yours": "Es tu turno",
+        "other": "Juega Jugador {{ number }}",
+        "dealerPlaying": "Juega la banca",
+        "waitNote": "Esperá a que termine el turno actual.",
+        "yourTurnAnnounced": "Es tu turno en la mesa de Blackjack."
+      },
+      "bet": {
+        "windowOpen": "Elegí tus fichas antes de que cierre la ventana",
+        "waitingHint": "Apostá para abrir la próxima ronda",
+        "bettorsAria": "Jugadores que ya apostaron",
+        "alreadyBet": "Ya apostaron:",
+        "placedBadge": "Apostó {{ chips }}",
+        "confirmed": "Tu apuesta de {{ chips }} ya está en la mesa. Esperando al resto…",
+        "chipsAria": "Selector de fichas",
+        "addChipAria": "Sumar ficha de {{ amount }}",
+        "min": "Mín",
+        "max": "Máx",
+        "clear": "Limpiar",
+        "amountLabel": "Tu apuesta",
+        "rangeHint": "Entre {{ min }} y {{ max }} fichas.",
+        "repeat": "Repetir apuesta ({{ chips }})",
+        "submit": "Apostar",
+        "betting": "Apostando…",
+        "notEnoughChips": "No tenés fichas suficientes para la apuesta mínima. Podés retirarte desde la barra superior.",
+        "validation": {
+          "invalidAmount": "Ingresá una apuesta válida mayor a cero.",
+          "belowMinBet": "La apuesta mínima de esta sala es de {{ min }} fichas.",
+          "aboveMaxBet": "La apuesta máxima de esta sala es de {{ max }} fichas.",
+          "insufficientChips": "No te alcanzan las fichas para esa apuesta."
+        }
+      },
+      "actions": {
+        "barAria": "Acciones disponibles en tu turno",
+        "buttonAria": "{{ action }} (atajo {{ key }})",
+        "shortcutHint": "Atajos de teclado: H Pedir · S Plantarse · D Doblar · P Dividir · I Seguro",
+        "hit": "Pedir",
+        "stand": "Plantarse",
+        "double": "Doblar",
+        "split": "Dividir",
+        "insurance": "Seguro"
+      },
+      "outcome": {
+        "win": "Ganaste",
+        "lose": "Perdiste",
+        "push": "Empate",
+        "blackjack": "Blackjack",
+        "bust": "Se pasó"
+      },
+      "settlement": {
+        "region": "Resultado de la ronda",
+        "title": "Ronda finalizada",
+        "dealerSummary": "La banca cerró en {{ total }}",
+        "announced": "Ronda terminada. La banca cerró en {{ dealerTotal }}. Tu resultado: {{ outcomes }}. Balance: {{ net }}.",
+        "tableAnnounced": "Ronda terminada. La banca cerró en {{ dealerTotal }}."
+      },
+      "savedPlays": {
+        "cannotApplyNow": "Solo podés aplicar una apuesta guardada cuando la mesa acepta apuestas."
+      },
+      "leave": {
+        "button": "Dejar la mesa",
+        "leavingButton": "Dejando la mesa…",
+        "confirmTitle": "¿Dejar la mesa con una mano en juego?",
+        "confirmMessage": "Tu mano actual se va a plantar automáticamente y tu asiento se libera cuando termine la ronda.",
+        "confirmAction": "Sí, dejar la mesa",
+        "cancel": "Seguir jugando",
+        "leftTitle": "Dejaste la mesa",
+        "leftDescription": "Tus fichas siguen en tu sesión. Podés volver a sentarte o retirarte desde la barra superior.",
+        "rejoin": "Volver a sentarse",
+        "leftAnnounced": "Dejaste la mesa de Blackjack.",
+        "leavingAnnounced": "Tu mano se plantó y dejarás la mesa al cerrar la ronda."
+      },
+      "errors": {
+        "bankInsufficient": "La banca del curso no tiene reservas suficientes para cubrir esa apuesta. Probá con un monto menor.",
+        "betOutOfLimits": "Ese monto está fuera de los límites permitidos en esta mesa.",
+        "limitReached": "Alcanzaste el límite de esta sala o la mesa llegó al máximo de conexiones en vivo.",
+        "tableStateConflict": "La mesa cambió de estado y no admite esa acción ahora."
+      }
     }
   },
   "studentTour": {
