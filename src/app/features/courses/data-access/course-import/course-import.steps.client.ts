@@ -388,6 +388,35 @@ export class CourseImportStepsClient {
     );
   }
 
+  /**
+   * Archives a challenge the import created and no longer uses, such as a life recovery challenge
+   * from a document written before the roadmap took over recovery nodes. A challenge already
+   * ARCHIVED (an earlier run got that far) counts as archived.
+   * @param challengeId the Motor challenge
+   * @param type its type
+   */
+  archiveChallenge(challengeId: string, type: ChallengeType): Observable<void> {
+    return this.challenges
+      .updateChallengeStatus(
+        challengeId,
+        'ARCHIVED',
+        undefined,
+        { context: skipErrorToast() },
+        type,
+      )
+      .pipe(
+        map((): void => undefined),
+        catchError((error: unknown) =>
+          this.challenges.getChallenge(challengeId, { context: skipErrorToast() }).pipe(
+            catchError(() => throwError(() => error)),
+            switchMap(current =>
+              current.status === 'ARCHIVED' ? of(undefined) : throwError(() => error),
+            ),
+          ),
+        ),
+      );
+  }
+
   private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {
     return this.challenges
       .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)

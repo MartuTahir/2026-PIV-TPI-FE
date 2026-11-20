@@ -21284,6 +21284,7 @@
         "INVALID_COLOR": "A cor deve estar no formato #RRGGBB, por exemplo #1E88E5.",
         "INVALID_EMAIL": "Informe um email válido, por exemplo nome@dominio.edu.",
         "INVALID_ENUM": "O valor \"{{ value }}\" não é uma opção válida.",
+        "RECOVERY_SYSTEM_MANAGED": "Os desafios de recuperação de vida são gerados pela plataforma. Remova este desafio do JSON ou use outra política de vidas.",
         "INVALID_DATE": "A data deve usar o formato AAAA-MM-DD e existir no calendário.",
         "INVALID_TIME": "A hora deve usar o formato HH:mm no relógio de 24 horas.",
         "DATE_ORDER": "A data ou hora está em ordem incorreta em relação a {{ field }}.",
