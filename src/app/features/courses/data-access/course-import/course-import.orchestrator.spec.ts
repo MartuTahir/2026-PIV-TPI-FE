@@ -1789,6 +1789,50 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('completed');
     });
 
+    it('still completes when the Motor fails with a server error on the archive', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(503, {});
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return refused(503, {});
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('publish:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_ARCHIVE_FAILED_CODE,
+      });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not ask the Motor again once every step of the recovery challenge is settled', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          const steps: CourseImportStepRecord[] = buildExpectedSteps(RECOVERY_DOC).map(stepKey => ({
+            stepKey,
+            service: 'engine',
+            status:
+              /:(dr1|rq1)$/.test(stepKey) && stepKey !== 'challenge:dr1' ? 'SKIPPED' : 'COMPLETED',
+            ...(STUCK_RESOURCES[stepKey] ? { resourceId: STUCK_RESOURCES[stepKey] } : {}),
+          }));
+          return ok(importResponse(steps, { payload: createRequestFor(RECOVERY_DOC).payload }));
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('ch-dr1'))).toBe(false);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
     it('counts a recovery challenge a previous run already archived as archived', () => {
       const states = collect(orchestrator.resume(IMPORT_ID));
       serve(

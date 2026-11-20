@@ -534,6 +534,8 @@ describe('CohortGeneralPageComponent', () => {
     vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of([job as RecoveryJob]));
     TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
 
+    TestBed.inject(RecoveryStore).jobsSettled.set(true);
+
     const fromImport = TestBed.createComponent(CohortGeneralPageComponent);
     fromImport.detectChanges();
 
@@ -552,6 +554,38 @@ describe('CohortGeneralPageComponent', () => {
     );
   });
 
+  it('waits for the first read of the jobs before reviewing, so the import intent is not lost', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ recoveryReview: '1' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const store = TestBed.inject(RecoveryStore);
+    store.jobsSettled.set(false);
+    store.jobs.set([]);
+
+    const early = TestBed.createComponent(CohortGeneralPageComponent);
+    early.detectChanges();
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.anything(),
+    );
+
+    // The read lands: the review still opens.
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    store.jobs.set([job as RecoveryJob]);
+    store.jobsSettled.set(true);
+    early.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ recoveryJobId: 'job-1' }) as unknown,
+      }),
+    );
+  });
+
   it('does not open the recovery review without the import intent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const job = {
@@ -561,6 +595,8 @@ describe('CohortGeneralPageComponent', () => {
       modality: 'THEORETICAL',
     };
     TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
+
+    TestBed.inject(RecoveryStore).jobsSettled.set(true);
 
     const plain = TestBed.createComponent(CohortGeneralPageComponent);
     plain.detectChanges();
@@ -2397,6 +2433,8 @@ describe('CohortGeneralPageComponent', () => {
       vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of(jobs));
       // Without a cohort open the store does not read; the jobs it already holds are the ones left.
       TestBed.inject(RecoveryStore).jobs.set(jobs);
+
+      TestBed.inject(RecoveryStore).jobsSettled.set(true);
 
       fixture.componentInstance.onResumedImportFinished();
       fixture.detectChanges();

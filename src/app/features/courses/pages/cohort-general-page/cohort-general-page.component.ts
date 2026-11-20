@@ -1083,7 +1083,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
     effect(() => {
       if (!this.recoveryQueuePending() || !this.canWrite()) return;
-      if (this.recoveryStore.loading()) return;
+      // Wait for the first read of the cohort's jobs: before it the list is empty or another
+      // cohort's, and the one-shot review would be dropped or open the wrong jobs.
+      if (this.recoveryStore.loading() || !this.recoveryStore.jobsSettled()) return;
       const pending = this.recoveryStore
         .jobs()
         .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');

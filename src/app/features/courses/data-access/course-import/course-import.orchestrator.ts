@@ -1037,18 +1037,23 @@ export class CourseImportOrchestrator {
     challenge: PlannedChallenge['challenge'],
   ): Observable<CourseImportChange> {
     return defer(() => {
+      const open = ctx.plan.filter(
+        step => step.challengeRef === challenge.ref && !ctx.done.has(step.stepKey),
+      );
+      // Settled by an earlier run: nothing to record, and the Motor is not asked again.
+      if (open.length === 0) return EMPTY;
       const challengeId = ctx.challengeIds.get(challenge.ref);
+      // Best effort: any failure, a 5xx or a network one included, is recorded and never stops the
+      // run (`attempt` would interrupt it on those).
       const archive: Observable<string | undefined> =
         challengeId === undefined
           ? of(undefined)
-          : attempt(() => this.client.archiveChallenge(challengeId, challenge.type)).pipe(
-              map(result => (result.ok ? undefined : RECOVERY_ARCHIVE_FAILED_CODE)),
+          : withRetries(() => this.client.archiveChallenge(challengeId, challenge.type)).pipe(
+              map((): string | undefined => undefined),
+              catchError(() => of(RECOVERY_ARCHIVE_FAILED_CODE)),
             );
       return archive.pipe(
         concatMap(archiveFailure => {
-          const open = ctx.plan.filter(
-            step => step.challengeRef === challenge.ref && !ctx.done.has(step.stepKey),
-          );
           return from(open).pipe(
             concatMap(step =>
               this.record(

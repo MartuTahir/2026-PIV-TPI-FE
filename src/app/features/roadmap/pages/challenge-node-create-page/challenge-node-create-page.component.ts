@@ -3226,9 +3226,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.availableUntil.set(draft.availableUntil);
     this.isMandatory.set(draft.isMandatory);
     this.publishVisible.set(draft.publishVisible);
-    // A draft saved before recovery nodes became system-managed may still ask for one.
+    // A draft of a new node saved before recovery nodes became system-managed may still ask for
+    // one. A draft of an existing node keeps its policy: the node may not be loaded yet here.
+    const createsNode = !this.nodeId() && this.recoveryOnly() !== '1';
     this.livesMode.set(
-      draft.livesMode === 'RECOVERY' && !this.recoveryAllowed() ? 'STANDARD' : draft.livesMode,
+      draft.livesMode === 'RECOVERY' && createsNode ? 'STANDARD' : draft.livesMode,
     );
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
