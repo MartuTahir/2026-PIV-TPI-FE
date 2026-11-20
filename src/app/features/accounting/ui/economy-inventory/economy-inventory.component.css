@@ -295,6 +295,8 @@
 .ledger-drawer ::ng-deep .panel {
   background: var(--tpi-surface);
   border: var(--border-width) solid var(--tpi-border);
+
+  /* ui-review: the side panel needs more lift than the card shadow of the kit */
   box-shadow: -8px 0 32px color-mix(in srgb, black 25%, transparent);
 }
 

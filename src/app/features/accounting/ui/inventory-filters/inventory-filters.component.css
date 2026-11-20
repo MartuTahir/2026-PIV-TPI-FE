@@ -44,6 +44,8 @@
   padding: var(--space-2);
   background: var(--menu-surface);
   border-radius: var(--radius-card);
+
+  /* ui-review: a floating menu needs more lift than the card shadow of the kit */
   box-shadow: 0 8px 24px color-mix(in srgb, black 18%, transparent);
 }
 

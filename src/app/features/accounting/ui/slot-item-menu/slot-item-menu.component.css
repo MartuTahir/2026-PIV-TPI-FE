@@ -14,7 +14,9 @@
   padding-block: var(--space-3) var(--space-2);
   background: var(--tpi-bg);
   border: var(--border-width) solid var(--tpi-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
+
+  /* ui-review: a floating menu needs more lift than the card shadow of the kit */
   box-shadow: 0 8px 24px color-mix(in srgb, black 16%, transparent);
 }
 
@@ -22,7 +24,7 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   padding: 0 var(--space-4) var(--space-2);
 }
 
@@ -85,7 +87,7 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 

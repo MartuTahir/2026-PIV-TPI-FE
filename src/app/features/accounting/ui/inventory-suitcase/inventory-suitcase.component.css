@@ -356,7 +356,7 @@
 .suitcase-body:not(.horizontal) .slot-meter i {
   background: var(--tpi-border);
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
 }
 
 .suitcase-body:not(.horizontal) .slot-meter i.on {
@@ -429,7 +429,7 @@
   width: 4.5rem;
   height: 4.5rem;
   border-width: 2px;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 
 .suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
@@ -448,6 +448,7 @@
 
 /* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */
 .suitcase-body:not(.horizontal) .drop.chosen {
+  /* ui-review: the wrapper draws no ring; the chosen state is the border of the slot button below */
   outline: 0;
 }
 
