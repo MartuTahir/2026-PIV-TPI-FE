@@ -149,9 +149,9 @@ export class NotebookChatComponent {
   protected readonly nearLimit = computed(() => this.draft().length >= this.maxLength * 0.8);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
-  /** While the list loads, or if it failed, the heading still has a name. */
+  /** While the list loads, or if it failed, the heading keeps a neutral name. */
   protected readonly heading = computed(
-    () => this.conversationTitle() || this.i18n.t('courses.notebook.chat.newTitle'),
+    () => this.conversationTitle() || this.i18n.t('courses.notebook.chat.region'),
   );
 
   /** Any conversation can be deleted: deleting the last one leaves a new empty one. */

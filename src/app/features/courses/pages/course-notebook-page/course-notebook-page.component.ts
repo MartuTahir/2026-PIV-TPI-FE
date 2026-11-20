@@ -537,6 +537,9 @@ export class CourseNotebookPageComponent {
           this.settingsOpen.set(false);
           this.renameOpen.set(false);
           this.noteOpen.set(false);
+          this.textRequest?.unsubscribe();
+          this.textRequest = null;
+          this.textOpen.set(false);
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
@@ -1040,8 +1043,10 @@ export class CourseNotebookPageComponent {
         next: () => {
           this.conversationBusy.set(false);
           forgetNotebookSelection(this.cohortId(), id);
-          // The list comes back without it and openMostRecent opens the next one (or the empty one
-          // the backend leaves when it was the last): one rule chooses it.
+          // Leaves the deleted one at once (also its queue and the question on its way): even if
+          // reading the list again fails, nothing is asked in a conversation that is gone. When the
+          // list comes back, openMostRecent opens the next one (or the empty one the backend leaves).
+          if (id === this.conversationId()) this.pickConversation(NO_CONVERSATION);
           this.conversationsRef.reload();
         },
         error: () => {

@@ -44,7 +44,7 @@ describe('NotebookChatComponent header and limits', () => {
     expect(query('h2')?.textContent?.trim()).toBe('Parcial 1');
 
     render({ conversationTitle: '' });
-    expect(query('h2')?.textContent?.trim()).toBe('Nueva conversación');
+    expect(query('h2')?.textContent?.trim()).toBe('Chat del cuaderno');
   });
 
   it('counts interactions without a coin, and says when they start over', () => {
