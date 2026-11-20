@@ -228,7 +228,8 @@ export class CreditFundingV2Service {
    * again replays the same commands instead of applying them twice.
    *
    * @param cohortId the course.
-   * @returns `'activated'` or `'already'` (the cohort was MANAGED before).
+   * @returns `'activated'` or `'already'` (the cohort was MANAGED before). The caller reads the pool
+   *   to check whether the server allows sales.
    */
   enableMarketSales(cohortId: string): Observable<'activated' | 'already'> {
     if (!cohortId) return invalid();

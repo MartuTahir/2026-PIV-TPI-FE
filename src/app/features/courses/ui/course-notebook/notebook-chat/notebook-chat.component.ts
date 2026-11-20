@@ -41,8 +41,11 @@ const KEY_FAILURE_SENTENCES = ['invalid_key', 'rate_limited', 'quota_exhausted']
 /** Reasons a student's key fails that have their own words in the general sentence. */
 const KEY_FAILURE_REASONS = ['invalid_key', 'rate_limited', 'timeout', 'quota_exhausted'];
 
-/** The id that stands for the implicit, default conversation, which the backend does not list. */
-export const DEFAULT_CONVERSATION = '';
+/**
+ * No conversation chosen yet. Every conversation is a real one (4.109.0) and the student always
+ * has one: the page opens the most recent as soon as the list arrives.
+ */
+export const NO_CONVERSATION = '';
 
 /**
  * The chat of the notebook: the conversation on screen with its history and actions, the
@@ -111,11 +114,11 @@ export class NotebookChatComponent {
   readonly tooManySources = input(false);
   readonly maxOwnSources = input(10);
   readonly creditsLink = input<readonly string[]>([]);
-  /** Id of the conversation on screen; `''` is the default one. */
-  readonly conversationId = input(DEFAULT_CONVERSATION);
-  /** Title of the conversation on screen; empty for the default one. */
+  /** Id of the conversation on screen; `''` while none is chosen yet. */
+  readonly conversationId = input(NO_CONVERSATION);
+  /** Title of the conversation on screen; empty while it loads. */
   readonly conversationTitle = input('');
-  /** Conversations besides the default one, as the history button counts them. */
+  /** Conversations of the student, as the history button counts them. */
   readonly historyCount = input(0);
   readonly historyOpen = input(false);
   readonly conversationBusy = input(false);
@@ -146,11 +149,13 @@ export class NotebookChatComponent {
   protected readonly nearLimit = computed(() => this.draft().length >= this.maxLength * 0.8);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
+  /** While the list loads, or if it failed, the heading keeps a neutral name. */
   protected readonly heading = computed(
-    () => this.conversationTitle() || this.i18n.t('courses.notebook.chat.default'),
+    () => this.conversationTitle() || this.i18n.t('courses.notebook.chat.region'),
   );
 
-  protected readonly canDelete = computed(() => this.conversationId() !== DEFAULT_CONVERSATION);
+  /** Any conversation can be deleted: deleting the last one leaves a new empty one. */
+  protected readonly canDelete = computed(() => this.conversationId() !== NO_CONVERSATION);
 
   protected readonly composerDisabled = computed(
     () =>

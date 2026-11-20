@@ -41,6 +41,7 @@ import {
   creditEconomyAccess,
   creditEconomyLabelKey,
   creditEconomyMode,
+  isTeacherFunded,
   type CreditCommandFailure,
 } from '../../../../../../shared/ai-credits/data-access/credit-economy-presentation';
 import type {
@@ -299,11 +300,7 @@ export class CourseCreditEconomyAdminComponent {
    * contributions (the budget PUT answers 409 `economic_contract_upgrade_required`). Known only
    * when the sources can be read; unknown counts as not locked, and the 409 still says it.
    */
-  readonly teacherFunded = computed(
-    () =>
-      this.managed() &&
-      this.sourceList().some(source => source.kind === 'TEACHER' && source.approval === 'APPROVED'),
-  );
+  readonly teacherFunded = computed(() => isTeacherFunded(this.mode(), this.sourceList()));
   readonly ready = computed(() => activationReady(this.diagnosis()));
   readonly checkpointReference = signal('');
   readonly transitionReference = signal('');

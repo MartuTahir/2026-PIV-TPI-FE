@@ -129,6 +129,9 @@ export class CasinoRoomDetailPageComponent {
   protected readonly editLink = computed(
     () => `${this.backLink()}/rooms/${encodeURIComponent(this.roomId())}/edit`,
   );
+  protected readonly playLink = computed(
+    () => `${this.backLink()}/rooms/${encodeURIComponent(this.roomId())}/play`,
+  );
 
   protected readonly status = computed(() => this.room()?.status);
   protected readonly statusTone = computed(() => STATUS_TONE[this.status() ?? 'DRAFT']);

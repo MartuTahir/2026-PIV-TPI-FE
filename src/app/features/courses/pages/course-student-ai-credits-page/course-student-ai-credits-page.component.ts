@@ -34,7 +34,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import type {
   CourseCreditStudentQuery,
-  ProfessorCreditMovement,
   ProfessorCreditStudent,
 } from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -48,12 +47,8 @@ import {
   COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import {
-  CREDIT_HISTORY_MAX_PAGES,
-  CREDIT_HISTORY_PAGE_LIMIT,
-  type CreditHistoryWindow,
-  CourseAiCreditsService,
-} from '../../data-access/course-ai-credits.service';
+import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
+import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 
@@ -63,8 +58,8 @@ import { getParticipantDisplayName } from '../../data-access/cohort-participant.
  * debt, quality nor technical states. The AI usage itself (features, tokens, cost) is on the
  * Consumption tab of the course.
  *
- * The movements come by cursor without a total: the whole history (up to 2 000) is read and paged
- * here with the kit paginator. One view only: a history is read, not browsed as cards.
+ * The movements come by cursor without a total. The kit paginator uses the rows already loaded
+ * while the remaining pages (up to 2 000 movements) arrive. One view only: a history is read, not browsed as cards.
  */
 @Component({
   selector: 'app-course-student-ai-credits-page',
@@ -159,21 +154,10 @@ export class CourseStudentAiCreditsPageComponent {
   // Movements --------------------------------------------------------------------------------
 
   readonly history = this.service.studentFullHistoryResource(this.studentQuery);
-  /** The last full read of this student and range; a failed new read keeps it on screen. */
-  readonly historyWindow = linkedSignal<
-    { key: string; value: CreditHistoryWindow<ProfessorCreditMovement> | undefined },
-    CreditHistoryWindow<ProfessorCreditMovement> | undefined
-  >({
-    source: () => ({
-      key: JSON.stringify(this.studentQuery() ?? null),
-      value: this.history.hasValue() ? this.history.value() : undefined,
-    }),
-    computation: (read, previous) =>
-      read.value ?? (previous?.source.key === read.key ? previous.value : undefined),
-  });
+  readonly historyWindow = this.history.window;
   readonly movements = computed(() => this.historyWindow()?.items ?? []);
   readonly capped = computed(() => !!this.historyWindow()?.capped);
-  readonly cappedCount = CREDIT_HISTORY_MAX_PAGES * CREDIT_HISTORY_PAGE_LIMIT;
+  readonly cappedCount = CREDIT_HISTORY_MAX_ITEMS;
   readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
@@ -200,13 +184,13 @@ export class CourseStudentAiCreditsPageComponent {
           const previous = untracked(this.retained);
           this.retained.set({ query, data });
           // A balance that moved since the last read has movements the history does not show yet
-          // (a top-up, a use of the Tutor): only then is the history read again.
+          // (a top-up, a use of the Tutor): only then is the newest page read again.
           if (
             previous &&
             sameCreditQuery(previous.query, query) &&
             JSON.stringify(previous.data.balance) !== JSON.stringify(data.balance)
           )
-            untracked(() => this.history.reload());
+            untracked(() => this.history.refreshLatest());
         }
       }
     });

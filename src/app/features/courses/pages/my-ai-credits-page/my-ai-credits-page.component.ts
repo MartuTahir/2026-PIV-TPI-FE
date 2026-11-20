@@ -35,7 +35,6 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type {
   CreditAmount,
-  StudentCreditMovement,
   StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { creditUsageLabel } from '../../../../shared/ai-credits/data-access/credit-movement-label';
@@ -48,12 +47,8 @@ import {
   canRetryCourseCredits,
   createCourseCreditContext,
 } from '../../data-access/course-ai-credit-context';
-import {
-  CREDIT_HISTORY_MAX_PAGES,
-  CREDIT_HISTORY_PAGE_LIMIT,
-  type CreditHistoryWindow,
-  CourseAiCreditsService,
-} from '../../data-access/course-ai-credits.service';
+import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
+import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
 
 /**
  * Pause after the last change of a date before the range applies: each digit typed already makes
@@ -67,8 +62,8 @@ export const RANGE_APPLY_DELAY_MS = 400;
  * history) and their movements, simple. Credits are cosmetic: with 0 the screen says "0" and
  * nothing more, no warning nor blocked state. Reservations, debt, quality, tokens and USD stay out.
  *
- * The movements come by cursor without a total: the whole history (up to 2 000) is read and paged
- * here with the kit paginator. One view only: a history is read, not browsed as cards.
+ * The movements come by cursor without a total. The kit paginator uses the rows already loaded
+ * while the remaining pages (up to 2 000 movements) arrive. One view only: a history is read, not browsed as cards.
  */
 @Component({
   selector: 'app-my-ai-credits-page',
@@ -167,24 +162,10 @@ export class MyAiCreditsPageComponent {
     const cohortId = this.context.cohortId();
     return cohortId ? { cohortId, ...this.context.range() } : undefined;
   });
-  /**
-   * The history on display: the last full read of this course and range. A new read that fails
-   * keeps it on screen (with a notice), so a temporary failure never empties the list.
-   */
-  readonly historyWindow = linkedSignal<
-    { key: string; value: CreditHistoryWindow<StudentCreditMovement> | undefined },
-    CreditHistoryWindow<StudentCreditMovement> | undefined
-  >({
-    source: () => ({
-      key: JSON.stringify([this.context.cohortId(), this.context.range()]),
-      value: this.history.hasValue() ? this.history.value() : undefined,
-    }),
-    computation: (read, previous) =>
-      read.value ?? (previous?.source.key === read.key ? previous.value : undefined),
-  });
+  readonly historyWindow = this.history.window;
   readonly movements = computed(() => this.historyWindow()?.items ?? []);
   readonly capped = computed(() => !!this.historyWindow()?.capped);
-  readonly cappedCount = CREDIT_HISTORY_MAX_PAGES * CREDIT_HISTORY_PAGE_LIMIT;
+  readonly cappedCount = CREDIT_HISTORY_MAX_ITEMS;
   readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
@@ -229,9 +210,9 @@ export class MyAiCreditsPageComponent {
       const previous = untracked(this.retained);
       this.retained.set(mine);
       // A balance that moved has movements the list does not show yet (a use of the Tutor, a
-      // purchase): the history is read again only then, keeping the list on screen meanwhile.
+      // purchase): only the newest page is read again, keeping the list on screen meanwhile.
       if (previous?.courseCohortId === cohortId && accountChanged(previous, mine))
-        untracked(() => this.history.reload());
+        untracked(() => this.history.refreshLatest());
     });
     // A page left past the end after a new read goes back to the last one.
     effect(() => {

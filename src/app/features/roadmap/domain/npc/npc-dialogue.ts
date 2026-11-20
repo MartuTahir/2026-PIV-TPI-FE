@@ -370,8 +370,8 @@ export interface LibrarianContext {
   read: NpcAnnex[];
   /** Annexes of a section without challenges, which the librarian hands itself (moon only). */
   held: NpcAnnex[];
-  /** The world still has chests (every biome but the moon): annexes come from them. */
-  fromChests: boolean;
+  /** Where unread annexes come from, or whether this zone has any source of annexes. */
+  annexSource: 'chests' | 'guardians' | 'none';
 }
 
 /**
@@ -398,7 +398,14 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
     return [
       intro,
       {
-        text: t(i18n, ctx.fromChests ? 'libraryEmptyChests' : 'libraryEmptyGuards'),
+        text: t(
+          i18n,
+          ctx.annexSource === 'chests'
+            ? 'libraryEmptyChests'
+            : ctx.annexSource === 'guardians'
+              ? 'libraryEmptyGuards'
+              : 'libraryEmptyNone',
+        ),
         options: [bye(i18n)],
       },
     ];

@@ -702,6 +702,23 @@ describe('CourseCreditAdministrationComponent', () => {
       );
     });
 
+    it.each(['recipients', 'amount', 'reason'] as const)(
+      'clears the zero-share notice after editing the %s',
+      async field => {
+        await create();
+        const page = withStudents(10, '90');
+        page.splitEqually();
+        fixture.detectChanges();
+        expect(host().textContent).toContain('no alcanzan');
+        if (field === 'recipients') page.toggleAll(true);
+        if (field === 'amount') page.credits.set('10');
+        if (field === 'reason') page.reason.set('Reparto manual');
+        fixture.detectChanges();
+        expect(page.split()).toBeNull();
+        expect(host().textContent).not.toContain('no alcanzan');
+      },
+    );
+
     it('says to give by groups instead of offering the split over 500 students', async () => {
       await create();
       withStudents(501, '5000000');
