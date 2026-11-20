@@ -46481,6 +46481,129 @@
         "title": "Revisar",
         "step1": "La sala se guarda como borrador: los alumnos no la ven hasta que la publiques desde su detalle."
       }
+    },
+    "play": {
+      "actions": {
+        "play": "Jugar"
+      },
+      "backToRoom": "Volver a la sala",
+      "backToRooms": "Volver a las salas",
+      "loadingSession": "Cargando tu sesión",
+      "lobby": {
+        "title": "Comprá tus fichas para empezar",
+        "chipsExplain": "1 ficha vale 1 moneda. Cuando te retires, las fichas que te queden vuelven a tu billetera.",
+        "sessionsWarning": "No pudimos comprobar si tenías una sesión abierta. Podés abrir una nueva o recargar la página.",
+        "closedTitle": "La sala está cerrada ahora",
+        "closedSchedule": "Esta sala abre de {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
+        "closedGeneric": "Esta sala no acepta entradas en este momento. Volvé más tarde.",
+        "fixedStakeLabel": "Entrada fija de la partida",
+        "fixedStakeHint": "En el truco cada jugador entra con la apuesta fija de la mesa.",
+        "buyInLabel": "Elegí con cuántas monedas entrar",
+        "buyInExactLabel": "Cantidad exacta",
+        "buyInRangeHint": "Permitido: {{ range }} monedas.",
+        "buyButton": "Comprar fichas",
+        "buying": "Comprando fichas…"
+      },
+      "waiting": {
+        "title": "Preparando tus fichas…",
+        "description": "Estamos confirmando tu entrada con tu billetera. Esto tarda unos segundos.",
+        "spinnerLabel": "Confirmando compra de fichas",
+        "announced": "Confirmando tu entrada para preparar tus fichas.",
+        "timeoutError": "Todavía no recibimos confirmación de tu billetera. Probá comprobar de nuevo.",
+        "retry": "Comprobar de nuevo"
+      },
+      "rejected": {
+        "title": "No se pudo completar la entrada",
+        "description": "Tu billetera rechazó la compra de fichas, probablemente por saldo insuficiente. Probá con un monto menor o revisá tus monedas.",
+        "announced": "La compra de fichas fue rechazada.",
+        "tryAgain": "Probar con otro monto"
+      },
+      "active": {
+        "readyAnnounced": "Sesión lista con {{ chips }}."
+      },
+      "hud": {
+        "region": "Barra de juego",
+        "chipsLabel": "Tus fichas",
+        "chipsUnit": "fichas",
+        "rules": "Reglas",
+        "rulesTitle": "Reglas de la sala",
+        "closeRules": "Cerrar reglas",
+        "cashOut": "Retirarme",
+        "cashingOut": "Retirando…",
+        "cashOutTitle": "¿Querés retirarte de la sala?",
+        "cashOutMessage": "Tus {{ chips }} se van a acreditar como {{ coins }} en tu billetera.",
+        "cashOutEmptyMessage": "No te quedan fichas para acreditar. La sesión se va a cerrar.",
+        "cashOutConfirm": "Sí, retirarme",
+        "cancel": "Seguir jugando"
+      },
+      "summary": {
+        "title": "Resumen de tu sesión",
+        "buyIn": "Entraste con",
+        "cashedOut": "Te llevás",
+        "net": "Balance final",
+        "reasonLabel": "Motivo de cierre",
+        "statusPending": "Acreditando monedas…",
+        "statusCredited": "Monedas acreditadas",
+        "statusNoPayout": "Sesión cerrada",
+        "statusFailed": "Acreditación pendiente de revisión",
+        "pendingHint": "Tus monedas están en camino a tu billetera. Podés esperar acá o volver a las salas.",
+        "failedHint": "No pudimos acreditar tus monedas todavía. El equipo docente puede revisarlo y se reintenta automáticamente.",
+        "pendingAnnounced": "Retiro solicitado. Acreditando tus monedas.",
+        "closedAnnounced": "Sesión cerrada.",
+        "playAgain": "Jugar otra vez"
+      },
+      "closeReason": {
+        "cashOut": "Retiro voluntario",
+        "busted": "Sin fichas",
+        "idle": "Cerrada por inactividad",
+        "roomPaused": "Sala pausada por el docente",
+        "unenrolled": "Baja del curso",
+        "courseArchived": "Curso archivado"
+      },
+      "comingSoon": {
+        "rouletteTitle": "Mesa de Ruleta en preparación",
+        "blackjackTitle": "Mesa de Blackjack en preparación",
+        "trucoTitle": "Mesa de Truco en preparación",
+        "description": "Tu sesión está activa y tus fichas están listas. La mesa de juego se habilita muy pronto."
+      },
+      "savedPlays": {
+        "title": "Mis jugadas",
+        "nameLabel": "Guardar jugada actual",
+        "namePlaceholder": "Ej.: Docenas seguras",
+        "saveAction": "Guardar",
+        "saving": "Guardando…",
+        "loading": "Cargando tus jugadas guardadas",
+        "emptyTitle": "Todavía no guardaste jugadas",
+        "emptyDescription": "Armá tu jugada y guardala con un nombre para repetirla en un toque en cualquier sala de este juego.",
+        "apply": "Aplicar",
+        "renameLabel": "Nuevo nombre de la jugada",
+        "renameAria": "Renombrar {{ name }}",
+        "deleteAria": "Eliminar {{ name }}",
+        "saveRename": "Guardar nombre",
+        "cancel": "Cancelar",
+        "deleteTitle": "¿Eliminar «{{ name }}»?",
+        "deleteMessage": "Esta jugada guardada se va a borrar de todos tus dispositivos.",
+        "deleteConfirm": "Eliminar",
+        "rouletteSummary": "{{ count }} apuestas · {{ chips }}",
+        "errors": {
+          "nameRequired": "Escribí un nombre para guardar la jugada.",
+          "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
+          "limitReached": "Llegaste al máximo de {{ max }} jugadas guardadas para este juego. Eliminá alguna para guardar otra."
+        }
+      },
+      "errors": {
+        "roomClosed": "La sala está cerrada o pausada en este momento.",
+        "sessionNotFound": "No encontramos esa sesión. Volvé a la sala para empezar de nuevo.",
+        "sessionNotActive": "Tu sesión ya no está activa para jugar.",
+        "limitReached": "Alcanzaste el tope permitido para esta sala o juego.",
+        "betOutOfLimits": "El monto está fuera de los límites de esta sala.",
+        "tableNotFound": "No encontramos esa mesa. Probá sentarte de nuevo.",
+        "notYourTurn": "Todavía no es tu turno en la mesa.",
+        "tableStateConflict": "No podés hacer eso mientras hay una mano o partida en juego.",
+        "savedPlayNameTaken": "Ya tenés una jugada guardada con ese nombre. Elegí otro.",
+        "savedPlayNotFound": "Esa jugada ya no existe. Actualizamos tu lista.",
+        "savedPlayVersionConflict": "La jugada cambió desde otro dispositivo. Actualizamos tu lista para que pruebes de nuevo."
+      }
     }
   },
   "studentTour": {

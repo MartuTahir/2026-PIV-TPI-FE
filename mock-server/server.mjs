@@ -54,6 +54,7 @@ import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
+import { registerCasinoSavedPlaysMock } from './casino-saved-plays-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
 import { registerHelpManualMock } from './help-manual-api.mjs';
@@ -1209,6 +1210,7 @@ registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
 registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
+registerCasinoSavedPlaysMock(app, { requireSession });
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
