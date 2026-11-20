@@ -16,6 +16,12 @@
     }
 
     <div actions class="head-actions">
+      @if (!staff()) {
+        <a genericButton variant="primary" size="sm" [routerLink]="playLink()">
+          <generic-icon name="play" [size]="16" />
+          {{ 'casino.play.actions.play' | t }}
+        </a>
+      }
       @if (staff() && status(); as status) {
         <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
           <generic-icon name="edit" [size]="16" />
