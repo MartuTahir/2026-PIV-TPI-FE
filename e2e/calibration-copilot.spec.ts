@@ -57,16 +57,22 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   });
   await expect(page.getByRole('button', { name: 'Usar la del curso' })).toBeVisible();
 
-  // Scope is done: move to the focus task, where the assistant proposes the dimensions.
+  // Scope is done and the assistant suggested the next task: the answer carries a button that the
+  // teacher touches (the copilot never moves alone, and "yes" in the chat does not move anything).
   const next = page.getByRole('button', { name: 'Continuar', exact: true });
   await expect(next).toBeEnabled();
-  await next.click();
+  const advance = page.getByRole('button', { name: 'Pasar a Enfoque', exact: true });
+  await expect(advance).toBeVisible();
+  await advance.click();
+  await expect(advance).toHaveCount(0);
   await composer.fill('Proponé las dimensiones');
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(page.getByText('Propongo Autonomía, Claridad y Corrección').first()).toBeVisible({
     timeout: 60_000,
   });
   await expect(next).toBeDisabled();
+  // The checklist is not complete yet, so the suggestion shows no button either.
+  await expect(page.getByRole('button', { name: /^Pasar a / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Aceptar', exact: true }).click();
 
   // Criteria task: the assistant writes a criterion and its three grades for each dimension.

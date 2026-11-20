@@ -49,6 +49,7 @@ import {
   isOpenStage,
   nextStageOf,
   previousStageOf,
+  STAGE_KEY,
   stageComplete,
 } from '../../ui/copilot/copilot-journey';
 import { CopilotSummaryComponent } from '../../ui/copilot/copilot-summary.component';
@@ -67,6 +68,7 @@ import {
   progressText,
   quickOptionsOf,
   SkillsSource,
+  stageSuggestionOf,
   summariesOf,
   summaryDimensions,
   upsertDimension,
@@ -274,6 +276,19 @@ export class CalibrationCopilotPageComponent {
   readonly nextStage = computed(() => {
     const stage = this.stage();
     return stage !== null && isOpenStage(stage) ? nextStageOf(stage) : null;
+  });
+
+  /**
+   * The button under the copilot's answer: "Pasar a <etapa>". It shows only when the copilot suggested
+   * exactly the next stage and the checklist lets Continue go (the same rule), and never moves alone.
+   */
+  readonly advanceLabel = computed(() => {
+    const next = this.nextStage();
+    const suggested = stageSuggestionOf(this.session());
+    if (next === null || suggested !== next || !this.complete() || !this.canSend()) return null;
+    return this.translate('calibrationCopilot.actions.advanceTo', {
+      stage: this.translate(`calibrationCopilot.stages.${STAGE_KEY[next]}`),
+    });
   });
 
   /** The chat: the messages, the turn in progress and its phase, the composer. */
