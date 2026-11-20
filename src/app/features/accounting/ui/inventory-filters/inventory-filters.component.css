@@ -16,11 +16,14 @@
   min-width: 0;
 }
 
+/* The order select and its menu below follow the Sober design of the Figma, so they are Sober only:
+   Arcade keeps the kit's own select, as the panel of the filters does (styles.css). */
+
 /* TODO(ui-kit): the order select of the design is lighter than the kit control: the fill is the
    surface of the theme and the text is 13px semibold. It keeps the 38px of the search and the
    filters button next to it. The border stays the kit's control border: the softer one of the
    design reads only 1.6:1 against the fill, under the 3:1 a control border needs (WCAG 1.4.11). */
-.sort ::ng-deep .tpi-select-trigger {
+:host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-trigger {
   font-size: var(--fs-small);
   font-weight: 600;
   background: var(--tpi-surface);
@@ -30,7 +33,7 @@
    a white menu (the theme surface on dark) with 12px corners, 8px of air and 4px between options;
    each option is 14px with 12px of padding, and the chosen one is semibold on a tint of the
    primary colour with its check on the right, in the primary colour. */
-.sort ::ng-deep .tpi-select-listbox {
+:host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-listbox {
   /* As wide as its longest option, never narrower than the button, so no option breaks in two. */
   display: flex;
   flex-direction: column;
@@ -44,17 +47,17 @@
   box-shadow: 0 8px 24px color-mix(in srgb, black 18%, transparent);
 }
 
-.sort ::ng-deep .tpi-select-option {
+:host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option {
   padding: var(--space-3);
   font-size: var(--fs-ui);
 }
 
-.sort ::ng-deep .tpi-select-option[aria-selected='true'] {
+:host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option[aria-selected='true'] {
   font-weight: 600;
   background: color-mix(in srgb, var(--accent-primary-fill) 10%, transparent);
 }
 
-.sort ::ng-deep .tpi-select-option .tpi-select-check {
+:host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option .tpi-select-check {
   order: 1;
   color: var(--tpi-primary);
 }
