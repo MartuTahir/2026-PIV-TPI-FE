@@ -44,14 +44,21 @@
 }
 
 .launch {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  max-height: 50vh;
-  overflow: auto;
   padding: var(--space-3);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
+}
+
+/* Pegada abajo solo si hay lugar: en celular o en pantallas bajas ocupaba hasta media
+   pantalla y tapaba el editor de notas que se está corrigiendo. */
+@media (width >= 48rem) and (height >= 50rem) {
+  .launch {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    max-height: 50vh;
+    overflow: auto;
+  }
 }
 
 .coverage-rows {
