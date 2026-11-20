@@ -9,7 +9,7 @@ En la revisión docente (`/o/:org/challenges/practical/attempts/:id/review`, pes
 profesor tiene que poder seguir paso a paso cómo el alumno hizo el trabajo y cuánto gastó de IA. Hoy
 la información está desordenada y repetida entre pestañas:
 
-- Los turnos del tutor aparecen en el recorrido y otra vez como lista en *Uso de IA*.
+- Los turnos del tutor aparecen en el recorrido y otra vez como lista en _Uso de IA_.
 - El gráfico "Resumen de evidencias" repite lo que cuentan el recorrido y "Cómo se fue armando el código".
 - Los filtros secundarios del recorrido no dicen a qué categoría pertenecen: la etiqueta de
   `generic-filter-chips` es solo `aria-label` y hoy dice "Filtrar dentro de la categoría".
@@ -27,7 +27,7 @@ la información está desordenada y repetida entre pestañas:
 2. **Origen y proceso** = el intento completo en números.
    - Origen del código y Cómo usó la IA lado a lado en pantallas anchas; Cómo se fue armando el código
      a todo el ancho.
-   - *Uso de IA* pierde la lista de turnos (vive en el recorrido) y gana una tabla de **gasto por modo**
+   - _Uso de IA_ pierde la lista de turnos (vive en el recorrido) y gana una tabla de **gasto por modo**
      (turnos, pasos, tokens de entrada / salida, total contra el límite) con `generic-table`.
 3. **Filtros**: un texto visible "Dentro de {categoría}" sobre los filtros secundarios, con una
    aclaración de cómo agrupa; el `aria-label` del grupo dice lo mismo.

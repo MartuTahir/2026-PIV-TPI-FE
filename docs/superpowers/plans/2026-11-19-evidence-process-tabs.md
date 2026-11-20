@@ -32,11 +32,13 @@
 ### Task 1: One row per AI turn, ungrouped under an AI subfilter
 
 **Files:**
+
 - Modify: `src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline-grouping.ts`
 - Modify: `src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts` (rows computed, turn toggle button, `entrySubject`, new input)
 - Test: `.../evidence-timeline/evidence-timeline-grouping.spec.ts`, `.../evidence-timeline/evidence-timeline.component.spec.ts`
 
 **Interfaces:**
+
 - Produces: `EvidenceTimelineComponent.turnQuestions = input<ReadonlyMap<string, string>>(new Map())` (turnId → question preview).
 - Produces: `groupTimeline(items, reveal)` — the `expandedTurns` parameter is removed; a turn is open only when it holds `reveal`.
 
@@ -54,6 +56,7 @@
 ### Task 2: Visible name of the subfilter group
 
 **Files:**
+
 - Modify: `.../evidence-timeline/evidence-timeline.component.ts` (filters block, CSS)
 - Modify: `src/assets/i18n/{es,en,pt}.json` (`evidencePanel.timeline.subfilters`)
 - Test: `.../evidence-timeline/evidence-timeline.component.spec.ts`
@@ -65,6 +68,7 @@
 ### Task 3: The turn detail is the conversation
 
 **Files:**
+
 - Modify: `src/app/features/challenges/practical-challenges/evidence/ui/evidence-event-detail/evidence-event-detail.component.ts` (turn block ~L1008-1025, `turnOpen`)
 - Modify: `src/app/features/challenges/practical-challenges/evidence/ui/evidence-ai-turn/evidence-ai-turn.component.ts` (spend line on top)
 - Modify: `src/assets/i18n/{es,en,pt}.json` (`evidencePanel.detail.families.facts.viewTurn/hideTurn` removed, `evidencePanel.detail.technical` added, `evidencePanel.aiTurn.spend`)
@@ -77,12 +81,14 @@
 ### Task 4: Explorar proceso — spend stat, no summary chart
 
 **Files:**
+
 - Modify: `src/app/features/challenges/practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component.ts` (summary tab template L226-291, stats computeds ~L621-680, `recordedTypes` L879)
 - Create: `src/app/features/challenges/practical-challenges/evidence/data-access/evidence-ai-spend.ts` (pure)
 - Modify: `src/assets/i18n/{es,en,pt}.json` (`evidencePanel.process.stats.aiSpend`)
 - Test: `.../data-access/evidence-ai-spend.spec.ts`, `.../evidence-panel-page/evidence-panel-page.component.spec.ts`
 
 **Interfaces:**
+
 - Produces: `aiSpend(usage: AiUsage | null | undefined): AiSpend | null` with `interface AiSpend { tokens: number; promptTokens: number; completionTokens: number; steps: number; turnsUsed: number | null; turnsMax: number | null; turnsPercent: number | undefined }`; `null` when `hasAiActivity(usage)` is false.
 - Produces: `turnQuestions(usage): ReadonlyMap<string, string>` from `usage.turns[].questionPreview`.
 - Consumes: Task 1 `turnQuestions` input.
@@ -96,6 +102,7 @@
 ### Task 5: Origen y proceso — no turn list, two-column layout
 
 **Files:**
+
 - Modify: `.../ui/evidence-ai-usage/evidence-ai-usage.component.ts` (drop the turns section and `EvidenceAiTurnComponent` import)
 - Modify: `.../pages/evidence-panel-page/evidence-panel-page.component.ts` (origin tab L411-430 + CSS)
 - Test: `.../evidence-ai-usage/evidence-ai-usage.component.spec.ts`
