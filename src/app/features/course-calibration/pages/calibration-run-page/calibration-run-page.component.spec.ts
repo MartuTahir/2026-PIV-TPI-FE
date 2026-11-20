@@ -20,6 +20,7 @@ import {
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const BASE: CalibrationRun = {
@@ -34,10 +35,12 @@ describe('CalibrationRunPageComponent', () => {
   let fixture: ComponentFixture<CalibrationRunPageComponent>;
   let runResource: FakeResource<CalibrationRun | undefined>;
   let readOptions: unknown;
+  let scopeReload: ReturnType<typeof vi.fn>;
   let active: FakeResource<ActiveCalibration | undefined>;
   let challenges: FakeResource<CourseChallengeCalibrations | undefined>;
 
   function render(run: CalibrationRun | undefined, draft?: string): HTMLElement {
+    scopeReload = vi.fn();
     active = fakeResource<ActiveCalibration | undefined>(undefined);
     challenges = fakeResource<CourseChallengeCalibrations | undefined>({ challenges: [] });
     runResource = fakeResource<CalibrationRun | undefined>(run);
@@ -46,6 +49,7 @@ describe('CalibrationRunPageComponent', () => {
       providers: [
         provideFakeI18n(),
         provideRouter([]),
+        { provide: CALIBRATION_SCOPE, useValue: { reloadState: scopeReload } },
         {
           provide: ChallengeCalibrationService,
           useValue: {
@@ -117,6 +121,14 @@ describe('CalibrationRunPageComponent', () => {
   function renderPassed(): HTMLElement {
     return render(PASSED);
   }
+
+  it('makes the shared scope read the calibration again once the run is approved', () => {
+    render(BASE);
+    expect(scopeReload).not.toHaveBeenCalled();
+    runResource.value.set(PASSED);
+    fixture.detectChanges();
+    expect(scopeReload).toHaveBeenCalledTimes(1);
+  });
 
   it('says a passed run is active only when it is the active calibration of the course', () => {
     const element = render(PASSED);

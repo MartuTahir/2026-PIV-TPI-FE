@@ -436,6 +436,11 @@ export class CalibrationRunPageComponent {
   private pollingSince = 0;
 
   constructor() {
+    // An approved run (also one derived from a correction) may have just become the course's
+    // calibration: the shared scope reads it again so the hub never keeps showing "inactive".
+    effect(() => {
+      if (this.passed() && !this.platform()) untracked(() => this.calibration?.reloadState());
+    });
     // The follow-up of another run (a derived one) starts from a clean page.
     effect(() => {
       this.runId();

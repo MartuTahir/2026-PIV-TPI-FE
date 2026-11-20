@@ -584,6 +584,8 @@ export class LaunchCalibrationPageComponent {
   private readonly selectedGroupId = computed(() => this.selectedGroup()?.id);
 
   constructor() {
+    // The scope outlives the screens: the state it holds may predate an approval.
+    if (this.scope.state() !== 'loading') this.scope.reloadState();
     // Scores modified for one start mean nothing for another.
     effect(() => {
       const group = this.selectedGroupId();
