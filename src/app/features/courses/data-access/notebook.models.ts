@@ -194,6 +194,8 @@ export interface NotebookConversation {
   readonly title: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** When the student pinned it (4.109.0); `null` or missing when it is not pinned. */
+  readonly pinnedAt?: string | null;
 }
 
 /** Longest title of a conversation, in characters. */

@@ -27379,7 +27379,6 @@
       },
       "chat": {
         "region": "Chat del cuaderno",
-        "default": "Conversación por defecto",
         "new": "Nueva",
         "newTitle": "Nueva conversación",
         "delete": "Borrar conversación",
@@ -27493,7 +27492,6 @@
         "close": "Cerrar historial",
         "search": "Buscar conversación",
         "searchHint": "Buscá por título…",
-        "defaultMeta": "Fijada · la de siempre",
         "period": {
           "today": "Hoy",
           "week": "Últimos 7 días",
@@ -27502,6 +27500,10 @@
         "options": "Opciones de {{ name }}",
         "rename": "Renombrar",
         "delete": "Borrar",
+        "pinned": "Fijados",
+        "pin": "Fijar",
+        "unpin": "Quitar de fijados",
+        "pinFailed": "No pudimos cambiar los fijados. Probá de nuevo.",
         "empty": "Todavía no tenés otras conversaciones. Creá una con «Nueva».",
         "noMatchTitle": "Sin resultados",
         "noMatchBody": "Ninguna conversación tiene ese título."
@@ -27649,7 +27651,6 @@
           "nameHint": "Opcional. Cómo se presenta el asistente. Letras, números, espacios y . ' -",
           "everywhere": "Usar en todas mis conversaciones",
           "everywhereHint": "Si está apagado, solo vale para esta conversación.",
-          "everywhereDefault": "En la conversación por defecto siempre vale para todas.",
           "reset": "Restablecer de cero",
           "inheritedNotice": "Esta conversación ya usa la configuración de todas tus conversaciones, así que no hay nada propio para borrar. Para volver a la base, prendé «Usar en todas mis conversaciones» y guardá."
         },

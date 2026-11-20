@@ -89,7 +89,7 @@ import {
   NotebookNewLink,
 } from '../../ui/course-notebook/notebook-add-source-modal/notebook-add-source-modal.component';
 import {
-  DEFAULT_CONVERSATION,
+  NO_CONVERSATION,
   NotebookChatComponent,
 } from '../../ui/course-notebook/notebook-chat/notebook-chat.component';
 import {
@@ -242,7 +242,7 @@ export class CourseNotebookPageComponent {
   private readonly requestCohortId = (): string | undefined => this.cohortId() || undefined;
   protected readonly info = this.service.info(this.requestCohortId);
   protected readonly sourcesRef = this.service.sources(this.requestCohortId);
-  protected readonly conversationId = signal(DEFAULT_CONVERSATION);
+  protected readonly conversationId = signal(NO_CONVERSATION);
   protected readonly history = this.service.history(
     this.requestCohortId,
     () => this.conversationId() || undefined,
@@ -335,6 +335,8 @@ export class CourseNotebookPageComponent {
   protected readonly renameTitle = signal('');
   protected readonly renameBusy = signal(false);
   protected readonly renameFailed = signal(false);
+  /** The last pin or unpin did not go through; the history says so. */
+  protected readonly pinFailed = signal(false);
   protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
 
   // Narrow screens: the sources open as a drawer.
@@ -436,6 +438,7 @@ export class CourseNotebookPageComponent {
     this.watchPageHeight();
     this.watchNarrowScreens();
     this.resetOnCourseChange();
+    this.openMostRecent();
     this.keepSelectionPerConversation();
     const ticking = setInterval(() => this.clock.set(new Date()), 60_000);
     this.destroyRef.onDestroy(() => {
@@ -520,7 +523,7 @@ export class CourseNotebookPageComponent {
           this.addAttempt = null;
           this.materialSections.clear();
           this.state.reset();
-          this.conversationId.set(DEFAULT_CONVERSATION);
+          this.conversationId.set(NO_CONVERSATION);
           this.addOpen.set(false);
           this.editOpen.set(false);
           this.deleteOpen.set(false);
@@ -926,6 +929,20 @@ export class CourseNotebookPageComponent {
     });
   }
 
+  /**
+   * Every conversation is a real one and the student always has one (4.109.0): with none chosen,
+   * or when the one on screen is gone, the page opens the most recent once the list is read.
+   */
+  private openMostRecent(): void {
+    effect(() => {
+      const list = this.conversations();
+      const current = this.conversationId();
+      if (this.conversationsRef.isLoading() || list.length === 0) return;
+      if (current !== NO_CONVERSATION && list.some(item => item.id === current)) return;
+      untracked(() => this.pickConversation(list[0].id));
+    });
+  }
+
   private rememberSelection(): void {
     saveNotebookSelection(this.cohortId(), this.conversationId(), this.state.unselected());
   }
@@ -948,7 +965,20 @@ export class CourseNotebookPageComponent {
 
   protected onHistoryRequest({ conversation, action }: NotebookHistoryRequest): void {
     if (action === 'delete') this.askDeleteConversation(conversation);
+    else if (action === 'pin' || action === 'unpin') this.setPinned(conversation, action === 'pin');
     else this.openRename(conversation);
+  }
+
+  /** Pins a conversation, or takes it out of the pinned ones; the history shows it at once. */
+  private setPinned(conversation: NotebookConversation, pinned: boolean): void {
+    this.pinFailed.set(false);
+    const change = pinned
+      ? this.service.pinConversation(this.cohortId(), conversation.id)
+      : this.service.unpinConversation(this.cohortId(), conversation.id);
+    change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.conversationsRef.reload(),
+      error: () => this.pinFailed.set(true),
+    });
   }
 
   protected newConversation(): void {
@@ -988,8 +1018,13 @@ export class CourseNotebookPageComponent {
         next: () => {
           this.conversationBusy.set(false);
           forgetNotebookSelection(this.cohortId(), id);
-          // Deleting the one on screen goes back to the default one; another one just leaves.
-          if (id === this.conversationId()) this.pickConversation(DEFAULT_CONVERSATION);
+          // Deleting the one on screen opens the most recent of the others; deleting the last
+          // one leaves a new empty one, which opens once the list is read again.
+          if (id === this.conversationId()) {
+            const next = this.conversations().find(item => item.id !== id);
+            if (next) this.pickConversation(next.id);
+            else this.conversationId.set(NO_CONVERSATION);
+          }
           this.conversationsRef.reload();
         },
         error: () => {

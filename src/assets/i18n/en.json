@@ -27379,7 +27379,6 @@
       },
       "chat": {
         "region": "Notebook chat",
-        "default": "Default conversation",
         "new": "New",
         "newTitle": "New conversation",
         "delete": "Delete conversation",
@@ -27493,7 +27492,6 @@
         "close": "Close history",
         "search": "Search conversation",
         "searchHint": "Search by title…",
-        "defaultMeta": "Pinned · the usual one",
         "period": {
           "today": "Today",
           "week": "Last 7 days",
@@ -27502,6 +27500,10 @@
         "options": "Options for {{ name }}",
         "rename": "Rename",
         "delete": "Delete",
+        "pinned": "Pinned",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "pinFailed": "We could not change the pinned ones. Try again.",
         "empty": "You have no other conversations yet. Start one with \"New\".",
         "noMatchTitle": "No results",
         "noMatchBody": "No conversation has that title."
@@ -27649,7 +27651,6 @@
           "nameHint": "Optional. How the assistant introduces itself. Letters, numbers, spaces and . ' -",
           "everywhere": "Use in all my conversations",
           "everywhereHint": "When off, it only applies to this conversation.",
-          "everywhereDefault": "The default conversation always applies it to all of them.",
           "reset": "Reset from scratch",
           "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
         },

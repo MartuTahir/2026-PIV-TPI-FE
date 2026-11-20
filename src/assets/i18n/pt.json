@@ -27378,7 +27378,6 @@
       },
       "chat": {
         "region": "Chat do caderno",
-        "default": "Conversa padrão",
         "new": "Nova",
         "newTitle": "Nova conversa",
         "delete": "Apagar conversa",
@@ -27492,7 +27491,6 @@
         "close": "Fechar histórico",
         "search": "Buscar conversa",
         "searchHint": "Busque pelo título…",
-        "defaultMeta": "Fixada · a de sempre",
         "period": {
           "today": "Hoje",
           "week": "Últimos 7 dias",
@@ -27501,6 +27499,10 @@
         "options": "Opções de {{ name }}",
         "rename": "Renomear",
         "delete": "Excluir",
+        "pinned": "Fixadas",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "pinFailed": "Não conseguimos alterar as fixadas. Tente de novo.",
         "empty": "Você ainda não tem outras conversas. Crie uma com «Nova».",
         "noMatchTitle": "Sem resultados",
         "noMatchBody": "Nenhuma conversa tem esse título."
@@ -27648,7 +27650,6 @@
           "nameHint": "Opcional. Como o assistente se apresenta. Letras, números, espaços e . ' -",
           "everywhere": "Usar em todas as minhas conversas",
           "everywhereHint": "Se estiver desligado, vale só para esta conversa.",
-          "everywhereDefault": "Na conversa padrão sempre vale para todas.",
           "reset": "Redefinir do zero",
           "inheritedNotice": "Esta conversa já usa a configuração de todas as suas conversas, então não há nada próprio para apagar. Para voltar à base, ative «Usar em todas as minhas conversas» e salve."
         },

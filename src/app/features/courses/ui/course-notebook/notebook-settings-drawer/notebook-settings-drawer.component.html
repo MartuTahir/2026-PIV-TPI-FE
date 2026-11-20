@@ -70,12 +70,7 @@
         <div class="switch-box">
           <generic-switch
             [label]="'courses.notebook.settings.assistant.everywhere' | t"
-            [hint]="
-              (inConversation()
-                ? 'courses.notebook.settings.assistant.everywhereHint'
-                : 'courses.notebook.settings.assistant.everywhereDefault'
-              ) | t
-            "
+            [hint]="'courses.notebook.settings.assistant.everywhereHint' | t"
             [checked]="current.saveAsDefault"
             [disabled]="!inConversation()"
             (checkedChange)="patch({ saveAsDefault: $event })"

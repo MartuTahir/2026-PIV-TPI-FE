@@ -100,7 +100,7 @@
         [creditsLink]="creditsLink()"
         [conversationId]="conversationId()"
         [conversationTitle]="currentConversation()?.title ?? ''"
-        [historyCount]="conversations().length + 1"
+        [historyCount]="conversations().length"
         [historyOpen]="historyOpen()"
         [conversationBusy]="conversationBusy()"
         [conversationFailed]="conversationFailed()"
@@ -135,6 +135,7 @@
       [conversations]="conversations()"
       [activeId]="conversationId()"
       [disabled]="conversationBusy() || state.sending()"
+      [pinFailed]="pinFailed()"
       (pick)="pickFromHistory($event)"
       (request)="onHistoryRequest($event)"
     />

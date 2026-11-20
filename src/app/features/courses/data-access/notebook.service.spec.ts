@@ -183,6 +183,20 @@ describe('NotebookService', () => {
     expect(http.calls.every(call => call.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
+  it('pins and unpins a conversation quietly', () => {
+    const { service, http } = setup();
+
+    service.pinConversation('c1', 'v 1').subscribe();
+    service.unpinConversation('c1', 'v 1').subscribe();
+
+    const url = '/llm/courses/c1/agent/notebook/conversations/v%201/pin';
+    expect(http.calls.map(({ method, url: at }) => ({ method, url: at }))).toEqual([
+      { method: 'PUT', url },
+      { method: 'DELETE', url },
+    ]);
+    expect(http.calls.every(call => call.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
   it('reads the text of an own source quietly', () => {
     const { service, http } = setup();
 

@@ -295,6 +295,23 @@ export class NotebookService {
   }
 
   /** Deletes a conversation with its messages. */
+  /** Pins a conversation so it shows first in the history; pinning it again changes nothing. */
+  pinConversation(cohortId: string, conversationId: string): Observable<NotebookConversation> {
+    return this.http.put<NotebookConversation, Record<string, never>>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}/pin`,
+      {},
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Takes a conversation out of the pinned ones. */
+  unpinConversation(cohortId: string, conversationId: string): Observable<NotebookConversation> {
+    return this.http.delete<NotebookConversation>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}/pin`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
   removeConversation(cohortId: string, conversationId: string): Observable<void> {
     return this.http.delete<void>(
       `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,
