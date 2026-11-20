@@ -30,6 +30,7 @@ describe('CohortSettingsFormComponent', () => {
     generalLinks: [],
     color: '#3A86FF',
     modality: 'PRESENTIAL',
+    classDays: [],
     startTime: '18:30',
     endTime: '22:30',
     classroom: 'Aula 304',
