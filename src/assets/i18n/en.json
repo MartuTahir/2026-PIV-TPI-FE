@@ -46871,6 +46871,134 @@
         "call": "{{ player }} called {{ call }}",
         "newHand": "New hand {{ hand }} dealt."
       }
+    },
+    "blackjack": {
+      "joining": "Taking a seat at the Blackjack table…",
+      "retrySit": "Try again",
+      "tableHeader": "Table · {{ occupied }}/{{ total }} seats",
+      "streamDisconnected": "Live table connection was lost. Reconnect to see the latest moves.",
+      "reconnect": "Reconnect",
+      "tableRegion": "Blackjack table",
+      "seatsRegion": "Table seats",
+      "controlsRegion": "Blackjack controls",
+      "total": "Total {{ total }}",
+      "cardLabel": "{{ rank }} of {{ suit }}",
+      "handNumber": "Hand {{ number }}",
+      "insuranceBadge": "Insurance: {{ chips }}",
+      "suits": {
+        "spades": "spades",
+        "hearts": "hearts",
+        "diamonds": "diamonds",
+        "clubs": "clubs"
+      },
+      "dealer": {
+        "title": "Dealer",
+        "waiting": "Waiting for bets",
+        "cardsAria": "Dealer cards",
+        "holeCard": "Face-down hole card"
+      },
+      "seat": {
+        "you": "You",
+        "player": "Player {{ number }}",
+        "empty": "Seat {{ number }} open",
+        "numberShort": "Seat {{ number }}",
+        "mySeatLabel": "Your seat: {{ number }}",
+        "leaving": "Leaving after round",
+        "sittingOut": "Sitting out this round",
+        "noBetYet": "No bet yet"
+      },
+      "hand": {
+        "doubled": "Doubled"
+      },
+      "phase": {
+        "waiting": "Waiting for bets",
+        "betting": "Betting open",
+        "playing": "Playing"
+      },
+      "timer": {
+        "bettingLabel": "Betting countdown",
+        "turnLabel": "Turn countdown",
+        "expired": "Time expired"
+      },
+      "turn": {
+        "activeBadge": "Current turn",
+        "yours": "Your turn",
+        "other": "Player {{ number }}'s turn",
+        "dealerPlaying": "Dealer playing",
+        "waitNote": "Wait for the current turn to finish.",
+        "yourTurnAnnounced": "It is your turn at the Blackjack table."
+      },
+      "bet": {
+        "windowOpen": "Choose your chips before betting closes",
+        "waitingHint": "Place a bet to open the next round",
+        "bettorsAria": "Players who already placed a bet",
+        "alreadyBet": "Already bet:",
+        "placedBadge": "Bet {{ chips }}",
+        "confirmed": "Your bet of {{ chips }} is on the table. Waiting for other seats…",
+        "chipsAria": "Chip selector",
+        "addChipAria": "Add {{ amount }} chip",
+        "min": "Min",
+        "max": "Max",
+        "clear": "Clear",
+        "amountLabel": "Your bet",
+        "rangeHint": "Between {{ min }} and {{ max }} chips.",
+        "repeat": "Repeat bet ({{ chips }})",
+        "submit": "Place bet",
+        "betting": "Placing bet…",
+        "notEnoughChips": "You do not have enough chips for the minimum bet. You can cash out from the top bar.",
+        "validation": {
+          "invalidAmount": "Enter a valid bet greater than zero.",
+          "belowMinBet": "The minimum bet for this room is {{ min }} chips.",
+          "aboveMaxBet": "The maximum bet for this room is {{ max }} chips.",
+          "insufficientChips": "You do not have enough chips for that bet."
+        }
+      },
+      "actions": {
+        "barAria": "Available actions on your turn",
+        "buttonAria": "{{ action }} (shortcut {{ key }})",
+        "shortcutHint": "Keyboard shortcuts: H Hit · S Stand · D Double · P Split · I Insurance",
+        "hit": "Hit",
+        "stand": "Stand",
+        "double": "Double",
+        "split": "Split",
+        "insurance": "Insurance"
+      },
+      "outcome": {
+        "win": "Win",
+        "lose": "Lose",
+        "push": "Push",
+        "blackjack": "Blackjack",
+        "bust": "Bust"
+      },
+      "settlement": {
+        "region": "Round result",
+        "title": "Round settled",
+        "dealerSummary": "Dealer finished on {{ total }}",
+        "announced": "Round settled. Dealer finished on {{ dealerTotal }}. Your outcome: {{ outcomes }}. Net: {{ net }}.",
+        "tableAnnounced": "Round settled. Dealer finished on {{ dealerTotal }}."
+      },
+      "savedPlays": {
+        "cannotApplyNow": "You can only apply a saved bet while the table is accepting bets."
+      },
+      "leave": {
+        "button": "Leave table",
+        "leavingButton": "Leaving table…",
+        "confirmTitle": "Leave the table with a hand in play?",
+        "confirmMessage": "Your active hand will stand automatically and your seat will be released once the round ends.",
+        "confirmAction": "Yes, leave table",
+        "cancel": "Keep playing",
+        "leftTitle": "You left the table",
+        "leftDescription": "Your chips are still in your session. You can take a seat again or cash out from the top bar.",
+        "rejoin": "Sit back down",
+        "leftAnnounced": "You left the Blackjack table.",
+        "leavingAnnounced": "Your hand stood automatically and you will leave once the round finishes."
+      },
+      "errors": {
+        "bankInsufficient": "The course bank cannot cover that bet right now. Try a smaller amount.",
+        "betOutOfLimits": "That amount is outside this table's allowed limits.",
+        "limitReached": "You reached the room limit or the table hit its live connection limit.",
+        "tableStateConflict": "The table state changed and does not allow that action right now."
+      }
     }
   },
   "studentTour": {
