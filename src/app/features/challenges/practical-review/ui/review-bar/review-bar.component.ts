@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -61,6 +63,8 @@ export type ReviewTrayComment = Pick<
 export class ReviewBarComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly draftCount = input(0);
   /** The draft comments, to list them and reveal each one in the code. */
@@ -81,6 +85,11 @@ export class ReviewBarComponent {
 
   readonly open = signal(false);
   readonly publishSummary = signal('');
+  /**
+   * The assistant bubble sits where the tray would be, so the tray steps aside. Only while both
+   * really overlap: a bubble the person moved away leaves the tray at its usual corner.
+   */
+  readonly clearAssistant = signal(false);
   /** The publication is in flight, so its outcome settles the panel. */
   private publishing = false;
 
@@ -129,6 +138,55 @@ export class ReviewBarComponent {
       { count },
     );
   });
+
+  constructor() {
+    afterNextRender(
+      () => {
+        this.updateAssistantClearance();
+        const update = (): void => this.updateAssistantClearance();
+        // The bubble can be dragged to either edge or raised: measure again after every move.
+        const afterMove = (): void => {
+          requestAnimationFrame(update);
+        };
+        window.addEventListener('resize', update);
+        this.document.addEventListener('pointerup', afterMove, true);
+        this.document.addEventListener('keyup', afterMove, true);
+        this.destroyRef.onDestroy(() => {
+          window.removeEventListener('resize', update);
+          this.document.removeEventListener('pointerup', afterMove, true);
+          this.document.removeEventListener('keyup', afterMove, true);
+        });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Steps the tray aside only when the assistant bubble would cover its pill. */
+  private updateAssistantClearance(): void {
+    const pill = this.pill()?.nativeElement;
+    if (pill === undefined) {
+      this.clearAssistant.set(false);
+      return;
+    }
+    const bubble = this.document.querySelector<HTMLElement>('.assistant-chat-launcher');
+    if (bubble === null) {
+      this.clearAssistant.set(false);
+      return;
+    }
+    const pillRect = pill.getBoundingClientRect();
+    const bubbleRect = bubble.getBoundingClientRect();
+    if (bubbleRect.width === 0 && bubbleRect.height === 0) {
+      this.clearAssistant.set(false);
+      return;
+    }
+    const gap = 8;
+    const apart =
+      bubbleRect.right + gap <= pillRect.left ||
+      bubbleRect.left >= pillRect.right + gap ||
+      bubbleRect.bottom + gap <= pillRect.top ||
+      bubbleRect.top >= pillRect.bottom + gap;
+    this.clearAssistant.set(!apart);
+  }
 
   toggle(): void {
     if (this.open()) {

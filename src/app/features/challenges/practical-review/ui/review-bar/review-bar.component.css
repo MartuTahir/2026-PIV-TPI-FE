@@ -19,6 +19,12 @@
   box-shadow: var(--shadow-card);
 }
 
+/* The assistant bubble lives in the bottom-right corner: leave it its room, and only while it is
+   really there (a bubble moved to the other edge or higher up needs no shift). */
+.tray-clear-assistant {
+  inset-inline-end: calc(var(--space-5) + 4rem);
+}
+
 .chevron {
   transition: transform 0.15s var(--ease-out);
 }

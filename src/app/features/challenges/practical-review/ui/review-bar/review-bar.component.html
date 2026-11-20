@@ -1,5 +1,5 @@
 @if (visible()) {
-  <div class="tray">
+  <div class="tray" [class.tray-clear-assistant]="clearAssistant()">
     @if (open()) {
       <section
         id="review-tray-panel"
