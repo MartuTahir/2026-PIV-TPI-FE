@@ -194,6 +194,14 @@ export class CasinoRoomsPageComponent {
     return `/game-rooms/${encodeURIComponent(this.courseId())}/rooms/${room.roomId}`;
   }
 
+  protected playRoomLink(room: CasinoRoom): string {
+    return `${this.roomLink(room)}/play`;
+  }
+
+  protected editRoomLink(room: CasinoRoom): string {
+    return `${this.roomLink(room)}/edit`;
+  }
+
   protected setPageSize(size: number): void {
     this.pageSize.set(size);
     this.pageIndex.set(0);

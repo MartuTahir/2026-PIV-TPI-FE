@@ -46028,12 +46028,19 @@
       "noneEnabledDescription": "The teaching team can enable it in the course settings.",
       "toCourses": "Go to my courses",
       "enter": "View rooms",
-      "enterAria": "View the rooms of {{ name }}"
+      "enterAria": "View the rooms of {{ name }}",
+      "roomsNone": "No rooms",
+      "roomsNonePublished": "No published rooms",
+      "roomCountOne": "{{ n }} room",
+      "roomCountOther": "{{ n }} rooms",
+      "openCountOne": "{{ n }} open now",
+      "openCountOther": "{{ n }} open now",
+      "openCountNone": "None open now"
     },
     "rooms": {
       "subtitleStaff": "The rooms you created in this course, its bank and the casino summary.",
       "subtitleStudent": "The published rooms of this course and what you need to join.",
-      "back": "Pick another course",
+      "back": "All courses",
       "listTitle": "Rooms",
       "region": "Rooms of the course",
       "loading": "Loading the rooms",
@@ -46046,7 +46053,15 @@
       "openNow": "Open now",
       "closedNow": "Closed now",
       "noun": "rooms",
-      "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} rooms)"
+      "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} rooms)",
+      "backPrefix": "Back to",
+      "open": "Open",
+      "closedOpensAt": "Closed · opens at {{ time }}",
+      "opensAt": "Opens at {{ time }}",
+      "rules": "Rules",
+      "rulesAria": "View rules for {{ name }}",
+      "playAria": "Play in {{ name }}",
+      "editAria": "Edit {{ name }}"
     },
     "detail": {
       "back": "Rooms of the course",
@@ -46097,7 +46112,19 @@
       "openSessions": "Sessions already open keep the settings they started with: your changes apply to the next ones.",
       "pausedNotice": "The room is paused: it takes no new sessions or bets. Whoever was playing can only cash out their chips.",
       "beforePublish": "Before publishing",
-      "bankShort": "The bank does not cover the maximum payout per {{ per }}: it needs {{ need }} coins and the budget is {{ budget }}. Raise the bank budget or lower the maximum bet."
+      "bankShort": "The bank does not cover the maximum payout per {{ per }}: it needs {{ need }} coins and the budget is {{ budget }}. Raise the bank budget or lower the maximum bet.",
+      "coinRange": "{{ min }} to {{ max }} coins",
+      "sessionsStaffOne": "1 per student",
+      "sessionsStaffOther": "Up to {{ n }} per student",
+      "sessionsStudentOne": "1 session",
+      "sessionsStudentOther": "Up to {{ n }} sessions",
+      "playOpensAt": "Play · opens at {{ time }}",
+      "playClosed": "Play · closed now",
+      "seatsOne": "{{ n }} seat",
+      "seatsOther": "{{ n }} seats",
+      "decksOne": "{{ n }} deck",
+      "decksOther": "{{ n }} decks",
+      "trucoSummary": "{{ mode }} · {{ points }}"
     },
     "status": {
       "draft": "Draft",
@@ -46483,6 +46510,11 @@
         "noTypes": "Enable at least one bet type.",
         "typeCap": "It must be between the minimum bet and the maximum per spin.",
         "server": "The server did not accept this value: check it."
+      },
+      "readingStudent": {
+        "banked": "You come in with {{ buyIn }} and bet {{ bet }} per {{ per }}.",
+        "cashOut": "Once you reach {{ chips }} you can no longer bet and leave with all of them.",
+        "truco": "You put in {{ stake }}. If your team wins, you get it back and add {{ each }}; if it loses, you are left with nothing."
       }
     },
     "help": {
@@ -46529,7 +46561,7 @@
         "chipsExplain": "1 chip equals 1 coin. When you cash out, your remaining chips go back to your wallet.",
         "sessionsWarning": "We could not check whether you already have an open session. You can start a new one or reload the page.",
         "closedTitle": "This room is closed right now",
-        "closedSchedule": "This room is open from {{ schedule }} (Argentina time). Come back during that window to play.",
+        "closedSchedule": "Opening hours: {{ schedule }} (Argentina time). Come back during that window to play.",
         "closedGeneric": "This room is not accepting entries right now. Please come back later.",
         "fixedStakeLabel": "Fixed match buy-in",
         "fixedStakeHint": "In truco every player enters with the table fixed stake.",
