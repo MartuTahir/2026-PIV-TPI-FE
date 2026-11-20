@@ -16,7 +16,6 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -26,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import {
   AuctionFormValue,
   formFromAuction,
@@ -67,7 +67,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
-    GenericPageLoading,
+    FormSkeletonComponent,
     ManageForbiddenStateComponent,
     OfferEditorHeadComponent,
     RouterLink,
@@ -96,11 +96,13 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           <app-course-closed-notice audience="professor" />
         }
 
-        <generic-page-loading
-          [level]="2"
-          [loading]="loading()"
-          [title]="'marketplace.professor.auctions.form.templatesLoading' | t"
-        />
+        @if (loading()) {
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="'marketplace.professor.auctions.form.templatesLoading' | t"
+          />
+        }
 
         @if (loadError(); as message) {
           <app-error-state

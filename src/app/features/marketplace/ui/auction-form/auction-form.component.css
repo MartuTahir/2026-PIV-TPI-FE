@@ -284,10 +284,13 @@
   display: block;
 }
 
+/* A column, not a grid: with few things chosen the actions still sit at the foot of the panel
+   (`margin-top: auto`), instead of right under the last field. */
 .is-single .form {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   min-height: calc(var(--editor-fill, 100dvh - 6rem) - 3.7rem);
-  align-content: start;
 }
 
 .is-single .pane-sub {
@@ -311,7 +314,6 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  align-self: end;
   margin-top: auto;
   padding: var(--space-2) 0;
   background: var(--bg-surface);
