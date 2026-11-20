@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  GenericItemIcon,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,7 +29,6 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     ItemArtComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     ItemIcon3dComponent,
@@ -82,11 +75,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
               </generic-badge>
             }
           </div>
-          <!-- A blocked offer's name leads to its detail page, which explains why it cannot be
-               bought; the card click is inert then, so the link never competes with buying. -->
+          <!-- A blocked offer's name leads to its detail page, styled like the card title so it
+               never looks like an unstyled purple link; the card click is inert when blocked. -->
           <h3 class="name" [title]="shop().view.name">
             @if (blocked() && detailLink(); as link) {
-              <a genericButton variant="link" [routerLink]="link">{{ shop().view.name }}</a>
+              <a class="name-link" [routerLink]="link">{{ shop().view.name }}</a>
             } @else {
               {{ shop().view.name }}
             }
@@ -99,19 +92,20 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       }
 
       <div class="notes">
-        @if (maxLivesReached()) {
-          <p>{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-        } @else if (livesRoom(); as count) {
-          <p>
-            {{
-              (count === 1
-                ? 'marketplace.shop.livesRoomNoticeOne'
-                : 'marketplace.shop.livesRoomNoticeMany'
-              ) | t: { count }
-            }}
-          </p>
-        }
-        @if (shop().lack > 0 && !shop().soldOut) {
+        @if (blockedReason() === 'maxLivesBlocked') {
+          @if (maxLivesReached()) {
+            <p>{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+          } @else if (livesRoom(); as count) {
+            <p>
+              {{
+                (count === 1
+                  ? 'marketplace.shop.livesRoomNoticeOne'
+                  : 'marketplace.shop.livesRoomNoticeMany'
+                ) | t: { count }
+              }}
+            </p>
+          }
+        } @else if (blockedReason() === 'insufficientBalance') {
           <p class="lack">{{ lackText().verb }} {{ lackAmount() }} {{ lackText().unit }}</p>
         }
         @if (shop().view.stock.text) {
@@ -175,26 +169,27 @@ export class ShopCardComponent {
   readonly buy = output();
 
   /**
-   * Why the offer cannot be bought, in the active language; empty when it can. Precedence: course
-   * closed, sold out, off sale, lives cap, coins missing.
+   * Single blocking reason by precedence: course closed, sold out, off sale, lives cap, coins
+   * missing. Only this blocking reason is shown in both the notes and the disabled CTA.
    */
+  protected readonly blockedReason = computed<
+    'courseClosed' | 'soldOut' | 'notAvailable' | 'maxLivesBlocked' | 'insufficientBalance' | null
+  >(() => {
+    const { soldOut, unavailable, lack } = this.shop();
+    if (this.courseClosed()) return 'courseClosed';
+    if (soldOut) return 'soldOut';
+    if (unavailable) return 'notAvailable';
+    if (this.maxLivesReached() || this.livesRoom() !== null) return 'maxLivesBlocked';
+    if (lack > 0) return 'insufficientBalance';
+    return null;
+  });
+
   protected readonly blockedLabel = computed(() => {
     this.i18n.lang();
-    const { soldOut, unavailable, lack } = this.shop();
-    const key = this.courseClosed()
-      ? 'courseClosed'
-      : soldOut
-        ? 'soldOut'
-        : unavailable
-          ? 'notAvailable'
-          : this.maxLivesReached() || this.livesRoom() !== null
-            ? 'maxLivesBlocked'
-            : lack > 0
-              ? 'insufficientBalance'
-              : null;
+    const key = this.blockedReason();
     return key ? this.i18n.t(`marketplace.shop.${key}`) : '';
   });
-  protected readonly blocked = computed(() => this.blockedLabel() !== '');
+  protected readonly blocked = computed(() => this.blockedReason() !== null);
 
   protected readonly lackText = computed(() => {
     this.i18n.lang();

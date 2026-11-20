@@ -108,6 +108,18 @@
   -webkit-line-clamp: 2;
 }
 
+.name-link {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.name-link:hover,
+.name-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .effect {
   display: -webkit-box;
   margin: 0;

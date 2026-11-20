@@ -1,6 +1,7 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   Injector,
@@ -62,6 +63,9 @@ import { AuctionTimeComponent } from '../../ui/auction-time/auction-time.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const KEY = 'marketplace.studentAuctions.';
+
+/** Auction identifiers are UUIDs (tpi-market contract); non-UUID route segments are never valid. */
+const AUCTION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Own bid statuses that count as the student taking part in the auction. */
 const PARTICIPATING_STATUSES: ReadonlySet<string> = new Set([
@@ -247,6 +251,7 @@ export class AuctionDetailStudentPageComponent {
   private readonly auctionService = inject(CourseAuctionsStudentService);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly marketLink = injectStudentMarketLink();
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -256,13 +261,17 @@ export class AuctionDetailStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
+  protected readonly isValidAuctionId = computed(() =>
+    AUCTION_ID_PATTERN.test(this.auctionId().trim()),
+  );
+
   protected readonly auctionResource = this.auctionService.detail(
-    () => this.courseId(),
-    () => this.auctionId(),
+    () => (this.isValidAuctionId() ? this.courseId() : ''),
+    () => (this.isValidAuctionId() ? this.auctionId() : ''),
   );
   private readonly rankingResource = this.auctionService.ranking(
-    () => this.courseId(),
-    () => this.auctionId(),
+    () => (this.isValidAuctionId() ? this.courseId() : ''),
+    () => (this.isValidAuctionId() ? this.auctionId() : ''),
   );
 
   protected readonly listLink = computed(() => this.marketLink(this.courseId(), 'auctions'));
@@ -271,8 +280,9 @@ export class AuctionDetailStudentPageComponent {
     valueOr(this.auctionResource, undefined),
   );
 
-  /** The auction does not exist, or the student has no access to it. */
+  /** The auction does not exist, has an invalid identifier, or the student has no access to it. */
   protected readonly notFound = computed(() => {
+    if (!this.isValidAuctionId()) return true;
     const error = this.auctionResource.error();
     return error ? httpStatusOf(error) === 404 : false;
   });
@@ -485,6 +495,7 @@ export class AuctionDetailStudentPageComponent {
         intervalMs,
         injector: this.injector,
         isBusy: () =>
+          !this.isValidAuctionId() ||
           auctionIsSettled(this.auction()?.status) ||
           this.auctionResource.isLoading() ||
           this.rankingResource.isLoading() ||
@@ -532,6 +543,11 @@ export class AuctionDetailStudentPageComponent {
       untracked(() => {
         if (this.rebidBlockedUntilRefund()) this.releaseRefundHold();
       });
+      if (!cid || !this.isValidAuctionId()) {
+        this.ownBidSub?.unsubscribe();
+        this.ownBid.set(null);
+        return;
+      }
       this.loadOwnBid(cid);
     });
 
@@ -578,6 +594,7 @@ export class AuctionDetailStudentPageComponent {
   }
 
   protected retry(): void {
+    if (!this.isValidAuctionId()) return;
     this.backgroundRead = false;
     this.auctionResource.reload();
     this.rankingResource.reload();
@@ -590,6 +607,7 @@ export class AuctionDetailStudentPageComponent {
 
   private loadOwnBid(cid: string): void {
     this.ownBidSub?.unsubscribe();
+    if (!this.isValidAuctionId()) return;
     this.ownBidSub = this.auctionService.getOwnBid(cid, this.auctionId()).subscribe({
       next: bid => this.ownBid.set(bid),
       error: (err: unknown) => {
@@ -598,6 +616,9 @@ export class AuctionDetailStudentPageComponent {
           this.isExcluded.set(true);
           return;
         }
+        // When the auction detail itself failed or was not found, the screen already shows the
+        // error/empty state; do not stack a second toast on top of it.
+        if (this.auctionResource.error() || this.notFound()) return;
         this.toast.error(
           this.i18n.t(KEY + 'loadBidsFailedTitle'),
           this.i18n.t(KEY + 'loadBidsFailedDescription'),
@@ -704,6 +725,8 @@ export class AuctionDetailStudentPageComponent {
 
     this.backgroundRead = false;
     this.submitting.set(true);
+    // Flush the disabled state onto the bid button synchronously on the first click (zoneless).
+    this.cdr.detectChanges();
     const idempotencyKey = this.idempotencyKey ?? crypto.randomUUID();
     this.idempotencyKey = idempotencyKey;
     const request: AuctionBidRequest = { amount, idempotencyKey };
@@ -820,6 +843,7 @@ export class AuctionDetailStudentPageComponent {
 
     this.backgroundRead = false;
     this.submitting.set(true);
+    this.cdr.detectChanges();
     this.auctionService.withdrawBid(cid, this.auctionId()).subscribe({
       next: (res: AuctionBidWithdrawalResponse) => {
         if (this.isDestroyed) return;

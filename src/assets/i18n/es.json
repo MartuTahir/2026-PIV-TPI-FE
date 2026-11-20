@@ -9228,7 +9228,7 @@
       "list": {
         "defaultHeading": "Vitrinas",
         "defaultSubtitle": "Lo que cada curso puede comprar con sus monedas. Elegí uno para publicar o editar ofertas.",
-        "studentHeading": "Economía",
+        "studentHeading": "Tienda",
         "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
         "market": "Tienda",
         "scopeActive": "Activos",
@@ -9507,7 +9507,7 @@
       "loadFailedTitle": "No pudimos cargar las subastas",
       "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
       "loadBidsFailedTitle": "No pudimos cargar tus pujas",
-      "loadBidsFailedDescription": "Revisá tu conexión y actualizá la página.",
+      "loadBidsFailedDescription": "Intentá recargar la página.",
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
@@ -9583,7 +9583,8 @@
         "withdrawalFinal": "No podés volver a ofertar",
         "closes": "Cierre",
         "coins": "{{ amount }} monedas",
-        "coinsOne": "{{ amount }} moneda"
+        "coinsOne": "{{ amount }} moneda",
+        "noBase": "Sin base"
       },
       "detail": {
         "back": "Volver a subastas",
@@ -9641,7 +9642,9 @@
         "sending": "Puja enviada",
         "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
         "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta",
-        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo."
+        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo.",
+        "submitGeneric": "Pujar",
+        "raiseGeneric": "Mejorar mi puja"
       },
       "withdrawConfirm": {
         "title": "¿Retirar tu oferta?",
@@ -9651,7 +9654,8 @@
       },
       "withdrawSuccessRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso y puede demorar unos instantes.",
       "withdrawSuccessRebidDetail": "Tu oferta fue retirada y tus monedas ya se liberaron. Ya podés volver a ofertar.",
-      "withdrawSuccessRebidRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso; cuando se libere, vas a poder volver a ofertar."
+      "withdrawSuccessRebidRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso; cuando se libere, vas a poder volver a ofertar.",
+      "noBidsYet": "Sin pujas todavía"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -10965,7 +10969,7 @@
         "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
         "openFailedTitle": "No se pudo abrir el cofre",
         "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
-        "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
+        "announcementWon": "¡Felicitaciones! ¡Obtuviste {{ name }}, de rareza {{ rarity }}!",
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",

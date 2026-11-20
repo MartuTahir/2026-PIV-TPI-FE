@@ -362,8 +362,8 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
-  it('shows the "Economía" heading at /marketplace for a STUDENT', async () => {
-    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Economía');
+  it('shows the "Tienda" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Tienda');
   });
 
   it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {

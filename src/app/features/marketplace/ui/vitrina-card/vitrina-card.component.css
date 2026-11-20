@@ -55,7 +55,8 @@
   position: static;
 }
 
-.vit-name a {
+.vit-name a,
+.vit-title-text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -67,11 +68,22 @@
 }
 
 /* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
-.vit-name a::after {
+.vit-name a::after,
+.vit-stretched::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: var(--radius-card);
+}
+
+/* Keep the stretched CTA out of its own positioning context so `::after` spans the whole card. */
+.vit-card .vit-stretched {
+  position: static;
+}
+
+.vit-stretched:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .vit-name a:focus-visible {
@@ -81,6 +93,23 @@
 .vit-name a:focus-visible::after {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
+}
+
+.vit-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--accent-gold);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.vit-stock-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 /* Key figure: right under the name, in the accent color. */
@@ -342,7 +371,7 @@
     grid-area: meta;
   }
 
-  .is-list .vit-stock {
+  .is-list .vit-stock-slot {
     grid-area: stock;
   }
 

@@ -9228,7 +9228,7 @@
       "list": {
         "defaultHeading": "Storefronts",
         "defaultSubtitle": "What each course can buy with its coins. Choose one to publish or edit offers.",
-        "studentHeading": "Economy",
+        "studentHeading": "Shop",
         "studentSubtitle": "Each course has its own storefront and its own coins. Choose where you want to spend.",
         "market": "Shop",
         "scopeActive": "Active",
@@ -9507,7 +9507,7 @@
       "loadFailedTitle": "Could not load auctions",
       "loadFailedDescription": "An error occurred while loading open course auctions.",
       "loadBidsFailedTitle": "Could not load your bids",
-      "loadBidsFailedDescription": "Check your connection and refresh the page.",
+      "loadBidsFailedDescription": "Try refreshing the page.",
       "loadBidsPartialTitle": "Could not load some of your bids",
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
@@ -9583,7 +9583,8 @@
         "withdrawalFinal": "You cannot bid again",
         "closes": "Closes",
         "coins": "{{ amount }} coins",
-        "coinsOne": "{{ amount }} coin"
+        "coinsOne": "{{ amount }} coin",
+        "noBase": "No base"
       },
       "detail": {
         "back": "Back to auctions",
@@ -9641,7 +9642,9 @@
         "sending": "Bid sent",
         "outbid": "You were outbid. Bid again to get back to first place.",
         "excludedNotice": "You withdrew your bid and can no longer bid in this auction",
-        "refundPendingNotice": "The coins of your withdrawn bid are being returned. Once they are released, you can bid again."
+        "refundPendingNotice": "The coins of your withdrawn bid are being returned. Once they are released, you can bid again.",
+        "submitGeneric": "Place bid",
+        "raiseGeneric": "Raise my bid"
       },
       "withdrawConfirm": {
         "title": "Withdraw your bid?",
@@ -9651,7 +9654,8 @@
       },
       "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment.",
       "withdrawSuccessRebidDetail": "Your bid was withdrawn and your coins are already released. You can bid again now.",
-      "withdrawSuccessRebidRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing; once it is released, you will be able to bid again."
+      "withdrawSuccessRebidRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing; once it is released, you will be able to bid again.",
+      "noBidsYet": "No bids yet"
     },
     "orders": {
       "statusLabel": "Status",

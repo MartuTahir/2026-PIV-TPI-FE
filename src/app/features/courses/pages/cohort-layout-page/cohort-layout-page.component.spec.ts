@@ -793,18 +793,23 @@ describe('CohortLayoutPageComponent', () => {
       return layout.nativeElement as HTMLElement;
     }
 
-    it('mounts for a student on the course material', async () => {
+    it('mounts for a student on the course material without nesting a second <main> landmark', async () => {
       const page = await renderAt('/courses/cohort-300/general', true);
 
       expect(page.querySelector('app-course-agent-chat')).not.toBeNull();
-      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(true);
+      expect(page.querySelector('main')).toBeNull();
+      expect(page.querySelector('.cohort-main-body')?.classList.contains('has-agent-chat')).toBe(
+        true,
+      );
     });
 
     it('is not mounted on a challenge intro', async () => {
       const page = await renderAt('/courses/cohort-300/challenges/ch-1/intro', true);
 
       expect(page.querySelector('app-course-agent-chat')).toBeNull();
-      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(false);
+      expect(page.querySelector('.cohort-main-body')?.classList.contains('has-agent-chat')).toBe(
+        false,
+      );
     });
 
     it('is never mounted for a teacher', async () => {
