@@ -55,6 +55,7 @@ import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerCasinoSavedPlaysMock } from './casino-saved-plays-api.mjs';
+import { registerCasinoStudentMock } from './casino-student-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
 import { registerHelpManualMock } from './help-manual-api.mjs';
@@ -258,6 +259,9 @@ const CALIBRATION_WIRE =
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
 const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
+// Casino student & saved-plays routes speak true snake_case like tpi-market; Angular's
+// caseConverterInterceptor converts both directions (keeping `dealer_hits_soft_17` -> `dealerHitsSoft_17`).
+const CASINO_WIRE = /^\/api\/market\/courses\/[^/]+\/casino(\/|$)/;
 app.use((req, res, next) => {
   if (
     process.env.PRACTICAL_REVIEW_MOCK === '1' &&
@@ -269,6 +273,7 @@ app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
+  if (CASINO_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -1211,6 +1216,7 @@ registerLlmCalibrationMock(app, { requireSession });
 registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
 registerCasinoSavedPlaysMock(app, { requireSession });
+registerCasinoStudentMock(app, { requireSession });
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
