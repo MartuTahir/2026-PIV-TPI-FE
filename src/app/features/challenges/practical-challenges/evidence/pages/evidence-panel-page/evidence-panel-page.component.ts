@@ -1588,12 +1588,14 @@ export class EvidencePanelPageComponent {
   openReference(reference: EvidenceReference): void {
     const attemptId = this.intentoId();
     if (!attemptId || !EVIDENCE_UUID.test(reference.eventId)) return;
+    // error-toast-exempt: a failed read falls back to finding the event in the process (onTelemetryReference).
     this.service
       .readEvent(attemptId, reference.eventId)
       .pipe(
         switchMap(event =>
           event && reference.output && event.type === 'PTY_COMMAND'
-            ? this.service.readCommandOutput(attemptId, event).pipe(map(chunk => chunk ?? event))
+            ? // error-toast-exempt: a failed read falls back to finding the command in the process.
+              this.service.readCommandOutput(attemptId, event).pipe(map(chunk => chunk ?? event))
             : of(event),
         ),
         takeUntilDestroyed(this.destroyRef),
