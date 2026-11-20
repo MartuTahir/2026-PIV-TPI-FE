@@ -369,6 +369,10 @@ describe('ChatPanelPageComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    // The panel moves its full-screen <dialog> to the body of the document, which every spec of
+    // the test process shares, and does not take it back when it is destroyed: a later spec that
+    // reads the whole document would find this one's screen in it.
+    document.querySelectorAll('dialog.chat-expanded-overlay').forEach(dialog => dialog.remove());
   });
 
   it('loads the data once when the panel opens while idle', async () => {
