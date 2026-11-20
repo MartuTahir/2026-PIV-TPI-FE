@@ -40,7 +40,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  endOfTodayDateTimeValue,
+  formatInstant,
+  RegionalFormatService,
+} from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -916,6 +921,7 @@ export class GoalFormComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
 
   readonly courseId = input.required<string>();
   readonly initialGoal = input<GoalProfessorView | null | undefined>(null);
@@ -2038,9 +2044,16 @@ export class GoalFormComponent {
     return '';
   }
 
-  /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
+  /**
+   * The max closing date as the SYS-03 pattern writes it, read in the browser's time zone: the
+   * zone of the `datetime-local` picker whose limit it names. SYS-02 is for the texts that
+   * describe a moment (the review summary, the goal card), not for the text that explains the
+   * picker, or the same limit would show two different hours.
+   */
   private formattedMaxClosesAt(): string {
-    return this.format.dateTime(this.maxClosesAt());
+    const { dateTimeFormat, numberLocale } = this.systemSettings.settings();
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return formatInstant(this.maxClosesAt(), dateTimeFormat, numberLocale, browserZone);
   }
 
   /**
