@@ -2094,14 +2094,20 @@ describe('PlayComponent', () => {
           confirms.push(onOk ?? ((): void => undefined));
         });
       const chest = chestOf('u1-a1', 'u1');
+      const element = await walkUpTo(fixture, chest);
+      const nodeStatus = (): string =>
+        element.querySelector('.node-status-badge')?.textContent?.trim() ?? '';
       expect(component.visitedIds()).not.toContain('u1-a1');
+      expect(nodeStatus()).toBe('Pendiente de lectura');
 
       component.startReading(chest);
       component.finishReading();
+      fixture.detectChanges();
 
       // The POST has not answered: nothing says it was read yet.
       expect(markContentRead).toHaveBeenCalledTimes(1);
       expect(component.visitedIds()).not.toContain('u1-a1');
+      expect(nodeStatus()).toBe('Pendiente de lectura');
 
       // It failed (the store says why): finishing the reading again registers it again.
       component.startReading(chest);
@@ -2109,7 +2115,9 @@ describe('PlayComponent', () => {
       expect(markContentRead).toHaveBeenCalledTimes(2);
 
       confirms[1]();
+      fixture.detectChanges();
       expect(component.visitedIds()).toContain('u1-a1');
+      expect(nodeStatus()).toBe('Leído');
     });
 
     it('says a tower without a challenge is not available instead of playing a local quiz', async () => {
