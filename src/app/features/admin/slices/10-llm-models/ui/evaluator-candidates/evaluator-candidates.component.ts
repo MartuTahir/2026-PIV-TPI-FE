@@ -76,6 +76,7 @@ export class EvaluatorCandidatesComponent {
         for (const item of slots) {
           if (item.role !== 'candidate' || this.asked.has(item.id)) continue;
           this.asked.add(item.id);
+          // error-toast-exempt: el conteo de cursos es secundario; si falla, se muestra solo «Candidato para la organización».
           this.models.calibratedCourses(item.id).subscribe({
             next: count => this.courses.update(current => ({ ...current, [item.id]: count })),
             error: () => this.asked.delete(item.id),
