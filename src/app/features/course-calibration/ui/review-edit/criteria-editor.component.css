@@ -83,7 +83,7 @@
   max-inline-size: 12rem;
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .fields {
     grid-template-columns: 1fr;
   }
