@@ -2758,6 +2758,30 @@ describe('PlayComponent', () => {
       );
     });
 
+    it('names the required unit in the node details dialog (#2733)', async () => {
+      const seed = roadmapSeed();
+      seed.sections[1].name = 'Required architecture unit';
+      const exam = seed.sections[0].activities.find(activity => activity.type === 'boss')!;
+      exam.rule = {
+        op: 'AND',
+        operands: [{ elementId: seed.sections[1].id, elementType: 'SECTION' }],
+      };
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      const fixture = await openSection('u1');
+      const details = panelOf(fixture)?.querySelector<HTMLButtonElement>(
+        `[data-node-id="${exam.id}"] .node-details`,
+      );
+      expect(details).not.toBeNull();
+      details!.click();
+      fixture.detectChanges();
+      const text =
+        html(fixture).querySelector('app-node-menu-detail app-missing-rule')?.textContent ?? '';
+      expect(text).toContain('Requiere:');
+      expect(text).toContain('Te falta: Required architecture unit');
+      expect(text).not.toContain('otro nodo');
+      expect(text).not.toContain(seed.sections[1].id);
+    });
+
     it('blocks a unit whose own rules are not met, reaching it by URL too', async () => {
       // The backend never reports `unit_prerequisite_pending`: the lock is derived on the front.
       const rule = roadmapSeed();

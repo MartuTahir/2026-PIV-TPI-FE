@@ -224,7 +224,7 @@ import {
   loadUnitContentFromRoadmapRead,
   loadUnitContentFromRoadmap,
   unitNodeEntriesOf,
-  visibleNodeNamesOf,
+  visibleRuleNamesOf,
   type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 
@@ -1203,9 +1203,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return result;
   });
-  /** Names of the nodes of every unit the student can see, so a rule can name one of another unit. */
+  /** Names of visible nodes, units and subsections for both the node list and its detail dialog. */
   protected readonly visibleNodeNames = computed(() =>
-    visibleNodeNamesOf(this.store.sections(), this.store.progress()),
+    visibleRuleNamesOf(this.store.sections(), this.store.progress()),
   );
   /** Node highlighted by the unit list; null when pointer and focus leave it. */
   protected readonly hoveredNode = signal<string | null>(null);
