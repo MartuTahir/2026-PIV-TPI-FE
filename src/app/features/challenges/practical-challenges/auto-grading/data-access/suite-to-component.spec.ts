@@ -53,6 +53,18 @@ describe('syncSuiteToComponent', () => {
     expect(syncSuiteToComponent(HEADER + SUITES, FILES)).toBe(HEADER + SUITES + MAP);
   });
 
+  // Java + JavaScript and Java + TypeScript share the path: only the extension of the Vitest file changes.
+  it.each(['test.js', 'test.ts', 'spec.js', 'spec.ts', 'test.mts'])(
+    'maps the frontend suite of a Java challenge whose frontend test is a .%s file',
+    extension => {
+      const file = `tests/hidden/bug-fix.${extension}`;
+      const files = [...FILES.slice(0, 3), { path: `tests/components/web/${file}`, content: '' }];
+      const suites = SUITES.replace('tests/hidden/bug-fix.test.js', file);
+
+      expect(syncSuiteToComponent(HEADER + suites, files)).toBe(HEADER + suites + MAP);
+    },
+  );
+
   it('leaves a file whose map already says the same untouched, however it is written', () => {
     const flow = `${HEADER}${SUITES}suite_to_component: {frontend: web, backend: api}\n`;
 

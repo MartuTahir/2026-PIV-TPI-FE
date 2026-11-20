@@ -114,6 +114,41 @@ describe('fitSampleToComposition', () => {
     });
   });
 
+  // The two composed bug-fixing types of the issue, laid out as the backend seeds them: the Java project
+  // under components/api and the frontend graded by its own stack.
+  describe.each([
+    { language: 'JavaScript', stack: 'javascript-frontend', test: 'bug-fix.test.js' },
+    { language: 'TypeScript', stack: 'typescript-frontend', test: 'bug-fix.test.ts' },
+  ])('for a Java + $language challenge', ({ stack, test }) => {
+    const seeded: readonly WorkspaceFileDto[] = [
+      {
+        path: COMPOSITION,
+        content: JSON.stringify({
+          composition_version: 2,
+          components: [
+            { id: 'api', function: 'BACKEND', root: 'components/api' },
+            { id: 'web', function: 'FRONTEND', root: 'frontend', stack_id: stack },
+          ],
+        }),
+      },
+      { path: EVALUATION, content: selecting('api', 'web') },
+      { path: `tests/components/web/tests/hidden/${test}`, content: "it('ok', () => {});" },
+      { path: GRADING, content: 'schemaVersion: 1\nprofile: java21-junit\nsuites: []\n' },
+    ];
+
+    it('grades the frontend test and maps every suite to its component', () => {
+      const fitted = fitSampleToComposition(seeded, sample);
+      const grading = gradingOf(fitted);
+
+      expect(paths(fitted)).toContain(BACKEND_TEST);
+      expect(paths(fitted)).toContain(`tests/components/web/tests/hidden/${test}`);
+      expect(grading).toContain(`- tests/hidden/${test}`);
+      expect(grading).toMatch(
+        /\nsuite_to_component:\n {2}boundary: api\n {2}rules: api\n {2}frontend: web\n$/,
+      );
+    });
+  });
+
   describe('when the evaluation leaves out a frontend that has a stack', () => {
     const backendOnly = draftSelecting(selecting('api'));
 
