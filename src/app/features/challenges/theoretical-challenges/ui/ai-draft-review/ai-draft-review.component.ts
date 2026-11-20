@@ -370,7 +370,9 @@ export class AiDraftReviewComponent {
 
   protected readonly busyIds = signal<ReadonlySet<string>>(new Set());
   protected readonly actionError = signal<string | null>(null);
-  readonly adding = signal(false);
+  private readonly addingState = signal(false);
+  /** Whether the approved questions are being added; the parent only reads it. */
+  readonly adding = this.addingState.asReadonly();
   protected readonly addError = signal<string | null>(null);
   private readonly progress = signal<AiQuizProgress | null>(null);
 
@@ -455,18 +457,18 @@ export class AiDraftReviewComponent {
   /** Adds the approved questions: the rest is left out of the set and never reaches the bank. */
   protected add(): void {
     if (this.adding() || this.approved() === 0) return;
-    this.adding.set(true);
+    this.addingState.set(true);
     this.addError.set(null);
     this.progress.set(null);
     this.subscription = this.aiQuiz
       .addApproved(this.cohortId(), this.draft().requestId, step => this.progress.set(step))
       .subscribe({
         next: result => {
-          this.adding.set(false);
+          this.addingState.set(false);
           this.added.emit(result);
         },
         error: (error: unknown) => {
-          this.adding.set(false);
+          this.addingState.set(false);
           this.addError.set(aiQuizErrorView(error, this.t).message);
         },
       });
@@ -487,6 +489,9 @@ export class AiDraftReviewComponent {
    * does. Emits `added` once they are in the bank.
    */
   addPicked(): void {
+    // ponytail: one review call per changed question, in series (only those whose status differs;
+    // an unticked one goes back to PENDING so `addApproved` leaves it out). A batch review endpoint
+    // would make this a single round trip.
     if (this.adding()) return;
     const { requestId } = this.draft();
     const cohortId = this.cohortId();
@@ -495,7 +500,7 @@ export class AiDraftReviewComponent {
         this.picked().has(line.question.id) && line.approvable ? 'APPROVED' : 'PENDING';
       return line.question.reviewStatus === status ? [] : [{ id: line.question.id, status }];
     });
-    this.adding.set(true);
+    this.addingState.set(true);
     this.addError.set(null);
     this.progress.set(null);
     const reviews$: Observable<unknown> = changes.length
@@ -525,11 +530,11 @@ export class AiDraftReviewComponent {
       )
       .subscribe({
         next: result => {
-          this.adding.set(false);
+          this.addingState.set(false);
           this.added.emit(result);
         },
         error: (error: unknown) => {
-          this.adding.set(false);
+          this.addingState.set(false);
           this.addError.set(aiQuizErrorView(error, this.t).message);
         },
       });

@@ -1262,7 +1262,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed] ??
       CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed.toLowerCase()] ??
       CHALLENGE_DIFFICULTY_BY_ALIAS[trimmed.toUpperCase()];
-    return mapped ? baseXpFor(this.courseXp(), mapped) : null;
+    // The same fallback as the difficulty buttons, so both show a value when the course has none.
+    return mapped
+      ? (baseXpFor(this.courseXp(), mapped) ?? FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(mapped)])
+      : null;
   };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
@@ -2216,10 +2219,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     if (this.step() !== 'content' || this.triedStep() !== 'content') return '';
     if (!this.rulesInWizard() || !this.composesQuiz() || this.contentStepValid()) return '';
-    return this.i18n.t(
-      this.contentState() === 'empty'
-        ? 'challengeNodeCreate.content.missing.questions'
-        : 'challengeNodeCreate.content.missing.points',
+    if (this.contentState() === 'empty') {
+      return this.i18n.t('challengeNodeCreate.content.missing.questions');
+    }
+    // The quiz says what is wrong (a score, but also a random draw), instead of always naming scores.
+    return (
+      this.composer()?.contentProblem()?.text ??
+      this.i18n.t('challengeNodeCreate.content.missing.points')
     );
   });
   /** Why «Contenido» cannot go on yet, once the teacher tried: a practical challenge still to generate or save. */
@@ -3627,7 +3633,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** What to fix on the wizard's «Reglas» before going on, beside «Siguiente» (Figma 2.4b). */
   readonly rulesMissingHint = computed(() => {
     this.i18n.lang();
-    if (this.step() !== 'rules' || !this.rulesInWizard() || this.rulesStepValid()) return '';
+    if (this.step() !== 'rules' || this.triedStep() !== 'rules') return '';
+    if (!this.rulesInWizard() || this.rulesStepValid()) return '';
     if (this.form.approvalThresholdError()) {
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
     }

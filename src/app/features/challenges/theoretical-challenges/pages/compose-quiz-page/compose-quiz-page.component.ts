@@ -1285,7 +1285,8 @@ export class ComposeQuizPageComponent {
 
   // The bank panel shows a failed read in its own error state.
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    this.bankOpen() || this.addOpen()
+    // The panel asks for the bank only on its «Banco» tab, not while the teacher is writing.
+    this.bankOpen() || (this.addOpen() && this.addTab() === 'bank')
       ? withSkipErrorToast(
           bankPageRequest({
             type: this.bankType(),
@@ -2384,6 +2385,8 @@ export class ComposeQuizPageComponent {
    */
   private createInBank(request: TheoryItemRequest, cohortId: string, closed: boolean): void {
     const requestedChallengeId = this.challengeId();
+    // Where the question goes is decided when it is asked for, not when the answer comes back.
+    const intoPanel = this.addOpen();
     this.bankCreateError.set('');
     this.bankFailed.set(null);
     this.bankCreating.update(count => count + 1);
@@ -2395,7 +2398,7 @@ export class ComposeQuizPageComponent {
           this.bankCreating.update(count => count - 1);
           if (this.challengeId() !== requestedChallengeId) return;
           this.bank.reload();
-          if (this.addOpen()) {
+          if (intoPanel) {
             // From the panel's bank: the question waits in «Elegidas», ticked, as the bank's own.
             this.bankChecked.update(values =>
               new Map(values).set(item.itemVersionId, { ...item, usedInContents: 0 }),

@@ -1817,8 +1817,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
       for (const invalid of ['150', '-5', '60.5', '']) {
         page.form.approvalThreshold.set(invalid);
         expect(page.nextBlocked()).toBe(false);
-        expect(page.rulesMissingHint()).toBe('Revisá la nota para aprobar.');
+        // It waits for the attempt, like the hints of the other steps.
         page.next();
+        expect(page.rulesMissingHint()).toBe('Revisá la nota para aprobar.');
         expect(page.step()).toBe('rules');
       }
 
@@ -4833,7 +4834,8 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
     expect(page.step()).toBe('content');
     expect(warning).not.toHaveBeenCalled();
-    expect(page.quizMissingHint()).toBe('Revisá los puntajes.');
+    // It says what the quiz says is wrong, not always «puntajes».
+    expect(page.quizMissingHint()).toBe('Faltan 20 puntos');
   });
 
   it('places the steps below the header and Cancel first in the footer', () => {
@@ -4971,6 +4973,8 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     page.form.type.set('PRACTICAL');
     page.next();
     page.form.approvalThreshold.set('150');
+    expect(host().querySelector('[data-testid="rules-missing-hint"]')).toBeNull();
+    page.next();
     fixture.detectChanges();
 
     expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
@@ -5732,7 +5736,13 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
       host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
     ).find(element => element.label === 'Modo examen');
     expect(exam).toBeDefined();
-    expect(exam!.closest('.cn-prereq-foot')).not.toBeNull();
+    // Outside the inert box: an exam needs no prerequisite, so it is reachable without any.
+    expect(exam!.closest('.cn-exam-row')).not.toBeNull();
+    expect(box!.contains(exam!)).toBe(false);
+    expect(exam!.closest('[inert]')).toBeNull();
+    page.setExamMode(true);
+    expect(page.prerequisitesOn()).toBe(false);
+    expect(page.examOn()).toBe(true);
     expect(host.querySelector('.cn-course-checks generic-switch')).toBeNull();
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
@@ -5773,6 +5783,35 @@ describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
     fixture.detectChanges();
     page.source.set('existing');
   }
+
+  // Creating never blocks «Siguiente» (the wizard says what is missing), but editing a node does.
+  it('blocks «Siguiente» on the challenge step of an edited node while its data is invalid', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.source.set('new');
+    page.form.title.set('');
+    page.change('challenge');
+
+    expect(page.step()).toBe('challenge');
+    expect(page.nextBlocked()).toBe(true);
+
+    page.form.title.set('Parcial');
+    page.form.type.set('THEORETICAL');
+    expect(page.nextBlocked()).toBe(false);
+  });
+
+  it('blocks «Siguiente» on the rules of an edited node while the pass mark is invalid', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.source.set('new');
+    page.change('rules');
+    page.form.approvalThreshold.set('150');
+
+    expect(page.step()).toBe('rules');
+    expect(page.rulesInWizard()).toBe(false);
+    expect(page.nextBlocked()).toBe(true);
+
+    page.form.approvalThreshold.set('60');
+    expect(page.nextBlocked()).toBe(false);
+  });
 
   it('warns about another node while editing a node with unlocked identity', () => {
     editNode('own-challenge', 'other-challenge');

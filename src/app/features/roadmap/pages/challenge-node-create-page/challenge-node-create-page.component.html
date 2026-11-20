@@ -720,7 +720,12 @@
                     @if (examTimeMissing()) {
                       <p class="cn-rule-error" role="alert">
                         <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
-                        <button genericButton variant="link" type="button" (click)="goTo(1)">
+                        <button
+                          genericButton
+                          variant="link"
+                          type="button"
+                          (click)="change('rules')"
+                        >
                           {{ 'challengeNodeCreate.course.examGoToRules' | t }}
                         </button>
                       </p>
@@ -764,16 +769,20 @@
                                   (valueChange)="setPrerequisiteMode($event)"
                                 />
                               </div>
-                              <generic-switch
-                                class="cn-exam-switch"
-                                [label]="'challengeNodeCreate.course.examMode' | t"
-                                [checked]="examOn()"
-                                [disabled]="saving() || !examAvailable()"
-                                (checkedChange)="setExamMode($event)"
-                              />
                             </div>
                           </div>
                         </generic-disclosure>
+                      </div>
+                      <!-- Outside the box: an exam needs no prerequisite, so «Sin prerrequisitos»
+                           must not lock it. -->
+                      <div class="cn-exam-row">
+                        <generic-switch
+                          class="cn-exam-switch"
+                          [label]="'challengeNodeCreate.course.examMode' | t"
+                          [checked]="examOn()"
+                          [disabled]="saving() || !examAvailable()"
+                          (checkedChange)="setExamMode($event)"
+                        />
                       </div>
                     }
                   </div>
@@ -895,7 +904,12 @@
                           @if (examTimeMissing()) {
                             <p class="cn-rule-error" role="alert">
                               <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
-                              <button genericButton variant="link" type="button" (click)="goTo(1)">
+                              <button
+                                genericButton
+                                variant="link"
+                                type="button"
+                                (click)="change('rules')"
+                              >
                                 {{ 'challengeNodeCreate.course.examGoToRules' | t }}
                               </button>
                             </p>

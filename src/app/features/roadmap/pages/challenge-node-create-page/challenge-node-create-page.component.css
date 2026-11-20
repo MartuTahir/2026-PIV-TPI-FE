@@ -1140,8 +1140,14 @@ app-challenge-node-create-page {
     gap: var(--space-2) var(--space-4);
   }
 
-  .cn-prereq-foot .cn-exam-switch {
+  .cn-prereq-foot .cn-exam-switch,
+  .cn-exam-row .cn-exam-switch {
     width: auto;
+  }
+
+  .cn-exam-row {
+    display: flex;
+    justify-content: flex-end;
   }
 
   /* «Tiene que completar» beside two equal buttons, about 16rem in all (Figma 2.7b). */
