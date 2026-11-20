@@ -515,10 +515,59 @@ describe('CohortGeneralPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({
-        queryParams: { action: null, sectionId: null },
+        queryParams: { action: null, sectionId: null, recoveryReview: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       }),
+    );
+  });
+
+  it('reviews the pending recoveries when it comes from an import report, and consumes the intent', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ recoveryReview: '1' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of([job as RecoveryJob]));
+    TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
+
+    const fromImport = TestBed.createComponent(CohortGeneralPageComponent);
+    fromImport.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { action: null, sectionId: null, recoveryReview: null },
+        replaceUrl: true,
+      }),
+    );
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ recoveryJobId: 'job-1' }) as unknown,
+      }),
+    );
+  });
+
+  it('does not open the recovery review without the import intent', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
+
+    const plain = TestBed.createComponent(CohortGeneralPageComponent);
+    plain.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.anything(),
     );
   });
 

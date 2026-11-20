@@ -120,6 +120,12 @@ const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
  */
 const COURSE_SETTINGS_INTEGRATIONS_FRAGMENT = 'integrations';
 
+/**
+ * Query param the link to the course carries after an import: the course page then reviews the life
+ * recovery jobs the roadmap queued for the new course, wherever the import was started.
+ */
+export const COURSE_IMPORT_RECOVERY_REVIEW_PARAM = 'recoveryReview';
+
 /** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
 const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
 
@@ -239,6 +245,10 @@ export class CourseImportRunComponent implements OnInit {
     () => this.elements().filter(element => element.status === 'done').length,
   );
   readonly cohortId = computed(() => this.state().cohortId ?? '');
+  /** The course opens its life recovery review: the roadmap may have queued jobs for it. */
+  readonly courseLinkParams: Readonly<Record<string, string>> = {
+    [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: '1',
+  };
 
   /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
   readonly gitPause = computed<'course' | 'professor' | null>(() => {

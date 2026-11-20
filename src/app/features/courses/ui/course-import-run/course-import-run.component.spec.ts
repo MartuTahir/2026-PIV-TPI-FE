@@ -556,6 +556,8 @@ describe('CourseImportRunComponent', () => {
     );
     // The link opens the settings with the integrations section expanded.
     expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings#integrations'))).toBe(true);
+    // The course link asks the course to review the recoveries the roadmap queued for it.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1?recoveryReview=1'))).toBe(true);
     // Its practical waits for GitHub too: it is not reported as a repository that failed.
     expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
     expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');

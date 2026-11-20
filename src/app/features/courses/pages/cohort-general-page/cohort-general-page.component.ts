@@ -109,7 +109,10 @@ import {
   buildExpectedSteps,
   documentOfPayload,
 } from '../../data-access/course-import/course-import.mapper';
-import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
+import {
+  COURSE_IMPORT_RECOVERY_REVIEW_PARAM,
+  CourseImportRunComponent,
+} from '../../ui/course-import-run/course-import-run.component';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -1147,6 +1150,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       // visit to the same address: a reload, the history, or the redirect back from sign-in.
       this.clearIntentParams();
     }
+    // Coming from an import report (started here or from the course list): the recovery jobs the
+    // roadmap queued for the course are reviewed one after another. One-shot too.
+    if (qp.get(COURSE_IMPORT_RECOVERY_REVIEW_PARAM) === '1') {
+      this.recoveryQueuePending.set(true);
+      this.clearIntentParams();
+    }
 
     // The primary roadmap of whoever does not edit (the student, a read-only professor, any viewer
     // of an archived cohort) is read as soon as the course is known, in parallel with the
@@ -1602,7 +1611,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private clearIntentParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { action: null, sectionId: null },
+      queryParams: { action: null, sectionId: null, [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
