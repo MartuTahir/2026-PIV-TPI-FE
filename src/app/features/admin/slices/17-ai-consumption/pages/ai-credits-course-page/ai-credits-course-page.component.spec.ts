@@ -18,29 +18,36 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 import course from '../../testing/credits/course-summary.json';
-import policy from '../../testing/credits/admin-policy.json';
 import { budgetFixture, poolFixture } from '../../testing/course-budget.fixture';
 import { AiCreditsCoursePageComponent } from './ai-credits-course-page.component';
+import { en, es, pt } from '../../../../../../core/i18n/dictionaries.testing';
 
 const COURSE = course.course_cohort_id;
 const SUMMARY_URL = `/api/llm/courses/${COURSE}/ai-consumption/credits`;
-const POLICY_URL = '/api/llm/admin/consumption/credit-policy';
-const ZERO = { usd: '0.00000000', credits: '0', exact_credits: '0.000' };
 
 describe('AiCreditsCoursePageComponent', () => {
   let fixture: ComponentFixture<AiCreditsCoursePageComponent>;
   let http: HttpTestingController;
 
-  function setup(query: Record<string, string> = {}, route?: object): void {
+  function setup(
+    query: Record<string, string> = {},
+    route?: object,
+    dictionary: Record<string, string> = {},
+  ): void {
     TestBed.configureTestingModule({
       imports: [AiCreditsCoursePageComponent],
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        provideFakeI18n(),
+        provideFakeI18n(dictionary),
         provideSystemSettingsTesting(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability !== 'readCourseCreditFunding',
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: route ?? { snapshot: { queryParamMap: convertToParamMap(query) } },
@@ -84,10 +91,19 @@ describe('AiCreditsCoursePageComponent', () => {
         request.request.url.endsWith('/credits') ? poolFixture(cohort) : budgetFixture(cohort),
       );
     }
+    // Market cannot sell in these courses: their pools answer 404.
+    for (const request of http.match(candidate => candidate.url.endsWith('/market/pools')))
+      if (!request.cancelled)
+        request.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
   }
 
   async function settle(): Promise<void> {
+    for (let round = 0; round < 4; round++) {
+      step();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
     await fixture.whenStable();
     step();
   }
@@ -98,6 +114,21 @@ describe('AiCreditsCoursePageComponent', () => {
 
   function expectOne(url: string): TestRequest {
     return http.expectOne(request => request.url === url);
+  }
+
+  /** Opens the usage detail of the course ("Consumo por curso"), which shows cost and features. */
+  function setupUsageDetail(): void {
+    setup(
+      {},
+      {
+        snapshot: {
+          data: { usageDetail: true },
+          paramMap: convertToParamMap({ courseId: COURSE }),
+          queryParamMap: convertToParamMap({}),
+        },
+        paramMap: new BehaviorSubject(convertToParamMap({ courseId: COURSE })),
+      },
+    );
   }
 
   it('follows the course of the URL in the usage detail when the router reuses the screen', async () => {
@@ -134,137 +165,94 @@ describe('AiCreditsCoursePageComponent', () => {
     http.expectNone(() => true);
   });
 
-  it('shows the course added up: accounts, balance as sent, usage and features', async () => {
+  it('shows only the course credits on Credits: no student balances, policy nor V2 panel', async () => {
     setup({ course: COURSE });
+    await settle();
+    http.expectNone(SUMMARY_URL);
+    http.expectNone('/api/llm/admin/consumption/credit-policy');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-course-budget-manager')).not.toBeNull();
+    expect(host.querySelector('app-course-credit-economy-admin')).toBeNull();
+    expect(host.querySelector('app-consumption-state')).toBeNull();
+    expect(text()).not.toContain('admin.aiConsumption.credits.policy');
+    expect(text()).not.toContain('admin.aiConsumption.credits.course.balanceTitle');
+  });
+
+  it('shows the usage detail added up: usage and features', async () => {
+    setupUsageDetail();
     const request = expectOne(SUMMARY_URL);
     expect(request.request.params.keys()).toEqual([]);
     request.flush(course);
     await settle();
 
     const page = fixture.componentInstance;
-    expect(text()).toContain('admin.aiConsumption.credits.course.accounts');
-    expect(text()).toContain('42.000');
-    expect(page.balanceIsZero()).toBe(false);
-    expect(page.noAccounts()).toBe(false);
-    // The pending attempt is a quality warning visible while the breakdown is closed.
-    expect(page.qualityWarnings()).toEqual([{ key: 'pending', count: 1 }]);
     // An incomplete cost shows its known part, marked incomplete, never as the full cost.
     expect(page.physicalCost()).toEqual({
       value: creditUsdText('0.06010000', 'es-AR', ''),
       complete: false,
+      unpriced: false,
     });
     expect(page.features().map(feature => feature.key)).toEqual(
       course.physical.domains.map(group => group.key ?? ''),
     );
     expect(text()).not.toContain('aiCredits.');
-    http.expectNone(POLICY_URL);
   });
 
-  it('shows only the empty state when no accounts or financial amounts are recorded', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({
-      ...course,
-      financial: {
-        ...course.financial,
-        student_accounts: 0,
-        balance: Object.fromEntries(Object.keys(course.financial.balance).map(key => [key, ZERO])),
-      },
-    });
-    await settle();
-    expect(fixture.componentInstance.balanceIsZero()).toBe(true);
-    expect(fixture.componentInstance.noAccounts()).toBe(true);
-    expect(text()).toContain('admin.aiConsumption.credits.course.noAccountsTitle');
-    const section = (fixture.nativeElement as HTMLElement).querySelector(
-      '[aria-labelledby="ai-credits-balance-title"]',
-    )!;
-    expect(section.querySelector('app-admin-credit-amount')).toBeNull();
-    expect(section.querySelector('generic-disclosure')).toBeNull();
-  });
+  it('unpricedCost_inAFeatureWithNothingPriced_readsUnpricedInsteadOfZero', async () => {
+    // GIVEN the practical grader used a model without a price: cost null, nothing known
+    setupUsageDetail();
 
-  it('keeps zero balances directly visible when student accounts exist', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({
-      ...course,
-      financial: {
-        ...course.financial,
-        balance: Object.fromEntries(Object.keys(course.financial.balance).map(key => [key, ZERO])),
-      },
-    });
-    await settle();
-    const section = (fixture.nativeElement as HTMLElement).querySelector(
-      '[aria-labelledby="ai-credits-balance-title"]',
-    )!;
-    expect(section.querySelectorAll('app-admin-credit-amount')).toHaveLength(5);
-    expect(section.querySelector('generic-disclosure')).toBeNull();
-    // The rounded credits, never three zero decimals that would read as thousands.
-    expect(section.textContent).toContain(' 0 ');
-    expect(section.textContent).not.toContain('0,000');
-    expect(text()).not.toContain('admin.aiConsumption.credits.course.noAccountsTitle');
-  });
-
-  it('does not hide reported financial amounts when the account count is zero', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({
-      ...course,
-      financial: { ...course.financial, student_accounts: 0 },
-    });
-    await settle();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('app-admin-credit-amount'),
-    ).toHaveLength(5);
-    expect(text()).toContain('42.000');
-    expect(text()).not.toContain('42.000,000');
-  });
-
-  it('warns about a required amount that came as null and never shows it as zero', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({
-      ...course,
-      financial: {
-        ...course.financial,
-        balance: { ...course.financial.balance, available: null },
-      },
-    });
-    await settle();
-    expect(fixture.componentInstance.discrepancies()).toEqual(['balance.available']);
-    expect(text()).toContain('admin.aiConsumption.credits.summary.discrepancyTitle');
-    expect(text()).toContain('admin.aiConsumption.credits.amount.unknown');
-  });
-
-  it('never shows the recorded totals nor the shortfall, so a null one is no discrepancy', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({
-      ...course,
-      financial: {
-        ...course.financial,
-        balance: { ...course.financial.balance, commitment_shortfall: null },
-        recorded_totals: { ...course.financial.recorded_totals, top_ups: null },
-      },
-    });
-    await settle();
-    expect(fixture.componentInstance.discrepancies()).toEqual([]);
-    expect(text()).not.toContain('admin.aiConsumption.credits.totals');
-    expect(text()).not.toContain('admin.aiConsumption.credits.balance.commitmentShortfall');
-    expect(text()).not.toContain('admin.aiConsumption.credits.summary.discrepancyTitle');
-  });
-
-  it.each([401, 403, 503])('shows no course data after a %i', async status => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({ status }, { status, statusText: 'Error' });
-    await settle();
-    expect(fixture.componentInstance.summaryData()).toBeUndefined();
-    expect(text()).not.toContain('42.000');
-  });
-
-  it('reads the summary again on retry, and only the summary', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush({ status: 503 }, { status: 503, statusText: 'Unavailable' });
-    await settle();
-    fixture.componentInstance.reloadSummary();
-    step();
+    // WHEN
     expectOne(SUMMARY_URL).flush(course);
     await settle();
-    expect(text()).toContain('42.000');
+
+    // THEN its row names it as unpriced; the tutor keeps its exact cost
+    const rows = fixture.componentInstance.features();
+    const grader = rows.find(row => row.key === 'practical_grader');
+    const tutor = rows.find(row => row.key === 'tutor');
+    expect(grader?.cost).toBe('admin.aiConsumption.credits.course.costUnpriced');
+    expect(grader?.cost).not.toContain('0,00');
+    expect(tutor?.cost).toBe(creditUsdText('0.06000000', 'es-AR', ''));
+  });
+
+  it('unpricedCost_inTheTotalOfThePeriod_readsUnpricedWithItsReason', async () => {
+    // GIVEN a period where no attempt could be priced
+    setupUsageDetail();
+    const unpriced = structuredClone(course);
+    unpriced.physical.totals.costs = {
+      ...unpriced.physical.totals.costs,
+      cost_usd: null,
+      known_cost_usd: '0.00000000',
+    };
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush(unpriced);
+    await settle();
+
+    // THEN the total is not a zero and says why; "incomplete" is for a known part
+    expect(fixture.componentInstance.physicalCost()).toEqual({
+      value: 'admin.aiConsumption.credits.course.costUnpriced',
+      complete: false,
+      unpriced: true,
+    });
+    expect(text()).toContain('admin.aiConsumption.credits.course.costUnpricedHint');
+    expect(text()).not.toContain('admin.aiConsumption.credits.course.costIncomplete');
+  });
+
+  it('featuresTable_saysItCountsAttempts_notTheCallsOfTheFeaturesScreen', async () => {
+    // GIVEN
+    setupUsageDetail();
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+
+    // THEN the measure is named next to the table, in the three languages
+    expect(text()).toContain('admin.aiConsumption.credits.course.attemptsNote');
+    expect(es.admin.aiConsumption.credits.course.attemptsNote).toContain('«Intentos»');
+    expect(es.admin.aiConsumption.credits.course.attemptsNote).toContain('«Llamadas»');
+    expect(en.admin.aiConsumption.credits.course.attemptsNote).toContain('Attempts');
+    expect(pt.admin.aiConsumption.credits.course.attemptsNote).toContain('«Tentativas»');
   });
 
   it('puts the ghost clear before the primary apply in the period filter', async () => {
@@ -296,7 +284,7 @@ describe('AiCreditsCoursePageComponent', () => {
   });
 
   it('rejects half a period and sends a valid one', async () => {
-    setup({ course: COURSE });
+    setupUsageDetail();
     expectOne(SUMMARY_URL).flush(course);
     await settle();
 
@@ -317,35 +305,14 @@ describe('AiCreditsCoursePageComponent', () => {
     await settle();
   });
 
-  it('says the conversion from the summary and reads the full policy only when opened', async () => {
-    setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush(course);
-    await settle();
-    expect(text()).toContain('admin.aiConsumption.credits.policy.conversionValue');
-    http.expectNone(POLICY_URL);
-
-    fixture.componentInstance.policyOpen.set(true);
-    step();
-    expectOne(POLICY_URL).flush(policy);
-    await settle();
-    expect(text()).toContain('exact_credits = usd * 100000');
-    expect(
-      fixture.componentInstance
-        .policyItems(fixture.componentInstance.policyData()!)
-        .map(item => item.label),
-    ).not.toContain('admin.aiConsumption.credits.policy.roundingOf.amounts');
-    expect(text()).not.toContain('admin.aiConsumption.credits.policy.roundingOf');
-  });
-
   it('ignores the student of an old link and drops it from the URL', async () => {
     setup({ course: COURSE, student: '33333333-3333-4333-8333-333333333333' });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-    expectOne(SUMMARY_URL).flush(course);
     http.expectNone(request => request.url.includes('/admin/consumption/credits'));
     await settle();
     fixture.componentInstance.selectCourse(COURSE);
     step();
-    expect(fixture.componentInstance.summaryData()?.courseCohortId).toBe(COURSE);
+    expect(fixture.componentInstance.courseCohortId()).toBe(COURSE);
     // No navigation of the page ever puts a student back in the URL.
     const students = navigate.mock.calls.map(
       ([, extras]) => (extras?.queryParams as Record<string, unknown> | undefined)?.['student'],
@@ -355,16 +322,11 @@ describe('AiCreditsCoursePageComponent', () => {
 
   it('reads another course when it is picked', async () => {
     setup({ course: COURSE });
-    expectOne(SUMMARY_URL).flush(course);
     await settle();
     const other = '22222222-0000-4000-8000-000000000000';
     fixture.componentInstance.selectCourse(other);
-    step();
-    expectOne(`/api/llm/courses/${other}/ai-consumption/credits`).flush({
-      ...course,
-      course_cohort_id: other,
-    });
     await settle();
-    expect(fixture.componentInstance.summaryData()?.courseCohortId).toBe(other);
+    expect(fixture.componentInstance.courseCohortId()).toBe(other);
+    http.expectNone(`/api/llm/courses/${other}/ai-consumption/credits`);
   });
 });

@@ -99,7 +99,8 @@
     "tabs": {
       "account": "Minha conta",
       "appearance": "Aparência e cor",
-      "security": "Segurança e sessão"
+      "security": "Segurança e sessão",
+      "connections": "Conexões"
     },
     "professor": {
       "title": "Acessos para a sua equipe",
@@ -176,11 +177,22 @@
       "unlinkText": "Tem certeza de que deseja desvincular {{ provider }}?",
       "unlink": "Desvincular"
     },
+    "connections": {
+      "unused": "Sem uso",
+      "keyMeta": "{{ mask }} · adicionada em {{ date }}",
+      "aiKeys": {
+        "title": "Chaves de IA",
+        "add": "Adicionar chave",
+        "manage": "Gerenciar chaves",
+        "personal": "Suas chaves de IA pessoais são usadas apenas nos cursos em que você as ativa."
+      }
+    },
     "appearance": {
       "title": "Personalização e aparência",
-      "lead": "Escolha os modos visuais da plataforma. Eles são salvos neste navegador.",
-      "style": "Estilo de experiência",
-      "theme": "Tema visual",
+      "lead": "Escolha como a plataforma aparece. Fica salvo neste navegador e é aplicado na hora.",
+      "style": "Estilo",
+      "theme": "Tema",
+      "accessibility": "Acessibilidade",
       "vision": "Acessibilidade visual",
       "colorblind": "Modo daltonismo",
       "dyslexia": "Modo dislexia",
@@ -188,11 +200,13 @@
       "accentColorblindNote": "Com o modo daltonismo ativo, usa-se o destaque padrão. Sua cor fica salva e volta ao desativá-lo.",
       "accentSoberNote": "O estilo Sóbrio usa sua própria paleta. Sua cor fica salva e aparece no estilo Arcade.",
       "palettes": "Paletas recomendadas",
-      "preview": "Prévia das zonas-chave:",
+      "preview": "Prévia",
       "zoneButton": "Botão",
       "zoneSidebar": "Barra lateral",
       "zoneFocus": "Foco",
-      "freePicker": "Seletor livre · Espectro 2D",
+      "zoneSidebarItem": "Início",
+      "zoneFocusField": "Escreva…",
+      "freePicker": "Ou uma cor própria (código)",
       "spectrum": "Espectro de cores",
       "hue": "Tom do espectro",
       "hex": "Código hexadecimal de cor",
@@ -214,7 +228,9 @@
       "manageSessions": "Gerenciar sessões",
       "mustChangeTitle": "Atualize sua senha",
       "mustChange": "Pedimos que você atualize sua senha para proteger sua conta antes do próximo acesso.",
-      "lead": "Gerencie a senha da sua conta institucional."
+      "lead": "Gerencie a senha da sua conta institucional.",
+      "accessTitle": "Acesso à conta",
+      "sessionTitle": "Sessão"
     },
     "notificationPreferences": {
       "title": "Notificações de solicitação de acesso",
@@ -268,7 +284,9 @@
       "device": "Dispositivo",
       "actions": "Ações",
       "othersTitle": "Outras sessões",
-      "othersEmpty": "Você não tem outras sessões abertas."
+      "othersEmpty": "Você não tem outras sessões abertas.",
+      "noun": "sessões",
+      "othersCount": "{{ count }} sessões"
     },
     "terms": {
       "title": "Termos e condições",
@@ -419,7 +437,6 @@
       "title": "Atividade da conta",
       "last": "Último acesso",
       "memberSince": "Membro desde",
-      "viewHistory": "Ver histórico de acessos →",
       "first": "Primeiro acesso"
     },
     "accessHistory": {
@@ -454,7 +471,9 @@
     },
     "details": {
       "title": "Dados do perfil",
-      "subtitle": "Informações opcionais sobre você que pode completar e alterar.",
+      "subtitle": "Informações opcionais que você pode completar e alterar. São editadas em um painel lateral.",
+      "drawerTitle": "Editar dados",
+      "drawerSubtitle": "Tudo é opcional. O que você preencher aparece no seu perfil.",
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",
@@ -697,6 +716,11 @@
       "trustedDevices": {
         "title": "Dispositivos confiáveis",
         "step1": "Nestes navegadores não solicitamos o código de verificação quando você faz login."
+      },
+      "gitCredentials": {
+        "title": "Minhas credenciais de Git",
+        "step1": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador.",
+        "step2": "Elas são criadas no botão Clonar de um desafio prático."
       }
     },
     "aiKeys": {
@@ -714,15 +738,6 @@
     "gitCredentials": {
       "title": "Minhas credenciais de Git",
       "intro": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador. Elas são criadas no botão Clonar de um desafio prático.",
-      "summary": {
-        "label": "Resumo de credenciais",
-        "total": "Total",
-        "active": "Ativas",
-        "expired": "Vencidas",
-        "revoked": "Revogadas",
-        "groups": "Grupos",
-        "pendingBootstrap": "Bootstraps pendentes"
-      },
       "tabs": {
         "label": "Seções de credenciais",
         "credentials": "Credenciais",
@@ -765,6 +780,7 @@
         },
         "sort": {
           "label": "Ordenar por",
+          "prefix": "Ordenar por:",
           "createdDesc": "Mais recentes",
           "createdAsc": "Mais antigas",
           "lastUsedDesc": "Uso mais recente",
@@ -820,18 +836,28 @@
         "challengeUnavailable": "Desafio indisponível"
       },
       "actions": {
+        "viewDetail": "Ver detalhe",
+        "viewDetailOf": "Ver detalhe de {{ name }}",
         "edit": "Editar",
-        "reduce": "Reduzir para somente leitura",
-        "revoke": "Revogar",
         "revokeSelected": "Revogar selecionadas",
         "revokeAll": "Revogar todas as minhas credenciais",
-        "clearSelection": "Limpar seleção"
+        "clearSelection": "Limpar seleção",
+        "assignGroup": "Agrupar"
+      },
+      "assign": {
+        "title": "Mover para um grupo",
+        "action": "Agrupar",
+        "noGroup": "Sem grupo",
+        "orNew": "Ou crie um novo",
+        "nameLabel": "Nome do grupo",
+        "namePlaceholder": "Nome do grupo",
+        "create": "Criar",
+        "success": "{{ count }} credenciais movidas.",
+        "createSuccess": "Grupo {{ name }} criado e {{ count }} credenciais movidas."
       },
       "edit": {
-        "title": "Editar credencial",
         "name": "Nome",
         "nameHint": "Até 255 caracteres. É o nome pelo qual você reconhece este acesso.",
-        "group": "Grupo",
         "groupHint": "O grupo é opcional e privado da sua conta nesta organização.",
         "noGroup": "Sem grupo",
         "save": "Salvar alterações",
@@ -848,8 +874,7 @@
         "confirm": "Reduzir para somente leitura",
         "cancel": "Cancelar",
         "done": "Acesso reduzido para somente leitura.",
-        "error": "Não foi possível reduzir o acesso",
-        "unavailable": "Indisponível para credenciais vencidas ou revogadas."
+        "error": "Não foi possível reduzir o acesso"
       },
       "revoke": {
         "title": "Revogar a credencial?",
@@ -893,12 +918,10 @@
           "revokedAt": "Revogada"
         },
         "neverUsed": "Nenhum uso registrado",
-        "readOnlyNotice": "As credenciais somente leitura permitem clonar e atualizar o repositório, incluindo os testes privados do docente. Não permitem push.",
-        "historyTitle": "Histórico desta credencial",
-        "historyEmpty": "Ainda não há eventos para esta credencial.",
         "historyIncomplete": "Não há registros anteriores ao início do histórico.",
         "close": "Fechar",
-        "noSecret": "Por segurança, o segredo não é exibido nem pode ser copiado do perfil."
+        "noSecret": "Por segurança, o segredo não é exibido nem pode ser copiado do perfil.",
+        "viewHistory": "Ver histórico"
       },
       "groups": {
         "search": {
@@ -950,22 +973,36 @@
         "emptyTitle": "Ainda não há eventos",
         "emptyBody": "A atividade das suas credenciais e grupos aparecerá aqui.",
         "loadErrorTitle": "Não foi possível carregar o histórico",
-        "loadErrorBody": "Verifique sua conexão e tente novamente.",
         "filters": {
           "label": "Filtros do histórico",
+          "credential": "Credencial",
+          "allCredentials": "Todas as credenciais",
+          "credentialPlaceholder": "Buscar por nome",
+          "credentialNoMatch": "Nenhuma credencial corresponde",
           "action": "Ação",
           "allActions": "Todas as ações",
           "outcome": "Resultado",
           "allOutcomes": "Todos os resultados",
           "from": "De",
           "to": "Até",
-          "clear": "Limpar filtros"
+          "clear": "Limpar filtros",
+          "button": "Filtros",
+          "period": {
+            "label": "Período",
+            "all": "Tudo",
+            "last24h": "Últimas 24 h",
+            "last7d": "Últimos 7 dias",
+            "last30d": "Últimos 30 dias",
+            "custom": "Personalizado"
+          }
         },
-        "unknownAction": "Ação desconhecida",
-        "unknownReason": "Motivo não informado",
-        "device": "Dispositivo: {{ device }}",
-        "group": "Grupo: {{ group }}",
-        "reason": "Motivo"
+        "tableCaption": "Histórico de credenciais Git",
+        "columns": {
+          "occurredAt": "Data e hora",
+          "action": "Ação",
+          "outcome": "Resultado",
+          "credential": "Credencial"
+        }
       },
       "error": {
         "mutationTitle": "Não foi possível concluir a ação",
@@ -1008,14 +1045,6 @@
           "interrupted": "Operação interrompida",
           "unverifiedResult": "Não foi possível confirmar o resultado",
           "unknown": "Motivo não informado"
-        },
-        "changes": {
-          "device_label": "Nome",
-          "group": "Grupo",
-          "access_mode": "Permissões",
-          "name": "Nome do grupo",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {
@@ -1057,9 +1086,101 @@
         "saved": "Alterações salvas."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Acesso para agentes (MCP)",
+        "lead": "Crie tokens pessoais para que um agente de IA (Claude Code, Codex, etc.) leia seus cursos e questionários e prepare rascunhos.",
+        "action": "Gerenciar acesso"
+      },
+      "back": "Segurança",
+      "title": "Acesso para agentes (MCP)",
+      "lead": "Um token dá a um agente de IA acesso limitado à sua conta de professor: ele pode ler e preparar rascunhos, nunca publicar. Você pode revogá-lo quando quiser.",
+      "create": "Criar token",
+      "loading": "Carregando tokens…",
+      "loadError": "Não foi possível carregar seus tokens.",
+      "retry": "Tentar de novo",
+      "emptyTitle": "Você ainda não criou tokens",
+      "emptyText": "Crie um para conectar um agente de IA aos seus cursos.",
+      "listLabel": "Tokens de acesso para agentes",
+      "neverUsed": "Sem uso",
+      "columns": {
+        "name": "Nome",
+        "client": "Cliente",
+        "scopes": "Permissões",
+        "status": "Status",
+        "lastUsed": "Último uso",
+        "expires": "Vence",
+        "actions": "Ações"
+      },
+      "status": {
+        "ACTIVE": "Ativo",
+        "EXPIRED": "Vencido",
+        "REVOKED": "Revogado"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Ler",
+          "description": "Consultar seus cursos, questionários e rubricas."
+        },
+        "agent.draft": {
+          "label": "Preparar rascunhos",
+          "description": "Criar e editar rascunhos. Nada é publicado sem a sua revisão."
+        }
+      },
+      "dialog": {
+        "title": "Criar token para agente",
+        "lead": "Por segurança, confirme sua senha. O token é mostrado uma única vez.",
+        "name": "Nome",
+        "nameHint": "Por exemplo, o notebook onde você usa o agente.",
+        "client": "Cliente",
+        "clientHint": "Identificador do agente: minúsculas, números, ponto, hífen.",
+        "clientInvalid": "Use minúsculas, números, ponto, hífen ou sublinhado (até 64).",
+        "scopes": "Permissões",
+        "scopesRequired": "Escolha pelo menos uma permissão.",
+        "days": "Vence em (dias)",
+        "daysHint": "Entre {{ min }} e {{ max }} dias.",
+        "daysInvalid": "Informe um número inteiro entre {{ min }} e {{ max }}.",
+        "password": "Senha atual",
+        "passwordHint": "Confirma que é você quem cria o token.",
+        "code": "Código de verificação",
+        "codeHint": "Código do seu app autenticador ou um código de recuperação.",
+        "cancel": "Cancelar",
+        "create": "Criar token",
+        "creating": "Criando…",
+        "close": "Fechar",
+        "errorTitle": "Não foi possível criar o token"
+      },
+      "created": {
+        "title": "Token criado",
+        "warningTitle": "Copie o token agora",
+        "warning": "Ele não será mostrado de novo. Se perder, revogue e crie outro.",
+        "lead": "Token de \"{{ name }}\". Cole na configuração do seu agente.",
+        "saved": "Já guardei em um lugar seguro",
+        "copied": "Token copiado para a área de transferência.",
+        "done": "Pronto"
+      },
+      "revoke": {
+        "action": "Revogar",
+        "title": "Revogar token",
+        "message": "O agente que usa \"{{ name }}\" perde o acesso imediatamente.",
+        "confirm": "Revogar",
+        "cancel": "Cancelar",
+        "done": "Token revogado.",
+        "errorTitle": "Não foi possível revogar",
+        "errorText": "Tente de novo em instantes."
+      },
+      "errors": {
+        "invalidPassword": "A senha não está correta.",
+        "invalidCode": "O código não está correto.",
+        "tooManyAttempts": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+        "ineligible": "Sua conta não pode criar tokens de agente.",
+        "limit": "Você atingiu o máximo de tokens ativos. Revogue um para criar outro.",
+        "unknown": "Não foi possível criar o token. Revise os dados e tente de novo."
+      }
+    },
     "assistantKey": {
       "title": "Minha key de IA",
-      "intro": "Você pode usar sua própria key de IA, de um provedor que sua organização ofereça, no assistente do IDE quando o curso habilitar nas práticas. A key só é escrita: nunca é exibida de novo.",
+      "intro": "Conecte o provedor que você quer usar no assistente da IDE. Seus dados de acesso são armazenados criptografados e nunca são exibidos novamente.",
       "loading": "Carregando sua key de IA",
       "retry": "Tentar de novo",
       "loadError": "Não conseguimos carregar sua key de IA.",
@@ -1108,7 +1229,8 @@
         "save": "Salvar key",
         "rotate": "Substituir key",
         "delete": "Excluir",
-        "makePrimary": "Tornar principal"
+        "makePrimary": "Tornar principal",
+        "cancel": "Cancelar"
       },
       "deleteConfirm": {
         "title": "Excluir a key",
@@ -1187,6 +1309,101 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} pode armazenar o que recebe, mas isso não fica visível para o dono da key.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} pode armazenar o que recebe e mostrar a quem administra a conta. Use uma key sua, não de outra pessoa.",
         "UNKNOWN": "Não sabemos como {{ provider }} retém o que recebe. Use apenas uma key sua e não envie dados que não queira compartilhar."
+      },
+      "codex": {
+        "title": "Conectar sua conta do ChatGPT",
+        "lead": "Se você tem ChatGPT Plus ou Pro, pode usar os modelos do Codex no assistente sem criar uma key de API. Você vai autorizar o acesso na página do ChatGPT com um código.",
+        "connectedAs": "Sua conta do ChatGPT está conectada ({{ mask }}).",
+        "consent": {
+          "extra": "Os tokens de acesso da sua conta são guardados criptografados, apenas para o assistente das suas práticas. Você pode desconectá-la quando quiser excluindo-a das suas keys salvas."
+        },
+        "actions": {
+          "connect": "Conectar com o ChatGPT",
+          "reconnect": "Reconectar o ChatGPT",
+          "cancel": "Cancelar",
+          "newCode": "Gerar outro código",
+          "retry": "Tentar novamente",
+          "dismiss": "Entendi",
+          "disconnect": "Desconectar"
+        },
+        "steps": {
+          "title": "Siga estes passos",
+          "open": "Abra a página do ChatGPT",
+          "openLink": "Abrir a página do ChatGPT",
+          "newTab": "(abre em uma nova aba)",
+          "signIn": "Entre com sua conta do ChatGPT Plus ou Pro. É sua conta pessoal: não é preciso criar uma key de API.",
+          "code": "Digite este código",
+          "codeLabel": "Código de verificação",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "copyError": "Não foi possível copiar: selecione o código e copie manualmente.",
+          "confirm": "Confirme o acesso e volte para esta aba. A conexão termina sozinha."
+        },
+        "status": {
+          "starting": "Pedindo um código ao ChatGPT…",
+          "waiting": "Aguardando você autorizar o acesso…",
+          "timeLeft": "O código expira em",
+          "timeExpired": "Expirado",
+          "connected": "Pronto! Sua conta do ChatGPT foi conectada."
+        },
+        "errors": {
+          "expired": "O código expirou ou não é mais válido. Gere um novo.",
+          "startFailed": "Não conseguimos pedir o código ao ChatGPT. Tente novamente em alguns minutos.",
+          "pollFailed": "Perdemos a conexão enquanto aguardávamos sua autorização. Tente novamente.",
+          "inProgress": {
+            "seconds": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} s.",
+            "minutes": "Já há uma conexão com o ChatGPT em andamento. Tente novamente em {{ count }} min.",
+            "unknown": "Já há uma conexão com o ChatGPT em andamento. Aguarde alguns minutos e tente novamente."
+          },
+          "generic": "Não conseguimos conectar sua conta do ChatGPT. Tente novamente."
+        },
+        "stepper": {
+          "consent": "Aceitar",
+          "authorize": "Autorizar",
+          "done": "Concluído"
+        }
+      },
+      "providers": {
+        "title": "Provedores de IA"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "connected": "Conectados",
+        "idle": "Não conectados"
+      },
+      "count": "{{ connected }} de {{ total }} conectados",
+      "view": {
+        "label": "Visualização",
+        "cards": "Cartões",
+        "list": "Lista"
+      },
+      "provider": {
+        "method": {
+          "account": "Iniciar sessão",
+          "key": "Chave de API"
+        },
+        "status": {
+          "connected": "Conectado",
+          "idle": "Não conectado"
+        },
+        "connect": "Conectar",
+        "manage": "Gerenciar",
+        "connectAria": "Conectar {{ provider }}",
+        "manageAria": "Gerenciar {{ provider }}"
+      },
+      "empty": {
+        "title": "Nenhum provedor neste filtro",
+        "text": "Tente outro filtro para ver seus provedores.",
+        "clear": "Limpar filtros"
+      },
+      "drawer": {
+        "close": "Fechar",
+        "stored": "Chave salva: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Sua organização está com as chaves de alunos desligadas",
+        "body": "Por enquanto o assistente responde com os modelos do seu professor ou da organização. Suas chaves não são apagadas: voltam a ser usadas se forem ligadas."
       }
     }
   }

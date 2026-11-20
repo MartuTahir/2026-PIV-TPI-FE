@@ -20,7 +20,7 @@ export const PROFILE_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         title: () => inject(I18nPort).t('navbar.account.profile'),
-        loadComponent: withI18n(['auth', 'profile'], () =>
+        loadComponent: withI18n(['auth', 'onboarding', 'profile'], () =>
           import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
         ),
       },
@@ -47,11 +47,21 @@ export const PROFILE_ROUTES: Routes = [
         path: 'assistant-key',
         title: () => inject(I18nPort).t('profile.assistantKey.title'),
         canMatch: [hiddenPermissionGuard('manageOwnAssistantKey')],
-        loadComponent: withI18n(['admin', 'courses', 'profile'], () =>
+        loadComponent: withI18n(['admin', 'profile'], () =>
           import('./pages/assistant-key-page/assistant-key-page.component').then(
             m => m.AssistantKeyPageComponent,
           ),
         ),
+      },
+      {
+        // The professor's access tokens for AI agents (MCP). A role without it gets the 404.
+        path: 'agent-access',
+        title: () => inject(I18nPort).t('profile.agentAccess.title'),
+        canMatch: [hiddenPermissionGuard('manageAgentAccess')],
+        loadComponent: () =>
+          import('./pages/agent-access-page/agent-access-page.component').then(
+            m => m.AgentAccessPageComponent,
+          ),
       },
       {
         // Personal Git credentials: organization-scoped metadata management. Keys are issued

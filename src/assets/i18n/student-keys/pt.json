@@ -1,0 +1,229 @@
+{
+  "studentKeys": {
+    "title": "Chaves de alunos",
+    "intro": {
+      "admin": "Permite que cada aluno use a própria chave ou plano nos desafios com a modalidade Assistido.",
+      "teacher": "Permite que seus alunos usem a própria chave ou plano nos desafios com a modalidade Assistido."
+    },
+    "tutorNote": {
+      "admin": "O tutor socrático nunca usa chaves de alunos: sempre responde com os modelos da organização ou do professor.",
+      "teacher": "O tutor socrático nunca usa chaves de alunos: responde com a sua chave ou com a da organização."
+    },
+    "main": {
+      "on": "Ativado",
+      "off": "Desativado",
+      "lockedByAgent": "Desativado: agente de código desligado",
+      "lockedByOrg": "Desativado pela organização"
+    },
+    "fallback": {
+      "legend": "Se a chave do aluno não funcionar",
+      "system": {
+        "label": "Responder com a minha chave ou a da organização",
+        "hint": "O aluno sempre recebe resposta. Primeiro a sua chave (se você a ativou neste curso), depois a da organização."
+      },
+      "student": {
+        "label": "Não responder: o aluno precisa corrigir a chave",
+        "hint": "Nada seu nem da organização é gasto."
+      },
+      "warning": {
+        "title": "Neste modo, se a chave do aluno falhar, não há IA.",
+        "body": "O assistente não responde com a sua chave nem com a da organização: o aluno segue o desafio sem ajuda até corrigir a chave."
+      }
+    },
+    "notice": {
+      "agentOff": {
+        "title": "O agente de código está desligado na organização",
+        "body": {
+          "admin": "Sem ele não há modalidade Assistido: as chaves de alunos foram desligadas e não podem ser reativadas nem alteradas até você ligar o agente de código. Os provedores e modelos configurados são mantidos.",
+          "teacher": "Sem ele não há modalidade Assistido, então não há chaves de alunos. Quem o liga é o administrador da organização."
+        },
+        "link": "Ir para Modelos LLM"
+      },
+      "orgOff": {
+        "title": "A organização está com as chaves de alunos desligadas",
+        "body": "Enquanto estiverem desligadas, nenhum curso pode usá-las. Se precisar, peça ao administrador da organização."
+      },
+      "off": {
+        "title": {
+          "admin": "As chaves de alunos estão desligadas para a organização",
+          "teacher": "As chaves de alunos estão desligadas neste curso"
+        },
+        "body": {
+          "admin": "Nenhum aluno pode usar a chave no IDE: todos os turnos usam os modelos da organização. As chaves já cadastradas não são apagadas e voltam a funcionar se você as ligar.",
+          "teacher": "Seus alunos usam a sua chave (se você a ativou) ou a da organização. As chaves já cadastradas não são apagadas."
+        }
+      }
+    },
+    "retry": "Tentar de novo",
+    "cancel": "Cancelar",
+    "providers": {
+      "title": "Provedores",
+      "hint": {
+        "admin": "Escolha um para ver e habilitar os modelos.",
+        "teacher": "Os que a organização habilitou. Escolha um para ver e habilitar os modelos no seu curso."
+      },
+      "filter": {
+        "enabled": "Só habilitados",
+        "all": "Todos"
+      },
+      "auth": {
+        "apiKey": "Chave de API",
+        "chatgptAccount": "Conta ChatGPT Plus/Pro"
+      },
+      "state": {
+        "on": "Habilitado",
+        "off": "Desabilitado"
+      },
+      "count": "{{ enabled }} de {{ total }} modelos habilitados",
+      "empty": {
+        "title": {
+          "admin": "Não há provedores habilitados para chaves de alunos",
+          "teacher": "Não há provedores habilitados neste curso"
+        },
+        "body": {
+          "admin": "Escolha \"Todos\" para ligar algum.",
+          "teacher": "Escolha \"Todos\" para ligar algum dos que a organização habilitou."
+        }
+      },
+      "columns": {
+        "provider": "Provedor",
+        "auth": "Autenticação",
+        "state": "Status"
+      },
+      "select": "Ver modelos",
+      "selected": "Selecionado"
+    },
+    "models": {
+      "title": "Modelos de {{ provider }}",
+      "hint": {
+        "admin": "Modelos que vêm das credenciais de {{ provider }} da organização.",
+        "adminCodex": "Catálogo próprio: estes modelos não têm credencial da organização, são adicionados à mão.",
+        "teacher": "Seus alunos começam pelo primeiro modelo habilitado; se a chave não puder usá-lo, tentam o próximo. Mude a ordem com as setas."
+      },
+      "providerState": {
+        "admin": {
+          "on": "Habilitado para chaves de alunos",
+          "off": "Desabilitado para chaves de alunos"
+        },
+        "teacher": {
+          "on": "Habilitado neste curso",
+          "off": "Desabilitado neste curso"
+        }
+      },
+      "providerOff": {
+        "admin": "{{ provider }} está desabilitado para chaves de alunos. Os modelos não são oferecidos a nenhum aluno, mesmo habilitados.",
+        "teacher": "{{ provider }} está desabilitado neste curso. Os modelos não são oferecidos a nenhum aluno."
+      },
+      "search": {
+        "label": "Buscar modelo",
+        "placeholder": "Buscar em {{ provider }}"
+      },
+      "addFromProviders": "Adicionar modelos em Provedores LLM",
+      "add": "Adicionar modelo",
+      "count": "{{ count }} modelos",
+      "columns": {
+        "order": "Ordem",
+        "model": "Modelo",
+        "retention": "Retenção",
+        "state": "Status",
+        "actions": "Ações"
+      },
+      "state": {
+        "on": "Habilitado",
+        "off": "Desabilitado"
+      },
+      "toggle": {
+        "on": "Desabilitar {{ model }}",
+        "off": "Habilitar {{ model }}"
+      },
+      "needsAcceptance": "Aceite a retenção em Detalhes para habilitá-lo.",
+      "lastEnabled": "Deixe pelo menos um modelo habilitado ou desligue as chaves de alunos do curso.",
+      "details": "Detalhes",
+      "moveUp": "Subir {{ model }}",
+      "moveDown": "Descer {{ model }}",
+      "noResults": "Nenhum modelo corresponde a \"{{ query }}\"",
+      "clearSearch": "Limpar busca"
+    },
+    "view": {
+      "group": "Visualização",
+      "list": "Lista",
+      "listTitle": "Ver como lista",
+      "cards": "Cartões",
+      "cardsTitle": "Ver como cartões"
+    },
+    "retention": {
+      "title": "Retenção do provedor",
+      "badge": {
+        "none": "Sem retenção",
+        "accepted": "Aceita",
+        "pending": "Falta aceitar"
+      },
+      "text": {
+        "FORCED_NO_STORE": "Não guarda nem usa para treinar o que recebe, segundo a política de dados.",
+        "NOT_VISIBLE_TO_OWNER": "Pode guardar o que recebe, mas o dono da chave não vê.",
+        "OWNER_VISIBLE_POSSIBLE": "O que recebe pode ficar visível para o dono da conta, por exemplo no histórico.",
+        "UNKNOWN": "Não sabemos como retém."
+      },
+      "accept": "Aceito que este modelo receba o código e as perguntas dos alunos.",
+      "acceptedByAdmin": "O administrador da organização aceitou."
+    },
+    "probe": {
+      "legend": "Como verificamos se a chave do aluno funciona",
+      "models": {
+        "label": "Pedir a lista de modelos (grátis)",
+        "hint": "Com a chave do aluno perguntamos ao provedor quais modelos pode usar. Não gasta nada."
+      },
+      "chat": {
+        "label": "Enviar uma mensagem de teste (custo mínimo)",
+        "hint": "Enviamos a este modelo uma mensagem de uma palavra e vemos se responde. Para provedores que não listam os modelos; gasta uma fração de centavo da chave do aluno."
+      }
+    },
+    "drawer": {
+      "subtitle": "Detalhes do modelo",
+      "provider": "Provedor",
+      "state": "Status",
+      "order": "Ordem",
+      "orderValue": "{{ position }} de {{ total }}",
+      "close": "Fechar"
+    },
+    "catalog": {
+      "addTitle": "Adicionar modelo do Codex",
+      "addSubtitle": "Catálogo da organização",
+      "idLabel": "Id do modelo do Codex",
+      "idHint": "Letras, números e . _ : - (até 160). Começa desabilitado.",
+      "idInvalid": "O id não é válido: use letras, números e . _ : - (até 160).",
+      "duplicate": "{{ model }} já está no catálogo da organização.",
+      "addSubmit": "Adicionar ao catálogo",
+      "remove": "Remover do catálogo",
+      "removeConfirm": {
+        "title": "Remover {{ model }} do catálogo?",
+        "message": "Os cursos que o usam vão vê-lo como inválido e os alunos passam para o próximo modelo da lista. Não pode ser desfeito.",
+        "confirm": "Remover"
+      }
+    },
+    "toast": {
+      "mainOn": "Chaves de alunos ligadas.",
+      "mainOff": "Chaves de alunos desligadas.",
+      "saved": "Alterações salvas.",
+      "added": "{{ model }} adicionado ao catálogo. Aceite a retenção em Detalhes para habilitá-lo.",
+      "removed": "{{ model }} removido do catálogo."
+    },
+    "introMore": {
+      "admin": "Depois, cada professor decide quais provedores e modelos o curso usa.",
+      "teacher": "Você só pode escolher entre os provedores e modelos que a organização habilitou."
+    },
+    "info": {
+      "label": "Mais informações"
+    },
+    "providerOff": {
+      "title": "Remover {{ provider }} do curso?",
+      "message": "Hoje {{ primary }} alunos o usam como chave principal e {{ backup }} como reserva. Eles vão deixar de usar este provedor.",
+      "confirm": "Remover"
+    },
+    "errors": {
+      "needOneModel": "O curso precisa de pelo menos um modelo habilitado. Deixe outro ligado ou desligue as chaves de alunos.",
+      "noModels": "A organização não tem modelos habilitados para este curso.",
+      "modelGone": "Esse modelo não está mais disponível. Atualize a tela."
+    }
+  }
+}

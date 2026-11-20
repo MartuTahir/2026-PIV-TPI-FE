@@ -1940,6 +1940,10 @@
           "unexplained": {
             "label": "Unexplained",
             "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
+          },
+          "agentApplied": {
+            "label": "Applied by the agent",
+            "help": "Text an AI agent edit added, accepted by the student. Nobody typed or pasted it."
           }
         },
         "columns": {
@@ -2019,7 +2023,10 @@
         "messagesHint": "Tutor {{ tutor }} · Ask {{ ask }} · Agent {{ agent }}",
         "steps": "Steps",
         "tokens": "Tokens",
-        "tokensHint": "In {{ prompt }} · Out {{ completion }}"
+        "tokensHint": "In {{ prompt }} · Out {{ completion }}",
+        "budgetTurns": "Turns used / allowed",
+        "budgetSteps": "Steps used",
+        "budgetOf": "/ {{ max }}"
       },
       "indicators": {
         "asksSolution": "Requests for the solution",

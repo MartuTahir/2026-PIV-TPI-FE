@@ -39,7 +39,7 @@ import {
   IntegrityReviewTableComponent,
 } from '../../ui/integrity-review-table/integrity-review-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
-import { windowFitHeight } from '../../ui/window-fit';
+import { windowFitHeight } from '../../../../../core/ui/window-fit/window-fit';
 
 /** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
 export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';
@@ -126,13 +126,20 @@ const savedViewMode = (): ViewMode => {
       </app-page>
       @if (activeCourseId()) {
         <div class="toolbar">
-          <generic-select
-            class="filter"
-            [label]="'integrity.challengeFilter' | t"
-            [options]="challengeOptions()"
-            [value]="service.challengeId()"
-            (valueChange)="setChallenge($event)"
-          />
+          <!-- Opened from a challenge, the review is that challenge's: its name, not a filter that leaves it. -->
+          @if (originChallengeId()) {
+            <p class="challenge-context">
+              {{ 'integrity.challengeContext' | t: { title: challengeTitle(originChallengeId()) } }}
+            </p>
+          } @else {
+            <generic-select
+              class="filter"
+              [label]="'integrity.challengeFilter' | t"
+              [options]="challengeOptions()"
+              [value]="service.challengeId()"
+              (valueChange)="setChallenge($event)"
+            />
+          }
         </div>
       }
       <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
@@ -276,10 +283,11 @@ const savedViewMode = (): ViewMode => {
         min-width: 0;
       }
       /* Fixed to what the window leaves: tabs, title and filters on top, the results fill the rest. */
+      /* A column, not a grid of fixed rows: inside a course there are no tabs, and a missing row left the
+         results sized by their own content, so the measure and the page size chased each other forever. */
       .review-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
         min-height: 24rem;
         /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
@@ -297,7 +305,18 @@ const savedViewMode = (): ViewMode => {
         flex: 0 1 32rem;
         min-width: 0;
       }
+      .challenge-context {
+        margin: 0;
+        font-weight: 600;
+      }
       /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
+      .review-page > * {
+        flex: none;
+        min-width: 0;
+      }
+      .review-page > .results {
+        flex: 1 1 0;
+      }
       .results {
         display: flex;
         flex-direction: column;
@@ -408,7 +427,7 @@ export class IntegrityReviewPageComponent {
    * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
    * filter only changes what the list holds, so the way back must not follow it.
    */
-  private readonly originChallengeId = toSignal(
+  protected readonly originChallengeId = toSignal(
     this.query.pipe(map(params => params.get('challengeId') ?? '')),
     { initialValue: '' },
   );

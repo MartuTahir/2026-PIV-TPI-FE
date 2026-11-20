@@ -10,7 +10,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { CatalogManageService, ManageCatalogQuery } from '../../data-access/catalog-manage.service';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
@@ -43,6 +44,8 @@ describe('ChestEditManagePageComponent', () => {
   };
   let router: Router;
   let toast: { show: ReturnType<typeof vi.fn> };
+  let catalogManage: { catalogPageResource: ReturnType<typeof vi.fn> };
+  let offersLoading: ReturnType<typeof signal<boolean>>;
 
   async function setup(): Promise<void> {
     chestService = {
@@ -58,11 +61,14 @@ describe('ChestEditManagePageComponent', () => {
       fetch: vi.fn(() => of({ ...MOCK_CHEST, name: 'Cofre de otro', version: 7 })),
     };
 
-    const catalogManage = {
-      catalogResource: vi.fn(() => ({
-        value: signal([]),
-        isLoading: signal(false),
-        error: signal(null),
+    offersLoading = signal(false);
+    catalogManage = {
+      catalogPageResource: vi.fn(() => ({
+        value: signal(catalogPage([])),
+        hasValue: (): boolean => !offersLoading(),
+        isLoading: offersLoading,
+        error: signal(undefined),
+        reload: vi.fn(),
       })),
     };
 
@@ -108,6 +114,16 @@ describe('ChestEditManagePageComponent', () => {
     expect(host().textContent).toContain('Editar cofre');
     expect(host().querySelector('app-chest-editor')).not.toBeNull();
     expect(host().textContent).toContain('Cofre Existente');
+  });
+
+  it('asks for one page of the chest prizes and does not wait for it to open the chest', () => {
+    offersLoading.set(true);
+    fixture.detectChanges();
+
+    const [query] = catalogManage.catalogPageResource.mock.calls[0] as [ManageCatalogQuery];
+    expect(query.purpose?.()).toBe('CHEST_PRIZE');
+    expect(query.size?.()).toBe(6);
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
   });
 
   describe('with the step editor (#14156)', () => {

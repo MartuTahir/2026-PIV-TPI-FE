@@ -12,11 +12,20 @@ export const ONBOARDING_ROUTES: Routes = [
   },
   {
     path: 'github',
-    loadComponent: withI18n(['onboarding', 'profile'], () =>
+    loadComponent: withI18n(['attempt-launch', 'challenges-misc', 'onboarding', 'profile'], () =>
       import('./pages/github-link-page/github-link-page.component').then(
         m => m.GithubLinkPageComponent,
       ),
     ),
+  },
+  {
+    // After linking: prepare the computer. The same page as the wizard, on its last step.
+    path: 'equipo',
+    data: { equipment: true },
+    loadComponent: () =>
+      import('./pages/github-link-page/github-link-page.component').then(
+        m => m.GithubLinkPageComponent,
+      ),
   },
   {
     // GitHub OAuth return. The root still serves `vinculacion/callback` as a

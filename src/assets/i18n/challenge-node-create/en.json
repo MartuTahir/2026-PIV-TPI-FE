@@ -74,10 +74,42 @@
       "livesMany": "{{ count }} lives",
       "livesToTake": "Lives it takes",
       "livesToRecover": "Lives it gives back",
-      "livesWarning": "Some students may not have the lives it needs."
+      "livesWarning": "Some students may not have the lives it needs.",
+      "kindContent": "Content",
+      "kindSubsection": "Subsection",
+      "kindMilestone": "Milestone"
+    },
+    "reviewStep": {
+      "title": "Review and create the challenge",
+      "hint": "See how it looks. «Change» takes you back to its step.",
+      "publishTitle": "Published on save",
+      "publishBody": "Students see it as soon as you create it.",
+      "toDraft": "Keep as draft",
+      "draftTitle": "Stays as a draft",
+      "draftBody": "Students will not see it until you publish it.",
+      "toPublish": "Publish on save",
+      "errorTitle": "We could not create the challenge",
+      "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
+      "changeLabel": "Change {{ step }}",
+      "icon": "Icon",
+      "statement": "Statement",
+      "noStatement": "No statement",
+      "difficultyXp": "{{ difficulty }} · {{ xp }} XP",
+      "thresholdOf": "{{ value }} out of {{ max }}",
+      "lives": "Lives",
+      "itemsOff": "Not allowed",
+      "opens": "Opens",
+      "opensOnPublish": "When published",
+      "closes": "Closes",
+      "noClose": "No closing date",
+      "prerequisites": "Prerequisites",
+      "questions": "Questions",
+      "create": "Create challenge",
+      "saveDraft": "Save draft"
     },
     "review": {
       "name": "Name",
+      "description": "Description",
       "type": "Type",
       "difficulty": "Difficulty",
       "threshold": "Passing grade",
@@ -139,7 +171,8 @@
           "label": "Configured",
           "detail": "{{ count }} questions · {{ total }} pts",
           "detailOne": "1 question · {{ total }} pts",
-          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts"
+          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
+          "detailDrawOne": "Each student receives {{ draw }} of {{ count }} question · {{ total }} pts"
         },
         "invalid": {
           "label": "Unfinished",
@@ -187,7 +220,9 @@
         "navigationForward": "Sequential navigation",
         "correctionShown": "Shows the correction at the end",
         "correctionHidden": "Shows only the grade"
-      }
+      },
+      "alreadyLinkedTitle": "This challenge is already in the roadmap",
+      "alreadyLinked": "This challenge is already linked to node “{{ name }}” in this roadmap."
     },
     "actions": {
       "addToCourse": "Add to the course",
@@ -203,8 +238,9 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
-      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
+    "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",
     "toast": {
       "added": "«{{ name }}» was added to the section."
     },
@@ -221,7 +257,18 @@
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
     "content": {
+      "missing": {
+        "questions": "Add at least one question.",
+        "points": "Check the points."
+      },
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
+      "practicalWizard": {
+        "title": "How the practical challenge is built",
+        "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
+        "technologyMissing": "Choose at least one technology.",
+        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "buildInEditor": "Build in the editor"
+      },
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {
@@ -234,13 +281,13 @@
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
         "notSavedTitle": "The content is not saved yet",
-        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
+        "notSaved": "Open the editor with «Next», write the statement and save the changes with their commit message before going on.",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",
         "failedTitle": "The repository could not be generated",
-        "failedBody": "Open the editor to try again, or leave the content for later.",
-        "required": "Generate the challenge with «Next» or choose «Later» to go on.",
+        "failedBody": "Open the editor with «Next» to try again.",
+        "required": "Generate the challenge with «Next» to go on.",
         "missing": "Not chosen yet",
         "resolved": "Combination verified",
         "runs": "How it runs",
@@ -296,6 +343,139 @@
       "timeLimit": "Time per attempt",
       "ai": "AI use",
       "inheritAll": "Use challenge values"
+    },
+    "subtitle": "Added to “{{ section }}”. Fields marked * are required.",
+    "basics": {
+      "title": "What challenge will you create?",
+      "heading": "Challenge details",
+      "requiredLegend": "Fields marked * are required.",
+      "useExisting": "Use an existing one",
+      "required": "required",
+      "optional": "optional",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g.: Queries with JOIN",
+      "titleRequired": "Give the challenge a title.",
+      "typeLabel": "Type",
+      "typeRequired": "Choose whether it is theoretical or practical.",
+      "theoreticalTitle": "Theoretical",
+      "theoreticalDescription": "Questions. Closed ones grade themselves; open ones are graded by you or the AI.",
+      "practicalTitle": "Practical",
+      "practicalDescription": "The student writes code. The tests you define grade it.",
+      "descriptionLabel": "Instructions",
+      "descriptionPlaceholder": "Write what the student has to do. You can use bold, lists and links.",
+      "iconLabel": "Icon",
+      "iconDefault": "{{ name }} · default",
+      "changeIcon": "Change icon",
+      "chosenTitle": "Chosen challenge",
+      "chosenRules": "The course uses its rules as they are.",
+      "change": "Change",
+      "createNew": "Create a new one"
+    },
+    "missing": {
+      "title": "The challenge title is missing.",
+      "type": "The challenge type is missing.",
+      "titleAndType": "The challenge title and type are missing.",
+      "existing": "Choose the challenge first."
+    },
+    "iconDrawer": {
+      "title": "Choose an icon",
+      "subtitle": "It is the image that identifies the challenge in the course.",
+      "current": "Chosen now",
+      "grid": "Icons",
+      "confirm": "Use this icon"
+    },
+    "existingDrawer": {
+      "title": "Use an existing challenge",
+      "subtitle": "Its rules are already set: the course uses them as they are.",
+      "searchLabel": "Search challenge",
+      "searchPlaceholder": "Search by name",
+      "filterLabel": "Filter by type",
+      "theoretical": "Theoretical",
+      "practical": "Practical",
+      "listLabel": "Existing challenges",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "You have no challenges to reuse yet.",
+      "confirm": "Use this challenge",
+      "pagination": {
+        "noun": "challenges",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Existing challenges pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      }
+    },
+    "courseStep": {
+      "title": "When it opens",
+      "description": "By default the student sees it and can start it as soon as you publish it.",
+      "opens": "Opens",
+      "opensHint": "Empty: opens when published.",
+      "closes": "Closes (optional)",
+      "closesHint": "Empty: no closing date.",
+      "prerequisite": "Prerequisite",
+      "prerequisiteNone": "No prerequisites",
+      "prerequisiteSome": "With prerequisites",
+      "mandatory": "Mandatory",
+      "mandatoryHint": "It counts to complete the unit and in the ranking.",
+      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "prerequisitesTitle": "Prerequisites",
+      "summaryOne": "Has to complete 1 element first: {{ names }}",
+      "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
+      "summaryAny": "Has to complete any of these {{ count }} elements first: {{ names }}",
+      "modeLabel": "Has to complete"
+    },
+    "rulesStep": {
+      "title": "Challenge rules",
+      "description": "They come with default values. Change only what you need.",
+      "resetDefaults": "Reset to default values",
+      "difficultyLabel": "Difficulty",
+      "difficulty": {
+        "BASIC": "Easy",
+        "MEDIUM": "Medium",
+        "ADVANCED": "Hard"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Passes with more than {{ value }} out of {{ max }}.",
+      "thresholdAtLeast": "Passes with {{ value }} or more out of {{ max }}.",
+      "thresholdRange": "The mark goes from 0 to {{ max }}.",
+      "gradingLabel": "How it is graded",
+      "itemsLabel": "Store items",
+      "itemsAllow": "Allow",
+      "itemsDeny": "Do not allow",
+      "itemsTitle": "Allowed items",
+      "attemptsTitle": "Attempts and time",
+      "livesLabel": "Lives",
+      "lives": {
+        "NONE": "Takes no lives",
+        "STANDARD": "Takes a life on a fail",
+        "RECOVERY": "Gives lives back instead of taking them"
+      },
+      "retriesLabel": "Attempts without losing a life",
+      "retriesNone": "None",
+      "time": {
+        "none": "No limit",
+        "minutes": "{{ minutes }} minutes",
+        "hour": "1 hour",
+        "hours": "{{ hours }} hours",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Only applies if you set a time.",
+      "summary": {
+        "retries": "{{ count }} attempts without losing a life",
+        "noRetries": "no attempt without losing a life",
+        "time": "{{ time }} per attempt",
+        "noTime": "no time limit"
+      },
+      "aiTitle": "Artificial intelligence",
+      "aiSummary": "AI tutor and evaluator",
+      "missing": {
+        "threshold": "Check the pass mark.",
+        "items": "Choose at least one allowed item.",
+        "other": "Check the rules."
+      }
     }
   }
 }

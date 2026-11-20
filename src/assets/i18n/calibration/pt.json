@@ -513,6 +513,7 @@
       "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da sua organização."
     },
     "newCases": {
+      "updateTemplate": "Atualizar o texto para copiar",
       "intro": "Casos novos para «{{ name }}». A rubrica não muda.",
       "count": "Quantos casos?",
       "whoLabel": "Quem monta as conversas?",

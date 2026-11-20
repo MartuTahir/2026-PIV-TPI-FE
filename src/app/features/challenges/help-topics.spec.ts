@@ -33,7 +33,6 @@ describe('CHALLENGES_HELP_TOPICS', () => {
       'marketplace',
       'marketplacePreviewQuestions',
       'myAttempts',
-      'studentAttempts',
     ]);
   });
 

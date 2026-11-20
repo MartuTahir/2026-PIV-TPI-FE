@@ -195,6 +195,8 @@ export const ROADMAP_ROUTES: Routes = [
                 'notifications',
                 'practical-review',
                 'roadmap-misc',
+                'theory-bank',
+                'theory-bank-ui',
               ],
               () =>
                 import('./pages/hex-world-page/hex-world-page.component').then(
@@ -217,6 +219,8 @@ export const ROADMAP_ROUTES: Routes = [
                 'notifications',
                 'practical-review',
                 'roadmap-misc',
+                'theory-bank',
+                'theory-bank-ui',
               ],
               () =>
                 import('./pages/hex-world-page/hex-world-page.component').then(

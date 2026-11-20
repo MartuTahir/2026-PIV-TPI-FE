@@ -38,7 +38,7 @@ export const GENERATOR_ROUTES: Routes = [
         path: 'generator',
         canMatch: [permissionGuard('generateQuestions')],
         title: () => inject(I18nPort).t('theoretical.generator.title'),
-        loadComponent: withI18n(['theoretical', 'theory-bank-ui'], () =>
+        loadComponent: withI18n(['courses', 'theoretical', 'theory-bank-ui'], () =>
           import('./pages/question-generator-page/question-generator-page.component').then(
             m => m.QuestionGeneratorPageComponent,
           ),
@@ -54,6 +54,7 @@ export const GENERATOR_ROUTES: Routes = [
         loadComponent: withI18n(
           [
             'challenges-misc',
+            'courses',
             'manual-correction',
             'my-quiz',
             'theoretical',
@@ -136,6 +137,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: withI18n(
       [
         'challenges-misc',
+        'courses',
         'manual-correction',
         'my-quiz',
         'theoretical',

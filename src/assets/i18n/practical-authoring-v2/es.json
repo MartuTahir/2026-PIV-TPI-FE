@@ -9,17 +9,23 @@
         "BACKENDHint": "Servicio que corre en el servidor.",
         "FRONTEND": "Frontend",
         "FRONTENDHint": "Interfaz que corre en el navegador.",
-        "none": "No hay tecnologías disponibles para esta función."
+        "none": "No hay tecnologías disponibles para esta función.",
+        "noneNamed": "{{ name }}: no hay tecnologías disponibles."
       },
       "technology": {
         "label": "Tecnología",
         "unavailable": "{{ name }} (no disponible)",
         "reason": "{{ name }}: {{ reason }}",
-        "noReason": "no está disponible por ahora."
+        "noReason": "no está disponible por ahora.",
+        "unavailableShort": "No disponible"
       },
       "name": {
         "label": "Identificador",
         "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
+      },
+      "displayName": {
+        "label": "Nombre visible (opcional)",
+        "hint": "Nombre legible que verá el alumno, por ejemplo “API de alumnos”. Hasta 60 caracteres. Si lo dejás vacío se usa el identificador."
       },
       "rootPath": {
         "label": "Carpeta raíz",
@@ -30,11 +36,25 @@
         "hint": "Copia también los endpoints de ejemplo que trae la plantilla. Solo afecta a este componente y nunca entra en la composición."
       },
       "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
+      "kind": {
+        "both": "Ambas"
+      },
+      "existing": {
+        "withMax": "Componentes en la composición: {{ count }}/{{ max }}.",
+        "noMax": "Componentes en la composición: {{ count }}."
+      },
+      "stack": {
+        "label": "Stack de {{ name }}",
+        "limit": "La composición ya tiene el máximo de servicios HTTP ({{ max }}), así que este componente no lleva stack."
+      },
       "add": "Agregar",
+      "addBlocked": "No se puede agregar todavía. {{ field }}: {{ error }}",
       "adding": "Agregando…",
       "errors": {
         "required": "Completá este campo.",
         "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "displayNameTooLong": "El nombre visible puede tener como máximo 60 caracteres.",
+        "displayNameInvalid": "El nombre visible no puede contener saltos de línea, tabulaciones ni otros caracteres de control.",
         "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
         "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
         "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
@@ -72,7 +92,7 @@
         "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
         "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
         "stackUnavailable": "El stack elegido no está disponible en este momento, así que no se puede generar este componente. No se puede corregir desde este diálogo: probá más tarde o elegí otro stack.",
-        "multiServiceUnavailable": "Esta composición ya tiene otro servicio HTTP, y el componente que querés agregar también lo sería. Quitá el segundo servicio o cambiá su función, y volvé a intentar.",
+        "multiServiceUnavailable": "Esta composición ya tiene el máximo de servicios HTTP, y el componente que querés agregar también lo sería. Quitá uno de esos servicios o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "rootMoved": "El proyecto original se movió a su propia carpeta para que el nuevo componente quede a su lado. Revisá los archivos movidos y guardá para aplicar el cambio.",
         "rootMoveUnsaved": "Algunos archivos del proyecto original todavía no tienen contenido guardado, así que no se puede mover el proyecto. Guardá tu borrador primero y volvé a agregar el componente.",
@@ -177,6 +197,11 @@
       "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
       "previewCompilationFailed": "El código o los tests del desafío no compilan. Corregilos y volvé a probar el borrador.",
       "previewMisplaced": "No se pudo probar el borrador porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a probar el borrador.",
+      "previewSuiteSpansComponents": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene clases en más de un componente. Mové esas clases o dividí la suite en una por componente, y volvé a probar el borrador.",
+      "previewSuiteWithoutComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml selecciona clases que no están en la carpeta de ningún componente. Movelas a la carpeta de tests ocultos del componente y volvé a probar el borrador.",
+      "previewSuiteInSupportComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene sus clases en un componente que no está seleccionado para evaluación. Seleccioná ese componente o mové las clases, y volvé a probar el borrador.",
+      "hiddenTestsUnselected": "Hay tests privados del componente {{component}}, que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
+      "hiddenTestsUnselectedUnnamed": "Hay tests privados de un componente que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
       "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a validar.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
@@ -285,6 +310,7 @@
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
       "previewRejected": "El borrador fue rechazado. Revisá que tenga código, el test privado, tests/grading.yml y tests/refactoring.yml, y las rutas y los límites de los archivos. No se guardó nada.",
       "previewMissingDescriptor": "El borrador necesita el descriptor del proyecto en {{ path }} para probarlo.",
+      "previewMissingRequiredFile": "El borrador necesita el archivo {{ path }} para probarlo.",
       "previewMissingPrivateTest": "El borrador necesita al menos un test privado en {{ path }} para probarlo.",
       "previewUnsafePath": "El archivo {{ path }} no tiene una ruta segura para la prueba del borrador. Revisá su nombre y ubicación.",
       "previewTestPath": "El archivo {{ path }} está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.",

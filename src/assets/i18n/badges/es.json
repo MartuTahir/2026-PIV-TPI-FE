@@ -225,6 +225,7 @@
       "valueInvalid": "Ingresá un número entero entre 1 y {{ max }}.",
       "duplicateValue": "Ya hay otra insignia con este nombre o con el mismo criterio y valor.",
       "streakName": "Constancia · {{ value }} días",
+      "streakNameOne": "Constancia · {{ value }} día",
       "selected": "{{ count }} de {{ total }} elegidas",
       "createSelected": "Crear {{ count }} insignias",
       "exists": "Ya existe",

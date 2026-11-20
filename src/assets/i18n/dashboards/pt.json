@@ -291,8 +291,33 @@
             "lastMonths": "Últimos {{ count }} meses",
             "lastOneYear": "Último ano",
             "lastYears": "Últimos {{ count }} anos",
-            "yearOption": "Ano {{ year }}"
-          }
+            "yearOption": "Ano {{ year }}",
+            "lastWeekOne": "Última semana",
+            "lastWeeksMany": "Últimas {{ count }} semanas",
+            "lastMonthOne": "Último mês",
+            "lastMonthsMany": "Últimos {{ count }} meses",
+            "lastYearOne": "Último ano",
+            "lastYearsMany": "Últimos {{ count }} anos",
+            "view": "Visualização"
+          },
+          "changeColumn": "Variação vs. semana anterior",
+          "accumulatedColumn": "XP acumulada",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Variação vs. mês anterior",
+          "changeColumnYear": "Variação vs. ano anterior",
+          "monthColumn": "Mês",
+          "yearColumn": "Ano",
+          "noDataMonth": {
+            "title": "Ainda não há XP nestes meses",
+            "description": "Quando você somar XP, vai ver aqui mês a mês."
+          },
+          "noDataYear": {
+            "title": "Ainda não há XP nestes anos",
+            "description": "Quando você somar XP, vai ver aqui ano a ano."
+          },
+          "periodSummary": "{{ range }}, até {{ to }}"
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",
@@ -505,7 +530,8 @@
             "late": "Atrasados",
             "score": "Nota média",
             "noData": "Sem dados",
-            "untitled": "Prático {{ number }}"
+            "untitled": "Prático {{ number }}",
+            "ai": "Correção com IA"
           },
           "noData": {
             "title": "Ainda não há entregas",
@@ -518,6 +544,11 @@
           "forbidden": {
             "title": "Você não tem acesso aos práticos",
             "description": "Eles são vistos por quem administra o curso e por quem o leciona."
+          },
+          "ai": {
+            "pending": "{{ count }} com IA pendente",
+            "reviewRequired": "{{ count }} aguardam sua revisão",
+            "keyFallbacks": "Sua key falhou {{ count }} vezes"
           }
         }
       },

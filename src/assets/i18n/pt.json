@@ -70,6 +70,14 @@
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "Não foi possível baixar o banco: ele ultrapassa o limite de {{ max }} perguntas por exportação. Fale com quem administra o curso para continuar.",
+      "GRADE_ADJUSTMENT_CRITERION_UNKNOWN": "Um dos critérios enviados não pertence ao plano de avaliação desta tentativa. Recarregue a página e tente novamente.",
+      "GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE": "Pelo menos um critério selecionado não permite edição nesta tentativa. Verifique os critérios habilitados e tente novamente.",
+      "GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE": "Pelo menos uma dimensão selecionada não permite edição nesta tentativa. Verifique as dimensões habilitadas e tente novamente.",
+      "GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE": "Uma pontuação ficou fora do intervalo permitido de 0 a 100. Corrija e publique novamente.",
+      "GRADE_ADJUSTMENT_SCORE_PRECISION": "Uma pontuação tem mais de duas casas decimais. Reduza para no máximo duas casas decimais e publique novamente.",
+      "GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE": "O detalhamento de critérios não está disponível para retificar esta tentativa. Use o ajuste global de nota ou recarregue a página.",
+      "GRADE_ADJUSTMENT_STALE_REVISION": "Outro docente alterou a nota enquanto você editava. Recarregue a página para ver a revisão atual antes de publicar novamente.",
+      "GRADE_ADJUSTMENT_CRITERIA_DISABLED": "A retificação por critérios está desabilitada no momento. Tente mais tarde ou use o ajuste global, se disponível.",
       "FRONTEND_KIND_UNKNOWN": "O frontend escolhido não está disponível. Atualize a página e escolha uma opção da lista.",
       "FRONTEND_KIND_REQUIRES_JAVA": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Há testes fora das pastas permitidas para a linguagem do desafio. Revise as pastas de testes da linguagem e salve novamente.",
@@ -154,6 +162,7 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "O XP mínimo não pode ser negativo. Corrija e salve novamente.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "As novas tentativas excedem o limite permitido. Verifique o valor em Editar e salve novamente.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Esse nó ainda é pré-requisito de outro nó: remova essa dependência antes de torná-lo um nó de recuperação.",
+      "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "A plataforma cria o nó de recuperação de vida automaticamente: não é possível criar nem transformar um nó em recuperação pelo editor.",
       "ROADMAP_COURSE_ARCHIVED": "O curso está arquivado: seus roteiros são somente leitura.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "Para ordenar por notas, crie um roteiro principal ou selecione XP.",
       "ROADMAP_COURSE_NOT_OWNER": "Somente o professor responsável pelo curso pode gerenciar seus roteiros.",
@@ -498,6 +507,13 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "Não foi possível criar o repositório porque falta o material ou a seção. Crie o repositório pelo curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "O repositório do desafio prático ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo e habilitar seu nó.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "O desafio ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "Não foi possível criar o repositório do desafio prático. Tente novamente; se continuar falhando, revise-o no editor do desafio.",
+      "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Abra o editor do desafio prático, salve o template e publique-o.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "O desafio prático não tem material associado. Associe-o no editor do desafio e publique-o.",
+      "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "Ao desafio prático falta conteúdo para ser publicado (por exemplo, os testes). Complete-o no editor e publique-o.",
+      "COURSE_IMPORT_PUBLISH_REFUSED": "O motor não aceitou publicar o desafio prático. Revise-o no editor e publique-o novamente. O código do motor aparece abaixo.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "O desafio prático não pôde ser criado porque sua conta do GitHub não está vinculada ou falta o usuário ou o e-mail de autor. Vincule-a no seu perfil e tente a importação novamente.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "Não foi possível criar um desafio prático porque falta vincular o GitHub. Vincule-o e retome a importação.",
@@ -523,8 +539,43 @@
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "A regra exige um nó opcional, que o aluno pode ignorar. Remova-o e salve novamente.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
+      "LLM_FUNCTION_OFF": "Esta função de IA está desligada por enquanto. Tente novamente mais tarde.",
+      "LLM_FUNCTION_REQUIRES_TEACHER_KEY": "Esta função de IA ainda não está disponível no seu curso. Tente novamente mais tarde.",
+      "LLM_TEACHER_KEY_UNAVAILABLE": "A IA não está disponível neste momento. Tente novamente em alguns minutos.",
+      "LLM_TEACHER_KEY_STUDENT_CAP_REACHED": "Você atingiu o limite de uso da IA neste período. Tente novamente mais tarde.",
+      "LLM_FALLBACK_CAP_REACHED": "A IA deste curso atingiu o limite de uso neste período. Tente novamente mais tarde.",
+      "LLM_FUNCTION_DEPENDENCY_UNAVAILABLE": "A IA não está disponível neste momento. Tente novamente mais tarde.",
+      "LLM_PERSONAL_KEY_TERMS_REQUIRED": "Para ativar sua key você precisa aceitar os termos de uso de dados vigentes.",
+      "LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED": "Outro docente já tem uma key ativa nesta função. Confirme a substituição para continuar.",
+      "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Somente quem ativou a key ou quem gerencia o curso pode desativá-la.",
+      "LLM_FUNCTION_POLICY_INVALID": "A configuração desta função não é válida. Revise os dados e tente novamente.",
+      "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Outras funções dependem desta. Confirme que você sabe para salvar a alteração.",
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Essa key ou esse modelo pertence a outra organização e não pode ser usado aqui.",
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "Nenhum modelo está habilitado como reserva desta função. Atribua um antes de ativar a reserva.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "Esta função não aceita a chave do docente. Escolha Organização ou Desativada.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "Não foi possível encontrar esse curso ou ele não pertence à sua organização.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
-      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
+      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "A pergunta já tinha resposta e não pôde ser cancelada.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "Essa pergunta foi cancelada. Envie-a novamente.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "O nome ou as indicações não podem ser usados. Reescreva-os sem mudar as regras do agente.",
+      "NOT_AN_EXIT_CLASS": "Esta aula não usa QR de saída.",
+      "PASS_NOT_FOUND": "Este passe não é desta aula.",
+      "PAIRING_CODE_INVALID": "O código expirou ou já foi usado. Peça um novo ao professor.",
+      "SCANNER_NOT_ENABLED": "Este celular não está habilitado para escanear passes.",
+      "SCANNER_NOT_FOUND": "Esse celular não está mais habilitado.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Ligue o agente de código da organização para usar chaves de alunos.",
+      "BYOK_TUTOR_NOT_ALLOWED": "O tutor socrático não usa chaves de alunos.",
+      "capacity_pool_not_found": "Não encontramos essa cota do Mercado neste curso. Atualize a página para ver as cotas atuais.",
+      "capacity_pool_closed": "Essa cota do Mercado já está fechada e não pode ser ampliada. Para vender mais créditos, crie um pacote novo no Mercado.",
+      "capacity_pool_version_conflict": "A cota mudou enquanto você a editava. Confira os dados atualizados e tente novamente.",
+      "offer_mismatch": "A cota pertence a outro pacote do Mercado. Atualize a página e tente novamente.",
+      "package_not_configured": "Essa cota não tem um tamanho de pacote definido, então não pode ser ampliada. Crie um pacote novo no Mercado.",
+      "package_mismatch": "O tamanho do pacote não coincide com o da cota. Atualize a página e tente novamente.",
+      "insufficient_cohort_capacity": "O curso não tem créditos disponíveis suficientes. Reduza a quantidade ou peça mais créditos a um administrador.",
+      "cohort_capacity_restricted": "Os créditos disponíveis do curso ainda não podem ser usados no Mercado. Tente mais tarde ou peça ajuda a um administrador.",
+      "credit_checkpoint_conflict": "Este curso já tem uma configuração de créditos diferente, então não foi possível habilitar a venda. Avise a equipe de LLM.",
+      "credit_checkpoint_organization_unverified": "O curso ainda não terminou de se registrar no serviço de IA. Tente novamente em alguns minutos."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -676,6 +727,9 @@
       "required": "obrigatório"
     }
   },
+  "desktopSetup": {
+    "title": "Preparar meu computador"
+  },
   "badges": {
     "mine": {
       "earnedOn": "Obtida em {{ date }}"
@@ -692,6 +746,7 @@
       "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
+      "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
       "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}».",
       "perNodeInUnit": "Ganha-se ao concluir o nó «{{ node }}» da unidade «{{ unit }}».",
@@ -776,9 +831,10 @@
       "admin": "Administração",
       "profile": "Perfil",
       "economy": "Economia",
-      "wallet": "Inventário",
+      "wallet": "Carteira",
       "resources": "Carteira",
       "backpack": "Mochila",
+      "gameRooms": "Sala de Jogos",
       "progress": "Meu progresso",
       "community": "Comunidade",
       "grades": "Notas",
@@ -1626,15 +1682,16 @@
     "aiConsumption": {
       "domains": {
         "tutor": "Tutor",
-        "agent": "Menção/Agente",
+        "agent": "Agente do curso",
         "personalizedChallenge": "Desafios personalizados",
         "evaluator": "Avaliador",
         "rag": "RAG",
-        "moderation": "Moderador",
+        "moderation": "Moderador de bate-papo",
         "generator": "Gerador Teórico",
         "authoring": "Copiloto de autoria",
         "openAnswerGrader": "Corretor de desafios teóricos",
         "practicalGrader": "Corretor de desafios práticos",
+        "assistant": "Agente de código",
         "platform": "Plataforma",
         "unattributed": "Nenhuma funcionalidade relatada",
         "unknown": "Outro domínio"
@@ -1642,10 +1699,11 @@
     },
     "backoffice": {
       "nav": {
-        "home": "Resumo"
+        "home": "Início",
+        "courses": "Cursos"
       },
       "groups": {
-        "accounts": "Contas",
+        "accounts": "Usuários",
         "config": "Configurações",
         "ai": "IA",
         "aiUsage": "Consumo de IA",
@@ -1677,7 +1735,8 @@
         "dashboards": "Painéis",
         "organization": "Organização",
         "permissions": "Perfis e permissões",
-        "academicSummary": "Resumo acadêmico"
+        "academicSummary": "Resumo acadêmico",
+        "studentKeys": "Chaves de alunos"
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
@@ -1774,6 +1833,7 @@
     },
     "courseParameters": {
       "title": "Parâmetros do curso",
+      "technicalKey": "Chave técnica de",
       "lead": "Valores que o curso aplica. Os que não são personalizados herdam o valor do sistema.",
       "listLabel": "Parâmetros do curso",
       "loading": "Carregando parâmetros do curso...",
@@ -2658,7 +2718,13 @@
   },
   "courseSwitcher": {
     "label": "Curso",
-    "otherCourses": "Outros cursos"
+    "otherCourses": "Outros cursos",
+    "pill": {
+      "level": "Nível",
+      "lives": "Vidas: {{ count }}",
+      "coins": "Moedas: {{ count }}",
+      "switchCourse": "Trocar de curso"
+    }
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
@@ -2737,7 +2803,7 @@
     "goal": "Meta",
     "auction": "Leilão",
     "courseBuilder": "Construtor de Curso",
-    "badge": "Insígnia",
+    "badge": "Insígnias",
     "survey": "Responder à pesquisa",
     "iaCalibration": "Calibração do Curso",
     "notificationTriggers": "Gatilhos de notificação",
@@ -2894,9 +2960,23 @@
     "previous": "Anterior",
     "done": "Vamos jogar!",
     "close": "Fechar tour",
+    "skip": "Pular",
+    "practiceUnit": {
+      "title": "Unidade de prática",
+      "badge": "Prática",
+      "status": "Prática",
+      "theory": {
+        "name": "Desafio teórico de prática",
+        "detail": "Teórico · não dá XP nem moedas"
+      },
+      "practical": {
+        "name": "Desafio prático de prática",
+        "detail": "Prático · não dá XP nem moedas"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Boas-vindas ao AulaQuest!",
+        "title": "Boas-vindas a {{ name }}!",
         "body": "Aqui você aprende jogando. Eu sou seu guia: vou te mostrar o básico em um minuto."
       },
       "homeCourses": {
@@ -2938,6 +3018,19 @@
       "courseNav": {
         "title": "Mais do curso",
         "body": "Aqui estão seu progresso, o ranking e a comunidade."
+      },
+      "theory": {
+        "title": "Entre no desafio teórico de prática",
+        "body": "É assim que se entra em um desafio: toque no nome dele na unidade. É só prática, não dá XP nem moedas."
+      },
+      "theoryDone": {
+        "title": "Você terminou o desafio de prática!",
+        "body": "É assim que se resolve um desafio teórico. Volte ao seu curso para seguir com o prático.",
+        "action": "Voltar ao curso"
+      },
+      "practical": {
+        "title": "Agora, o desafio prático de prática",
+        "body": "Resolve-se no app de desktop, com o equipamento que você já preparou. Toque no nome dele para ver como abri-lo."
       },
       "goShop": {
         "title": "Vamos à loja",

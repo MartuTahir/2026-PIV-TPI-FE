@@ -110,7 +110,15 @@
       "chipScore": "{{ points }}/{{ scale }}",
       "savedNext": "Salva: {{ points }} de {{ max }}. Agora resposta {{ position }} de {{ total }}.",
       "savedLast": "Salva: {{ points }} de {{ max }}. Não há respostas pendentes.",
-      "savedChange": "Alteração salva: {{ points }} de {{ max }}."
+      "savedChange": "Alteração salva: {{ points }} de {{ max }}.",
+      "questionEyebrow": "Pergunta {{ position }}",
+      "maxPoints": "Máx. {{ max }} pts",
+      "gradedCount": "{{ done }}/{{ total }} corrigidas",
+      "filterAllCount": "Todas · {{ count }}",
+      "filterPendingCount": "Pendentes · {{ count }}",
+      "filterGradedCount": "Corrigidas · {{ count }}",
+      "studentsCount": "Alunos: {{ count }}",
+      "statementTitle": "Enunciado"
     },
     "row": {
       "suspect": "Suspeita",
@@ -118,14 +126,17 @@
       "challengeGraded": "Era a última dessa entrega: a nota do desafio já foi calculada."
     },
     "suggestion": {
-      "title": "Sugestão da IA",
+      "title": "Avaliação da IA",
       "rubricSource": "A IA, com a sua rubrica:",
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
       "rubricNotMet": "Não atende à rubrica",
       "criteria": {
         "title": "Detalhamento por critério",
-        "numbers": "peso {{ weight }}% · atinge {{ score }}%"
+        "numbers": "peso {{ weight }}% · atinge {{ score }}%",
+        "points": "{{ points }} / {{ max }}",
+        "score": "Atinge {{ score }}% do critério",
+        "byCriterion": "Pontuação por critério"
       },
       "correct": "Correta",
       "incorrect": "Incorreta",
@@ -142,12 +153,27 @@
       "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la.",
       "penalties": {
         "title": "Penalidades",
-        "rubricPoints": "Pela rubrica: {{ points }} / {{ scale }}",
-        "applied": "desconta {{ points }} (não cumpre {{ breach }} % · até {{ weight }} %)",
-        "kept": "cumpre · não desconta",
-        "final": "Nota final: {{ points }} / {{ scale }}",
-        "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0."
-      }
+        "subtotal": "Subtotal da rubrica",
+        "outOf": "{{ points }} / {{ scale }}",
+        "minus": "−{{ points }}",
+        "applied": "Descumpre {{ breach }}% · desconta até {{ max }}",
+        "appliedOn100": "Descumpre {{ breach }}% · desconta até {{ weight }}% da questão",
+        "kept": "Cumpre a regra · podia descontar até {{ max }}",
+        "keptOn100": "Cumpre a regra · podia descontar até {{ weight }}% da questão",
+        "taken": "Total descontado",
+        "finalSum": "{{ rubric }} − {{ taken }} = {{ points }}",
+        "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0.",
+        "none": "Não desconta",
+        "finalTitle": "Nota final sugerida"
+      },
+      "breakdown": "Ver o detalhamento da avaliação",
+      "queueTitle": "Sugestão da IA",
+      "privateShort": "Só você vê",
+      "scoreLabel": "Pontuação sugerida",
+      "why": "Por quê",
+      "good": "Bem",
+      "missingPart": "Falta",
+      "total": "Total"
     },
     "reanalysis": {
       "request": "Pedir nova análise",
@@ -170,7 +196,8 @@
         "conflict": "Esta resposta não admite mais uma nova análise: pode já ter nota. Atualizamos o estado.",
         "tooLong": "O contexto pode ter até {{ max }} caracteres. Encurte-o e envie de novo.",
         "failed": "Não foi possível pedir a nova análise. O que você escreveu foi mantido; tente de novo em instantes."
-      }
+      },
+      "requestShort": "Nova análise"
     },
     "handoff": {
       "badge": "Nas mãos da IA",
@@ -195,7 +222,9 @@
       "acceptConfirm": "Lançar nota sugerida",
       "acceptCancel": "Cancelar",
       "placeholder": "Opcional",
-      "acceptPoints": "Aceitar {{ points }} / {{ scale }}"
+      "acceptPoints": "Aceitar {{ points }} / {{ scale }}",
+      "acceptShort": "Aceitar {{ points }}",
+      "copyToFeedback": "Copiar para a devolutiva"
     },
     "validation": {
       "reasonRequired": "Escreva o motivo da modificação.",
@@ -215,6 +244,12 @@
     },
     "historyErrorTitle": "Não foi possível carregar o histórico",
     "refreshState": "Atualizar o estado das respostas",
-    "refreshingState": "Consultando o estado…"
+    "refreshingState": "Consultando o estado…",
+    "form": {
+      "title": "Sua correção",
+      "gradeLabel": "Nota",
+      "studentSees": "O aluno vê",
+      "feedbackLabel": "Devolutiva"
+    }
   }
 }

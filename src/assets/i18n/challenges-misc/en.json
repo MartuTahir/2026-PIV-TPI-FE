@@ -300,6 +300,8 @@
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
+      "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
+      "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
@@ -895,13 +897,15 @@
     "unidentifiedStudent": "We could not identify the student",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
-    "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
+    "restrictedLocked": "This challenge is only enabled for some students of the course. If you think this is a mistake, check with your teacher.",
     "action": "Audience",
+    "actionTooltip": "Choose which students can start this challenge",
+    "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
     "modifiedBy": "Modified by {{ name }} on {{ date }}",
     "modifiedAt": "Modified on {{ date }}",
     "modifiedNobody": "Unchanged since it was created",
     "drawerTitle": "Who can take it",
-    "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can.",
+    "drawerDescription": "Pick the groups and students who can start this challenge, or leave it on All students.",
     "continue": "Continue",
     "cancel": "Cancel"
   },
@@ -971,6 +975,7 @@
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
       "done": "{{ created }} exceptions created",
+      "pickPage": "Pick the students on this page",
       "pickFor": "Pick {{ name }}",
       "overwrite": "{{ count }} of the chosen students already have a reopening. If you go on, their date, attempts and reason are replaced.",
       "overwriteConfirm": "Replace and save"
@@ -1007,6 +1012,8 @@
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
     "sqlInlineDescription": "It is the language of the file the student reads: SQL.",
     "h2Name": "H2 database in the app",
+    "sqliteName": "SQLite database in the app",
+    "pinnedByStack": "It comes with the {{ stack }} stack. To remove it, pick another stack.",
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
     "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
@@ -1091,7 +1098,10 @@
       "versionUnsupported": "This screen is out of date with the platform. Reload the page and try again.",
       "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
       "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
-      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
+      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge.",
+      "stackUnavailable": "That stack is not available for this challenge type: pick another stack or remove it.",
+      "frontendNotSupported": "This challenge type does not accept a frontend: remove the frontend or change the type.",
+      "frontendUnavailable": "That frontend is not available right now: pick another one or remove it."
     },
     "blocks": {
       "STANDS_ALONE": "It is not combined with the chosen technology.",
@@ -1114,6 +1124,8 @@
     },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
+    "optional": "optional",
+    "selectHint": "If you do not pick one, the platform uses its default stack.",
     "notOffered": "Not offered for this challenge type",
     "unavailable": "Not available now",
     "loading": "Loading the backend stacks…",
@@ -1341,7 +1353,11 @@
         "message": "Local changes you have not saved yet will be lost. The saved version is not modified.",
         "confirm": "Discard changes"
       }
-    }
+    },
+    "tutorUncertain": "We did not receive the tutor answer and do not know whether your question was processed: it may have been charged to your AI credits. Check your credit history before asking again.",
+    "tutorClosed": "This attempt no longer takes tutor questions (it was submitted or closed).",
+    "tutorDisabled": "The AI tutor is not enabled for this attempt.",
+    "tutorRetryAfter": "You can ask again in {{ seconds }} seconds."
   },
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
@@ -1414,8 +1430,8 @@
       "name": "AI tutor",
       "thinkingAria": "The tutor is thinking of an answer",
       "thinking": "The tutor is thinking",
-      "limitTitle": "Question limit reached",
-      "limitBody": "You reached the available question limit. You can keep solving and submit the challenge normally.",
+      "limitTitle": "The tutor cannot answer for now",
+      "limitBody": "The tutor usage limit was reached or there are not enough AI credits left. Check your balance in My AI credits of the course. You can keep solving and submit the challenge as usual.",
       "errorTitle": "The question could not be sent",
       "questionLabel": "Your question",
       "placeholder": "Write a specific question about your solution…",
@@ -2116,7 +2132,8 @@
         "unconfirmed": "Could not be confirmed."
       },
       "xp": {
-        "none": "You did not earn XP in this attempt."
+        "none": "You did not earn XP in this attempt.",
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
       },
       "lives": {
         "lost": "You lost a life.",
@@ -3027,130 +3044,9 @@
         "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
         "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
         "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
-      },
-      "studentAttempts": {
-        "title": "Student attempts",
-        "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
-        "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
-        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result.",
-        "staff": "Record of the attempts started and submitted by students: score, time, attempt number and dates. Filter by name or student ID and by status."
       }
     },
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."
-  },
-  "studentAttempts": {
-    "manageInTracking": "Manage attempts (annul)",
-    "title": "Student Attempts",
-    "noun": "attempts",
-    "loadingAttempts": "Loading student attempts...",
-    "filterResultsAnnouncement": "{{ count }} attempts found",
-    "courseLabel": "Course",
-    "challengeIdLabel": "Challenge ID",
-    "filtersLabel": "Attempt filters and search",
-    "searchPlaceholder": "Search by name or student ID...",
-    "unknownStudent": "Unknown student",
-    "unnamedCourse": "Unnamed course",
-    "legajo": "Student ID",
-    "versionAria": "Version {{ version }}",
-    "namesUnavailableTitle": "Names unavailable",
-    "namesUnavailableMessage": "We couldn't load the course roster, so some students are shown without a name. Attempts are still listed.",
-    "enrollmentsUnavailableTitle": "Enrolled students unavailable",
-    "enrollmentsUnavailableMessage": "We could not load the students enrolled in this course. Try again.",
-    "rosterUnavailableTitle": "Student roster unavailable",
-    "rosterUnavailableMessage": "We could not load the course student roster. Try again.",
-    "late": "Late submission",
-    "baseScoreAbbr": "base: {{ score }}",
-    "durationMinutes": "{{ count }} min",
-    "tableAriaLabel": "Student attempts table",
-    "noAttemptsTitle": "No attempts found",
-    "noAttemptsDescription": "There are no attempts registered for the selected filters.",
-    "selectCoursePlaceholder": "Select course...",
-    "selectCoursePromptTitle": "Select a course",
-    "selectCoursePromptDescription": "Choose one of the assigned courses to view student attempts.",
-    "noCoursesAssigned": "No courses assigned",
-    "noCoursesAssignedTitle": "Challenge has no assigned courses",
-    "noCoursesAssignedDescription": "This challenge is not yet assigned to any course.",
-    "modal": {
-      "title": "Select Course",
-      "subtitle": "Choose the course to view attempts for this challenge",
-      "close": "Close",
-      "challengeLabel": "Challenge",
-      "loadError": "Error loading assigned courses",
-      "errorTitle": "Error",
-      "loadingCohorts": "Loading courses...",
-      "noCoursesTitle": "No assigned courses",
-      "noCoursesMessage": "You have no assigned courses with teaching permissions.",
-      "selectCourseLabel": "Course",
-      "selectCoursePlaceholder": "Select a course",
-      "manualCourseIdLabel": "Course ID",
-      "manualCourseIdPlaceholder": "Course code",
-      "switchToSelect": "Back to the course list",
-      "switchToManual": "Enter the ID manually",
-      "cancel": "Cancel",
-      "confirm": "View attempts"
-    },
-    "filters": {
-      "statusLabel": "Filter by status",
-      "allStatuses": "All statuses"
-    },
-    "filterStatuses": {
-      "ALL": "All statuses",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "STARTED": "In progress",
-      "CLOSED": "Closed"
-    },
-    "closureReasons": {
-      "CANCELLED": "Cancelled",
-      "EXPIRED": "Expired",
-      "TIMEOUT": "Timed out",
-      "ABANDONED": "Abandoned"
-    },
-    "statuses": {
-      "PROVISIONING": "In progress",
-      "STARTED": "In progress",
-      "SUBMITTED": "Awaiting review",
-      "EVALUATING": "Awaiting review",
-      "COMPLETED": "Passed",
-      "PENDING_MANUAL": "Awaiting review",
-      "FAILED": "Closed",
-      "CLOSED": "Closed",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "CLOSED_WITHOUT_RESULT": "Closed"
-    },
-    "verdicts": {
-      "PASSED": "Passed",
-      "FAILED": "Failed",
-      "PENDING": "Pending",
-      "CLOSED_EXTRAORDINARY": "Extraordinary closure"
-    },
-    "dates": {
-      "opened": "Opened",
-      "submitted": "Submitted",
-      "started": "Opened",
-      "finished": "Submitted"
-    },
-    "columns": {
-      "student": "Student",
-      "attemptNumber": "Attempt",
-      "status": "Status",
-      "score": "Score",
-      "verdict": "Verdict",
-      "duration": "Duration",
-      "dates": "Dates"
-    },
-    "errors": {
-      "title": "We could not load the attempts",
-      "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
-      "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "Try again in a few minutes.",
-      "network": "Check your connection and try again.",
-      "generic": "Try again in a few minutes.",
-      "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."
-    }
   },
   "grading": {
     "errors": {
@@ -3198,6 +3094,7 @@
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
+    "challengeContext": "Challenge: {{ title }}",
     "challengeFilter": "Challenge",
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
@@ -3454,6 +3351,10 @@
     "diffUnavailable": "The diff viewer could not be loaded."
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "answers",
+      "nav": "Answers pagination"
+    },
     "forbiddenTitle": "No access to this screen",
     "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {
@@ -4050,12 +3951,12 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Correct answer",
+    "answerKey": "Expected answer / Rubric",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "There is no correction to change on this question.",
-    "feedback": "Feedback to the student",
-    "pointsLabel": "Points (maximum {{ max }})",
+    "feedback": "Justification for the student",
+    "pointsLabel": "Assigned score",
     "preview": {
       "title": "Grade preview",
       "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
@@ -4076,10 +3977,11 @@
     "suggestion": {
       "use": "Use the suggestion ({{ points }})",
       "useAll": "Use the {{ count }} suggestions",
-      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”.",
+      "recommends": "The AI recommends {{ points }} points. You can change this value."
     },
     "totalLabel": "Total grade (out of {{ max }})",
-    "reasonLabel": "Reason for the change",
+    "reasonLabel": "Reason",
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
@@ -4113,7 +4015,22 @@
       "message": "You have changes you did not correct. If you leave now they are lost.",
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
-    }
+    },
+    "header": {
+      "pending": "Submission pending grading",
+      "graded": "Submission graded",
+      "questions": "Questions",
+      "toGrade": "To grade"
+    },
+    "indicators": {
+      "title": "Activity indicators",
+      "hint": "Signals detected during the attempt. On their own they are not proof of misconduct.",
+      "detected": "Detected"
+    },
+    "questionGrade": "Question grade",
+    "attemptTotal": "Total grade of the attempt",
+    "useAiJustification": "Use the AI justification",
+    "feedbackHint": "The student sees it next to the grade. It is saved with the score."
   },
   "challengeRetest": {
     "routeTitle": "Retest attempts",
@@ -4431,6 +4348,54 @@
       "outOfRange": "Date outside the allowed range",
       "picker": "Open calendar",
       "today": "Today"
+    }
+  },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "“{{ name }}” is no longer available: {{ reason }} Choose another stack or clear it.",
+    "chosenBlocked": "“{{ name }}” cannot be used with what you picked: {{ reason }} Choose another stack or clear it.",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Default",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
+    }
+  },
+  "assistantUsageBudget": {
+    "title": "Assistant turn budget",
+    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
+    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
+    "readOnly": "You can see this budget, but you do not have permission to change it.",
+    "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
+    "mode": {
+      "unlimited": "Unlimited",
+      "custom": "Custom"
+    },
+    "unlimitedHint": "No turn limit in each attempt.",
+    "customLabel": "Custom value",
+    "turns": {
+      "label": "Turns per attempt",
+      "hint": "Whole number between 1 and 200.",
+      "unit": "turns"
+    },
+    "save": "Save budget",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Assistant budget saved. It applies to new attempts.",
+    "errors": {
+      "required": "Enter a value or choose \"Unlimited\".",
+      "notInteger": "Enter a whole number.",
+      "tooSmall": "The minimum is 1.",
+      "tooLarge": "The maximum is 200 turns.",
+      "load": "We could not read the assistant budget",
+      "loadBody": "Try again in a few seconds.",
+      "save": "We could not save the assistant budget.",
+      "forbidden": "You do not have permission to change the budget of this challenge.",
+      "notFound": "We could not find this challenge.",
+      "loadForbidden": "You do not have permission to see the budget of this challenge",
+      "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
+      "loadNotFound": "We could not find the budget of this challenge",
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
     }
   }
 }

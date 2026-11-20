@@ -546,7 +546,7 @@
         "areas": {
           "0": {
             "title": "Course",
-            "body": "The course whose students you see or, if your account allows it, the whole platform."
+            "body": "The course whose students you see."
           },
           "1": {
             "title": "Risk summary",
@@ -822,7 +822,7 @@
           },
           "1": {
             "title": "Assign the model",
-            "body": "Choose one of the models of the providers you loaded. If the Agent has no model of its own, it uses the Tutor's."
+            "body": "Choose a model from the providers you added. The course agent is off when no model is assigned."
           },
           "2": {
             "title": "Propose an evaluator",

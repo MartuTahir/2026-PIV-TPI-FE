@@ -57,12 +57,12 @@
       "insufficient": "Você não tem moedas suficientes. Nada foi cobrado de você.",
       "aiCredits": {
         "deliveringLabel": "Creditando",
-        "deliveringTitle": "Estamos somando seus créditos de IA",
+        "deliveringTitle": "Estamos creditando seus créditos",
         "deliveringDetail": "Você já pagou a compra. Os créditos aparecem em Meus créditos de IA em instantes.",
         "failedLabel": "Créditos pendentes",
         "failedTitle": "Não conseguimos somar seus créditos de IA",
         "failedDetail": "As moedas foram descontadas, mas os créditos não chegaram. A compra ficou em revisão: avise um professor e não a faça de novo.",
-        "unavailableDetail": "Não restam créditos de IA disponíveis no curso. Nada foi cobrado.",
+        "unavailableDetail": "Os pacotes desta oferta se esgotaram. Você não foi cobrado.",
         "confirmedDetail": "Os créditos já estão em Meus créditos de IA."
       }
     },
@@ -125,8 +125,12 @@
       "buy": "Comprar",
       "courseClosed": "Curso fechado",
       "soldOut": "Esgotado",
-      "aiCreditsSoldOut": "Sem créditos disponíveis",
-      "aiCreditsPackagesLeft": "Restam {{ n }} pacotes na cota de IA",
+      "aiCreditsSoldOut": "Esgotado",
+      "aiCreditsPackagesLeft": "Restam {{ n }} pacotes",
+      "aiCreditsPackageLeftOne": "Resta 1 pacote",
+      "finishPublish": "Concluir publicação",
+      "finishingPublish": "Concluindo…",
+      "finishPublishAria": "Concluir publicação de {{ name }}",
       "notAvailable": "Não disponível",
       "maxLivesBlocked": "Máximo de vidas",
       "maxLivesReached": "Você já tem o máximo de vidas deste curso",
@@ -160,6 +164,7 @@
       "soldOne": "{{ n }} vendida",
       "soldMany": "{{ n }} vendidas",
       "status": {
+        "AWAITING_POOL": "Pausada · falta reservar a cota",
         "ACTIVE": "Ativo",
         "INACTIVE": "Pausado",
         "EXPIRED": "Vencida"
@@ -186,7 +191,8 @@
       "purchasePaid": "Você pagou",
       "purchaseStamp": "Comprado",
       "purchaseSuccessDetail": "{{ name }} já está em seu inventário.",
-      "purchaseSuccessAiCredits": "Você pagou {{ name }}. Seus créditos de IA são somados em instantes.",
+      "purchaseSuccessAiCredits": "Os créditos já estão em Meus créditos de IA",
+      "purchaseSuccessAiCreditsPending": "Estamos creditando seus créditos",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa não tem descrição adicional.",
@@ -278,8 +284,14 @@
       "aiCreditsTerm": "Créditos de IA por pacote",
       "aiCreditsHint": "É o que o aluno recebe em cada compra, para consultar os tutores de IA. Múltiplo de {{ step }}, até {{ max }}.",
       "aiCreditsHintValue": "Cada compra dá ao aluno {{ n }} créditos para consultar os tutores de IA. Múltiplo de {{ step }}, até {{ max }}.",
-      "aiCreditsPoolTitle": "Cota de créditos do curso",
-      "aiCreditsPool": "Os créditos saem da cota que a equipe de IA liberou para este curso. Se ainda não houver cota, a oferta é salva pausada e você pode ativá-la quando estiver pronta.",
+      "aiCreditsPoolTitle": "Créditos do curso",
+      "aiCreditsPool": "Ao publicar, a cota deste pacote é reservada dos créditos do curso: créditos por pacote × quantidade de pacotes.",
+      "aiCreditsPoolAvailable": "O curso tem {{ available }} créditos disponíveis. Ao publicar, a cota deste pacote é reservada deles: créditos por pacote × quantidade de pacotes.",
+      "aiCreditsReserveExceeds": "Você vai reservar {{ reserve }} créditos e o curso tem {{ available }} disponíveis. Diminua a quantidade ou o tamanho do pacote.",
+      "aiCreditsSalesDisabled": "Este curso ainda não tem a venda de créditos de IA habilitada. Peça a um administrador.",
+      "aiCreditsReserveInfo": "{{ reserve }} créditos do curso serão reservados.",
+      "packagesLabel": "Quantidade de pacotes",
+      "packagesHint": "Quantos pacotes podem ser vendidos. Número inteiro, de 1 a {{ max }}.",
       "aiCreditsMockPoolTitle": "Modelo de simulação",
       "aiCreditsMockPool": "Este modelo é uma simulação: salvar não cria a oferta.",
       "multiplierHint": "Por exemplo, 1.5 dá 50% mais de XP. Até x10.",
@@ -347,6 +359,8 @@
         "livesInvalid": "As vidas devem ser um número inteiro de 1 a {{ max }}.",
         "aiCreditsRequired": "Informe quantos créditos o pacote tem.",
         "aiCreditsInvalid": "Os créditos precisam ser um múltiplo de {{ step }}, até {{ max }}.",
+        "packagesRequired": "Informe quantos pacotes você quer oferecer.",
+        "packagesInvalid": "A quantidade de pacotes deve ser um número inteiro de 1 a {{ max }}.",
         "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
       "perExamAttemptsOne": "Por tentativas ({{ n }} tentativa)",
@@ -570,6 +584,7 @@
       "countOne": "1 oferta",
       "countMany": "{{ count }} ofertas",
       "loadCatalogFallback": "Não foi possível carregar o catálogo de cursos.",
+      "loadOfferFallback": "Não foi possível ler a oferta do catálogo do curso.",
       "toggleFallback": "Não foi possível atualizar a oferta.",
       "backInStore": "\"{{ name }}\" está de volta à loja.",
       "removedFromStore": "\"{{ name }}\" foi removida da loja. Quem já a comprou a mantém.",
@@ -593,8 +608,16 @@
       "savedUnpublished": "\"{{ name }}\" foi salva na vitrine{{ cohort }}, sem publicar.",
       "pauseFailed": "Publicamos «{{ name }}», mas não conseguimos pausá-la. Pause-a no catálogo.",
       "published": "\"{{ name }}\" já está na vitrine{{ cohort }}.",
-      "aiCreditsPausedTitle": "\"{{ name }}\" foi salva na vitrine{{ cohort }}, mas pausada",
-      "aiCreditsPausedDetail": "A equipe de IA ainda não liberou a cota de créditos deste curso. Ative a oferta pela loja quando estiver pronta.",
+      "aiCreditsPublish": {
+        "reserveFailed": "Não foi possível reservar a cota. Verifique se o curso tem créditos disponíveis e a venda habilitada.",
+        "tryAgain": "Não foi possível concluir. Tente novamente.",
+        "invalid": "Verifique os créditos por pacote e a quantidade de pacotes.",
+        "forbidden": "Você não tem permissão para reservar a cota deste curso.",
+        "savedPaused": "A oferta foi salva, pausada. Você pode concluir a publicação pela Loja.",
+        "finishTitle": "Quantos pacotes você quer reservar?",
+        "finishHint": "Não temos mais a quantidade com a qual você começou a publicar “{{ name }}”.",
+        "finishConfirm": "Reservar e publicar"
+      },
       "aiCreditsMockTitle": "\"{{ name }}\" é uma simulação: não foi salva",
       "aiCreditsMockDetail": "Os créditos de IA ainda não estão habilitados no servidor, então a oferta não aparece na loja.",
       "aiCreditsMock": {
@@ -1010,7 +1033,12 @@
         "leader": "Lance líder",
         "yourBid": "Seu lance",
         "noBid": "Você ainda não deu lance neste leilão.",
-        "place": "Posição {{ n }}"
+        "place": "Posição {{ n }}",
+        "announce": {
+          "outbid": "Você foi superado. O lance líder agora é de {{ n }} moedas.",
+          "leading": "Você voltou ao primeiro lugar.",
+          "position": "Agora você está na posição {{ position }} de {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Dar lance",
@@ -1272,6 +1300,13 @@
           "fromTemplate": "Do modelo base",
           "noEligibleOffers": "Não há ofertas de escudos ou boosts por tentativas disponíveis na vitrine.",
           "selectOffer": "Selecionar oferta da vitrine",
+          "offerSearchLabel": "Buscar oferta da vitrine",
+          "offerSearchPlaceholder": "Buscar por nome",
+          "offerSearchClear": "Limpar busca",
+          "offerRefine": "Mostrando {{ shown }} de {{ total }} ofertas. Refine a busca para encontrar a que você quer.",
+          "offerNoMatch": "Nenhuma oferta corresponde à busca.",
+          "offersLoading": "Carregando as ofertas da vitrine…",
+          "offersLoadFailed": "Não foi possível carregar as ofertas da vitrine",
           "offerStatus": {
             "INACTIVE": "pausada",
             "EXPIRED": "vencida",
@@ -1992,8 +2027,6 @@
           "templatesLoading": "Carregando modelos...",
           "templatesFailed": "Não conseguimos carregar os templates base.",
           "saveFailedTitle": "Não foi possível salvar o leilão",
-          "aiCreditsMockTitle": "O leilão é uma simulação: não foi salvo",
-          "aiCreditsMockDetail": "Os créditos de IA ainda não estão habilitados no servidor, então o leilão não aparece na lista.",
           "saveFallback": "Verifique os dados e tente novamente.",
           "notEditable": "Só podem ser editados os rascunhos e os leilões programados.",
           "errors": {
@@ -2041,6 +2074,7 @@
           "amount": "Valor",
           "placedAt": "Data e hora",
           "statusHeader": "Estado",
+          "newBid": "Lance novo",
           "status": {
             "WINNING": "Vencedor",
             "ACTIVE": "Vigente",
@@ -2092,12 +2126,13 @@
           "EXPIRED": "vencida"
         },
         "blocked": {
-          "TTL_BOOST": "boost por tempo",
-          "INCOMPLETE": "configuração incompleta"
+          "TTL_BOOST": "boost por tempo"
         },
-        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por tentativas, não boosts por tempo.",
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio ainda. Crie uma oferta de escudo, vida ou boost para usá-la no baú.",
         "createOffer": "Criar uma oferta",
-        "loadFailedTitle": "Não foi possível carregar as ofertas do curso"
+        "loadFailedTitle": "Não foi possível carregar as ofertas do curso",
+        "excludedHint": "Só aparecem as ofertas que o baú pode entregar. As que têm a configuração incompleta não são listadas, nem os boosts por tempo enquanto estiverem desativados.",
+        "loading": "Carregando as ofertas do curso…"
       },
       "errors": {
         "limitReached": "Você atingiu o limite de compras para este baú neste período.",
@@ -2120,6 +2155,10 @@
         "nameOne": "{{ amount }} moeda",
         "nameMany": "{{ amount }} moedas",
         "type": "Moedas"
+      },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
       },
       "manage": {
         "title": "Baús",
@@ -2213,7 +2252,10 @@
           "limitMaxHint": "De 1 a 999.",
           "coinAmountLabel": "Quantidade de moedas",
           "coinAmountHint": "De 1 a 999.999 moedas.",
-          "coinAmountError": "Digite um número inteiro de 1 a 999.999."
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
+          "xpAmountLabel": "Quantidade de XP",
+          "xpAmountHint": "De 1 a 999.999 XP.",
+          "xpAmountError": "Digite um número inteiro de 1 a 999.999."
         },
         "list": {
           "countOne": "1 baú",
@@ -2312,7 +2354,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "A raridade {{ rarity }} tem peso mas não tem prêmios: não participa do sorteio.",
           "PRIZE_CANNOT_BE_DRAWN": "Este prêmio está na raridade {{ rarity }}, que tem peso 0: nunca será sorteado.",
           "OFFER_SOLD_OUT": "A oferta está esgotada: o baú continuará entregando-a sem descontar estoque."
-        }
+        },
+        "noCoinValue": "Sem valor em moedas"
       },
       "student": {
         "title": "Baús de recompensa",
@@ -2348,6 +2391,7 @@
         "retryLoadPrize": "Tentar carregar prêmio novamente",
         "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos.",
         "coinsCreditLate": "As moedas ainda não foram creditadas. Confira seu saldo em alguns minutos.",
+        "xpCreditedSoon": "O XP é somado ao seu progresso em alguns segundos.",
         "openHint": "Ao abri-lo, você recebe uma recompensa.",
         "balanceLine": "Saldo: {{ balance }} moedas",
         "prizesHint": "Chance de cada prêmio por abertura.",
@@ -2414,14 +2458,17 @@
           "addAria": "Adicionar {{ name }} aos prêmios",
           "removeAria": "Remover {{ name }} dos prêmios",
           "suggested": "Raridade sugerida: {{ rarity }}",
-          "blocked": "Não pode ser escolhida: {{ reason }}.",
           "repeated": "Está {{ count }} vezes no baú.",
-          "keptCopy": "Está no baú com a cópia salva. Se você remover, não vai poder escolher de novo.",
           "emptyTitle": "O curso não tem ofertas para dar como prêmio",
           "coins": {
             "title": "Moedas",
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
             "add": "Adicionar moedas"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
+            "add": "Adicionar XP"
           }
         },
         "rarities": {

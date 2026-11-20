@@ -1,5 +1,74 @@
 {
   "challengeNodeCreate": {
+    "courseStep": {
+      "title": "Quando é liberado",
+      "description": "Por padrão o aluno o vê e pode começá-lo assim que você o publica.",
+      "opens": "Abre",
+      "opensHint": "Vazio: abre ao publicar.",
+      "closes": "Fecha (opcional)",
+      "closesHint": "Vazio: sem data de fechamento.",
+      "prerequisite": "Pré-requisito",
+      "prerequisiteNone": "Sem pré-requisitos",
+      "prerequisiteSome": "Com pré-requisitos",
+      "mandatory": "Obrigatório",
+      "mandatoryHint": "Conta para completar a unidade e no ranking.",
+      "visibleHint": "É publicado ao salvar. O aluno ainda precisa cumprir as datas e os pré-requisitos.",
+      "prerequisitesTitle": "Pré-requisitos",
+      "summaryOne": "Precisa completar 1 elemento antes: {{ names }}",
+      "summaryAll": "Precisa completar {{ count }} elementos antes: {{ names }}",
+      "summaryAny": "Precisa completar algum destes {{ count }} elementos antes: {{ names }}",
+      "modeLabel": "Precisa completar"
+    },
+    "rulesStep": {
+      "title": "Regras do desafio",
+      "description": "Já vêm com valores padrão. Mude só o que precisar.",
+      "resetDefaults": "Voltar aos valores padrão",
+      "difficultyLabel": "Dificuldade",
+      "difficulty": {
+        "BASIC": "Fácil",
+        "MEDIUM": "Médio",
+        "ADVANCED": "Difícil"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Aprova com mais de {{ value }} de {{ max }}.",
+      "thresholdAtLeast": "Aprova com {{ value }} ou mais de {{ max }}.",
+      "thresholdRange": "A nota vai de 0 a {{ max }}.",
+      "gradingLabel": "Como é corrigido",
+      "itemsLabel": "Itens da loja",
+      "itemsAllow": "Permitir",
+      "itemsDeny": "Não permitir",
+      "itemsTitle": "Itens permitidos",
+      "attemptsTitle": "Tentativas e tempo",
+      "livesLabel": "Vidas",
+      "lives": {
+        "NONE": "Não consome vidas",
+        "STANDARD": "Consome uma vida se reprovar",
+        "RECOVERY": "Devolve vidas em vez de gastá-las"
+      },
+      "retriesLabel": "Tentativas sem perder vida",
+      "retriesNone": "Nenhuma",
+      "time": {
+        "none": "Sem limite",
+        "minutes": "{{ minutes }} minutos",
+        "hour": "1 hora",
+        "hours": "{{ hours }} horas",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Só vale se você definir um tempo.",
+      "summary": {
+        "retries": "{{ count }} tentativas sem perder vida",
+        "noRetries": "nenhuma tentativa sem perder vida",
+        "time": "{{ time }} por tentativa",
+        "noTime": "sem limite de tempo"
+      },
+      "aiTitle": "Inteligência artificial",
+      "aiSummary": "Tutor e avaliador com IA",
+      "missing": {
+        "threshold": "Revise a nota para aprovar.",
+        "items": "Escolha pelo menos um item permitido.",
+        "other": "Revise as regras."
+      }
+    },
     "title": "Novo desafio",
     "editTitle": "Editar desafio",
     "backToCourse": "Conteúdo do curso",
@@ -74,10 +143,42 @@
       "livesMany": "{{ count }} vidas",
       "livesToTake": "Vidas que desconta",
       "livesToRecover": "Vidas que recupera",
-      "livesWarning": "Alguns alunos podem não ter as vidas necessárias."
+      "livesWarning": "Alguns alunos podem não ter as vidas necessárias.",
+      "kindContent": "Conteúdo",
+      "kindSubsection": "Subseção",
+      "kindMilestone": "Marco"
+    },
+    "reviewStep": {
+      "title": "Revise e crie o desafio",
+      "hint": "Veja como fica. Com «Alterar» você volta à etapa correspondente.",
+      "publishTitle": "É publicado ao salvar",
+      "publishBody": "Os alunos o veem assim que você o cria.",
+      "toDraft": "Deixar como rascunho",
+      "draftTitle": "Fica como rascunho",
+      "draftBody": "Os alunos não vão vê-lo até que você o publique.",
+      "toPublish": "Publicar ao salvar",
+      "errorTitle": "Não conseguimos criar o desafio",
+      "mapLine": "Aprova com {{ threshold }} · {{ xp }} XP",
+      "changeLabel": "Alterar {{ step }}",
+      "icon": "Ícone",
+      "statement": "Enunciado",
+      "noStatement": "Sem enunciado",
+      "difficultyXp": "{{ difficulty }} · {{ xp }} XP",
+      "thresholdOf": "{{ value }} de {{ max }}",
+      "lives": "Vidas",
+      "itemsOff": "Não permitidos",
+      "opens": "Abre",
+      "opensOnPublish": "Ao publicar",
+      "closes": "Fecha",
+      "noClose": "Sem data de fechamento",
+      "prerequisites": "Pré-requisitos",
+      "questions": "Perguntas",
+      "create": "Criar desafio",
+      "saveDraft": "Salvar rascunho"
     },
     "review": {
       "name": "Nome",
+      "description": "Descrição",
       "type": "Tipo",
       "difficulty": "Dificuldade",
       "threshold": "Nota para aprovar",
@@ -139,7 +240,8 @@
           "label": "Configurado",
           "detail": "{{ count }} perguntas · {{ total }} pts",
           "detailOne": "1 pergunta · {{ total }} pts",
-          "detailDraw": "Cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts"
+          "detailDraw": "Cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts",
+          "detailDrawOne": "Cada aluno recebe {{ draw }} de {{ count }} pergunta · {{ total }} pts"
         },
         "invalid": {
           "label": "Sem terminar",
@@ -187,7 +289,9 @@
         "navigationForward": "Navegação sequencial",
         "correctionShown": "Mostra a correção ao terminar",
         "correctionHidden": "Mostra só a nota"
-      }
+      },
+      "alreadyLinkedTitle": "Este desafio já está no roadmap",
+      "alreadyLinked": "Este desafio já está vinculado ao nó «{{ name }}» deste roadmap."
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
@@ -203,8 +307,9 @@
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
-      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo ou deixe o conteúdo para depois."
+      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
     },
+    "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
     },
@@ -221,7 +326,18 @@
       "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
     },
     "content": {
+      "missing": {
+        "questions": "Falta adicionar pelo menos uma pergunta.",
+        "points": "Revise as pontuações."
+      },
       "practicalHint": "Escolha a modalidade e as tecnologias. Ao tocar «Próximo» você gera o desafio no editor.",
+      "practicalWizard": {
+        "title": "Como o desafio prático é montado",
+        "description": "Escolha a modalidade e as tecnologias. Ao terminar, o desafio é montado no editor.",
+        "technologyMissing": "Escolha pelo menos uma tecnologia.",
+        "draftNotice": "Ao terminar, o desafio é montado no editor. Fica como rascunho, com o nó oculto, até você publicá-lo.",
+        "buildInEditor": "Montar no editor"
+      },
       "publishRequiredTitle": "Conteúdo obrigatório",
       "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado).",
       "practical": {
@@ -234,13 +350,13 @@
         "readyTitle": "O desafio foi gerado com sucesso",
         "readyBody": "O repositório está pronto. Siga para a revisão ou abra o editor para alterá-lo.",
         "notSavedTitle": "Falta salvar o conteúdo",
-        "notSaved": "Abra o editor, escreva o enunciado e salve as alterações com a mensagem de commit antes de continuar, ou escolha «Mais tarde».",
+        "notSaved": "Abra o editor com «Próximo», escreva o enunciado e salve as alterações com a mensagem de commit antes de continuar.",
         "provisioningTitle": "O repositório ainda está sendo criado",
         "provisioningBody": "Pode levar alguns segundos. Verifique de novo em um momento.",
         "checkAgain": "Verificar de novo",
         "failedTitle": "Não foi possível gerar o repositório",
-        "failedBody": "Abra o editor para tentar de novo ou deixe o conteúdo para depois.",
-        "required": "Gere o desafio com «Próximo» ou escolha «Depois» para continuar.",
+        "failedBody": "Abra o editor com «Próximo» para tentar de novo.",
+        "required": "Gere o desafio com «Próximo» para continuar.",
         "missing": "Falta escolher",
         "resolved": "Combinação verificada",
         "runs": "Como é executado",
@@ -296,6 +412,70 @@
       "timeLimit": "Tempo por tentativa",
       "ai": "Uso de IA",
       "inheritAll": "Usar os valores do desafio"
+    },
+    "subtitle": "Será adicionado a «{{ section }}». Os campos com * são obrigatórios.",
+    "basics": {
+      "title": "Que desafio você vai criar?",
+      "heading": "Dados do desafio",
+      "requiredLegend": "Os campos com * são obrigatórios.",
+      "useExisting": "Usar um existente",
+      "required": "obrigatório",
+      "optional": "opcional",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ex.: Consultas com JOIN",
+      "titleRequired": "Dê um título ao desafio.",
+      "typeLabel": "Tipo",
+      "typeRequired": "Escolha se é teórico ou prático.",
+      "theoreticalTitle": "Teórico",
+      "theoreticalDescription": "Perguntas. As fechadas se corrigem sozinhas; as abertas são corrigidas por você ou pela IA.",
+      "practicalTitle": "Prático",
+      "practicalDescription": "O aluno escreve código. Os testes que você definir o corrigem.",
+      "descriptionLabel": "Enunciado",
+      "descriptionPlaceholder": "Escreva o que o aluno precisa fazer. Você pode usar negrito, listas e links.",
+      "iconLabel": "Ícone",
+      "iconDefault": "{{ name }} · padrão",
+      "changeIcon": "Trocar ícone",
+      "chosenTitle": "Desafio escolhido",
+      "chosenRules": "O curso usa as regras dele como estão.",
+      "change": "Trocar",
+      "createNew": "Criar um novo"
+    },
+    "missing": {
+      "title": "Falta o título do desafio.",
+      "type": "Falta o tipo do desafio.",
+      "titleAndType": "Faltam o título e o tipo do desafio.",
+      "existing": "Falta escolher o desafio."
+    },
+    "iconDrawer": {
+      "title": "Escolha um ícone",
+      "subtitle": "É a imagem que identifica o desafio no curso.",
+      "current": "Escolhido agora",
+      "grid": "Ícones",
+      "confirm": "Usar este ícone"
+    },
+    "existingDrawer": {
+      "title": "Usar um desafio existente",
+      "subtitle": "As regras dele já estão definidas: o curso as usa como estão.",
+      "searchLabel": "Buscar desafio",
+      "searchPlaceholder": "Busque pelo nome",
+      "filterLabel": "Filtrar por tipo",
+      "theoretical": "Teóricos",
+      "practical": "Práticos",
+      "listLabel": "Desafios existentes",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "Você ainda não tem desafios para reutilizar.",
+      "confirm": "Usar este desafio",
+      "pagination": {
+        "noun": "desafios",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginação de desafios existentes",
+        "previous": "Página anterior",
+        "next": "Próxima página",
+        "page": "Página"
+      }
     }
   }
 }

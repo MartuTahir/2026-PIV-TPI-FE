@@ -99,7 +99,8 @@
     "tabs": {
       "account": "My account",
       "appearance": "Appearance and color",
-      "security": "Security and session"
+      "security": "Security and session",
+      "connections": "Connections"
     },
     "professor": {
       "title": "Access for your team",
@@ -176,11 +177,22 @@
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
     },
+    "connections": {
+      "unused": "Unused",
+      "keyMeta": "{{ mask }} · added on {{ date }}",
+      "aiKeys": {
+        "title": "AI keys",
+        "add": "Add key",
+        "manage": "Manage keys",
+        "personal": "Your personal AI keys are used only in the courses where you turn them on."
+      }
+    },
     "appearance": {
       "title": "Personalization and appearance",
-      "lead": "Choose the visual modes of the platform. They are saved in this browser.",
-      "style": "Experience style",
-      "theme": "Visual theme",
+      "lead": "Choose how the platform looks. It is saved in this browser and applied instantly.",
+      "style": "Style",
+      "theme": "Theme",
+      "accessibility": "Accessibility",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "dyslexia": "Dyslexia mode",
@@ -188,11 +200,13 @@
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
       "palettes": "Recommended palettes",
-      "preview": "Preview of key zones:",
+      "preview": "Preview",
       "zoneButton": "Button",
       "zoneSidebar": "Sidebar",
       "zoneFocus": "Focus",
-      "freePicker": "Free picker · 2D spectrum",
+      "zoneSidebarItem": "Home",
+      "zoneFocusField": "Type…",
+      "freePicker": "Or your own color (code)",
       "spectrum": "Colour spectrum",
       "hue": "Spectrum hue",
       "hex": "Colour hex code",
@@ -214,7 +228,9 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in.",
-      "lead": "Manage the password of your institutional account."
+      "lead": "Manage the password of your institutional account.",
+      "accessTitle": "Account access",
+      "sessionTitle": "Session"
     },
     "notificationPreferences": {
       "title": "Access request notifications",
@@ -268,7 +284,9 @@
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
-      "othersEmpty": "You have no other open sessions."
+      "othersEmpty": "You have no other open sessions.",
+      "noun": "sessions",
+      "othersCount": "{{ count }} sessions"
     },
     "terms": {
       "title": "Terms and conditions",
@@ -419,7 +437,6 @@
       "title": "Account activity",
       "last": "Last access",
       "memberSince": "Member since",
-      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {
@@ -454,7 +471,9 @@
     },
     "details": {
       "title": "Profile details",
-      "subtitle": "Optional information about you that you can fill in and change.",
+      "subtitle": "Optional information you can fill in and change. It is edited in a side panel.",
+      "drawerTitle": "Edit details",
+      "drawerSubtitle": "Everything is optional. What you fill in shows on your profile.",
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
@@ -697,6 +716,11 @@
       "trustedDevices": {
         "title": "Trusted devices",
         "step1": "On these browsers we do not ask for the verification code when you sign in."
+      },
+      "gitCredentials": {
+        "title": "My Git credentials",
+        "step1": "These credentials let you clone your challenge repositories on your own computer.",
+        "step2": "Create them from the Clone button of a practical challenge."
       }
     },
     "aiKeys": {
@@ -714,15 +738,6 @@
     "gitCredentials": {
       "title": "My Git credentials",
       "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
-      "summary": {
-        "label": "Credential summary",
-        "total": "Total",
-        "active": "Active",
-        "expired": "Expired",
-        "revoked": "Revoked",
-        "groups": "Groups",
-        "pendingBootstrap": "Pending bootstraps"
-      },
       "tabs": {
         "label": "Credential sections",
         "credentials": "Credentials",
@@ -765,6 +780,7 @@
         },
         "sort": {
           "label": "Sort by",
+          "prefix": "Sort by:",
           "createdDesc": "Newest first",
           "createdAsc": "Oldest first",
           "lastUsedDesc": "Most recently used",
@@ -820,18 +836,28 @@
         "challengeUnavailable": "Challenge unavailable"
       },
       "actions": {
+        "viewDetail": "View details",
+        "viewDetailOf": "View details of {{ name }}",
         "edit": "Edit",
-        "reduce": "Reduce to read only",
-        "revoke": "Revoke",
         "revokeSelected": "Revoke selected",
         "revokeAll": "Revoke all my credentials",
-        "clearSelection": "Clear selection"
+        "clearSelection": "Clear selection",
+        "assignGroup": "Group"
+      },
+      "assign": {
+        "title": "Move to a group",
+        "action": "Group",
+        "noGroup": "Ungrouped",
+        "orNew": "Or create a new one",
+        "nameLabel": "Group name",
+        "namePlaceholder": "Group name",
+        "create": "Create",
+        "success": "{{ count }} credentials moved.",
+        "createSuccess": "Group {{ name }} created and {{ count }} credentials moved."
       },
       "edit": {
-        "title": "Edit credential",
         "name": "Name",
         "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
-        "group": "Group",
         "groupHint": "The group is optional and private to your account in this organization.",
         "noGroup": "No group",
         "save": "Save changes",
@@ -848,8 +874,7 @@
         "confirm": "Reduce to read only",
         "cancel": "Cancel",
         "done": "Access reduced to read only.",
-        "error": "Access could not be reduced",
-        "unavailable": "Unavailable for expired or revoked credentials."
+        "error": "Access could not be reduced"
       },
       "revoke": {
         "title": "Revoke the credential?",
@@ -893,12 +918,10 @@
           "revokedAt": "Revoked"
         },
         "neverUsed": "No recorded uses",
-        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
-        "historyTitle": "History of this credential",
-        "historyEmpty": "There are no events for this credential yet.",
         "historyIncomplete": "Records from before history was introduced are unavailable.",
         "close": "Close",
-        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile.",
+        "viewHistory": "View history"
       },
       "groups": {
         "search": {
@@ -950,22 +973,36 @@
         "emptyTitle": "There are no events yet",
         "emptyBody": "Activity from your credentials and groups will appear here.",
         "loadErrorTitle": "History could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
         "filters": {
           "label": "History filters",
+          "credential": "Credential",
+          "allCredentials": "All credentials",
+          "credentialPlaceholder": "Search by name",
+          "credentialNoMatch": "No credential matches",
           "action": "Action",
           "allActions": "All actions",
           "outcome": "Outcome",
           "allOutcomes": "All outcomes",
           "from": "From",
           "to": "To",
-          "clear": "Clear filters"
+          "clear": "Clear filters",
+          "button": "Filters",
+          "period": {
+            "label": "Period",
+            "all": "All",
+            "last24h": "Last 24 h",
+            "last7d": "Last 7 days",
+            "last30d": "Last 30 days",
+            "custom": "Custom"
+          }
         },
-        "unknownAction": "Unknown action",
-        "unknownReason": "Reason unavailable",
-        "device": "Device: {{ device }}",
-        "group": "Group: {{ group }}",
-        "reason": "Reason"
+        "tableCaption": "Git credentials history",
+        "columns": {
+          "occurredAt": "Date and time",
+          "action": "Action",
+          "outcome": "Result",
+          "credential": "Credential"
+        }
       },
       "error": {
         "mutationTitle": "The action could not be completed",
@@ -1008,14 +1045,6 @@
           "interrupted": "Operation interrupted",
           "unverifiedResult": "The result could not be confirmed",
           "unknown": "Reason unavailable"
-        },
-        "changes": {
-          "device_label": "Name",
-          "group": "Group",
-          "access_mode": "Permissions",
-          "name": "Group name",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {
@@ -1057,9 +1086,101 @@
         "saved": "Changes saved."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Agent access (MCP)",
+        "lead": "Create personal tokens so an AI agent (Claude Code, Codex, etc.) can read your courses and quizzes and prepare drafts.",
+        "action": "Manage access"
+      },
+      "back": "Security",
+      "title": "Agent access (MCP)",
+      "lead": "A token gives an AI agent limited access to your professor account: it can read and prepare drafts, never publish. You can revoke it at any time.",
+      "create": "Create token",
+      "loading": "Loading tokens…",
+      "loadError": "Your tokens could not be loaded.",
+      "retry": "Retry",
+      "emptyTitle": "You have not created any tokens yet",
+      "emptyText": "Create one to connect an AI agent to your courses.",
+      "listLabel": "Agent access tokens",
+      "neverUsed": "Never used",
+      "columns": {
+        "name": "Name",
+        "client": "Client",
+        "scopes": "Permissions",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "expires": "Expires",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "EXPIRED": "Expired",
+        "REVOKED": "Revoked"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Read",
+          "description": "Look up your courses, quizzes and rubrics."
+        },
+        "agent.draft": {
+          "label": "Prepare drafts",
+          "description": "Create and edit drafts. Nothing is published without your review."
+        }
+      },
+      "dialog": {
+        "title": "Create agent token",
+        "lead": "For security, confirm your password. The token is shown only once.",
+        "name": "Name",
+        "nameHint": "For example, the laptop where you use the agent.",
+        "client": "Client",
+        "clientHint": "Agent identifier: lowercase letters, digits, dot, hyphen.",
+        "clientInvalid": "Use lowercase letters, digits, dot, hyphen or underscore (up to 64).",
+        "scopes": "Permissions",
+        "scopesRequired": "Choose at least one scope.",
+        "days": "Expires in (days)",
+        "daysHint": "Between {{ min }} and {{ max }} days.",
+        "daysInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+        "password": "Current password",
+        "passwordHint": "Confirms it is you creating the token.",
+        "code": "Verification code",
+        "codeHint": "Code from your authenticator app or a recovery code.",
+        "cancel": "Cancel",
+        "create": "Create token",
+        "creating": "Creating…",
+        "close": "Close",
+        "errorTitle": "The token could not be created"
+      },
+      "created": {
+        "title": "Token created",
+        "warningTitle": "Copy the token now",
+        "warning": "It will not be shown again. If you lose it, revoke it and create another.",
+        "lead": "Token for \"{{ name }}\". Paste it into your agent's configuration.",
+        "saved": "I saved it in a safe place",
+        "copied": "Token copied to the clipboard.",
+        "done": "Done"
+      },
+      "revoke": {
+        "action": "Revoke",
+        "title": "Revoke token",
+        "message": "The agent using \"{{ name }}\" loses access immediately.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Token revoked.",
+        "errorTitle": "Could not revoke",
+        "errorText": "Try again in a moment."
+      },
+      "errors": {
+        "invalidPassword": "The password is not correct.",
+        "invalidCode": "The code is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "ineligible": "Your account cannot create agent tokens.",
+        "limit": "You reached the maximum of active tokens. Revoke one to create another.",
+        "unknown": "The token could not be created. Check the data and try again."
+      }
+    },
     "assistantKey": {
       "title": "My AI key",
-      "intro": "You can use your own AI key, from a provider your organization offers, in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
@@ -1108,7 +1229,8 @@
         "save": "Save key",
         "rotate": "Replace key",
         "delete": "Delete",
-        "makePrimary": "Make primary"
+        "makePrimary": "Make primary",
+        "cancel": "Cancel"
       },
       "deleteConfirm": {
         "title": "Delete the key",
@@ -1187,6 +1309,101 @@
         "NOT_VISIBLE_TO_OWNER": "{{ provider }} may store what it receives, but it is not visible to the key owner.",
         "OWNER_VISIBLE_POSSIBLE": "{{ provider }} may store what it receives and show it to whoever manages the account. Use a key of your own, not someone else's.",
         "UNKNOWN": "We do not know how {{ provider }} retains what it receives. Use only a key of your own and do not send data you do not want to share."
+      },
+      "codex": {
+        "title": "Connect your ChatGPT account",
+        "lead": "If you have ChatGPT Plus or Pro, you can use the Codex models in the assistant without creating an API key. You will authorize access on the ChatGPT page with a code.",
+        "connectedAs": "Your ChatGPT account is connected ({{ mask }}).",
+        "consent": {
+          "extra": "Your account's access tokens are stored encrypted, only for the assistant in your practice work. You can disconnect it any time by deleting it from your saved keys."
+        },
+        "actions": {
+          "connect": "Connect with ChatGPT",
+          "reconnect": "Reconnect ChatGPT",
+          "cancel": "Cancel",
+          "newCode": "Get a new code",
+          "retry": "Try again",
+          "dismiss": "Got it",
+          "disconnect": "Disconnect"
+        },
+        "steps": {
+          "title": "Follow these steps",
+          "open": "Open the ChatGPT page",
+          "openLink": "Open the ChatGPT page",
+          "newTab": "(opens in a new tab)",
+          "signIn": "Sign in with your ChatGPT Plus or Pro account. It is your personal account: you do not need to create an API key.",
+          "code": "Enter this code",
+          "codeLabel": "Verification code",
+          "copy": "Copy code",
+          "copied": "Code copied",
+          "copyError": "Could not copy: select the code and copy it by hand.",
+          "confirm": "Confirm access and come back to this tab. The connection completes on its own."
+        },
+        "status": {
+          "starting": "Requesting a code from ChatGPT…",
+          "waiting": "Waiting for you to authorize access…",
+          "timeLeft": "The code expires in",
+          "timeExpired": "Expired",
+          "connected": "Done! Your ChatGPT account is connected."
+        },
+        "errors": {
+          "expired": "The code expired or is no longer valid. Get a new one.",
+          "startFailed": "We could not get a code from ChatGPT. Try again in a few minutes.",
+          "pollFailed": "We lost the connection while waiting for your authorization. Try again.",
+          "inProgress": {
+            "seconds": "A ChatGPT connection is already in progress. Try again in {{ count }} s.",
+            "minutes": "A ChatGPT connection is already in progress. Try again in {{ count }} min.",
+            "unknown": "A ChatGPT connection is already in progress. Wait a few minutes and try again."
+          },
+          "generic": "We could not connect your ChatGPT account. Try again."
+        },
+        "stepper": {
+          "consent": "Accept",
+          "authorize": "Authorize",
+          "done": "Done"
+        }
+      },
+      "providers": {
+        "title": "AI providers"
+      },
+      "filter": {
+        "label": "Filter by status",
+        "all": "All",
+        "connected": "Connected",
+        "idle": "Not connected"
+      },
+      "count": "{{ connected }} of {{ total }} connected",
+      "view": {
+        "label": "View",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "provider": {
+        "method": {
+          "account": "Sign in",
+          "key": "API key"
+        },
+        "status": {
+          "connected": "Connected",
+          "idle": "Not connected"
+        },
+        "connect": "Connect",
+        "manage": "Manage",
+        "connectAria": "Connect {{ provider }}",
+        "manageAria": "Manage {{ provider }}"
+      },
+      "empty": {
+        "title": "No providers match this filter",
+        "text": "Try another filter to see your providers.",
+        "clear": "Clear filters"
+      },
+      "drawer": {
+        "close": "Close",
+        "stored": "Saved key: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Your organization has student keys turned off",
+        "body": "For now the assistant answers with your teacher's or the organization's models. Your keys are not deleted: they are used again if they turn them on."
       }
     }
   }

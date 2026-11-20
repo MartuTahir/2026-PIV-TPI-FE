@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTable } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
@@ -195,6 +195,110 @@ describe('IngestionFailuresPanelComponent', () => {
     // THEN
     expect(text()).toContain('Ninguna fila del período coincide con «zzz»');
     vi.useRealTimers();
+  });
+
+  it('sourceWithoutErrors_saysThatSourceHasNoneByItsName', async () => {
+    // GIVEN: opened from the menu of a source
+    await createFixture();
+    fixture.componentInstance.sourceTeam.set('T03');
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('Desafíos no tiene errores con estos filtros en el período.');
+  });
+
+  it('sourceWithoutUnresolvedErrors_opensOnAllItsErrorsNotOnAnEmptyList', async () => {
+    // GIVEN: a source that has solved errors but none unresolved
+    await createFixture();
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', openFailures: 0 }),
+      sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', openFailures: 4 }),
+    ]);
+
+    // WHEN: it is opened from its menu
+    fixture.componentInstance.sourceTeam.set('T03');
+    fixture.detectChanges();
+
+    // THEN: the list asks for every status, so its solved errors show
+    expect(query().filters.sourceTeam).toBe('T03');
+    expect(query().filters.status).toBe('');
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+  });
+
+  it('sourceWithUnresolvedErrors_opensOnTheUnresolvedOnes', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', openFailures: 3 }),
+      sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', openFailures: 0 }),
+    ]);
+
+    // WHEN
+    fixture.componentInstance.sourceTeam.set('T03');
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().filters.sourceTeam).toBe('T03');
+    expect(query().filters.status).toBe('FAILED');
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+  });
+
+  it('statusChosenByHand_isKeptWhenTheSourcesRefresh', async () => {
+    // GIVEN: a source with unresolved errors, and the admin looking at the solved ones
+    await createFixture();
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', openFailures: 3 }),
+    ]);
+    fixture.componentInstance.sourceTeam.set('T03');
+    fixture.componentInstance.status.set('RECOVERED');
+    fixture.detectChanges();
+
+    // WHEN: the page polls and that source has no unresolved errors any more
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', openFailures: 0 }),
+    ]);
+    fixture.detectChanges();
+
+    // THEN: what the admin chose stays
+    expect(query().filters.sourceTeam).toBe('T03');
+    expect(query().filters.status).toBe('RECOVERED');
+  });
+
+  it('sourceChange_worksOutTheOpeningStatusAgainForTheNewSource', async () => {
+    // GIVEN: one source with unresolved errors and one without
+    await createFixture();
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', openFailures: 3 }),
+      sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', openFailures: 0 }),
+    ]);
+    fixture.componentInstance.sourceTeam.set('T03');
+    fixture.detectChanges();
+    expect(query().filters.status).toBe('FAILED');
+
+    // WHEN: the admin picks the other one, and then goes back to every source
+    fixture.componentInstance.sourceTeam.set('T02');
+    fixture.detectChanges();
+    expect(query().filters.status).toBe('');
+    fixture.componentInstance.sourceTeam.set('');
+    fixture.detectChanges();
+
+    // THEN: every source opens on the unresolved errors again
+    expect(query().filters.status).toBe('FAILED');
+  });
+
+  it('everySourceWithoutErrors_keepsTheGeneralMessage', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('No hay errores con estos filtros en el período.');
   });
 
   it('pageSize_isSentAndStartsOver', async () => {
@@ -394,6 +498,41 @@ describe('IngestionFailuresPanelComponent', () => {
       'reasonCode',
       'status',
     ]);
+  });
+
+  it('rowMenu_offersViewDetailAndOpensTheFailure', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+
+    // THEN
+    expect(table.actionsMode()).toBe('menu');
+    expect(table.actionsHeader()).toBe('Acciones');
+    expect(table.actionsLabelKey()).toBe('actionsLabel');
+    expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+    // Named after the event and its moment, so the menus of rows of one event stay apart
+    const label = String(fixture.componentInstance.rows()[0]['actionsLabel']);
+    expect(label).toContain(' · ');
+    expect(label.startsWith(String(fixture.componentInstance.rows()[0]['eventLabel']))).toBe(true);
+
+    // WHEN another action of the menu is picked, nothing opens
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: { id: 'other', label: 'Otra' },
+    });
+    expect(fixture.componentInstance.selected()).toBeNull();
+
+    // WHEN
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: table.actions()[0],
+    });
+
+    // THEN
+    expect(fixture.componentInstance.selected()?.id).toBe(failure().id);
   });
 
   it('row_opensWhatHappenedAndWhatToDoForTheSource', async () => {

@@ -7,6 +7,7 @@ import {
   linkedSignal,
   model,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -23,6 +24,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -71,6 +73,21 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * investigates. No identifier is shown. Errors from before V57 have no row: the screen says how
  * many there are instead of inventing their detail.
  */
+/** Id of the "View detail" action of the row menu. */
+const VIEW_DETAIL_ACTION = 'view-detail';
+
+/**
+ * The status the list opens with for a source: the unresolved errors, or every error when that
+ * source has none unresolved, which would open an empty list although it may have solved ones.
+ */
+function openingStatus(
+  sourceTeam: string,
+  sources: readonly IngestionSourceOverview[],
+): IngestionFailureFilters['status'] {
+  const source = sourceTeam ? sources.find(found => found.sourceTeam === sourceTeam) : undefined;
+  return source?.openFailures === 0 ? '' : 'FAILED';
+}
+
 @Component({
   selector: 'app-ingestion-failures-panel',
   standalone: true,
@@ -117,7 +134,15 @@ export class IngestionFailuresPanelComponent {
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
 
-  readonly status = signal<IngestionFailureFilters['status']>('FAILED');
+  /**
+   * Opens on the unresolved errors, or on all of them for a source that has none unresolved (see
+   * `openingStatus`). It is worked out again only when the source filter changes, so the refresh of
+   * the sources that the page does on its own never takes back what the admin chose.
+   */
+  readonly status = linkedSignal<string, IngestionFailureFilters['status']>({
+    source: () => this.sourceTeam(),
+    computation: sourceTeam => untracked(() => openingStatus(sourceTeam, this.sources())),
+  });
   readonly stage = signal<IngestionFailureFilters['stage']>('');
   /** What the admin types in the search box; the list searches once they stop typing. */
   readonly searchText = signal('');
@@ -189,12 +214,12 @@ export class IngestionFailuresPanelComponent {
       !current.valid && previous !== undefined ? previous.value : 0,
   });
 
-  /** Whether anything narrows the list beyond what it opens with (the unresolved errors). */
+  /** Whether anything narrows the list beyond what it opens with (see `openingStatus`). */
   readonly hasFilters = computed(
     () =>
       this.searchText() !== '' ||
       this.sourceTeam() !== '' ||
-      this.status() !== 'FAILED' ||
+      this.status() !== openingStatus(this.sourceTeam(), this.sources()) ||
       this.stage() !== '' ||
       this.dateFrom() !== '' ||
       this.dateTo() !== '',
@@ -257,6 +282,17 @@ export class IngestionFailuresPanelComponent {
       .reduce((sum, source) => sum + source.deadLetteredWithoutDetail, 0),
   );
 
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.failures.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.failures.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
+
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -286,6 +322,20 @@ export class IngestionFailuresPanelComponent {
     ];
   });
 
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: VIEW_DETAIL_ACTION,
+        label: this.i18n.t(`${MONITOR_KEY}.rowActions.viewDetail`),
+      },
+    ];
+  });
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.failures.${key}`);
@@ -307,6 +357,11 @@ export class IngestionFailuresPanelComponent {
       id: failure.id,
       failedAt: failure.failedAt,
       failedAtLabel: this.format.dateTime(failure.failedAt),
+      // The ⋮ of each row is named after its event and its moment: many rows share an event, and
+      // a screen reader must tell their menus apart (WCAG 2.4.6, 4.1.2).
+      actionsLabel: [this.eventName(failure), this.format.dateTime(failure.failedAt)]
+        .filter(Boolean)
+        .join(' · '),
       sourceTeam: failure.sourceTeam,
       sourceLabel: sourceLabel(failure.sourceTeam, this.i18n),
       eventType: failure.eventType,
@@ -400,6 +455,13 @@ export class IngestionFailuresPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
+  }
+
+  /** An action of the ⋮ menu of a row: only "View detail" opens the drawer. */
+  protected onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === VIEW_DETAIL_ACTION) {
+      this.open(event.row);
+    }
   }
 
   protected open(row: GenericTableRow): void {

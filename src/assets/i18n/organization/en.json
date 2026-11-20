@@ -596,6 +596,16 @@
     "helpManuals": {
       "title": "Help manuals",
       "subtitle": "4 manuals · Global catalog, visible to all organizations by role",
+      "detail": {
+        "label": "Details of {{ audience }}",
+        "errorTitle": "Upload failed · {{ audience }}",
+        "reportTitle": "Publish report · {{ audience }}",
+        "uploadFixed": "Upload a corrected version"
+      },
+      "list": {
+        "title": "Manuals",
+        "footer": "Showing {{ from }}–{{ to }} of {{ total }} manuals"
+      },
       "navigation": {
         "helpManuals": "Help manuals"
       },
@@ -644,7 +654,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexing…",
         "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
-        "failed": "Upload failed",
+        "failed": "Error",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
         "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}",
@@ -655,9 +665,16 @@
         "size": "{{ size }}",
         "none": "No file uploaded",
         "loadError": "Load error.",
-        "formatMarkdown": "Markdown (converted from Google Docs)"
+        "formatMarkdown": "Markdown (converted from Google Docs)",
+        "formatName": {
+          "PDF": "PDF",
+          "MARKDOWN": "Markdown"
+        }
       },
       "actions": {
+        "previewUnavailable": "There is no preview because this manual is in {{ format }} format.",
+        "viewError": "View error",
+        "viewReport": "View report",
         "upload": "Upload manual",
         "preview": "Preview",
         "previewDisabled": "No file to preview",

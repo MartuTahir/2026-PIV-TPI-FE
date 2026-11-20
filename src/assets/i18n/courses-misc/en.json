@@ -18,7 +18,7 @@
         }
       },
       "search": "Search",
-      "searchPlaceholder": "Student number or institutional email",
+      "searchPlaceholder": "Name or institutional email",
       "status": {
         "label": "Invitation status",
         "all": "All statuses"
@@ -544,7 +544,7 @@
       "list": "List",
       "emptyTitle": "No records to display",
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
-      "empty": "There are no records in this view yet.",
+      "empty": "There are no movements yet.",
       "loaded": "Loaded records: {{ count }}.",
       "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
       "more": "Load more",
@@ -567,7 +567,7 @@
       "CLOSED": "Closed",
       "HELD": "Held",
       "NO_RETAINED_BALANCE": "No retained balance",
-      "EXPOSED": "Exposed",
+      "EXPOSED": "Held: provider cost not confirmed",
       "CONFIRMED": "Confirmed",
       "RELEASED": "Released",
       "unknown": "State lacks sufficient evidence"
@@ -599,11 +599,280 @@
     "errors": {
       "title": "Credits could not be loaded",
       "authentication": "Your session is unavailable. Sign in again to view your credits."
+    },
+    "economy": {
+      "title": "Course credit economy",
+      "description": "Credit position of the course. Amounts are exact credits and are not recalculated on screen.",
+      "mode": {
+        "TRACKING": "Tracking mode",
+        "MANAGED": "Managed mode",
+        "unknown": "Unknown mode"
+      },
+      "finances": {
+        "total": "Total backing",
+        "institutional": "Institutional backing",
+        "teacher": "Teacher backing",
+        "assigned": "Assigned to students",
+        "market": "Committed to Market",
+        "frozen": "Frozen",
+        "distributable": "Available to distribute"
+      },
+      "requests": {
+        "title": "My contributions",
+        "hint": "A submitted contribution stays pending until an administrator approves it; only then does it back credits.",
+        "empty": "You have not requested any contribution in this course yet.",
+        "requested": "Requested (credits)",
+        "funded": "Backed (credits)",
+        "approval": "Status",
+        "backing": "Backing",
+        "actions": "Actions"
+      },
+      "approval": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "CANCELLED": "Cancelled",
+        "unknown": "Unknown status"
+      },
+      "backing": {
+        "ACTIVE": "Active",
+        "FROZEN": "Frozen",
+        "REVIEW_REQUIRED": "Under review",
+        "RETIRED": "Retired",
+        "unknown": "Unknown backing"
+      },
+      "reason": {
+        "BACKING_INVALID": "The backing is no longer valid",
+        "CREDENTIAL_CHANGED": "The key changed",
+        "ECONOMIC_REVIEW": "Under economic review",
+        "unknown": "Reason not given"
+      },
+      "funding": {
+        "ADMIN": "Institutional",
+        "TEACHER": "Teacher",
+        "LEGACY_UNKNOWN": "Before tracking",
+        "unknown": "Unknown origin"
+      },
+      "acquisition": {
+        "FREE": "Free",
+        "DIRECT_PURCHASE": "Direct purchase",
+        "AUCTION": "Auction",
+        "LEGACY_UNKNOWN": "Before tracking",
+        "unknown": "Unknown acquisition"
+      },
+      "cancel": {
+        "action": "Cancel request",
+        "title": "Cancel the contribution request",
+        "evidence": "Reason for cancelling",
+        "confirm": "Confirm cancellation",
+        "saving": "Cancelling…",
+        "back": "Back"
+      },
+      "cancelled": {
+        "title": "Request cancelled",
+        "detail": "The cancellation was recorded."
+      },
+      "requested": {
+        "title": "Contribution submitted",
+        "detail": "It is pending approval; it does not back credits yet."
+      },
+      "form": {
+        "title": "Request a contribution",
+        "description": "Back course credits with one of your personal keys. An administrator reviews the request before it applies.",
+        "credential": "Personal key",
+        "credentialPlaceholder": "Choose a key",
+        "credentialHint": "Only your active keys are listed; being listed does not guarantee it can back the contribution.",
+        "credentialRequired": "Choose the key that backs the contribution.",
+        "keysUnavailable": "We could not read your personal keys.",
+        "noKeys": "You have no active personal keys. Add one in My AI keys to request a contribution.",
+        "amount": "Amount in USD",
+        "amountHint": "Up to four decimals. E.g.: 12.50",
+        "amountInvalid": "Enter an amount above zero, with up to four decimals.",
+        "evidence": "Reference or justification",
+        "evidenceHint": "Required. It is recorded with the request.",
+        "evidenceRequired": "Write a reference.",
+        "evidenceTooLong": "The reference can have up to {{ max }} characters.",
+        "submit": "Submit request",
+        "saving": "Submitting…",
+        "trackingNotice": "The course does not use the managed credit economy yet. You will be able to ask for a contribution once an administrator turns it on.",
+        "totalInvalid": "Enter zero or a higher amount, with up to four decimals.",
+        "permissionMissing": "Asking for contributions needs the llm.funding.request permission, which your account does not have yet. Ask a platform administrator."
+      },
+      "failure": {
+        "validation": "It could not be recorded with that data. Check it and try again.",
+        "forbidden": "You are not allowed to do this in this course.",
+        "unavailable": "This course or request is not available.",
+        "credential": "The chosen key is unavailable or changed. Check it in My AI keys or choose another.",
+        "limitsRequired": "The course has no contribution limits yet. An administrator must set them first.",
+        "limitExhausted": "The amount exceeds the available contribution limit.",
+        "conflict": "The state changed while you were submitting. Check the list and try again.",
+        "unknownOutcome": "We do not know whether it arrived. Check the list; if it is not there, submit the same data again and it will not be duplicated.",
+        "rateLimited": "There are too many requests right now. Wait a moment and send it again; nothing was recorded."
+      },
+      "links": {
+        "label": "Related links",
+        "keys": "My AI keys",
+        "market": "Go to Market"
+      },
+      "student": {
+        "title": "Origin of the credits",
+        "studentDescription": "How your balance is made up by who backs it and how it was obtained. Amounts are exact credits and are not recalculated on screen.",
+        "teacherDescription": "How the student's balance is made up by who backs it and how it was obtained. Amounts are exact credits and are not recalculated on screen.",
+        "unavailable": "The breakdown by origin is not available in this course yet.",
+        "failed": "We could not read the breakdown by origin. The rest of the screen is still current.",
+        "spendable": "Available to use",
+        "accounting": "Accounting balance",
+        "assigned": "Assigned",
+        "consumed": "Consumed",
+        "reserved": "Reserved",
+        "usable": "Usable",
+        "frozenUnreserved": "Frozen (outside reservations)",
+        "spendableUnavailable": "We do not know how much can be used now: do not read it as zero.",
+        "restricted": "Part of the credits is restricted: {{ reason }}.",
+        "restrictedAt": "Restricted since {{ date }}",
+        "breakdownTitle": "By origin",
+        "breakdownEmpty": "There are no credits with a recorded origin yet.",
+        "purchasesTitle": "Market purchases",
+        "purchasesHint": "Each purchase shows what was delivered, what was withdrawn and what remains. Refunds are handled in the Market.",
+        "order": "Order {{ id }}",
+        "delivered": "Delivered",
+        "withdrawn": "Withdrawn",
+        "remaining": "Remaining",
+        "purchaseState": {
+          "DELIVERED": "Delivered",
+          "WITHDRAWN": "Withdrawn after delivery",
+          "CLOSED": "Closed without delivery",
+          "UNKNOWN": "Unknown state"
+        },
+        "market": "See in the Market",
+        "forbidden": "Your account has no access to the breakdown by origin of this course. The balance above still applies.",
+        "unauthenticated": "Your session expired. Sign in again to see the breakdown by origin."
+      },
+      "held": {
+        "notice": "We do not know whether it arrived. Retrying sends exactly the same again and does not duplicate it. If the list already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
+        "retry": "Retry the same submission",
+        "discard": "Discard the submission"
+      },
+      "access": {
+        "forbidden": {
+          "teacher": "Your account cannot see the credit economy of this course (it needs llm.budget.read and an active teaching role)."
+        },
+        "unauthenticated": {
+          "teacher": "Your session expired. Sign in again to see the credit economy of the course."
+        }
+      },
+      "marketPools": {
+        "title": "Capacity reserved for the Market",
+        "description": "Part of the cohort pool reserved for credit offers in the Market. Read only: pools are created and managed from the Market.",
+        "total": "Total cohort pool",
+        "committed": "Committed to Market pools",
+        "free": "Free for new allocations",
+        "freeHint": "The free amount comes from the credit service: it discounts student allocations, pools and other commitments. It is not the pool minus the Market pools.",
+        "detailPending": "The detail of each pool is not available yet. Meanwhile the total committed to the Market is shown.",
+        "tableCaption": "Market pools of the cohort",
+        "empty": "The cohort has no Market pools.",
+        "statesHint": "Available: can be sold now. Reserved: held by purchases in progress. Restricted: committed on a frozen or reviewed backing. Delivered: history of what students already received, out of the pool. Restocking is done from the Market.",
+        "offer": "Offer #{{ id }}",
+        "offerUnknown": "Offer without reference",
+        "columns": {
+          "offer": "Offer",
+          "state": "State",
+          "packageCredits": "Credits per package",
+          "available": "Available",
+          "reserved": "Reserved",
+          "restricted": "Restricted",
+          "delivered": "Delivered",
+          "kind": "Type",
+          "packagesAvailable": "Packages available",
+          "replenishable": "Can be restocked"
+        },
+        "state": {
+          "OPEN": "Open",
+          "CLOSING": "Closing",
+          "CLOSED": "Closed",
+          "unknown": "Unknown state"
+        },
+        "kind": {
+          "DIRECT": "Direct sale",
+          "AUCTION": "Auction",
+          "unknown": "Unknown type"
+        },
+        "noPackage": "No package",
+        "replenishable": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "forbidden": "Your account cannot see the pools of this cohort (it needs llm.budget.read and an active teaching role or the administrator role).",
+        "unauthenticated": "Your session expired. Sign in again to see the Market pools.",
+        "failed": "We could not read the Market pools. The rest of the screen still applies.",
+        "noun": "pools"
+      }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Initial allocation",
+        "PROFESSOR": "Given by your teacher",
+        "ADMIN": "Top-up",
+        "MARKET": "Market purchase"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Teacher allocation"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Code agent",
+        "other": "AI use"
+      },
+      "received": "Credits received",
+      "other": "Movement",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unit": "credits",
+      "noun": "movements",
+      "capped": "Showing the last {{ count }} movements. Use the date filter to see earlier ones."
+    },
+    "marketPools": {
+      "title": "Market packages",
+      "description": "Each package reserves part of the course credits so students can buy it with coins in Market.",
+      "create": "Create a package in Market",
+      "loading": "Loading the packages…",
+      "noun": "packages",
+      "packageTitle": "Package of {{ credits }} credits",
+      "packageUnknown": "Package without a defined size",
+      "available": "Available",
+      "capacity": "Total quota: {{ total }} credits",
+      "sold": "Sold",
+      "soldValue": "{{ count }} packages",
+      "state": {
+        "CLOSING": "Closing",
+        "CLOSED": "Closed"
+      },
+      "replenish": "Extend quota",
+      "replenishFor": "Extend quota: {{ title }}",
+      "packages": "Packages to add",
+      "packagesUnit": "packages",
+      "packagesHint": "You will add {{ total }} credits to the quota.",
+      "packagesRequired": "Enter how many packages you want to add.",
+      "packagesInvalid": "Enter a whole number of packages, from 1 to {{ max }}.",
+      "packagesExceeds": "You are about to add {{ total }} credits and the course has {{ available }} available. Lower the number of packages.",
+      "submit": "Extend",
+      "submitting": "Extending…",
+      "replenished": "Quota extended: {{ total }} more credits in Market.",
+      "replenishFailed": "We could not extend the quota. Try again in a few minutes.",
+      "empty": {
+        "title": "There are no credit packages in Market yet",
+        "description": "Creating a package in Market reserves part of the course credits, and students can buy it with coins."
+      },
+      "loadError": {
+        "title": "We could not show the packages",
+        "description": "Try again in a few minutes."
+      },
+      "forbidden": "You do not have access to the Market packages of this course."
     }
   },
   "courseAiCredits": {
     "title": "Credits",
-    "description": "View balances and manage your students’ credit allocations.",
+    "description": "The AI credits of the course: how many there are, who you gave them to and the packages in Market.",
     "studentTitle": "Student credits",
     "studentDescription": "Current balance, availability and student history in this course.",
     "readOnly": "You can view this information, but cannot change it.",
@@ -644,25 +913,28 @@
       "unknownName": "Student name unavailable",
       "namesUnavailable": "Names could not be loaded. Amounts are still available.",
       "cost": "Spent in the period (USD)",
-      "consumed": "Consumed",
+      "consumed": "Used",
       "domains": "On what",
       "moreDomains": "+{{ count }}",
       "alert": "Status",
       "actions": "Actions",
-      "charge": "Add credits",
-      "chargeFor": "Add credits to {{ name }}",
+      "charge": "Give credits",
+      "chargeFor": "Give credits to {{ name }}",
       "noLimit": "In this course credits do not limit AI use.",
       "noMatches": "No student in the list matches the search.",
-      "creditsTitle": "Credits per student",
-      "allocated": "Allocated",
+      "creditsTitle": "Students",
+      "allocated": "Received",
       "available": "Available",
       "noRecords": "No credit account",
       "noRecordsValue": "—",
-      "noStudents": "No students to show",
+      "noStudents": "Once the course has active students, you will see their credits here.",
       "status": {
         "overspent": "Spent more than allocated"
       },
-      "noUsage": "No AI use in the period"
+      "noUsage": "No AI use in the period",
+      "accounting": "Accounting balance",
+      "managedNote": "The course is in managed mode: the accounting balance may include frozen or restricted credits, so it is not what each student can use now. That is on each student detail.",
+      "emptyTitle": "There are no students yet"
     },
     "reservation": {
       "original": "Original amount",
@@ -673,7 +945,7 @@
       "students": "Students",
       "activity": "Activity",
       "history": "History",
-      "balanceTitle": "Current balance",
+      "balanceTitle": "Student credits",
       "balanceHint": "Current balance; date filters do not affect it.",
       "exactBalance": "Exact balance details",
       "exactHint": "View amounts with all decimal places.",
@@ -696,14 +968,12 @@
       "updated": "Updated: {{ date }}"
     },
     "balance": {
-      "title": "Course credits",
-      "hint": "Current balance of every student account.",
       "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
-      "title": "Distribute credits",
+      "title": "Give credits",
       "allocation": "Set allocated total",
-      "topUp": "Add credits",
+      "topUp": "Give these credits?",
       "topUpDescription": "Adds the amount to what each student already has allocated.",
       "allocationDescription": "Replaces each student's allocated total. It can lower it down to the minimum their usage allows.",
       "amountAllocation": "New allocated total per student",
@@ -712,15 +982,15 @@
       "confirmReason": "Reason: {{ reason }}",
       "retryAllocation": "Review and retry the same allocation",
       "operation": "Operation",
-      "amount": "Credits to add per student",
+      "amount": "Credits per student",
       "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
       "reason": "Comments",
       "allocationHint": "Replaces the total of each selected student; it does not add to the previous one. Selecting all includes the whole course, regardless of the search or the page.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
-      "review": "Review top-up",
-      "confirm": "Add Credits",
+      "review": "Review",
+      "confirm": "Give credits",
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
@@ -732,7 +1002,7 @@
       "reasonRequired": "Write a comment for a top-up.",
       "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
-      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} are still available; review the amount or the students.",
       "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
       "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
       "retryAfter": "Try again in {{ seconds }} seconds.",
@@ -749,74 +1019,78 @@
       "searchPlaceholder": "Type a name",
       "noMatches": "No active student matches the search.",
       "noStudents": "There are no active students in the course yet. Students whose enrollment is pending do not receive credits.",
-      "unconfiguredTitle": "You cannot distribute credits yet",
-      "unconfigured": "The course has no Credits budget yet.",
+      "unconfiguredTitle": "You cannot give credits yet",
+      "unconfigured": "The course has no credits yet. Ask an administrator to assign them.",
       "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
       "allChosen": "All active students selected ({{ count }})",
       "moreSelected": "and {{ count }} more",
       "remove": "Remove {{ name }}",
-      "incrementHint": "The same amount is added to each selected student. Select all includes the entire course, regardless of search or page.",
-      "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
+      "incrementHint": "The same amount is added to what each chosen student already has. Choosing everyone includes the whole course, regardless of the search or the page.",
+      "confirmIncrement": "{{ count }} student(s) × {{ credits }} credits = {{ total }} credits. Reason: {{ reason }}",
       "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
-      "retryOperation": "Review and retry the same top-up"
+      "retryOperation": "Review and retry the same top-up",
+      "unit": "credits",
+      "clearSearch": "Clear the search",
+      "exceedsAvailable": "You are about to give {{ total }} credits and the course has {{ available }} available. Lower the amount or choose fewer students.",
+      "splitAll": "Split everything equally",
+      "splitSummary": "{{ count }} students × {{ credits }} = {{ total }} credits · {{ leftover }} left over",
+      "splitTooSmall": "The {{ available }} available credits are not enough to give at least 10 to each of the {{ count }} students.",
+      "splitTooMany": "The course has more than {{ max }} active students: give credits by groups, choosing up to {{ max }} at a time.",
+      "splitReason": "Equal split"
     },
     "refresh": "Refresh data",
     "pool": {
-      "title": "Course budget",
-      "total": "Total budget in Credits",
-      "distributable": "Credits available to distribute",
-      "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+      "title": "Course credits",
+      "total": "Total",
+      "distributable": "Available",
+      "unconfigured": "Ask an administrator to assign credits to the course so you can give them out.",
+      "allocated": "Given out",
+      "market": "In Market",
+      "unconfiguredTitle": "The course has no credits yet",
+      "loadError": "We could not show the course credits"
+    },
+    "discard": {
+      "title": "Leave without sending what you typed?",
+      "message": "There are amounts or comments not sent. If you leave, they are lost.",
+      "confirm": "Leave and discard",
+      "keepEditing": "Keep editing"
+    },
+    "tabs": {
+      "balances": "Balances",
+      "distribution": "Distribution",
+      "institutional": "Institutional credits",
+      "contributions": "Teacher contributions"
     }
   },
   "myAiCredits": {
     "title": "My AI credits",
-    "description": "How much you have left to use AI assistance in this course.",
-    "balanceTitle": "Your balance",
-    "available": "Available",
-    "availableHint": "Credits you can still use.",
-    "allocated": "Allocated",
-    "consumed": "Consumed",
-    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
-    "blocked": {
-      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
-      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
-    },
+    "description": "The credits you have to use the Tutor and the Code agent in this course.",
+    "balanceTitle": "Your credits",
+    "available": "You have",
+    "allocated": "You received",
+    "consumed": "You used",
     "updated": "Updated: {{ date }}",
-    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
-      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
       "empty": "There are no movements yet.",
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "unit": "credits",
       "filters": "Filter movements by date",
-      "emptyRange": "There are no movements in those dates.",
-      "kinds": {
-        "allocation": "Course allocation",
-        "topUp": "Top-up",
-        "usage": "Assistance use",
-        "refund": "Credits refunded",
-        "extraCharge": "Extra charge",
-        "confirmed": "Cost confirmed",
-        "reservation": "Reservation",
-        "other": "Recorded movement"
-      },
-      "notes": {
-        "refund": "The use cost less than estimated",
-        "extraCharge": "The use cost more than estimated",
-        "confirmed": "No change to your credits"
-      }
+      "emptyRange": "There are no movements in those dates."
+    },
+    "usage": {
+      "title": "What you used your credits on",
+      "caption": "Credits used per feature",
+      "emptyTitle": "You have not used credits yet",
+      "emptyDescription": "When you use the Tutor or the Code agent, you will see here what you used them on."
     }
   },
   "sectionDrawer": {
-    "title": "Edit {{ name }}",
-    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "title": "Edit section",
     "save": "Save changes",
     "saving": "Saving…",
     "tabs": {
-      "identity": "Identity",
-      "rules": "Rules"
+      "general": "General",
+      "rules": "Prerequisites",
+      "content": "Content and appearance"
     },
     "map": {
       "title": "Map",
@@ -824,14 +1098,12 @@
       "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
     },
     "visibility": {
-      "title": "Visibility",
-      "summary": "Filter by group or commission and by date.",
       "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
       "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
       "groupsLegend": "Groups that see the section"
     },
     "rules": {
-      "title": "Unit rules",
+      "title": "Prerequisites (optional)",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
       "empty": "There are no other units to choose from yet.",

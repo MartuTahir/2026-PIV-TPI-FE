@@ -44,10 +44,12 @@ export const ATTEMPTS_ROUTES: Routes = [
         loadComponent: withI18n(
           [
             'accounting',
+            'attempt-launch',
             'challenges-misc',
             'community',
             'courses',
             'evidence-panel',
+            'practical-authoring-v2',
             'practical-review',
             'rubric-authoring',
             'sql-attempt',

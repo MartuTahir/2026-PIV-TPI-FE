@@ -70,6 +70,14 @@
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
+      "GRADE_ADJUSTMENT_CRITERION_UNKNOWN": "One of the submitted criteria does not belong to this attempt's grading plan. Reload the page and try again.",
+      "GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE": "At least one selected criterion cannot be edited on this attempt. Check the enabled criteria and try again.",
+      "GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE": "At least one selected dimension cannot be edited on this attempt. Check the enabled dimensions and try again.",
+      "GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE": "A score is outside the allowed 0 to 100 range. Fix it and publish again.",
+      "GRADE_ADJUSTMENT_SCORE_PRECISION": "A score has more than two decimal places. Reduce it to at most two decimals and publish again.",
+      "GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE": "The criterion breakdown is unavailable to rectify this attempt. Use the global grade adjustment or reload the page.",
+      "GRADE_ADJUSTMENT_STALE_REVISION": "Another teacher updated the grade while you were editing. Reload the page to see the current revision before publishing again.",
+      "GRADE_ADJUSTMENT_CRITERIA_DISABLED": "Criterion-based rectification is currently disabled. Try again later or use the global adjustment if available.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
@@ -154,6 +162,7 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "That node is still a prerequisite of another node: remove that dependency before turning it into a recovery node.",
+      "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "The platform creates the life recovery node automatically: a node cannot be created as or turned into a recovery node from the editor.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "To rank by grades, create a primary roadmap or select XP.",
       "ROADMAP_COURSE_NOT_OWNER": "Only the professor in charge of the course can manage its roadmaps.",
@@ -498,6 +507,13 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
+      "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
+      "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Open the practical challenge editor, save the template and publish it.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "The practical challenge has no material linked. Link it in the challenge editor and publish it.",
+      "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "The practical challenge is missing content to be published (for example, its tests). Complete it in the editor and publish it.",
+      "COURSE_IMPORT_PUBLISH_REFUSED": "The engine did not accept publishing the practical challenge. Review it in the editor and publish it again. The engine code is shown below.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "A practical challenge could not be created because GitHub is not linked. Link it and resume the import.",
@@ -523,8 +539,43 @@
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
+      "LLM_FUNCTION_OFF": "This AI feature is turned off for now. Try again later.",
+      "LLM_FUNCTION_REQUIRES_TEACHER_KEY": "This AI feature is not available in your course yet. Try again later.",
+      "LLM_TEACHER_KEY_UNAVAILABLE": "The AI is not available right now. Try again in a few minutes.",
+      "LLM_TEACHER_KEY_STUDENT_CAP_REACHED": "You reached the AI usage limit for this period. Try again later.",
+      "LLM_FALLBACK_CAP_REACHED": "The AI of this course reached its usage limit for this period. Try again later.",
+      "LLM_FUNCTION_DEPENDENCY_UNAVAILABLE": "The AI is not available right now. Try again later.",
+      "LLM_PERSONAL_KEY_TERMS_REQUIRED": "To activate your key you must accept the current data-use terms.",
+      "LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED": "Another teacher already has a key active for this function. Confirm the replacement to continue.",
+      "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Only the person who activated the key or the course manager can deactivate it.",
+      "LLM_FUNCTION_POLICY_INVALID": "The configuration of this function is not valid. Check the data and try again.",
+      "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Other functions depend on this one. Confirm you know it to save the change.",
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "That key or model belongs to another organization and cannot be used here.",
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "No model is enabled to back up this function. Assign one before enabling fallback.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "This function does not support the teacher key. Choose The organization or Off.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "We could not find that course or it does not belong to your organization.",
       "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
-      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.",
+      "LLM_NOTEBOOK_TURN_ALREADY_COMPLETED": "The question already had an answer and could not be cancelled.",
+      "LLM_NOTEBOOK_TURN_CANCELLED": "That question was cancelled. Send it again.",
+      "LLM_AGENT_GUARDRAIL_BLOCKED": "The name or the instructions cannot be used. Rewrite them without changing the agent's rules.",
+      "NOT_AN_EXIT_CLASS": "This class does not use an exit QR.",
+      "PASS_NOT_FOUND": "This pass does not belong to this class.",
+      "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
+      "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
+      "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
+      "BYOK_TUTOR_NOT_ALLOWED": "The Socratic tutor does not use student keys.",
+      "capacity_pool_not_found": "We could not find that Market quota in this course. Refresh the page to see the current quotas.",
+      "capacity_pool_closed": "That Market quota is already closed and cannot be extended. To sell more credits, create a new package in Market.",
+      "capacity_pool_version_conflict": "The quota changed while you were editing it. Review the updated data and try again.",
+      "offer_mismatch": "The quota belongs to another Market package. Refresh the page and try again.",
+      "package_not_configured": "That quota has no package size, so it cannot be extended. Create a new package in Market.",
+      "package_mismatch": "The package size does not match the quota. Refresh the page and try again.",
+      "insufficient_cohort_capacity": "The course does not have enough available credits. Lower the amount or ask an administrator for more credits.",
+      "cohort_capacity_restricted": "The course's available credits cannot be used in Market yet. Try again later or ask an administrator for help.",
+      "credit_checkpoint_conflict": "This course already has a different credit setup, so sales could not be enabled. Let the LLM team know.",
+      "credit_checkpoint_organization_unverified": "The course has not finished registering with the AI service yet. Try again in a few minutes."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -676,6 +727,9 @@
       "required": "required"
     }
   },
+  "desktopSetup": {
+    "title": "Set up my computer"
+  },
   "badges": {
     "mine": {
       "earnedOn": "Earned on {{ date }}"
@@ -692,6 +746,7 @@
       "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}».",
       "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
@@ -776,9 +831,10 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Economy",
-      "wallet": "Inventory",
+      "wallet": "Wallet",
       "resources": "Wallet",
       "backpack": "Backpack",
+      "gameRooms": "Game Room",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -1626,15 +1682,16 @@
     "aiConsumption": {
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agent",
+        "agent": "Course agent",
         "personalizedChallenge": "Personalized challenges",
-        "evaluator": "Tutor evaluator",
-        "rag": "RAG",
-        "moderation": "Tutor classifier",
+        "evaluator": "Tutor work evaluator",
+        "rag": "Material search",
+        "moderation": "Chat moderator",
         "generator": "Theory generator",
         "authoring": "Practical generator",
         "openAnswerGrader": "Theory evaluator",
         "practicalGrader": "Practical evaluator",
+        "assistant": "Code agent",
         "platform": "Platform",
         "unattributed": "No feature reported",
         "unknown": "Other domain"
@@ -1642,10 +1699,11 @@
     },
     "backoffice": {
       "nav": {
-        "home": "Overview"
+        "home": "Home",
+        "courses": "Courses"
       },
       "groups": {
-        "accounts": "Accounts",
+        "accounts": "Users",
         "config": "Configuration",
         "ai": "AI",
         "aiUsage": "AI usage",
@@ -1677,7 +1735,8 @@
         "organization": "Organization",
         "permissions": "Roles and permissions",
         "aiCredits": "Credits",
-        "academicSummary": "Academic summary"
+        "academicSummary": "Academic summary",
+        "studentKeys": "Student keys"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -1774,6 +1833,7 @@
     },
     "courseParameters": {
       "title": "Course parameters",
+      "technicalKey": "Technical key of",
       "lead": "Values the course applies. Those that are not customized inherit the system value.",
       "listLabel": "Course parameters",
       "loading": "Loading course parameters...",
@@ -2658,7 +2718,13 @@
   },
   "courseSwitcher": {
     "label": "Course",
-    "otherCourses": "Other courses"
+    "otherCourses": "Other courses",
+    "pill": {
+      "level": "Level",
+      "lives": "Lives: {{ count }}",
+      "coins": "Coins: {{ count }}",
+      "switchCourse": "Switch course"
+    }
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
@@ -2737,7 +2803,7 @@
     "goal": "Goal",
     "auction": "Auction",
     "courseBuilder": "Course builder",
-    "badge": "Badge",
+    "badge": "Badges",
     "survey": "Answer survey",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
@@ -2894,9 +2960,23 @@
     "previous": "Back",
     "done": "Let's play!",
     "close": "Close tour",
+    "skip": "Skip",
+    "practiceUnit": {
+      "title": "Practice unit",
+      "badge": "Practice",
+      "status": "Practice",
+      "theory": {
+        "name": "Practice theory challenge",
+        "detail": "Theory · gives no XP or coins"
+      },
+      "practical": {
+        "name": "Practice hands-on challenge",
+        "detail": "Hands-on · gives no XP or coins"
+      }
+    },
     "steps": {
       "welcome": {
-        "title": "Welcome to AulaQuest!",
+        "title": "Welcome to {{ name }}!",
         "body": "Here you learn by playing. I'm your guide: let me show you the basics in a minute."
       },
       "homeCourses": {
@@ -2938,6 +3018,19 @@
       "courseNav": {
         "title": "More in the course",
         "body": "Your progress, the ranking and the community are here."
+      },
+      "theory": {
+        "title": "Enter the practice theory challenge",
+        "body": "This is how you enter a challenge: tap its name in the unit. It is only practice, it gives no XP or coins."
+      },
+      "theoryDone": {
+        "title": "You finished the practice challenge!",
+        "body": "That is how a theory challenge is solved. Go back to your course to continue with the practical one.",
+        "action": "Back to the course"
+      },
+      "practical": {
+        "title": "Now, the practice hands-on challenge",
+        "body": "You solve it in the desktop app, with the computer you already set up. Tap its name to see how to open it."
       },
       "goShop": {
         "title": "Let's go to the shop",

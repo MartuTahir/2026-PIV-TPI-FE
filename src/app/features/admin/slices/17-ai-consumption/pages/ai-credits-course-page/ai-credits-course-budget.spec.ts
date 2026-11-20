@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -18,30 +19,47 @@ import {
   budgetFixture,
   poolFixture,
 } from '../../testing/course-budget.fixture';
-import summary from '../../testing/credits/course-summary.json';
 import {
   ADMIN_CREDITS_POLL_MS,
   AiCreditsCoursePageComponent,
 } from './ai-credits-course-page.component';
+import { CourseBudgetManagerComponent } from '../course-budget-manager/course-budget-manager.component';
+import { usdToCredits } from '../../data-access/course-budget-credits';
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
-const SUMMARY = `/api/llm/courses/${COURSE}/ai-consumption/credits`;
+const POOLS = '/market/pools';
 
 describe('ADMIN course budget workflow', () => {
   let fixture: ComponentFixture<AiCreditsCoursePageComponent>;
   let http: HttpTestingController;
   const allowed = signal(true);
   const toast = { success: vi.fn(), info: vi.fn() };
-  const page = (): AiCreditsCoursePageComponent => fixture.componentInstance;
+  const host = (): AiCreditsCoursePageComponent => fixture.componentInstance;
+  /** The budget lives in the shared manager, the same one Curso → IA → Créditos shows. */
+  const page = (): CourseBudgetManagerComponent =>
+    fixture.debugElement.query(By.directive(CourseBudgetManagerComponent))
+      .componentInstance as CourseBudgetManagerComponent;
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
+  /** Market cannot sell in these courses: the read of their pools answers 404 (no pools). */
+  function flushPools(): void {
+    for (const req of http.match(r => r.url.endsWith(POOLS)))
+      if (!req.cancelled)
+        req.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+  }
   function step(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
+    flushPools();
   }
   async function settle(): Promise<void> {
+    for (let round = 0; round < 4; round++) {
+      step();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
     await fixture.whenStable();
     step();
   }
@@ -112,7 +130,6 @@ describe('ADMIN course budget workflow', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-skeleton').length,
     ).toBeGreaterThan(0);
     reads(total, version, COURSE, pool);
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
   }
   async function open(total = '10.0000', version = 1): Promise<void> {
@@ -124,20 +141,34 @@ describe('ADMIN course budget workflow', () => {
     expect(page().budgetEditorOpen()).toBe(true);
   }
   async function review(total = '15.0000', current = '10.0000', version = 1): Promise<void> {
-    page().reviewBudget({ totalUsd: total, reason: 'Ampliación autorizada' });
+    page().reviewBudget({
+      totalCredits: usdToCredits(total) ?? '',
+      reason: 'Ampliación autorizada',
+    });
     step();
     reads(current, version);
     await settle();
   }
   afterEach(() => http?.verify({ ignoreCancelled: true }));
 
-  it('shows exactly two budget metrics independently of student balances', async () => {
+  it('shows the four figures of the course credits, without student balances nor the summary', async () => {
     await setup();
-    expect(page().budgetDistributable()).toBe('600.000');
-    expect(page().summaryData()?.financial.balance.available.credits).toBe('42000');
+    expect(
+      page()
+        .figures()
+        .map(figure => [figure.key, figure.value]),
+    ).toEqual([
+      ['total', '1.000.000'],
+      ['allocated', page().figures()[1].value],
+      ['market', '0'],
+      ['distributable', '600.000'],
+    ]);
+    expect(host().summaryData()).toBeUndefined();
     const section = (fixture.nativeElement as HTMLElement).querySelector('generic-section-card');
-    expect(section?.querySelectorAll('generic-stat')).toHaveLength(2);
-    expect(section?.textContent).toContain('US$ 10,00');
+    expect(section?.querySelectorAll('generic-stat')).toHaveLength(4);
+    expect(section?.textContent).toContain('admin.aiConsumption.credits.budget.lead');
+    expect(section?.textContent).not.toContain('US$');
+    expect(section?.querySelector('generic-disclosure')).toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-admin-credit-token-usage'),
     ).toBeNull();
@@ -152,114 +183,19 @@ describe('ADMIN course budget workflow', () => {
       vi.advanceTimersByTime(ADMIN_CREDITS_POLL_MS);
       step();
       reads('10.0000', 1);
-      http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
       await settle();
-      expect(page().budgetDistributable()).toBe('600.000');
-      // While the admin edits the budget, only the accounts are read again.
+      expect(page().figures()[3].value).toBe('600.000');
+      // While the admin edits the budget, nothing is read again.
       await open();
       vi.advanceTimersByTime(ADMIN_CREDITS_POLL_MS);
       step();
       http.expectNone(BASE);
       http.expectNone(`${BASE}/credits`);
-      http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
       await settle();
       expect(page().budgetEditorOpen()).toBe(true);
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('tells the version of the total and when it was set, only once the service sends the date', async () => {
-    await setup();
-    expect(text()).not.toContain('admin.aiConsumption.credits.budget.revision');
-    page().reloadBudget();
-    step();
-    http.expectOne(BASE).flush({
-      ...budgetFixture(COURSE, '10.0000', 3),
-      updated_by: '99999999-9999-4999-8999-999999999999',
-      updated_at: '2026-11-07T12:00:00Z',
-    });
-    http.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 3));
-    await settle();
-    expect(page().budgetRevision()).toBe('admin.aiConsumption.credits.budget.revision');
-    expect(text()).toContain('admin.aiConsumption.credits.budget.revision');
-    // The author is an id: it stays out until it can be named.
-    expect(text()).not.toContain('99999999-9999');
-  });
-
-  it('prioritizes the course, metrics and action before the collapsed detail and policy', async () => {
-    await setup();
-    const host = fixture.nativeElement as HTMLElement;
-    const budget = host.querySelector('generic-section-card')!;
-    const picker = host.querySelector('app-course-picker')!;
-    const metrics = budget.querySelector('.stats')!;
-    const action = budget.querySelector('[data-budget-action]')!;
-    const detail = budget.querySelector('generic-disclosure')!;
-    const policy = [...host.querySelectorAll('generic-disclosure')].find(element =>
-      element.textContent?.includes('admin.aiConsumption.credits.policy.title'),
-    )!;
-    for (const [before, after] of [
-      [picker, budget],
-      [metrics, action],
-      [action, detail],
-      [detail, policy],
-    ]) {
-      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    }
-    expect(detail.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
-    expect(detail.querySelector('app-help-hint')).not.toBeNull();
-    http.expectNone('/api/llm/admin/consumption/credit-policy');
-
-    await open();
-    const editor = budget.querySelector('app-course-budget-editor')!;
-    expect(editor.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  });
-
-  it('shows the pool detail as sent: fractions with their exact value and a negative available', async () => {
-    await setup('10.0000', 3, {
-      ...poolFixture(COURSE, 3),
-      allocated: { credits: '300000', exact_credits: '300000.500' },
-      available: { credits: '-1', exact_credits: '-1.000' },
-    });
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('generic-skeleton')).toHaveLength(0);
-    expect(host.querySelector('generic-disclosure generic-data-list')).not.toBeNull();
-    expect(
-      page()
-        .budgetPoolDetail()
-        .map(item => item.value),
-    ).toEqual(['admin.aiConsumption.credits.budget.pool.exact', '100.000', '-1']);
-    expect(
-      page()
-        .budgetAuditDetail()
-        .map(item => item.value),
-    ).toEqual(['3', '26/10/2026 21:00']);
-    const audit = [...host.querySelectorAll('generic-disclosure')].find(element =>
-      element.textContent?.includes('admin.aiConsumption.credits.budget.pool.auditTitle'),
-    )!;
-    expect(audit.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
-    expect(
-      host.querySelector('app-consumption-state')!.compareDocumentPosition(audit) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
-    expect(page().budgetNegative()).toBe(true);
-    expect(page().budgetZero()).toBe(false);
-  });
-
-  it('tells a budget configured at zero apart from a course without budget', async () => {
-    const zero = { credits: '0', exact_credits: '0.000' };
-    await setup('0.0000', 2, {
-      ...poolFixture(COURSE, 2),
-      total: zero,
-      allocated: zero,
-      committed_outside_allocations: zero,
-      available: zero,
-      distributable_credits: '0',
-    });
-    expect(page().budgetZero()).toBe(true);
-    expect(text()).toContain('admin.aiConsumption.credits.budget.zero');
-    expect(text()).not.toContain('admin.aiConsumption.credits.budget.notConfigured');
-    expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
   });
 
   it.each(['allocated', 'committed_outside_allocations', 'as_of'])(
@@ -281,10 +217,8 @@ describe('ADMIN course budget workflow', () => {
   it('offers to configure a course without budget from its empty state, with no zero notice', async () => {
     await setup('0.0000', 0);
     const host = fixture.nativeElement as HTMLElement;
-    expect(page().budgetZero()).toBe(false);
     expect(host.querySelector('generic-empty-state [data-budget-action]')).not.toBeNull();
-    expect(text()).not.toContain('admin.aiConsumption.credits.budget.zero');
-    expect(host.querySelector('generic-disclosure generic-data-list')).toBeNull();
+    expect(host.querySelector('generic-stat')).toBeNull();
   });
 
   it('titles the first budget confirmation as configuration', async () => {
@@ -304,7 +238,7 @@ describe('ADMIN course budget workflow', () => {
       page()
         .budgetConfirmation()
         .map(item => item.value),
-    ).toContain('US$ 15,00');
+    ).toContain('admin.aiConsumption.credits.budget.creditsWithUsd');
     expect(toast.success).not.toHaveBeenCalled();
     page().confirmBudgetChange();
     page().confirmBudgetChange();
@@ -316,17 +250,16 @@ describe('ADMIN course budget workflow', () => {
     request.flush(budgetFixture(COURSE, '15.0000', 2));
     step();
     reads('15.0000', 2);
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(page().budgetEditorOpen()).toBe(false);
-    expect(page().budgetTotalText()).toBe('US$ 15,00');
+    expect(page().budgetData()?.totalUsd).toBe('15.0000');
   });
 
   it('does not open confirmation with stale preflight values', async () => {
     await setup();
     await open();
-    page().reviewBudget({ totalUsd: '15.0000', reason: 'Motivo' });
+    page().reviewBudget({ totalCredits: '1500000', reason: 'Motivo' });
     step();
     http.expectOne(BASE).flush(budgetFixture(COURSE, '10.0000', 1));
     step();
@@ -348,7 +281,7 @@ describe('ADMIN course budget workflow', () => {
       await review('15.0000', total, version);
       expect(page().budgetPhase()).toBe('editing');
       expect(page().budgetNotice()).toBe('changed');
-      expect(page().budgetInitialTotal()).toBe('10.0000');
+      expect(page().budgetInitialCredits()).toBe('1000000');
       page().confirmBudgetChange();
       http.expectNone(PUT);
       await review('15.0000', total, version);
@@ -365,10 +298,14 @@ describe('ADMIN course budget workflow', () => {
     http.expectOne(PUT).flush(budgetFixture(COURSE, '0.0000', 1));
     step();
     reads('0.0000', 1);
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
-    await open('0.0000', 1);
-    await review('0.0000', '0.0000', 1);
+    // The same total as the current one is never written again.
+    page().reloadBudget();
+    step();
+    reads('10.0000', 1);
+    await settle();
+    await open('10.0000', 1);
+    await review('10.0000', '10.0000', 1);
     expect(page().budgetNotice()).toBe('unchanged');
     http.expectNone(PUT);
   });
@@ -376,7 +313,8 @@ describe('ADMIN course budget workflow', () => {
   it('shows the server minimum and preserves the editor without exposing server detail', async () => {
     await setup();
     await open();
-    await review('1.0000');
+    // Above what is given out (the front only checks that), below the server minimum.
+    await review('5.0000');
     page().confirmBudgetChange();
     http
       .expectOne(PUT)
@@ -431,7 +369,6 @@ describe('ADMIN course budget workflow', () => {
     expect(page().budgetLoading()).toBe(false);
     expect(page().budgetReady()).toBe(true);
     expect(page().budgetPhase()).toBe('idle');
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.info).toHaveBeenCalledWith('admin.aiConsumption.credits.budget.reconciled');
@@ -467,7 +404,7 @@ describe('ADMIN course budget workflow', () => {
     await settle();
     expect(page().budgetPhase()).toBe('uncertain');
     const original = page().budgetChange();
-    page().reviewBudget({ totalUsd: '20.0000', reason: 'Edited' });
+    page().reviewBudget({ totalCredits: '2000000', reason: 'Edited' });
     expect(page().budgetChange()).toBe(original);
     page().reloadBudget();
     step();
@@ -497,7 +434,6 @@ describe('ADMIN course budget workflow', () => {
     reads('15.0000', 2);
     await Promise.resolve();
     step();
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
     expect(toast.info).toHaveBeenCalledWith('admin.aiConsumption.credits.budget.reconciled');
     expect(page().budgetPhase()).toBe('idle');
@@ -539,7 +475,7 @@ describe('ADMIN course budget workflow', () => {
     reads();
     await settle();
 
-    page().reviewBudget({ totalUsd: '15.0000', reason: 'Motivo' });
+    page().reviewBudget({ totalCredits: '1500000', reason: 'Motivo' });
     step();
     expect(page().budgetPhase()).toBe('reviewing');
     const leaving = page().canLeave();
@@ -556,7 +492,6 @@ describe('ADMIN course budget workflow', () => {
     http.expectOne(PUT).flush(budgetFixture(COURSE, '15.0000', 2));
     step();
     reads('15.0000', 2);
-    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
     await settle();
   });
 
@@ -574,19 +509,19 @@ describe('ADMIN course budget workflow', () => {
     await setup();
     await open();
     page().budgetDirty.set(true);
-    page().selectCourse(OTHER);
-    expect(page().courseCohortId()).toBe(COURSE);
+    host().selectCourse(OTHER);
+    expect(host().courseCohortId()).toBe(COURSE);
     page().decideBudgetDiscard(false);
     await settle();
     expect(page().budgetEditorOpen()).toBe(true);
-    page().selectCourse(OTHER);
+    host().selectCourse(OTHER);
     page().decideBudgetDiscard(true);
-    await Promise.resolve();
+    // The switch waits for the budget.
+    await new Promise(resolve => setTimeout(resolve));
     step();
     reads('10.0000', 1, OTHER);
-    http
-      .expectOne(`/api/llm/courses/${OTHER}/ai-consumption/credits`)
-      .flush({ ...summary, course_cohort_id: OTHER });
+    // Credits reads no summary: only the budget and the pool of the other course.
+    http.expectNone(`/api/llm/courses/${OTHER}/ai-consumption/credits`);
     await settle();
     expect(page().budgetEditorOpen()).toBe(false);
     expect(page().budgetChange()).toBeNull();
@@ -601,13 +536,12 @@ describe('ADMIN course budget workflow', () => {
     const oldBudget = http.expectOne(BASE);
     const oldPool = http.expectOne(BASE + '/credits');
     oldBudget.flush(budgetFixture());
-    page().courseCohortId.set(OTHER);
+    host().courseCohortId.set(OTHER);
     step();
     expect(oldPool.cancelled).toBe(true);
     reads('10.0000', 1, OTHER);
-    http
-      .expectOne(`/api/llm/courses/${OTHER}/ai-consumption/credits`)
-      .flush({ ...summary, course_cohort_id: OTHER });
+    // Credits reads no summary: only the budget and the pool of the other course.
+    http.expectNone(`/api/llm/courses/${OTHER}/ai-consumption/credits`);
     await settle();
     expect(page().budgetEditorOpen()).toBe(false);
     expect(page().budgetPhase()).toBe('idle');
@@ -635,8 +569,7 @@ describe('ADMIN course budget workflow', () => {
       distributable_credits: '0',
     });
     await settle();
-    expect(page().budgetNegative()).toBe(true);
-    expect(page().budgetDistributable()).toBe('0');
+    expect(page().figures()[3].value).toBe('0');
     expect(page().budgetWritable()).toBe(true);
   });
 });

@@ -1,8 +1,8 @@
-<div class="bar-block" [class.is-alternating]="segments().length > 1">
+<div class="bar-block" [class.is-alternating]="segments().length + (penalty() ? 1 : 0) > 1">
   @if (groups().length > 0) {
     <div class="bar-labels" aria-hidden="true">
       @for (group of groups(); track group.key) {
-        <span class="bar-label" [style.flex-grow]="group.xp">
+        <span class="bar-label" [style.flex-grow]="groupGrow(group)">
           {{ group.label }} · {{ group.xpText }} XP
         </span>
       }
@@ -67,21 +67,40 @@
             class="bar-fill"
             [class.is-animated]="isBarAnimated()"
             [style.width.%]="fillPercent() ?? 100"
+            [style.--penalty-share]="penaltyWidth() / 100"
+            [style.--penalty-reveal]="penaltyReveal()"
           >
-            @for (segment of segments(); track segment.id; let index = $index) {
+            <!-- What was earned; the penalty cuts it back from the end, down to the net total. -->
+            <div class="bar-earned" [class.has-penalty]="penalty() !== null">
+              @for (segment of segments(); track segment.id; let index = $index) {
+                <!-- ui-kit#501: replace with interactive proportional XP segments. -->
+                <button
+                  type="button"
+                  class="segment"
+                  [class.is-boost]="segment.striped"
+                  [class.is-active]="activeSegment()?.id === segment.id"
+                  [style.--segment-color]="segment.color"
+                  [style.--reveal]="revealOf(index)"
+                  [style.flex-grow]="growOf(segment)"
+                  [attr.aria-label]="segmentAria(segment)"
+                  (click)="activateSegment(segment)"
+                  (mouseenter)="onSegmentHover(segment.id)"
+                  (focus)="onSegmentFocus(segment.id)"
+                  (blur)="onSegmentBlur($event)"
+                ></button>
+              }
+            </div>
+            @if (penalty()) {
               <!-- ui-kit#501: replace with interactive proportional XP segments. -->
               <button
                 type="button"
-                class="segment"
-                [class.is-boost]="segment.striped"
-                [class.is-active]="activeSegment()?.id === segment.id"
-                [style.--segment-color]="segment.color"
-                [style.--reveal]="revealOf(index)"
-                [style.flex-grow]="growOf(segment)"
-                [attr.aria-label]="segmentAria(segment)"
-                (click)="activateSegment(segment)"
-                (mouseenter)="onSegmentHover(segment.id)"
-                (focus)="onSegmentFocus(segment.id)"
+                class="segment is-penalty"
+                [class.is-active]="activeSegment()?.id === penaltyId"
+                [style.width.%]="penaltyWidth()"
+                [attr.aria-label]="penaltyAria()"
+                (click)="activatePenalty()"
+                (mouseenter)="onSegmentHover(penaltyId)"
+                (focus)="onSegmentFocus(penaltyId)"
                 (blur)="onSegmentBlur($event)"
               ></button>
             }
@@ -105,6 +124,13 @@
           <strong class="chip-xp num">
             {{ segment.striped ? '+' : '' }}{{ segment.xpText }} XP
           </strong>
+        </li>
+      }
+      @if (penalty(); as penalty) {
+        <li class="chip">
+          <span class="chip-dot is-penalty" aria-hidden="true"></span>
+          <span class="chip-name">{{ penalty.name }}</span>
+          <strong class="chip-xp num">{{ penalty.xpText }} XP</strong>
         </li>
       }
     </ul>

@@ -20,6 +20,7 @@ export type NavIconName =
   | 'bag'
   | 'store'
   | 'backpack'
+  | 'dice'
   | 'map'
   | 'bot'
   | 'survey'
@@ -117,6 +118,7 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
+const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.courses' };
 
 // ── Student: the courses, the store and the economy (redesign mock). Mi progreso, Ranking and
 // Comunidad are tabs of each course, so the courses stay lit on them. ──
@@ -142,6 +144,12 @@ const market: NavItem = {
   icon: 'store',
   courseSection: 'market',
   match: ['/marketplace'],
+};
+/** The game rooms of a course (Sala de Juegos): a global page that picks the course. */
+const gameRooms: NavItem = {
+  path: '/game-rooms',
+  labelKey: 'navbar.items.gameRooms',
+  icon: 'dice',
 };
 /** The inventory of the student (Mochila): a section of the global wallet with its own item. */
 const backpack: NavItem = {
@@ -186,7 +194,19 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...backofficeGroupItems(can)], secondary: [courses] };
+  const groups = backofficeGroupItems(can);
+  const settingsIndex = groups.findIndex(
+    item => item.path.includes('/parameters') || item.path.includes('/settings'),
+  );
+  const settings = settingsIndex >= 0 ? groups.splice(settingsIndex, 1)[0] : null;
+  const ordered = [
+    overview,
+    ...(groups.length > 0 ? [groups[0]] : []),
+    courses,
+    ...groups.slice(1),
+    ...(settings ? [settings] : []),
+  ];
+  return { primary: ordered, secondary: [] };
 }
 
 /** One rail item per Backoffice group that has at least one permitted screen. */
@@ -281,7 +301,7 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
     primary: [
       home,
       ...(users ? [{ ...users, labelKey: 'admin.backoffice.sections.users' }] : []),
-      courses,
+      adminCourses,
     ],
     secondary: [],
   };
@@ -292,8 +312,8 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
  * course (progress, ranking, community, grades, AI...) is a tab of the course, not a rail item.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  STUDENT: { primary: [studentCourses, market, wallet, backpack], secondary: [] },
-  PROFESSOR: { primary: [dashboard, courses], secondary: [] },
+  STUDENT: { primary: [studentCourses, market, gameRooms, wallet, backpack], secondary: [] },
+  PROFESSOR: { primary: [dashboard, courses, gameRooms], secondary: [] },
   GESTOR: managerNavigation(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };

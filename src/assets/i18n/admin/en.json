@@ -212,7 +212,9 @@
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
-        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range."
+        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range.",
+        "durationDecrease": "Decrease by 15 minutes",
+        "durationIncrease": "Increase by 15 minutes"
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -1555,6 +1557,7 @@
         "avgCost": "Avg / call",
         "errors": "Errors",
         "errorRate": "Error rate",
+        "callsNote": "\"Calls\" counts every request to a model across the organization, without the personal keys of teachers and students. It does not match the \"Attempts\" of Usage by course, which do include them. Courses without AI are included.",
         "shareChart": "Cost share",
         "shareSource": "Cost recorded for each AI feature in the chosen month.",
         "shareSourceLink": "See detail by feature",
@@ -1720,8 +1723,8 @@
           "periodSpent": "Spent in period"
         },
         "filters": {
-          "search": "Search provider",
-          "searchPlaceholder": "Search by name or key...",
+          "search": "Search provider or key",
+          "searchPlaceholder": "Search provider or key...",
           "status": "Balance status",
           "statusAll": "All statuses",
           "sort": "Sort by",
@@ -1871,12 +1874,12 @@
         }
       },
       "credits": {
-        "title": "Credits of the course students",
-        "lead": "Set the budget that teachers can distribute among the students in this course.",
+        "title": "AI credits of the courses",
+        "lead": "Assign credits to each course. The teaching team gives them out to students or sells them in Market.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
-          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
+          "emptyDescription": "You will see the course credits and whether they can be sold in Market; the per-student detail is for the teaching team.",
           "balanceTitle": "Student Credits summary",
           "accounts": "Credit accounts included: {{ count }}",
           "noAccountsTitle": "No Credit accounts yet",
@@ -1884,6 +1887,9 @@
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
+          "attemptsNote": "\"Attempts\" counts every request to a model made for this course, personal keys included. It does not match the \"Calls\" of Features, which leave them out.",
+          "costUnpriced": "No price",
+          "costUnpricedHint": "(the models used have no price loaded)",
           "featuresTitle": "By feature",
           "partialValue": "{{ value }} (incomplete)",
           "columns": {
@@ -1905,7 +1911,7 @@
           "invalid": "Fill in both dates, with “From” on or before “To” and up to 366 days."
         },
         "summary": {
-          "asOf": "Balance read: {{ date }} UTC",
+          "asOf": "Balance read: {{ date }}",
           "discrepancyTitle": "Incomplete financial information",
           "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero.",
           "amountsTitle": "See financial detail",
@@ -1959,59 +1965,41 @@
           "version": "Version"
         },
         "budget": {
-          "title": "Course student budget",
-          "total": "Authorized budget",
-          "credits": "{{ amount }} Credits",
-          "distributable": "Credits available to allocate",
-          "configure": "Configure budget",
-          "modify": "Change budget",
-          "newTotal": "New total budget in USD",
-          "currentTotal": "Current budget",
+          "title": "Course credits",
+          "configure": "Assign credits",
+          "modify": "Change credits",
+          "newTotal": "New course credit total",
+          "currentTotal": "Current total",
           "course": "Course",
           "reason": "Reason for the change",
           "review": "Review change",
-          "checking": "Checking…",
-          "confirm": "Confirm change",
-          "loading": "Loading budget…",
-          "notConfigured": "No budget configured",
-          "notConfiguredDescription": "Set it so the teaching team can share credits among their students.",
-          "notConfiguredNote": "This course has no budget yet.",
-          "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
-          "amountPlaceholder": "e.g. 10.00",
-          "zero": "The budget is 0: there are no credits to distribute.",
-          "pool": {
-            "title": "View budget details",
-            "allocated": "Credits allocated to students",
-            "committed": "Adjustments and pending commitments",
-            "available": "Pool accounting balance",
-            "version": "Budget version",
-            "asOf": "Data retrieved on",
-            "exact": "{{ value }} (exact: {{ exact }})",
-            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
-            "auditTitle": "Audit details",
-            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
-          },
-          "negative": "The course budget balance is negative.",
-          "courseUnavailable": "Wait for the course name to load before changing its budget.",
-          "saved": "Budget updated.",
-          "readError": "Could not load the budget",
-          "readFailed": "Could not load the budget. Retry the query before continuing.",
-          "changed": "The budget changed. Review the current value before confirming again.",
-          "unchanged": "The budget already has that value.",
-          "minimum": "The total budget cannot be less than {{ amount }}. Review the amount.",
-          "denied": "You do not have permission to change this budget. Check your session.",
-          "rejected": "Could not save the change. Review the amount and reason before continuing.",
-          "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
+          "confirm": "Save credits",
+          "loading": "Loading the course credits…",
+          "notConfigured": "The course has no credits yet",
+          "notConfiguredDescription": "Assign credits so the teaching team can give them out to students or sell them in Market.",
+          "notConfiguredNote": "This course has no credits yet.",
+          "totalHint": "It replaces the current total; it is not added. 1 US$ = 100,000 credits.",
+          "amountPlaceholder": "E.g.: 200000",
+          "courseUnavailable": "Wait for the course name to load before changing its credits.",
+          "saved": "Course credits updated.",
+          "readError": "We could not show the course credits",
+          "readFailed": "Try again in a few minutes.",
+          "changed": "The course credits changed. Review the current total before confirming.",
+          "unchanged": "The course already has that credit total.",
+          "minimum": "The total cannot be lower than {{ amount }}. Review the amount.",
+          "denied": "You do not have permission to change the credits of this course.",
+          "rejected": "The change could not be saved. Review the amount and the reason.",
+          "contributionsManaged": "The total of this course cannot be changed here. Ask the LLM team for help; nothing was saved.",
           "checkingResult": "We are checking whether the change was applied. Do not send it again.",
-          "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "uncertain": "We could not confirm whether the change was saved. Check the result before trying another one.",
           "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
           "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
           "notFound": "The course was not found. Pick it again from the list.",
-          "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
-          "reconciled": "The current budget matches the requested amount.",
+          "differentResult": "The current total differs from the one you asked for. Review it before confirming another change.",
+          "reconciled": "The current total matches the one you asked for.",
           "checkResult": "Check result",
           "discardTitle": "Discard pending changes?",
-          "discardMessage": "The draft will be lost. If a submission was not confirmed, check the budget before changing it again.",
+          "discardMessage": "What you typed will be lost.",
           "discard": "Discard changes",
           "keepEditing": "Keep editing",
           "validation": {
@@ -2021,10 +2009,162 @@
             "amountLimit": "The amount exceeds the allowed maximum.",
             "amountDecimals": "Up to four decimal places are allowed.",
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
-            "maxLength": "Use a reason of up to 500 characters."
+            "maxLength": "Use a reason of up to 500 characters.",
+            "invalid": "Enter a whole number of credits, a multiple of 10 and up to 13 digits.",
+            "belowMinimum": "The course already has {{ allocated }} given out and {{ market }} in Market: the minimum is {{ minimum }}.",
+            "belowAllocated": "The course already has {{ allocated }} given out: the minimum is {{ minimum }}."
           },
-          "distributableHint": "What teachers can distribute among students now.",
-          "revision": "Version {{ version }} · updated: {{ date }}"
+          "managedByContributions": "The total of this course cannot be changed here. Ask the LLM team for help.",
+          "lead": "This course has {{ credits }} credits. The teaching team gives them out to students or sells them in Market.",
+          "figures": {
+            "total": "Course credits",
+            "allocated": "Given out",
+            "market": "In Market",
+            "distributable": "Available"
+          },
+          "unit": "credits",
+          "usdHint": "≈ {{ usd }}. It replaces the current total; it is not added.",
+          "creditsWithUsd": "{{ credits }} credits (≈ {{ usd }})"
+        },
+        "economy": {
+          "title": "Course economy and contributions",
+          "description": "Backing of the course credits: managed mode activation, teacher contributions, limits and the institutional contribution.",
+          "version": "Version {{ version }}",
+          "saving": "Saving…",
+          "activation": {
+            "title": "Managed mode activation",
+            "unavailable": "Activation is not available for this course.",
+            "ok": "Met",
+            "missing": "Missing",
+            "checks": {
+              "reconciled": "Balances reconciled with the checkpoint",
+              "backed": "Enough active backing",
+              "drained": "No pending operations",
+              "configured": "Service configuration enabled"
+            },
+            "alreadyManaged": "The course is already in managed mode.",
+            "checkpoint": "Checkpoint reference",
+            "checkpointHint": "Your own identifier for the cut (e.g. a record or ticket). Repeating the same reference does not create another checkpoint. Use the same one to activate.",
+            "registerCheckpoint": "Register checkpoint",
+            "transition": "Approved transition reference",
+            "compatibility": "Compatibility evidence",
+            "reason": "Activation reason",
+            "notReady": "Not every condition is met yet: the service would refuse the activation. Resolve the missing ones and check again.",
+            "activate": "Activate managed mode",
+            "version": "It activates on version {{ version }}; if it changed, it is refused and read again.",
+            "done": "Activation recorded",
+            "noCheckpoint": "The course has no credit economy V2 yet. The checkpoint creates it in tracking mode with the current V1 total as initial backing; only then can the activation diagnosis be read.",
+            "transitionHint": "Reference of the approval to move this course to managed mode (e.g. an approved resolution, record or ticket).",
+            "compatibilityHint": "Reference of the check that the deployed front and services support managed mode (e.g. a version or test evidence).",
+            "reasonHint": "Why it is activated now. It is recorded with the activation.",
+            "checkHelp": {
+              "reconciled": "The current balances do not match the checkpoint. Record a new checkpoint when nothing is in progress.",
+              "backed": "The allocations exceed the active backing. Raise the budget or wait until enough backing is approved.",
+              "drained": "There are open reservations (AI requests in progress). Wait for them to end; they cannot be closed from here.",
+              "configured": "llm-service configuration decides it: the course cannot be excluded, it must limit by credits (ENFORCE), with the Tutor enabled and balance protection on. It is not changed from this screen; ask the platform team."
+            }
+          },
+          "checkpoint": {
+            "done": "Checkpoint recorded"
+          },
+          "sources": {
+            "title": "Backing sources",
+            "empty": "The course has no backing sources.",
+            "kind": "Origin",
+            "requested": "Requested (credits)",
+            "funded": "Backed (credits)",
+            "approval": "Status",
+            "backing": "Backing",
+            "actions": "Actions",
+            "action": {
+              "approve": "Approve",
+              "reject": "Reject",
+              "freeze": "Freeze",
+              "review": "Send to review",
+              "reactivate": "Reactivate",
+              "substitute": "Substitute backing"
+            },
+            "confirm": {
+              "approve": "Approve the contribution: its credits become backed by the teacher key.",
+              "reject": "Reject the contribution: it will not back credits.",
+              "freeze": "Freeze the backing: the credits that depend on it can no longer be spent.",
+              "review": "Send the backing to review: its credits stay restricted until a decision.",
+              "reactivate": "Reactivate the backing with the same approved key.",
+              "substitute": "Substitute the backing with institutional funds for the given amount."
+            },
+            "done": "Change recorded",
+            "reference": "Request",
+            "responsible": "Responsible",
+            "noResponsible": "Institutional",
+            "target": "Request {{ reference }}"
+          },
+          "limit": {
+            "title": "Course contribution limit",
+            "unavailable": "We could not read the course limits.",
+            "current": "Limit: {{ limit }} credits · used: {{ used }} · remaining: {{ remaining }}",
+            "none": "The course has no limit: teachers cannot request contributions until it is set.",
+            "amount": "New limit in USD",
+            "amountHint": "Zero or more, with up to four decimals.",
+            "save": "Save limit",
+            "done": "Limit recorded"
+          },
+          "contribution": {
+            "title": "Institutional contribution",
+            "hint": "Sets the institutional total of the course: it does not add to the current one, it replaces it. A lower amount withdraws backing. It applies on the version read.",
+            "save": "Record total",
+            "done": "Institutional contribution recorded",
+            "current": "Current institutional total: {{ usd }} ({{ credits }} credits)",
+            "amount": "New institutional total in USD",
+            "amountHint": "The total that will remain: zero or more, with up to four decimals.",
+            "reduceConfirm": "You are lowering the institutional total from {{ from }} to {{ to }}: backing will be withdrawn from the course. Do you want to lower it?",
+            "reduce": "Yes, lower the total"
+          },
+          "trackingNotice": "The course is still in tracking mode: you can only reject requests. To approve them, change backing or record the institutional contribution, first turn on the managed mode.",
+          "held": {
+            "notice": "We do not know whether it arrived. Retrying sends exactly the same thing again and it is not duplicated. If the screen already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
+            "retry": "Retry the same submission",
+            "discard": "Discard the submission"
+          },
+          "discardTitle": "Discard what you typed in the credit economy?",
+          "discardMessage": "There are references or amounts not sent yet. If you continue, they are lost.",
+          "access": {
+            "disabledTitle": "The credit economy V2 is not enabled",
+            "disabled": "This environment does not expose the V2 routes (llm.credits.http-enabled is off). The V1 budget and balances keep working.",
+            "activationDisabled": "The checkpoint and the managed mode activation are not enabled in this environment (llm.credits.managed-activation-enabled is off).",
+            "forbiddenPosition": "The service does not let you read the course position. It needs llm.budget.read and an llm-service version that lets the ADMIN read without teaching.",
+            "forbiddenActivation": "The service does not let you see the activation diagnosis. It needs the ADMIN role and a current llm.budget-admin.write permission.",
+            "unauthenticated": "Your session expired. Sign in again to manage the economy of the course."
+          },
+          "capability": {
+            "readFunding": "Seeing the backing sources and the contribution requests needs the llm.funding-origin.read permission, which your account does not have yet.",
+            "readLimits": "Without the llm.funding-origin.read permission the current limit cannot be read, so it cannot be changed yet.",
+            "approve": "Approving or rejecting requests needs the llm.funding.approve permission, which your account does not have yet.",
+            "backing": "Freezing, reviewing, reactivating or substituting backings needs the llm.funding-backing.write permission, which your account does not have yet.",
+            "limit": "Setting the contribution limit needs the llm.funding-limits.write permission, which your account does not have yet.",
+            "contribute": "Recording the institutional contribution needs the llm.funding-admin.write permission, which your account does not have yet."
+          }
+        },
+        "sales": {
+          "title": "Market sales",
+          "description": "Once enabled, the teaching team can create credit packages in Market and students buy them with coins.",
+          "irreversibleHint": "Once enabled, sales cannot be undone in this course.",
+          "enable": "Enable sales in Market",
+          "enabled": "Enabled",
+          "enabledDescription": "The teaching team can now create credit packages in Market.",
+          "confirmTitle": "Enable credit sales in Market?",
+          "confirmMessage": "The teaching team will be able to create credit packages in Market and students will buy them with coins. Each package reserves part of the course credits.",
+          "confirmIrreversible": "This action cannot be undone. To stop selling, the teaching team can pause their packages in Market.",
+          "confirm": "Enable sales",
+          "enabling": "Enabling…",
+          "enabledToast": "Done: credit sales in Market are enabled.",
+          "serverDisabled": "The course is ready to sell, but Market sales are turned off on the server. Let the LLM team know.",
+          "verificationFailed": "The course is ready to sell, but we could not confirm whether Market sales are enabled. Try again.",
+          "errors": {
+            "denied": "You do not have permission to enable credit sales in this course.",
+            "unavailable": "Credit sales in Market are not available yet. Let the LLM team know.",
+            "conditions": "The course does not meet the conditions to sell credits yet. Let the LLM team know.",
+            "unknown": "We could not confirm whether sales were enabled. Try again: they will not be enabled twice."
+          }
         }
       }
     },
@@ -2469,6 +2609,7 @@
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyTitle": "No errors",
             "emptyDescription": "No errors match these filters in the period.",
+            "emptySourceDescription": "{{ source }} has no errors matching these filters in the period.",
             "withoutDetailTitle": "Earlier errors without detail",
             "withoutDetail": "There are {{ count }} earlier errors of which only the number is known: they happened before the monitor kept the detail of each one.",
             "colFailedAt": "Date",
@@ -2502,6 +2643,7 @@
             "navLabel": "Event pages",
             "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
             "emptyDescription": "No events match these filters in the period.",
+            "emptySourceDescription": "No events from {{ source }} match these filters in the period.",
             "colReceivedAt": "Received",
             "colSource": "Source",
             "colEventType": "Event",
@@ -2524,9 +2666,14 @@
           },
           "views": {
             "label": "Monitor views",
+            "ofSource": "from {{ source }}",
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
+          },
+          "rowActions": {
+            "header": "Actions",
+            "viewDetail": "View detail"
           }
         }
       },
@@ -2564,7 +2711,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
-          "successToast": "Parameter {{ key }} was updated successfully.",
+          "successToast": "Parameter “{{ name }}” was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -2597,7 +2744,7 @@
           "descriptionPlaceholder": "Explains what the parameter controls"
         },
         "history": {
-          "title": "History of {{ key }}",
+          "title": "History of “{{ name }}”",
           "close": "Close history",
           "versionsOne": "1 version",
           "versionsOther": "{{ count }} versions",
@@ -2605,7 +2752,7 @@
           "errorTitle": "The history could not be loaded",
           "retry": "Retry",
           "emptyTitle": "No history",
-          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "emptyBody": "No additional changes are recorded for “{{ name }}”.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
           "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
@@ -2638,13 +2785,14 @@
             "all": "All"
           },
           "noMatch": "No parameter matches the search.",
+          "technicalKey": "Technical key of",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}",
+          "rowActionsAria": "Actions for “{{ name }}”",
           "title": "Global parameters",
           "dynamicBadge": "Dynamic",
           "noMicroBadge": "Not connected yet",
@@ -2667,7 +2815,7 @@
           "forbidden": "The parameter could not be created in this context. Check your permissions and the active organization.",
           "conflict": "A definition with this key already exists. To change its value, edit the parameter from the catalog.",
           "alreadyCreatedTag": "Already created",
-          "successToast": "Parameter {{ key }} was created successfully.",
+          "successToast": "Parameter “{{ name }}” was created successfully.",
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
@@ -2824,7 +2972,7 @@
         },
         "restore": {
           "actionLabel": "Restore shared value",
-          "modalTitle": "Restore the shared value of {{ key }}",
+          "modalTitle": "Restore the shared value of “{{ name }}”",
           "modalMessage": "Your organization's own value is removed and the shared value applies again. The parameter is not deleted.",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -2832,14 +2980,14 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Restore shared value",
           "cancelButton": "Cancel",
-          "successToast": "The shared value of {{ key }} was restored.",
+          "successToast": "The shared value of “{{ name }}” was restored.",
           "requestErrorTitle": "Could not restore the shared value",
           "forbidden": "You do not have permission to restore the shared value of parameters.",
           "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         },
         "delete": {
           "actionLabel": "Delete",
-          "modalTitle": "Delete parameter {{ key }}",
+          "modalTitle": "Delete parameter “{{ name }}”",
           "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -2847,7 +2995,7 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Delete parameter",
           "cancelButton": "Cancel",
-          "successToast": "Parameter {{ key }} was successfully deleted.",
+          "successToast": "Parameter “{{ name }}” was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
         },
@@ -2897,11 +3045,11 @@
           }
         },
         "title": "Overview",
-        "greeting": "Welcome, {{ name }}!",
+        "greeting": "Hello, {{ name }}!",
         "lede": {
-          "none": "All good",
-          "one": "1 thing needs your attention",
-          "many": "{{ count }} things need your attention"
+          "none": "0 things need attention",
+          "one": "1 thing needs attention",
+          "many": "{{ count }} things need attention"
         },
         "stale": {
           "title": "Not refreshed",
@@ -2920,7 +3068,8 @@
           "label": "Platform status",
           "alerts": {
             "label": "Open alerts",
-            "none": "No active alerts"
+            "none": "No active alerts",
+            "inCourses": "Across {{ courses }} courses"
           },
           "risk": {
             "label": "High-risk students",
@@ -2938,10 +3087,16 @@
             "of": "of {{ total }} sources",
             "ok": "None needs attention",
             "attention": "{{ count }} need attention"
+          },
+          "aiCost": {
+            "label": "Monthly AI cost",
+            "hint": "No limit configured",
+            "percentOfLimit": "{{ pct }}% of limit"
           }
         },
         "attention": {
           "title": "Needs attention",
+          "loading": "Loading...",
           "sub": "Sorted by urgency",
           "allClear": "All good. Nothing needs attention.",
           "more": "View {{ count }} more",
@@ -2960,6 +3115,7 @@
             "titleMany": "{{ count }} high-risk students",
             "detail": "Course {{ course }}",
             "action": "View students",
+            "actionSummary": "View academic summary",
             "titlePlatformOne": "1 high-risk enrollment",
             "titlePlatformMany": "{{ count }} high-risk enrollments",
             "detailPlatform": "Whole platform"
@@ -2971,6 +3127,32 @@
             "lastEvent": "Last event {{ when }}",
             "never": "Never sent events",
             "action": "Check source"
+          },
+          "rows": {
+            "requests": "pending access requests",
+            "alerts": "academic risk alerts",
+            "ingestion": "data sources without timely events",
+            "requestsOk": "All good · no pending requests",
+            "alertsOk": "All good · no active alerts",
+            "ingestionOk": "All good · all sources up to date",
+            "aiCredits": "{{ course }} has no AI credits budget",
+            "aiCreditsAllOk": "All courses have an AI credits budget assigned",
+            "aiCreditsSelectCourse": "Select a course to view its AI credits budget",
+            "aiCreditsCourseOk": "AI credits budget available in {{ course }}"
+          },
+          "subtitles": {
+            "requests": "Review and approve system access requests",
+            "requestsSummary": "Latest request from {{ email }} · awaiting approval",
+            "alerts": "Review active cases in the alerts panel",
+            "alertsSummary": "Across {{ courses }} courses · oldest {{ days }} days ago",
+            "ingestion": "Check source status in the data monitor",
+            "aiCredits": "Teaching staff cannot distribute credits without a budget"
+          },
+          "actions": {
+            "requests": "View requests",
+            "alerts": "View alerts",
+            "ingestion": "View sources",
+            "aiCredits": "View budgets"
           }
         },
         "ago": {
@@ -2990,7 +3172,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} updated"
+          "parameterChanged": "Parameter “{{ name }}” updated"
         },
         "riskChart": {
           "title": "Students’ academic risk",
@@ -2998,6 +3180,7 @@
           "medium": "Medium risk",
           "low": "Low risk",
           "link": "View teacher panel",
+          "linkSummary": "View academic summary",
           "view": {
             "label": "Risk view",
             "chart": "Chart",
@@ -3005,6 +3188,7 @@
           },
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
+          "levelLinkSummary": "{{ level }}: {{ count }} students, view the academic summary",
           "share": "{{ share }} % of students with a computed risk",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
@@ -3065,7 +3249,13 @@
           "subtitle": "Quick access to indicator and reporting dashboards",
           "all": "View all",
           "view": "View dashboard",
-          "previewUnavailable": "Preview data is not available."
+          "previewUnavailable": "Preview data is not available.",
+          "economy": {
+            "coinsEarned": "Issued",
+            "coinsSpent": "Consumed",
+            "coinsReserved": "Reserved"
+          },
+          "noData": "No data"
         },
         "updatedAt": "Updated {{ time }}"
       },
@@ -3334,7 +3524,10 @@
           },
           "actionWithResult": "{{ action }}: {{ result }}",
           "export": {
-            "changes": "Changed fields"
+            "changes": "Changed fields",
+            "pdfUnavailable": "The PDF of the users history is not available yet. Export it as JSON or CSV.",
+            "pdfTruncated": "Only the first {{ max }} records",
+            "searchTruncated": "The search ran only over the first {{ max }} records that match the filters"
           }
         },
         "diff": {
@@ -3757,6 +3950,7 @@
         "unexpected": "Something went wrong. Try again."
       },
       "providers": {
+        "reorderHint": "The order is only visual and saved in this browser; it does not set usage priority.",
         "title": "LLM providers",
         "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
         "courseTitle": "Course keys",
@@ -3994,8 +4188,8 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Tutor evaluator",
-          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+          "name": "Tutor work evaluator",
+          "description": "When a practical attempt closes, it grades how the student worked with the tutor in that attempt, according to the rubric. A new model has to pass calibration before it is activated."
         },
         "PRACTICAL_GRADER": {
           "name": "Practical evaluator",
@@ -4006,12 +4200,13 @@
           "description": "Drafts theory questions from the course material. It is set for the whole organization only."
         },
         "AGENT": {
-          "name": "Agent",
-          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+          "name": "Course agent",
+          "description": "The student's chat with the course material.",
+          "unassigned": "No model assigned: the course agent is off"
         },
         "CODE_AGENT": {
           "name": "Code agent",
-          "description": "Assists the student in practical challenges (Assisted and Agent levels), with its own budget. Without an assigned model, the code agent is disabled.",
+          "description": "The student editor assistant for Assisted and Agent levels.",
           "disabled": "The code agent is disabled even though it has a model. Saving changes the models but keeps it disabled.",
           "unassigned": "No model assigned: the code agent is disabled"
         },
@@ -4024,8 +4219,8 @@
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "RAG",
-          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+          "name": "Material search",
+          "description": "Prepares the course documents so the tutor can find them."
         },
         "active": "Active",
         "unsaved": "Unsaved",
@@ -4034,9 +4229,9 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
-        "inheritsTutor": "Uses the Tutor's model",
-        "inheritTutor": "Go back to the Tutor's",
-        "inheritedUnknown": "The Tutor's model is not in the list",
+        "removeAgent": "Remove model",
+        "removeAgentTitle": "Remove the agent model",
+        "removeAgentBody": "The course agent will remain off until a model is assigned.",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -4044,6 +4239,7 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "noModelPick": "No model assigned: pick one…",
         "mode": {
           "label": "Mode of {{ name }}",
           "ORGANIZATION": "With the organization AI",
@@ -4066,6 +4262,9 @@
           "lede": "Mark, per model, which function a student may use it for with their own key. The student key always goes to the provider server you set up: the student does not choose the address.",
           "tutor": "Socratic tutor",
           "codeAgent": "Ask/Agent",
+          "keysOne": "{{ count }} organization key",
+          "keys": "{{ count }} organization keys",
+          "mixed": "Mixed: its keys do not share the same settings. Whatever you change here applies to all of them.",
           "save": "Save models",
           "saved": "Models saved",
           "saveFailed": "We could not save the models. Try again.",
@@ -4126,12 +4325,12 @@
         },
         "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
-        "pipelineTitle": "Execution chain",
+        "pipelineTitle": "Primary and backup models",
         "failoverStep": "if fails or quota exhausted",
-        "addBackup": "Add backup",
+        "addBackup": "Add backup model",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
-        "courseFallbackHint": "If the course key fails, the organization key is not used unless you pick it as a backup.",
+        "courseFallbackHint": "If the course API key fails, the organization one is not used unless you choose it as a backup.",
         "cannotSave": "Cannot save",
         "sameProvider": "The principal and the backups must come from different providers.",
         "reindexTitle": "Reindexing needed",
@@ -4145,7 +4344,7 @@
         "dropCandidate": "Drop candidate",
         "places": {
           "title": "Candidates ({{ n }} of 3)",
-          "intro": "You have a main model: it assesses how the assistant is used. The other 2 places are for candidates: replacement models in case the main one does not pass calibration. A candidate assesses nothing until it passes calibration and is activated. Once a model is approved, it does not change on its own.",
+          "intro": "1 model in use and 2 places for replacement candidates.",
           "inUse": "In use",
           "course": "Assigned to your course",
           "chosen": "Chosen for calibration",
@@ -4161,7 +4360,7 @@
             "cancel": "Keep it"
           },
           "readOnly": "The platform administrator changes them. To calibrate, you choose among these models.",
-          "activation": "To activate a candidate it must answer a test chat correctly or pass a calibration. \"Test\" only checks the connection and \"Save\" activates nothing.",
+          "activation": "It is activated when it passes the test chat or the calibration; \"Save\" does not activate it.",
           "howTitle": "How do the places work?",
           "full": "All 3 places are taken: discard a candidate to propose another.",
           "raced": "Another administrator took the last place. Discard a candidate and save again.",
@@ -4216,6 +4415,7 @@
           "tooLong": "The message is too long ({{ max }} characters max)."
         },
         "notOffered": "The provider no longer offers this model",
+        "modelTestFailed": "The model did not answer",
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
         "discardConfirm": {
@@ -4237,7 +4437,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
-          "agentInherited": "The agent uses the tutor's model again.",
+          "agentRemoved": "The course agent has no model and is off.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -4249,15 +4449,377 @@
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
         "backupCountMany": "{{ count }} backups",
+        "modelBlock": "Model",
+        "cancel": "Cancel",
+        "changes": {
+          "principal": "Primary model",
+          "backup": "Backup model {{ n }}",
+          "none": "Unassigned"
+        },
         "errors": {
           "evaluatorGone": "That model is no longer available in your organization. We refreshed the screen: pick another one.",
           "evaluatorChanged": "The evaluator changed while you were choosing. We refreshed the screen: check which one is in use and try again."
         },
+        "keyRejected": "The provider rejected {{ keys }}: its models are not offered to pick. Check the key in LLM providers, test it or add it again.",
         "noAi": {
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
           "action": "Add a provider"
+        },
+        "practicalGrader": {
+          "title": "Admitted for grading",
+          "lede": "Models teachers can use with their own key to grade practical challenges.",
+          "emptyMeansAny": "If the list is empty, teachers can use any chat model to grade.",
+          "noneMarked": "No model marked: any chat model is admitted.",
+          "loadError": "The list could not be loaded",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Retry",
+          "empty": {
+            "title": "No models yet",
+            "body": "Add a provider with a chat model to mark it.",
+            "action": "Go to Providers"
+          },
+          "readOnly": "Read only: saving the list needs catalog write permission.",
+          "save": "Save list",
+          "saved": "List saved",
+          "saveFailed": "The list could not be saved"
         }
+      },
+      "policy": {
+        "title": "Credentials and limits",
+        "lede": "Decide how this function is covered in your organization. The change to \"Organization\" is immediate; the others have an effective date and a notice.",
+        "mode": {
+          "label": "API credential",
+          "ORGANIZATION": {
+            "name": "Organization API key",
+            "description": "The organization API key answers. If a teacher activated theirs, it has priority."
+          },
+          "TEACHER_KEY_ONLY": {
+            "name": "Teacher API key",
+            "description": "It works only in courses where a teacher activated their API key. The organization does not pay, except for the backup if you enable it."
+          },
+          "OFF": {
+            "name": "Disabled",
+            "description": "Nobody uses it, not even with a personal key."
+          },
+          "current": "Current mode: {{ mode }}"
+        },
+        "effectiveAt": {
+          "label": "When does the change apply?",
+          "now": "Now",
+          "default": "In 7 days",
+          "scheduled": "Pick a date…",
+          "scheduledField": "Date and time",
+          "help": "If you pick no date, the change applies after 7 days. Teachers see it in their panel and get a notice.",
+          "immediateOrganization": "Going back to \"Organization\" applies immediately.",
+          "past": "The date must be in the future."
+        },
+        "pending": {
+          "title": "Scheduled change",
+          "body": "Changes to \"{{ mode }}\" on {{ date }}.",
+          "requestedBy": "Scheduled by {{ user }} on {{ date }}",
+          "cancel": "Cancel the change",
+          "cancelling": "Cancelling…",
+          "cancelConfirmTitle": "Cancel the scheduled change?",
+          "cancelConfirmBody": "The function stays as it is. The change stays in the history as cancelled.",
+          "cancelled": "The scheduled change was cancelled",
+          "none": "There is no scheduled change to cancel."
+        },
+        "fallback": {
+          "title": "Backup with the organization API key",
+          "yes": "Yes, use the organization API key as a backup",
+          "no": "No, stop the function if the teacher API key fails",
+          "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
+          "label": "Backup with the organization API key",
+          "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
+          "scheduledReadOnly": "A scheduled change does not modify the fallback or its cap: the current settings remain in effect. To change them, apply the change “Now”.",
+          "subtitle": "What happens if the teacher API key fails.",
+          "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
+          "infoLabel": "How the backup works",
+          "useOrganization": "Use the organization's API key"
+        },
+        "cap": {
+          "row": "Spending limit",
+          "amount": "Maximum amount in USD",
+          "period": "Limit period",
+          "none": "No limit",
+          "help": "Per course. It only counts what the backup spends.",
+          "invalid": "Enter an amount greater than zero or leave the limit empty.",
+          "organizationTitle": "Fallback limit per course"
+        },
+        "period": {
+          "MONTH": "per month",
+          "WEEK": "per week",
+          "COURSE": "per whole course"
+        },
+        "hold": {
+          "label": "Hours to wait before moving to manual grading",
+          "title": "Wait time for manual grading",
+          "subtitle": "Without AI, after this time it goes to manual grading.",
+          "invalid": "Enter a whole number of hours, greater than zero."
+        },
+        "reason": {
+          "label": "Why are you making this change?",
+          "placeholder": "Write the reason for the change…",
+          "required": "Write the reason for the change."
+        },
+        "save": "Save policy",
+        "saving": "Saving…",
+        "saved": "The function policy was saved",
+        "savedScheduled": "The change was scheduled for {{ date }}",
+        "review": "See the impact and save",
+        "loadError": "The function policies could not be loaded.",
+        "saveError": "The function policy could not be saved.",
+        "version": "Version {{ version }} · updated on {{ date }}",
+        "updatedBy": "Last changed by {{ user }}",
+        "notes": {
+          "embedding": "A model's vectors do not work with another. If a teacher uses their key for this function, the index is tied to their model and changing it reindexes the documents with their key. If that key goes down, the tutor searches by text and keeps answering.",
+          "evaluator": "With the teacher API key, the course calibration runs with that API key and changing the model requires calibrating again. If it falls back to the organization, it only does so with the same model.",
+          "generator": "Each teacher needs their own API key: there is not one per course.",
+          "socialModeration": "Chat moderation is platform-wide and always uses the organization."
+        },
+        "dependents": {
+          "title": "Other functions depend on the classifier",
+          "body": "Without an available classifier, the tutor and the agent are blocked: they do not answer until it returns.",
+          "list": "These depend on this function: {{ functions }}",
+          "acknowledge": "I understand the tutor and the agent are blocked wherever there is no classifier",
+          "confirm": "Confirm and save",
+          "cancel": "Go back"
+        },
+        "impact": {
+          "title": "Impact of the change",
+          "body": "This is what happens if {{ function }} changes to \"{{ mode }}\".",
+          "loading": "Calculating the impact…",
+          "loadError": "The impact could not be calculated. You can retry before saving.",
+          "coursesAffected": "Courses affected: {{ count }}",
+          "coursesWithoutTutor": "Courses that would be left without a tutor or agent: {{ count }}",
+          "noTeacherNotice": "No teachers receive a notice because no keys are active.",
+          "teacherKeysAffected": "Teacher API keys affected: {{ count }}",
+          "dependentFunction": "{{ function }}: {{ count }} courses",
+          "none": "No courses or API keys are affected.",
+          "warnNoTutor": "These courses will have no tutor or agent until a classifier is available.",
+          "confirm": "Save the change",
+          "cancel": "Go back"
+        },
+        "history": {
+          "title": "Change history",
+          "empty": "No changes have been recorded yet.",
+          "loadError": "The history could not be loaded.",
+          "action": {
+            "CHANGED": "Changed",
+            "SCHEDULED": "Scheduled",
+            "APPLIED": "Applied",
+            "CANCELLED": "Cancelled",
+            "REMOVED": "Customization removed"
+          },
+          "by": "By {{ user }} on {{ date }}",
+          "effective": "Effective from {{ date }}",
+          "reason": "Reason: {{ reason }}",
+          "open": "View history",
+          "hide": "Hide history"
+        },
+        "who": {
+          "title": "API credential",
+          "ORGANIZATION": {
+            "label": "Organization API key",
+            "description": "Uses the organization's key, or the teacher's if they have one.",
+            "descriptionOrgOnly": "Uses the organization's key."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "Teacher API key",
+            "description": "Only with the teacher's key."
+          },
+          "OFF": {
+            "label": "Disabled",
+            "description": "No AI, even if the teacher has a key."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Organization API key",
+          "TEACHER_KEY_ONLY": "Teacher API key",
+          "OFF": "Disabled"
+        },
+        "periodShort": {
+          "MONTH": "month",
+          "WEEK": "week",
+          "COURSE": "course"
+        },
+        "status": {
+          "cap": "limit {{ amount }} USD/{{ period }}",
+          "pendingChip": "Changes to {{ mode }} on {{ date }}",
+          "cardFallbackOrg": "backup with the org API key",
+          "cardNoFallback": "no fallback"
+        },
+        "effectiveLine": {
+          "immediate": "Takes effect immediately.",
+          "immediateNotice": "Takes effect immediately. Only teachers who activated their key for the course and function receive a notice.",
+          "on": "Takes effect on {{ date }}. Only teachers who activated their key for the course and function receive a notice."
+        },
+        "courseExceptions": {
+          "title": "Customized courses",
+          "empty": "There are no customized courses yet.",
+          "loadError": "The customized courses could not be loaded.",
+          "countOne": "1 customized course",
+          "countMany": "{{ count }} customized courses",
+          "errors": {
+            "conflict": "Someone else changed this customization. Refresh the list and try again."
+          },
+          "course": "Course",
+          "add": "Customize a course",
+          "save": "Save customization",
+          "edit": "Edit",
+          "remove": "Remove",
+          "confirmRemove": "Back to the general settings",
+          "reason": "Reason for the change",
+          "pendingRemoval": "Removal scheduled for {{ date }}",
+          "removeError": "Could not go back to the general settings. Check the version and try again.",
+          "removeConfirmMessage": "The customization stops applying on the date you choose. Write the reason before confirming.",
+          "loading": "Loading the customized courses…"
+        },
+        "changes": {
+          "mode": "API credential",
+          "fallback": "Backup with the organization API key",
+          "cap": "Spending limit",
+          "hold": "Wait before manual grading",
+          "yes": "Yes",
+          "no": "No",
+          "capValue": "USD {{ amount }} {{ period }}",
+          "hours": "{{ count }} h"
+        },
+        "segment": {
+          "ORGANIZATION": "Organization",
+          "TEACHER_KEY_ONLY": "Teacher",
+          "OFF": "Disabled"
+        },
+        "limits": {
+          "TEACHER_KEY_ONLY": {
+            "title": "When the teacher has no API key",
+            "description": "Choose whether the organization covers it."
+          },
+          "OFF": {
+            "title": "While it is turned off",
+            "description": "While the function is off there is no AI to grade: the job waits this long and then moves to manual grading."
+          }
+        }
+      },
+      "functionPage": {
+        "back": "Functions",
+        "openFunction": "Open {{ name }} settings",
+        "tabs": {
+          "label": "Function sections",
+          "settings": "Settings",
+          "history": "History"
+        },
+        "course": "Course",
+        "effectiveMode": "API credential",
+        "search": "Search courses",
+        "reason": "Action reason",
+        "reasonRequired": "Enter the reason and the scheduled date, when required.",
+        "scheduledRemoval": "removal scheduled {{ date }}",
+        "selectVisible": "Select all visible courses",
+        "tableCaption": "Courses and API credential for this function",
+        "empty": "No matching courses.",
+        "filteredEmptyTitle": "No courses match these filters.",
+        "filteredEmptyDescription": "Try another search or clear the filters to see all courses.",
+        "noOwnRulesTitle": "No course has its own rule yet.",
+        "noOwnRulesDescription": "Every course follows the general configuration. To give a course its own rule, find it in the list of all courses and customize it.",
+        "showAllCourses": "See all courses",
+        "selectCourse": "Select {{ course }}",
+        "coursesCatalogError": "We could not load the organization's courses.",
+        "historyLoading": "Loading history…",
+        "historyError": "We could not load the history. Try again.",
+        "historyNoException": "This course has no exception of its own: it follows the organization settings.",
+        "errors": {
+          "generic": "The change could not be completed. Check your connection and try again.",
+          "conflict": "The policy changed for: {{ courses }}. The list was reloaded; review those courses and try again.",
+          "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
+          "selectionLimit": "Select no more than {{ count }} courses per operation.",
+          "modelFailed": "The model could not be saved. The credentials and limits were not saved.",
+          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again."
+        },
+        "removalEffectiveAt": "Date and time to go back to the general settings",
+        "historyAllCourses": "Organization history",
+        "historyCourseLabel": "Filter history by course",
+        "edit": "Edit",
+        "remove": "Remove",
+        "pagination": {
+          "noun": "courses",
+          "showing": "Showing",
+          "of": "of",
+          "nav": "Course pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        },
+        "saved": "The courses were customized.",
+        "removed": "The courses go back to the general settings.",
+        "modeBadge": "Credential: {{ mode }}",
+        "modes": {
+          "ORGANIZATION": "Organization API key"
+        },
+        "sourceGeneral": "General",
+        "actions": "Actions",
+        "applyTitleOne": "Customize {{ course }}",
+        "applyTitleMany": "Customize {{ count }} courses",
+        "applyConfirm": "Apply",
+        "removeDialogTitle": "Back to the general settings",
+        "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
+        "removeConfirm": "Back to general",
+        "sections": {
+          "model": "Model",
+          "credential": "API credential"
+        },
+        "modelIdle": "Unused while turned off",
+        "summary": {
+          "model": "Primary model"
+        },
+        "saveBar": {
+          "label": "Unsaved changes",
+          "one": "1 unsaved change: {{ list }}",
+          "many": "{{ count }} unsaved changes: {{ list }}",
+          "discard": "Discard",
+          "review": "Review and save",
+          "blocked": "Check the model: the primary is missing or the backups repeat a provider.",
+          "policyUnreadable": "The current policy could not be read: retry before saving."
+        },
+        "review": {
+          "title": "Review and save the changes",
+          "intro": "This is what will be saved.",
+          "change": "{{ label }}: {{ before }} → {{ after }}",
+          "confirm": "Save the changes",
+          "saving": "Saving…",
+          "cancel": "Back"
+        },
+        "leave": {
+          "title": "Leave without saving?",
+          "message": "You have unsaved changes. If you leave, they are lost.",
+          "confirm": "Leave without saving",
+          "stay": "Keep editing"
+        },
+        "savedSettings": "The changes were saved.",
+        "exceptions": {
+          "loadError": "We could not load the courses."
+        },
+        "customize": {
+          "open": "Customize"
+        },
+        "affects": "Affects {{ count }} courses",
+        "affectsOne": "Affects 1 course",
+        "courses": {
+          "title": "Courses"
+        },
+        "filter": {
+          "label": "Show",
+          "all": "All ({{ count }})",
+          "own": "Customized ({{ count }})",
+          "general": "General ({{ count }})"
+        },
+        "bulk": {
+          "label": "Selected courses",
+          "count": "{{ count }} selected",
+          "clear": "Clear selection"
+        },
+        "customizeOne": "Customize"
       }
     },
     "calibration": {
@@ -4761,6 +5323,8 @@
           "note": "Students with at least one attempt in each week.",
           "weekColumn": "Week",
           "chartCaption": "Active students per week",
+          "studentsOne": "{{ count }} student",
+          "studentsMany": "{{ count }} students",
           "participation": {
             "caption": "Participation in the last full week ({{ date }})",
             "active": "With activity",

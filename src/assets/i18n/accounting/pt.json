@@ -15,6 +15,10 @@
       "loadingEconomy": "Carregando sua economia...",
       "noCoursesTitle": "Nenhum curso",
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
+      "archivedTitle": "A economia deste curso está encerrada",
+      "archivedDescription": "Ela foi encerrada quando o curso foi arquivado: não é mais possível comprar, equipar nem usar itens aqui.",
+      "allArchivedTitle": "A economia dos seus cursos está encerrada",
+      "allArchivedDescription": "Ela foi encerrada quando seus cursos foram arquivados: não é mais possível comprar, equipar nem usar itens. Quando você se matricular em outro curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
       "backToWallet": "Voltar à carteira",
@@ -117,6 +121,7 @@
       "remove": "Remover",
       "equip": "Equipar",
       "freeUnits": "{{ count }} livres",
+      "freeUnitsOne": "1 livre",
       "inBackpack": "Na mochila",
       "noFreeSlot": "Não resta um espaço livre onde este item caiba.",
       "saving": "Salvando sua mochila...",
@@ -193,6 +198,7 @@
     "panel": {
       "title": "Mochila",
       "items": "{{ count }} itens",
+      "itemsOne": "1 item",
       "equipped": "Equipado",
       "nothingEquipped": "Você ainda não equipou itens.",
       "reserved": "{{ count }} em uso em um desafio",
@@ -329,7 +335,8 @@
         "xp": {
           "APPROVED": "Desafio aprovado",
           "DISAPPROVED": "Desafio reprovado",
-          "POST_PASS_REPEAT": "Repetição, sem XP"
+          "POST_PASS_REPEAT": "Repetição, sem XP",
+          "MARKET_CHEST": "Prêmio em XP de um baú"
         },
         "otherXp": "Outro movimento de XP"
       },
@@ -387,7 +394,6 @@
         "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo, até o máximo que o professor definir para o desafio."
       }
     },
-    "carousel": {},
     "itemLedger": {
       "title": "Movimentações de itens",
       "empty": "Você ainda não comprou nem usou itens neste curso.",
@@ -722,6 +728,8 @@
     "help": "O que acontece com os itens da tentativa",
     "enteredTitle": "Você entrou com estes itens",
     "reservedItem": "Item reservado",
+    "stateUnknown": "Não conseguimos verificar o estado dos itens.",
+    "retry": "Tentar novamente",
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
     "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
     "hide": "Ocultar os itens da tentativa",
@@ -737,10 +745,15 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "O intento descontou vidas",
+    "staffLifeKept": "Não perdeu vidas",
+    "staffLifeGained": "A tentativa recuperou vidas",
+    "staffLifeUnknown": "Não foi possível confirmar o resultado de vidas",
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
     "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
+    "lifeGained": "Você ganhou vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
     "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida",
     "accountError": "Não conseguimos carregar suas vidas atuais."

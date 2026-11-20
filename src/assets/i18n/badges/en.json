@@ -225,6 +225,7 @@
       "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
       "duplicateValue": "Another badge already has this name or the same criterion and value.",
       "streakName": "Consistency · {{ value }} days",
+      "streakNameOne": "Consistency · {{ value }} day",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",

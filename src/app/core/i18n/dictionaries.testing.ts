@@ -9,6 +9,7 @@ import authEs from '../../../assets/i18n/auth/es.json';
 import autoGradingEs from '../../../assets/i18n/auto-grading/es.json';
 import badgesEs from '../../../assets/i18n/badges/es.json';
 import calibrationEs from '../../../assets/i18n/calibration/es.json';
+import casinoEs from '../../../assets/i18n/casino/es.json';
 import challengeCreateEs from '../../../assets/i18n/challenge-create/es.json';
 import challengeFormEs from '../../../assets/i18n/challenge-form/es.json';
 import challengeNodeCreateEs from '../../../assets/i18n/challenge-node-create/es.json';
@@ -37,6 +38,7 @@ import requirementsPickerEs from '../../../assets/i18n/requirements-picker/es.js
 import roadmapMiscEs from '../../../assets/i18n/roadmap-misc/es.json';
 import rubricAuthoringEs from '../../../assets/i18n/rubric-authoring/es.json';
 import sqlAttemptEs from '../../../assets/i18n/sql-attempt/es.json';
+import studentKeysEs from '../../../assets/i18n/student-keys/es.json';
 import theoreticalEs from '../../../assets/i18n/theoretical/es.json';
 import theoryBankEs from '../../../assets/i18n/theory-bank/es.json';
 import theoryBankUiEs from '../../../assets/i18n/theory-bank-ui/es.json';
@@ -49,6 +51,7 @@ import authEn from '../../../assets/i18n/auth/en.json';
 import autoGradingEn from '../../../assets/i18n/auto-grading/en.json';
 import badgesEn from '../../../assets/i18n/badges/en.json';
 import calibrationEn from '../../../assets/i18n/calibration/en.json';
+import casinoEn from '../../../assets/i18n/casino/en.json';
 import challengeCreateEn from '../../../assets/i18n/challenge-create/en.json';
 import challengeFormEn from '../../../assets/i18n/challenge-form/en.json';
 import challengeNodeCreateEn from '../../../assets/i18n/challenge-node-create/en.json';
@@ -77,6 +80,7 @@ import requirementsPickerEn from '../../../assets/i18n/requirements-picker/en.js
 import roadmapMiscEn from '../../../assets/i18n/roadmap-misc/en.json';
 import rubricAuthoringEn from '../../../assets/i18n/rubric-authoring/en.json';
 import sqlAttemptEn from '../../../assets/i18n/sql-attempt/en.json';
+import studentKeysEn from '../../../assets/i18n/student-keys/en.json';
 import theoreticalEn from '../../../assets/i18n/theoretical/en.json';
 import theoryBankEn from '../../../assets/i18n/theory-bank/en.json';
 import theoryBankUiEn from '../../../assets/i18n/theory-bank-ui/en.json';
@@ -89,6 +93,7 @@ import authPt from '../../../assets/i18n/auth/pt.json';
 import autoGradingPt from '../../../assets/i18n/auto-grading/pt.json';
 import badgesPt from '../../../assets/i18n/badges/pt.json';
 import calibrationPt from '../../../assets/i18n/calibration/pt.json';
+import casinoPt from '../../../assets/i18n/casino/pt.json';
 import challengeCreatePt from '../../../assets/i18n/challenge-create/pt.json';
 import challengeFormPt from '../../../assets/i18n/challenge-form/pt.json';
 import challengeNodeCreatePt from '../../../assets/i18n/challenge-node-create/pt.json';
@@ -117,6 +122,7 @@ import requirementsPickerPt from '../../../assets/i18n/requirements-picker/pt.js
 import roadmapMiscPt from '../../../assets/i18n/roadmap-misc/pt.json';
 import rubricAuthoringPt from '../../../assets/i18n/rubric-authoring/pt.json';
 import sqlAttemptPt from '../../../assets/i18n/sql-attempt/pt.json';
+import studentKeysPt from '../../../assets/i18n/student-keys/pt.json';
 import theoreticalPt from '../../../assets/i18n/theoretical/pt.json';
 import theoryBankPt from '../../../assets/i18n/theory-bank/pt.json';
 import theoryBankUiPt from '../../../assets/i18n/theory-bank-ui/pt.json';
@@ -135,6 +141,7 @@ export const es = mergeDictionaries(
   autoGradingEs,
   badgesEs,
   calibrationEs,
+  casinoEs,
   challengeCreateEs,
   challengeFormEs,
   challengeNodeCreateEs,
@@ -163,6 +170,7 @@ export const es = mergeDictionaries(
   roadmapMiscEs,
   rubricAuthoringEs,
   sqlAttemptEs,
+  studentKeysEs,
   theoreticalEs,
   theoryBankEs,
   theoryBankUiEs,
@@ -177,6 +185,7 @@ export const en = mergeDictionaries(
   autoGradingEn,
   badgesEn,
   calibrationEn,
+  casinoEn,
   challengeCreateEn,
   challengeFormEn,
   challengeNodeCreateEn,
@@ -205,6 +214,7 @@ export const en = mergeDictionaries(
   roadmapMiscEn,
   rubricAuthoringEn,
   sqlAttemptEn,
+  studentKeysEn,
   theoreticalEn,
   theoryBankEn,
   theoryBankUiEn,
@@ -219,6 +229,7 @@ export const pt = mergeDictionaries(
   autoGradingPt,
   badgesPt,
   calibrationPt,
+  casinoPt,
   challengeCreatePt,
   challengeFormPt,
   challengeNodeCreatePt,
@@ -247,6 +258,7 @@ export const pt = mergeDictionaries(
   roadmapMiscPt,
   rubricAuthoringPt,
   sqlAttemptPt,
+  studentKeysPt,
   theoreticalPt,
   theoryBankPt,
   theoryBankUiPt,

@@ -17,6 +17,8 @@ export const environment = {
   gradingPlanEnabled: true,
   // Coins prizes in chests (DEC-035 H6). Off until Accounting credits them; on with the backend flag.
   chestCoinPrizesEnabled: false,
+  // XP prizes in chests (DEC-033). Off until Roadmap credits them; on with the backend flag.
+  chestXpPrizesEnabled: false,
   // Mock AI credits template in the publish form (see environment.ts). Never on in production.
   aiCreditsMockEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
@@ -26,4 +28,7 @@ export const environment = {
   // Keep survey comments off until the deployment and random UUID ordering of tpi-course#292
   // are confirmed, as requested in tpi-course#287. Client-side shuffling cannot protect network data.
   surveyCommentsEnabled: false,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
 };

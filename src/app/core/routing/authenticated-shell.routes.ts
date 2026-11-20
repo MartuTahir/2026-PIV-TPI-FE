@@ -28,6 +28,7 @@ const sectionTitle =
       | 'ranking'
       | 'wallet'
       | 'marketplace'
+      | 'gameRooms'
       | 'challenges'
       | 'chat'
       | 'notifications'
@@ -166,6 +167,19 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           ),
         },
         {
+          // "Preparar mi equipo": outside /onboarding on purpose, so the onboarding guard never
+          // sees it; gatesGuard (parent) keeps it closed until the onboarding is done.
+          path: 'desktop-setup',
+          // Students only (the profile card uses the same capability); others get the 404.
+          canMatch: [hiddenPermissionGuard('viewOwnAttempts')],
+          title: () => inject(I18nPort).t('desktopSetup.title'),
+          loadComponent: withI18n(['attempt-launch', 'challenges-misc', 'onboarding'], () =>
+            import('../../features/desktop-setup/pages/desktop-setup-page/desktop-setup-page.component').then(
+              m => m.DesktopSetupPageComponent,
+            ),
+          ),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
           data: { preload: true },
@@ -189,6 +203,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
               'requirements-picker',
               'roadmap-misc',
               'rubric-authoring',
+              'student-keys',
               'theory-bank',
               'theory-bank-ui',
             ],
@@ -228,6 +243,13 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           title: sectionTitle('marketplace'),
           loadChildren: withI18n(['marketplace'], () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
+          ),
+        },
+        {
+          path: 'game-rooms',
+          title: sectionTitle('gameRooms'),
+          loadChildren: withI18n(['casino', 'marketplace'], () =>
+            import('../../features/casino/casino.routes').then(m => m.CASINO_ROUTES),
           ),
         },
         {
@@ -296,8 +318,9 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           title: sectionTitle('admin'),
           data: { breadcrumbHidden: true },
           canMatch: [backofficeEntryGuard],
-          loadChildren: withI18n(['admin', 'calibration', 'courses', 'organization'], () =>
-            import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+          loadChildren: withI18n(
+            ['admin', 'calibration', 'courses', 'organization', 'student-keys'],
+            () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
           ),
         },
         {

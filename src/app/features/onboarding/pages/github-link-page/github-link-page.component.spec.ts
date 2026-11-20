@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AppearanceService, type AppearanceName } from '@2026-p4-fe/ui';
 import { beforeEach, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { StudentTourService } from '../../../student-tour/student-tour.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
@@ -18,6 +19,7 @@ describe('GithubLinkPageComponent', () => {
 
   beforeEach(() => {
     mascotKind = 'ROBOT';
+    equipment = false;
     gitLinkRequired.set(true);
     // Every role walks the same wizard; only the account chips change.
     roles.set(['PROFESSOR']);
@@ -48,6 +50,8 @@ describe('GithubLinkPageComponent', () => {
   let links: { provider: string; username: string; linkedAt: string }[];
   /** The OAuth callback left a notice for the providers list. */
   let hasNotice = false;
+  /** The route `onboarding/equipo` marks its data like this. */
+  let equipment = false;
 
   async function setup(): Promise<void> {
     navigate = vi.fn().mockResolvedValue(true);
@@ -59,6 +63,14 @@ describe('GithubLinkPageComponent', () => {
         provideSpanishI18n(),
         { provide: AppearanceService, useValue: { appearance, set: setAppearance } },
         { provide: Router, useValue: { navigateByUrl: navigate } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { equipment } } } },
+        {
+          provide: PracticalEnvironmentService,
+          useValue: {
+            environment: { value: () => undefined, hasValue: () => false, error: () => undefined },
+            reload: vi.fn(),
+          },
+        },
         { provide: StudentTourService, useValue: { queueAfterOnboarding } },
         {
           provide: AuthService,
@@ -129,6 +141,7 @@ describe('GithubLinkPageComponent', () => {
   });
 
   it('shows a loading state and enters when a provider is already linked', async () => {
+    roles.set(['STUDENT']);
     onboardingPending = false;
     links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
     await setup();
@@ -136,7 +149,7 @@ describe('GithubLinkPageComponent', () => {
     expect(host.querySelector('generic-spinner')).not.toBeNull();
     expect(host.textContent).toContain(t('onboarding.entering'));
     expect(host.textContent).not.toContain(t('onboarding.welcomeTitle'));
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/onboarding/equipo');
   });
 
   it('goes on with the tour when the links cannot be read', async () => {
@@ -149,13 +162,77 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 4 }));
   });
 
+  it('sends a professor who must link Git to the dashboard, not to the equipment step', async () => {
+    roles.set(['PROFESSOR']);
+    onboardingPending = false;
+    links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
+    await setup();
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).not.toHaveBeenCalledWith('/onboarding/equipo');
+  });
+
+  describe('equipment step', () => {
+    beforeEach(() => {
+      equipment = true;
+      onboardingPending = false;
+      links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
+      roles.set(['STUDENT']);
+      queueAfterOnboarding.mockClear();
+    });
+
+    it('is the last step of a student, after linking, and does not read the links again', async () => {
+      await setup();
+
+      expect(list).not.toHaveBeenCalled();
+      expect(host.textContent).toContain(t('onboarding.steps.equipment.title'));
+      expect(host.textContent).toContain(t('onboarding.stepCount', { current: 5, total: 5 }));
+      expect(host.querySelector('app-desktop-setup-panel')).not.toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('goes to the home from either button, once, and queues the home tour', async () => {
+      await setup();
+
+      const done = Array.from(host.querySelectorAll('button')).find(
+        item => item.textContent?.trim() === t('onboarding.wizard.equipment.continue'),
+      );
+      done?.click();
+      fixture.detectChanges();
+
+      expect(queueAfterOnboarding).toHaveBeenCalledTimes(1);
+      // The link already closed the onboarding: nothing is refreshed on the way out.
+      expect(patchOnboardingClaims).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('has nothing to show a professor, who goes to the dashboard', async () => {
+      roles.set(['PROFESSOR']);
+      await setup();
+
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
+      expect(host.querySelector('app-desktop-setup-panel')).toBeNull();
+    });
+  });
+
+  it('counts the equipment step for a student, who has one more step than the others', async () => {
+    roles.set(['STUDENT']);
+    onboardingPending = true;
+    links = [];
+    await setup();
+
+    expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 5 }));
+  });
+
   it('enters when the tour alone already closed onboarding', async () => {
+    roles.set(['STUDENT']);
     onboardingPending = false;
     links = [];
     await setup();
     finishTour();
 
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/onboarding/equipo');
     expect(host.textContent).not.toContain(t('onboarding.wizard.repositories.body'));
   });
 

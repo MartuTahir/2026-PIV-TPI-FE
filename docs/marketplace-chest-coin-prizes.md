@@ -2,7 +2,7 @@
 
 ## Scope
 
-A chest prize can now be `COINS` besides `ITEM` (`XP` is still rejected). The backend side lives in `tpi-market` on `feature/chest-coin-prizes`, behind `market.chests.coin-prizes.enabled`, which is off by default. Accounting credits the coins with a new movement that is not built yet, so both flags stay off until Accounting confirms the `CHEST_REWARD_CREDIT` contract.
+A chest prize can now be `COINS` besides `ITEM` (`XP` came later: see [XP prizes](./marketplace-chest-xp-prizes.md)). The backend side lives in `tpi-market` on `feature/chest-coin-prizes`, behind `market.chests.coin-prizes.enabled`, which is off by default. Accounting credits the coins with a new movement that is not built yet, so both flags stay off until Accounting confirms the `CHEST_REWARD_CREDIT` contract.
 
 ## Wire contract the front reads
 

@@ -366,6 +366,59 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
+    "gradingKey": {
+      "chip": {
+        "personal": "Corrige: tu key ({{ model }})",
+        "other": "Corrige: la key de otro docente del curso",
+        "organization": "Corrige: la key de la organización",
+        "useMine": "Usar mi key",
+        "change": "Cambiar",
+        "loading": "Buscando qué key corrige…",
+        "unknown": "No pudimos saber qué key corrige.",
+        "region": "Key que corrige las evaluaciones de IA"
+      },
+      "issue": {
+        "suspended": "Tu key está suspendida: corrige la de la organización.",
+        "unavailable": "Tu key no está disponible: corrige la de la organización.",
+        "notAllowed": "El modelo de tu key ya no está permitido para corregir: corrige la de la organización."
+      },
+      "callout": {
+        "title": "Las evaluaciones de IA las corrige la key de la organización",
+        "body": "Podés usar tu propia key para corregirlas, sin salir del editor."
+      },
+      "drawer": {
+        "title": "Key para corregir",
+        "subtitle": "Elegí la key y el modelo que corrigen las evaluaciones de IA de este curso.",
+        "step": "Paso {{ current }} de {{ total }}",
+        "keyLabel": "Tu key",
+        "noKeys": "Todavía no agregaste ninguna key.",
+        "keysLoadError": "No pudimos cargar tus keys. Probá de nuevo.",
+        "addKey": "Agregar una key",
+        "modelLabel": "Modelo",
+        "modelPlaceholder": "Elegí un modelo",
+        "modelsLoading": "Buscando los modelos de tu key…",
+        "modelsError": "No pudimos consultar los modelos de esta key.",
+        "noModels": "Esta key no ofrece ningún modelo admitido para corregir.",
+        "termsTitle": "Términos de uso de los datos",
+        "termsLoading": "Cargando los términos…",
+        "termsError": "No pudimos cargar los términos. Probá de nuevo.",
+        "accept": "Leí y acepto los términos",
+        "next": "Siguiente",
+        "back": "Atrás",
+        "activate": "Activar para este curso",
+        "activating": "Activando…",
+        "activated": "Tu key quedó activada para corregir",
+        "keyAdded": "Tu key quedó agregada"
+      },
+      "errors": {
+        "notAllowed": "Este modelo no está permitido para corregir; elegí otro.",
+        "termsChanged": "Los términos cambiaron. Leelos de nuevo y aceptalos para seguir.",
+        "replaceTitle": "Otro docente ya activó su key en este curso",
+        "replaceBody": "Si seguís, tu key reemplaza a la suya para corregir.",
+        "replace": "Reemplazar su key",
+        "generic": "No pudimos activar tu key. Probá de nuevo."
+      }
+    },
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",

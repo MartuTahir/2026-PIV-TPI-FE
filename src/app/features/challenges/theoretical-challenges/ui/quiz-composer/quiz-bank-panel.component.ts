@@ -119,6 +119,32 @@ export class QuizBankPanelComponent {
   readonly creating = input(0);
   /** The last question that could not be created, in words; empty when none. */
   readonly createError = input('');
+  /**
+   * Inside the «Agregar preguntas» panel of the wizard (Figma 2.11c): rows are only ticked, with
+   * «Seleccionar todas» on top; the panel adds them, so there is no add button nor foot of its own.
+   */
+  readonly picker = input(false);
+
+  /** The rows of the page that can still be ticked: the ones already in the quiz cannot. */
+  protected readonly checkableRows = computed(() => this.rows().filter(row => !row.added));
+  protected readonly allChecked = computed(() => {
+    const rows = this.checkableRows();
+    return rows.length > 0 && rows.every(row => row.checked);
+  });
+
+  /** «Seleccionar todas»: ticks or unticks every row of the page that is not in the quiz. */
+  protected checkAll(checked: boolean): void {
+    for (const row of this.checkableRows()) {
+      if (row.checked !== checked) this.checkChange.emit({ item: row.summary, checked });
+    }
+  }
+
+  /** «Tipo · Categoría · …» of a row. */
+  protected metaOf(row: QuizBankRow): string {
+    return [row.typeLabel, ...(row.summary.categories ?? []).map(category => category.name)].join(
+      ' · ',
+    );
+  }
 
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
@@ -129,6 +155,8 @@ export class QuizBankPanelComponent {
   readonly add = output<TheoryItemSummary>();
   readonly checkChange = output<{ item: TheoryItemSummary; checked: boolean }>();
   readonly addChecked = output<void>();
+  /** Unmarks every marked question, so the professor can start the pick again. */
+  readonly clearChecked = output<void>();
   readonly previewChange = output<{ item: TheoryItemSummary; open: boolean }>();
   readonly pageChange = output<number>();
   /** The professor picked another page size in the pager. */

@@ -48,6 +48,13 @@ export interface MarkdownRenderOptions {
 export interface MarkdownLinkContext {
   readonly baseUrl: string;
   readonly newTabLabel: string;
+  /**
+   * Address a relative link is resolved against, when the text is not about this app: the README of
+   * a repository points at its own files, not at routes of the app. The link then gets the resolved
+   * address as its `href` and follows the external policy. Without it a relative link stays as
+   * written and belongs to the app.
+   */
+  readonly relativeBase?: string;
 }
 
 const DEFAULT_TOP_HEADING_LEVEL: MarkdownHeadingLevel = 2;
@@ -330,7 +337,7 @@ function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
     if (!href) continue;
     let destination: URL;
     try {
-      destination = new URL(href, context.baseUrl);
+      destination = new URL(href, context.relativeBase ?? context.baseUrl);
     } catch {
       // Leave malformed destinations unchanged; never give them a new browsing context.
       continue;
@@ -338,6 +345,7 @@ function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
     if (!['http:', 'https:'].includes(destination.protocol) || destination.origin === origin) {
       continue;
     }
+    if (context.relativeBase && !URL.canParse(href)) link.setAttribute('href', destination.href);
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer');
     // Announced to assistive tech only: sighted users see just the link text.

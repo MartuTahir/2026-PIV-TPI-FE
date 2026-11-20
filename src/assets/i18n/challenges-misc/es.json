@@ -300,6 +300,8 @@
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
+      "baselineNotReady": "La corrida base del contenido todavía está en curso: esperá unos segundos y volvé a intentar publicar.",
+      "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
       "forbidden": "No tienes permisos para publicar este desafío.",
       "success": "«{{ title }}» se publicó correctamente.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
@@ -895,13 +897,15 @@
     "unidentifiedStudent": "No pudimos identificar al alumno",
     "save": "Guardar audiencia",
     "saveFailed": "No pudimos guardar quiénes pueden hacerlo. Podés intentarlo de nuevo desde Audiencia.",
-    "notEnabled": "Este desafío no está habilitado para vos. Consultá con tu profesor.",
+    "restrictedLocked": "Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.",
     "action": "Audiencia",
+    "actionTooltip": "Elegí qué alumnos pueden empezar este desafío",
+    "nobodyPicked": "Elegí al menos un grupo o alumno, o volvé a «Todos».",
     "modifiedBy": "Modificado por {{ name }} el {{ date }}",
     "modifiedAt": "Modificado el {{ date }}",
     "modifiedNobody": "Sin cambios desde su creación",
     "drawerTitle": "Quiénes pueden hacerlo",
-    "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío. Sin elegir a nadie, pueden hacerlo todos.",
+    "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío, o dejalo en Todos los alumnos.",
     "continue": "Continuar",
     "cancel": "Cancelar"
   },
@@ -971,6 +975,7 @@
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} excepciones creadas; {{ failed }} no se pudieron crear",
       "done": "{{ created }} excepciones creadas",
+      "pickPage": "Elegir a los alumnos de esta página",
       "pickFor": "Elegir a {{ name }}",
       "overwrite": "{{ count }} de los alumnos elegidos ya tienen una reapertura. Si seguís, se reemplazan su fecha, sus intentos y su motivo.",
       "overwriteConfirm": "Reemplazar y guardar"
@@ -1007,6 +1012,8 @@
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
     "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL.",
     "h2Name": "Base H2 en la app",
+    "sqliteName": "Base SQLite en la app",
+    "pinnedByStack": "La trae el stack {{ stack }}. Para quitarla, elegí otro stack.",
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
     "h2RemovedWithJava": "Se desmarcó la base H2 porque requiere Java.",
@@ -1091,7 +1098,10 @@
       "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
-      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "stackUnavailable": "Ese stack no está disponible para este tipo de desafío: elegí otro stack o quitalo.",
+      "frontendNotSupported": "Este tipo de desafío no admite un frontend: quitá el frontend o cambiá el tipo.",
+      "frontendUnavailable": "Ese frontend no está disponible por ahora: elegí otro o quitalo."
     },
     "blocks": {
       "STANDS_ALONE": "No se combina con la tecnología elegida.",
@@ -1114,6 +1124,8 @@
     },
     "noStack": "Sin stack específico",
     "noStackDescription": "La plataforma usa su stack por defecto para el backend.",
+    "optional": "opcional",
+    "selectHint": "Si no elegís, la plataforma usa su stack por defecto.",
     "notOffered": "No se ofrece para este tipo de desafío",
     "unavailable": "No disponible ahora",
     "loading": "Cargando los stacks del backend…",
@@ -1341,7 +1353,11 @@
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
-    }
+    },
+    "tutorUncertain": "No recibimos la respuesta del tutor y no sabemos si tu consulta se procesó: puede haberse descontado de tus Créditos de IA. Revisá tu historial de Créditos antes de volver a preguntar.",
+    "tutorClosed": "Este intento ya no admite consultas al tutor (fue entregado o cerrado).",
+    "tutorDisabled": "El tutor de IA no está habilitado para este intento.",
+    "tutorRetryAfter": "Podés volver a preguntar en {{ seconds }} segundos."
   },
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
@@ -1414,8 +1430,8 @@
       "name": "Tutor IA",
       "thinkingAria": "El tutor está pensando una respuesta",
       "thinking": "El tutor está pensando",
-      "limitTitle": "Límite de consultas alcanzado",
-      "limitBody": "Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar el desafío normalmente.",
+      "limitTitle": "El tutor no puede responder por ahora",
+      "limitBody": "Se alcanzó el límite de uso del tutor o no quedan Créditos de IA suficientes. Revisá tu saldo en Mis Créditos de IA del curso. Podés continuar resolviendo y entregar el desafío normalmente.",
       "errorTitle": "No se pudo enviar la consulta",
       "questionLabel": "Tu consulta",
       "placeholder": "Escribí una duda concreta sobre tu resolución…",
@@ -2116,7 +2132,8 @@
         "unconfirmed": "No se pudo confirmar."
       },
       "xp": {
-        "none": "No sumaste XP en este intento."
+        "none": "No sumaste XP en este intento.",
+        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento."
       },
       "lives": {
         "lost": "Perdiste una vida.",
@@ -3027,130 +3044,9 @@
         "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
         "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío.",
         "staff": "Preguntas que ve el alumno en la versión compartida, sin las respuestas correctas. Si el autor cambia el contenido, se ocultan hasta republicar."
-      },
-      "studentAttempts": {
-        "title": "Intentos de alumnos",
-        "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
-        "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
-        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega.",
-        "staff": "Registro de los intentos iniciados y entregados por los estudiantes: resultado, tiempo, número de intento y fechas. Se filtra por nombre o legajo y por estado."
       }
     },
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
-  },
-  "studentAttempts": {
-    "manageInTracking": "Gestionar intentos (anular)",
-    "title": "Intentos por alumno",
-    "noun": "intentos",
-    "loadingAttempts": "Cargando intentos de los alumnos...",
-    "filterResultsAnnouncement": "{{ count }} intentos encontrados",
-    "courseLabel": "Curso",
-    "challengeIdLabel": "ID del desafío",
-    "filtersLabel": "Filtros y búsqueda de intentos",
-    "searchPlaceholder": "Buscar por nombre o legajo...",
-    "unknownStudent": "Alumno desconocido",
-    "unnamedCourse": "Curso sin nombre",
-    "legajo": "Legajo",
-    "versionAria": "Versión {{ version }}",
-    "namesUnavailableTitle": "Nombres no disponibles",
-    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que algunos alumnos aparecen sin nombre. Los intentos se muestran igual.",
-    "enrollmentsUnavailableTitle": "Alumnos inscriptos no disponibles",
-    "enrollmentsUnavailableMessage": "No pudimos consultar los alumnos inscriptos en este curso. Reintentá la consulta.",
-    "rosterUnavailableTitle": "Padrón no disponible",
-    "rosterUnavailableMessage": "No pudimos obtener el padrón de alumnos del curso. Reintentá la carga.",
-    "late": "Entrega tardía",
-    "baseScoreAbbr": "base: {{ score }}",
-    "durationMinutes": "{{ count }} min",
-    "tableAriaLabel": "Tabla de intentos por alumno",
-    "noAttemptsTitle": "No se encontraron intentos",
-    "noAttemptsDescription": "No hay intentos registrados para los filtros seleccionados.",
-    "selectCoursePlaceholder": "Seleccionar curso...",
-    "selectCoursePromptTitle": "Seleccioná un curso",
-    "selectCoursePromptDescription": "Elegí uno de los cursos asignados para ver el seguimiento de intentos de los estudiantes.",
-    "noCoursesAssigned": "Sin cursos asignados",
-    "noCoursesAssignedTitle": "Desafío sin cursos asignados",
-    "noCoursesAssignedDescription": "Este desafío todavía no fue asignado a ningún curso.",
-    "modal": {
-      "title": "Seleccionar curso",
-      "subtitle": "Elige el curso para consultar los intentos del desafío",
-      "close": "Cerrar",
-      "challengeLabel": "Desafío",
-      "loadError": "Error al cargar los cursos asignados",
-      "errorTitle": "Error",
-      "loadingCohorts": "Cargando cursos...",
-      "noCoursesTitle": "Sin cursos asignados",
-      "noCoursesMessage": "No tienes cursos asignados con permisos docentes.",
-      "selectCourseLabel": "Curso",
-      "selectCoursePlaceholder": "Selecciona un curso",
-      "manualCourseIdLabel": "ID del curso",
-      "manualCourseIdPlaceholder": "Código del curso",
-      "switchToSelect": "Volver a la lista de cursos",
-      "switchToManual": "Cargar el ID manualmente",
-      "cancel": "Cancelar",
-      "confirm": "Ver intentos"
-    },
-    "filters": {
-      "statusLabel": "Filtrar por estado",
-      "allStatuses": "Todos los estados"
-    },
-    "filterStatuses": {
-      "ALL": "Todos los estados",
-      "PASSED": "Aprobado",
-      "NOT_PASSED": "No aprobado",
-      "AWAITING_CORRECTION": "Esperando corrección",
-      "STARTED": "En curso",
-      "CLOSED": "Cerrado"
-    },
-    "closureReasons": {
-      "CANCELLED": "Anulado",
-      "EXPIRED": "Vencido",
-      "TIMEOUT": "Tiempo agotado",
-      "ABANDONED": "Abandonado"
-    },
-    "statuses": {
-      "PROVISIONING": "En curso",
-      "STARTED": "En curso",
-      "SUBMITTED": "Esperando corrección",
-      "EVALUATING": "Esperando corrección",
-      "COMPLETED": "Aprobado",
-      "PENDING_MANUAL": "Esperando corrección",
-      "FAILED": "Cerrado",
-      "CLOSED": "Cerrado",
-      "PASSED": "Aprobado",
-      "NOT_PASSED": "No aprobado",
-      "AWAITING_CORRECTION": "Esperando corrección",
-      "CLOSED_WITHOUT_RESULT": "Cerrado"
-    },
-    "verdicts": {
-      "PASSED": "Aprobado",
-      "FAILED": "Desaprobado",
-      "PENDING": "Pendiente",
-      "CLOSED_EXTRAORDINARY": "Cierre extraordinario"
-    },
-    "dates": {
-      "opened": "Apertura",
-      "submitted": "Entrega",
-      "started": "Apertura",
-      "finished": "Entrega"
-    },
-    "columns": {
-      "student": "Alumno",
-      "attemptNumber": "Intento",
-      "status": "Estado",
-      "score": "Calificación",
-      "verdict": "Veredicto",
-      "duration": "Duración",
-      "dates": "Fechas"
-    },
-    "errors": {
-      "title": "No pudimos cargar los intentos",
-      "forbidden": "No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.",
-      "notFound": "No encontramos el desafío o el curso. Volvé al catálogo de desafíos para continuar.",
-      "serviceUnavailable": "Volvé a intentarlo en unos minutos.",
-      "network": "Revisá tu conexión y volvé a intentarlo.",
-      "generic": "Volvé a intentarlo en unos minutos.",
-      "sessionExpired": "Tu sesión ha vencido. Iniciá sesión nuevamente para consultar los intentos de los estudiantes."
-    }
   },
   "grading": {
     "errors": {
@@ -3198,6 +3094,7 @@
     "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
     "detailTitle": "{{ attempt }} · revisión de integridad",
     "detailTitleShort": "Detalle de integridad",
+    "challengeContext": "Desafío: {{ title }}",
     "challengeFilter": "Desafío",
     "challengeFilterAll": "Todos los desafíos",
     "untitledChallenge": "Desafío sin nombre",
@@ -3454,6 +3351,10 @@
     "diffUnavailable": "No se pudo cargar el comparador de cambios."
   },
   "rectifyAnswers": {
+    "pagination": {
+      "noun": "respuestas",
+      "nav": "Paginación de las respuestas"
+    },
     "forbiddenTitle": "Sin acceso a esta pantalla",
     "forbidden": "Rectificar respuestas es una tarea del equipo docente del curso.",
     "filters": {
@@ -4050,12 +3951,12 @@
     "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
     "question": "Pregunta {{ number }}",
     "studentAnswer": "Respuesta del alumno",
-    "answerKey": "Respuesta correcta",
+    "answerKey": "Respuesta esperada / Rúbrica",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
     "noCorrection": "No hay una corrección para cambiar en esta pregunta.",
-    "feedback": "Devolución al alumno",
-    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "feedback": "Justificación para el alumno",
+    "pointsLabel": "Puntaje asignado",
     "preview": {
       "title": "Vista previa de la nota",
       "applyHint": "Se aplican con «Guardar cambios», al final de la página.",
@@ -4076,10 +3977,11 @@
     "suggestion": {
       "use": "Usar la sugerencia ({{ points }})",
       "useAll": "Usar las {{ count }} sugerencias",
-      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios»."
+      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios».",
+      "recommends": "La IA recomienda {{ points }} puntos. Podés modificar este valor."
     },
     "totalLabel": "Nota total (de {{ max }})",
-    "reasonLabel": "Motivo del cambio",
+    "reasonLabel": "Motivo",
     "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
     "actions": {
       "discard": "Descartar",
@@ -4113,7 +4015,22 @@
       "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
       "confirm": "Salir igual",
       "cancel": "Seguir editando"
-    }
+    },
+    "header": {
+      "pending": "Entrega pendiente de corrección",
+      "graded": "Entrega corregida",
+      "questions": "Preguntas",
+      "toGrade": "Por corregir"
+    },
+    "indicators": {
+      "title": "Indicadores de actividad",
+      "hint": "Señales detectadas durante el intento. No constituyen por sí solas una prueba de irregularidad.",
+      "detected": "Detectado"
+    },
+    "questionGrade": "Calificación de la pregunta",
+    "attemptTotal": "Nota total del intento",
+    "useAiJustification": "Usar la justificación de la IA",
+    "feedbackHint": "El alumno la ve junto a su nota. Se guarda con el puntaje."
   },
   "challengeRetest": {
     "routeTitle": "Reevaluar intentos",
@@ -4431,6 +4348,54 @@
       "outOfRange": "Fecha fuera del rango permitido",
       "picker": "Abrir calendario",
       "today": "Hoy"
+    }
+  },
+  "webStackChips": {
+    "fullName": "{{ framework }} · {{ persistence }}",
+    "chosenUnavailable": "«{{ name }}» ya no está disponible: {{ reason }} Elegí otro stack o quitalo.",
+    "chosenBlocked": "«{{ name }}» no se puede usar con lo elegido: {{ reason }} Elegí otro stack o quitalo.",
+    "withDescription": "{{ name }}: {{ description }}",
+    "default": "Por defecto",
+    "badge": {
+      "jpaH2": "H2",
+      "efcoreSqlite": "SQLite"
+    }
+  },
+  "assistantUsageBudget": {
+    "title": "Presupuesto de turnos del asistente",
+    "intro": "Cuántas preguntas (turnos) puede hacer el alumno al asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio.",
+    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno. No rige para el tutor socrático: solo cuentan los modos Consulta (Ask) y Agente. Los pasos (idas y vueltas del asistente con el modelo) se registran como métrica y no se limitan, porque cuántos pasos necesita un turno depende del modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
+    "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
+    "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
+    "mode": {
+      "unlimited": "Sin límite",
+      "custom": "Personalizado"
+    },
+    "unlimitedHint": "Sin límite de turnos en cada intento.",
+    "customLabel": "Valor personalizado",
+    "turns": {
+      "label": "Turnos por intento",
+      "hint": "Número entero entre 1 y 200.",
+      "unit": "turnos"
+    },
+    "save": "Guardar presupuesto",
+    "saving": "Guardando…",
+    "retry": "Reintentar",
+    "saved": "Presupuesto del asistente guardado. Aplica a los intentos nuevos.",
+    "errors": {
+      "required": "Ingresá un valor o elegí «Sin límite».",
+      "notInteger": "Ingresá un número entero.",
+      "tooSmall": "El mínimo es 1.",
+      "tooLarge": "El máximo es 200 turnos.",
+      "load": "No pudimos leer el presupuesto del asistente",
+      "loadBody": "Reintentá en unos segundos.",
+      "save": "No pudimos guardar el presupuesto del asistente.",
+      "forbidden": "No tenés permiso para cambiar el presupuesto de este desafío.",
+      "notFound": "No encontramos este desafío.",
+      "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
+      "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
+      "loadNotFound": "No encontramos el presupuesto de este desafío",
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
     }
   }
 }

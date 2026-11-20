@@ -53,7 +53,7 @@ export const routes: Routes = [
   // ── Attendance scan: public on purpose, the student logs in from the page itself ──
   {
     path: 'attendance',
-    loadChildren: withI18n([], () =>
+    loadChildren: withI18n(['courses'], () =>
       import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
     ),
   },

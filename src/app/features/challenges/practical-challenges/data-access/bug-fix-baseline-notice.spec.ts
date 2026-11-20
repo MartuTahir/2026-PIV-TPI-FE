@@ -8,6 +8,7 @@ import {
   bugFixPreviewProblem,
   bugFixPreviewRequestProblem,
   bugFixPreviewStatus,
+  bugFixRequestProblemParams,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
   bugFixAuthoringReadProblem,
@@ -818,5 +819,52 @@ describe('bugFixPreviewProblem for a C# draft', () => {
         'CSHARP',
       ),
     ).toBeNull();
+  });
+});
+
+describe('grading suite and unselected component refusals in the preview', () => {
+  const refusal = (code: string, component?: string): WriteHttpError =>
+    new WriteHttpError(422, 'Backend text', {
+      code,
+      type: undefined,
+      title: undefined,
+      detail: 'Backend text',
+      retryAfter: undefined,
+      component,
+    });
+  const NS = 'practicalAuthoringV2.bugFixBaseline';
+
+  it.each([
+    ['PRACTICAL_GRADING_SUITE_SPANS_COMPONENTS', 'previewSuiteSpansComponents'],
+    ['PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT', 'previewSuiteWithoutComponent'],
+    ['PRACTICAL_GRADING_SUITE_IN_SUPPORT_COMPONENT', 'previewSuiteInSupportComponent'],
+  ])('maps %s for the draft preview', (code, key) => {
+    const mapped = bugFixPreviewRequestProblem(refusal(code));
+    expect(mapped).toBe(`${NS}.${key}`);
+    for (const dictionary of [es, en, pt]) {
+      expect(translationOf(dictionary, mapped)).not.toContain('guard');
+    }
+  });
+
+  it('names the component of unselected private tests in both the preview and the save', () => {
+    const failure = refusal('PRACTICAL_HIDDEN_TESTS_OF_UNSELECTED_COMPONENT', 'api');
+
+    expect(bugFixPreviewRequestProblem(failure)).toBe(`${NS}.hiddenTestsUnselected`);
+    expect(bugFixSaveRequestProblem(failure)).toBe(`${NS}.hiddenTestsUnselected`);
+    expect(bugFixRequestProblemParams(failure)).toEqual({ component: 'api' });
+    for (const dictionary of [es, en, pt]) {
+      expect(translationOf(dictionary, `${NS}.hiddenTestsUnselected`)).toContain('{{component}}');
+    }
+  });
+
+  it('uses the variant without a name when the body carries no component', () => {
+    const failure = refusal('PRACTICAL_HIDDEN_TESTS_OF_UNSELECTED_COMPONENT');
+
+    expect(bugFixPreviewRequestProblem(failure)).toBe(`${NS}.hiddenTestsUnselectedUnnamed`);
+    expect(bugFixSaveRequestProblem(failure)).toBe(`${NS}.hiddenTestsUnselectedUnnamed`);
+    expect(bugFixRequestProblemParams(failure)).toBeUndefined();
+    for (const dictionary of [es, en, pt]) {
+      expect(translationOf(dictionary, `${NS}.hiddenTestsUnselectedUnnamed`)).not.toContain('{{');
+    }
   });
 });

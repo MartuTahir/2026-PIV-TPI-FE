@@ -7,6 +7,7 @@ import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import {
   Correction,
+  DimensionResult,
   FeedbackItem,
   MotorAttemptResult,
   MotorAttemptReview,
@@ -14,6 +15,7 @@ import {
   RefactoringEvidence,
 } from './attempt-feedback.models';
 import {
+  allFindings,
   attemptsOfChallenge,
   BreakdownRow,
   correctionOfReview,
@@ -77,6 +79,11 @@ describe('resultGate', () => {
   it('keeps a score of zero visible', () => {
     expect(resultGate(result({ score: 0, verdict: 'FAILED' }))).toBe('visible');
   });
+
+  it('tells a corrected attempt that waits for its AI-use evaluation from one not corrected', () => {
+    expect(resultGate(result({ status: 'SUBMITTED', correctionId: 'c-1' }))).toBe('awaitingAi');
+    expect(resultGate(result({ status: 'SUBMITTED', correctionId: null }))).toBe('notCorrected');
+  });
 });
 
 describe('technical state and quality', () => {
@@ -134,6 +141,153 @@ describe('findings', () => {
     expect(feedbackKind(correction({ feedbackItems: [item({})] }))).toBe('items');
     expect(feedbackKind(correction({ feedback: ['texto'] }))).toBe('legacy');
     expect(feedbackKind(correction({ feedback: [' '], feedbackItems: [] }))).toBe('none');
+  });
+
+  it('deduplicates coded findings across feedbackItems and evidence.issues regardless of params key order or extra evidence fields', () => {
+    const data = correction({
+      feedbackItems: [
+        item({
+          source: 'CASE',
+          category: 'CASE_FAILED',
+          severity: 'ERROR',
+          dimension: 'CORRECTNESS',
+          message: 'No pasó el caso «A».',
+          code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+          params: { caseName: 'A' },
+        }),
+        item({
+          source: 'CASE',
+          category: 'BUG_FIX',
+          severity: 'ERROR',
+          dimension: 'CORRECTNESS',
+          message: 'Todavía no arreglaste el bug.',
+          code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+          params: { fixed: 0, required: 2 },
+        }),
+      ],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 50,
+          weight: 100,
+          contribution: 50,
+          evidence: {
+            issues: [
+              item({
+                source: 'CASE',
+                category: 'CASE_FAILED',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                caseName: 'A',
+                messageKey: 'feedback.case_failed',
+                messageArgs: ['A'],
+                message: 'No pasó el caso «A».',
+                code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+                params: { caseName: 'A' },
+              }),
+              item({
+                source: 'CASE',
+                category: 'BUG_FIX',
+                severity: 'ERROR',
+                dimension: 'CORRECTNESS',
+                messageKey: 'feedback.bug_not_fixed',
+                messageArgs: [0, 2],
+                message: 'Todavía no arreglaste el bug.',
+                code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+                params: { required: 2, fixed: 0 },
+              }),
+            ],
+          },
+        },
+      ],
+    });
+    expect(allFindings(data)).toHaveLength(2);
+  });
+
+  it('keeps coded findings with no params when file, method, line or column differ', () => {
+    const data = correction({
+      feedbackItems: [
+        item({
+          dimension: 'COMPLEXITY',
+          file: 'A.java',
+          method: 'solve',
+          line: 10,
+          code: 'STATIC_NESTING',
+        }),
+        item({
+          dimension: 'COMPLEXITY',
+          file: 'A.java',
+          method: 'solve',
+          line: 40,
+          code: 'STATIC_NESTING',
+        }),
+      ],
+    });
+    expect(allFindings(data)).toHaveLength(2);
+  });
+
+  it('drops CORRECTNESS CASE_FAILED findings covered by failedCases from the row and groupFindings, keeping BUG_FIX and uncovered cases', () => {
+    const coveredByParam = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      message: 'No pasó el caso «A».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'A' },
+    });
+    const coveredByCaseName = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      caseName: 'B',
+      message: 'No pasó el caso «B».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'B' },
+    });
+    const uncoveredCase = item({
+      source: 'CASE',
+      category: 'CASE_FAILED',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      caseName: 'C',
+      message: 'No pasó el caso «C».',
+      code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
+      params: { caseName: 'C' },
+    });
+    const bugFix = item({
+      source: 'CASE',
+      category: 'BUG_FIX',
+      severity: 'ERROR',
+      dimension: 'CORRECTNESS',
+      message: 'Todavía no arreglaste el bug.',
+      code: 'PRACTICAL_FEEDBACK_BUG_NOT_FIXED',
+      params: { fixed: 0, required: 2 },
+    });
+    const data = correction({
+      feedbackItems: [coveredByParam, coveredByCaseName, uncoveredCase, bugFix],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 50,
+          weight: 100,
+          contribution: 50,
+          evidence: { failedCases: ['A', 'B'] },
+        },
+      ],
+    });
+
+    const row = resultBreakdown(data, result())?.rows.find(r => r.id === 'CORRECTNESS');
+    expect(row?.findings).toEqual([uncoveredCase, bugFix]);
+
+    expect(groupFindings(data, row?.findings)).toEqual([]);
+    expect(groupFindings(data).flatMap(g => g.buckets.flatMap(b => b.items))).toEqual([
+      uncoveredCase,
+      bugFix,
+    ]);
   });
 });
 
@@ -916,6 +1070,82 @@ describe('resultBreakdown', () => {
   });
 });
 
+describe('resultBreakdown static evidence, descriptions and reasons', () => {
+  const staticRow = (
+    overrides: Partial<DimensionResult> & { dimension: string },
+  ): DimensionResult => ({
+    source: 'STATIC',
+    state: 'COMPLETED',
+    subScore: 84.02,
+    weight: 30,
+    contribution: 25.2,
+    ...overrides,
+  });
+
+  it('keeps the metrics and a zero issue count of clean code, which is not "not measured"', () => {
+    const data = correction({
+      dimensions: [
+        staticRow({
+          dimension: 'COMPLEXITY',
+          description: 'Complejidad estructural de tu código.',
+          evidence: { cyclomaticComplexity: 6, maxNestingDepth: 2, issueCount: 0 },
+        }),
+        staticRow({ dimension: 'STYLE', subScore: 100, evidence: { issueCount: 0 } }),
+      ],
+    });
+    const [complexity, style] = resultBreakdown(data, result())?.rows ?? [];
+    expect(complexity.cyclomaticComplexity).toBe(6);
+    expect(complexity.maxNestingDepth).toBe(2);
+    expect(complexity.issueCount).toBe(0);
+    expect(complexity.description).toBe('Complejidad estructural de tu código.');
+    expect(style.issueCount).toBe(0);
+    expect(style.cyclomaticComplexity).toBeNull();
+    expect(style.description).toBeNull();
+  });
+
+  it('reads a correction written before these fields as not measured, without inventing zeros', () => {
+    const data = correction({
+      dimensions: [staticRow({ dimension: 'COMPLEXITY' }), staticRow({ dimension: 'STYLE' })],
+    });
+    for (const row of resultBreakdown(data, result())?.rows ?? []) {
+      expect(row.cyclomaticComplexity).toBeNull();
+      expect(row.maxNestingDepth).toBeNull();
+      expect(row.issueCount).toBeNull();
+      expect(row.reason).toBeNull();
+      expect(row.description).toBeNull();
+    }
+  });
+
+  it('keeps a reason it knows and ignores a code of a newer back', () => {
+    const data = correction({
+      dimensions: [
+        staticRow({
+          dimension: 'COMPLEXITY',
+          state: 'NOT_APPLICABLE',
+          subScore: null,
+          reason: 'NO_STATIC_ANALYZER',
+        }),
+        staticRow({
+          dimension: 'STYLE',
+          state: 'NOT_APPLICABLE',
+          subScore: null,
+          reason: 'SOMETHING_NEW',
+        }),
+      ],
+    });
+    const [complexity, style] = resultBreakdown(data, result())?.rows ?? [];
+    expect(complexity.reason).toBe('NO_STATIC_ANALYZER');
+    expect(style.reason).toBeNull();
+  });
+
+  it('treats a blank description as absent so the dictionary text can take over', () => {
+    const data = correction({
+      dimensions: [staticRow({ dimension: 'STYLE', description: '   ' })],
+    });
+    expect(resultBreakdown(data, result())?.rows[0].description).toBeNull();
+  });
+});
+
 describe('resultBreakdown with the minimums of the grading plan', () => {
   const criteria = [
     { criterionId: 'correctness', score: 100, weight: 40 },
@@ -1264,5 +1494,480 @@ describe('correctionErrorOf', () => {
   it('has nothing to say about a correction that did not fail or is missing', () => {
     expect(correctionErrorOf(correction({ status: 'COMPLETED' }))).toBeUndefined();
     expect(correctionErrorOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('resultBreakdown with a provisional grade', () => {
+  const criteria = [
+    { criterionId: 'correctness', score: 100, weight: 60, source: 'DETERMINISTIC' },
+  ];
+  const plan = (
+    patch: Partial<NonNullable<Correction['gradingPlan']>> = {},
+  ): NonNullable<Correction['gradingPlan']> => ({
+    provisional: true,
+    items: [
+      { itemId: 'correctness', source: 'DETERMINISTIC' },
+      {
+        itemId: 'design',
+        source: 'NON_DETERMINISTIC',
+        label: 'Design',
+        weight: 40,
+        effectiveWeight: 40,
+        aiPending: true,
+        nextAttemptAt: '2026-11-17T15:00:00Z',
+      },
+    ],
+    ...patch,
+  });
+
+  it('adds the AI criterion from Practical when the Motor result lacks it', () => {
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, plan());
+    const pending = view?.rows.find(row => row.id === 'design');
+
+    expect(view?.provisional).toBe(true);
+    expect(pending).toMatchObject({
+      label: 'Design',
+      grader: 'ai',
+      state: 'aiPending',
+      score: null,
+      weight: 40,
+      nextAttemptAt: '2026-11-17T15:00:00Z',
+    });
+  });
+
+  it('shows the rectified AI criterion as graded once the plan carries its score', () => {
+    const rectified = plan({
+      provisional: false,
+      items: [
+        { itemId: 'correctness', source: 'DETERMINISTIC' },
+        { itemId: 'design', source: 'NON_DETERMINISTIC', score: 72, aiPending: false },
+      ],
+    });
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, rectified);
+
+    expect(view?.provisional).toBe(false);
+    expect(view?.rows.find(row => row.id === 'design')).toMatchObject({
+      state: 'graded',
+      score: 72,
+      nextAttemptAt: null,
+    });
+  });
+
+  it('shows a rectified AI criterion with its score', () => {
+    // After a late AI answer Practical's plan item is applicable again and carries the score.
+    const rectified = plan({
+      provisional: false,
+      items: [
+        { itemId: 'correctness', source: 'DETERMINISTIC' },
+        {
+          itemId: 'design',
+          source: 'NON_DETERMINISTIC',
+          notApplicable: false,
+          aiPending: false,
+          score: 85,
+        },
+      ],
+    });
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, rectified);
+    const rows = view?.rows.filter(row => row.id === 'design');
+
+    expect(rows).toHaveLength(1);
+    expect(rows?.[0]).toMatchObject({ state: 'graded', grader: 'ai', score: 85 });
+  });
+
+  it('marks a criterion Motor carries without score as pending when the plan says so', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({ criteria: [...criteria, { criterionId: 'design', source: 'NON_DETERMINISTIC' }] }),
+      [],
+      null,
+      plan(),
+    );
+
+    expect(view?.rows.filter(row => row.id === 'design')).toHaveLength(1);
+    expect(view?.rows.find(row => row.id === 'design')?.state).toBe('aiPending');
+  });
+
+  it('is not provisional without a plan', () => {
+    const view = resultBreakdown(correction(), result({ criteria }));
+
+    expect(view?.provisional).toBe(false);
+    expect(view?.rows.some(row => row.state === 'aiPending')).toBe(false);
+  });
+
+  it('reads one or two strengths and improvements of a criterion from the publication', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', source: 'NON_DETERMINISTIC', score: 70 }],
+      }),
+      [],
+      {
+        feedbackId: 'f1',
+        content: {
+          summary: null,
+          criteria: [
+            {
+              criterionId: 'design',
+              feedback: 'Good structure.',
+              strengths: ['Clear names', '  '],
+              improvements: ['Extract the inner loop'],
+            },
+          ],
+          comments: [],
+        },
+      },
+    );
+
+    expect(view?.rows[0].strengths).toEqual(['Clear names']);
+    expect(view?.rows[0].improvements).toEqual(['Extract the inner loop']);
+  });
+});
+
+describe('resultBreakdown with Motor rectification criteria', () => {
+  it('falls back to original criteria/dimensions when rectification has no criteria rows (old backend, null, or empty)', () => {
+    const originalCriteria = [
+      { criterionId: 'c1', label: 'Crit 1', score: 60, weight: 100, contribution: 60 },
+    ];
+    const noRect = resultBreakdown(
+      correction({ quality: 60 }),
+      result({ criteria: originalCriteria }),
+    );
+    const nullRect = resultBreakdown(
+      correction({ quality: 60 }),
+      result({
+        criteria: originalCriteria,
+        rectification: { resultRevision: 2, sourceQuality: 80, criteria: null },
+      }),
+    );
+    const emptyRect = resultBreakdown(
+      correction({ quality: 60 }),
+      result({
+        criteria: originalCriteria,
+        rectification: { resultRevision: 2, sourceQuality: 80, criteria: [] },
+      }),
+    );
+
+    expect(noRect?.rows[0].score).toBe(60);
+    expect(nullRect?.rows[0].score).toBe(60);
+    expect(emptyRect?.rows[0].score).toBe(60);
+    // Global rectification without criteria rows preserves correction.quality as total.
+    expect(emptyRect?.total).toBe(60);
+  });
+
+  it('uses rectification.criteria over original criteria, enriches text, and attaches originalScore/originalContribution only when changed', () => {
+    const view = resultBreakdown(
+      correction({
+        quality: 55,
+        gradingPlan: {
+          provisional: false,
+          failedMinimumItemIds: ['req-1'],
+          items: [
+            { itemId: 'req-1', source: 'DETERMINISTIC', minimum: 60, score: 50, contribution: 30 },
+            { itemId: 'req-2', source: 'NON_DETERMINISTIC', score: 62.5, contribution: 25 },
+          ],
+        },
+      }),
+      result({
+        requiredMinimumsMet: false,
+        criteria: [
+          {
+            criterionId: 'req-1',
+            label: 'Requirement 1',
+            description: 'Original desc 1',
+            source: 'DETERMINISTIC',
+            weight: 60,
+            effectiveWeight: 60,
+            minimum: 60,
+            minimumMet: false,
+            score: 50,
+            contribution: 30,
+          },
+          {
+            criterionId: 'req-2',
+            label: 'Requirement 2',
+            description: 'Original desc 2',
+            source: 'NON_DETERMINISTIC',
+            weight: 40,
+            effectiveWeight: 40,
+            score: 62.5,
+            contribution: 25,
+          },
+        ],
+        rectification: {
+          resultRevision: 2,
+          sourceRevision: 2,
+          sourceQuality: 73,
+          status: 'APPLIED',
+          requiredMinimumsMet: true,
+          criteria: [
+            {
+              kind: 'CRITERION',
+              criterionId: 'req-1',
+              weight: 60,
+              effectiveWeight: 60,
+              minimum: 60,
+              minimumMet: true,
+              score: 80,
+              contribution: 48,
+            },
+            {
+              kind: 'CRITERION',
+              criterionId: 'req-2',
+              weight: 40,
+              effectiveWeight: 40,
+              score: 62.5,
+              contribution: 25,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(view?.kind).toBe('criteria');
+    expect(view?.total).toBe(73);
+    expect(view?.minimumsMet).toBe(true);
+
+    const row1 = view?.rows.find(r => r.id === 'req-1');
+    expect(row1?.label).toBe('Requirement 1');
+    expect(row1?.description).toBe('Original desc 1');
+    expect(row1?.score).toBe(80);
+    expect(row1?.contribution).toBe(48);
+    expect(row1?.originalScore).toBe(50);
+    expect(row1?.originalContribution).toBe(30);
+    // Old plan's failedMinimumItemIds must not mark req-1 as belowMinimum when rectified row meets minimum.
+    expect(row1?.belowMinimum).toBe(false);
+
+    const row2 = view?.rows.find(r => r.id === 'req-2');
+    expect(row2?.score).toBe(62.5);
+    expect(row2?.originalScore).toBeUndefined();
+    expect(row2?.originalContribution).toBeUndefined();
+  });
+
+  it('overrides minimumsMet with rectification.requiredMinimumsMet false->true and true->false, falling back when null', () => {
+    const baseCriteria = [{ kind: 'CRITERION', criterionId: 'c1', score: 50, contribution: 50 }];
+
+    const overriddenFalse = resultBreakdown(
+      correction(),
+      result({
+        requiredMinimumsMet: true,
+        rectification: {
+          sourceQuality: 50,
+          requiredMinimumsMet: false,
+          criteria: baseCriteria,
+        },
+      }),
+    );
+    expect(overriddenFalse?.minimumsMet).toBe(false);
+
+    const fallbackToResult = resultBreakdown(
+      correction(),
+      result({
+        requiredMinimumsMet: false,
+        rectification: {
+          sourceQuality: 50,
+          requiredMinimumsMet: null,
+          criteria: baseCriteria,
+        },
+      }),
+    );
+    expect(fallbackToResult?.minimumsMet).toBe(false);
+  });
+
+  it('overrides minimumsMet with rectification.requiredMinimumsMet even when rectification.criteria is empty, null, or absent', () => {
+    const originalCriteria = [
+      { criterionId: 'c1', label: 'Crit 1', score: 60, weight: 100, contribution: 60 },
+    ];
+
+    const emptyCriteriaTrue = resultBreakdown(
+      correction({ quality: 85 }),
+      result({
+        requiredMinimumsMet: false,
+        criteria: originalCriteria,
+        rectification: {
+          sourceQuality: 85,
+          requiredMinimumsMet: true,
+          criteria: [],
+        },
+      }),
+    );
+    expect(emptyCriteriaTrue?.minimumsMet).toBe(true);
+    expect(emptyCriteriaTrue?.rows[0].score).toBe(60);
+    expect(emptyCriteriaTrue?.total).toBe(85);
+
+    const nullCriteriaFalse = resultBreakdown(
+      correction({ quality: 70 }),
+      result({
+        requiredMinimumsMet: true,
+        criteria: originalCriteria,
+        rectification: {
+          sourceQuality: 70,
+          requiredMinimumsMet: false,
+          criteria: null,
+        },
+      }),
+    );
+    expect(nullCriteriaFalse?.minimumsMet).toBe(false);
+    expect(nullCriteriaFalse?.rows[0].score).toBe(60);
+
+    const absentCriteriaTrue = resultBreakdown(
+      correction({ quality: 90 }),
+      result({
+        requiredMinimumsMet: false,
+        criteria: originalCriteria,
+        rectification: {
+          sourceQuality: 90,
+          requiredMinimumsMet: true,
+        },
+      }),
+    );
+    expect(absentCriteriaTrue?.minimumsMet).toBe(true);
+  });
+
+  it('keeps PENDING or CONFLICT rectification status when criteria from last APPLIED revision are present', () => {
+    for (const status of ['PENDING', 'CONFLICT'] as const) {
+      const view = resultBreakdown(
+        correction({ quality: 50 }),
+        result({
+          criteria: [{ criterionId: 'c1', score: 50, weight: 100, contribution: 50 }],
+          rectification: {
+            resultRevision: 2,
+            sourceQuality: 85,
+            status,
+            criteria: [
+              { kind: 'CRITERION', criterionId: 'c1', score: 85, weight: 100, contribution: 85 },
+            ],
+          },
+        }),
+      );
+      expect(view?.total).toBe(85);
+      expect(view?.rows[0].score).toBe(85);
+      expect(view?.rows[0].originalScore).toBe(50);
+    }
+  });
+
+  it('handles DIMENSION rectifications: preserves kind, correctnessThreshold, cappedByCorrectness, CUSTOM_CRITERIA, and evidence', () => {
+    const baseCorrection = correction({
+      quality: 68,
+      rubric: { mode: 'custom', correctnessThreshold: 50, styleChecks: ['CHECKSTYLE'] },
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          source: 'SANDBOX',
+          state: 'COMPLETED',
+          subScore: 60,
+          weight: 80,
+          contribution: 48,
+          evidence: { testsPassed: 6, testsTotal: 10 },
+        },
+        {
+          dimension: 'STYLE',
+          source: 'STATIC',
+          state: 'COMPLETED',
+          subScore: 100,
+          weight: 20,
+          contribution: 20,
+        },
+      ],
+    });
+
+    // Score 49 (< 50): Style is capped, contribution 0, total 39.2.
+    const cappedView = resultBreakdown(
+      baseCorrection,
+      result({
+        rectification: {
+          sourceQuality: 39.2,
+          status: 'APPLIED',
+          criteria: [
+            {
+              kind: 'DIMENSION',
+              criterionId: 'CORRECTNESS',
+              weight: 80,
+              effectiveWeight: 80,
+              score: 49,
+              contribution: 39.2,
+              capped: false,
+            },
+            {
+              kind: 'DIMENSION',
+              criterionId: 'STYLE',
+              weight: 20,
+              effectiveWeight: 20,
+              score: 100,
+              contribution: 0,
+              capped: true,
+            },
+            {
+              kind: 'DIMENSION',
+              criterionId: 'CUSTOM_CRITERIA',
+              weight: 0,
+              effectiveWeight: 0,
+              score: 80,
+              contribution: 0,
+              capped: false,
+              notApplicable: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(cappedView?.kind).toBe('dimensions');
+    expect(cappedView?.total).toBe(39.2);
+    expect(cappedView?.minimumsMet).toBeNull();
+
+    const correctnessRow = cappedView?.rows.find(r => r.id === 'CORRECTNESS');
+    expect(correctnessRow?.dimension).toBe('CORRECTNESS');
+    expect(correctnessRow?.minimum).toBe(50);
+    expect(correctnessRow?.belowMinimum).toBe(true);
+    expect(correctnessRow?.testsPassed).toBe(6);
+    expect(correctnessRow?.originalScore).toBe(60);
+    expect(correctnessRow?.originalContribution).toBe(48);
+
+    const styleRow = cappedView?.rows.find(r => r.id === 'STYLE');
+    expect(styleRow?.dimension).toBe('STYLE');
+    expect(styleRow?.cappedByCorrectness).toBe(true);
+    expect(styleRow?.styleChecks).toEqual(['CHECKSTYLE']);
+    expect(styleRow?.originalScore).toBeUndefined();
+    expect(styleRow?.originalContribution).toBe(20);
+
+    const customRow = cappedView?.rows.find(r => r.id === 'CUSTOM_CRITERIA');
+    expect(customRow?.dimension).toBe('CUSTOM_CRITERIA');
+    expect(customRow?.state).toBe('notApplicable');
+
+    // Exact threshold 50: not capped.
+    const atThresholdView = resultBreakdown(
+      baseCorrection,
+      result({
+        rectification: {
+          sourceQuality: 60,
+          status: 'APPLIED',
+          criteria: [
+            {
+              kind: 'DIMENSION',
+              criterionId: 'CORRECTNESS',
+              weight: 80,
+              effectiveWeight: 80,
+              score: 50,
+              contribution: 40,
+              capped: false,
+            },
+            {
+              kind: 'DIMENSION',
+              criterionId: 'STYLE',
+              weight: 20,
+              effectiveWeight: 20,
+              score: 100,
+              contribution: 20,
+              capped: false,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(atThresholdView?.minimumsMet).toBeNull();
+    expect(atThresholdView?.rows.find(r => r.id === 'CORRECTNESS')?.belowMinimum).toBe(false);
+    expect(atThresholdView?.rows.find(r => r.id === 'STYLE')?.cappedByCorrectness).toBe(false);
   });
 });

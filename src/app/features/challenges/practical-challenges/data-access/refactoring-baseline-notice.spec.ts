@@ -546,6 +546,8 @@ describe('refactoringDraftPreviewProblem', () => {
     content,
   });
   const java = languageDefinition('JAVA');
+  const typescript = languageDefinition('TYPESCRIPT');
+  const csharp = languageDefinition('CSHARP');
 
   it('accepts the complete draft, tests and configuration included', () => {
     expect(
@@ -561,6 +563,80 @@ describe('refactoringDraftPreviewProblem', () => {
         java,
       ),
     ).toBeNull();
+  });
+
+  it('accepts a complete TypeScript draft with its compiler configuration', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('package.json'),
+          file('tsconfig.json'),
+          file('src/index.ts'),
+          file('tests/hidden/index.test.ts'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        typescript,
+      ),
+    ).toBeNull();
+  });
+
+  it('rejects a TypeScript draft without its compiler configuration', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('package.json'),
+          file('src/index.ts'),
+          file('tests/hidden/index.test.ts'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        typescript,
+      )?.params,
+    ).toEqual({ path: 'tsconfig.json' });
+  });
+
+  it('accepts a complete C# draft with its private project and locks', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('src/Exercise/Exercise.csproj'),
+          file('src/Exercise/Solution.cs'),
+          file('global.json'),
+          file('NuGet.Config'),
+          file('src/Exercise/packages.lock.json'),
+          file('visible/VisibleTests.csproj'),
+          file('visible/packages.lock.json'),
+          file('tests/hidden/HiddenTests.csproj'),
+          file('tests/hidden/packages.lock.json'),
+          file('tests/hidden/AdditionTests.cs'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        csharp,
+      ),
+    ).toBeNull();
+  });
+
+  it('rejects a C# draft without its private project', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('src/Exercise/Exercise.csproj'),
+          file('src/Exercise/Solution.cs'),
+          file('global.json'),
+          file('NuGet.Config'),
+          file('src/Exercise/packages.lock.json'),
+          file('visible/VisibleTests.csproj'),
+          file('visible/packages.lock.json'),
+          file('tests/hidden/packages.lock.json'),
+          file('tests/hidden/AdditionTests.cs'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        csharp,
+      )?.params,
+    ).toEqual({ path: 'tests/hidden/HiddenTests.csproj' });
   });
 
   it('checks the descriptor under the backend component root', () => {

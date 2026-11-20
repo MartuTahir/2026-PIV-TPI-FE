@@ -291,8 +291,33 @@
             "lastMonths": "Last {{ count }} months",
             "lastOneYear": "Last year",
             "lastYears": "Last {{ count }} years",
-            "yearOption": "Year {{ year }}"
-          }
+            "yearOption": "Year {{ year }}",
+            "lastWeekOne": "Last week",
+            "lastWeeksMany": "Last {{ count }} weeks",
+            "lastMonthOne": "Last month",
+            "lastMonthsMany": "Last {{ count }} months",
+            "lastYearOne": "Last year",
+            "lastYearsMany": "Last {{ count }} years",
+            "view": "View"
+          },
+          "changeColumn": "Change vs. previous week",
+          "accumulatedColumn": "Accumulated XP",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Change vs. previous month",
+          "changeColumnYear": "Change vs. previous year",
+          "monthColumn": "Month",
+          "yearColumn": "Year",
+          "noDataMonth": {
+            "title": "No XP in these months yet",
+            "description": "Once you earn XP, you will see it here month by month."
+          },
+          "noDataYear": {
+            "title": "No XP in these years yet",
+            "description": "Once you earn XP, you will see it here year by year."
+          },
+          "periodSummary": "{{ range }}, through {{ to }}"
         },
         "error": {
           "title": "We couldn't load the summary",
@@ -505,7 +530,8 @@
             "late": "Late",
             "score": "Average score",
             "noData": "No data",
-            "untitled": "Practical {{ number }}"
+            "untitled": "Practical {{ number }}",
+            "ai": "AI grading"
           },
           "noData": {
             "title": "No submissions yet",
@@ -518,6 +544,11 @@
           "forbidden": {
             "title": "You do not have access to the practicals",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "ai": {
+            "pending": "{{ count }} with AI pending",
+            "reviewRequired": "{{ count }} waiting for your review",
+            "keyFallbacks": "Your key failed {{ count }} times"
           }
         }
       },

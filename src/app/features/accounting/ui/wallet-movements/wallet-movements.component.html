@@ -373,7 +373,7 @@
           [pageSizeOptions]="pageSizeOptions"
           allowCustomPageSize
           [total]="filtered().length"
-          (pageChange)="page.set($event)"
+          (pageChange)="goToPage($event)"
           (pageSizeChange)="setPageSize($event)"
         />
       }

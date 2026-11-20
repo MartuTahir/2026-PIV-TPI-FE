@@ -1940,6 +1940,10 @@
           "unexplained": {
             "label": "Sem explicação",
             "help": "Um bloco grande que nenhuma colagem registrada explica. Pode vir de autocompletar, de formatação ou de uma ferramenta."
+          },
+          "agentApplied": {
+            "label": "Aplicado pelo agente",
+            "help": "Texto que uma edição do agente de IA adicionou e que o estudante aceitou. Ninguém digitou nem colou."
           }
         },
         "columns": {
@@ -2019,7 +2023,10 @@
         "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
         "steps": "Passos",
         "tokens": "Tokens",
-        "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}"
+        "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}",
+        "budgetTurns": "Turnos usados / permitidos",
+        "budgetSteps": "Passos usados",
+        "budgetOf": "/ {{ max }}"
       },
       "indicators": {
         "asksSolution": "Pedidos da solução",

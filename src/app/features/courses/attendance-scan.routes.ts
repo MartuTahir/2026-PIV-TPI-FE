@@ -15,4 +15,20 @@ export const ATTENDANCE_SCAN_ROUTES: Routes = [
       ),
     ),
   },
+  // Exit QR classes: the student shows their pass with their own session, and the phone the
+  // professor enabled scans it. Both open from a phone camera, like the scan page.
+  {
+    path: 'exit/:classId',
+    loadComponent: () =>
+      import('./pages/attendance/attendance-exit-pass-page/attendance-exit-pass-page.component').then(
+        m => m.AttendanceExitPassPageComponent,
+      ),
+  },
+  {
+    path: 'scanner',
+    loadComponent: () =>
+      import('./pages/attendance/attendance-exit-scanner-page/attendance-exit-scanner-page.component').then(
+        m => m.AttendanceExitScannerPageComponent,
+      ),
+  },
 ];

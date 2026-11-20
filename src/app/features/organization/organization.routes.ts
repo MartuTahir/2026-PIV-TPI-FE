@@ -35,7 +35,7 @@ export const ORGANIZATION_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'login' },
       {
         path: 'attendance',
-        loadChildren: withI18n([], () =>
+        loadChildren: withI18n(['courses'], () =>
           import('../courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
         ),
       },

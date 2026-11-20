@@ -364,7 +364,7 @@
         "noKeyNote": "Por enquanto a resposta correta não é mostrada.",
         "correctionHidden": "O professor não habilitou a correção deste desafio.",
         "aiAssisted": "Corrigida com ajuda de IA e confirmada pelo seu docente",
-        "feedback": "Devolutiva do seu docente",
+        "feedback": "Justificativa da sua nota",
         "outcome": {
           "correct": "Correto",
           "partial": "Parcialmente correto",
@@ -419,7 +419,7 @@
       "practice": {
         "title": "Desafio de prática",
         "backHome": "Voltar ao início",
-        "banner": "Prática — não conta para a sua disciplina. Não dá XP nem moedas e não gasta vidas.",
+        "backCourse": "Voltar ao curso",
         "resultNote": "Em um desafio real, passar te dá XP e moedas. Aqui não se creditou nada: é só para você conhecer a tela.",
         "restart": "Tentar de novo"
       },
@@ -689,6 +689,8 @@
       "loadingMaterial": "Carregando o material do curso…",
       "noMaterialTitle": "Este curso não tem material",
       "noMaterial": "Para gerar perguntas é preciso ter material no curso. Envie documentos e tente novamente.",
+      "noSectionMaterialTitle": "Esta seção não tem material que a IA possa ler",
+      "noSectionMaterial": "A recuperação usa apenas os conteúdos desta seção, sejam documentos, repositórios, vídeos ou links. Adicione material legível ou aguarde o processamento.",
       "progressLabel": "Progresso da criação do questionário",
       "steps": {
         "requesting": "Enviando o pedido",
@@ -700,6 +702,9 @@
       },
       "cancel": "Cancelar",
       "cancelHint": "Se você cancelar, o gerador continua com o pedido e você pode retomá-lo em «Seus pedidos».",
+      "autoPreparing": "Preparando uma proposta com os conteúdos da seção…",
+      "autoAdjusting": "O material não foi suficiente; ajustando a quantidade de perguntas…",
+      "autoRetry": "Tentar de novo",
       "failedTitle": "Não foi possível criar o questionário",
       "back": "Voltar ao pedido",
       "reviewDraft": "Revisar o rascunho",

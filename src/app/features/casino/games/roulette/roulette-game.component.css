@@ -1,0 +1,202 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.roulette-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18.5rem;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.roulette-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.roulette-aside {
+  min-width: 0;
+  position: sticky;
+  top: calc(var(--shell-header-height, 3.5rem) + var(--space-4));
+}
+
+.table-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stage-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.croupier-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--tpi-border);
+  background: var(--tpi-surface-subtle);
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+}
+
+.croupier-status.is-urgent {
+  border-color: var(--arcade-palette-danger);
+  background: color-mix(in srgb, var(--arcade-palette-danger) 14%, var(--tpi-surface-subtle));
+  animation: roulette-window-urgent 900ms var(--ease-out) infinite alternate;
+}
+
+@keyframes roulette-window-urgent {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--arcade-palette-danger) 42%, transparent);
+  }
+
+  to {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--arcade-palette-danger) 28%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .croupier-status.is-urgent {
+    animation: none;
+  }
+}
+
+.outcome-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--tpi-border);
+  background: var(--tpi-surface-subtle);
+}
+
+.outcome-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--arcade-palette-amber);
+  font-family: var(--font-display);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--code-terminal-fg);
+}
+
+.outcome-number.is-green {
+  background: var(--tpi-success);
+}
+
+.outcome-number.is-red {
+  background: var(--arcade-palette-danger);
+}
+
+.outcome-number.is-black {
+  background: var(--code-terminal-bg);
+}
+
+.outcome-color {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.wheel-viewport {
+  --casino-canvas-min-h: 20rem;
+  --casino-canvas-max-h: min(44vh, 440px);
+
+  width: 100%;
+}
+
+.history-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.history-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.history-empty {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.history-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-chip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.85rem;
+  height: 1.85rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-control);
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--code-terminal-fg);
+  border: 2px solid transparent;
+}
+
+.history-chip.is-green {
+  background: var(--tpi-success);
+  border-color: var(--arcade-palette-amber);
+  border-radius: var(--radius-pill);
+}
+
+.history-chip.is-red {
+  background: var(--arcade-palette-danger);
+}
+
+.history-chip.is-black {
+  background: var(--code-terminal-bg);
+  border-color: var(--tpi-border);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (width <= 1040px) {
+  .roulette-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .roulette-aside {
+    position: static;
+  }
+}

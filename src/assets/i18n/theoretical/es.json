@@ -364,7 +364,7 @@
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
         "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
-        "feedback": "Devolución de tu docente",
+        "feedback": "Justificación de tu nota",
         "outcome": {
           "correct": "Correcta",
           "partial": "Parcialmente correcta",
@@ -419,7 +419,7 @@
       "practice": {
         "title": "Desafío de práctica",
         "backHome": "Volver al inicio",
-        "banner": "Práctica — no cuenta para tu cursada. No suma XP ni monedas ni gasta vidas.",
+        "backCourse": "Volver al curso",
         "resultNote": "En un desafío real, aprobar te da XP y monedas. Acá no se acreditó nada: es solo para que conozcas la pantalla.",
         "restart": "Volver a intentar"
       },
@@ -689,6 +689,8 @@
       "loadingMaterial": "Cargando el material del curso…",
       "noMaterialTitle": "Este curso no tiene material",
       "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
+      "noSectionMaterialTitle": "Esta sección no tiene material que la IA pueda leer",
+      "noSectionMaterial": "La recuperación solo usa los contenidos de esta sección, sean documentos, repositorios, videos o enlaces. Sumá material legible o esperá a que termine de procesarse.",
       "progressLabel": "Avance de la creación del cuestionario",
       "steps": {
         "requesting": "Enviando el pedido",
@@ -700,6 +702,9 @@
       },
       "cancel": "Cancelar",
       "cancelHint": "Si cancelás, el generador sigue con el pedido y lo podés retomar desde «Tus pedidos».",
+      "autoPreparing": "Preparando una propuesta con los contenidos de la sección…",
+      "autoAdjusting": "El material no alcanzó; ajustando la cantidad de preguntas…",
+      "autoRetry": "Reintentar",
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",

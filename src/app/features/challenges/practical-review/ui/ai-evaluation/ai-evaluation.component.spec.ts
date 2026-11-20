@@ -257,6 +257,21 @@ describe('AiEvaluationComponent', () => {
     expect(host.textContent).not.toContain('/ 100');
   });
 
+  it.each([
+    ['AI_NOT_ALLOWED', 'este intento no permitía el uso de IA'],
+    ['EVALUATION_FAILED', 'la evaluación automática no pudo completarse'],
+    ['EVALUATION_TIMED_OUT', 'la evaluación tardó demasiado y no se completó'],
+  ])('says why the evaluation of %s has no grade', (reason, text) => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: reason,
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain(`No se evaluó el uso de IA: ${text}`);
+  });
+
   it('says a not evaluated attempt without a known reason in general words', () => {
     const host = render({
       status: 'NOT_EVALUATED',

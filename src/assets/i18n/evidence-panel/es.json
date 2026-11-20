@@ -1940,6 +1940,10 @@
           "unexplained": {
             "label": "Sin explicación",
             "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
+          },
+          "agentApplied": {
+            "label": "Aplicado por el agente",
+            "help": "Texto que agregó una edición del agente de IA y que el estudiante aceptó. Nadie lo tipeó ni lo pegó."
           }
         },
         "columns": {
@@ -2019,7 +2023,10 @@
         "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
         "steps": "Pasos",
         "tokens": "Tokens",
-        "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}"
+        "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}",
+        "budgetTurns": "Turnos usados / permitidos",
+        "budgetSteps": "Pasos usados",
+        "budgetOf": "/ {{ max }}"
       },
       "indicators": {
         "asksSolution": "Pedidos de la solución",

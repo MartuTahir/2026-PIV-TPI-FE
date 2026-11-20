@@ -331,8 +331,9 @@
       "afterReading": "Pronto! Guardei «{{ annex }}» na Biblioteca: você pode vê-lo de novo quando quiser com {{ librarian }}, na Biblioteca, no início do caminho. 📚 {{ next }}",
       "departure": "É assim que eu gosto! Estou levando você para o desafio «{{ title }}»... 🚀",
       "libraryIntro": "{{ greeting }} Sou {{ name }} e esta é a Biblioteca 📚. Guardo todos os anexos de «{{ section }}» que você vai lendo.",
-      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Abra os baús do caminho: o que você ler, eu guardo aqui para você.",
+      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Quando encontrar baús pelo caminho, abra-os: vou guardar aqui o que você ler.",
       "libraryEmptyGuards": "Você ainda não leu nenhum anexo. Fale com os guardiões de cada desafio: o que eles te derem, eu guardo aqui para você.",
+      "libraryEmptyNone": "Ainda não há anexos para ler nesta zona. Quando houver algum, vou guardá-lo aqui.",
       "libraryPending": "Eu tenho {{ count }} da unidade para você.",
       "libraryAgainOne": "Você tem {{ count }} salvo: qual quer ver de novo?",
       "libraryAgainMany": "Você tem {{ count }} salvos: qual quer ver de novo?"
@@ -399,12 +400,17 @@
     "hintThird": "W/S avançar · A/D girar · Shift correr · 1-3/V câmera · X efeitos · entre nas 🏠",
     "hintOther": "WASD/setas mover-se · Shift correr · 1-3/V câmera · X efeitos · entre nas 🏠",
     "contents": "Nós da unidade",
+    "zoneContentsTitle": "Nós da zona",
     "contentsLoading": "Carregando conteúdo da unidade",
+    "zoneContentsLoading": "Carregando conteúdo da zona",
     "contentsErrorTitle": "Não foi possível carregar os conteúdos",
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
+    "zoneLockedTitle": "Esta zona ainda está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "noNodes": "Esta unidade ainda não possui nós.",
+    "zoneLockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
+    "noNodesUnit": "Esta unidade ainda não possui nós.",
+    "noNodesZone": "Esta zona ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",
     "finalWaits": "O fim da estrada espera por você...",
@@ -480,6 +486,7 @@
       "newStretch": "🌫️ Novo trecho liberado!",
       "librarianSaved": "📚 {{ name }} guardou na Biblioteca",
       "unitDone": "🏆 Unidade concluída!",
+      "zoneDone": "🏆 Zona concluída!",
       "deleted": "⚠️ Esta unidade foi excluída pelo professor",
       "unitUpdated": "📝 Unidade atualizada: {{ name }}",
       "milestone": "📍 «{{ name }}» é o marco da unidade: não possui lugar no mapa.",
@@ -558,6 +565,7 @@
       "unit_prerequisite_pending": "Falta completar uma unidade anterior",
       "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
+      "challenge_not_published": "Este desafio ainda não foi publicado",
       "date_restricted": "Habilita-se em {{ date }}",
       "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
       "lives_available": "Habilita quando você ficar sem vidas."
@@ -566,9 +574,9 @@
       "FILE": "Arquivo",
       "other": "Material suplementar",
       "LINK": "Link",
-      "video": "Vídeo",
       "GITHUB_REPO": "Repositório GitHub",
-      "QUIZ": "Questionário"
+      "QUIZ": "Questionário",
+      "video": "Vídeo"
     }
   },
   "nodeDetail": {
@@ -610,7 +618,7 @@
     "pending": "pendente",
     "groupDone": "grupo realizado",
     "missing": "Falta: {{ rule }}",
-    "missingXp": "Faltam {{ xp }} XP",
+    "missingXp": "Você precisa de mais {{ xp }} XP",
     "anotherNode": "outro nó"
   },
   "unitNodeList": {
@@ -644,7 +652,7 @@
     "hiddenMany": "Complete os {{ count }} nós bloqueantes que não estão visíveis.",
     "hiddenAlsoOne": "Também falta 1 nó bloqueante que não está visível.",
     "hiddenAlsoMany": "Também faltam {{ count }} nós bloqueantes que não estão visíveis.",
-    "missingXp": "Faltam {{ xp }} XP.",
+    "missingXp": "Você precisa de mais {{ xp }} XP.",
     "goTo": "Ir para {{ name }}",
     "goToInUnit": "Ir para {{ name }} ({{ unit }})",
     "recoveryWaiting": "Somente sem vidas",
@@ -975,6 +983,9 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nós",
     "prereqBadge": "{{ n }} pré-requisitos",
+    "unitsBadgeOne": "1 unidade",
+    "nodesBadgeOne": "1 nó",
+    "prereqBadgeOne": "1 pré-requisito",
     "roadmapSelect": {
       "label": "Roteiro",
       "primary": "principal"
@@ -1239,6 +1250,7 @@
   "courseBuilder": {
     "unavailable": "Não disponível",
     "challengeUnavailable": "Desafio desativado: escolha outro",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "available": "Disponível",
     "mandatory": "Obrigatório",
     "optional": "Opcional",
@@ -1264,10 +1276,10 @@
     "courseNotLoaded": "O curso ainda está carregando. Tente novamente em alguns segundos.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso",
-    "removeResourceConfirmTitle": "Excluir o material {{ name }}?",
-    "removeResourceConfirmLead": "O material é excluído do curso: os alunos deixam de vê-lo e não é possível recuperá-lo daqui.",
-    "removeResourceConfirmAria": "Confirmar a exclusão do material {{ name }}",
-    "removeResourceConfirm": "Excluir material",
+    "removeResourceConfirmTitle": "Excluir o recurso {{ name }}?",
+    "removeResourceConfirmLead": "O recurso é excluído do curso: os alunos deixam de vê-lo e não é possível recuperá-lo daqui.",
+    "removeResourceConfirmAria": "Confirmar a exclusão do recurso {{ name }}",
+    "removeResourceConfirm": "Excluir recurso",
     "heading": "Nós",
     "aria": "Nós de {{ title }}",
     "notInRoadmap": "Esta seção ainda não é uma unidade do roteiro: é adicionada sozinha ao sincronizar com o roteiro.",
@@ -1276,6 +1288,7 @@
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
     "notAvailable": "Indisponível: os alunos não o veem",
+    "challengeNotPublished": "Aguardando a publicação do desafio",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
     "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
     "resourceOnlyBadge": "Recurso sem nó",
@@ -1285,9 +1298,31 @@
     "dragHint": "Arraste um nó para mudar a ordem dele na unidade, ou use as setas dele (ou Alt + ↑ / Alt + ↓ a partir do nó).",
     "moveUpAria": "Subir {{ name }}",
     "moveDownAria": "Descer {{ name }}",
+    "moveNeedsNode": "Para ordená-lo, primeiro ele precisa estar no roteiro",
     "editNode": "Editar nó",
-    "actionsAria": "Ações do nó {{ name }}",
-    "actionsResourceAria": "Ações do material {{ name }}",
+    "createNodeFromResource": "Criar nó",
+    "createNodeFromResourceAria": "Criar nó para {{ name }}",
+    "deleteResource": "Excluir recurso",
+    "deleteResourceAria": "Excluir recurso {{ name }}",
+    "deleteChallenge": "Excluir desafio",
+    "deleteChallengeAria": "Excluir desafio {{ name }}",
+    "deleteExam": "Excluir exame",
+    "deleteExamAria": "Excluir exame {{ name }}",
+    "deleteNode": "Excluir nó",
+    "deleteNodeAria": "Excluir nó {{ name }}",
+    "edit": "Editar",
+    "editAria": "Editar {{ name }}",
+    "availability": {
+      "always": "Sem limite de tempo",
+      "from": "A partir de {{ date }}",
+      "until": "Até {{ date }}",
+      "range": "De {{ from }} a {{ to }}"
+    },
+    "requirement": {
+      "none": "Sem requisito",
+      "after": "Depois de «{{ name }}»",
+      "afterMany": "Depois de {{ count }} recursos"
+    },
     "movedTo": "«{{ name }}» ficou na posição {{ position }} de {{ total }}.",
     "studentStatus": {
       "resolved": "Resolvido",
@@ -1315,18 +1350,16 @@
       "confirm": "Desativar e remover"
     },
     "removeConfirmTitle": "Excluir o nó {{ name }}?",
-    "removeConfirmLead": "O nó é removido do mapa. O material, se tiver, permanece no curso e você pode adicioná-lo novamente.",
+    "removeConfirmLead": "O nó é removido do mapa. O recurso, se tiver, permanece no curso e você pode adicioná-lo novamente.",
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
-    "removeNodeWithResourceConfirmLead": "O nó e o material anexado a ele serão excluídos. Os alunos deixarão de vê-los e não será possível recuperá-los daqui.",
-    "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu material {{ name }}",
-    "removeNodeWithResourceConfirm": "Excluir nó e material",
+    "removeNodeWithResourceConfirmLead": "O nó e o recurso anexado a ele serão excluídos. Os alunos deixarão de vê-los e não será possível recuperá-los daqui.",
+    "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu recurso {{ name }}",
+    "removeNodeWithResourceConfirm": "Excluir nó e recurso",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar o código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
     "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
-    "replaceFile": "Substituir arquivo",
-    "editLink": "Editar link ou vídeo"
+    "editDetails": "Editar dados"
   },
   "islandCard": {
     "zoneOf": "Zona {{ name }}",
@@ -1388,7 +1421,7 @@
       "one": "Para entrar complete a unidade: {{ name }}",
       "all": "Para entrar, complete as unidades: {{ names }}",
       "any": "Para entrar, complete uma destas unidades: {{ names }}",
-      "xp": "Para entrar faltam {{ xp }} XP",
+      "xp": "Para entrar, some mais {{ xp }} XP",
       "oneXp": "Para entrar, complete a unidade {{ name }} e some mais {{ xp }} XP",
       "allXp": "Para entrar, complete as unidades {{ names }} e some mais {{ xp }} XP",
       "anyXp": "Para entrar, complete uma destas unidades ({{ names }}) e some mais {{ xp }} XP",
@@ -1410,6 +1443,16 @@
         "generic": "Abra as unidades anteriores e complete os nós obrigatórios; depois volte a esta.",
         "livesAvailable": "Você ainda tem vidas: o desafio de recuperação abre quando ficar sem nenhuma."
       }
+    },
+    "zoneLocked": {
+      "one": "Para entrar, complete: {{ name }}",
+      "all": "Complete todos estes requisitos: {{ names }}",
+      "any": "Complete qualquer um destes requisitos: {{ names }}",
+      "xp": "Para entrar, some mais {{ xp }} XP",
+      "oneXp": "Para entrar, complete {{ name }} e some mais {{ xp }} XP",
+      "allXp": "Complete todos estes requisitos: {{ names }}; também some mais {{ xp }} XP",
+      "anyXp": "Complete qualquer um destes requisitos: {{ names }}; também some mais {{ xp }} XP",
+      "generic": "Esta zona ainda está bloqueada: primeiro complete os requisitos de acesso."
     },
     "unitOrder": {
       "title": "Ordem das unidades",
@@ -1568,6 +1611,7 @@
     "date_restricted": "Este desafio ainda não está habilitado por data",
     "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
     "challenge_unavailable": "O desafio deste nó não está mais disponível",
+    "challenge_not_published": "Este desafio ainda não foi publicado",
     "lives_available": "Só pode ser feito quando você não tiver mais vidas"
   },
   "attemptEntry": {
@@ -1680,7 +1724,9 @@
     "confirm": "Confirmar",
     "confirmTitle": "Configurar esses roteiros?",
     "confirmMessage": "Serão criados os roteiros selecionados para o curso.",
-    "loadErrorTitle": "Não foi possível carregar os roteiros e grupos",
+    "multipleBlockedTitle": "Não é possível criar mais roteiros",
+    "settingsLink": "Ir para as configurações dos roteiros",
+    "loadErrorTitle": "Não foi possível carregar os roteiros, os grupos ou as configurações",
     "loadErrorBody": "Tente novamente em alguns segundos."
   },
   "prerequisitePolicy": {
@@ -1785,6 +1831,12 @@
     "backToRoadmap": "Voltar ao roadmap"
   },
   "recoveryRequired": {
+    "short": "{{ count }} seções precisam de um nó de recuperação",
+    "shortAction": "Criar",
+    "generatedTitle": "Recuperação: {{ unit }}",
+    "generatedDescription": "Desafio de recuperação da seção “{{ unit }}”. Conteúdos: {{ topics }}.",
+    "practicalInstruction": "Crie o desafio prático de recuperação da seção “{{ unit }}” a partir destes conteúdos: {{ topics }}. Inclua o enunciado, o código inicial, os testes e a rubrica.",
+    "noTopics": "os conteúdos da seção",
     "createHeading": "Novo nó de recuperação",
     "manualHeading": "Novo nó de recuperação em “{{ unit }}”",
     "created": "{{ count }} nós de recuperação criados",
@@ -1793,6 +1845,31 @@
     "defaultName": "Recuperação de vida"
   },
   "contentNodeCreate": {
+    "batch": {
+      "tabsLabel": "Recursos a criar",
+      "add": "Adicionar outro recurso",
+      "addMax": "No máximo {{ max }} recursos por vez.",
+      "tabDefault": "Recurso {{ number }}",
+      "closeTab": "Fechar a aba {{ name }}",
+      "closeTitle": "Fechar esta aba?",
+      "closeWithResource": "O recurso que você enviou em «{{ name }}» será excluído: {{ resources }}.",
+      "closeWithText": "O que você escreveu em «{{ name }}» será perdido.",
+      "closeConfirm": "Fechar e excluir",
+      "closeFailed": "Não foi possível excluir o recurso. Tente de novo.",
+      "sharedNote": "A disponibilidade e os pré-requisitos valem para todos os nós desta carga ({{ count }}).",
+      "firstTabHint": "A primeira aba guarda a disponibilidade e os pré-requisitos de todos: para removê-la, substitua o recurso dela.",
+      "duplicateName": "Outra aba tem o mesmo nome.",
+      "announceAdded": "Aba {{ number }} adicionada.",
+      "announceClosed": "Aba fechada.",
+      "announceCreated": "{{ done }} de {{ total }} nós criados.",
+      "createN": "Criar {{ count }} nós",
+      "createRemaining": "Criar os {{ count }} restantes",
+      "created": "{{ count }} nós criados.",
+      "failed": "Não foi possível criar «{{ name }}»: {{ reason }}. {{ done }} de {{ total }} criados.",
+      "createdUnlinked": "«{{ name }}» foi criado, mas não foi possível vincular o recurso: ele ficou como «Recurso sem nó».",
+      "goToTab": "Ir para a aba",
+      "leaveMessage": "Você enviou {{ count }} recursos que ainda não estão em um nó: {{ names }}. Para que nenhum fique solto, crie os nós ou exclua os recursos."
+    },
     "leaveWithResources": {
       "title": "Você enviou recursos que ainda não estão em um nó",
       "message": "Os recursos que você enviou ainda não pertencem a nenhum nó: {{ names }}. Para que nenhum fique solto, salve o nó ou exclua os recursos.",
@@ -1841,26 +1918,376 @@
     "rewardPendingDelayed": "Sua recompensa foi registrada e será creditada em breve.",
     "rewardFailed": "Não foi possível creditar as moedas neste momento.",
     "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
-    "disabled": "Baú inativo neste curso."
+    "disabled": "Baú inativo neste curso.",
+    "cooldownHidden": "O baú está recarregando. Volte mais tarde."
   },
   "chestSettings": {
     "title": "Configuração do baú do tesouro",
-    "intro": "Configure as recompensas e o tempo de recarga do desafio do baú para este curso.",
+    "intro": "Escolha a recompensa, o tempo entre tentativas e o que os alunos veem.",
     "enabled": "Baú habilitado",
-    "enabledHint": "Permite que os alunos encontrem e joguem o minijogo do baú nas ilhas do curso.",
-    "rewardCoins": "Moedas de recompensa ao vencer",
-    "rewardCoinsHint": "Quantidade de moedas que o aluno ganha se encontrar o par correto (mínimo 1).",
-    "cooldownHours": "Tempo base de recarga (horas)",
-    "cooldownHoursHint": "Intervalo base entre tentativas (mínimo 1 hora). Cada aluno terá uma variação automática de ±25% para não coincidir.",
-    "limitedDuration": "Duração limitada do baú",
-    "limitedDurationHint": "Se ativo, o baú expirará se o aluno não abri-lo dentro do prazo definido.",
-    "expirationHours": "Janela de disponibilidade (horas)",
+    "enabledHint": "Ativa o minijogo nas ilhas do curso.",
+    "rewardCoins": "Moedas por vitória",
+    "rewardCoinsHint": "Ao encontrar o par correto. Entre 1 e 100.",
+    "cooldownHours": "Horas",
+    "cooldownHoursHint": "Do fim da tentativa até aparecer outro baú. Mínimo de 1 minuto; pode variar por aluno.",
+    "limitedDuration": "O baú expira se não for aberto",
+    "limitedDurationHint": "Ao aparecer, o aluno terá este prazo para abrir; depois volta a esperar.",
+    "expirationHours": "Horas",
     "expirationHoursHint": "Horas que o baú permanece disponível para ser aberto antes de expirar.",
-    "infoCalloutTitle": "Aparição e dessincronização automática",
-    "infoCalloutBody": "O baú estará disponível na loja de todas as ilhas do curso. Abri-lo em qualquer ilha consome a tentativa do estudante. Para evitar que os alunos compartilhem o mesmo horário de desbloqueio, o sistema aplica um atraso determinístico contínuo (±25%) por aluno.",
+    "infoCalloutTitle": "Uma tentativa por curso",
+    "infoCalloutBody": "O aluno pode abrir o baú em qualquer ilha. Ao abrir, deve esperar antes de jogar novamente em qualquer ilha do curso. O tempo varia entre alunos para que os baús não apareçam todos ao mesmo tempo.",
     "savedToast": "Configuração do baú salva com sucesso.",
     "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
     "loadErrorTitle": "Erro ao carregar configuração",
-    "loadErrorBody": "Não foi possível obter a configuração atual do baú."
+    "loadErrorBody": "Não foi possível obter a configuração atual do baú.",
+    "cooldownTitle": "Espera após jogar",
+    "minutes": "Minutos",
+    "showCountdown": "Mostrar o tempo restante ao aluno",
+    "showCountdownHint": "Permite ver quanto falta para o próximo baú.",
+    "minimumDuration": "Escolha pelo menos 1 minuto para cada duração ativa."
+  },
+  "resourceWizard": {
+    "edit": {
+      "title": "Editar recurso",
+      "lead": "Mude o que precisar. Você pode ir a qualquer passo e salvar quando quiser.",
+      "locked": "o tipo não muda. Para outro tipo, adicione um recurso novo.",
+      "renameHint": "O nome também muda no mapa do curso.",
+      "scope": "Esta configuração se aplica só a “{{ title }}”.",
+      "replaceHint": "Ao substituí-lo, os alunos que já o viram não perdem o progresso.",
+      "replaceOnSave": "É substituído ao salvar.",
+      "currentFile": "Arquivo atual",
+      "panelLegend": "Em verde, o recurso que você está editando.",
+      "editing": "Editando",
+      "delete": "Excluir recurso",
+      "loading": "Carregando o recurso…"
+    },
+    "eyebrow": "Unidade · Recursos",
+    "title": "Adicionar recursos",
+    "lead": "Crie o conteúdo que os seus alunos vão ver",
+    "stepsLabel": "Passos",
+    "stepOf": "Passo {{ step }} de {{ total }}",
+    "steps": {
+      "content": "Conteúdo",
+      "availability": "Disponibilidade",
+      "requirements": "Requisitos"
+    },
+    "list": {
+      "label": "Recursos desta carga",
+      "heading": "Recursos",
+      "order": "Serão adicionados nesta ordem",
+      "count": "({{ count }})",
+      "add": "Adicionar recurso",
+      "full": "Você chegou ao máximo de {{ max }} por carga.",
+      "remove": "Remover {{ name }}",
+      "actions": "Ações de {{ name }}",
+      "previous": "Recurso anterior",
+      "next": "Próximo recurso",
+      "moveUp": "Subir",
+      "moveDown": "Descer",
+      "drag": "Arraste para mudar a ordem",
+      "moved": "Recurso movido para a posição {{ position }} de {{ total }}",
+      "untitled": "Sem título"
+    },
+    "content": {
+      "typeLabel": "Tipo de recurso",
+      "heading": "Conteúdo",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ex.: Introdução ao SQL",
+      "descriptionLabel": "Descrição",
+      "descriptionPlaceholder": "Do que trata este recurso?",
+      "optional": "(opcional)",
+      "pickFirstTitle": "Escolha um tipo para carregar o conteúdo",
+      "pickFirstBody": "Arquivo, link, vídeo ou uma página escrita em Markdown ou HTML.",
+      "kept": "Guardamos o que você escreveu em {{ kinds }}. Só o tipo que você escolher é usado ao adicionar."
+    },
+    "kinds": {
+      "file": "Arquivo",
+      "link": "Link",
+      "video": "Vídeo",
+      "text": "Texto / HTML"
+    },
+    "bulk": {
+      "resources": "Recursos",
+      "label": "Aplicar configuração",
+      "applyTo": "Aplicar configuração a:",
+      "all": "Todos",
+      "selected": "Selecionados",
+      "applySelected": "Aplicar esta configuração aos selecionados"
+    },
+    "errors": {
+      "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
+      "loadFailed": "Não foi possível ler o recurso. Tente de novo.",
+      "kindMissing": "Escolha que tipo de recurso é.",
+      "titleMissing": "Escreva um título: é o que os alunos veem.",
+      "titleLength": "O título deve ter entre {{ min }} e {{ max }} caracteres.",
+      "descriptionLength": "A descrição não pode ter mais de {{ max }} caracteres.",
+      "urlLength": "O endereço não pode ter mais de {{ max }} caracteres.",
+      "fieldRefused": "O roadmap não aceita este dado. Revise e tente de novo.",
+      "fileMissing": "Falta o arquivo.",
+      "fileInvalid": "Esse arquivo não pode ser enviado. Escolha um PDF, apresentação, documento ou imagem de até {{ maxMb }} MB.",
+      "linkMissing": "Cole o endereço.",
+      "linkInvalid": "O endereço não é válido. Precisa começar com https://",
+      "videoMissing": "Cole o link do vídeo.",
+      "videoInvalid": "Não reconhecemos esse link do YouTube.",
+      "textMissing": "Escreva o conteúdo ou importe um arquivo.",
+      "stepContent": "Complete o conteúdo para continuar.",
+      "stepAvailability": "Complete a disponibilidade para continuar.",
+      "stepRequirements": "Complete os requisitos para adicionar.",
+      "courseNotLoaded": "O curso ainda não foi carregado. Tente de novo em instantes.",
+      "unknownReason": "sem detalhes",
+      "storageRefused": "o armazenamento recusou o arquivo (código {{ status }})",
+      "storageUnreachable": "não foi possível conectar ao armazenamento de arquivos",
+      "contentFailed": "Não foi possível enviar o recurso: {{ reason }}. Revise o que escreveu e tente de novo.",
+      "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
+      "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
+      "partialDone": "Foram adicionados {{ created }} de {{ total }}.",
+      "itemFailed": "“{{ name }}”:"
+    },
+    "file": {
+      "heading": "Arquivo",
+      "replace": "Substituir",
+      "change": "Trocar",
+      "remove": "Remover",
+      "choose": "Escolher arquivo",
+      "hint": "PDF, apresentação, documento ou imagem de até {{ maxMb }} MB.",
+      "pickerTitle": "Escolher arquivo",
+      "pickerSubtitle": "Ele é enviado assim que você o escolhe, enquanto completa o resto.",
+      "dropzone": "Arraste o arquivo ou clique para escolhê-lo",
+      "uploading": "enviando… {{ percent }} %",
+      "uploaded": "Arquivo enviado"
+    },
+    "link": {
+      "label": "Endereço da página",
+      "placeholder": "https://…",
+      "hint": "Abre em outra aba quando o aluno entra no recurso."
+    },
+    "video": {
+      "label": "Link do vídeo (YouTube)",
+      "placeholder": "https://www.youtube.com/watch?v=…",
+      "hint": "Servem os links de youtube.com/watch?v=, youtu.be/ e shorts/.",
+      "frameTitle": "Prévia do vídeo",
+      "invalidPreview": "Não reconhecemos esse link. Tente youtube.com/watch?v=… ou youtu.be/…",
+      "emptyPreview": "Cole o link e você verá o vídeo aqui."
+    },
+    "text": {
+      "formatLabel": "Formato",
+      "formatMarkdown": "Markdown",
+      "formatHtml": "HTML",
+      "interactiveHint": "Escreva ou importe HTML com JavaScript. Ele funciona em um quadro isolado sem recursos externos. Máximo de 20 MB.",
+      "convert": "Converter para HTML",
+      "import": "Importar .md / .html",
+      "replaceTitle": {
+        "import": "Substituir seu texto pelo arquivo?",
+        "convert": "Substituir o HTML pela conversão?"
+      },
+      "replaceBody": "O que você já escreveu neste formato será substituído.",
+      "keepMine": "Manter como está",
+      "replaceConfirm": "Substituir",
+      "sourceLabel": {
+        "markdown": "Conteúdo em Markdown",
+        "html": "Conteúdo em HTML",
+        "interactive": "HTML interativo com JavaScript"
+      },
+      "placeholder": {
+        "markdown": "# Título\n\nEscreva em Markdown…",
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>",
+        "interactive": "<h2>Título</h2>\n<button onclick=\"alert('Olá')\">Testar</button>"
+      },
+      "previewLabel": "Prévia",
+      "otherFormatKept": "Você também tem texto no outro formato. Salvamos o formato escolhido.",
+      "importTitle": "Importar texto",
+      "importSubtitle": "Escolha um arquivo .md ou .html.",
+      "importDropzone": "Arraste o arquivo ou clique para escolhê-lo",
+      "importHint": "Markdown (.md) ou HTML (.html).",
+      "viewLabel": "Visualização",
+      "viewCode": "Código",
+      "viewPreview": "Prévia",
+      "viewSplit": "Dividido"
+    },
+    "scope": {
+      "one": "Esta configuração será aplicada ao recurso que você está adicionando.",
+      "many": "Esta configuração será aplicada aos {{ count }} recursos que você está adicionando."
+    },
+    "availability": {
+      "question": "Quando eles podem vê-lo?",
+      "label": "Disponibilidade",
+      "always": "Sempre",
+      "alwaysHint": "Sem limite de tempo, enquanto a unidade estiver visível para os alunos.",
+      "from": "A partir de uma data",
+      "fromHint": "Fica oculto até esse dia.",
+      "range": "Durante um período",
+      "rangeHint": "Fica visível só entre duas datas.",
+      "datesTitle": "Datas",
+      "fromLabel": "Desde",
+      "toLabel": "Até",
+      "noDate": "Falta a data",
+      "errors": {
+        "fromMissing": "Escolha a data de início.",
+        "rangeMissing": "Escolha as duas datas.",
+        "rangeOrder": "A data final tem que ser posterior à inicial."
+      },
+      "summary": {
+        "always": "Não precisa escolher datas: eles veem enquanto a unidade estiver visível.",
+        "from": "Eles veem a partir de {{ date }}, sem data de encerramento.",
+        "fromEmpty": "Escolha a partir de quando eles veem.",
+        "rangeEmpty": "Escolha as duas datas.",
+        "rangeOne": "Eles veem de {{ from }} a {{ to }} (1 dia). Depois deixa de aparecer.",
+        "range": "Eles veem de {{ from }} a {{ to }} ({{ days }} dias). Depois deixa de aparecer."
+      }
+    },
+    "requirements": {
+      "question": "O que eles têm que completar antes?",
+      "label": "Requisitos",
+      "order": "Seguir a ordem da unidade",
+      "orderHint": "Cada recurso é liberado quando o aluno completa o que vem logo antes.",
+      "none": "Nenhum",
+      "noneHint": "Podem abri-lo a qualquer momento.",
+      "pick": "Recursos que eu escolho",
+      "pickHint": "Eles têm que completar os que você marcar. Só dá para escolher o que vem antes no percurso.",
+      "searchLabel": "Buscar recursos",
+      "searchPlaceholder": "Buscar no curso…",
+      "noneChosen": "Nenhum escolhido",
+      "chosenOne": "1 escolhido",
+      "chosen": "{{ count }} escolhidos",
+      "noneHere": "Não há recursos para escolher nesta unidade.",
+      "noResults": "Não há recursos com esse nome.",
+      "laterNote": "Os cinzas vêm depois: se você os escolhesse, o aluno ficaria bloqueado.",
+      "laterUnit": "Vem depois no percurso",
+      "afterMany": "Depois de {{ count }} recursos",
+      "pending": "Requisito não escolhido",
+      "errors": {
+        "pickEmpty": "Marque ao menos um recurso, ou escolha outra opção."
+      }
+    },
+    "panel": {
+      "aria": "Prévia de {{ unit }}",
+      "title": "Assim fica {{ unit }}",
+      "legend": "Em verde, o que você vai adicionar.",
+      "untitled": "Sem título",
+      "new": "Novo"
+    },
+    "actions": {
+      "save": "Salvar alterações",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "back": "← Anterior",
+      "next": "Continuar →",
+      "adding": "Adicionando…",
+      "finishOne": "Adicionar 1 recurso a {{ unit }}",
+      "finishMany": "Adicionar {{ count }} recursos a {{ unit }}",
+      "waitingOne": "Aguardando 1 envio…",
+      "waitingMany": "Aguardando {{ count }} envios…"
+    },
+    "leave": {
+      "title": "Sair sem adicionar o recurso?",
+      "body": "Perde-se o que você escreveu. Não dá para desfazer.",
+      "confirm": "Sair e descartar"
+    },
+    "added": "1 recurso foi adicionado a {{ unit }}",
+    "editor": {
+      "position": "Recurso {{ index }}",
+      "of": "de {{ total }}",
+      "untitled": "Novo recurso"
+    },
+    "batch": {
+      "failed": "Não foi possível adicionar",
+      "uploading": "Enviando {{ percent }} %",
+      "ready": "Pronto",
+      "missing": "Falta {{ what }}",
+      "what": {
+        "type": "tipo",
+        "title": "título",
+        "content": "conteúdo"
+      },
+      "invalid": "Revise o conteúdo",
+      "stillUploading": "Há arquivos sendo enviados. Você pode adicionar quando terminarem.",
+      "readyCount": "{{ ready }} de {{ total }} recursos prontos",
+      "readyOne": "{{ ready }} de 1 recurso pronto"
+    },
+    "leftovers": {
+      "title": "Descartar conteúdo não usado?",
+      "body": "Você mudou de tipo e o conteúdo do tipo anterior ficou guardado em {{ lines }}. Ele é descartado ao continuar.",
+      "line": "“{{ title }}” ({{ kinds }})",
+      "confirm": "Descartar e continuar",
+      "keep": "Voltar"
+    },
+    "remove": {
+      "title": "Remover “{{ name }}”?",
+      "body": "Ele sai do lote e o que você escreveu se perde.",
+      "confirm": "Remover"
+    },
+    "addedMany": "Foram adicionados {{ count }} recursos a {{ unit }}"
+  },
+  "recovery": {
+    "nodeTitle": "Recuperação de vida",
+    "drawerTitle": "Recuperação de vida",
+    "drawerSubtitle": "Os desafios desta seção rotacionam quando o aluno já concluiu o ativo ou depois de uma tentativa de recuperação.",
+    "pendingSection": "Recuperação pendente",
+    "rotationSection": "Desafios da seção",
+    "pendingReview": "Revisão pendente",
+    "empty": "Ainda não há desafios de recuperação nesta seção.",
+    "newChallenge": "Novo desafio",
+    "review": "Revisão",
+    "saveDraft": "Salvar como rascunho",
+    "publishAndCreate": "Publicar e criar recuperação",
+    "regenerate": "Regenerar",
+    "change": "Mudar",
+    "regenerateTitle": "Regenerar a proposta",
+    "regenerateBody": "Você pode salvar a proposta atual como rascunho antes de gerar outra.",
+    "saveDraftRegenerate": "Salvar como rascunho",
+    "confirmRegenerate": "Confirmar",
+    "changeTitle": "Mudar o tipo de recuperação",
+    "changeBody": "É gerada uma proposta da outra modalidade. Você pode salvar a atual como rascunho ou descartá-la.",
+    "saveAndChange": "Salvar como rascunho e mudar",
+    "discardAndChange": "Descartar e mudar",
+    "regenerateFailed": "Não foi possível regenerar a proposta. Tente de novo.",
+    "generationExhausted": "Não foi possível gerar a recuperação após várias tentativas. A seção mantém a revisão pendente.",
+    "retryExhausted": "Não foi possível gerar a recuperação após várias tentativas.",
+    "reviewPending": "Há uma recuperação pendente de revisão.",
+    "savedForReview": "Proposta salva. Fica pendente de revisão.",
+    "published": "Recuperação publicada.",
+    "saveFailed": "Não foi possível salvar a proposta de recuperação.",
+    "publishFailed": "Não foi possível publicar a recuperação. Tente de novo.",
+    "genericError": "Não foi possível concluir a recuperação.",
+    "activate": "Ativar",
+    "resume": "Retomar",
+    "defer": "Omitir por agora",
+    "retry": "Tentar de novo",
+    "active": "Ativo",
+    "rotation": "Em rotação",
+    "draft": "Rascunho",
+    "steps": {
+      "challenge": "Tipo",
+      "content": "Conteúdo",
+      "review": "Revisão"
+    },
+    "type": {
+      "title": "Tipo de recuperação",
+      "label": "Modalidade",
+      "hint": "A recuperação automática gera um questionário teórico com os conteúdos da seção. O prático automático estará disponível mais adiante.",
+      "rules": "A IA escolhe o material, a quantidade de perguntas (5 a 10), os tipos e as dificuldades. Você só revisa o resultado."
+    },
+    "actions": {
+      "review": "Revisar proposta",
+      "reviewBlocked": "Adicione as perguntas geradas para continuar."
+    },
+    "reviewStep": {
+      "next": "Ao publicar, o desafio é publicado e a recuperação da seção é criada ou ampliada.",
+      "rulesTitle": "Regras fixas da recuperação",
+      "rulesBody": "O nó é obrigatório, não consome vidas e não tem pré-requisitos. Ao publicar, a recuperação da seção é criada ou ampliada."
+    },
+    "modality": {
+      "theoretical": "Teórico",
+      "practical": "Prático"
+    },
+    "status": {
+      "queued": "Na fila",
+      "generating": "Gerando recuperação…",
+      "review": "Revisão pendente",
+      "draftSaved": "Rascunho salvo",
+      "deferred": "Omitido por agora",
+      "publishing": "Publicando recuperação…",
+      "failed": "Não foi possível gerar"
+    }
   }
 }

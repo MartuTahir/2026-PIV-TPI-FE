@@ -25,6 +25,7 @@
         "INVALID_COLOR": "El color debe tener el formato #RRGGBB, por ejemplo #1E88E5.",
         "INVALID_EMAIL": "Escribe un email válido, por ejemplo nombre@dominio.edu.",
         "INVALID_ENUM": "El valor \"{{ value }}\" no es una opción válida.",
+        "RECOVERY_SYSTEM_MANAGED": "Los desafíos de recuperación de vida los genera la plataforma. Quitá este desafío del JSON o usá otra política de vidas.",
         "INVALID_DATE": "La fecha debe tener formato AAAA-MM-DD y existir en el calendario.",
         "INVALID_TIME": "La hora debe tener formato HH:mm en 24 horas.",
         "DATE_ORDER": "La fecha u hora está en un orden incorrecto respecto de {{ field }}.",
@@ -128,11 +129,18 @@
         },
         "links": {
           "courseGit": "Vincular GitHub del curso",
-          "professorGit": "Vincular mi cuenta de GitHub"
+          "professorGit": "Vincular mi cuenta de GitHub",
+          "practicalEditor": "Abrir el editor del práctico"
         },
         "goToCourse": "Ir al curso",
         "leaveTitle": "¿Cerrar la importación?",
         "leaveMessage": "La importación todavía no terminó. Si la cerrás, queda incompleta: podés retomarla después desde el curso con Reintentar.",
+        "leavePracticalsMessage": "Todavía se están preparando {{ count }} desafío(s) práctico(s). Si salís ahora, van a quedar pendientes: no se van a publicar ni los van a ver los alumnos hasta que vuelvas y toques «Reintentar».",
+        "practicalWait": {
+          "title": "Preparando los repositorios de los desafíos prácticos… Esto puede tardar unos minutos. No cierres esta pantalla.",
+          "progressLabel": "Avance de la importación",
+          "count": "{{ ready }} de {{ total }} repositorios de desafíos prácticos listos"
+        },
         "leaveConfirm": "Cerrar igual",
         "leaveCancel": "Seguir acá",
         "gitPause": {
@@ -276,13 +284,14 @@
           "aiOff": "La IA del curso está desactivada.",
           "publishTitle": "Publicación",
           "publishSwitch": "Publicar los desafíos al importar",
-          "publishHint": "Con el switch apagado los desafíos quedan sin publicar y sus nodos deshabilitados: los publicás después desde el editor."
+          "publishHint": "Con el switch apagado los desafíos quedan sin publicar: sus nodos se crean, pero no se abren para los alumnos hasta que los publiques desde el editor."
         }
       }
     },
     "parameters": {
       "title": "Parámetros",
       "subtitle": "Consultá y modificá los parámetros del curso.",
+      "technicalKey": "Clave técnica de",
       "revision": "Revisión {{ revision }}",
       "loading": "Cargando parámetros...",
       "errorTitle": "No pudimos cargar los parámetros",
@@ -713,6 +722,7 @@
       "listAria": "Situación final de cada alumno",
       "rowAria": "Situación final de {{ name }}",
       "notSet": "Sin cargar",
+      "studentNumber": "Legajo {{ number }}",
       "unnamedStudent": "Alumno {{ n }}",
       "pendingChanges": "Cambios sin guardar: {{ count }}.",
       "save": "Guardar situación final",
@@ -732,7 +742,6 @@
       "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
       "summaryDoneOnly": "Situación final cargada para el único alumno.",
       "bulkPlaceholder": "Elegí una situación",
-      "statusUnsaved": "{{ status }} · sin guardar",
       "discardTitle": "¿Descartar los cambios?",
       "discardMessage": "Elegiste situaciones finales que todavía no guardaste. Si salís ahora, se pierden.",
       "discardConfirm": "Descartar cambios",
@@ -854,8 +863,7 @@
         "cloneBasics": "Origen, nombre y herencia",
         "cloneSchedule": "Fechas y confirmación",
         "basics": "Materia y Docentes",
-        "schedule": "Período y Modalidad",
-        "enrollment": "Cupos y Confirmación",
+        "scheduleCapacity": "Cursada y cupos",
         "content": "Contenido"
       },
       "errorTitle": "Error al procesar el curso",
@@ -955,15 +963,26 @@
       "startDateHint": "Formato dd/mm/aaaa.",
       "endDateHint": "Se completa con 4 meses desde el inicio; podés cambiarla.",
       "modalityLabel": "Modalidad de cursada",
-      "modalityPills": {
-        "PRESENTIAL": "Presencial (Física)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Híbrida (Combinada)"
-      },
       "startTime": "Hora de inicio de clase (opcional)",
-      "startTimeHint": "A qué hora empieza cada clase.",
       "endTime": "Hora de fin de clase (opcional)",
-      "endTimeHint": "A qué hora termina cada clase.",
+      "classDays": "Días de clase (opcional)",
+      "days": {
+        "MONDAY": "Lu",
+        "TUESDAY": "Ma",
+        "WEDNESDAY": "Mi",
+        "THURSDAY": "Ju",
+        "FRIDAY": "Vi",
+        "SATURDAY": "Sá",
+        "SUNDAY": "Do"
+      },
+      "advanced": {
+        "title": "Opcional",
+        "summary": "Podés configurarlo más tarde"
+      },
+      "enrollmentTitle": "Inscripción",
+      "enrollmentNone": "Sin fechas límite",
+      "maxStudentsCompact": "Cupo máximo (opcional)",
+      "maxStudentsCompactPlaceholder": "Sin límite",
       "classroom": "Aula / Espacio o enlace de reunión (opcional)",
       "classroomPlaceholder": "Ej. Aula 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumen del curso clonado",
@@ -1128,6 +1147,7 @@
       "summary": "Resumen",
       "myAttempts": "Mis intentos",
       "general": "General",
+      "myNotebook": "Mi cuaderno",
       "dashboard": "Resumen",
       "teacherPanel": "Panel docente",
       "chat": "Chat",
@@ -1316,6 +1336,10 @@
       "teacherPanel": {
         "title": "Panel docente",
         "description": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero."
+      },
+      "studentKeys": {
+        "title": "Keys de alumnos",
+        "description": "Qué proveedores y modelos pueden usar tus alumnos con su propia key."
       }
     },
     "archiveErrors": {
@@ -1450,6 +1474,11 @@
           "one": "1 enlace configurado",
           "many": "{{ count }} enlaces y canales configurados"
         },
+        "gameRoom": {
+          "title": "Sala de Juegos",
+          "summaryOn": "Habilitada",
+          "summaryOff": "Deshabilitada"
+        },
         "integrations": {
           "title": "Integraciones",
           "none": "Sin servicios conectados",
@@ -1472,6 +1501,13 @@
           "modified": "Modificado",
           "invalid": "Con errores"
         }
+      },
+      "gameRoom": {
+        "switch": "Sala de Juegos",
+        "warningTitle": "Sala de Juegos solo para mayores",
+        "warningMessage": "La sala de juegos es solo para personas mayores de 18 años.",
+        "confirm": "Habilitar",
+        "cancel": "Cancelar"
       },
       "leave": {
         "title": "Cambios sin guardar",
@@ -1635,7 +1671,7 @@
     },
     "contentActions": {
       "add": "+ Añadir a la sección",
-      "resource": "Actividad o recurso",
+      "resource": "Recurso",
       "repository": "Repositorio de GitHub",
       "challenge": "Desafío",
       "subsection": "Subsección"
@@ -1839,6 +1875,7 @@
       "aria": "Recursos de la sección",
       "title": "Recursos",
       "openFileAria": "Ver el archivo {{ title }}",
+      "openInteractiveHtmlAria": "Abrir la actividad interactiva {{ title }} en una pestaña nueva",
       "newTab": "en una pestaña nueva",
       "externalLink": "Enlace externo",
       "externalVideo": "Video externo",
@@ -1855,6 +1892,7 @@
     "content": {
       "types": {
         "FILE": "Archivo",
+        "HTML_INTERACTIVE": "HTML interactivo",
         "LINK": "Enlace",
         "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "Repositorio de GitHub"
@@ -1970,6 +2008,13 @@
       "saveErrorTitle": "No se pudo guardar la sección",
       "identification": "Identificación",
       "identificationHint": "Información principal que se muestra en el contenido del curso.",
+      "dataGroup": "Datos",
+      "nameLabel": "Nombre",
+      "descriptionLabel": "Descripción (opcional)",
+      "accessGroup": "Visibilidad y acceso",
+      "visibilityLabel": "Visibilidad",
+      "visibilityVisible": "Visible",
+      "visibilityHidden": "Oculta",
       "summary": "Resumen",
       "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
       "descriptionSection": "Descripción",
@@ -2057,7 +2102,9 @@
       "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
       "repositoryHint": "Elegí qué archivos y carpetas de un repositorio de GitHub ven tus alumnos antes de publicarlo. Sirve también para repositorios privados.",
       "chooseRepository": "Elegir el contenido del repositorio",
-      "writeHtml": "Escribir código HTML"
+      "writeHtml": "Escribir código HTML",
+      "interactiveHtmlHint": "Subí un HTML autocontenido. Se ejecutan sus scripts en un marco aislado; no admite recursos externos. Máximo 20 MB.",
+      "interactiveHtmlFileType": "Elegí un archivo con extensión .html o .htm."
     },
     "restrictionEditor": {
       "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -2213,6 +2260,7 @@
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
         "exported": "Participantes exportados correctamente.",
+        "exportIncomplete": "La lista cambió mientras se exportaba y el archivo quedaría incompleto. Volvé a exportar.",
         "reactivated": "Participante vuelto a activar correctamente.",
         "groupAdded": "Se agregó al grupo {{ group }}.",
         "groupRemoved": "Se quitó del grupo {{ group }}."
@@ -2713,6 +2761,12 @@
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
           "continue": "Usar la existente",
           "createAnother": "Crear clase"
+        },
+        "qrExit": {
+          "title": "QR de salida",
+          "body": "Cada alumno muestra su pase desde la app. Vos o tus ayudantes lo escanean al salir y recién ahí queda presente.",
+          "action": "Iniciar clase con QR de salida",
+          "opening": "Abriendo clase…"
         }
       },
       "observation": {
@@ -3045,7 +3099,106 @@
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
       },
-      "description": "Registrá y consultá la asistencia del curso."
+      "description": "Registrá y consultá la asistencia del curso.",
+      "exit": {
+        "tabPanel": "Panel del docente",
+        "tabProjector": "Vista del proyector",
+        "close": "Cerrar clase",
+        "reopen": "Reabrir clase",
+        "closedToast": "Clase cerrada",
+        "reopenedToast": "Clase reabierta",
+        "closeConfirm": {
+          "title": "¿Cerrar la clase?",
+          "body": "Los alumnos ya no van a poder pedir su pase y los celulares van a dejar de dar presente hasta que la reabras.",
+          "confirm": "Cerrar clase"
+        },
+        "loadErrorTitle": "No pudimos abrir la clase",
+        "loadErrorBody": "Volvé al inicio de asistencia e intentá de nuevo.",
+        "progress": {
+          "title": "Salida",
+          "issued": "Con pase",
+          "redeemed": "Salieron",
+          "pendingTitle": "Todavía no pasaron por la salida ({{ count }})",
+          "noPendingTitle": "Nadie espera para salir",
+          "noPendingBody": "Cuando un alumno pida su pase, aparece acá hasta que lo escaneen.",
+          "loadError": "No pudimos actualizar la salida. Lo volvemos a intentar en unos segundos."
+        },
+        "scanners": {
+          "title": "Celulares para escanear",
+          "hint": "Vos y tus ayudantes pueden escanear los pases desde el celular. Habilitá uno por persona.",
+          "enable": "Habilitar un celular",
+          "enabling": "Generando código…",
+          "useThisDevice": "Escanear con este dispositivo",
+          "codeTitle": "Escanealo con el celular que vas a habilitar",
+          "codeWarning": "No lo proyectes: sirve para un solo celular.",
+          "codeAlt": "Código para habilitar un celular",
+          "expiresIn": "Vence en {{ seconds }} s",
+          "phone": "Celular {{ number }}",
+          "statuses": {
+            "PENDING": "Esperando que lo escaneen",
+            "ENABLED": "Habilitado",
+            "EXPIRED": "Venció sin usarse",
+            "REVOKED": "Quitado"
+          },
+          "remove": "Quitar",
+          "removedToast": "Celular {{ number }} quitado",
+          "empty": "Todavía no habilitaste ningún celular.",
+          "closedNotice": "Reabrí la clase para habilitar celulares.",
+          "loadError": "No pudimos actualizar los celulares. Lo volvemos a intentar en unos segundos."
+        },
+        "projector": {
+          "title": "Escaneá para ver tu pase de salida",
+          "body": "Abrilo con tu cuenta de la app y mostrale el pase al profe cuando salgas.",
+          "codeAlt": "Código para ver el pase de salida",
+          "issued": "con pase",
+          "redeemed": "salieron",
+          "closedTitle": "La clase está cerrada",
+          "closedBody": "Reabrila para que los alumnos vuelvan a pedir su pase."
+        },
+        "manualMark": "Marcar a mano",
+        "manualHint": "¿Alguien no tiene celular o se le apagó? Marcalo con «Marcar a mano», antes o después de cerrar la clase."
+      },
+      "exitPass": {
+        "title": "Tu pase de salida",
+        "loginBody": "Iniciá sesión para ver tu pase de salida.",
+        "login": "Iniciar sesión",
+        "body": "Mostráselo al profe o a un ayudante cuando salgas del aula.",
+        "codeAlt": "Pase de salida de {{ name }}",
+        "keepOpen": "Dejá esta pantalla abierta: cuando lo escaneen vas a ver tu asistencia registrada.",
+        "registered": "Asistencia registrada",
+        "closedBody": "La clase está cerrada: si no te escanearon, hablá con el profe.",
+        "errorTitle": "No pudimos mostrar tu pase",
+        "missingOrganization": "No pudimos saber de qué institución es esta clase. Volvé a escanear el código."
+      },
+      "scanner": {
+        "title": "Escanear pases de salida",
+        "phoneLine": "Celular {{ number }} · {{ classLine }}",
+        "notEnabledTitle": "Este celular no está habilitado",
+        "notEnabledBody": "Pedile al profe que te muestre el código desde su computadora y escanealo con la cámara.",
+        "startCamera": "Abrir la cámara",
+        "stopCamera": "Pausar la cámara",
+        "cameraHint": "Apuntá al pase que te muestra el alumno.",
+        "unsupported": "Este navegador no puede leer códigos desde acá. Escaneá cada pase con la cámara del celular: se va a abrir en esta misma pantalla.",
+        "cameraDenied": "No pudimos usar la cámara. Revisá los permisos del navegador o escaneá con la cámara del celular.",
+        "notAPass": "Ese código no es un pase de salida.",
+        "checkPerson": "Comprobá que sea la persona que tenés enfrente.",
+        "studentNumber": "Legajo {{ number }}",
+        "redeem": "Dar presente",
+        "redeeming": "Registrando…",
+        "cancel": "Cancelar",
+        "registered": "{{ name }} quedó presente",
+        "next": "Escanear el siguiente",
+        "closedTitle": "La clase está cerrada",
+        "closedBody": "El profe tiene que reabrirla para seguir tomando la salida.",
+        "errorTitle": "No pudimos leer el pase",
+        "unknownStudent": "Alumno sin nombre",
+        "errors": {
+          "ATTENDANCE_ALREADY_SET": "Este alumno ya tiene otro estado en la clase. El profe lo puede cambiar desde la lista.",
+          "CLASS_CLOSED": "La clase está cerrada. El profe tiene que reabrirla para seguir.",
+          "NOT_IN_ROSTER": "El alumno ya no está habilitado en este curso."
+        },
+        "otherClass": "Ese pase es de otra clase."
+      }
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -3123,12 +3276,18 @@
         "changeModel": "Cambiar modelo",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
+        "noEmbeddingModels": "Tus keys todavía no ofrecen modelos de embeddings.",
         "model": "Modelo de tu key",
         "modelPlaceholder": "Elegí un modelo",
         "use": "Usar mi key",
         "using": "Activando…",
         "stop": "Dejar de usar mi key",
         "stopOther": "Volver a la IA de la organización",
+        "teacherOnlyTitle": "Sin key del docente",
+        "teacherOnlyNoKey": "En este modo solo responde la key de un docente: sin una key activa, la función queda no disponible.",
+        "stopTeacherOnly": "Desactivar mi key",
+        "stopTeacherOnlyOther": "Desactivar la key",
+        "stopTeacherOnlyHint": "La función queda no disponible en el curso hasta que un docente active su key.",
         "stopping": "Guardando…",
         "platform": "Usa la IA de la organización.",
         "mineActive": "Usa tu key: {{ key }} · {{ model }}",
@@ -3152,12 +3311,16 @@
             "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla sin llegar a corregir, corrige la IA de la organización; si tarda demasiado, esa corrección queda sin IA."
           },
           "agent": {
-            "title": "Agente",
-            "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
+            "title": "Agente del curso",
+            "body": "Permite al alumno conversar con el material del curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
+          },
+          "code_agent": {
+            "title": "Agente de código",
+            "body": "Lo usan los alumnos del curso en el asistente de código. Hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
           },
           "evaluator": {
-            "title": "Evaluador Tutor",
-            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la organización."
+            "title": "Evaluador del trabajo con el tutor",
+            "body": "Pone nota a cómo trabajó el alumno con el tutor en cada intento de práctico con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
           },
           "generator": {
             "title": "Generador teóricos",
@@ -3166,6 +3329,10 @@
           "tutor": {
             "title": "Tutor",
             "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla sin llegar a responder, tus alumnos siguen con el tutor de la organización."
+          },
+          "embedding": {
+            "title": "Indexado de documentos",
+            "body": "Vectoriza los documentos del curso para que el tutor los encuentre. Hay uno solo por curso y el índice queda atado al modelo que lo creó: cambiar de modelo reindexa los documentos con tu key. Si tu key se cae, el tutor busca por texto y sigue respondiendo."
           }
         },
         "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
@@ -3183,9 +3350,74 @@
         "reopened": "Tu key volvió a funcionar",
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
+        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen en la lista. Revisá la key en Proveedores LLM, probala o cargala de nuevo.",
         "activated": "Tu key quedó activada",
         "stopped": "Volvió a la IA de la organización",
-        "modelsLoading": "Cargando los modelos de tus keys…"
+        "modelsLoading": "Cargando los modelos de tus keys…",
+        "notAllowedForGrading": "Este modelo ya no está permitido para corregir; elegí otro",
+        "embeddingDimensions": "El modelo tiene que dar vectores de 768 dimensiones.",
+        "embeddingReindex": "Al activarla se reindexan los documentos del curso con tu key, y eso consume saldo de tu proveedor.",
+        "embeddingLexical": "Mientras se reindexa, el tutor busca por texto.",
+        "embeddingEstimate": "Se reindexarán {{ chunks }} fragmentos de los documentos del curso. Modelo actual del índice: {{ model }}.",
+        "embeddingEstimateNoModel": "Se indexarán {{ chunks }} fragmentos de los documentos del curso.",
+        "embeddingEstimateFailed": "No se pudo calcular el reindexado. Reintentá antes de activar tu key.",
+        "embeddingDimensionsMismatch": "Ese modelo da vectores de {{ actual }} dimensiones y el índice necesita {{ expected }}. Elegí otro modelo.",
+        "terms": {
+          "title": "Términos de uso de datos",
+          "intro": "Antes de activar tu key leé y aceptá estos términos.",
+          "version": "Versión {{ version }}",
+          "publishedAt": "Publicados el {{ date }}",
+          "accept": "Acepto los términos (versión {{ version }})",
+          "acceptedOn": "Aceptaste la versión {{ version }} el {{ date }}",
+          "required": "Tenés que aceptar los términos para activar tu key.",
+          "loadError": "No se pudieron cargar los términos. Reintentá para poder activar tu key.",
+          "read": "Leer los términos",
+          "newerVersion": "Hay una versión nueva de los términos. Tu activación sigue con la versión que aceptaste."
+        },
+        "studentCap": {
+          "title": "Tope por alumno",
+          "help": "Cuánto puede gastar cada alumno con tu key en cada período. Al llegar, responde la organización si el respaldo está habilitado; si no, se corta para ese alumno.",
+          "amount": "Tope en USD",
+          "period": "Período del tope",
+          "none": "Sin tope propio",
+          "current": "Tope actual: USD {{ amount }} {{ period }}",
+          "save": "Guardar tope",
+          "saving": "Guardando…",
+          "saved": "Se actualizó el tope por alumno",
+          "invalid": "Ingresá un monto mayor a cero.",
+          "ownerOnly": "Solo quien activó la key puede cambiar el tope.",
+          "period_MONTH": "por mes",
+          "period_WEEK": "por semana",
+          "period_COURSE": "en todo el curso"
+        },
+        "replace": {
+          "title": "Reemplazar la key del curso",
+          "body": "Otro docente ya tiene una key activa para esta función en el curso. Si seguís, su activación se desactiva y la tuya la reemplaza. Se le avisa a quien la tenía.",
+          "confirm": "Reemplazar",
+          "cancel": "Cancelar",
+          "done": "Tu key reemplazó a la anterior"
+        },
+        "deactivate": {
+          "title": "Desactivar la key",
+          "body": "La función vuelve al modo que definió la administración. Tu activación queda registrada como desactivada y podés volver a activarla.",
+          "confirm": "Desactivar",
+          "reason": "Motivo",
+          "done": "La key quedó desactivada",
+          "ownerOrManagerOnly": "Solo el docente que la activó o quien gestiona el curso puede desactivarla.",
+          "ownGeneratorOnly": "En el generador cada docente desactiva solo su propia key.",
+          "adminReason": "Motivo de la desactivación (queda registrado)",
+          "byAdminDone": "Se desactivó la key del docente y se le avisó"
+        },
+        "calibrate": {
+          "action": "Calibrar con mi key",
+          "running": "Calibrando con tu key…",
+          "help": "La corrida de calibración se paga con tu key. Si pasa, tu modelo queda como evaluador del curso y se activa tu key para esa función.",
+          "pickKey": "Key que paga la corrida",
+          "needsRecalibration": "Cambiar de modelo obliga a calibrar de nuevo.",
+          "passed": "La calibración pasó: tu modelo es el evaluador del curso",
+          "failed": "La calibración no pasó con tu modelo",
+          "noKeys": "Para calibrar con tu key primero cargá una en la pestaña Proveedores."
+        }
       },
       "functions": {
         "title": "Modelos del curso",
@@ -4550,6 +4782,16 @@
       "previewErrorBody": "Reintentá, o abrilo en una pestaña nueva o descargalo con los botones de arriba.",
       "unsupportedTitle": "Este archivo no tiene vista previa",
       "unsupportedBody": "El navegador no puede mostrar archivos de Word, Excel ni PowerPoint. Descargalo para abrirlo en tu equipo.",
+      "terminal": "Terminal",
+      "fileDetails": "{{ kind }} · {{ size }}",
+      "kindPdf": "PDF",
+      "kindWord": "Word",
+      "kindExcel": "Excel",
+      "kindPowerpoint": "PowerPoint",
+      "kindCsv": "CSV",
+      "kindText": "Texto",
+      "kindImage": "Imagen",
+      "kindFile": "Archivo",
       "truncatedTitle": "Vista previa parcial",
       "textTruncated": "El archivo es muy largo: se muestra solo el comienzo. Descargalo para verlo completo.",
       "tableTruncated": "Se muestran las primeras {{ rows }} filas. Descargalo para verlo completo.",
@@ -4632,13 +4874,18 @@
         "rejectionMessage": "El archivo {{ name }} supera el límite de {{ mb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
       }
     },
+    "interactiveHtml": {
+      "viewTitle": "Actividad HTML interactiva",
+      "kind": "HTML interactivo"
+    },
     "aiSections": {
       "providers": "Proveedores LLM",
       "models": "Modelos LLM",
       "calibration": "Calibración",
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
-      "credits": "Créditos"
+      "credits": "Créditos",
+      "studentKeys": "Keys de alumnos"
     },
     "repository": {
       "routeTitle": "Repositorio",
@@ -5200,136 +5447,451 @@
       "previewVideoCurrent": "Video actual",
       "previewVideoNew": "Vista previa del nuevo video"
     },
-    "studentKeys": {
-      "title": "Keys propias de los alumnos",
-      "intro": "Definí si los alumnos pueden usar su propia key de IA en el asistente del IDE durante las prácticas.",
-      "loading": "Cargando la política de keys de los alumnos",
-      "loadError": "No pudimos cargar la política de keys de los alumnos.",
-      "retry": "Reintentar",
-      "enable": {
-        "text": "Hoy el curso usa solo la key de la plataforma.",
-        "action": "Habilitar keys de alumnos"
+    "aiPolicy": {
+      "reason": {
+        "courseAiDisabled": "La IA está apagada para este curso en Cursos.",
+        "off": "La función está desactivada para este curso.",
+        "teacherKey": "Necesita la key de un docente activada en este curso.",
+        "teacherKeyWithFallback": "Necesita la key de un docente activada en este curso. El respaldo de la organización solo cubre cuando una key activa falla."
       },
-      "effective": {
-        "title": "Estado de las funciones",
-        "empty": "Todavía no hay información del estado de las funciones.",
-        "levels": {
-          "SOCRATIC_TUTOR": "Tutor socrático",
-          "ASSISTED": "Ask",
-          "AGENT": "Agent"
-        },
-        "available": "Responde",
-        "unavailable": "No responde",
-        "reasons": {
-          "FUNCTION_DISABLED": "La función está apagada para la organización.",
-          "FUNCTION_TEACHER_KEY_ONLY": "La función solo usa la key del docente: la key del alumno no se usa.",
-          "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
-          "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
-        },
-        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada.",
-        "byokNotApplicable": "La key del alumno no se usa en este nivel."
+      "student": {
+        "off": "Esta función de IA está apagada por ahora.",
+        "requiresTeacherKey": "Esta función de IA todavía no está disponible en tu curso.",
+        "unavailable": "La IA no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unavailableRetry": "La IA no está disponible. Podés volver a probar {{ when }}.",
+        "studentCapReached": "Llegaste al límite de uso de la IA para este período. Probá de nuevo más adelante.",
+        "fallbackCapReached": "La IA de este curso alcanzó su límite de uso por este período. Probá de nuevo más adelante.",
+        "dependencyUnavailable": "La IA no está disponible en este momento. Probá de nuevo más tarde.",
+        "waitingForAi": "Tu entrega espera a que la IA esté disponible. Si no se corrige a tiempo, la revisa tu docente.",
+        "movedToManual": "Tu entrega pasó a corrección manual de tu docente."
       },
-      "mode": {
-        "label": "Práctica",
-        "SYSTEM_ONLY": {
-          "label": "Solo la key de la plataforma",
-          "description": "Los alumnos no pueden usar su propia key."
+      "teacher": {
+        "generator": {
+          "off": "La administración apagó la IA para el generador. No se puede generar hasta que la vuelva a encender; consultalo con quien administra la organización.",
+          "requiresTeacherKey": "Para usar el generador en este curso tenés que activar tu key personal. Activala desde «Modelos del curso».",
+          "teacherKeyUnavailable": "Tu key no está disponible: está suspendida, sin saldo o ya no existe. Revisala en «Modelos del curso» y probala de nuevo.",
+          "fallbackCapReached": "Se alcanzó el tope de respaldo de la organización para este período. Esperá al próximo período o pedile a la administración que suba el tope.",
+          "dependencyUnavailable": "Falta una función de la que esta depende (el clasificador del tutor). Consultalo con la administración.",
+          "termsRequired": "Aceptá los términos de uso de datos al activar tu key."
         },
-        "STUDENT_THEN_SYSTEM": {
-          "label": "Key del alumno y, si falla o falta, la de la plataforma",
-          "description": "Recomendado: el alumno nunca se queda sin asistente."
-        },
-        "STUDENT_ONLY": {
-          "label": "Solo la key del alumno",
-          "description": "Sin key propia válida, el alumno no tiene asistente en las prácticas."
+        "authoring": {
+          "off": "La administración apagó la IA para la autoría. No se puede generar hasta que la vuelva a encender; consultalo con quien administra la organización.",
+          "requiresTeacherKey": "Para usar la autoría en este curso tenés que activar tu key personal. Activala desde «Modelos del curso».",
+          "teacherKeyUnavailable": "Tu key no está disponible: está suspendida, sin saldo o ya no existe. Revisala en «Modelos del curso» y probala de nuevo.",
+          "fallbackCapReached": "Se alcanzó el tope de respaldo de la organización para este período. Esperá al próximo período o pedile a la administración que suba el tope.",
+          "dependencyUnavailable": "Falta una función de la que esta depende (el clasificador del tutor). Consultalo con la administración.",
+          "termsRequired": "Aceptá los términos de uso de datos al activar tu key."
         }
       },
-      "assessment": {
-        "label": "Parciales",
-        "value": "Siempre se usa la key de la plataforma."
-      },
-      "models": {
-        "title": "Modelo por proveedor",
-        "tutor": "Modelo del tutor socrático",
-        "codeAgent": "Modelo de Ask y Agent",
-        "placeholder": "Sin modelo",
-        "empty": "El administrador todavía no habilitó modelos para esta función.",
-        "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
-        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar.",
-        "assistedBlocked": "Este modelo solo se usa con la key del alumno en el tutor socrático hasta que el administrador lo acepte para Ask y Agent. En esos niveles se usa la key de la plataforma, o no hay asistente si el curso es solo de key de alumno."
-      },
-      "actions": {
-        "save": "Guardar política",
-        "reset": "Volver a la key de la plataforma"
-      },
-      "resetConfirm": {
-        "title": "Volver a la key de la plataforma",
-        "text": "Los alumnos van a dejar de usar su propia key en este curso. Sus keys guardadas no se borran.",
-        "confirm": "Volver a la plataforma",
-        "cancel": "Cancelar"
-      },
-      "removeConfirm": {
-        "title": "Quitar proveedor de la política",
-        "text": "Estos alumnos tienen una key de un proveedor que vas a quitar. Sus keys no se borran, pero este curso deja de usarlas.",
-        "impact": "{{ provider }}: {{ primary }} como key principal y {{ backup }} como respaldo.",
-        "confirm": "Quitar y guardar",
-        "cancel": "Cancelar"
-      },
-      "feedback": {
-        "saved": "Guardamos la política de keys de los alumnos.",
-        "reset": "El curso volvió a usar la key de la plataforma.",
-        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo.",
-        "notFound": {
-          "save": "No encontramos la política de este curso o ya no tenés acceso. Recargá la página y probá de nuevo.",
-          "reset": "No encontramos la política de este curso, tal vez ya volvió a la key de la plataforma. Recargá la página para ver el estado actual."
-        },
-        "invalid": {
-          "save": "Hay datos de la política que el servidor no acepta. Revisá el modo y los modelos elegidos y probá de nuevo.",
-          "reset": "No pudimos volver a la key de la plataforma con los datos actuales. Recargá la página y probá de nuevo.",
-          "modelNotEnabled": "Uno de los modelos elegidos ya no está habilitado por el administrador. Elegí otro modelo o quitalo y guardá de nuevo."
-        },
-        "impactError": "No pudimos calcular cuántos alumnos usan el proveedor que querés quitar. No guardamos nada: probá de nuevo."
-      },
+      "title": "Estado de la IA del curso",
       "status": {
-        "title": "Estado de las keys de los alumnos",
-        "loading": "Cargando el estado de las keys",
-        "error": "No pudimos cargar el estado de las keys de los alumnos.",
-        "empty": "El curso todavía no tiene alumnos.",
-        "caption": "Estado de la key propia de cada alumno",
-        "columns": {
-          "student": "Alumno",
-          "key": "Key propia"
+        "orgCovers": "La org la cubre",
+        "requiresKey": "Requiere tu key",
+        "off": "Apagada",
+        "changesOn": "Cambia el {{ date }}",
+        "available": "Disponible",
+        "degraded": "Funciona con limitaciones",
+        "unavailable": "No disponible",
+        "pendingTo": "Pasa a {{ mode }} el {{ date }}",
+        "keyActive": "Tu key está activa",
+        "keySuspended": "Tu key está suspendida",
+        "keyOther": "Usa la key de otro docente",
+        "noKey": "Sin key activada"
+      },
+      "fallback": {
+        "title": "Respaldo de la organización",
+        "enabled": "Si tu key falla, responde la organización",
+        "disabled": "Sin respaldo: si tu key falla, la función se corta",
+        "balance": "Saldo del respaldo: USD {{ remaining }} de {{ cap }} {{ period }}",
+        "noCap": "Respaldo sin tope",
+        "exhausted": "El respaldo agotó su tope de este período"
+      },
+      "period": {
+        "MONTH": "este mes",
+        "WEEK": "esta semana",
+        "COURSE": "en este curso"
+      },
+      "ragIndexModel": "Modelo del índice de documentos: {{ model }}",
+      "calibratedModel": "Modelo calibrado: {{ model }}",
+      "loadError": "No se pudo cargar el estado de la IA del curso.",
+      "pendingNotice": "La administración programó un cambio para el {{ date }}: {{ mode }}."
+    },
+    "notebook": {
+      "pageTitle": "Mi cuaderno",
+      "title": "Cuaderno de {{ course }}",
+      "legend": "Conversá solo con las fuentes que elijas.",
+      "unavailable": "El cuaderno no está disponible en este curso.",
+      "loadError": "No pudimos cargar tu cuaderno. Probá de nuevo.",
+      "reload": "Reintentar",
+      "sources": {
+        "title": "Fuentes",
+        "region": "Fuentes del cuaderno",
+        "add": "Sumar",
+        "addAria": "Sumar una fuente propia",
+        "selectAll": "Seleccionar todas",
+        "noUnit": "Sin unidad",
+        "course": "Curso",
+        "own": "Mis fuentes",
+        "ownProgress": "Fuentes propias",
+        "ownEmpty": "Todavía no sumaste fuentes propias. Subí un archivo o pegá un link.",
+        "limit": "Llegaste al máximo de {{ max }} fuentes propias. Borrá alguna para sumar otra.",
+        "loading": "Cargando fuentes…",
+        "none": "Este curso todavía no tiene material.",
+        "filter": "Filtrar por etiqueta",
+        "allLabels": "Todas",
+        "options": "Opciones de {{ name }}",
+        "edit": "Renombrar y etiquetas",
+        "retry": "Reintentar",
+        "delete": "Borrar",
+        "kind": {
+          "file": "Archivo",
+          "link": "Link",
+          "video": "Video",
+          "other": "Otro",
+          "note": "Nota"
         },
-        "values": {
-          "CONFIGURED": "Configurada",
-          "FAILING": "Con fallas",
-          "MISSING": "Sin key"
+        "state": {
+          "queued": "En cola",
+          "running": "Procesando",
+          "ready": "Lista",
+          "failed": "Falló"
         },
-        "summary": {
-          "total": "Alumnos",
-          "withoutKey": "Sin key",
-          "failing": "Con fallas"
+        "notReady": "Cuando esté lista podrás tildarla.",
+        "opError": "No pudimos completar la acción sobre la fuente. Probá de nuevo.",
+        "findingMaterial": "Buscando el material…",
+        "note": "Nota",
+        "noteAria": "Escribir una nota como fuente propia",
+        "editNote": "Abrir nota",
+        "view": "Ver material",
+        "viewOwn": "Ver",
+        "tabs": {
+          "course": "Del curso · {{ used }}/{{ total }}",
+          "own": "Mías · {{ used }}/{{ total }}"
         },
-        "unknownStudent": "Alumno sin nombre"
+        "inUse": "Preguntás sobre {{ used }} de {{ total }} fuentes",
+        "unitInUse": "{{ used }} de {{ total }} en uso",
+        "wholeUnit": "Toda la unidad",
+        "filesCount": "Archivos {{ used }}/{{ max }} · máx. {{ mb }} MB por archivo",
+        "linksAndNotesCount": "Links y notas {{ used }}/{{ max }}"
       },
-      "unavailable": {
-        "title": "La política de keys de alumnos no está disponible para este curso",
-        "body": "El servicio de IA no encontró este curso, por ejemplo porque todavía no está habilitado en tu organización. Los alumnos usan la key de la plataforma. Probá de nuevo más tarde o consultá con un administrador."
+      "drawer": {
+        "open": "Fuentes ({{ selected }}/{{ total }})",
+        "title": "Fuentes",
+        "close": "Cerrar las fuentes"
       },
-      "noModels": {
-        "title": "Todavía no hay modelos habilitados para keys de alumnos",
-        "body": "El administrador de la organización todavía no habilitó modelos para keys de alumnos. Pedile que lo haga en Admin → IA → Modelos LLM → Modelos BYOK. Hasta entonces solo podés usar la key de la plataforma.",
-        "action": "Abrir Modelos LLM"
+      "chat": {
+        "region": "Chat del cuaderno",
+        "new": "Nueva",
+        "newTitle": "Nueva conversación",
+        "delete": "Borrar conversación",
+        "conversationError": "No pudimos actualizar las conversaciones. Probá de nuevo.",
+        "credits": "Créditos · {{ remaining }}/{{ total }}",
+        "creditsHelp": "Preguntas que te quedan hoy",
+        "answering": "Respondiendo con {{ count }} fuentes",
+        "log": "Mensajes",
+        "you": "Vos",
+        "agent": "Cuaderno",
+        "placeholder": "Preguntá sobre {{ count }} fuentes…",
+        "question": "Tu pregunta",
+        "send": "Enviar",
+        "hint": "Te quedan {{ count }} preguntas hoy.",
+        "keys": "Enter envía · Shift+Enter nueva línea",
+        "thinking": "Buscando en tus fuentes…",
+        "emptyTitle": "Todavía no hay mensajes",
+        "emptyBody": "Elegí fuentes y hacé tu primera pregunta.",
+        "noSources": "Tildá al menos una fuente lista para preguntar.",
+        "tooMany": "Podés preguntar sobre hasta {{ max }} fuentes propias a la vez.",
+        "quotaExceeded": "Llegaste al límite de preguntas de hoy. Volvé mañana.",
+        "balanceExhausted": "No te quedan créditos; pedile a tu docente que te recargue.",
+        "balanceLink": "Ver mis créditos",
+        "unavailable": "El cuaderno no está disponible ahora.",
+        "blocked": "No podemos responder esa pregunta. Probá reformularla.",
+        "sourcesNotReady": "Alguna fuente elegida ya no está disponible. Revisá la lista y probá de nuevo.",
+        "failed": "No pudimos responder. Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar",
+        "history": "Historial ({{ count }})",
+        "rename": "Renombrar conversación",
+        "queued": "Se envía en unos segundos.",
+        "undo": "Deshacer",
+        "clear": "Limpiar chat",
+        "saveSummary": "Guardar como nota",
+        "summarySaved": "Guardada en tus fuentes",
+        "cancel": "Cancelar pregunta",
+        "cancelled": "Cancelaste la pregunta. No se descontó de tu cupo.",
+        "interactionLimit": "Llegaste al límite de interacciones. Se restablece {{ when }}.",
+        "interactionLimitNoTime": "Llegaste al límite de interacciones. Volvé a intentar cuando se restablezca.",
+        "keyFailed": "Tu key de {{ provider }} falló ({{ reason }}). Revisala o quitala para seguir con la del curso.",
+        "settings": "Configuración",
+        "dailyCapLimit": "Llegaste al tope diario con tu key. Se restablece {{ when }}.",
+        "dailyCapLimitNoTime": "Llegaste al tope diario con tu key. Volvé a intentar cuando se restablezca.",
+        "keyFailedReason": {
+          "invalid_key": "Tu key de {{ provider }} fue rechazada. Revisala o quitala.",
+          "rate_limited": "Tu key de {{ provider }} está limitada por el proveedor. Probá en un rato.",
+          "quota_exhausted": "Tu key de {{ provider }} se quedó sin saldo."
+        }
       },
-      "saveBlock": {
-        "noModels": "No se puede guardar esta política porque el administrador no habilitó modelos para keys de alumnos. Elegí \"Solo la key de la plataforma\" o pedile que los habilite.",
-        "pickModel": "Elegí al menos un modelo para guardar esta política, o cambiá a \"Solo la key de la plataforma\"."
+      "add": {
+        "title": "Sumar fuente",
+        "tabs": "Tipo de fuente",
+        "tabFile": "Archivo",
+        "tabLink": "Link o video",
+        "pick": "Elegir archivo",
+        "hint": "PDF, Word, PowerPoint, Excel, texto o Markdown · hasta {{ mb }} MB",
+        "none": "Ningún archivo elegido",
+        "link": "Dirección",
+        "linkHint": "Una página pública o un video de YouTube con subtítulos.",
+        "linkInvalid": "Escribí una dirección que empiece con http:// o https://.",
+        "name": "Nombre (opcional)",
+        "labels": "Etiquetas",
+        "submit": "Subir",
+        "submitting": "Subiendo…",
+        "cancel": "Cancelar",
+        "note": "Validamos tamaño y tipo antes de subir. Si ya sumaste el mismo contenido, te mostramos el existente.",
+        "problem": {
+          "empty": "El archivo está vacío.",
+          "tooLarge": "El archivo pesa más de {{ mb }} MB. Probá dividirlo o comprimirlo.",
+          "notAccepted": "Este tipo de archivo no se puede usar como fuente.",
+          "limitReached": "Llegaste al máximo de fuentes propias.",
+          "fileLimitReached": "Llegaste al máximo de archivos del curso ({{ max }}). Borrá uno para subir otro; los links siguen permitidos.",
+          "linksAndNotesLimitReached": "Llegaste al máximo de links y notas ({{ max }}). Borrá alguno para sumar otro; los archivos siguen permitidos."
+        },
+        "failure": {
+          "limitReached": "Llegaste al máximo de fuentes propias. Borrá alguna para sumar otra.",
+          "tooLarge": "El archivo pesa más de {{ mb }} MB. Probá dividirlo o comprimirlo.",
+          "notAccepted": "Este tipo de fuente no se puede leer.",
+          "unavailable": "El cuaderno no está disponible ahora.",
+          "failed": "No pudimos subir la fuente. Revisá tu conexión e intentá de nuevo.",
+          "fileLimitReached": "Ya tenés todos los archivos que permite el curso. Borrá uno para subir otro.",
+          "linksAndNotesLimitReached": "Llegaste al máximo de links y notas. Borrá alguno para sumar otro."
+        },
+        "filesCount": "{{ used }}/{{ max }} archivos · máx. {{ mb }} MB por archivo"
       },
-      "retention": {
-        "FORCED_NO_STORE": "Pedimos al proveedor que no guarde lo que recibe.",
-        "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardar lo que recibe, pero no lo muestra al dueño de la key.",
-        "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardar lo que recibe y mostrarlo a quien administra la cuenta de la key.",
-        "UNKNOWN": "No se sabe cómo el proveedor retiene lo que recibe."
+      "edit": {
+        "title": "Editar fuente",
+        "name": "Nombre",
+        "labels": "Etiquetas",
+        "noLabels": "Todavía no creaste etiquetas.",
+        "newLabel": "Nueva etiqueta",
+        "createLabel": "Crear",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "failed": "No pudimos guardar los cambios. Probá de nuevo."
+      },
+      "confirm": {
+        "sourceTitle": "¿Borrar “{{ name }}”?",
+        "sourceMessage": "Se borra también todo lo leído de ella. No se puede deshacer.",
+        "conversationTitle": "¿Borrar “{{ name }}”?",
+        "conversationMessage": "Se borran también sus mensajes. No se puede deshacer.",
+        "confirm": "Borrar",
+        "cancel": "Cancelar",
+        "clearTitle": "¿Limpiar el chat?",
+        "clearMessage": "Se borran los mensajes de esta conversación. Las preguntas usadas hoy no se devuelven.",
+        "clearDefaultMessage": "Se borran sus mensajes. Las interacciones usadas no se devuelven.",
+        "clearConfirm": "Limpiar"
+      },
+      "history": {
+        "title": "Historial",
+        "close": "Cerrar historial",
+        "search": "Buscar conversación",
+        "searchHint": "Buscá por título…",
+        "period": {
+          "today": "Hoy",
+          "week": "Últimos 7 días",
+          "older": "Anteriores"
+        },
+        "options": "Opciones de {{ name }}",
+        "rename": "Renombrar",
+        "delete": "Borrar",
+        "pinned": "Fijados",
+        "pin": "Fijar",
+        "unpin": "Quitar de fijados",
+        "pinFailed": "No pudimos cambiar los fijados. Probá de nuevo.",
+        "noMatchTitle": "Sin resultados",
+        "noMatchBody": "Ninguna conversación tiene ese título."
+      },
+      "rename": {
+        "title": "Renombrar conversación",
+        "name": "Título",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "failed": "No pudimos renombrar la conversación. Probá de nuevo."
+      },
+      "note": {
+        "title": "Escribir nota",
+        "editTitle": "Editar nota",
+        "loading": "Abriendo la nota…",
+        "name": "Título",
+        "noTitle": "Poné un título a la nota.",
+        "content": "Texto",
+        "missing": "Faltan {{ count }} caracteres (mínimo {{ min }}).",
+        "plain": "Se guarda como texto Markdown (.md) y se suma a tus fuentes cuando termina de leerse.",
+        "tooShort": "La nota necesita al menos {{ min }} caracteres.",
+        "reread": "Si cambiás el texto o el formato, la nota se vuelve a leer y no se puede preguntar sobre ella hasta que esté lista.",
+        "cancel": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "failure": {
+          "limitReached": "Llegaste al máximo de fuentes propias. Borrá alguna para sumar otra.",
+          "tooLarge": "La nota es demasiado larga.",
+          "notAccepted": "No pudimos usar esta nota: revisá que tenga texto suficiente y que no repita otra fuente.",
+          "unavailable": "El cuaderno no está disponible ahora.",
+          "failed": "No pudimos guardar la nota. Revisá tu conexión e intentá de nuevo.",
+          "linksAndNotesLimitReached": "Llegaste al máximo de links y notas. Borrá alguno para sumar otro."
+        },
+        "subtitle": "Archivo {{ format }} privado: solo lo usa tu cuaderno.",
+        "placeholder": "# Título\n\nEscribí tu resumen. Podés usar **negrita**, listas y `código`.",
+        "write": "Escribir",
+        "preview": "Vista previa",
+        "emptyPreview": "No hay nada para previsualizar",
+        "count": "{used} de {max} caracteres",
+        "limit": "Límite de caracteres alcanzado",
+        "nearLimit": "Te acercás al límite de caracteres",
+        "tooLong": "La nota supera los {{ max }} caracteres."
+      },
+      "profile": {
+        "loading": "Cargando el perfil…",
+        "loadError": "No pudimos cargar el perfil.",
+        "displayNameInvalid": "Usá solo letras, números, espacios y . ' -",
+        "tone": {
+          "label": "Tono",
+          "friendly": "Amigable",
+          "formal": "Formal",
+          "encouraging": "Motivador",
+          "direct": "Directo"
+        },
+        "teachingStyle": {
+          "label": "Forma de explicar",
+          "step_by_step": "Paso a paso",
+          "examples": "Con ejemplos",
+          "analogies": "Con analogías",
+          "socratic": "Con preguntas (socrático)"
+        },
+        "depth": {
+          "label": "Profundidad",
+          "basic": "Básica",
+          "intermediate": "Intermedia",
+          "advanced": "Avanzada"
+        },
+        "answerLength": {
+          "label": "Largo de las respuestas",
+          "brief": "Breves",
+          "normal": "Normales"
+        },
+        "instructions": "Indicaciones",
+        "instructionsHint": "Opcional. Cómo preferís que te explique; no cambian las reglas del cuaderno."
+      },
+      "usage": {
+        "interactions": "Interacciones {{ remaining }}/{{ limit }}",
+        "resets": "Se restablece {{ when }}",
+        "ownKey": "Tu key",
+        "reset": {
+          "today": "hoy {{ time }}",
+          "tomorrow": "mañana {{ time }}",
+          "weekday": "el {{ day }} {{ time }}",
+          "date": "el {{ day }}"
+        },
+        "dailyCap": "Tope diario {{ remaining }}/{{ limit }}"
+      },
+      "credits": {
+        "amount": "{{ amount }} créditos",
+        "help": "Los créditos no se renuevan solos: los recarga tu docente."
+      },
+      "key": {
+        "addOwn": "Cargar mi key para no tener límite",
+        "providerMismatch": "Tu key no sirve para el modelo de este curso. Necesitás una key de: {{ providers }}.",
+        "manage": "Revisar mis keys",
+        "someProvider": "tu proveedor",
+        "reason": {
+          "invalid_key": "la key no es válida",
+          "rate_limited": "el proveedor limitó los pedidos",
+          "timeout": "el proveedor tardó demasiado",
+          "quota_exhausted": "se agotó la cuota de tu key",
+          "other": "error del proveedor"
+        },
+        "noCourseModel": "El curso todavía no tiene un modelo para el cuaderno."
+      },
+      "labels": {
+        "manage": "Etiquetas",
+        "title": "Etiquetas",
+        "intro": "Organizá tus fuentes propias con etiquetas. Borrar una etiqueta no borra las fuentes: solo se la quita.",
+        "newLabel": "Nueva etiqueta",
+        "create": "Crear",
+        "list": "Tus etiquetas",
+        "usage": "Fuentes con esta etiqueta: {{ count }}",
+        "rename": "Renombrar",
+        "renameAria": "Renombrar la etiqueta {{ name }}",
+        "renameLabel": "Nuevo nombre de {{ name }}",
+        "delete": "Borrar",
+        "deleteAria": "Borrar la etiqueta {{ name }}",
+        "confirmTitle": "¿Borrar «{{ name }}»?",
+        "confirmDelete": "Se quita de tus fuentes (en uso: {{ count }}); las fuentes no se borran.",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "failed": "No pudimos guardar el cambio. Revisá tu conexión e intentá de nuevo.",
+        "emptyTitle": "Todavía no tenés etiquetas",
+        "emptyBody": "Creá una para agrupar tus fuentes, por ejemplo «parcial» o «TP 2».",
+        "problem": {
+          "empty": "Escribí un nombre.",
+          "tooLong": "Usá hasta {{ max }} caracteres.",
+          "duplicate": "Ya tenés una etiqueta con ese nombre."
+        }
+      },
+      "settings": {
+        "title": "Configuración",
+        "close": "Cerrar configuración",
+        "cancel": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "tabs": {
+          "assistant": "Asistente",
+          "key": "Key y modelo"
+        },
+        "assistant": {
+          "name": "Nombre",
+          "nameHint": "Opcional. Cómo se presenta el asistente. Letras, números, espacios y . ' -",
+          "everywhere": "Usar en todas mis conversaciones",
+          "everywhereHint": "Si está apagado, solo vale para esta conversación.",
+          "reset": "Restablecer de cero",
+          "inheritedNotice": "Esta conversación ya usa la configuración de todas tus conversaciones, así que no hay nada propio para borrar. Para volver a la base, prendé «Usar en todas mis conversaciones» y guardá."
+        },
+        "resetConfirm": {
+          "title": "¿Restablecer de cero?",
+          "message": "Se borran el nombre, tus indicaciones y lo que elegiste en tono, forma de explicar, profundidad y largo. Al guardar, el asistente vuelve a su configuración de base.",
+          "messageConversation": "Se borra lo propio de esta conversación. Al guardar, vuelve a seguir la configuración de todas tus conversaciones.",
+          "messageInherited": "Esta conversación ya usa la configuración de todas tus conversaciones. Para volver a la base, prendé «Usar en todas mis conversaciones» antes de guardar.",
+          "confirm": "Restablecer de cero"
+        },
+        "leaveConfirm": {
+          "title": "¿Salir de la configuración?",
+          "message": "Para administrar tus keys vas a ir a tu perfil. Lo que no guardaste acá se pierde.",
+          "confirm": "Ir a mis keys"
+        },
+        "key": {
+          "label": "Con qué key responde",
+          "course": "Key del curso",
+          "courseCredits": "créditos {{ amount }}",
+          "own": "Mi key",
+          "ownSummary": "Sin interacciones del curso ni créditos · tope diario {{ cap }}",
+          "ownMissing": "Todavía no cargaste una key en tu perfil.",
+          "periodHint": "Cambiar de key no reinicia tus interacciones del período.",
+          "soon": "Pronto vas a poder elegir con qué key responde.",
+          "model": "Modelo con tu key",
+          "modelHint": "Solo los modelos que habilitó tu docente para keys de alumnos.",
+          "keysTitle": "Tus keys",
+          "keysHint": "Cargá, cambiá o quitá tus keys desde tu perfil.",
+          "manage": "Administrar mis keys"
+        }
+      },
+      "sourceText": {
+        "title": "Fuente propia",
+        "subtitle": "Texto leído del archivo, solo lectura",
+        "loading": "Cargando el texto…",
+        "notice": "Es el texto que se leyó del archivo y usa el agente: no es el archivo original, y no incluye los bloques de código ni los fragmentos muy cortos.",
+        "page": "Página {{ number }}",
+        "empty": "No hay texto leído de esta fuente todavía.",
+        "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
+        "close": "Cerrar"
       }
     }
   }

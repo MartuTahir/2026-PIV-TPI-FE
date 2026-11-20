@@ -57,12 +57,12 @@
       "insufficient": "You do not have enough coins. You were not charged.",
       "aiCredits": {
         "deliveringLabel": "Adding credits",
-        "deliveringTitle": "We are adding your AI credits",
+        "deliveringTitle": "We are adding your credits",
         "deliveringDetail": "Your purchase is paid. The credits show up in My AI credits in a moment.",
         "failedLabel": "Credits pending",
         "failedTitle": "We could not add your AI credits",
         "failedDetail": "The coins were charged but the credits did not arrive. The purchase is under review: tell a teacher and do not buy it again.",
-        "unavailableDetail": "There are no AI credits left in the course. You were not charged.",
+        "unavailableDetail": "This offer has run out of packages. You were not charged.",
         "confirmedDetail": "The credits are already in My AI credits."
       }
     },
@@ -125,8 +125,12 @@
       "buy": "Buy",
       "courseClosed": "Course closed",
       "soldOut": "Sold out",
-      "aiCreditsSoldOut": "No credits left",
-      "aiCreditsPackagesLeft": "{{ n }} packages left in the AI pool",
+      "aiCreditsSoldOut": "Sold out",
+      "aiCreditsPackagesLeft": "{{ n }} packages left",
+      "aiCreditsPackageLeftOne": "1 package left",
+      "finishPublish": "Finish publishing",
+      "finishingPublish": "Finishing…",
+      "finishPublishAria": "Finish publishing {{ name }}",
       "notAvailable": "Not available",
       "maxLivesBlocked": "Max lives reached",
       "maxLivesReached": "You already have the maximum lives for this course",
@@ -160,6 +164,7 @@
       "soldOne": "{{ n }} sold",
       "soldMany": "{{ n }} sold",
       "status": {
+        "AWAITING_POOL": "Paused · quota not reserved yet",
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
         "EXPIRED": "Expired"
@@ -186,7 +191,8 @@
       "purchasePaid": "You paid",
       "purchaseStamp": "Purchased",
       "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
-      "purchaseSuccessAiCredits": "You paid for {{ name }}. Your AI credits are added in a moment.",
+      "purchaseSuccessAiCredits": "The credits are already in My AI credits",
+      "purchaseSuccessAiCreditsPending": "We are adding your credits",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",
@@ -278,8 +284,14 @@
       "aiCreditsTerm": "AI credits per package",
       "aiCreditsHint": "What the student gets with each purchase, to ask the AI tutors. A multiple of {{ step }}, up to {{ max }}.",
       "aiCreditsHintValue": "Each purchase gives the student {{ n }} credits to ask the AI tutors. A multiple of {{ step }}, up to {{ max }}.",
-      "aiCreditsPoolTitle": "Course credits pool",
-      "aiCreditsPool": "The credits come from the pool the AI team opened for this course. If there is no pool yet, the offer is saved paused and you can turn it on once it is ready.",
+      "aiCreditsPoolTitle": "Course credits",
+      "aiCreditsPool": "When you publish, this package’s quota is reserved from the course credits: credits per package × number of packages.",
+      "aiCreditsPoolAvailable": "The course has {{ available }} credits available. When you publish, this package’s quota is reserved from them: credits per package × number of packages.",
+      "aiCreditsReserveExceeds": "You are about to reserve {{ reserve }} credits and the course has {{ available }} available. Lower the quantity or the package size.",
+      "aiCreditsSalesDisabled": "This course does not have AI credit sales enabled yet. Ask an administrator.",
+      "aiCreditsReserveInfo": "{{ reserve }} course credits will be reserved.",
+      "packagesLabel": "Number of packages",
+      "packagesHint": "How many packages can be sold. Whole number, 1 to {{ max }}.",
       "aiCreditsMockPoolTitle": "Simulation template",
       "aiCreditsMockPool": "This template is a simulation: saving does not create the offer.",
       "multiplierHint": "For example, 1.5 gives 50% more XP. Up to x10.",
@@ -347,6 +359,8 @@
         "livesInvalid": "The lives must be a whole number from 1 to {{ max }}.",
         "aiCreditsRequired": "Enter how many credits the package has.",
         "aiCreditsInvalid": "Credits must be a multiple of {{ step }}, up to {{ max }}.",
+        "packagesRequired": "Enter how many packages you want to offer.",
+        "packagesInvalid": "The number of packages must be a whole number from 1 to {{ max }}.",
         "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
       "perExamAttemptsOne": "By attempts ({{ n }} attempt)",
@@ -570,6 +584,7 @@
       "countOne": "1 offer",
       "countMany": "{{ count }} offers",
       "loadCatalogFallback": "We could not load the course catalog.",
+      "loadOfferFallback": "We could not read the offer from the course catalog.",
       "toggleFallback": "We could not update the offer.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
@@ -593,8 +608,16 @@
       "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
       "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
       "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
-      "aiCreditsPausedTitle": "\"{{ name }}\" was saved to the storefront{{ cohort }} but paused",
-      "aiCreditsPausedDetail": "The AI team has not opened this course's credits pool yet. Turn the offer on from the store once it is ready.",
+      "aiCreditsPublish": {
+        "reserveFailed": "We could not reserve the quota. Check that the course has credits available and sales enabled.",
+        "tryAgain": "We could not complete it. Try again.",
+        "invalid": "Check the credits per package and the number of packages.",
+        "forbidden": "You do not have permission to reserve the quota of this course.",
+        "savedPaused": "The offer was saved, paused. You can finish publishing it from the Store.",
+        "finishTitle": "How many packages do you want to reserve?",
+        "finishHint": "We no longer have the quantity you started publishing “{{ name }}” with.",
+        "finishConfirm": "Reserve and publish"
+      },
       "aiCreditsMockTitle": "\"{{ name }}\" is a simulation: it was not saved",
       "aiCreditsMockDetail": "AI credits are not enabled on the server yet, so the offer does not show in the store.",
       "aiCreditsMock": {
@@ -1010,7 +1033,12 @@
         "leader": "Leading bid",
         "yourBid": "Your bid",
         "noBid": "You haven't bid in this auction yet.",
-        "place": "Place {{ n }}"
+        "place": "Place {{ n }}",
+        "announce": {
+          "outbid": "You were outbid. The leading bid is now {{ n }} coins.",
+          "leading": "You're back in first place.",
+          "position": "You're now in place {{ position }} of {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Bid",
@@ -1272,6 +1300,13 @@
           "fromTemplate": "From base template",
           "noEligibleOffers": "No shield or attempt-based boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
+          "offerSearchLabel": "Search showcase offers",
+          "offerSearchPlaceholder": "Search by name",
+          "offerSearchClear": "Clear search",
+          "offerRefine": "Showing {{ shown }} of {{ total }} offers. Refine the search to find the one you want.",
+          "offerNoMatch": "No offer matches the search.",
+          "offersLoading": "Loading the showcase offers…",
+          "offersLoadFailed": "We could not load the showcase offers",
           "offerStatus": {
             "INACTIVE": "paused",
             "EXPIRED": "expired",
@@ -1992,8 +2027,6 @@
           "templatesLoading": "Loading templates...",
           "templatesFailed": "We could not load the base templates.",
           "saveFailedTitle": "We could not save the auction",
-          "aiCreditsMockTitle": "The auction is a simulation: it was not saved",
-          "aiCreditsMockDetail": "AI credits are not enabled on the server yet, so the auction does not show in the list.",
           "saveFallback": "Check the details and try again.",
           "notEditable": "Only drafts and scheduled auctions can be edited.",
           "errors": {
@@ -2041,6 +2074,7 @@
           "amount": "Amount",
           "placedAt": "Date and time",
           "statusHeader": "Status",
+          "newBid": "New bid",
           "status": {
             "WINNING": "Winning",
             "ACTIVE": "Current",
@@ -2092,12 +2126,13 @@
           "EXPIRED": "expired"
         },
         "blocked": {
-          "TTL_BOOST": "boost by duration",
-          "INCOMPLETE": "incomplete configuration"
+          "TTL_BOOST": "boost by duration"
         },
-        "noEligible": "No course offer can be a prize: chests give shields, lives and attempt-based boosts, not boosts by duration.",
+        "noEligible": "No course offer can be a prize yet. Create a shield, life or boost offer to use it in the chest.",
         "createOffer": "Create an offer",
-        "loadFailedTitle": "The course offers could not be loaded"
+        "loadFailedTitle": "The course offers could not be loaded",
+        "excludedHint": "Only the offers a chest can give are listed. Offers with an incomplete configuration are left out, and so are boosts by duration while they are disabled.",
+        "loading": "Loading the course offers…"
       },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
@@ -2120,6 +2155,10 @@
         "nameOne": "{{ amount }} coin",
         "nameMany": "{{ amount }} coins",
         "type": "Coins"
+      },
+      "xpPrize": {
+        "name": "{{ amount }} XP",
+        "type": "XP"
       },
       "manage": {
         "title": "Chests",
@@ -2213,7 +2252,10 @@
           "limitMaxHint": "From 1 to 999.",
           "coinAmountLabel": "Coin amount",
           "coinAmountHint": "From 1 to 999,999 coins.",
-          "coinAmountError": "Enter a whole number from 1 to 999,999."
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "xpAmountLabel": "XP amount",
+          "xpAmountHint": "From 1 to 999,999 XP.",
+          "xpAmountError": "Enter a whole number from 1 to 999,999."
         },
         "list": {
           "countOne": "1 chest",
@@ -2312,7 +2354,8 @@
           "EMPTY_RARITY_WITH_WEIGHT": "Rarity {{ rarity }} has weight but no prizes: it will not participate in the draw.",
           "PRIZE_CANNOT_BE_DRAWN": "This prize is in rarity {{ rarity }}, which has weight 0: it will never be drawn.",
           "OFFER_SOLD_OUT": "The offer is sold out: the chest will still deliver it without deducting stock."
-        }
+        },
+        "noCoinValue": "No coin value"
       },
       "student": {
         "title": "Reward chests",
@@ -2348,6 +2391,7 @@
         "retryLoadPrize": "Retry loading prize",
         "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
         "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes.",
+        "xpCreditedSoon": "The XP is added to your progress in a few seconds.",
         "openHint": "Opening it gives you a reward.",
         "balanceLine": "Balance: {{ balance }} coins",
         "prizesHint": "Chance of each prize per opening.",
@@ -2414,14 +2458,17 @@
           "addAria": "Add {{ name }} to the prizes",
           "removeAria": "Remove {{ name }} from the prizes",
           "suggested": "Suggested rarity: {{ rarity }}",
-          "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
-          "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
           "emptyTitle": "The course has no offers to give as a prize",
           "coins": {
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
             "add": "Add coins"
+          },
+          "xp": {
+            "title": "XP",
+            "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
+            "add": "Add XP"
           }
         },
         "rarities": {

@@ -544,7 +544,7 @@
       "list": "Lista",
       "emptyTitle": "Não há registros para mostrar",
       "emptyPage": "Esta página está vazia, mas há uma continuação disponível. Use Ver mais.",
-      "empty": "Ainda não há registros nesta visualização.",
+      "empty": "Ainda não há movimentos.",
       "loaded": "Registros carregados: {{ count }}.",
       "asOf": "Última página consultada: {{ date }}. As páginas podem refletir momentos diferentes.",
       "more": "Ver mais",
@@ -567,7 +567,7 @@
       "CLOSED": "Fechada",
       "HELD": "Com retenção",
       "NO_RETAINED_BALANCE": "Sem saldo retido",
-      "EXPOSED": "Exposta",
+      "EXPOSED": "Retida: custo do provedor não confirmado",
       "CONFIRMED": "Confirmada",
       "RELEASED": "Liberada",
       "unknown": "Estado sem evidências suficientes"
@@ -599,11 +599,280 @@
     "errors": {
       "title": "Não foi possível carregar os créditos",
       "authentication": "Sua sessão não está disponível. Entre novamente para consultar seus créditos."
+    },
+    "economy": {
+      "title": "Economia de créditos do curso",
+      "description": "Posição de créditos do curso. Os valores são créditos exatos e não são recalculados na tela.",
+      "mode": {
+        "TRACKING": "Modo acompanhamento",
+        "MANAGED": "Modo gerenciado",
+        "unknown": "Modo desconhecido"
+      },
+      "finances": {
+        "total": "Respaldo total",
+        "institutional": "Respaldo institucional",
+        "teacher": "Respaldo docente",
+        "assigned": "Atribuído a estudantes",
+        "market": "Comprometido no Mercado",
+        "frozen": "Congelado",
+        "distributable": "Disponível para distribuir"
+      },
+      "requests": {
+        "title": "Minhas contribuições",
+        "hint": "Uma contribuição enviada fica pendente até um administrador aprová-la; só então ela respalda créditos.",
+        "empty": "Você ainda não solicitou nenhuma contribuição neste curso.",
+        "requested": "Solicitado (créditos)",
+        "funded": "Respaldado (créditos)",
+        "approval": "Status",
+        "backing": "Respaldo",
+        "actions": "Ações"
+      },
+      "approval": {
+        "PENDING": "Pendente",
+        "APPROVED": "Aprovado",
+        "REJECTED": "Rejeitado",
+        "CANCELLED": "Cancelado",
+        "unknown": "Status desconhecido"
+      },
+      "backing": {
+        "ACTIVE": "Ativo",
+        "FROZEN": "Congelado",
+        "REVIEW_REQUIRED": "Em revisão",
+        "RETIRED": "Retirado",
+        "unknown": "Respaldo desconhecido"
+      },
+      "reason": {
+        "BACKING_INVALID": "O respaldo deixou de ser válido",
+        "CREDENTIAL_CHANGED": "A chave mudou",
+        "ECONOMIC_REVIEW": "Em revisão econômica",
+        "unknown": "Motivo não informado"
+      },
+      "funding": {
+        "ADMIN": "Institucional",
+        "TEACHER": "Docente",
+        "LEGACY_UNKNOWN": "Anterior ao acompanhamento",
+        "unknown": "Origem desconhecida"
+      },
+      "acquisition": {
+        "FREE": "Gratuito",
+        "DIRECT_PURCHASE": "Compra direta",
+        "AUCTION": "Leilão",
+        "LEGACY_UNKNOWN": "Anterior ao acompanhamento",
+        "unknown": "Aquisição desconhecida"
+      },
+      "cancel": {
+        "action": "Cancelar solicitação",
+        "title": "Cancelar a solicitação de contribuição",
+        "evidence": "Motivo do cancelamento",
+        "confirm": "Confirmar cancelamento",
+        "saving": "Cancelando…",
+        "back": "Voltar"
+      },
+      "cancelled": {
+        "title": "Solicitação cancelada",
+        "detail": "O cancelamento foi registrado."
+      },
+      "requested": {
+        "title": "Contribuição enviada",
+        "detail": "Ficou pendente de aprovação; ainda não respalda créditos."
+      },
+      "form": {
+        "title": "Solicitar uma contribuição",
+        "description": "Respalde créditos do curso com uma das suas chaves pessoais. Um administrador revisa a solicitação antes de aplicá-la.",
+        "credential": "Chave pessoal",
+        "credentialPlaceholder": "Escolha uma chave",
+        "credentialHint": "Só suas chaves ativas são listadas; estar na lista não garante que possa respaldar a contribuição.",
+        "credentialRequired": "Escolha a chave que respalda a contribuição.",
+        "keysUnavailable": "Não conseguimos ler suas chaves pessoais.",
+        "noKeys": "Você não tem chaves pessoais ativas. Cadastre uma em Minhas chaves de IA para solicitar uma contribuição.",
+        "amount": "Valor em USD",
+        "amountHint": "Até quatro casas decimais. Ex.: 12,50",
+        "amountInvalid": "Informe um valor maior que zero, com até quatro casas decimais.",
+        "evidence": "Referência ou justificativa",
+        "evidenceHint": "Obrigatória. Fica registrada com a solicitação.",
+        "evidenceRequired": "Escreva uma referência.",
+        "evidenceTooLong": "A referência pode ter até {{ max }} caracteres.",
+        "submit": "Enviar solicitação",
+        "saving": "Enviando…",
+        "trackingNotice": "O curso ainda não usa a economia de créditos gerenciada. Você poderá pedir um aporte quando um administrador a ativar.",
+        "totalInvalid": "Informe zero ou um valor maior, com até quatro casas decimais.",
+        "permissionMissing": "Pedir aportes requer a permissão llm.funding.request, que sua conta ainda não tem. Peça a um administrador da plataforma."
+      },
+      "failure": {
+        "validation": "Não foi possível registrar com esses dados. Revise-os e tente novamente.",
+        "forbidden": "Você não tem permissão para esta ação neste curso.",
+        "unavailable": "Este curso ou solicitação não está disponível.",
+        "credential": "A chave escolhida não está disponível ou mudou. Verifique-a em Minhas chaves de IA ou escolha outra.",
+        "limitsRequired": "O curso ainda não tem limites de contribuição. Um administrador deve defini-los antes.",
+        "limitExhausted": "O valor excede o limite de contribuição disponível.",
+        "conflict": "O estado mudou enquanto você enviava. Verifique a lista e tente novamente.",
+        "unknownOutcome": "Não sabemos se chegou. Verifique a lista; se não aparecer, envie os mesmos dados novamente e não será duplicado.",
+        "rateLimited": "Há muitas solicitações neste momento. Aguarde um pouco e envie de novo; nada foi registrado."
+      },
+      "links": {
+        "label": "Links relacionados",
+        "keys": "Minhas chaves de IA",
+        "market": "Ir ao Mercado"
+      },
+      "student": {
+        "title": "Origem dos créditos",
+        "studentDescription": "Como seu saldo é composto segundo quem o respalda e como foi obtido. Os valores são créditos exatos e não são recalculados na tela.",
+        "teacherDescription": "Como o saldo do estudante é composto segundo quem o respalda e como foi obtido. Os valores são créditos exatos e não são recalculados na tela.",
+        "unavailable": "O detalhamento por origem ainda não está disponível neste curso.",
+        "failed": "Não conseguimos ler o detalhamento por origem. O restante da tela continua vigente.",
+        "spendable": "Disponível para usar",
+        "accounting": "Saldo contábil",
+        "assigned": "Atribuídos",
+        "consumed": "Consumidos",
+        "reserved": "Reservados",
+        "usable": "Utilizáveis",
+        "frozenUnreserved": "Congelados (fora de reservas)",
+        "spendableUnavailable": "Não sabemos quanto pode ser usado agora: não o considere zero.",
+        "restricted": "Parte dos créditos está restrita: {{ reason }}.",
+        "restrictedAt": "Restrito desde {{ date }}",
+        "breakdownTitle": "Por origem",
+        "breakdownEmpty": "Ainda não há créditos com origem registrada.",
+        "purchasesTitle": "Compras no Mercado",
+        "purchasesHint": "Cada compra mostra o entregue, o retirado e o que resta. As devoluções são geridas no Mercado.",
+        "order": "Pedido {{ id }}",
+        "delivered": "Entregues",
+        "withdrawn": "Retirados",
+        "remaining": "Restantes",
+        "purchaseState": {
+          "DELIVERED": "Entregue",
+          "WITHDRAWN": "Retirada após a entrega",
+          "CLOSED": "Fechada sem entrega",
+          "UNKNOWN": "Estado desconhecido"
+        },
+        "market": "Ver no Mercado",
+        "forbidden": "Sua conta não tem acesso ao detalhe por origem deste curso. O saldo acima continua valendo.",
+        "unauthenticated": "Sua sessão expirou. Entre novamente para ver o detalhe por origem."
+      },
+      "held": {
+        "notice": "Não sabemos se chegou. Ao tentar de novo, reenviamos exatamente o mesmo e não duplica. Se a lista já mostra a mudança, ou você confirmou que não foi registrada, descarte para fazer uma nova.",
+        "retry": "Tentar de novo o mesmo envio",
+        "discard": "Descartar o envio"
+      },
+      "access": {
+        "forbidden": {
+          "teacher": "Sua conta não pode ver a economia de créditos deste curso (requer llm.budget.read e ser docente ativo)."
+        },
+        "unauthenticated": {
+          "teacher": "Sua sessão expirou. Entre novamente para ver a economia de créditos do curso."
+        }
+      },
+      "marketPools": {
+        "title": "Cotas reservadas para o Mercado",
+        "description": "Parte do saldo da coorte reservada para ofertas de Créditos no Mercado. Somente consulta: as cotas são criadas e geridas no Mercado.",
+        "total": "Saldo total da coorte",
+        "committed": "Comprometido em cotas do Mercado",
+        "free": "Livre para novas atribuições",
+        "freeHint": "O valor livre vem do serviço de créditos: desconta as atribuições a estudantes, as cotas e os demais compromissos. Não é o saldo menos as cotas.",
+        "detailPending": "O detalhe de cada cota ainda não está disponível. Enquanto isso, mostra-se o total comprometido no Mercado.",
+        "tableCaption": "Cotas do Mercado da coorte",
+        "empty": "A coorte não tem cotas do Mercado.",
+        "statesHint": "Disponível: pode ser vendido agora. Reservado: retido por compras em curso. Restrito: comprometido sobre um respaldo congelado ou em revisão. Entregue: histórico do que os estudantes já receberam, fora da cota. A reposição é feita no Mercado.",
+        "offer": "Oferta #{{ id }}",
+        "offerUnknown": "Oferta sem referência",
+        "columns": {
+          "offer": "Oferta",
+          "state": "Estado",
+          "packageCredits": "Créditos por pacote",
+          "available": "Disponível",
+          "reserved": "Reservado",
+          "restricted": "Restrito",
+          "delivered": "Entregue",
+          "kind": "Tipo",
+          "packagesAvailable": "Pacotes disponíveis",
+          "replenishable": "Admite reposição"
+        },
+        "state": {
+          "OPEN": "Aberta",
+          "CLOSING": "Encerrando",
+          "CLOSED": "Encerrada",
+          "unknown": "Estado desconhecido"
+        },
+        "kind": {
+          "DIRECT": "Venda direta",
+          "AUCTION": "Leilão",
+          "unknown": "Tipo desconhecido"
+        },
+        "noPackage": "Sem pacote",
+        "replenishable": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "forbidden": "Sua conta não pode ver as cotas desta coorte (requer llm.budget.read e ser docente ativo ou administrador).",
+        "unauthenticated": "Sua sessão expirou. Entre novamente para ver as cotas do Mercado.",
+        "failed": "Não conseguimos ler as cotas do Mercado. O resto da tela continua valendo.",
+        "noun": "cotas"
+      }
+    },
+    "movements": {
+      "source": {
+        "INITIAL": "Atribuição inicial",
+        "PROFESSOR": "Atribuído pelo professor",
+        "ADMIN": "Recarga",
+        "MARKET": "Compra no Mercado"
+      },
+      "teacherSource": {
+        "PROFESSOR": "Atribuição do professor"
+      },
+      "usage": {
+        "tutor": "Tutor",
+        "assistant": "Agente de código",
+        "other": "Uso de IA"
+      },
+      "received": "Créditos recebidos",
+      "other": "Movimento",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "unit": "créditos",
+      "noun": "movimentos",
+      "capped": "Mostrando os últimos {{ count }} movimentos. Use o filtro de datas para ver os anteriores."
+    },
+    "marketPools": {
+      "title": "Pacotes no Mercado",
+      "description": "Cada pacote reserva parte dos créditos do curso para que os alunos o comprem com moedas no Mercado.",
+      "create": "Criar pacote no Mercado",
+      "loading": "Carregando os pacotes…",
+      "noun": "pacotes",
+      "packageTitle": "Pacote de {{ credits }} créditos",
+      "packageUnknown": "Pacote sem tamanho definido",
+      "available": "Disponível",
+      "capacity": "Cota total: {{ total }} créditos",
+      "sold": "Vendidos",
+      "soldValue": "{{ count }} pacotes",
+      "state": {
+        "CLOSING": "Fechando",
+        "CLOSED": "Fechado"
+      },
+      "replenish": "Ampliar cota",
+      "replenishFor": "Ampliar cota: {{ title }}",
+      "packages": "Pacotes a somar",
+      "packagesUnit": "pacotes",
+      "packagesHint": "Você vai somar {{ total }} créditos à cota.",
+      "packagesRequired": "Informe quantos pacotes quer somar.",
+      "packagesInvalid": "Informe um número inteiro de pacotes, de 1 a {{ max }}.",
+      "packagesExceeds": "Você vai somar {{ total }} créditos e o curso tem {{ available }} disponíveis. Reduza a quantidade de pacotes.",
+      "submit": "Ampliar",
+      "submitting": "Ampliando…",
+      "replenished": "Cota ampliada: mais {{ total }} créditos no Mercado.",
+      "replenishFailed": "Não conseguimos ampliar a cota. Tente novamente em alguns minutos.",
+      "empty": {
+        "title": "Ainda não há pacotes de créditos no Mercado",
+        "description": "Ao criar um pacote no Mercado, parte dos créditos do curso é reservada, e os alunos podem comprá-lo com moedas."
+      },
+      "loadError": {
+        "title": "Não conseguimos mostrar os pacotes",
+        "description": "Tente novamente em alguns minutos."
+      },
+      "forbidden": "Você não tem acesso aos pacotes do Mercado deste curso."
     }
   },
   "courseAiCredits": {
     "title": "Créditos",
-    "description": "Consulte os saldos e administre as atribuições de créditos dos seus alunos.",
+    "description": "Os créditos de IA do curso: quantos há, a quem você os deu e os pacotes no Mercado.",
     "studentTitle": "Créditos do aluno",
     "studentDescription": "Saldo atual, disponibilidade e histórico do aluno neste curso.",
     "readOnly": "Você pode consultar estes dados, mas não modificá-los.",
@@ -644,25 +913,28 @@
       "unknownName": "Nome do aluno não disponível",
       "namesUnavailable": "Não foi possível carregar os nomes. Os valores continuam disponíveis.",
       "cost": "Gasto no período (USD)",
-      "consumed": "Consumidos",
+      "consumed": "Usados",
       "domains": "Em quê",
       "moreDomains": "+{{ count }}",
       "alert": "Estado",
       "actions": "Ações",
-      "charge": "Carregar créditos",
-      "chargeFor": "Carregar créditos para {{ name }}",
+      "charge": "Dar créditos",
+      "chargeFor": "Dar créditos a {{ name }}",
       "noLimit": "Neste curso, os créditos não limitam o uso de IA.",
       "noMatches": "Nenhum aluno da lista corresponde à busca.",
-      "creditsTitle": "Créditos por aluno",
-      "allocated": "Atribuídos",
+      "creditsTitle": "Alunos",
+      "allocated": "Recebidos",
       "available": "Disponíveis",
       "noRecords": "Sem conta de créditos",
       "noRecordsValue": "—",
-      "noStudents": "Sem alunos para mostrar",
+      "noStudents": "Quando houver alunos ativos no curso, você verá aqui os créditos deles.",
       "status": {
         "overspent": "Gastou mais do que o atribuído"
       },
-      "noUsage": "Sem uso de IA no período"
+      "noUsage": "Sem uso de IA no período",
+      "accounting": "Saldo contábil",
+      "managedNote": "O curso está no modo gerenciado: o saldo contábil pode incluir Créditos congelados ou restritos, então não é o que cada aluno pode usar agora. Isso aparece no detalhe de cada aluno.",
+      "emptyTitle": "Ainda não há alunos"
     },
     "reservation": {
       "original": "Valor original",
@@ -673,7 +945,7 @@
       "students": "Alunos",
       "activity": "Atividade",
       "history": "Histórico",
-      "balanceTitle": "Saldo atual",
+      "balanceTitle": "Créditos do aluno",
       "balanceHint": "Saldo atual; não muda ao filtrar datas.",
       "exactBalance": "Detalhe exato do saldo",
       "exactHint": "Ver os valores com todas as casas decimais.",
@@ -696,14 +968,12 @@
       "updated": "Atualizado: {{ date }}"
     },
     "balance": {
-      "title": "Créditos do curso",
-      "hint": "Saldo atual de todas as contas de alunos.",
       "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos."
     },
     "administration": {
-      "title": "Distribuir créditos",
+      "title": "Dar créditos",
       "allocation": "Definir total atribuído",
-      "topUp": "Adicionar créditos",
+      "topUp": "Dar estes créditos?",
       "topUpDescription": "Soma a quantidade ao que cada aluno já tem atribuído.",
       "allocationDescription": "Substitui o total atribuído de cada aluno. Pode reduzi-lo até o mínimo que o consumo permite.",
       "amountAllocation": "Novo total atribuído por aluno",
@@ -712,15 +982,15 @@
       "confirmReason": "Motivo: {{ reason }}",
       "retryAllocation": "Revisar e tentar novamente a mesma atribuição",
       "operation": "Operação",
-      "amount": "Créditos a adicionar por aluno",
+      "amount": "Créditos por aluno",
       "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores. Exemplo: 50000.",
       "reason": "Comentários",
       "allocationHint": "Substitui o total de cada aluno selecionado; não se soma ao anterior. Selecionar todos inclui todo o curso, independentemente da busca ou da página.",
       "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
       "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
       "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
-      "review": "Revisar recarga",
-      "confirm": "Adicionar Créditos",
+      "review": "Revisar",
+      "confirm": "Dar créditos",
       "confirmAllocation": "O total atribuído de {{ count }} aluno(s) será definido em {{ credits }} créditos. Substitui a atribuição anterior.",
       "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
       "success": "Operação confirmada. Atualizando os saldos de créditos.",
@@ -732,7 +1002,7 @@
       "reasonRequired": "Em uma recarga, escreva um comentário.",
       "reasonTooLong": "Os comentários podem ter até {{ max }} caracteres.",
       "tooManyRecipients": "Você selecionou {{ count }} alunos e uma operação permite até {{ max }}. Escolha menos destinatários.",
-      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Ainda podem ser atribuídos {{ available }} créditos; revise a quantidade ou os destinatários.",
+      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Restam {{ available }} disponíveis; confira a quantidade ou os alunos.",
       "belowMinimum": "O total não pode ficar abaixo de {{ minimum }} créditos para este aluno: ele já os consumiu ou reservou.",
       "idempotencyConflict": "Esta operação ainda está sendo processada ou já foi registrada com outros dados. Aguarde alguns segundos e revise os saldos antes de tentar novamente.",
       "retryAfter": "Tente novamente em {{ seconds }} segundos.",
@@ -749,74 +1019,78 @@
       "searchPlaceholder": "Digite um nome",
       "noMatches": "Nenhum aluno ativo corresponde à busca.",
       "noStudents": "Ainda não há alunos ativos no curso. Alunos com a inscrição pendente não recebem créditos.",
-      "unconfiguredTitle": "Você ainda não pode distribuir créditos",
-      "unconfigured": "O curso ainda não tem orçamento de Créditos.",
+      "unconfiguredTitle": "Você ainda não pode dar créditos",
+      "unconfigured": "O curso ainda não tem créditos. Peça a um administrador que os atribua.",
       "moreMatches": "Há mais {{ count }}. Continue digitando para restringir.",
       "allChosen": "Todos os alunos ativos selecionados ({{ count }})",
       "moreSelected": "e mais {{ count }}",
       "remove": "Remover {{ name }}",
-      "incrementHint": "A mesma quantidade é adicionada a cada aluno selecionado. Selecionar todos inclui toda a turma, independentemente da busca ou página.",
-      "confirmIncrement": "{{ count }} destinatário(s) × {{ credits }} Créditos por aluno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "incrementHint": "A mesma quantidade é somada ao que cada aluno escolhido já tem. Escolher todos inclui o curso inteiro, independentemente da busca ou da página.",
+      "confirmIncrement": "{{ count }} aluno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
       "uncertain": "Uma operação aguarda confirmação e pode já ter sido aplicada. Tente novamente a mesma operação para recuperar o resultado. Destinatários, quantidade e motivo ficam protegidos.",
-      "retryOperation": "Revisar e tentar novamente a mesma recarga"
+      "retryOperation": "Revisar e tentar novamente a mesma recarga",
+      "unit": "créditos",
+      "clearSearch": "Limpar a busca",
+      "exceedsAvailable": "Você vai distribuir {{ total }} créditos e o curso tem {{ available }} disponíveis. Reduza a quantidade ou escolha menos alunos.",
+      "splitAll": "Distribuir tudo em partes iguais",
+      "splitSummary": "{{ count }} alunos × {{ credits }} = {{ total }} créditos · sobram {{ leftover }}",
+      "splitTooSmall": "Os {{ available }} créditos disponíveis não bastam para dar pelo menos 10 a cada um dos {{ count }} alunos.",
+      "splitTooMany": "O curso tem mais de {{ max }} alunos ativos: distribua por grupos, escolhendo até {{ max }} por vez.",
+      "splitReason": "Distribuição em partes iguais"
     },
     "refresh": "Atualizar dados",
     "pool": {
-      "title": "Orçamento da turma",
-      "total": "Orçamento total em Créditos",
-      "distributable": "Créditos disponíveis para distribuir",
-      "unconfigured": "O orçamento da turma ainda não está configurado. As recargas estão indisponíveis."
+      "title": "Créditos do curso",
+      "total": "Total",
+      "distributable": "Disponível",
+      "unconfigured": "Peça a um administrador que atribua créditos ao curso para poder distribuí-los.",
+      "allocated": "Distribuído",
+      "market": "No Mercado",
+      "unconfiguredTitle": "O curso ainda não tem créditos",
+      "loadError": "Não conseguimos mostrar os créditos do curso"
+    },
+    "discard": {
+      "title": "Sair sem enviar o que você escreveu?",
+      "message": "Há quantidades ou comentários não enviados. Se sair, eles serão perdidos.",
+      "confirm": "Sair e descartar",
+      "keepEditing": "Continuar editando"
+    },
+    "tabs": {
+      "balances": "Saldos",
+      "distribution": "Distribuição",
+      "institutional": "Créditos institucionais",
+      "contributions": "Aportes docentes"
     }
   },
   "myAiCredits": {
     "title": "Meus créditos de IA",
-    "description": "Quanto você ainda tem para usar a assistência com IA neste curso.",
-    "balanceTitle": "Seu saldo",
-    "available": "Disponíveis",
-    "availableHint": "Créditos que você ainda pode usar.",
-    "allocated": "Atribuídos",
-    "consumed": "Consumidos",
-    "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
-    "blocked": {
-      "INSUFFICIENT_BUDGET": "Enquanto você não tiver créditos, a assistência com IA não vai responder às suas perguntas. Peça à sua equipe docente que atribua mais créditos. Você pode continuar resolvendo e entregar normalmente.",
-      "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
-    },
+    "description": "Os créditos que você tem para usar o Tutor e o Agente de código neste curso.",
+    "balanceTitle": "Seus créditos",
+    "available": "Você tem",
+    "allocated": "Você recebeu",
+    "consumed": "Você usou",
     "updated": "Atualizado: {{ date }}",
-    "settling": "Alguns usos da assistência com IA ainda estão sendo confirmados: seu saldo pode mudar.",
     "history": {
       "title": "Seus movimentos",
-      "reserved": "Você tem {{ amount }} créditos reservados enquanto suas solicitações de IA são respondidas. Não são um consumo: ao terminar cada solicitação, é descontado só o que foi usado.",
       "empty": "Ainda não há movimentos.",
-      "today": "Hoje",
-      "yesterday": "Ontem",
-      "unit": "créditos",
       "filters": "Filtrar movimentos por data",
-      "emptyRange": "Não há movimentos nessas datas.",
-      "kinds": {
-        "allocation": "Atribuição do curso",
-        "topUp": "Recarga",
-        "usage": "Uso da assistência",
-        "refund": "Reembolso de créditos",
-        "extraCharge": "Cobrança adicional",
-        "confirmed": "Custo confirmado",
-        "reservation": "Reserva",
-        "other": "Movimento registrado"
-      },
-      "notes": {
-        "refund": "O uso custou menos do que o estimado",
-        "extraCharge": "O uso custou mais do que o estimado",
-        "confirmed": "Sem mudanças nos seus créditos"
-      }
+      "emptyRange": "Não há movimentos nessas datas."
+    },
+    "usage": {
+      "title": "Em que você usou seus créditos",
+      "caption": "Créditos usados por função",
+      "emptyTitle": "Você ainda não usou créditos",
+      "emptyDescription": "Quando você usar o Tutor ou o Agente de código, verá aqui em que os usou."
     }
   },
   "sectionDrawer": {
-    "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "title": "Editar seção",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "general": "Geral",
+      "rules": "Pré-requisitos",
+      "content": "Conteúdo e aparência"
     },
     "map": {
       "title": "Mapa",
@@ -824,14 +1098,12 @@
       "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
       "hint": "Se você não marcar nenhum, todos os grupos do roadmap poderão vê-la. As datas se aplicam aos grupos marcados.",
       "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
       "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
-      "title": "Reglas de la unidad",
+      "title": "Pré-requisitos (opcional)",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher.",

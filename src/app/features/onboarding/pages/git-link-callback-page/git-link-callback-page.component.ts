@@ -169,9 +169,12 @@ export class GitLinkCallbackPageComponent {
 
   /** Refresh writes claims from /me and would put the gate back if it ran last. */
   private finishOnboarding(): void {
-    if (primaryRole(this.tokenStore.roles()) === 'STUDENT') this.studentTour.queueAfterOnboarding();
+    const isStudent = primaryRole(this.tokenStore.roles()) === 'STUDENT';
+    if (isStudent) this.studentTour.queueAfterOnboarding();
     this.authService.patchOnboardingClaims();
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(
+      this.tokenStore.gitLinkRequired() && isStudent ? '/onboarding/equipo' : '/dashboard',
+    );
   }
 
   private fail(message: string): void {

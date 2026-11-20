@@ -1,6 +1,13 @@
 {
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviews": {
+      "failed": "Não foi possível carregar a revisão publicada",
+      "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
+    },
+    "run": {
+      "title": "Execução de testes"
+    },
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -122,6 +129,10 @@
         "title": "Esta tentativa ainda não tem revisão",
         "body": "A revisão aparece quando a tentativa é corrigida. As tentativas em andamento ou pendentes de correção não são revisadas."
       },
+      "awaitingAi": {
+        "title": "Sua tentativa já foi corrigida",
+        "body": "Falta concluir a avaliação do uso de IA. A nota, o feedback e o resultado das suas vidas aparecem juntos assim que ela terminar; costuma levar alguns segundos e pode demorar mais se o serviço de IA tiver problemas."
+      },
       "hidden": {
         "title": "Disponível quando o desafio encerrar",
         "body": "Este desafio mostra as notas e o detalhe da correção depois que fecha. Volte a olhar depois do encerramento."
@@ -220,7 +231,11 @@
       "short_functions": "Funções curtas e simples",
       "single_responsibility": "Responsabilidade única",
       "student_tests": "Testes escritos pelo aluno",
-      "text_count": "Contagem de texto no projeto"
+      "text_count": "Contagem de texto no projeto",
+      "aiPending": "A IA ainda está corrigindo este critério",
+      "aiNextAttempt": "Próxima tentativa: {{ time }}",
+      "strengths": "O que está bom",
+      "improvements": "O que melhorar"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Execução pendente",
@@ -233,6 +248,7 @@
       "loading": "Carregando os detalhes…",
       "failed": "Não foi possível carregar os detalhes",
       "failedBody": "Tente novamente para consultar os critérios e resultados disponíveis.",
+      "ruleGraded": "Este desafio é corrigido com o gabarito fixado pelo professor, sem um corretor técnico: não há detalhamento por critérios. O resultado de cada item está no detalhe da tentativa.",
       "unavailable": "Os detalhes não estão disponíveis: nenhum resultado por critério ou dimensão foi informado.",
       "labelsFailed": "Não foi possível carregar os nomes da rubrica fixada. Tente novamente.",
       "partialScore": "{{ score }} de 100",
@@ -335,7 +351,11 @@
         "generic": "O uso de IA desta tentativa não foi avaliado.",
         "withReason": "O uso de IA não foi avaliado: {{ reason }}.",
         "reasons": {
-          "NO_CHAT": "a tentativa não teve conversa com o tutor"
+          "NO_CHAT": "a tentativa não teve conversa com o tutor",
+          "NO_USABLE_TUTOR_RESPONSE": "o tutor não deu respostas que pudessem ser avaliadas",
+          "AI_NOT_ALLOWED": "o uso de IA não era permitido nesta tentativa",
+          "EVALUATION_FAILED": "a avaliação automática não pôde ser concluída",
+          "EVALUATION_TIMED_OUT": "a avaliação demorou demais e não foi concluída"
         }
       },
       "title": "Avaliação do uso de IA",
@@ -378,7 +398,10 @@
       "metadataFailedBody": "A entrega é recuperada separadamente. Tente novamente para carregar os detalhes do desafio e exibir o visualizador correspondente.",
       "submittedAt": "Entregue em",
       "elapsed": "Tempo entre a criação e a entrega da tentativa",
-      "version": "Versão entregue"
+      "version": "Versão entregue",
+      "copyVersion": "Copiar a versão entregue",
+      "copiedVersion": "Versão copiada",
+      "copyVersionError": "Não foi possível copiar a versão"
     },
     "code": {
       "disclosure": "Ver o código que você entregou",
@@ -401,9 +424,6 @@
         "placeholder": "Filtrar arquivos…",
         "clear": "Limpar filtro",
         "none": "Nenhum arquivo corresponde ao filtro."
-      },
-      "tree": {
-        "label": "Arquivos de entrega"
       },
       "noChanges": "A entrega não tem alterações em relação ao template inicial.",
       "truncated": "Nem todos os arquivos alterados são mostrados: a entrega é grande demais.",
@@ -428,14 +448,16 @@
       "loadingLines": "Carregando as linhas…",
       "review": {
         "label": "Revisão da entrega",
-        "none": "Nenhuma revisão pendente.",
         "pending": "Pendente",
-        "pendingOne": "Revisão pendente · {{ count }} comentário",
-        "pendingMany": "Revisão pendente · {{ count }} comentários",
-        "publish": "Publicar revisão",
-        "publishTitle": "Publicar revisão",
-        "publishConfirm": "Serão publicados {{ count }} comentários. Depois de publicados, não poderão mais ser editados.",
-        "publishConfirmEmpty": "A revisão será publicada sem comentários. Depois de publicada, não poderá mais ser editada.",
+        "tray": {
+          "pendingOne": "1 comentário não publicado",
+          "pendingMany": "{{ count }} comentários não publicados",
+          "title": "Comentários não publicados ({{ count }})",
+          "minimize": "Minimizar",
+          "region": "Comentários não publicados",
+          "publishing": "Publicando…",
+          "publish": "Publicar comentários"
+        },
         "summaryLabel": "Resumo (opcional)",
         "summaryHint": "Uma mensagem geral para toda a revisão.",
         "commentLine": "Comentar a linha {{ line }}",
@@ -468,16 +490,18 @@
           "conflictPublish": "A revisão não pode mais ser publicada. Recarregue a página.",
           "serviceDown": "O serviço de membros não está respondendo. Tente novamente em alguns instantes.",
           "failed": "Ocorreu um problema ao processar a revisão. Tente novamente.",
-          "regrade": {
-            "conflict": "Não foi possível corrigir de novo esta revisão. Revise a entrega e as sugestões antes de tentar de novo.",
-            "notFound": "A nova correção não está disponível por enquanto.",
-            "serviceDown": "O serviço de execução ou a entrega salva não estão disponíveis agora. Tente novamente em alguns minutos.",
-            "validation": "Escolha uma revisão publicada para corrigir de novo."
-          },
           "adjust": {
             "validation": "Revise a nota e o motivo.",
             "conflict": "Não é possível ajustar a nota desta tentativa: ainda não tem uma correção final ou o curso está encerrado.",
             "manualGrading": "A nota desta tentativa é dada pelo docente no Motor, então não é ajustada daqui.",
+            "criterionUnknown": "Um dos critérios enviados não pertence a esta tentativa. Recarregue a página e tente novamente.",
+            "criterionNotEditable": "Um dos critérios selecionados não pode ser editado nesta tentativa. Revise suas alterações.",
+            "dimensionNotEditable": "Uma das dimensões selecionadas não pode ser editada nesta tentativa. Revise suas alterações.",
+            "scoreOutOfRange": "Uma das pontuações ficou fora do intervalo permitido (0 a 100). Corrija antes de publicar.",
+            "scorePrecision": "Uma das pontuações tem mais de duas casas decimais. Deixe com no máximo duas decimais e tente novamente.",
+            "criteriaUnavailable": "O detalhamento por critérios não está disponível para esta tentativa. Recarregue a página ou use o ajuste global.",
+            "staleRevision": "A nota mudou enquanto você editava. Recarregue a página para ver a revisão atual antes de publicar.",
+            "criteriaDisabled": "A retificação por critérios não está habilitada no momento.",
             "serviceDown": "O serviço de membros não está respondendo. Veja a nota atual antes de tentar novamente.",
             "failed": "Não sabemos se a nota foi salva. Veja a nota atual antes de tentar novamente."
           }
@@ -485,32 +509,8 @@
         "readOnlyTeacher": "Código salvo com a entrega. Passe o cursor sobre uma linha e use + para comentá-la (Shift+clique em outra linha para um intervalo).",
         "deleteTitle": "Excluir comentário",
         "deleteConfirm": "O comentário é excluído da revisão. Não pode ser desfeito.",
-        "regrade": {
-          "action": "Corrigir novamente com sugestões",
-          "hint": "Publique uma revisão com pelo menos uma alteração sugerida para corrigir de novo a entrega com ela.",
-          "pending": "Corrigindo a entrega de novo com as sugestões…",
-          "completed": "Nota com sugestões: {{ quality }}/100",
-          "verdict": {
-            "passed": "Aprovado",
-            "notPassed": "Não aprovado"
-          },
-          "noCompile": "A entrega não compila com as sugestões aplicadas.",
-          "error": "A nova correção não pôde terminar. Tente de novo."
-        },
         "grade": {
-          "title": "Ajustar a nota (opcional)",
           "current": "Nota atual",
-          "none": "Nenhuma nota",
-          "regraded": "Nota com sugestões",
-          "useRegrade": "Usar esta nota",
-          "finalLabel": "Nota da solução (0 a 100)",
-          "finalHint": "É a nota antes das penalidades (por exemplo, atraso na entrega). Até duas casas decimais. Para publicar sem alterar a nota, deixe em branco a nota e o motivo.",
-          "reasonLabel": "Motivo da nota (opcional)",
-          "line": "Nota vigente: {{ quality }} (revisão {{ revision }})",
-          "lineWaived": "Nota vigente: {{ quality }} (revisão {{ revision }}, mínimos dispensados)",
-          "adjustAction": "Ajustar nota",
-          "adjustTitle": "Ajustar a nota",
-          "confirm": "Confirmar nota",
           "minimums": {
             "failedNotice": "Esta tentativa não cumpriu os mínimos obrigatórios do plano de correção. Se você só mudar a nota, o aluno continuará reprovado.",
             "waiveLabel": "Aprovar mesmo sem cumprir os mínimos obrigatórios",
@@ -521,17 +521,30 @@
           },
           "errors": {
             "quality": {
-              "required": "Insira a nota da solução ou apague também o motivo para publicar sem alterar a nota.",
               "invalid": "Insira uma nota de 0 a 100 com até duas casas decimais."
-            },
-            "reason": {
-              "tooLong": "O motivo é muito longo (máximo de 2.000 caracteres)."
             }
           },
           "integrity": {
             "title": "Nota 0 automática por uma interrupção da captura.",
             "message": "Foi aplicada uma nota 0 automática porque outra extensão do ambiente viu desabilitada a extensão que registra a atividade. Revise a evidência e, se for o caso, corrija a nota com “Ajustar nota”."
           }
+        },
+        "rectification": {
+          "discardTitle": "Descartar as alterações da rubrica?",
+          "discardMessage": "Você tem edições na rubrica sem publicar. Se alterar apenas a nota total, elas serão descartadas.",
+          "discardConfirm": "Descartar e alterar nota",
+          "reasonLabel": "Motivo da retificação",
+          "reasonRequired": "Informe o motivo da retificação.",
+          "belowMinimumTitle": "Confirmar retificação",
+          "belowMinimumMessage": "Esta retificação reprova a tentativa. Você confirma?",
+          "belowMinimumConfirm": "Publicar retificação",
+          "pending": "Retificação em andamento",
+          "publishTitle": "Publicar retificação",
+          "publishBody": "As alterações salvas da rubrica são publicadas. Primeiro se envia a nota e depois as explicações.",
+          "publishAction": "Publicar retificação",
+          "summaryDirect": "Nota final: {{ score }}",
+          "summaryScores": "Notas alteradas: {{ count }} · nota estimada {{ score }}",
+          "summaryFeedback": "Explicações editadas: {{ count }}"
         }
       }
     },
@@ -545,7 +558,7 @@
           "description": "Veja a nota e o resultado desta tentativa. A devolutiva, as marcas docentes e o código entregue estão nas abas seguintes."
         },
         "review": {
-          "title": "Revisão da entrega",
+          "title": "Devolutiva",
           "description": "A correção técnica, a avaliação do uso de IA e as marcas docentes são apresentadas separadamente: não significam a mesma coisa."
         },
         "delivery": {
@@ -558,58 +571,6 @@
         }
       }
     },
-    "gradingFeedback": {
-      "title": "Retorno automático",
-      "scope": "É escrita pelo avaliador configurado para o desafio. A nota do avaliador e a correção técnica são mostradas separadamente.",
-      "grade": "Nota do avaliador: {{ grade }}",
-      "teacherModified": "Revisada pela equipe docente",
-      "publishedAt": "Publicada em {{ date }}",
-      "draftBadge": "Rascunho não publicado",
-      "draftNotice": "O aluno continua vendo a última publicação. As alterações aparecem quando você publicar o rascunho.",
-      "openDraft": "Abrir rascunho",
-      "openDraftHint": "Você pode ajustar os textos e os comentários da devolutiva automática. O aluno não vê o rascunho.",
-      "emptyTitle": "Ainda não há uma devolutiva automática publicada",
-      "emptyBody": "Quando o avaliador terminar, a devolutiva aparece aqui com a nota, os critérios e os comentários.",
-      "summaryTitle": "Resumo",
-      "criteriaTitle": "Por critério",
-      "commentsTitle": "Comentários sobre o código",
-      "editorTitle": "Editar a devolutiva",
-      "summaryLabel": "Resumo geral",
-      "summaryHint": "Uma mensagem que enquadra todo o retorno.",
-      "commentBodyLabel": "Comentário",
-      "removeComment": "Remover comentário",
-      "willRemove": "Ele é removido durante a publicação.",
-      "undoRemove": "Mantê-lo",
-      "addCommentTitle": "Adicionar um comentário",
-      "addCommentHint": "O arquivo e as linhas são validados em relação à entrega salva.",
-      "noCriterion": "Observação geral",
-      "criterionField": "Critério",
-      "pathField": "Arquivo",
-      "pathPlaceholder": "src/Calculator.java",
-      "startLine": "Linha inicial",
-      "endLine": "Linha final",
-      "addComment": "Adicionar comentário",
-      "save": "Salvar alterações",
-      "publish": "Publicar",
-      "discard": "Descartar rascunho",
-      "cancel": "Cancelar",
-      "discardTitle": "Descartar o rascunho",
-      "discardBody": "Suas alterações privadas são descartadas. A devolutiva publicada não muda e o aluno continua vendo a mesma.",
-      "errors": {
-        "validation": "Revise o arquivo, as linhas e o comentário.",
-        "forbidden": "Você não tem permissão para revisar esta entrega.",
-        "notFound": "Não conseguimos encontrar entrega ou devolução. Recarregue a página.",
-        "conflictSave": "O rascunho não pôde ser salvo porque foi alterado durante a edição. Recarregue a página.",
-        "conflictPublish": "Não foi possível publicar: o rascunho precisa de pelo menos um comentário ou foi alterado durante a edição.",
-        "serviceDown": "O serviço de avaliação não responde. Tente novamente em alguns instantes.",
-        "failed": "A ação não pôde ser concluída. Tente novamente.",
-        "pathRequired": "Indique o arquivo do comentário.",
-        "bodyRequired": "Escreva o comentário antes de adicioná-lo.",
-        "startLine": "A linha de partida deve ser um número maior ou igual a 1.",
-        "endLine": "A linha final deve ser maior ou igual à inicial."
-      },
-      "requiredText": "Este texto não pode ficar vazio."
-    },
     "feedbackLanguage": {
       "note": "Explicação em {{ language }}",
       "names": {
@@ -619,6 +580,76 @@
       }
     },
     "resultBreakdown": {
+      "codeLinks": {
+        "add": "+ Comentário inline",
+        "menuLabel": "Escolha um comentário inline",
+        "empty": "Ainda não há comentários inline",
+        "draft": " (rascunho)",
+        "linkLabel": "Ver comentário",
+        "cardLabel": "Ver comentário em {{ file }}, linha {{ line }}",
+        "lineLabel": "Linha {{ line }}",
+        "cardHint": "Abrir comentário de avaliação"
+      },
+      "commentCode": "Comentar no código",
+      "addCodeComment": "Adicionar comentário no código",
+      "selectedCriterion": "Selecionado",
+      "editor": {
+        "save": "Salvar alterações",
+        "title": "Editar rubrica",
+        "feedback": "O que encontramos",
+        "contribution": "Pontuação contribuída",
+        "score": "Desempenho",
+        "scoreHint": "Arraste a barra ou digite o desempenho, de 0 a 100. A pontuação que ele soma é recalculada automaticamente.",
+        "feedbackText": "Texto que o aluno vê",
+        "scoreExact": "Desempenho exato",
+        "minimumMark": "Mín. {{ minimum }}",
+        "minimumHint": "Para aprovar este critério é preciso um desempenho de pelo menos {{ minimum }}.",
+        "passMark": "Aprova: {{ value }}",
+        "passHint": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho de pelo menos {{ value }} neste critério.",
+        "passHintAbove": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho acima de {{ value }} neste critério.",
+        "contributionOf": "de",
+        "scoreEstimate": "Desempenho estimado",
+        "belowMinimum": "Com este desempenho a tentativa ficaria reprovada",
+        "studentTitle": "Como o aluno vai ver",
+        "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
+        "range": "Insira uma pontuação entre 0 e {{ max }}.",
+        "cancel": "Cancelar",
+        "cancelTitle": "Descartar as alterações?",
+        "finalLabel": "Nota final",
+        "finalDirectHelp": "Informar uma nota diferente substitui o cálculo por critérios.",
+        "scoreOfCriterion": "Desempenho de {{ criterion }}",
+        "scoreValueText": "{{ score }} de 100",
+        "cancelBody": "As alterações deste critério não serão salvas.",
+        "cancelConfirm": "Descartar alterações",
+        "cancelKeep": "Continuar editando",
+        "draftCommentLinksWarning": "A explicação vincula comentários inline que ainda são rascunhos. Publique-os com \"Publicar comentários\" para que o aluno os veja.",
+        "unpublished": "Não publicado",
+        "unpublishedHelp": "Você salvou esta retificação, mas ela ainda não foi publicada: o aluno continua vendo a nota anterior.",
+        "disabledNotice": "A retificação por critérios e dimensões está temporariamente desabilitada.",
+        "scoreRequired": "Informe um aproveitamento entre 0 e 100.",
+        "scoreInvalid": "Informe um número válido para o aproveitamento.",
+        "scoreRange": "O aproveitamento deve estar entre 0 e 100.",
+        "scorePrecision": "Use no máximo duas casas decimais para o aproveitamento.",
+        "contributionRequired": "Informe a pontuação que contribui.",
+        "contributionInvalid": "Informe um número válido para a pontuação que contribui.",
+        "correctnessMinimumHint": "Abaixo de {{ minimum }}, as demais dimensões não somam.",
+        "correctnessBelowCapHint": "Abaixo do limite: as demais dimensões não somam.",
+        "cappedDimensionHint": "Não vai somar até que Corretude atinja o limite.",
+        "totalEstimateLabel": "Total estimado",
+        "staleSavedEdits": "As alterações salvas de {{ items }} não podem mais ser aplicadas na revisão atual. Revise antes de publicar.",
+        "feedbackUnavailable": "A explicação desta linha não pode ser editada por aqui.",
+        "sessionActionsLabel": "Ações da sessão de edição",
+        "cancelSessionBody": "As alterações desta sessão não serão salvas.",
+        "editingBannerTitle": "Você está editando as notas.",
+        "editingBannerBody": "As alterações modificam a nota e o detalhamento do aluno. Nada é publicado até você escolher Publicar retificação e o aluno não vê nenhuma alteração antes.",
+        "expandAll": "Expandir todas",
+        "collapseAll": "Recolher todas",
+        "autoFeedback": {
+          "none": "O critério não é atendido ({{ score }} de 100).",
+          "full": "O critério é atendido plenamente ({{ score }} de 100).",
+          "partial": "O critério é atendido parcialmente ({{ score }} de 100)."
+        }
+      },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
       "aiUse": {
@@ -633,14 +664,11 @@
         "name": "Avaliação",
         "weight": "Peso",
         "score": "Desempenho",
-        "contribution": "Pontuação que soma",
-        "xp": "XP"
+        "contribution": "Pontuação que soma"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Abaixo do mínimo",
-      "xpMissing": "XP não informado",
-      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Atinge o mínimo:",
       "capped": "Não soma",
       "state": {
@@ -655,6 +683,12 @@
       "whatIsEvaluated": "O que é avaliado",
       "howToScoreMore": "Como somar mais pontuação",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
+      "reason": {
+        "WEIGHT_ZERO": "Esta avaliação não soma à pontuação: a rubrica deu peso 0 a ela.",
+        "PARSE_FAILURE": "Não conseguimos ler todo o código entregue para analisá-lo, por isso esta avaliação pode ser parcial ou não ter pontuação.",
+        "STATIC_ANALYSIS_UNAVAILABLE": "A análise automática não esteve disponível para esta entrega.",
+        "NO_STATIC_ANALYZER": "Esta linguagem não tem análise automática, por isso esta avaliação não se aplica."
+      },
       "xpExact": "XP de cada linha antes dos ajustes e do multiplicador do item.",
       "showMore": "Ver mais {{ count }}",
       "lines": {
@@ -666,7 +700,10 @@
         "suiteNotApproved": "não aprovada",
         "avgTime": "Tempo médio de execução: {{ value }} ms.",
         "avgRam": "Memória média: {{ value }}.",
-        "timeouts": "{{ count }} casos esgotaram o tempo."
+        "timeouts": "{{ count }} casos esgotaram o tempo.",
+        "complexityMetrics": "Complexidade ciclomática (média por função): {{ cyclomatic }} · Aninhamento máximo: {{ nesting }}.",
+        "complexityClean": "Sem achados de complexidade.",
+        "styleClean": "Sem problemas nas verificações de estilo."
       },
       "components": {
         "title": "Componentes",
@@ -712,14 +749,68 @@
         "CUSTOM_CRITERIA": "Critérios que seu professor configurou para este desafio."
       },
       "total": {
+        "original": "Total original dos critérios",
         "quality": "Qualidade técnica",
         "criteria": "Resultado da correção"
       },
-      "rectified": {
-        "title": "A nota foi retificada depois desta correção",
-        "body": "O detalhamento mostra a correção original; a nota vigente é a do cabeçalho."
+      "originalScoreBefore": "Aproveitamento original {{ original }}, retificado para {{ current }}",
+      "originalContributionBefore": "Contribuição original {{ original }}, retificada para {{ current }}"
+    },
+    "rectification": {
+      "criteriaDisabled": {
+        "title": "Retificação por critérios desabilitada",
+        "body": "A retificação por critérios e dimensões está temporariamente desabilitada. Você ainda pode usar o ajuste global de nota, se disponível."
       },
-      "xpBelowMinimum": "Sem XP por ficar abaixo do mínimo"
+      "conflict": {
+        "title": "Não foi possível aplicar a retificação",
+        "body": "Não foi possível aplicar a retificação; a nota continua sendo a anterior."
+      },
+      "pending": {
+        "title": "Retificação em andamento",
+        "body": "Enviamos a retificação e a nota está sendo recalculada. Esta visualização será atualizada automaticamente assim que terminar.",
+        "timedOut": "Ainda não foi possível confirmar se a retificação terminou de ser aplicada. Consulte o status novamente para ver o resultado atualizado sem reenviar as alterações.",
+        "failed": "Não foi possível consultar o status da retificação. Mantivemos os dados anteriores; consulte o status novamente para ver se já foi aplicada."
+      },
+      "error": {
+        "title": "Não foi possível enviar a retificação"
+      },
+      "errors": {
+        "validation": "Revise as pontuações informadas e o motivo antes de publicar novamente.",
+        "forbidden": "Você não tem permissão para retificar a nota desta tentativa.",
+        "notFound": "Não encontramos a tentativa ou sua correção. Consulte a revisão novamente antes de tentar outra vez.",
+        "conflict": "Não é possível retificar a nota desta tentativa no estado atual. Verifique a revisão vigente antes de continuar.",
+        "manualGrading": "A nota desta tentativa é gerenciada manualmente, então não é retificada por critérios por aqui.",
+        "criterionUnknown": "Um dos critérios enviados não pertence a esta tentativa. Revise suas alterações antes de publicar novamente.",
+        "criterionNotEditable": "Pelo menos um dos critérios selecionados não pode ser editado nesta tentativa. Revise suas alterações.",
+        "dimensionNotEditable": "Pelo menos uma das dimensões selecionadas não pode ser editada nesta tentativa. Revise suas alterações.",
+        "scoreOutOfRange": "Uma das pontuações ficou fora do intervalo permitido (0 a 100). Corrija antes de publicar novamente.",
+        "scorePrecision": "Uma das pontuações tem mais de duas casas decimais. Deixe com no máximo duas decimais e tente novamente.",
+        "criteriaUnavailable": "O detalhamento por critérios não está disponível para retificar esta tentativa. Use o ajuste global de nota, se aplicável.",
+        "staleRevision": "Alguém retificou esta tentativa enquanto você editava. Já recarregamos a revisão vigente mantendo suas alterações locais para você decidir se deseja publicá-las.",
+        "criteriaDisabled": "A retificação por critérios está temporariamente desabilitada.",
+        "serviceDown": "Não foi possível se comunicar com o serviço neste momento. Suas alterações continuam aqui; tente novamente em alguns instantes.",
+        "failed": "Não foi possível confirmar se a retificação foi enviada. Veja a nota vigente antes de tentar novamente."
+      },
+      "actions": {
+        "retryGrade": "Tentar nota novamente",
+        "retryText": "Tentar explicação novamente"
+      },
+      "partial": {
+        "title": "Publicação parcial",
+        "gradeSubmittedTextFailed": "A retificação da nota foi enviada e está em andamento, mas não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações sem reenviar a nota.",
+        "gradeAppliedTextFailed": "A nota retificada já foi aplicada, mas não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações sem retificar a nota de novo.",
+        "textPublishedGradeFailed": "As explicações já foram publicadas, mas não conseguimos enviar a retificação da nota. Você pode tentar novamente apenas a nota.",
+        "textPublishedGradeStale": "As explicações já foram publicadas, mas alguém retificou a nota enquanto você editava. Confira a revisão vigente antes de publicar a nota novamente.",
+        "bothFailedTitle": "Não foi possível publicar a retificação",
+        "bothFailedBody": "Falharam tanto o envio da nota quanto a publicação das explicações. Mantivemos suas alterações para que você possa tentar cada parte novamente.",
+        "gradeConflictTextFailed": "Não foi possível aplicar a retificação da nota (a nota anterior continua valendo) e também não conseguimos publicar as explicações. Você pode tentar novamente apenas as explicações.",
+        "textPublishedGradeConflict": "As explicações já foram publicadas, mas não foi possível aplicar a retificação da nota; a nota anterior continua valendo."
+      },
+      "textErrors": {
+        "title": "Não foi possível publicar as explicações",
+        "conflict": "O rascunho ou a devolutiva publicada mudou enquanto você editava. Verifique o estado atual e tente novamente sem perder seus textos.",
+        "failed": "Não foi possível publicar as explicações no momento. Suas alterações continuam aqui; você pode tentar novamente."
+      }
     },
     "resultSummary": {
       "checksLabel": "Motivos do resultado",
@@ -733,7 +824,6 @@
       "pending": "Pendente",
       "experience": "Experiência",
       "xpUnit": "XP",
-      "xpRow": "+{{ value }} XP",
       "aiAdjustment": "Ajuste pelo uso de IA ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Ajuste pelo limite do desafio: {{ delta }} XP",
       "baseExperience": "XP base sem divisão por rubrica: {{ value }}",
@@ -808,6 +898,18 @@
       }
     },
     "outcome": {
+      "gradeCorrection": {
+        "badge": "Corrigida pelo professor",
+        "was": "antes {{ grade }}",
+        "prompt": "A correção automática deu a nota {{ score }}. Se você não concorda, pode alterá-la.",
+        "promptCorrected": "A nota {{ score }} já foi corrigida pelo professor. Você pode alterá-la de novo.",
+        "action": "Revisar correção",
+        "criteriaSubtitle": "· como a IA os avaliou",
+        "reasonHint": "Fica registrado com a correção; o aluno não o vê.",
+        "modal": {
+          "intro": "A correção automática deu {{ grade }}. Escreva a nota que você quer que ela tenha."
+        }
+      },
       "eyebrow": "Resultado da correção",
       "resultLabel": "Resultado",
       "rewardLabel": "Recompensa",
@@ -833,24 +935,35 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Itens",
-        "none": "Nenhum item foi utilizado",
+        "title": "Modificadores",
+        "none": "Sem modificadores",
         "activeOne": "{{ count }} ativo",
         "activeMany": "{{ count }} ativos",
-        "itemName": "Elixir da Sabedoria",
+        "itemName": "Potencializador de XP",
         "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "itemDetailCapped": "Boost de XP · x{{ multiplier }}. Não somou XP: você já alcançou o XP máximo do desafio. O item foi consumido mesmo assim.",
         "dailyName": "Sequência diária",
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Sequência de desafios",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "formula": "{{ criteria }} XP de critérios + {{ boosts }} XP de itens = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de critérios = {{ total }} XP",
+        "formulaAdjustment": "{{ criteria }} XP de critérios {{ sign }} {{ adjustments }} XP de ajustes = {{ total }} XP",
+        "formulaBoostsAdjustment": "{{ criteria }} XP de critérios + {{ boosts }} XP de itens {{ sign }} {{ adjustments }} XP de ajustes = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "Não se aplicam ao reprovar",
         "notAppliedFailed": "Itens não aplicados ao reprovar",
         "notAppliedLabel": "Sem itens aplicados",
         "discrepancy": "O total concedido ({{ total }} XP) inclui ajustes ou diferenças que não podem ser representados em segmentos individuais.",
         "otherAdjustment": "Outro ajuste de XP: {{ delta }} XP",
+        "lifeLossPenalty": "Penalidade por tentativas: vida perdida em uma tentativa anterior (−{{ percent }}%)",
+        "lifeLossPenaltySimple": "Penalidade por tentativas: vida perdida em uma tentativa anterior",
+        "recoveryPenalty": "Penalidade por recuperações (−{{ percent }}%)",
+        "recoveryPenaltySimple": "Penalidade por recuperações",
+        "retryPenalty": "Penalidade por novas tentativas ({{ count }} {{ unit }} · −{{ percent }}%)",
+        "retryPenaltySimple": "Penalidade por novas tentativas",
+        "retryOne": "nova tentativa",
+        "retryOther": "novas tentativas",
         "dailyGoalName": "Meta diária",
         "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} moedas",
         "coinItemName": "Boost de moedas",
@@ -864,6 +977,8 @@
       "bar": {
         "criteria": "Critérios",
         "boosts": "Boosts",
+        "adjustments": "Ajustes",
+        "penalties": "Penalidades",
         "total": "Total: {{ value }} XP",
         "totalOfMax": "Total: {{ value }} de {{ max }} XP",
         "aria": "Recompensa: {{ parts }}",
@@ -871,6 +986,7 @@
         "miniAria": "Critérios da tentativa. {{ parts }}",
         "goToCriterion": "Ir para o critério {{ name }} ({{ xp }} XP)",
         "goToBoost": "Ir para o boost {{ name }} (+{{ xp }} XP)",
+        "goToAdjustments": "Ir para os ajustes: {{ name }} ({{ xp }} XP)",
         "detailUnavailable": "Sem detalhe disponível"
       }
     },
@@ -936,6 +1052,66 @@
         "HIT_LIMITS": "Você esbarrou {{ count }} vezes nos limites do assistente. Veja o que este exercício permite para aproveitá-lo melhor.",
         "NO_AI_USED": "Você não usou o assistente nesta tentativa."
       }
-    }
+    },
+    "package": {
+      "title": "Pacote de entrega",
+      "commit": "Commit da entrega",
+      "commitSummary": "Commit {{ sha }}",
+      "tests": "Testes",
+      "testsSummary": "{{ passed }} de {{ total }} testes",
+      "failed": "Reprovados",
+      "skipped": "Ignorados",
+      "testsNote": "Mostramos só o resumo que a entrega informa: os testes não são executados daqui.",
+      "summaryFallback": "Detalhes da entrega congelada",
+      "desktopSummary": "Revisão no app de desktop",
+      "notAvailable": "—",
+      "loading": "Carregando o pacote da entrega...",
+      "errorTitle": "Não foi possível carregar o pacote da entrega",
+      "errorBody": "Os detalhes da entrega não estão disponíveis. Você pode continuar revisando o código e a correção.",
+      "emptyTitle": "Ainda não há uma entrega para revisar",
+      "emptyBody": "Quando o aluno entregar, o pacote de revisão ficará disponível aqui.",
+      "desktop": {
+        "title": "Revisão no app de desktop",
+        "action": "Ver no app de desktop",
+        "actionHint": "Abre a entrega no app de desktop com um código de uso único. A revisão não abre no navegador.",
+        "entryHint": "Abra esta entrega no app de desktop com um código de revisão e o comando para iniciar o modo de revisão.",
+        "actionInSentence": "Abrir a revisão",
+        "preparing": "Preparando a revisão...",
+        "preparingHint": "Estamos gerando o código para abrir a entrega no modo de revisão do app.",
+        "readyBody": "Tentamos abrir o app de desktop. Se não abriu, use “Abrir Desktop” com o código ou execute o comando abaixo.",
+        "codeLabel": "Código de revisão",
+        "copy": "Copiar o código",
+        "copied": "Código copiado",
+        "copyFailed": "Não foi possível copiar o código",
+        "validity": "Expira em",
+        "countdownLabel": "Tempo do código",
+        "open": "Abrir Desktop",
+        "download": "Baixar a entrega",
+        "helpTitle": "Comando para iniciar o app",
+        "helpHint": "Execute o comando do seu sistema: ele baixa o app Desktop e abre esta revisão com o código já carregado.",
+        "helpUnavailable": "O iniciador do app ainda não foi publicado. Enquanto isso, você pode revisar a entrega neste painel.",
+        "regenerate": "Gerar outro código",
+        "expiredTitle": "O código expirou",
+        "expiredBody": "Gere outro código para abrir a revisão de novo.",
+        "errorTitle": "Não foi possível preparar a revisão",
+        "announcementReady": "Código de revisão pronto.",
+        "announcementExpired": "O código de revisão expirou."
+      },
+      "errors": {
+        "generic": "Tente de novo em alguns minutos."
+      }
+    },
+    "provisional": {
+      "badge": "Nota provisória",
+      "body": "A parte de IA ainda está sendo corrigida; a nota é atualizada automaticamente."
+    },
+    "aiRetry": {
+      "action": "Tentar a IA agora",
+      "busy": "Tentando novamente…",
+      "region": "Correção com IA",
+      "done": "Pedido enviado: a IA corrige agora e a nota é atualizada automaticamente.",
+      "error": "Não foi possível pedir a nova tentativa da IA. Tente novamente em instantes."
+    },
+    "aiNotes": "Notas da IA para o docente"
   }
 }

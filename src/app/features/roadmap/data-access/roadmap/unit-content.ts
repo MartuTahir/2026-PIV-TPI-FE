@@ -331,6 +331,28 @@ export function visibleNodeNamesOf(
 }
 
 /**
+ * Names available to student rule explanations: visible units and subsections as well as
+ * visible nodes. A unit can be unfinished without concealing its name. Explicitly hidden
+ * section branches, however, must not reveal either their titles or their descendants.
+ * The supplied sections already belong to the student's selected cohort/group projection.
+ */
+export function visibleRuleNamesOf(
+  sections: readonly Section[],
+  progress: Progress | undefined,
+): Map<string, string> {
+  const visibleSections = (items: readonly Section[]): Section[] =>
+    items
+      .filter(section => section.visible !== false)
+      .map(section => ({ ...section, subsections: visibleSections(section.subsections ?? []) }));
+  const visible = visibleSections(sections);
+  const names = visibleNodeNamesOf(visible, progress);
+  for (const section of withSubsections(visible)) {
+    if (section.name.trim()) names.set(section.id, section.name);
+  }
+  return names;
+}
+
+/**
  * Merges every node of a unit, in the teacher's order, with the student's progress. A node with no
  * progress row reads as locked; a content node is also locked when its detail says so (HU-05).
  * Nodes marked with hidden === true (e.g., from on_unmet HIDDEN restriction) are filtered out (T-49.10).

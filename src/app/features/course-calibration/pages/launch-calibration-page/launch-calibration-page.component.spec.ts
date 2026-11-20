@@ -26,6 +26,7 @@ import { CalibrationRunsService } from '../../../admin/slices/13-golden-set-runs
 import { RubricTemplatesService } from '../../../admin/slices/21-rubric-templates/data-access/rubric-templates.service';
 import { platformCalibrationScope } from '../../../admin/slices/22-institutional-calibration/data-access/platform-authoring-scope';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { courseCalibrationScope } from '../../data-access/authoring-scope';
 import {
   CalibrationModelsService,
@@ -123,6 +124,8 @@ describe('LaunchCalibrationPageComponent', () => {
   let retire: Mock;
   let historyResource: FakeResource<Page<StabilityGroup>>;
   let models: FakeResource<CourseCalibrationModels>;
+  let termsResource: FakeResource<{ version: string; text: string }>;
+  let termsWhen: Mock;
   let metrics: Mock;
   let publishCorrections: Mock;
   let setsResource: FakeResource<typeof sets>;
@@ -149,6 +152,8 @@ describe('LaunchCalibrationPageComponent', () => {
       of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
     );
     toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
+    termsResource = resource({ version: 'v3', text: 'Tus datos viajan al proveedor.' });
+    termsWhen = vi.fn();
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
       providers: [
@@ -166,6 +171,15 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
         },
         { provide: CalibrationModelsService, useValue: { modelsResource: (): unknown => models } },
+        {
+          provide: FunctionModelsService,
+          useValue: {
+            personalKeyTermsResource: (when: () => boolean): typeof termsResource => {
+              termsWhen.mockImplementation(when);
+              return termsResource;
+            },
+          },
+        },
         {
           provide: CourseRubricsService,
           useValue: { templatesResource: (): unknown => resource({ items: [] }) },
@@ -788,6 +802,99 @@ describe('LaunchCalibrationPageComponent', () => {
       fixture.detectChanges();
       expect(metrics).toHaveBeenCalledTimes(4);
       expect(page.metricsError()).toBe(false);
+    });
+  });
+
+  describe('Calibrar con mi key', () => {
+    const withPersonal: CourseCalibrationModels = {
+      default_deployment_id: 'd2',
+      items: [
+        ...twoModels.items,
+        { id: 'pk1', provider_key: 'groq', model_id: 'llama', source: 'PERSONAL_KEY' },
+      ],
+    };
+    const section = (): HTMLElement | null =>
+      host().querySelector('app-calibrate-with-key section');
+    const acceptTerms = (): void => {
+      host()
+        .querySelector<HTMLInputElement>('app-calibrate-with-key generic-checkbox input')
+        ?.click();
+      fixture.detectChanges();
+    };
+    const keyButton = (): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(
+        'app-calibrate-with-key .actions generic-button button',
+      )!;
+
+    it('doesNotShowTheOptionNorReadTheTermsWithoutPersonalKeys', () => {
+      create();
+
+      expect(section()).toBeNull();
+      expect(page.personalOptions()).toEqual([]);
+      expect(termsWhen()).toBe(false);
+    });
+
+    it('keepsThePersonalModelsOutOfThePlatformPicker', () => {
+      create({}, true, withPersonal);
+
+      expect(page.models.options().map(option => option.id)).toEqual(['d1', 'd2']);
+      expect(page.personalOptions().map(option => option.id)).toEqual(['pk1']);
+      expect(section()).not.toBeNull();
+      expect(termsWhen()).toBe(true);
+    });
+
+    it('startsTheRunWithFundingTeacherKey_theModelOfTheKeyAndTheAcceptedTerms', () => {
+      create({}, true, withPersonal);
+      expect(keyButton().disabled).toBe(true);
+
+      acceptTerms();
+      keyButton().click();
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'pk1', {
+        personalDeploymentId: 'pk1',
+        acceptTermsVersion: 'v3',
+      });
+      expect(toast.success).toHaveBeenCalledWith('Calibración iniciada. Tarda unos minutos.');
+      expect(page.launchingWithKey()).toBe(false);
+    });
+
+    it('doesNotStartWithKeyWhenTheModelIsNotOneOfTheTeacherKeys', () => {
+      create({}, true, withPersonal);
+
+      page.launchWithKey({ personalDeploymentId: 'd1', acceptTermsVersion: 'v3' });
+
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('asksForTheTermsAgainWhenTheServerRefusesThemAndReadsThemAgain', () => {
+      create({}, true, withPersonal);
+      start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { code: 'LLM_PERSONAL_KEY_TERMS_REQUIRED' },
+            }),
+        ),
+      );
+      acceptTerms();
+
+      keyButton().click();
+      fixture.detectChanges();
+
+      expect(page.termsRefused()).toBe(true);
+      expect(termsResource.reload).toHaveBeenCalled();
+      expect(host().textContent).toContain('Tenés que aceptar los términos');
+      expect(keyButton().disabled).toBe(true);
+    });
+
+    it('theNormalLaunchKeepsItsFiveArgumentsAndNoFunding', () => {
+      create({}, true, withPersonal);
+
+      page.launch();
+
+      expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd2');
     });
   });
 });

@@ -19,7 +19,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericInput,
   GenericConfirmModal,
   GenericPopover,
@@ -70,7 +69,6 @@ interface DeviceRow {
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
     GenericPopover,
@@ -82,7 +80,7 @@ interface DeviceRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trusted-devices-card.component.html',
-  styleUrl: './trusted-devices-card.component.css',
+  styleUrls: ['./trusted-devices-card.component.css', '../../../../shared/ui/security-row.css'],
 })
 export class TrustedDevicesCardComponent {
   private readonly i18n = inject(I18nPort);

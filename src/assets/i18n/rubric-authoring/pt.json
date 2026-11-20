@@ -366,6 +366,59 @@
       "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
       "generic": "Verifique esta informação."
     },
+    "gradingKey": {
+      "chip": {
+        "personal": "Corrige: sua key ({{ model }})",
+        "other": "Corrige: a key de outro docente do curso",
+        "organization": "Corrige: a key da organização",
+        "useMine": "Usar minha key",
+        "change": "Alterar",
+        "loading": "Procurando qual key corrige…",
+        "unknown": "Não conseguimos saber qual key corrige.",
+        "region": "Key que corrige as avaliações de IA"
+      },
+      "issue": {
+        "suspended": "Sua key está suspensa: corrige a da organização.",
+        "unavailable": "Sua key não está disponível: corrige a da organização.",
+        "notAllowed": "O modelo da sua key não é mais permitido para corrigir: corrige a da organização."
+      },
+      "callout": {
+        "title": "As avaliações de IA são corrigidas pela key da organização",
+        "body": "Você pode usar sua própria key para corrigi-las, sem sair do editor."
+      },
+      "drawer": {
+        "title": "Key para corrigir",
+        "subtitle": "Escolha a key e o modelo que corrigem as avaliações de IA deste curso.",
+        "step": "Passo {{ current }} de {{ total }}",
+        "keyLabel": "Sua key",
+        "noKeys": "Você ainda não adicionou nenhuma key.",
+        "keysLoadError": "Não conseguimos carregar suas keys. Tente de novo.",
+        "addKey": "Adicionar uma key",
+        "modelLabel": "Modelo",
+        "modelPlaceholder": "Escolha um modelo",
+        "modelsLoading": "Procurando os modelos da sua key…",
+        "modelsError": "Não conseguimos consultar os modelos desta key.",
+        "noModels": "Esta key não oferece nenhum modelo admitido para corrigir.",
+        "termsTitle": "Termos de uso dos dados",
+        "termsLoading": "Carregando os termos…",
+        "termsError": "Não conseguimos carregar os termos. Tente de novo.",
+        "accept": "Li e aceito os termos",
+        "next": "Próximo",
+        "back": "Voltar",
+        "activate": "Ativar para este curso",
+        "activating": "Ativando…",
+        "activated": "Sua key foi ativada para corrigir",
+        "keyAdded": "Sua key foi adicionada"
+      },
+      "errors": {
+        "notAllowed": "Este modelo não é permitido para corrigir; escolha outro.",
+        "termsChanged": "Os termos mudaram. Leia-os de novo e aceite-os para continuar.",
+        "replaceTitle": "Outro docente já ativou sua key neste curso",
+        "replaceBody": "Se continuar, sua key substitui a dele para corrigir.",
+        "replace": "Substituir a key dele",
+        "generic": "Não conseguimos ativar sua key. Tente de novo."
+      }
+    },
     "gradingPlan": {
       "title": "Plano de avaliação",
       "intro": "Um só plano com o que o sistema corrige e o que a IA corrige. Os pesos são percentuais da nota final e precisam somar exatamente 100%. Ao salvar, é criada uma versão candidata: ela é ativada sozinha se nenhuma avaliação de IA estiver esperando que você aprove o prompt dela.",

@@ -62,10 +62,12 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: withI18n(
       [
         'accounting',
+        'attempt-launch',
         'challenges-misc',
         'community',
         'courses',
         'evidence-panel',
+        'practical-authoring-v2',
         'practical-review',
         'rubric-authoring',
         'sql-attempt',
@@ -97,6 +99,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     canDeactivate: [unsavedChangesGuard],
     loadComponent: withI18n(
       [
+        'admin',
         'auto-grading',
         'challenge-form',
         'challenges-misc',

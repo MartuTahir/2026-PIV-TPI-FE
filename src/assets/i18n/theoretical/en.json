@@ -364,7 +364,7 @@
         "noKeyNote": "The correct answer is not shown for now.",
         "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
-        "feedback": "Your teacher's feedback",
+        "feedback": "Why you got this grade",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
@@ -419,7 +419,7 @@
       "practice": {
         "title": "Practice challenge",
         "backHome": "Back to home",
-        "banner": "Practice — it does not count toward your course. It gives no XP or coins and costs no lives.",
+        "backCourse": "Back to the course",
         "resultNote": "In a real challenge, passing earns you XP and coins. Nothing was credited here: it is only so you can get to know the screen.",
         "restart": "Try again"
       },
@@ -689,6 +689,8 @@
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "noSectionMaterialTitle": "This section has no material that AI can read",
+      "noSectionMaterial": "The recovery only uses the contents of this section, whether documents, repositories, videos or links. Add readable material or wait for it to finish processing.",
       "progressLabel": "Progress of the quiz creation",
       "steps": {
         "requesting": "Sending the request",
@@ -700,6 +702,9 @@
       },
       "cancel": "Cancel",
       "cancelHint": "If you cancel, the generator keeps working on the request and you can pick it up from \"Your requests\".",
+      "autoPreparing": "Preparing a proposal from the section contents…",
+      "autoAdjusting": "The material ran short; adjusting the number of questions…",
+      "autoRetry": "Retry",
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",

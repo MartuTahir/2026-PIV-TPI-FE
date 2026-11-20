@@ -546,7 +546,7 @@
         "areas": {
           "0": {
             "title": "Curso",
-            "body": "El curso del que ves a los alumnos o, si tu cuenta lo permite, toda la plataforma."
+            "body": "El curso del que ves a los alumnos."
           },
           "1": {
             "title": "Resumen de riesgo",
@@ -822,7 +822,7 @@
           },
           "1": {
             "title": "Asigná el modelo",
-            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente no tiene un modelo propio, usa el del Tutor."
+            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente del curso no tiene un modelo asignado, queda apagado."
           },
           "2": {
             "title": "Proponé un evaluador",

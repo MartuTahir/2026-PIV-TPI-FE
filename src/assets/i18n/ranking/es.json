@@ -27,12 +27,11 @@
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
       "fieldsTitle": "Datos de los compañeros",
-      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. El nombre y el avatar de los compañeros no se muestran nunca: cada alumno solo se identifica a sí mismo. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
       "fieldVisible": "Visible",
       "fieldHidden": "Difuminado",
       "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
       "field": {
-        "name": "Nombre y avatar",
         "level": "Nivel",
         "xp": "Puntaje (XP o nota)",
         "badges": "Insignias",
@@ -206,6 +205,7 @@
         "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
       },
       "goToMyPosition": "Ir a mi puesto",
+      "placeOrdinal": "{{ n }}.º",
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en el curso",

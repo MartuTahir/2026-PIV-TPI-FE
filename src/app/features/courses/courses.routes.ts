@@ -284,6 +284,7 @@ export const COURSES_ROUTES: Routes = [
             'challenge-form',
             'challenge-node-create',
             'challenges-misc',
+            'courses',
             'entity-editor',
             'graph-editor',
             'manual-correction',
@@ -316,6 +317,7 @@ export const COURSES_ROUTES: Routes = [
             'challenge-form',
             'challenge-node-create',
             'challenges-misc',
+            'courses',
             'entity-editor',
             'graph-editor',
             'manual-correction',
@@ -349,6 +351,7 @@ export const COURSES_ROUTES: Routes = [
             'challenge-form',
             'challenge-node-create',
             'challenges-misc',
+            'courses',
             'entity-editor',
             'graph-editor',
             'manual-correction',
@@ -381,6 +384,7 @@ export const COURSES_ROUTES: Routes = [
             'challenge-form',
             'challenge-node-create',
             'challenges-misc',
+            'courses',
             'entity-editor',
             'graph-editor',
             'manual-correction',
@@ -573,6 +577,15 @@ export const COURSES_ROUTES: Routes = [
         // «Marcar como leído» registers the reading through the roadmap store.
         providers: provideRoadmapEditor(),
       },
+      {
+        path: 'general/interactive/:contentId',
+        title: titleOf('courses.interactiveHtml.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+        providers: provideRoadmapEditor(),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',
@@ -649,7 +662,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'repositories/:contentId',
         title: titleOf('courses.repository.routeTitle'),
-        loadComponent: withI18n(['courses'], () =>
+        loadComponent: withI18n(['community', 'courses'], () =>
           import('./pages/repository-viewer-page/repository-viewer-page.component').then(
             m => m.RepositoryViewerPageComponent,
           ),
@@ -789,6 +802,8 @@ export const COURSES_ROUTES: Routes = [
             'requirements-picker',
             'roadmap-misc',
             'rubric-authoring',
+            'theory-bank',
+            'theory-bank-ui',
           ],
           () =>
             import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
@@ -889,6 +904,14 @@ export const COURSES_ROUTES: Routes = [
             ),
           },
           {
+            path: 'exit/:classId',
+            title: () => inject(I18nPort).t('courses.attendance.start.qrExit.title'),
+            loadComponent: () =>
+              import('./pages/attendance/attendance-exit-page/attendance-exit-page.component').then(
+                m => m.AttendanceExitPageComponent,
+              ),
+          },
+          {
             path: 'history',
             title: () => inject(I18nPort).t('breadcrumb.attendanceHistory'),
             loadComponent: withI18n(['courses'], () =>
@@ -949,10 +972,20 @@ export const COURSES_ROUTES: Routes = [
         ),
       },
       {
+        // The student's notebook: the course agent answering only from the sources they choose.
+        path: 'notebook',
+        title: titleOf('courses.notebook.pageTitle'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-notebook-page/course-notebook-page.component').then(
+            m => m.CourseNotebookPageComponent,
+          ),
+      },
+      {
         path: 'my-ai-credits',
         title: titleOf('myAiCredits.title'),
         canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
-        loadComponent: withI18n(['admin', 'courses', 'courses-misc'], () =>
+        loadComponent: withI18n(['admin', 'courses-misc'], () =>
           import('./pages/my-ai-credits-page/my-ai-credits-page.component').then(
             m => m.MyAiCreditsPageComponent,
           ),
@@ -1063,6 +1096,7 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: withI18n(
               [
                 'challenges-misc',
+                'courses',
                 'manual-correction',
                 'my-quiz',
                 'theoretical',
@@ -1084,6 +1118,7 @@ export const COURSES_ROUTES: Routes = [
               [
                 'challenge-form',
                 'challenges-misc',
+                'courses',
                 'manual-correction',
                 'my-quiz',
                 'theoretical',
@@ -1105,6 +1140,7 @@ export const COURSES_ROUTES: Routes = [
               [
                 'challenge-form',
                 'challenges-misc',
+                'courses',
                 'manual-correction',
                 'my-quiz',
                 'theoretical',
@@ -1123,7 +1159,7 @@ export const COURSES_ROUTES: Routes = [
             path: IMPORT_QUESTIONS_PATH,
             title: () => inject(I18nPort).t('theoryBankUi.import.title'),
             loadComponent: withI18n(
-              ['theoretical', 'theory-bank', 'theory-bank-ui', 'theory-form'],
+              ['courses', 'theoretical', 'theory-bank', 'theory-bank-ui', 'theory-form'],
               () =>
                 import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
                   m => m.QuestionImportPageComponent,
@@ -1537,6 +1573,22 @@ export const COURSES_ROUTES: Routes = [
             ],
           },
         ],
+      },
+      // What the course offers to the students' own keys: the same panel as the Backoffice, for
+      // the providers and models the organization enabled.
+      {
+        path: 'ai-consumption/student-keys',
+        title: titleOf('courses.routes.studentKeys.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component').then(
+            m => m.CohortAiStudentKeysPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.studentKeys.title',
+          description: 'courses.routes.studentKeys.description',
+          section: 'student-keys',
+        },
       },
       {
         path: 'ai-consumption/credits/students/:studentId',

@@ -513,6 +513,7 @@
       "inUsePlatform": "The template is in use: it is being calibrated or it is the one in your organization's calibration profile."
     },
     "newCases": {
+      "updateTemplate": "Update the text to copy",
       "intro": "New cases for «{{ name }}». The rubric does not change.",
       "count": "How many cases?",
       "whoLabel": "Who writes the conversations?",

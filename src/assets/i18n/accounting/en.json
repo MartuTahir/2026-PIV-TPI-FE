@@ -15,6 +15,10 @@
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "archivedTitle": "This course's economy is closed",
+      "archivedDescription": "It closed when the course was archived: items can no longer be bought, equipped or used here.",
+      "allArchivedTitle": "Your courses' economy is closed",
+      "allArchivedDescription": "It closed when your courses were archived: items can no longer be bought, equipped or used. Once you enroll in another course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
       "backToWallet": "Back to wallet",
@@ -122,6 +126,7 @@
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
+      "freeUnitsOne": "1 free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
       "saving": "Saving your backpack...",
@@ -193,6 +198,7 @@
     "panel": {
       "title": "Backpack",
       "items": "{{ count }} items",
+      "itemsOne": "1 item",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
       "reserved": "{{ count }} in use by a challenge",
@@ -329,7 +335,8 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "POST_PASS_REPEAT": "Repeat, no XP"
+          "POST_PASS_REPEAT": "Repeat, no XP",
+          "MARKET_CHEST": "XP prize of a chest"
         },
         "otherXp": "Other XP movement"
       },
@@ -387,7 +394,6 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
-    "carousel": {},
     "itemLedger": {
       "title": "Item movements",
       "empty": "You have not bought or used items in this course yet.",
@@ -722,6 +728,8 @@
     "help": "What happens to the items of the attempt",
     "enteredTitle": "You entered with these items",
     "reservedItem": "Reserved item",
+    "stateUnknown": "We could not check the state of the items.",
+    "retry": "Retry",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
@@ -737,10 +745,15 @@
     }
   },
   "attemptRewards": {
+    "staffLifeLost": "Lives were deducted for this attempt",
+    "staffLifeKept": "No lives lost",
+    "staffLifeGained": "The attempt recovered lives",
+    "staffLifeUnknown": "The life outcome could not be confirmed",
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
+    "lifeGained": "You gained lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life",
     "accountError": "We could not load your current lives."

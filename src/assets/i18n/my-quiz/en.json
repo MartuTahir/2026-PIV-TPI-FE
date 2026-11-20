@@ -1,5 +1,93 @@
 {
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "You have not added questions yet",
+      "emptyHint": "You need at least one to publish the challenge.",
+      "emptyMissing": "Add at least one question to go on.",
+      "add": {
+        "label": "Add questions",
+        "write": "Write",
+        "bank": "Bank",
+        "ai": "AI"
+      },
+      "panel": {
+        "title": "Add questions",
+        "subtitle": "Pick as many as you want and add them to the challenge together.",
+        "close": "Close the questions panel",
+        "tabsLabel": "How to add questions",
+        "picked": "Picked ({{ count }})",
+        "pickedNone": "None yet",
+        "view": "View",
+        "category": "Category (optional)",
+        "noCategory": "No category",
+        "noCategoriesHint": "You don't have categories yet. You can create one here without leaving the form.",
+        "origin": {
+          "write": "Write",
+          "bank": "Bank",
+          "ai": "AI"
+        },
+        "removePicked": "Remove «{{ statement }}» from the picked ones",
+        "cancel": "Cancel",
+        "confirm": "Add to the challenge ({{ count }})",
+        "type": "Question type",
+        "typesHint": "{{ count }} types: {{ some }} and more.",
+        "writeHint": "It joins the list and the form is cleared.",
+        "written": "Added to the picked ones. The form is clear for the next one.",
+        "addQuestion": "Add this question",
+        "selectAll": "Select all",
+        "bankTotal": "{{ count }} questions in the bank",
+        "aiSummary": "{{ count }} drafts generated",
+        "aiAgain": "Change and generate others",
+        "drafts": "Drafts ({{ count }})",
+        "draftsHint": "Review them before adding them",
+        "draftBadge": "Draft",
+        "discard": {
+          "title": "Discard the picked questions?",
+          "message": "What you picked or wrote in this panel will not be added to the challenge.",
+          "confirm": "Discard",
+          "stay": "Keep picking"
+        }
+      },
+      "points": "Points",
+      "rowMenu": "Actions of question {{ position }}",
+      "lockPoints": "Fix points",
+      "unlockPoints": "Release points",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "scoreLabel": "Score assigned",
+      "pointsMissing": "The points must add up to {{ total }}. {{ amount }} missing: assign them or use «Split evenly».",
+      "answer": {
+        "title": "How it is answered",
+        "navigation": {
+          "label": "Navigation",
+          "free": "Free",
+          "forward": "Sequential",
+          "freeHint": "They can go back and change their answers.",
+          "forwardHint": "Each answer is locked when moving to the next one."
+        },
+        "order": {
+          "label": "Question order",
+          "same": "Same for everyone",
+          "random": "Random",
+          "sameHint": "Everyone sees the order you loaded them in.",
+          "randomHint": "Each student sees them in their own order."
+        },
+        "perStudent": {
+          "label": "Questions per student",
+          "all": "All",
+          "draw": "Draw",
+          "allHint": "Each student gets every question.",
+          "drawHint": "Each student gets a different selection, in random order."
+        },
+        "correction": {
+          "label": "Correction",
+          "end": "When finished",
+          "never": "Do not show",
+          "endHint": "Otherwise, the student only sees their grade.",
+          "neverHint": "The student only sees their grade."
+        }
+      }
+    },
     "readOnly": {
       "title": "Read-only quiz",
       "description": "You can view this version and its history, but cannot change the challenge."
@@ -105,6 +193,7 @@
       "clearFilters": "Clear filters",
       "selectQuestion": "Mark to add: {{ statement }}",
       "addOne": "Add to quiz",
+      "clearChecked": "Clear all marks",
       "addCheckedNone": "Mark questions to add several",
       "addChecked": "Add {{ count }} marked",
       "questionsNoun": "questions",
@@ -434,8 +523,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {}
+      "blockedTitle": "It cannot be saved yet"
     },
     "aiPending": {
       "title": "{{ count }} AI questions are still to review",

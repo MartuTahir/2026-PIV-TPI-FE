@@ -15,6 +15,7 @@ import {
   formatReviewPoints,
   questionTypeTone,
   reviewContentStatus,
+  reviewInheritedRuleRows,
   reviewRuleRows,
   reviewTimeLimit,
 } from './challenge-review-summary';
@@ -210,5 +211,49 @@ describe('reviewRuleRows', () => {
       label: `${rules}.late`,
       value: `${rules}.latePenalty {"percent":20}`,
     });
+  });
+});
+
+describe('linked-challenge review copy', () => {
+  for (const gradingMode of ['AUTOMATIC', 'MANUAL', 'MIXED'] as const) {
+    it('translates ' + gradingMode + ' instead of exposing its enum', () => {
+      const rows = reviewInheritedRuleRows(settings({ gradingMode }), '60', t);
+      expect(rows[2].value).toBe('challengeSettings.options.gradingMode.' + gradingMode);
+    });
+  }
+  for (const scoreRounding of ['HALF_UP', 'DOWN', 'NONE'] as const) {
+    it('translates rounding ' + scoreRounding, () => {
+      expect(reviewInheritedRuleRows(settings({ scoreRounding }), '60', t)[1].value).toBe(
+        'challengeSettings.options.scoreRounding.' + scoreRounding,
+      );
+    });
+  }
+  for (const thresholdInclusive of [true, false]) {
+    it('explains equality at the configured threshold: ' + thresholdInclusive, () => {
+      expect(reviewInheritedRuleRows(settings({ thresholdInclusive }), '60', t)[0].value).toBe(
+        'challengeCreate.rules.' +
+          (thresholdInclusive ? 'thresholdAtLeast' : 'thresholdOver') +
+          ' {"value":"60"}',
+      );
+    });
+  }
+  for (const onTimeLimit of ['SUBMIT', 'CLOSE', 'MARK_LATE'] as const) {
+    it('translates time-limit action ' + onTimeLimit, () => {
+      expect(reviewInheritedRuleRows(settings({ onTimeLimit }), '60', t)[3].value).toBe(
+        'challengeSettings.options.onTimeLimit.' + onTimeLimit,
+      );
+    });
+  }
+  it('keeps zero rewards and distinguishes an absent timeout', () => {
+    const rows = reviewInheritedRuleRows(settings({ coins: 0, onTimeLimit: null }), '60', t);
+    expect(rows[3].value).toBe('challengeNodeCreate.review.none');
+    expect(rows[5].value).toBe(0);
+  });
+  it('uses the singular when drawing the only available question', () => {
+    expect(
+      reviewContentStatus(t, { state: 'configured', count: 1, draw: 1, total: '100' }).detail,
+    ).toBe(
+      'challengeNodeCreate.review.content.configured.detailDrawOne {"draw":1,"count":1,"total":"100"}',
+    );
   });
 });

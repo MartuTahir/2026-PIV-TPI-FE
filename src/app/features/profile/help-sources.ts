@@ -26,4 +26,8 @@ export const PROFILE_HELP_SOURCES: Readonly<Record<keyof typeof PROFILE_HELP_TOP
       'profile.professor.lead and profile.whitelistRequest.sent in src/assets/i18n/es.json',
       'profile.whitelistRequest.errors.institutional in src/assets/i18n/es.json',
     ],
+    gitCredentials: [
+      'profile.gitCredentials.intro in src/assets/i18n/es.json',
+      'approved by user in .orch/context.md',
+    ],
   };

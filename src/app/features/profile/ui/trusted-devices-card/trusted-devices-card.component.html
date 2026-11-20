@@ -1,21 +1,27 @@
-<generic-card>
-  <section class="stack" aria-labelledby="trusted-devices-title" [attr.aria-busy]="busy()">
-    <div class="title-row">
-      <h2 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h2>
-      <app-help-hint [topic]="help.trustedDevices" />
-      @if (list()) {
-        <generic-button
-          class="revoke-all"
-          variant="secondary"
-          size="sm"
-          [disabled]="busy() || rows().length === 0"
-          (click)="askAll()"
-        >
-          {{ 'profile.trustedDevices.revokeAll' | t }}
-        </generic-button>
-      }
+<section
+  class="srow"
+  [class.stacked]="rows().length > 0"
+  aria-labelledby="trusted-devices-title"
+  [attr.aria-busy]="busy()"
+>
+  <div class="srow-label">
+    <h3 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h3>
+    <app-help-hint [topic]="help.trustedDevices" />
+  </div>
+  @if (rows().length > 0) {
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="secondary"
+        size="sm"
+        [disabled]="busy()"
+        (click)="askAll()"
+      >
+        {{ 'profile.trustedDevices.revokeAll' | t }}
+      </generic-button>
     </div>
-
+  }
+  <div class="srow-body body">
     @if (loadFailed() && !list()) {
       <generic-callout tone="danger" [title]="'profile.trustedDevices.loadErrorTitle' | t">
         {{ 'profile.trustedDevices.loadErrorText' | t }}
@@ -32,7 +38,7 @@
         <generic-callout tone="info">
           {{ 'profile.trustedDevices.disabledByAdmin' | t }}
         </generic-callout>
-      } @else {
+      } @else if (rows().length > 0) {
         <generic-text size="sm">
           {{ 'profile.trustedDevices.maxHint' | t: { max: list()?.maxDevices ?? 0 } }}
         </generic-text>
@@ -50,10 +56,10 @@
       }
 
       @if (rows().length === 0) {
-        <generic-empty-state
-          [title]="'profile.trustedDevices.emptyTitle' | t"
-          [description]="'profile.trustedDevices.emptyText' | t"
-        />
+        <p class="empty">
+          <span class="empty-title">{{ 'profile.trustedDevices.emptyTitle' | t }}</span>
+          <span class="empty-hint">{{ 'profile.trustedDevices.emptyText' | t }}</span>
+        </p>
       } @else {
         <ul class="devices" [attr.aria-label]="'profile.trustedDevices.listLabel' | t">
           @for (row of rows(); track row.device.id) {
@@ -171,8 +177,8 @@
         </ul>
       }
     }
-  </section>
-</generic-card>
+  </div>
+</section>
 
 <generic-confirm-modal
   destructive
