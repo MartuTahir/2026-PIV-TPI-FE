@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,50 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { BlackjackGameComponent } from '../../games/blackjack/blackjack-game.component';
+import { RouletteGameComponent } from '../../games/roulette/roulette-game.component';
+import { TrucoGameComponent } from '../../games/truco/truco-game.component';
 import { CasinoPlayPageComponent } from './casino-play-page.component';
+
+// Same inputs and outputs as the real games, without their tables.
+@Component({
+  selector: 'app-roulette-game',
+  template: 'Mesa de Ruleta en preparación',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class RouletteGameStubComponent {
+  readonly courseId = input<string>();
+  readonly room = input<unknown>();
+  readonly session = input<unknown>();
+  readonly chipsChange = output<number>();
+  readonly sessionChange = output<unknown>();
+}
+
+@Component({
+  selector: 'app-blackjack-game',
+  template: 'Mesa de Blackjack en preparación',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class BlackjackGameStubComponent {
+  readonly courseId = input<string>();
+  readonly room = input<unknown>();
+  readonly session = input<unknown>();
+  readonly chipsChange = output<number>();
+  readonly sessionChange = output<unknown>();
+}
+
+@Component({
+  selector: 'app-truco-game',
+  template: 'Mesa de Truco en preparación',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TrucoGameStubComponent {
+  readonly courseId = input<string>();
+  readonly room = input<unknown>();
+  readonly session = input<unknown>();
+  readonly chipsChange = output<number>();
+  readonly sessionChange = output<unknown>();
+}
 
 const BASE = '/api/market/courses/COURSE_1/casino';
 
@@ -67,6 +110,13 @@ describe('CasinoPlayPageComponent', () => {
           },
         },
       ],
+    });
+    // The games have their own specs: stub them so this one only follows the page flow.
+    TestBed.overrideComponent(CasinoPlayPageComponent, {
+      remove: { imports: [RouletteGameComponent, BlackjackGameComponent, TrucoGameComponent] },
+      add: {
+        imports: [RouletteGameStubComponent, BlackjackGameStubComponent, TrucoGameStubComponent],
+      },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CasinoPlayPageComponent);
