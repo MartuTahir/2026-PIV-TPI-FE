@@ -23,7 +23,6 @@ import {
   GenericEmptyState,
   GenericFilterChips,
   GenericIcon,
-  GenericIconButton,
   GenericSearchField,
   GenericSpinner,
   GenericSwitch,
@@ -190,7 +189,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     GenericEmptyState,
     GenericFilterChips,
     GenericIcon,
-    GenericIconButton,
     GenericSearchField,
     GenericSpinner,
     GenericSwitch,
@@ -392,13 +390,21 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               (valueChange)="onCategory($event)"
             />
             @if (subfilterOptions().length > 0) {
-              <generic-filter-chips
-                [label]="'evidencePanel.timeline.subfilters.label' | t"
-                [options]="subfilterOptions()"
-                [multiple]="true"
-                [value]="subfilter()"
-                (valueChange)="onSubfilter($event)"
-              />
+              <div class="timeline__subfilters" [attr.data-category]="category()">
+                <generic-text class="timeline__subfilters-caption" [muted]="false">
+                  {{ subfilterCaption() }}
+                  @if (subfilterHint(); as hint) {
+                    <span class="timeline__subfilters-hint">· {{ hint }}</span>
+                  }
+                </generic-text>
+                <generic-filter-chips
+                  [label]="subfilterCaption()"
+                  [options]="subfilterOptions()"
+                  [multiple]="true"
+                  [value]="subfilter()"
+                  (valueChange)="onSubfilter($event)"
+                />
+              </div>
             }
             <generic-switch
               [label]="'evidencePanel.timeline.technical.label' | t"
@@ -513,21 +519,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </time>
                 }
               </button>
-              @if (row.kind === 'item' && row.entry?.turn; as turn) {
-                <button
-                  genericIconButton
-                  size="sm"
-                  type="button"
-                  class="timeline__turn-toggle"
-                  [class.timeline__turn-toggle--open]="turn.expanded"
-                  [attr.aria-expanded]="turn.expanded"
-                  [attr.aria-label]="turnToggleLabel(turn)"
-                  [attr.title]="turnToggleLabel(turn)"
-                  (click)="toggleTurn(turn.turnId)"
-                >
-                  <generic-icon name="chevron" [size]="16" />
-                </button>
-              }
             </div>
           </cdk-virtual-scroll-viewport>
           <p class="timeline__list-foot">
@@ -1021,6 +1012,20 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         padding: var(--space-4);
         border-bottom: 1px solid var(--tpi-border);
       }
+      /* The subfilters hang from their category: its color and its name, so a chip never reads alone. */
+      .timeline__subfilters {
+        display: grid;
+        gap: var(--space-2);
+        padding-inline-start: var(--space-3);
+        border-inline-start: 3px solid var(--category, var(--tpi-border));
+      }
+      .timeline__subfilters-caption {
+        font-weight: 600;
+      }
+      .timeline__subfilters-hint {
+        font-weight: 400;
+        color: var(--tpi-text-secondary);
+      }
       .timeline__list-empty {
         padding: var(--space-4);
       }
@@ -1049,17 +1054,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       /* The rows of an open agent turn hang from its request. */
       .timeline__row--member .timeline__row-hit {
         padding-inline-start: calc(var(--space-4) + 1.75rem);
-      }
-      .timeline__turn-toggle {
-        flex: none;
-        align-self: center;
-        margin-inline-end: var(--space-3);
-      }
-      .timeline__turn-toggle generic-icon {
-        transition: transform var(--duration-fast) var(--ease-out);
-      }
-      .timeline__turn-toggle--open generic-icon {
-        transform: rotate(180deg);
       }
       .timeline__folded {
         margin-top: var(--space-3);
@@ -1336,9 +1330,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         .timeline__row-hit {
           transition: none;
         }
-        .timeline__turn-toggle generic-icon {
-          transition: none;
-        }
         .timeline__dot:hover .timeline__dot-mark {
           transform: none;
         }
@@ -1354,6 +1345,8 @@ export class EvidenceTimelineComponent {
 
   /** The accumulated items of the timeline. */
   readonly items = input.required<readonly TimelineItem[]>();
+  /** The question that opened each AI turn, by turn id, to name the row of the turn. */
+  readonly turnQuestions = input<ReadonlyMap<string, string>>(new Map());
 
   /** The gaps of the attempt, interleaved between the events (DSH-003). */
   readonly gaps = input<readonly EvidenceGap[]>([]);
@@ -1468,24 +1461,14 @@ export class EvidenceTimelineComponent {
   });
 
   /**
-   * Whether one action of the agent is one row and an agent turn hangs from its request. A finer filter
-   * or a search shows the events one by one, so what the professor asked for is never hidden in a group.
+   * Whether one action of the agent is one row and an AI turn is the single row of its request. A finer
+   * filter or a search shows the events one by one, so what the professor asked for is never hidden in a
+   * group.
    */
   readonly groupActions = signal(true);
   private readonly grouped = computed(
     () => this.groupActions() && this.subfilter().length === 0 && !this.normalizedQuery(),
   );
-  /** The agent turns the professor opened. */
-  readonly expandedTurns = signal<ReadonlySet<string>>(new Set());
-
-  toggleTurn(turnId: string): void {
-    this.expandedTurns.update(turns => {
-      const next = new Set(turns);
-      if (next.has(turnId)) next.delete(turnId);
-      else next.add(turnId);
-      return next;
-    });
-  }
 
   onSubfilter(values: string[]): void {
     this.subfilter.set(values);
@@ -1494,6 +1477,25 @@ export class EvidenceTimelineComponent {
     const types = subfilterTypes(this.subfilters(), values);
     this.emitFilters([], types.length ? types : this.categoryTypes(category));
   }
+
+  /** The visible name of the subfilters: the category they narrow, so a chip never reads alone. */
+  readonly subfilterCaption = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('evidencePanel.timeline.subfilters.within', {
+      category: this.i18n.t(`evidencePanel.timeline.categories.${this.category()}`),
+    });
+  });
+
+  /** Under the tutor: whether a turn is one row or the events go one by one. */
+  readonly subfilterHint = computed(() => {
+    if (this.category() !== 'ai') return '';
+    this.i18n.lang();
+    return this.i18n.t(
+      this.subfilter().length
+        ? 'evidencePanel.timeline.subfilters.aiUngrouped'
+        : 'evidencePanel.timeline.subfilters.aiGrouped',
+    );
+  });
 
   /** Every type a trail filter selects, recorded or not, so an empty filter shows nothing. */
   categoryTypes(category: EvidenceTrailCategory): readonly string[] {
@@ -1978,7 +1980,7 @@ export class EvidenceTimelineComponent {
       .sort((a, b) => a.anchor - b.anchor);
     // A row that gathers nothing stays a plain row.
     const itemRows: ItemRow[] = this.grouped()
-      ? groupTimeline(items, this.expandedTurns(), this.highlightEventId()).map(entry =>
+      ? groupTimeline(items, this.highlightEventId()).map(entry =>
           entry.folded.length || entry.action || entry.turn || entry.depth
             ? { kind: 'item', item: entry.item, entry }
             : { kind: 'item', item: entry.item },
@@ -2312,6 +2314,8 @@ export class EvidenceTimelineComponent {
   entrySubject(row: ItemRow): string {
     const entry = row.entry;
     if (entry?.turn) {
+      const question = this.turnQuestions().get(entry.turn.turnId)?.trim();
+      if (question) return `“${question}”`;
       this.i18n.lang();
       return this.i18n.t('evidencePanel.timeline.turn.subject');
     }
@@ -2350,14 +2354,6 @@ export class EvidenceTimelineComponent {
     if (entry?.action === 'agentCommand') return this.commandQualifier(entry);
     if (entry?.action === 'agentReads') return '';
     return this.rowQualifier(row.item);
-  }
-
-  turnToggleLabel(turn: TurnSummary): string {
-    this.i18n.lang();
-    return this.i18n.t(
-      turn.expanded ? 'evidencePanel.timeline.turn.collapse' : 'evidencePanel.timeline.turn.expand',
-      { count: turn.members },
-    );
   }
 
   private countText(key: string, count: number): string {

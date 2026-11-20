@@ -3911,8 +3911,6 @@
       "chronological": "Orden cronológico",
       "turn": {
         "subject": "Turno del agente",
-        "expand": "Mostrar los {{ count }} eventos del turno",
-        "collapse": "Ocultar los eventos del turno",
         "stepsOne": "{{ count }} paso",
         "stepsMany": "{{ count }} pasos",
         "toolsOne": "{{ count }} herramienta",
@@ -3948,7 +3946,9 @@
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
       },
       "subfilters": {
-        "label": "Filtrar dentro de la categoría",
+        "within": "Dentro de {{ category }}",
+        "aiGrouped": "Sin filtro, cada turno es una sola fila con toda la conversación.",
+        "aiUngrouped": "Cada evento por separado, sin agrupar por turno.",
         "fileChanges": "Cambios",
         "fileSnapshots": "Copias de archivos",
         "aiRequests": "Pedidos",
@@ -4348,9 +4348,7 @@
             "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
             "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas.",
             "gitFetch": "El registro solo indica que el alumno hizo un fetch; no guarda más detalle."
-          },
-          "viewTurn": "Ver conversación del turno",
-          "hideTurn": "Ocultar la conversación"
+          }
         }
       },
       "values": {
@@ -4428,6 +4426,10 @@
       },
       "flagged": {
         "title": "Por qué se marcó este evento"
+      },
+      "turnRequest": {
+        "title": "Datos del pedido",
+        "summary": "Lo que registró el evento del pedido: modo, contexto e identificadores."
       }
     },
     "attempts": {
@@ -4741,7 +4743,7 @@
       "footer": {
         "steps": "{{ count }} pasos",
         "duration": "{{ value }} s",
-        "tokens": "{{ count }} tokens"
+        "tokens": "{{ count }} tokens (entrada {{ prompt }}, salida {{ completion }})"
       }
     },
     "aiProfile": {

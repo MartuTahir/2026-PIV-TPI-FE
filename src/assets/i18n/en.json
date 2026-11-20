@@ -3911,8 +3911,6 @@
       "chronological": "Chronological order",
       "turn": {
         "subject": "Agent turn",
-        "expand": "Show the {{ count }} events of the turn",
-        "collapse": "Hide the events of the turn",
         "stepsOne": "{{ count }} step",
         "stepsMany": "{{ count }} steps",
         "toolsOne": "{{ count }} tool",
@@ -3948,7 +3946,9 @@
         "shown": "The {{ count }} system events are shown; they are not student actions."
       },
       "subfilters": {
-        "label": "Filter within the category",
+        "within": "Within {{ category }}",
+        "aiGrouped": "With no filter, each turn is one row holding the whole conversation.",
+        "aiUngrouped": "Each event on its own, not grouped by turn.",
         "fileChanges": "Changes",
         "fileSnapshots": "File copies",
         "aiRequests": "Requests",
@@ -4348,9 +4348,7 @@
             "heartbeat": "A sign of life from the student's computer, not student activity.",
             "aiSettings": "Only the fact that the setting changed is recorded, not its value. Values are kept as fingerprints only.",
             "gitFetch": "The record only says the student ran a fetch; it keeps no further detail."
-          },
-          "viewTurn": "View the turn conversation",
-          "hideTurn": "Hide the conversation"
+          }
         }
       },
       "values": {
@@ -4428,6 +4426,10 @@
       },
       "flagged": {
         "title": "Why this event was flagged"
+      },
+      "turnRequest": {
+        "title": "Request data",
+        "summary": "What the request event recorded: mode, context and identifiers."
       }
     },
     "attempts": {
@@ -4741,7 +4743,7 @@
       "footer": {
         "steps": "{{ count }} steps",
         "duration": "{{ value }} s",
-        "tokens": "{{ count }} tokens"
+        "tokens": "{{ count }} tokens ({{ prompt }} in, {{ completion }} out)"
       }
     },
     "aiProfile": {
