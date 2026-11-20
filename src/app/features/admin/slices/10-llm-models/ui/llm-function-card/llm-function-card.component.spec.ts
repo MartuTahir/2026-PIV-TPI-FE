@@ -383,6 +383,59 @@ describe('LlmFunctionCardComponent', () => {
     expect(removeCoursePolicy.mock.calls.at(-1)?.[2]).toMatchObject({ version: 2 });
   });
 
+  it('closesTheRemovalWhenTheReloadAfterAConflictNoLongerListsTheException', () => {
+    const stale: CourseFunctionPolicy = {
+      function: 'AGENT',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: true,
+      version: 1,
+      updatedAt: '2026-11-19T12:00:00Z',
+    };
+    testData.courseExceptions = [stale];
+    render('AGENT');
+    removeCoursePolicy.mockReturnValueOnce(
+      throwError(() => new ApiError({ status: 409, code: 'CONFLICT' } as ProblemDetails, null)),
+    );
+    card.startRemovingCourseException(stale);
+    card.removalReason.set('Volver a la general');
+    card.removeCourseException();
+    const calls = removeCoursePolicy.mock.calls.length;
+
+    // The worker removed it meanwhile: the reload no longer lists it.
+    testData.courseExceptions = [];
+    card.removeCourseException();
+    expect(removeCoursePolicy.mock.calls.length).toBe(calls);
+    expect(card.removingCourseException()).toBeNull();
+    expect(card.removalFailure()).toBe(false);
+  });
+
+  it('keepsTheConfirmedVersionWhenTheListReloadsWithoutAConflict', () => {
+    const confirmed: CourseFunctionPolicy = {
+      function: 'AGENT',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: false,
+      version: 1,
+      updatedAt: '2026-11-19T12:00:00Z',
+    };
+    testData.courseExceptions = [confirmed];
+    render('AGENT');
+    card.startRemovingCourseException(confirmed);
+    card.removalReason.set('Volver a la general');
+    // Another administrator changed it: the background reload shows version 2.
+    testData.courseExceptions = [{ ...confirmed, version: 2 }];
+    removeCoursePolicy.mockReturnValueOnce(of({ ...confirmed, version: 2 }));
+    card.removeCourseException();
+    expect(removeCoursePolicy.mock.calls.at(-1)?.[2]).toMatchObject({ version: 1 });
+  });
+
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
     const host = render('MODERATOR', {
       scopeKind: 'course',

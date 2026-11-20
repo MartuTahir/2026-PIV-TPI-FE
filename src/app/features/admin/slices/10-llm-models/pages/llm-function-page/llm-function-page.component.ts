@@ -49,11 +49,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
-import {
-  errorBody,
-  errorDetail,
-  errorStatus,
-} from '../../../../../../core/http/user-error-message';
+import { errorBody, errorStatus } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
@@ -768,7 +764,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   requestErrorText(error: unknown): string {
     const status = errorStatus(error);
     if (status === 422) {
-      return errorDetail(error) ?? this.i18n.t('admin.llm.functionPage.errors.generic');
+      // Only `detail`: the body's `message` can be generic or technical text.
+      const detail = errorBody(error)?.['detail'];
+      return typeof detail === 'string' && detail.trim()
+        ? detail
+        : this.i18n.t('admin.llm.functionPage.errors.generic');
     }
     if (status === 409) {
       this.exceptions.reload();
