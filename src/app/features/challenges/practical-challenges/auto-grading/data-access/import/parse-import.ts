@@ -218,7 +218,12 @@ export function parseImportText(
     const rawPoints = raw['puntos'] ?? raw['points'];
     const pointsNum =
       rawPoints === '' || rawPoints === null || rawPoints === undefined ? NaN : Number(rawPoints);
-    if (!Number.isInteger(pointsNum) || pointsNum < 1 || pointsNum > MAX_WEIGHT) {
+    if (
+      !Number.isFinite(pointsNum) ||
+      Math.abs(pointsNum * 100 - Math.round(pointsNum * 100)) > 1e-6 ||
+      pointsNum < 1 ||
+      pointsNum > MAX_WEIGHT
+    ) {
       errors.push(message('badPoints'));
     }
 
