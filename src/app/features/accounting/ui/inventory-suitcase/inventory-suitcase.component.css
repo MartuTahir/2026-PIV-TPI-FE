@@ -446,6 +446,14 @@
   border-color: transparent;
 }
 
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; in the 72px box of a slot it is drawn
+   larger as a whole (72 / 52), so the icon, the scope marker and the units badge keep their
+   proportions. It goes by a class of the draggable, which also reaches the copy that floats while
+   it is dragged from the body. */
+.drag.large-tile app-accounting-item-slot {
+  zoom: 1.385;
+}
+
 /* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */
 .suitcase-body:not(.horizontal) .drop.chosen {
   outline: 0;

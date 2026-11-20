@@ -103,6 +103,7 @@
         @for (entry of pageEntries(); track entry.item.id) {
           <div
             class="drag"
+            [class.large-tile]="!menuLayout()"
             [appPickTile]="'pool:' + entry.item.id"
             [class.off-target]="isOffTarget(entry.item)"
             [class.glow]="glows(entry.item)"
@@ -121,7 +122,6 @@
           >
             <app-accounting-item-slot
               [item]="entry.item"
-              [layout]="menuLayout() ? 'tile' : 'card'"
               [quantity]="entry.free.length"
               [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
               (picked)="pickFromPool(entry.item)"

@@ -77,6 +77,7 @@
                 >
                   <div
                     class="drag"
+                    [class.large-tile]="!horizontal()"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{
@@ -91,7 +92,6 @@
                     (cdkDragEnded)="dragEnded.emit()"
                   >
                     <app-accounting-item-slot
-                      [layout]="horizontal() ? 'tile' : 'slot'"
                       [item]="cell.item"
                       [selected]="cell.picked"
                       [inUse]="cell.locked"

@@ -117,15 +117,6 @@
   animation: scope-glow 2s ease-in-out infinite;
 }
 
-/* The glow of a card rings only its coloured art, with the 16px corners of the art, not the name
-   under it. It goes by the card and not by the screen it is on, because the copy that floats while
-   the card is dragged hangs from the body, outside of this screen. */
-.drag.glow:has(.card)::after {
-  inset: 0 0 auto;
-  block-size: 6.75rem;
-  border-radius: 1rem;
-}
-
 @keyframes scope-glow {
   50% {
     opacity: 0.45;
@@ -142,13 +133,21 @@
   opacity: 0.9;
 }
 
-/* Cards of 148px in as many columns as fit, 24px between rows and 16px between columns. */
+/* The tiles of the kit in as many columns as fit, 12px between rows and 8px between columns. */
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 9.25rem);
-  gap: var(--space-5) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--space-3) var(--space-2);
   align-content: start;
   min-height: 8.5rem;
+}
+
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; the list draws its tiles a quarter
+   larger, as a whole so the icon, the scope marker and the units badge keep their proportions.
+   It goes by a class of the draggable and not by the list it sits in, because the copy that floats
+   while it is dragged hangs from the body, outside of the list. */
+.drag.large-tile app-accounting-item-slot {
+  zoom: 1.25;
 }
 
 .pool:focus-visible {
@@ -264,10 +263,6 @@
   align-items: center;
   gap: var(--space-1);
   font-weight: 600;
-}
-
-.menu-layout .pool app-accounting-item-slot {
-  zoom: 1;
 }
 
 /* The item movements panel of the design. Its header and footer are the kit's; what the design

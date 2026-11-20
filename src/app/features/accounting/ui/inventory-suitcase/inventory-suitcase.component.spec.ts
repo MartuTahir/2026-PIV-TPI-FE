@@ -82,7 +82,12 @@ describe('InventorySuitcaseComponent', () => {
     );
     expect(host.querySelector('.comp-name')).not.toBeNull();
     expect(host.querySelector('.compartment generic-badge')).toBeNull();
-    expect(host.querySelector('app-accounting-item-slot button.card.slot')).not.toBeNull();
+    // The kit tile, drawn larger by a class of the draggable so the copy that floats while it is
+    // dragged (hung from the body) is drawn the same size.
+    expect(
+      host.querySelector('.drag.large-tile app-accounting-item-slot generic-item-tile'),
+    ).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
   });
 
   it('keeps the look it had in the map menu: the title with its help beside the meter, badges for the rows and the kit tile', () => {
@@ -97,6 +102,7 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelector('.compartment generic-badge')).not.toBeNull();
     expect(host.querySelector('app-accounting-item-slot generic-item-tile')).not.toBeNull();
     expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+    expect(host.querySelector('.drag.large-tile')).toBeNull();
   });
 
   it('has the backpack show how many items are equipped, not the course initials', () => {
