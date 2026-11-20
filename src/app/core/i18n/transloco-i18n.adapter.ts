@@ -96,7 +96,14 @@ export class TranslocoI18nAdapter extends I18nPort {
         this.dictionaryVersion.update(version => version + 1);
       });
       this.scopeLoads.set(id, load);
-      load.catch(() => setTimeout(() => this.scopeLoads.delete(id), SCOPE_RETRY_MS));
+      // Bumping the version makes the raw keys on screen read again, which asks for the scope
+      // anew: with zoneless change detection nothing else would re-render them.
+      load.catch(() =>
+        setTimeout(() => {
+          this.scopeLoads.delete(id);
+          this.dictionaryVersion.update(version => version + 1);
+        }, SCOPE_RETRY_MS),
+      );
     }
     return load;
   }

@@ -104,4 +104,25 @@ describe('scope dictionaries', () => {
       vi.useRealTimers();
     }
   });
+
+  it('retries a failed scope on its own for the translations on screen', async () => {
+    vi.useFakeTimers();
+    try {
+      loadCoursesEn.mockRejectedValueOnce(new Error('offline'));
+      await i18n.setLang('en');
+      const title = i18n.translate('courses.title');
+      await expect(i18n.loadScopes(['courses'])).rejects.toThrow('offline');
+      expect(title()).toBe('courses.title');
+
+      // Nobody asks again: the retry window closing alone must re-read the key and load the scope.
+      await vi.advanceTimersByTimeAsync(3100);
+      title();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(loadCoursesEn).toHaveBeenCalledTimes(2);
+      expect(title()).toBe('Courses');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
