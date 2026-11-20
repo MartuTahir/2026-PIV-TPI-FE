@@ -43,8 +43,15 @@ const world = runInInjectionContext(injector, () => new World3dService());
 // Optional parameters exercise the same engine and real assets on growing worlds in every biome.
 const parameters = new URLSearchParams(location.search);
 const biome = parameters.get('biome') ?? 'japan';
-const nodes = Math.max(1, Math.min(200, Number(parameters.get('nodes') ?? 1)));
-const generator = parameters.get('layout') === 'organic' ? genOrganicSectionWorld : genSectionWorld;
+const organicMode = parameters.get('layout') === 'organic' || assetBase === '/world-pilot/';
+const requestedNodes = Number(parameters.get('nodes'));
+const nodes =
+  Number.isFinite(requestedNodes) && requestedNodes > 0
+    ? Math.min(200, Math.floor(requestedNodes))
+    : organicMode
+      ? 10
+      : 1;
+const generator = organicMode ? genOrganicSectionWorld : genSectionWorld;
 const layout = generator(
   {
     id: 'japan-scenery-review',

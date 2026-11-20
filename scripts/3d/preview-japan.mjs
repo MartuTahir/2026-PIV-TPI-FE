@@ -35,10 +35,17 @@ export async function createJapanPreviewServer(
   });
   server.middlewares.use('/japan', async (request, response) => {
     const parameters = new URL(request.url, 'http://preview.invalid').searchParams;
-    const pilot = parameters.get('layout') === 'organic';
+    const pilot = parameters.get('layout') === 'organic' || base === '/world-pilot/';
+    const requestedNodes = Number(parameters.get('nodes'));
+    const nodes =
+      Number.isFinite(requestedNodes) && requestedNodes > 0
+        ? Math.min(200, Math.floor(requestedNodes))
+        : pilot
+          ? 10
+          : 1;
     const names = { japan: 'Japón', snow: 'Hielo', lava: 'Lava' };
     const title = pilot
-      ? `${names[parameters.get('biome')] ?? 'Japón'} · ${parameters.get('nodes') ?? 10} nodos · Piloto`
+      ? `${names[parameters.get('biome')] ?? 'Japón'} · ${nodes} nodos · Piloto`
       : 'Japón · Escenario real';
     response.setHeader('Content-Type', 'text/html');
     response.end(
@@ -54,6 +61,15 @@ ${pilot ? `<p style="position:absolute;left:16px;bottom:12px;margin:0;padding:8p
       ),
     );
   });
+  if (base === '/world-pilot/')
+    server.middlewares.use((request, response, next) => {
+      if (new URL(request.url, 'http://preview.invalid').pathname !== '/') {
+        next();
+        return;
+      }
+      response.writeHead(302, { Location: `${base}japan?biome=japan&nodes=10` });
+      response.end();
+    });
   await server.listen();
   return server;
 }
