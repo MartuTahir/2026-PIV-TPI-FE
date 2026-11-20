@@ -43,7 +43,8 @@ import type {
   XpHistoryQuery,
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import { AccountingPageComponent } from './accounting-page.component';
+import { AccountingPageComponent, richestCourseId } from './accounting-page.component';
+import { AccountingService } from '../../data-access/accounting.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -178,6 +179,10 @@ interface Options {
   equipAnswer?: Observable<BackendEquipSelection>;
   /** Platform settings the test can change; the real service when unset. */
   settings?: SystemSettingsStub;
+  /** Coins of each course in the balances; none when unset. */
+  balances?: { courseId: string; coins: number }[];
+  /** State of the balances read. */
+  balancesState?: State;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -311,6 +316,12 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
         },
       },
       { provide: LoggerService, useValue: logger },
+      {
+        provide: AccountingService,
+        useValue: {
+          userAccounting: stubResource({ courses: options.balances ?? [] }, options.balancesState),
+        },
+      },
       ...(options.settings ? [{ provide: SystemSettingsService, useValue: options.settings }] : []),
     ],
   });
@@ -371,6 +382,50 @@ describe('AccountingPageComponent', () => {
       } finally {
         localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
       }
+    });
+
+    it('opens the course with the most coins when no course was used yet', async () => {
+      const { harness } = await open('/accounting', {
+        balances: [
+          { courseId: first.courseId, coins: 0 },
+          { courseId: second.courseId, coins: 40 },
+          { courseId: third.courseId, coins: 15 },
+        ],
+      });
+
+      expect(await shownCourse(harness)).toBe(second.courseId);
+    });
+
+    it('waits for the balances before picking a course, instead of the first one', async () => {
+      const { harness, host } = await open('/accounting', { balancesState: { loading: true } });
+
+      expect(await shownCourse(harness)).toBeNull();
+      expect(host.querySelector('generic-page-loading')).not.toBeNull();
+    });
+
+    it('prefers the course opened last over the one with the most coins', async () => {
+      recordCourseAccess(third.courseId);
+      const { harness } = await open('/accounting', {
+        balances: [{ courseId: second.courseId, coins: 40 }],
+      });
+
+      expect(await shownCourse(harness)).toBe(third.courseId);
+    });
+
+    it('opens the first course when the balances fail', async () => {
+      const { harness } = await open('/accounting', { balancesState: { error: true } });
+
+      expect(await shownCourse(harness)).toBe(first.courseId);
+    });
+
+    it('names the course with the most coins, or none when no course has any', () => {
+      expect(
+        richestCourseId([
+          { courseId: 'a', coins: 5 },
+          { courseId: 'b', coins: 9 },
+        ]),
+      ).toBe('b');
+      expect(richestCourseId([{ courseId: 'a', coins: 0 }])).toBeUndefined();
     });
 
     it('takes an archived course route to the global page with the available course', async () => {
@@ -930,6 +985,15 @@ describe('AccountingPageComponent', () => {
       const rows = latest.querySelectorAll('.recent-row');
       expect(rows.length).toBe(1);
       expect(rows[0].querySelectorAll('.recent-amount app-resource-amount').length).toBe(2);
+    });
+
+    it('leaves movements worth 0 out of the latest movements', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([{ ...coin('zero'), amount: 0 }, coin('c1')], 2),
+      });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+
+      expect(latest.querySelectorAll('.recent-row').length).toBe(1);
     });
 
     it('lists only the five latest movements and auctions in the wallet', async () => {
