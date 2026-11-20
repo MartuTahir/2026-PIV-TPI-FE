@@ -335,4 +335,47 @@ describe('QuizQuestionRowComponent', () => {
       expect(element.textContent).toContain('IA · aprobada');
     });
   });
+
+  describe('with the menu layout of the wizard (Figma 2.8b)', () => {
+    let row: ComponentFixture<QuizQuestionRowComponent>;
+
+    beforeEach(() => {
+      row = TestBed.createComponent(QuizQuestionRowComponent);
+      row.componentRef.setInput('row', { ...baseRow, categories: ['SQL', 'Joins'] });
+      row.componentRef.setInput('menuLayout', true);
+      row.detectChanges();
+    });
+
+    it('shows «Tipo · Categoría», «Puntos» and a ⋮ menu instead of the lock and the buttons', () => {
+      const text = (row.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Opción múltiple · SQL · Joins');
+      expect(text).toContain('Puntos');
+      expect((row.nativeElement as HTMLElement).querySelector('.lock-toggle')).toBeNull();
+      expect((row.nativeElement as HTMLElement).querySelector('generic-dropdown')).not.toBeNull();
+    });
+
+    it('runs each entry of the menu through the outputs the buttons emit', () => {
+      const component = row.componentInstance;
+      const seen: string[] = [];
+      component.edit.subscribe(() => seen.push('edit'));
+      component.lockToggle.subscribe(() => seen.push('lock'));
+      component.move.subscribe(offset => seen.push(`move${offset}`));
+      component.remove.subscribe(() => seen.push('remove'));
+
+      for (const item of component.menuItems()) component.onMenuSelect(item);
+
+      expect(seen).toEqual(['edit', 'lock', 'move-1', 'move1', 'remove']);
+    });
+
+    it('does not offer to move the first question up nor the last one down', () => {
+      row.componentRef.setInput('row', { ...baseRow, position: 1 });
+      row.componentRef.setInput('last', true);
+
+      const disabled = row.componentInstance
+        .menuItems()
+        .filter(item => item.disabled)
+        .map(item => item.id);
+      expect(disabled).toEqual(['up', 'down']);
+    });
+  });
 });

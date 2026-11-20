@@ -13,6 +13,7 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericEmptyState,
+  GenericIcon,
   GenericTable,
   type GenericTableColumn,
   type GenericTableRow,
@@ -27,6 +28,18 @@ import {
   type ContentPreview,
 } from '../../data-access/content-preview';
 
+/** Languages of a code fence that are commands typed in a terminal. */
+const SHELL_LANGUAGES = new Set([
+  'bash',
+  'sh',
+  'shell',
+  'zsh',
+  'console',
+  'terminal',
+  'cmd',
+  'powershell',
+]);
+
 /** Rows of a CSV shown per page of the table. */
 const TABLE_PAGE_SIZE = 25;
 
@@ -38,7 +51,7 @@ const TABLE_PAGE_SIZE = 25;
 @Component({
   selector: 'app-content-preview',
   standalone: true,
-  imports: [GenericCallout, GenericCodeBlock, GenericEmptyState, GenericTable, TPipe],
+  imports: [GenericCallout, GenericCodeBlock, GenericEmptyState, GenericIcon, GenericTable, TPipe],
   template: `
     @switch (preview().kind) {
       @case ('pdf') {
@@ -71,10 +84,10 @@ const TABLE_PAGE_SIZE = 25;
         }
         <generic-code-block
           class="viewer"
-          language="text"
+          [language]="fileName() ? '' : 'text'"
           [filename]="fileName()"
           [code]="text()"
-          [showCopyButton]="false"
+          [showCopyButton]="showCopy()"
         />
       }
       @case ('markdown') {
@@ -88,7 +101,8 @@ const TABLE_PAGE_SIZE = 25;
             @if (segment.kind === 'code') {
               <generic-code-block
                 [code]="segment.code"
-                [language]="segment.language"
+                [appearance]="isShell(segment.language) ? 'terminal' : 'default'"
+                [language]="isShell(segment.language) ? terminalLabel() : segment.language"
                 [showCopyButton]="true"
               />
             } @else if (segment.kind === 'text') {
@@ -116,10 +130,16 @@ const TABLE_PAGE_SIZE = 25;
         />
       }
       @default {
-        <generic-empty-state
-          [title]="'courses.preview.unsupportedTitle' | t"
-          [description]="'courses.preview.unsupportedBody' | t"
-        />
+        <div class="viewer-empty">
+          <generic-empty-state
+            appearance="plain"
+            layout="stacked"
+            [title]="'courses.preview.unsupportedTitle' | t"
+            [description]="'courses.preview.unsupportedBody' | t"
+          >
+            <generic-icon icon name="download" [size]="28" />
+          </generic-empty-state>
+        </div>
       }
     }
   `,
@@ -132,6 +152,7 @@ export class ContentPreviewComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(I18nPort);
   private readonly newTabLabel = this.i18n.translate('community.markdown.opensInNewTab');
+  protected readonly terminalLabel = this.i18n.translate('courses.preview.terminal');
 
   /** The file, read and parsed for its viewer. */
   readonly preview = input.required<ContentPreview>();
@@ -139,6 +160,19 @@ export class ContentPreviewComponent {
   readonly title = input.required<string>();
   /** Name of the file, shown over the plain text. */
   readonly fileName = input('');
+  /** Offers to copy the plain text, as the viewer of a repository file does. Off for other files. */
+  readonly showCopy = input(false);
+  /**
+   * Address the relative links of a Markdown file resolve against. A repository file sets it to the
+   * file's page on GitHub, so `docs/guide.md` or `#setup` opens there in a new tab and never
+   * navigates the app to a route that does not exist. Empty: the links resolve against the app.
+   */
+  readonly linkBase = input('');
+
+  /** A shell snippet reads as a terminal, as the design draws the commands of a lesson. */
+  protected isShell(language: string): boolean {
+    return SHELL_LANGUAGES.has(language.trim().toLowerCase());
+  }
 
   protected readonly pageSize = TABLE_PAGE_SIZE;
   protected readonly maxRows = PREVIEW_TABLE_MAX_ROWS;
@@ -181,7 +215,11 @@ export class ContentPreviewComponent {
     if (preview.kind !== 'markdown') return [];
     return renderMarkdown(preview.text, {
       hardLineBreaks: false,
-      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
+      links: {
+        baseUrl: this.document.baseURI,
+        newTabLabel: this.newTabLabel(),
+        relativeBase: this.linkBase() || undefined,
+      },
     });
   });
 

@@ -1317,6 +1317,163 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('in the new challenge wizard (Figma 2.8a–f)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('wizard', true);
+    });
+
+    it('starts as the empty frame with «Agregar preguntas», red once a question is needed', async () => {
+      await start();
+      fixture.detectChanges();
+
+      const empty = element.querySelector('.wizard-empty');
+      expect(empty?.textContent).toContain('Todavía no agregaste preguntas');
+      expect(empty?.querySelector('generic-button')?.textContent).toContain('Agregar preguntas');
+      expect(element.querySelector('.head-buttons')).toBeNull();
+
+      fixture.componentRef.setInput('contentMissing', true);
+      fixture.detectChanges();
+      expect(empty?.classList).toContain('is-missing');
+      expect(empty?.textContent).toContain('Agregá al menos una pregunta para poder seguir.');
+    });
+
+    /** Writes an open answer in the «Escribir» tab of the panel and keeps it in «Elegidas». */
+    async function writeInPanel(statement: string): Promise<void> {
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set(statement);
+      editorForm().openInstructions.set('Justificá.');
+      page.confirmEditor();
+      fixture.detectChanges();
+    }
+
+    it('opens the panel on «Escribir» with nothing picked yet (2.11a, 2.11g)', async () => {
+      await start();
+
+      page.openAddPanel();
+      fixture.detectChanges();
+
+      expect(page.addOpen()).toBe(true);
+      expect(page.addTab()).toBe('write');
+      expect(page.editor()?.staged).toBe(true);
+      expect(page.workspaceEditor()).toBeNull();
+      expect(page.pickedLines()).toEqual([]);
+    });
+
+    it('collects written and bank questions in «Elegidas» and adds them together (2.11e)', async () => {
+      await start();
+      page.openAddPanel();
+
+      await writeInPanel('Escrita en el panel.');
+      page.onBankCheck(firstQuestion, true);
+
+      expect(page.selected()).toEqual([]);
+      expect(page.editor()?.staged).toBe(true);
+      expect(page.pickedLines().map(line => [line.statement, line.origin])).toEqual([
+        ['Escrita en el panel.', 'write'],
+        [firstQuestion.statement, 'bank'],
+      ]);
+
+      page.confirmPicked();
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft', 'bank']);
+      expect(page.addOpen()).toBe(false);
+      expect(page.editor()).toBeNull();
+      // A written question is still a unique one: it reaches the backend when the challenge is saved.
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('gives the question written in the panel the category picked there, and clears it for the next', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categoría.');
+      editorForm().openInstructions.set('Justificá.');
+      page.setStagedCategory('7');
+      expect(page.stagedCategory()).toBe('7');
+
+      page.confirmEditor();
+      fixture.detectChanges();
+      page.confirmPicked();
+
+      const draft = page.selected()[0] as { kind: string; request: { categoryIds?: number[] } };
+      expect(draft.kind).toBe('draft');
+      expect(draft.request.categoryIds).toEqual([7]);
+      expect(page.stagedCategory()).toBe('');
+    });
+
+    it('takes a question out of «Elegidas» with its ✕', async () => {
+      await start();
+      page.openAddPanel();
+      page.onBankCheck(firstQuestion, true);
+      page.onBankCheck(secondQuestion, true);
+
+      page.removePicked(`bank-${firstQuestion.itemVersionId}`);
+
+      expect(page.pickedLines().map(line => line.key)).toEqual([
+        `bank-${secondQuestion.itemVersionId}`,
+      ]);
+    });
+
+    it('asks before closing the panel with questions picked, and then drops them', async () => {
+      await start();
+      page.openAddPanel();
+      page.onBankCheck(firstQuestion, true);
+
+      page.requestCloseAdd();
+      expect(page.addDiscardPending()).toBe(true);
+      expect(page.addOpen()).toBe(true);
+
+      page.closeAdd();
+      expect(page.addOpen()).toBe(false);
+      expect(page.bankChecked().size).toBe(0);
+      expect(page.selected()).toEqual([]);
+    });
+
+    it("creates a question from the panel's bank at once, and it waits in «Elegidas»", async () => {
+      await start();
+      page.openAddPanel();
+      page.addTab.set('bank');
+
+      page.createFromBank();
+      expect(page.workspaceEditor()?.intoBank).toBe(true);
+      await writeInPanel('Al banco desde el panel.');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect((createItem.mock.calls[0][0] as { inBank?: boolean }).inBank).toBeUndefined();
+      expect(page.selected()).toEqual([]);
+      expect(page.pickedLines().map(line => line.origin)).toEqual(['bank']);
+      // The bank's editor closed: «Escribir» is blank again behind it.
+      expect(page.editor()?.staged).toBe(true);
+    });
+
+    it('moves a question from its menu and says what is missing under the score', async () => {
+      await start([firstQuestion, secondQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+
+      expect(page.moveQuestion(0, 1)).toBe(true);
+      expect(page.questionRows().map(row => row.key)).toEqual(['bank-20', 'bank-10']);
+      expect(page.moveQuestion(1, 1)).toBe(false);
+
+      page.setSelectionPoints('bank-20', '40');
+      page.setSelectionPoints('bank-10', '40');
+      fixture.detectChanges();
+
+      expect(page.contentProblem()?.text).toBe(
+        'Los puntajes deben sumar 100,00. Faltan 20,00: asignalos o usá «Repartir equitativamente».',
+      );
+      expect(element.querySelector('.score-error')?.textContent).toContain('Faltan 20,00');
+    });
+  });
+
   describe('editor drawer', () => {
     describe('"Agregar y crear otra"', () => {
       /** Writes an open answer and leaves it ready to be added, without adding it. */
@@ -4187,6 +4344,32 @@ describe('ComposeQuizPageComponent', () => {
           failureReasons: [],
         })),
       },
+    });
+
+    it('in the wizard, ticks the drafts in the panel and closes it once they are added (2.11d, 2.11f)', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('wizard', true);
+      await start();
+      page.openAddPanel();
+      expect(page.aiTabVisited()).toBe(false);
+
+      page.onAddTab('ai');
+      page.onAiDraftGenerated(aiDraft());
+      fixture.detectChanges();
+
+      expect(page.aiTabVisited()).toBe(true);
+      expect(page.pickedLines().map(line => [line.key, line.origin])).toEqual([
+        ['ai-q-1', 'ai'],
+        ['ai-q-2', 'ai'],
+      ]);
+      // In the wizard the drafts are reviewed in the panel, not in the quiz list.
+      expect(element.querySelector('.ai-review')).toBeNull();
+
+      page.onAiDraftAdded({ requestId: 'req-1', items: [], imports: [], skipped: 0 });
+
+      expect(page.addOpen()).toBe(false);
+      expect(page.aiDraft()).toBeNull();
+      expect(page.pickedLines()).toEqual([]);
     });
 
     it('shows the generated questions to review in the quiz, without adding any yet', async () => {

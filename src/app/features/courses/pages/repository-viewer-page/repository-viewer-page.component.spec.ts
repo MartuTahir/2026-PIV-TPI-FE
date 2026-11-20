@@ -144,7 +144,10 @@ describe('RepositoryViewerPageComponent', () => {
     expect(element.textContent).toContain('utn/tp · rama main · commit 0123456');
     expect(service.folderPath?.()).toBe('');
     expect(service.filePath?.()).toBe('README.md');
-    expect(element.querySelector('generic-code-block')?.textContent).toContain('# TP final');
+    // A README is Markdown: it is read rendered, like any file of the course, not as raw text.
+    expect(element.querySelector('app-content-preview .markdown-html')?.textContent).toContain(
+      'TP final',
+    );
   });
 
   it('reads the open folder and file from the query', () => {

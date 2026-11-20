@@ -710,6 +710,31 @@ describe('UnitNodeListComponent', () => {
       ]);
     });
 
+    it('names a required unit in both the full rule and the missing explanation (#2733)', () => {
+      const unitRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'required-unit', elementType: 'SECTION' }],
+      };
+      const unitMissing: MissingRule = {
+        op: 'AND',
+        missingXp: 0,
+        missingElements: ['required-unit'],
+        missingGroups: [],
+      };
+      const el = render(
+        [waiting({ rule: unitRule, missing: unitMissing })],
+        undefined,
+        undefined,
+        new Map([['required-unit', 'Unidad 2: Arquitectura Web y Despliegue']]),
+      );
+      expect(lines(el)).toEqual([
+        'Requiere: Unidad 2: Arquitectura Web y Despliegue (pendiente)',
+        'Te falta: Unidad 2: Arquitectura Web y Despliegue',
+      ]);
+      expect(el.textContent).not.toContain('otro nodo');
+      expect(el.textContent).not.toContain('required-unit');
+    });
+
     it('names a prerequisite of another unit, and the titles of this unit win over those names', () => {
       const crossRule: RuleGroup = {
         op: 'AND',

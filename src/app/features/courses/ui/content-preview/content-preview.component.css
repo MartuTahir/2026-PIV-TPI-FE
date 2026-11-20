@@ -7,6 +7,28 @@ app-content-preview {
   gap: var(--space-3);
 }
 
+/* A file the browser cannot show: a tall panel, so the page keeps its shape around the notice. */
+app-content-preview .viewer-empty {
+  display: grid;
+  min-height: 20rem;
+  place-items: center;
+  padding: var(--space-5);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
+/* The download icon sits in a light circle of the primary color, as the design draws it. */
+app-content-preview .viewer-empty generic-icon[icon] {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+}
+
 app-content-preview .viewer {
   display: block;
   width: 100%;

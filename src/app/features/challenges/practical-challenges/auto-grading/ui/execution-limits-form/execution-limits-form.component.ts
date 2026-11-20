@@ -23,7 +23,9 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { GradingProfile } from '../../data-access/auto-grading.models';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Internal form model for the execution limits form.
@@ -84,6 +86,7 @@ function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError
     GenericSelect,
     GenericSegmented,
     GenericStatusLabel,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +95,7 @@ function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);

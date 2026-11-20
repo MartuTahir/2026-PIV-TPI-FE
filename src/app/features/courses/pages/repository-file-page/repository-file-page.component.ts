@@ -8,6 +8,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { type ContentPreview } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { courseCodeMessage } from '../../data-access/http-error.utils';
@@ -54,7 +55,13 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
           />
         } @else if (file(); as shown) {
           <!-- What it cannot show, binary or too large, it says as it does for any material. -->
-          <app-content-preview [preview]="preview(shown)" [title]="name()" [fileName]="name()" />
+          <app-content-preview
+            [preview]="preview()"
+            [title]="name()"
+            [fileName]="name()"
+            [showCopy]="true"
+            [linkBase]="shown.htmlUrl"
+          />
         } @else {
           <div class="preview-loading" role="status" aria-busy="true">
             <span class="visually-hidden">{{ 'courses.repository.loadingFile' | t }}</span>
@@ -130,7 +137,11 @@ export class RepositoryFilePageComponent {
     return file?.path === this.filePath() ? file : undefined;
   });
 
-  readonly preview = repositoryFilePreview;
+  /** The file ready for its viewer, read once per file and not on every render. */
+  readonly preview = computed((): ContentPreview => {
+    const file = this.file();
+    return file ? repositoryFilePreview(file) : { kind: 'none' };
+  });
 
   /** «owner/name · path», like the details of a material; nothing until the repository is found. */
   readonly details = computed(() => {

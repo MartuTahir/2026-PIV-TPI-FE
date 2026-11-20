@@ -321,6 +321,31 @@
             <app-secondary-email-panel />
             <app-totp-panel />
             <app-trusted-devices-panel />
+            @if (permissions.can('manageAgentAccess')) {
+              <div class="srow">
+                <div class="srow-label">
+                  <h3 id="profile-agent-access-title">
+                    {{ 'profile.agentAccess.card.title' | t }}
+                  </h3>
+                </div>
+                <div class="srow-body">
+                  <p class="lead">{{ 'profile.agentAccess.card.lead' | t }}</p>
+                </div>
+                <div class="srow-actions">
+                  <a
+                    genericButton
+                    [block]="true"
+                    variant="secondary"
+                    size="sm"
+                    routerLink="/profile/agent-access"
+                    data-testid="profile-agent-access"
+                  >
+                    <generic-icon name="key" [size]="16" />
+                    {{ 'profile.agentAccess.card.action' | t }}
+                  </a>
+                </div>
+              </div>
+            }
           </section>
 
           <section class="sec-group" aria-labelledby="profile-session-title">

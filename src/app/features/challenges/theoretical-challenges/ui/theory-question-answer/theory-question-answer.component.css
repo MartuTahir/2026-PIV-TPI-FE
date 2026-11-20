@@ -2,6 +2,12 @@
   display: block;
 }
 
+/* Opt-in: the card is a grid cell, so the kit's `fill` can stretch it to the host's height. */
+:host(.fill-height) {
+  display: grid;
+  min-height: 100%;
+}
+
 /* The statement only names the group for assistive technology: the header shows it. */
 .named-choice ::ng-deep .question,
 .named-choice ::ng-deep legend {
