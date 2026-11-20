@@ -917,6 +917,8 @@
       "PAIRING_CODE_INVALID": "El código venció o ya se usó. Pedile al profe uno nuevo.",
       "SCANNER_NOT_ENABLED": "Este celular no está habilitado para escanear pases.",
       "SCANNER_NOT_FOUND": "Ese celular ya no está habilitado.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Prendé el Agente de código de la organización para usar keys de alumnos.",
+      "BYOK_TUTOR_NOT_ALLOWED": "El tutor socrático no usa keys de alumnos.",
       "capacity_pool_not_found": "No encontramos ese cupo de Mercado en este curso. Actualizá la pantalla para ver los cupos actuales.",
       "capacity_pool_closed": "Ese cupo de Mercado ya está cerrado y no se puede ampliar. Para vender más créditos, armá un paquete nuevo en Mercado.",
       "capacity_pool_version_conflict": "El cupo cambió mientras lo editabas. Revisá los datos actualizados y volvé a intentar.",
@@ -7707,6 +7709,10 @@
       "drawer": {
         "close": "Cerrar",
         "stored": "Key guardada: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Tu organización tiene apagadas las keys de alumnos",
+        "body": "Por ahora el asistente responde con los modelos de tu profesor o de la organización. Tus keys no se borran: vuelven a usarse si las prenden."
       }
     }
   },
@@ -15996,7 +16002,8 @@
         "organization": "Organización",
         "permissions": "Roles y permisos",
         "aiCredits": "Créditos",
-        "academicSummary": "Resumen académico"
+        "academicSummary": "Resumen académico",
+        "studentKeys": "Keys de alumnos"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -22723,6 +22730,10 @@
       "teacherPanel": {
         "title": "Panel docente",
         "description": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero."
+      },
+      "studentKeys": {
+        "title": "Keys de alumnos",
+        "description": "Qué proveedores y modelos pueden usar tus alumnos con su propia key."
       }
     },
     "archiveErrors": {
@@ -26564,7 +26575,8 @@
       "calibration": "Calibración",
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
-      "credits": "Créditos"
+      "credits": "Créditos",
+      "studentKeys": "Keys de alumnos"
     },
     "repository": {
       "routeTitle": "Repositorio",
@@ -27194,138 +27206,6 @@
       "calibratedModel": "Modelo calibrado: {{ model }}",
       "loadError": "No se pudo cargar el estado de la IA del curso.",
       "pendingNotice": "La administración programó un cambio para el {{ date }}: {{ mode }}."
-    },
-    "studentKeys": {
-      "title": "Keys propias de los alumnos",
-      "intro": "Definí si los alumnos pueden usar su propia key de IA en el asistente del IDE durante las prácticas.",
-      "loading": "Cargando la política de keys de los alumnos",
-      "loadError": "No pudimos cargar la política de keys de los alumnos.",
-      "retry": "Reintentar",
-      "enable": {
-        "text": "Hoy el curso usa solo la key de la plataforma.",
-        "action": "Habilitar keys de alumnos"
-      },
-      "effective": {
-        "title": "Estado de las funciones",
-        "empty": "Todavía no hay información del estado de las funciones.",
-        "levels": {
-          "SOCRATIC_TUTOR": "Tutor socrático",
-          "ASSISTED": "Ask",
-          "AGENT": "Agent"
-        },
-        "available": "Responde",
-        "unavailable": "No responde",
-        "reasons": {
-          "FUNCTION_DISABLED": "La función está apagada para la organización.",
-          "FUNCTION_TEACHER_KEY_ONLY": "La función solo usa la key del docente: la key del alumno no se usa.",
-          "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
-          "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
-        },
-        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada.",
-        "byokNotApplicable": "La key del alumno no se usa en este nivel."
-      },
-      "mode": {
-        "label": "Práctica",
-        "SYSTEM_ONLY": {
-          "label": "Solo la key de la plataforma",
-          "description": "Los alumnos no pueden usar su propia key."
-        },
-        "STUDENT_THEN_SYSTEM": {
-          "label": "Key del alumno y, si falla o falta, la de la plataforma",
-          "description": "Recomendado: el alumno nunca se queda sin asistente."
-        },
-        "STUDENT_ONLY": {
-          "label": "Solo la key del alumno",
-          "description": "Sin key propia válida, el alumno no tiene asistente en las prácticas."
-        }
-      },
-      "assessment": {
-        "label": "Parciales",
-        "value": "Siempre se usa la key de la plataforma."
-      },
-      "models": {
-        "title": "Modelo por proveedor",
-        "tutor": "Modelo del tutor socrático",
-        "codeAgent": "Modelo de Ask y Agent",
-        "placeholder": "Sin modelo",
-        "empty": "El administrador todavía no habilitó modelos para esta función.",
-        "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
-        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar.",
-        "assistedBlocked": "Este modelo solo se usa con la key del alumno en el tutor socrático hasta que el administrador lo acepte para Ask y Agent. En esos niveles se usa la key de la plataforma, o no hay asistente si el curso es solo de key de alumno."
-      },
-      "actions": {
-        "save": "Guardar política",
-        "reset": "Volver a la key de la plataforma"
-      },
-      "resetConfirm": {
-        "title": "Volver a la key de la plataforma",
-        "text": "Los alumnos van a dejar de usar su propia key en este curso. Sus keys guardadas no se borran.",
-        "confirm": "Volver a la plataforma",
-        "cancel": "Cancelar"
-      },
-      "removeConfirm": {
-        "title": "Quitar proveedor de la política",
-        "text": "Estos alumnos tienen una key de un proveedor que vas a quitar. Sus keys no se borran, pero este curso deja de usarlas.",
-        "impact": "{{ provider }}: {{ primary }} como key principal y {{ backup }} como respaldo.",
-        "confirm": "Quitar y guardar",
-        "cancel": "Cancelar"
-      },
-      "feedback": {
-        "saved": "Guardamos la política de keys de los alumnos.",
-        "reset": "El curso volvió a usar la key de la plataforma.",
-        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo.",
-        "notFound": {
-          "save": "No encontramos la política de este curso o ya no tenés acceso. Recargá la página y probá de nuevo.",
-          "reset": "No encontramos la política de este curso, tal vez ya volvió a la key de la plataforma. Recargá la página para ver el estado actual."
-        },
-        "invalid": {
-          "save": "Hay datos de la política que el servidor no acepta. Revisá el modo y los modelos elegidos y probá de nuevo.",
-          "reset": "No pudimos volver a la key de la plataforma con los datos actuales. Recargá la página y probá de nuevo.",
-          "modelNotEnabled": "Uno de los modelos elegidos ya no está habilitado por el administrador. Elegí otro modelo o quitalo y guardá de nuevo."
-        },
-        "impactError": "No pudimos calcular cuántos alumnos usan el proveedor que querés quitar. No guardamos nada: probá de nuevo."
-      },
-      "status": {
-        "title": "Estado de las keys de los alumnos",
-        "loading": "Cargando el estado de las keys",
-        "error": "No pudimos cargar el estado de las keys de los alumnos.",
-        "empty": "El curso todavía no tiene alumnos.",
-        "caption": "Estado de la key propia de cada alumno",
-        "columns": {
-          "student": "Alumno",
-          "key": "Key propia"
-        },
-        "values": {
-          "CONFIGURED": "Configurada",
-          "FAILING": "Con fallas",
-          "MISSING": "Sin key"
-        },
-        "summary": {
-          "total": "Alumnos",
-          "withoutKey": "Sin key",
-          "failing": "Con fallas"
-        },
-        "unknownStudent": "Alumno sin nombre"
-      },
-      "unavailable": {
-        "title": "La política de keys de alumnos no está disponible para este curso",
-        "body": "El servicio de IA no encontró este curso, por ejemplo porque todavía no está habilitado en tu organización. Los alumnos usan la key de la plataforma. Probá de nuevo más tarde o consultá con un administrador."
-      },
-      "noModels": {
-        "title": "Todavía no hay modelos habilitados para keys de alumnos",
-        "body": "El administrador de la organización todavía no habilitó modelos para keys de alumnos. Pedile que lo haga en Admin → IA → Modelos LLM → Modelos BYOK. Hasta entonces solo podés usar la key de la plataforma.",
-        "action": "Abrir Modelos LLM"
-      },
-      "saveBlock": {
-        "noModels": "No se puede guardar esta política porque el administrador no habilitó modelos para keys de alumnos. Elegí \"Solo la key de la plataforma\" o pedile que los habilite.",
-        "pickModel": "Elegí al menos un modelo para guardar esta política, o cambiá a \"Solo la key de la plataforma\"."
-      },
-      "retention": {
-        "FORCED_NO_STORE": "Pedimos al proveedor que no guarde lo que recibe.",
-        "NOT_VISIBLE_TO_OWNER": "El proveedor puede guardar lo que recibe, pero no lo muestra al dueño de la key.",
-        "OWNER_VISIBLE_POSSIBLE": "El proveedor puede guardar lo que recibe y mostrarlo a quien administra la cuenta de la key.",
-        "UNKNOWN": "No se sabe cómo el proveedor retiene lo que recibe."
-      }
     },
     "notebook": {
       "pageTitle": "Mi cuaderno",
@@ -46594,6 +46474,233 @@
         "title": "¿Te quedó alguna duda?",
         "body": "Tocá este ícono para preguntarle al asistente cómo usar la plataforma. También tenés el Centro de ayuda en el menú. ¡Ya sabés lo básico!"
       }
+    }
+  },
+  "studentKeys": {
+    "title": "Keys de alumnos",
+    "intro": {
+      "admin": "Permite que cada alumno use su propia key o plan en los desafíos con la modalidad Asistido.",
+      "teacher": "Permite que tus alumnos usen su propia key o plan en los desafíos con la modalidad Asistido."
+    },
+    "tutorNote": {
+      "admin": "El tutor socrático nunca usa keys de alumnos: siempre responde con los modelos de la organización o del profesor.",
+      "teacher": "El tutor socrático nunca usa keys de alumnos: responde con tu key o con la de la organización."
+    },
+    "main": {
+      "on": "Activado",
+      "off": "Desactivado",
+      "lockedByAgent": "Desactivado: Agente de código apagado",
+      "lockedByOrg": "Desactivado por la organización"
+    },
+    "fallback": {
+      "legend": "Si la key del alumno no sirve",
+      "system": {
+        "label": "Responder con mi key o la de la organización",
+        "hint": "El alumno siempre recibe respuesta. Primero tu key (si la activaste en este curso), después la de la organización."
+      },
+      "student": {
+        "label": "No responder: el alumno tiene que arreglar su key",
+        "hint": "No se gasta nada tuyo ni de la organización."
+      },
+      "warning": {
+        "title": "En este modo, si la key del alumno falla, no hay IA.",
+        "body": "El asistente no responde con tu key ni con la de la organización: el alumno sigue el desafío sin ayuda hasta que arregle su key."
+      }
+    },
+    "notice": {
+      "agentOff": {
+        "title": "El Agente de código está apagado en la organización",
+        "body": {
+          "admin": "Sin él no hay modalidad Asistido: las keys de alumnos se apagaron y no se pueden volver a activar ni modificar hasta que prendas el Agente de código. Los proveedores y modelos configurados se conservan.",
+          "teacher": "Sin él no hay modalidad Asistido, así que no hay keys de alumnos. Lo prende el administrador de la organización."
+        },
+        "link": "Ir a Modelos LLM"
+      },
+      "orgOff": {
+        "title": "La organización tiene apagadas las keys de alumnos",
+        "body": "Mientras sigan apagadas, ningún curso puede usarlas. Si las necesitás, pedíselo al administrador de la organización."
+      },
+      "off": {
+        "title": {
+          "admin": "Las keys de alumnos están apagadas para la organización",
+          "teacher": "Las keys de alumnos están apagadas en este curso"
+        },
+        "body": {
+          "admin": "Ningún alumno puede usar su key en el IDE: todos los turnos usan los modelos de la organización. Las keys que ya cargaron no se borran y vuelven a funcionar si las prendés.",
+          "teacher": "Tus alumnos usan tu key (si la activaste) o la de la organización. Las keys que ya cargaron no se borran."
+        }
+      }
+    },
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "providers": {
+      "title": "Proveedores",
+      "hint": {
+        "admin": "Elegí uno para ver y habilitar sus modelos.",
+        "teacher": "Los que habilitó la organización. Elegí uno para ver y habilitar sus modelos en tu curso."
+      },
+      "filter": {
+        "enabled": "Solo habilitados",
+        "all": "Todos"
+      },
+      "auth": {
+        "apiKey": "API key",
+        "chatgptAccount": "Cuenta ChatGPT Plus/Pro"
+      },
+      "state": {
+        "on": "Habilitado",
+        "off": "Deshabilitado"
+      },
+      "count": "{{ enabled }} de {{ total }} modelos habilitados",
+      "empty": {
+        "title": {
+          "admin": "No hay proveedores habilitados para keys de alumnos",
+          "teacher": "No hay proveedores habilitados en este curso"
+        },
+        "body": {
+          "admin": "Elegí «Todos» para prender alguno.",
+          "teacher": "Elegí «Todos» para prender alguno de los que habilitó la organización."
+        }
+      },
+      "columns": {
+        "provider": "Proveedor",
+        "auth": "Autenticación",
+        "state": "Estado"
+      },
+      "select": "Ver modelos",
+      "selected": "Seleccionado"
+    },
+    "models": {
+      "title": "Modelos de {{ provider }}",
+      "hint": {
+        "admin": "Modelos que salen de las credenciales de {{ provider }} de la organización.",
+        "adminCodex": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano.",
+        "teacher": "Tus alumnos salen con el primer modelo habilitado; si su key no puede usarlo, prueban con el siguiente. Cambiá el orden con las flechas."
+      },
+      "providerState": {
+        "admin": {
+          "on": "Habilitado para keys de alumnos",
+          "off": "Deshabilitado para keys de alumnos"
+        },
+        "teacher": {
+          "on": "Habilitado en este curso",
+          "off": "Deshabilitado en este curso"
+        }
+      },
+      "providerOff": {
+        "admin": "{{ provider }} está deshabilitado para keys de alumnos. Sus modelos no se le ofrecen a ningún alumno aunque estén habilitados.",
+        "teacher": "{{ provider }} está deshabilitado en este curso. Sus modelos no se le ofrecen a ningún alumno."
+      },
+      "search": {
+        "label": "Buscar modelo",
+        "placeholder": "Buscar en {{ provider }}"
+      },
+      "addFromProviders": "Agregar modelos en Proveedores LLM",
+      "add": "Agregar modelo",
+      "count": "{{ count }} modelos",
+      "columns": {
+        "order": "Orden",
+        "model": "Modelo",
+        "retention": "Retención",
+        "state": "Estado",
+        "actions": "Acciones"
+      },
+      "state": {
+        "on": "Habilitado",
+        "off": "Deshabilitado"
+      },
+      "toggle": {
+        "on": "Deshabilitar {{ model }}",
+        "off": "Habilitar {{ model }}"
+      },
+      "needsAcceptance": "Aceptá la retención en Detalles para habilitarlo.",
+      "lastEnabled": "Dejá al menos un modelo habilitado o apagá las keys de alumnos del curso.",
+      "details": "Detalles",
+      "moveUp": "Subir {{ model }}",
+      "moveDown": "Bajar {{ model }}",
+      "noResults": "Ningún modelo coincide con \"{{ query }}\"",
+      "clearSearch": "Limpiar búsqueda"
+    },
+    "view": {
+      "group": "Vista",
+      "list": "Lista",
+      "listTitle": "Ver como lista",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver como tarjetas"
+    },
+    "retention": {
+      "title": "Retención del proveedor",
+      "badge": {
+        "none": "Sin retención",
+        "accepted": "Aceptada",
+        "pending": "Falta aceptar"
+      },
+      "text": {
+        "FORCED_NO_STORE": "No guarda ni usa para entrenar lo que recibe, según su política de datos.",
+        "NOT_VISIBLE_TO_OWNER": "Puede guardar lo que recibe, pero el dueño de la key no lo ve.",
+        "OWNER_VISIBLE_POSSIBLE": "Lo que recibe puede quedar visible para el dueño de la cuenta, por ejemplo en su historial.",
+        "UNKNOWN": "No sabemos cómo lo retiene."
+      },
+      "accept": "Acepto que este modelo reciba el código y las consultas de los alumnos.",
+      "acceptedByAdmin": "La aceptó el administrador de la organización."
+    },
+    "probe": {
+      "legend": "Cómo comprobamos que la key del alumno funciona",
+      "models": {
+        "label": "Pedir la lista de modelos (gratis)",
+        "hint": "Con la key del alumno le preguntamos al proveedor qué modelos puede usar. No gasta nada."
+      },
+      "chat": {
+        "label": "Mandar un mensaje de prueba (costo mínimo)",
+        "hint": "Le mandamos a este modelo un mensaje de una palabra y vemos si responde. Para proveedores que no dan la lista de modelos; gasta una fracción de centavo de la key del alumno."
+      }
+    },
+    "drawer": {
+      "subtitle": "Detalle del modelo",
+      "provider": "Proveedor",
+      "state": "Estado",
+      "order": "Orden",
+      "orderValue": "{{ position }} de {{ total }}",
+      "close": "Cerrar"
+    },
+    "catalog": {
+      "addTitle": "Agregar modelo de Codex",
+      "addSubtitle": "Catálogo de la organización",
+      "idLabel": "Id del modelo de Codex",
+      "idHint": "Letras, números y . _ : - (hasta 160). Arranca deshabilitado.",
+      "idInvalid": "El id no es válido: usá letras, números y . _ : - (hasta 160).",
+      "duplicate": "{{ model }} ya está en el catálogo de la organización.",
+      "addSubmit": "Agregar al catálogo",
+      "remove": "Quitar del catálogo",
+      "removeConfirm": {
+        "title": "¿Quitar {{ model }} del catálogo?",
+        "message": "Los cursos que lo usan lo van a ver como no válido y sus alumnos pasan al siguiente modelo de la lista. No se puede deshacer.",
+        "confirm": "Quitar"
+      }
+    },
+    "toast": {
+      "mainOn": "Keys de alumnos prendidas.",
+      "mainOff": "Keys de alumnos apagadas.",
+      "saved": "Cambios guardados.",
+      "added": "{{ model }} agregado al catálogo. Aceptá la retención en Detalles para habilitarlo.",
+      "removed": "{{ model }} quitado del catálogo."
+    },
+    "introMore": {
+      "admin": "Cada profesor decide después qué proveedores y modelos usa su curso.",
+      "teacher": "Solo podés elegir entre los proveedores y modelos que habilitó la organización."
+    },
+    "info": {
+      "label": "Más información"
+    },
+    "providerOff": {
+      "title": "¿Quitar {{ provider }} del curso?",
+      "message": "Hoy {{ primary }} alumnos lo usan como key principal y {{ backup }} como respaldo. Van a dejar de usar este proveedor.",
+      "confirm": "Quitar"
+    },
+    "errors": {
+      "needOneModel": "El curso necesita al menos un modelo habilitado. Dejá otro prendido o apagá las keys de alumnos.",
+      "noModels": "La organización no tiene modelos habilitados para este curso.",
+      "modelGone": "Ese modelo ya no está disponible. Actualizá la pantalla."
     }
   }
 }

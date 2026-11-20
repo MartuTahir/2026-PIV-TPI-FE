@@ -41,6 +41,12 @@
           </generic-callout>
         }
 
+        @if (studentKeysOff()) {
+          <generic-callout tone="info" [title]="'profile.assistantKey.studentKeysOff.title' | t">
+            <p>{{ 'profile.assistantKey.studentKeysOff.body' | t }}</p>
+          </generic-callout>
+        }
+
         <section class="providers" aria-labelledby="assistant-key-providers-title">
           <h2 id="assistant-key-providers-title" class="section-title">
             {{ 'profile.assistantKey.providers.title' | t }}
