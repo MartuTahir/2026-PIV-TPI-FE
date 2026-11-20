@@ -31,8 +31,18 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
 - **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
   directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
   `generic-disclosure` ("Datos del pedido").
-- **Origen y proceso** is the whole attempt in figures: provenance and AI usage side by side when they fit, the
-  build-up of the code below. The AI usage card no longer lists the turns.
+- **Origen y proceso** is the whole attempt in figures, each block at full width so none leaves a gap under a
+  shorter neighbour: provenance, AI usage, and the build-up of the code last.
+  - **AI usage** opens with its spend as framed stats (messages, turns of the limit with a bar, steps, tokens
+    with input and output); the budget's steps are the steps, shown once. The conversation indicators
+    (solution requests, re-asks, follow-ups, final similarity) and the profile's collapsed detail are gone. The
+    patterns of use are one line of badges, the strongest first, with what each means behind the "i". The card
+    no longer lists turns: each one is a row of the process with its conversation.
+  - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend
+    moved into the "i". The app exits are no longer a table here: each one is already in the process.
+  - The chart stays empty with `@2026-p4-fe/ui` 0.21.0: the kit declares only its CSS as `sideEffects`, so the
+    bundler drops the `use([...])` of its time-chart engine and ECharts has no renderer
+    (`Renderer 'undefined' is not imported`). It needs a kit release; the engine loader token is not public.
 - **Data limits.** The timeline preview carries no tokens and no question text, and there are no tokens per
   profile: per-turn tokens appear in the turn detail (`ai-turns/{turnId}`), totals in the band and in the AI
   usage card. The AI usage read follows `EVIDENCE_TELEMETRY_CONFIG.enabled`, like the other analytical reads.
