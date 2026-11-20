@@ -39,8 +39,8 @@ import { activeHandIndexOf } from './blackjack-table.state';
 export const BLACKJACK_TABLE_RADIUS = 3.2;
 
 /** Recommended elevated player-view camera for the semicircular European blackjack table. */
-export const BLACKJACK_CAMERA_POSITION: Vec3 = { x: 0, y: 5.0, z: 5.85 };
-export const BLACKJACK_CAMERA_TARGET: Vec3 = { x: 0, y: 0, z: 0.42 };
+export const BLACKJACK_CAMERA_POSITION: Vec3 = { x: 0, y: 5.45, z: 6.35 };
+export const BLACKJACK_CAMERA_TARGET: Vec3 = { x: 0, y: 0, z: 0.3 };
 
 /** Translated felt lines printed onto the European blackjack baize. */
 export interface BlackjackTableMarkingsCopy {

@@ -346,20 +346,21 @@ export class TrucoSceneController {
       visual.glowMesh.visible = isTurn;
       visual.glowMat.opacity = isTurn ? 0.8 : 0;
 
-      // Manage stake chip stack per occupied seat
+      // Manage stake chip stack per occupied seat (placed cleanly beside the 3-card fan)
       const showChips = occupied && this.stake > 0;
       if (showChips && !visual.chipStack) {
+        const chipPos = this.seatStakeChipPosition(anchor);
         const stack = createChipStack(this.stake, undefined, {
           palette,
           maxPerColumn: 8,
         });
-        stack.position.set(anchor.reserveChipAnchor.x, 0, anchor.reserveChipAnchor.z);
+        stack.position.set(chipPos.x, 0, chipPos.z);
         this.tableRoot.add(stack);
         visual.chipStack = stack;
 
         const isNewJoin = !this.lastOccupiedSeatNos.has(anchor.seatNo);
         if (isNewJoin && isWaiting) {
-          void dropChipStack(stack, anchor.reserveChipAnchor, { stage: this.stage });
+          void dropChipStack(stack, chipPos, { stage: this.stage });
         }
       } else if (!showChips && visual.chipStack && isWaiting) {
         disposeChipStack(visual.chipStack);
@@ -805,7 +806,7 @@ export class TrucoSceneController {
       payoutStack.position.set(0, 0, 0);
       this.celebrationRoot.add(payoutStack);
       payTasks.push(
-        payWinningChips(visual.chipStack, payoutStack, anchor.reserveChipAnchor, {
+        payWinningChips(visual.chipStack, payoutStack, this.seatStakeChipPosition(anchor), {
           stage: this.stage,
         }),
       );
@@ -925,6 +926,21 @@ export class TrucoSceneController {
     return {
       x: Math.sin(anchor.angle) * (TABLE_RADIUS * 0.87),
       z: Math.cos(anchor.angle) * (TABLE_RADIUS * 0.87),
+    };
+  }
+
+  /** Positions a seat's stake chip stack cleanly outside its 3-card fan along the rail. */
+  private seatStakeChipPosition(anchor: SeatAnchor): {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+  } {
+    const angle = anchor.angle + 0.56;
+    const radius = TABLE_RADIUS * 0.78;
+    return {
+      x: Math.sin(angle) * radius,
+      y: 0,
+      z: Math.cos(angle) * radius,
     };
   }
 }

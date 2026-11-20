@@ -114,6 +114,9 @@
 }
 
 .stage-canvas-wrap {
+  --casino-canvas-min-h: 15rem;
+  --casino-canvas-max-h: clamp(15rem, 33vh, 19rem);
+
   position: relative;
   min-width: 0;
 }

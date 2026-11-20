@@ -139,6 +139,7 @@ export class RouletteGameComponent {
   private readonly countdownRef = viewChild(GenericCountdownTimer);
 
   protected readonly windowSeconds = ROULETTE_WINDOW_SECONDS;
+  protected readonly windowRemaining = signal(ROULETTE_WINDOW_SECONDS);
   protected readonly stageOptions = {
     cameraPosition: ROULETTE_CAMERA_POSITION,
     cameraTarget: ROULETTE_CAMERA_TARGET,
@@ -212,18 +213,24 @@ export class RouletteGameComponent {
     }
   });
 
-  protected readonly croupierTone = computed<'primary' | 'gold' | 'success' | 'neutral'>(() => {
-    switch (this.phase()) {
-      case 'spinning':
-        return 'gold';
-      case 'result':
-        return 'success';
-      case 'closed':
-        return 'neutral';
-      default:
-        return 'primary';
-    }
-  });
+  protected readonly windowUrgent = computed(
+    () => this.phase() === 'betting' && this.windowRemaining() <= 10,
+  );
+
+  protected readonly croupierTone = computed<'primary' | 'gold' | 'success' | 'danger' | 'neutral'>(
+    () => {
+      switch (this.phase()) {
+        case 'spinning':
+          return 'gold';
+        case 'result':
+          return 'success';
+        case 'closed':
+          return 'neutral';
+        default:
+          return this.windowUrgent() ? 'danger' : 'primary';
+      }
+    },
+  );
 
   private wheelScene: RouletteWheelScene | null = null;
   private spinSub: Subscription | null = null;
@@ -345,6 +352,10 @@ export class RouletteGameComponent {
     this.triggerSpin(false);
   }
 
+  protected onWindowTick(remainingSeconds: number): void {
+    this.windowRemaining.set(remainingSeconds);
+  }
+
   protected onWindowExpired(): void {
     if (this.phase() !== 'betting' || this.session().status !== 'ACTIVE') return;
 
@@ -352,6 +363,7 @@ export class RouletteGameComponent {
       const msg = this.i18n.t('casino.roulette.window.restartedNoBets');
       this.notice.set({ tone: 'info', text: msg });
       this.announce(msg);
+      this.windowRemaining.set(ROULETTE_WINDOW_SECONDS);
       this.countdownRef()?.restart();
       return;
     }
@@ -423,6 +435,7 @@ export class RouletteGameComponent {
     if (!fit.ok) {
       this.showBlockedReason(fit.reason);
       if (autoTriggered) {
+        this.windowRemaining.set(ROULETTE_WINDOW_SECONDS);
         this.countdownRef()?.restart();
       }
       return;
@@ -521,6 +534,7 @@ export class RouletteGameComponent {
     this.roundOutcome.set(null);
     this.wheelScene?.clearSettledTable();
     this.phase.set('betting');
+    this.windowRemaining.set(ROULETTE_WINDOW_SECONDS);
     this.countdownRef()?.restart();
     this.announce(this.i18n.t('casino.3d.roulettePlaceBets'));
   }

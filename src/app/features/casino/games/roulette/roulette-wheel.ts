@@ -32,7 +32,7 @@ const TABLE_RADIUS_X = 3.6;
 const TABLE_RADIUS_Z = 2.2;
 
 /** Position of the European wheel on the left side of the oval table. */
-const WHEEL_CENTER_X = -1.65;
+const WHEEL_CENTER_X = -1.92;
 const WHEEL_CENTER_Z = 0.0;
 const WHEEL_BASE_Y = 0.015;
 
@@ -55,9 +55,9 @@ const FELT_CHIP_SCALE = 0.44;
 const DEALER_RAKE_TARGET: THREE.Vector3Like = { x: 0.4, y: 0, z: -1.75 };
 const PLAYER_PAYOUT_TARGET: THREE.Vector3Like = { x: 1.5, y: 0, z: 1.85 };
 
-/** Default camera framing showing both the European wheel and the betting layout. */
-export const ROULETTE_CAMERA_POSITION: THREE.Vector3Like = { x: 0.05, y: 4.35, z: 5.15 };
-export const ROULETTE_CAMERA_TARGET: THREE.Vector3Like = { x: -0.05, y: 0.05, z: 0.1 };
+/** Default camera framing showing the full European wheel, ball track, and printed layout. */
+export const ROULETTE_CAMERA_POSITION: THREE.Vector3Like = { x: 0.0, y: 5.5, z: 4.7 };
+export const ROULETTE_CAMERA_TARGET: THREE.Vector3Like = { x: 0.0, y: 0.0, z: 0.0 };
 
 /** Options for constructing {@link RouletteWheelScene}. */
 export interface RouletteWheelSceneOptions {

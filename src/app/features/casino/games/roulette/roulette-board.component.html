@@ -263,16 +263,20 @@
       </generic-button>
     </div>
 
-    <generic-button
-      type="button"
-      variant="primary"
-      size="lg"
-      [disabled]="locked() || !canSpin()"
-      (click)="spinClick.emit()"
-    >
-      <generic-icon name="play" [size]="18" />
-      {{ (spinning() ? 'casino.roulette.actions.spinning' : 'casino.roulette.actions.spin') | t }}
-    </generic-button>
+    <div class="spin-cluster">
+      <ng-content select="[boardWindowStatus]" />
+
+      <generic-button
+        type="button"
+        variant="primary"
+        size="lg"
+        [disabled]="locked() || !canSpin()"
+        (click)="spinClick.emit()"
+      >
+        <generic-icon name="play" [size]="18" />
+        {{ (spinning() ? 'casino.roulette.actions.spinning' : 'casino.roulette.actions.spin') | t }}
+      </generic-button>
+    </div>
   </div>
 
   <p class="board-hint">{{ 'casino.roulette.board.removeHint' | t }}</p>

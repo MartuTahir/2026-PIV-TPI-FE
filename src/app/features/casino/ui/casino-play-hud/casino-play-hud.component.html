@@ -1,15 +1,17 @@
 <header class="hud" [attr.aria-label]="'casino.play.hud.region' | t">
-  <div class="identity">
-    <div class="title-line">
-      <generic-title [level]="2">{{ room().name }}</generic-title>
-      <generic-badge size="sm" tone="primary">
-        {{ 'casino.game.' + gameKey() | t }}
-      </generic-badge>
+  @if (showIdentity()) {
+    <div class="identity">
+      <div class="title-line">
+        <generic-title [level]="2">{{ room().name }}</generic-title>
+        <generic-badge size="sm" tone="primary">
+          {{ 'casino.game.' + gameKey() | t }}
+        </generic-badge>
+      </div>
+      @if (courseName()) {
+        <span class="course-name">{{ courseName() }}</span>
+      }
     </div>
-    @if (courseName()) {
-      <span class="course-name">{{ courseName() }}</span>
-    }
-  </div>
+  }
 
   <div class="balance" aria-live="polite" aria-atomic="true">
     <generic-coin-counter

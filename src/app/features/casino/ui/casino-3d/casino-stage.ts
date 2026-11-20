@@ -421,19 +421,20 @@ export function createFeltTable(palette: CasinoPalette, options: FeltTableOption
   feltMesh.receiveShadow = true;
   group.add(feltMesh);
 
-  // 2. Table under-slab (gives the table physical thickness beneath the felt).
+  // 2. Table under-slab (gives the table physical thickness strictly beneath the y = 0 felt).
+  const slabBevel = 0.03;
   const slabGeo = new THREE.ExtrudeGeometry(woodOuter, {
     depth: thickness,
     bevelEnabled: true,
-    bevelSize: 0.03,
-    bevelThickness: 0.03,
+    bevelSize: slabBevel,
+    bevelThickness: slabBevel,
     bevelSegments: 2,
     curveSegments: 48,
   });
-  slabGeo.rotateX(Math.PI / 2);
+  slabGeo.rotateX(-Math.PI / 2);
   const slabMesh = new THREE.Mesh(slabGeo, createWoodMaterial(palette, { roughness: 0.42 }));
   slabMesh.name = 'table-base';
-  slabMesh.position.y = -0.015;
+  slabMesh.position.y = -(thickness + slabBevel + 0.008);
   slabMesh.castShadow = true;
   slabMesh.receiveShadow = true;
   group.add(slabMesh);
@@ -510,6 +511,7 @@ export class CasinoStage {
 
   private readonly canvas: HTMLCanvasElement;
   private readonly host: HTMLElement;
+  private readonly baseFov: number;
   private readonly baseCameraPosition = new THREE.Vector3();
   private readonly baseCameraTarget = new THREE.Vector3();
   private readonly spotLight: THREE.SpotLight;
@@ -560,11 +562,12 @@ export class CasinoStage {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.renderer.setPixelRatio(Math.min(dpr, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
     const fov = options.fov ?? 38;
+    this.baseFov = fov;
     this.camera = new THREE.PerspectiveCamera(fov, 16 / 10, 0.1, 60);
     this.baseCameraPosition.copy(
       options.cameraPosition
@@ -699,7 +702,18 @@ export class CasinoStage {
   resize(width: number, height: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    this.camera.aspect = aspect;
+    // Preserve horizontal table framing on narrow/mobile canvases so oval and semicircular rails
+    // never clip at the left or right viewport edges.
+    const minAspect = 1.65;
+    if (aspect < minAspect) {
+      const halfRad = THREE.MathUtils.degToRad(this.baseFov / 2);
+      const widenedRad = 2 * Math.atan(Math.tan(halfRad) * (minAspect / aspect));
+      this.camera.fov = Math.min(68, THREE.MathUtils.radToDeg(widenedRad));
+    } else {
+      this.camera.fov = this.baseFov;
+    }
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
     this.dirty = false;
@@ -1001,7 +1015,7 @@ function createFeltSurfaceTexture(
     readonly drawMarkings?: FeltTableOptions['drawMarkings'];
   },
 ): THREE.CanvasTexture {
-  const width = options.markings || options.drawMarkings ? 1024 : 512;
+  const width = options.markings || options.drawMarkings ? 1536 : 512;
   const height =
     options.shape === 'semicircle'
       ? Math.round(width * 0.72)
@@ -1210,16 +1224,16 @@ function paintRouletteMarkings(
   const green = `#${palette.success.getHexString()}`;
   const labels = markings.labels ?? {};
 
-  // Place classic European layout on the right two-thirds of the oval so the wheel sits on the left.
-  const gridLeft = width * 0.42;
+  // Place classic European layout on the right two-thirds of the oval, clear of the wheel bowl.
+  const gridLeft = width * 0.455;
   const gridTop = height * 0.24;
-  const cellW = (width * 0.44) / 13;
+  const cellW = (width * 0.45) / 13;
   const cellH = (height * 0.34) / 3;
   const zeroW = cellW * 1.15;
 
   ctx.save();
   ctx.strokeStyle = gold;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = Math.max(2.5, width * 0.0022);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
@@ -1235,12 +1249,15 @@ function paintRouletteMarkings(
   ctx.fill();
   ctx.stroke();
 
+  const numberFontPx = Math.round(Math.min(cellW * 0.48, cellH * 0.38));
   ctx.fillStyle = ivory;
-  ctx.font = `700 ${Math.round(cellH * 0.42)}px ${palette.fontDisplay}`;
-  ctx.fillText('0', gridLeft - zeroW * 0.46, gridTop + cellH * 1.5);
+  ctx.font = `700 ${Math.round(numberFontPx * 1.15)}px ${palette.fontBody}`;
+  ctx.fillText('0', gridLeft - zeroW * 0.46, gridTop + cellH * 1.5, zeroW * 0.65);
 
   // 1..36 grid (3 rows x 12 columns; top row = 3,6..36, middle = 2,5..35, bottom = 1,4..34).
-  ctx.font = `700 ${Math.round(cellH * 0.36)}px ${palette.fontDisplay}`;
+  const ovalRx = cellW * 0.4;
+  const ovalRy = Math.min(cellH * 0.38, cellW * 0.56);
+  ctx.font = `700 ${numberFontPx}px ${palette.fontBody}`;
   for (let col = 0; col < 12; col++) {
     for (let row = 0; row < 3; row++) {
       const num = col * 3 + (3 - row);
@@ -1250,22 +1267,22 @@ function paintRouletteMarkings(
 
       ctx.fillStyle = ROULETTE_RED_NUMBERS.has(num) ? red : black;
       ctx.beginPath();
-      ctx.ellipse(x + cellW / 2, y + cellH / 2, cellW * 0.38, cellH * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + cellW / 2, y + cellH / 2, ovalRx, ovalRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = ivory;
-      ctx.fillText(String(num), x + cellW / 2, y + cellH / 2);
+      ctx.fillText(String(num), x + cellW / 2, y + cellH / 2, cellW * 0.72);
     }
   }
 
   // 2:1 column boxes at the right end.
   const colX = gridLeft + 12 * cellW;
-  ctx.font = `700 ${Math.round(cellH * 0.28)}px ${palette.fontDisplay}`;
+  ctx.font = `700 ${Math.round(Math.min(cellW * 0.38, cellH * 0.28))}px ${palette.fontBody}`;
   for (let row = 0; row < 3; row++) {
     const y = gridTop + row * cellH;
     ctx.strokeRect(colX, y, cellW, cellH);
     ctx.fillStyle = gold;
-    ctx.fillText(labels.twoToOne ?? '2:1', colX + cellW / 2, y + cellH / 2);
+    ctx.fillText(labels.twoToOne ?? '2:1', colX + cellW / 2, y + cellH / 2, cellW * 0.84);
   }
 
   // Dozens row below the grid.
@@ -1277,11 +1294,12 @@ function paintRouletteMarkings(
     labels.secondTwelve ?? '13–24',
     labels.thirdTwelve ?? '25–36',
   ];
+  ctx.font = `700 ${Math.round(Math.min(dozenW * 0.14, dozenH * 0.34))}px ${palette.fontBody}`;
   for (let i = 0; i < 3; i++) {
     const x = gridLeft + i * dozenW;
     ctx.strokeRect(x, dozensY, dozenW, dozenH);
     ctx.fillStyle = gold;
-    ctx.fillText(dozenLabels[i], x + dozenW / 2, dozensY + dozenH / 2);
+    ctx.fillText(dozenLabels[i], x + dozenW / 2, dozensY + dozenH / 2, dozenW * 0.88);
   }
 
   // Even-money outside row (1–18, EVEN, RED diamond, BLACK diamond, ODD, 19–36).
@@ -1295,7 +1313,7 @@ function paintRouletteMarkings(
     labels.odd ?? 'IMPAR',
     labels.high ?? '19–36',
   ];
-  ctx.font = `700 ${Math.round(cellH * 0.24)}px ${palette.fontDisplay}`;
+  ctx.font = `700 ${Math.round(Math.min(outsideW * 0.24, dozenH * 0.3))}px ${palette.fontBody}`;
   for (let i = 0; i < 6; i++) {
     const x = gridLeft + i * outsideW;
     ctx.strokeRect(x, outsideY, outsideW, dozenH);
@@ -1313,7 +1331,7 @@ function paintRouletteMarkings(
       ctx.stroke();
     } else {
       ctx.fillStyle = gold;
-      ctx.fillText(outsideTexts[i], x + outsideW / 2, outsideY + dozenH / 2);
+      ctx.fillText(outsideTexts[i], x + outsideW / 2, outsideY + dozenH / 2, outsideW * 0.86);
     }
   }
 

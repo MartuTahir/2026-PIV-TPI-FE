@@ -6,7 +6,7 @@
 .board-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-2);
 }
 
 .board-meta {
@@ -52,7 +52,7 @@
     color-mix(in srgb, var(--tpi-success) 56%, var(--code-terminal-bg)),
     color-mix(in srgb, var(--tpi-success) 34%, var(--code-terminal-bg))
   );
-  padding: var(--space-3);
+  padding: var(--space-2);
   box-shadow: var(--shadow-card);
 }
 
@@ -113,7 +113,7 @@
 .board-cell {
   position: relative;
   width: 100%;
-  min-height: 2.85rem;
+  min-height: 1.85rem;
   padding: var(--space-1);
   display: inline-flex;
   align-items: center;
@@ -155,7 +155,7 @@
 
 .cell-zero {
   height: 100%;
-  min-height: 8.8rem;
+  min-height: 5.8rem;
   background: color-mix(in srgb, var(--tpi-success) 82%, var(--code-terminal-bg));
   border-color: var(--arcade-palette-amber);
 }
@@ -171,8 +171,8 @@
 .number-oval {
   display: inline-grid;
   place-items: center;
-  width: 2.05rem;
-  height: 2.05rem;
+  width: 1.55rem;
+  height: 1.55rem;
   border-radius: var(--radius-pill);
   border: 1px solid color-mix(in srgb, var(--arcade-palette-amber) 65%, transparent);
   color: var(--code-terminal-fg);
@@ -190,7 +190,7 @@
 
 .cell-column,
 .cell-outside {
-  min-height: 2.75rem;
+  min-height: 1.85rem;
   color: var(--code-terminal-fg);
   font-size: var(--fs-small);
 }
@@ -332,8 +332,8 @@
 }
 
 .clay-chip-btn {
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 2.4rem;
+  height: 2.4rem;
   padding: 0;
   border-radius: var(--radius-pill);
   border: 4px dashed var(--code-terminal-fg);
@@ -363,8 +363,8 @@
 }
 
 .clay-chip-inlay {
-  width: 2rem;
-  height: 2rem;
+  width: 1.6rem;
+  height: 1.6rem;
   border-radius: var(--radius-pill);
   background: var(--code-terminal-fg);
   color: var(--tpi-ink-on-light);
@@ -380,6 +380,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.spin-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
 }
 
@@ -472,6 +480,10 @@
   .action-row {
     flex-direction: column-reverse;
     align-items: stretch;
+  }
+
+  .spin-cluster {
+    justify-content: space-between;
   }
 
   .secondary-actions {

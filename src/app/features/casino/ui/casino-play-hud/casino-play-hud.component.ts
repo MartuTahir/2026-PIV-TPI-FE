@@ -76,6 +76,8 @@ export class CasinoPlayHudComponent {
   readonly cashingOut = input(false);
   readonly canCashOut = input(true);
   readonly courseName = input('');
+  /** Set to false when embedded inside a page header that already displays the room title. */
+  readonly showIdentity = input(true);
 
   readonly cashOut = output<void>();
 

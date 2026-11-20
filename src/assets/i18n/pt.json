@@ -46488,6 +46488,8 @@
       },
       "backToRoom": "Voltar à sala",
       "backToRooms": "Voltar às salas",
+      "roomDetailLabel": "Detalhes da sala",
+      "roomsListLabel": "Salas do curso",
       "loadingSession": "Carregando sua sessão",
       "lobby": {
         "title": "Compre suas fichas para começar",
