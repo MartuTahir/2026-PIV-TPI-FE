@@ -21923,7 +21923,7 @@
         "step1": "O aluno fica em alerta quando suas faltas atingem o limite do curso, medido em número de faltas ou em percentual de aulas.",
         "step2": "O limite começa em 3 faltas e é alterado na configuração de presença.",
         "step3": "A observação que você escreve em cada alerta é vista pelo aluno.",
-        "staff": "O alerta é ativado quando as faltas chegam ao limite do curso, por quantidade ou porcentagem. O limite começa em 3 e pode ser alterado nas configurações. O aluno vê sua observação."
+        "staff": "O aluno entra em alerta quando atinge o limite de faltas do curso, em número de faltas ou em percentual de aulas. O limite inicial é 3 e você o altera na configuração de presença. O aluno vê a observação que você escrever."
       },
       "studentAttendanceHistory": {
         "title": "Estados e alerta de faltas",
@@ -22024,6 +22024,11 @@
         "step2": "Depois de alcançar a quantidade de desafios de \"Desafios consecutivos mínimos para o bônus\", cada desafio aprovado depois dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os desafios da sequência.",
         "step3": "Por exemplo, se o aumento sobe a cada 5 desafios aprovados seguidos, 1% por vez e com teto de 20%, o aluno ganha +1% de XP no quinto desafio, +2% no décimo, e assim até +20% no centésimo, onde fica.",
         "staff": "Soma um por cada desafio diferente aprovado e volta a zero ao reprovar uma tentativa; não depende dos dias. Passado o mínimo, dá o bônus."
+      },
+      "streakTimezone": {
+        "title": "Fuso horário",
+        "step1": "Define quando cada dia começa e termina para as sequências.",
+        "step2": "É o fuso da plataforma e não pode ser alterado."
       }
     },
     "common": {
@@ -23224,8 +23229,6 @@
     "sectionCard": {
       "expandSubsection": "Expandir {{ title }}",
       "collapseSubsection": "Recolher {{ title }}",
-      "showMore": "Mostrar mais descrição",
-      "showLess": "Mostrar menos descrição",
       "outOfIndex": "Fora do índice",
       "noDescription": "Nenhuma descrição.",
       "restrictionsAria": "Restrições de {{ title }}",
@@ -23521,11 +23524,11 @@
       "accentColorReset": "Remover cor",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
-      "showDescription": "Mostrar resumo",
+      "showDescription": "Mostrar descrição",
       "showActivityCount": "Mostrar quantidade de atividades",
       "inheritPresentation": "Aplicar às subseções",
       "inheritPresentationHint": "Copia esta apresentação, como está agora no formulário, para todas as subseções que contém, incluídas as aninhadas.",
-      "inheritPresentationNoChildren": "Não há subseções às quais aplicar esta apresentação.",
+      "inheritPresentationNoChildren": "Não há subseções às quais aplicar esta configuração.",
       "inheritPresentationDone": "Estas mudanças visuais foram aplicadas às subseções aninhadas.",
       "tabs": {
         "settings": "Editar",
@@ -24374,7 +24377,7 @@
           "emptyBody": "Abra uma lista em «Registrar presença» para iniciar o histórico.",
           "saved": "Alteração salva.",
           "cellAria": "Situação de {{ student }} na aula de {{ date }}: {{ status }}",
-          "hint": "Selecione uma célula para editá-la com as teclas (letras dos estados, setas para se mover) e clique no ícone da observação para vê-la.",
+          "hint": "Clique em uma célula para escolher Presente ou Ausente e seus rótulos; cada mudança é salva na hora. Com a célula escolhida você também pode usar as letras dos estados e as setas para se mover. Clique no ícone da observação para vê-la.",
           "helpLabel": "Ajuda sobre a tabela de presença por aula",
           "search": {
             "label": "Pesquisar aluno",
@@ -24385,7 +24388,11 @@
           },
           "observationOf": "Observação de {{ student }} na aula de {{ date }}",
           "hasObservation": "Tem uma observação",
-          "hintReadOnly": "Seu papel só permite consultar as presenças. Clique no ícone da observação para vê-la."
+          "hintReadOnly": "Seu papel só permite consultar as presenças. Clique no ícone da observação para vê-la.",
+          "menu": {
+            "base": "Presença",
+            "tags": "Rótulos"
+          }
         }
       },
       "mine": {
@@ -27150,20 +27157,18 @@
         "title": "Metas e sequências de desafios",
         "disclosureSummary": "Ajuste as metas, regras e recompensas das sequências.",
         "loading": "Carregando configurações de sequências",
-        "timezoneHint": "Define quando cada dia começa e termina para as sequências.",
-        "timezoneSearch": "Busque uma cidade ou fuso",
-        "timezoneEmpty": "Nenhum fuso corresponde à busca.",
         "enabled": "Ativada",
         "disabled": "Desativada",
         "enable": "Ativar {{ name }}",
         "errorTitle": "Não foi possível salvar ou carregar as configurações"
       },
       "validation": {
-        "timezone": "Informe um fuso horário IANA válido.",
         "dayRule": "Escolha como um dia é completado.",
         "positive": "Informe um número inteiro maior que zero.",
         "nonNegative": "Informe um número inteiro igual ou maior que zero.",
         "maximum": "O comprimento máximo de uma sequência é 100.",
+        "maximumReward": "O máximo permitido para um bônus é 10.000.000.",
+        "maximumPercent": "O máximo permitido para um aumento é 1.000 %.",
         "server": "Revise este campo e salve novamente."
       },
       "errors": {

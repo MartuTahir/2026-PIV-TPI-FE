@@ -175,6 +175,9 @@ export class GeneralSectionCardComponent {
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => sectionBodyContent(this.section()));
 
+  /** Design the professor picked for the unit; the student sees the same one. */
+  readonly displayStyle = computed(() => this.section().settings.presentation.displayStyle);
+
   /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
   readonly accentColor = computed(() => {
     const color = this.section().settings.presentation.accentColor;

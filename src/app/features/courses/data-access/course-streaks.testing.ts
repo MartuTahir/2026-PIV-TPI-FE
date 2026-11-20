@@ -3,7 +3,7 @@ import { CohortStreakSettings, CourseStreakProgress } from './course-streaks.mod
 /** Fresh contract examples for tests; never share mutable nested settings between cases. */
 export function streakSettingsFixture(): CohortStreakSettings {
   return {
-    timezone: 'America/Argentina/Cordoba',
+    timezone: 'America/Argentina/Buenos_Aires',
     dailyGoal: { enabled: false, targetChallenges: 3, bonusXp: 50, bonusCoins: 100 },
     dailyStreak: {
       enabled: false,

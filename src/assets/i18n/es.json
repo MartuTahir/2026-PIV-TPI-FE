@@ -21923,7 +21923,7 @@
         "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
         "step3": "La observación que escribís en cada alerta la ve el alumno.",
-        "staff": "La alerta se activa cuando las faltas llegan al límite del curso, por cantidad o porcentaje. El límite empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
+        "staff": "Un alumno entra en alerta cuando alcanza el límite de faltas del curso, en cantidad o en porcentaje de clases. El límite inicial es 3 y lo cambiás en la configuración de asistencias. El alumno ve la observación que escribas."
       },
       "studentAttendanceHistory": {
         "title": "Estados y alerta de faltas",
@@ -22024,6 +22024,11 @@
         "step2": "Una vez alcanzada la cantidad de desafíos de \"Desafíos consecutivos mínimos para el bono\", cada desafío aprobado después otorga el bono; el aumento de XP va aparte y no espera ese mínimo: se calcula con todos los desafíos de la racha.",
         "step3": "Por ejemplo, si el aumento sube cada 5 desafíos aprobados seguidos, un 1 % por vez y con un tope de 20 %, el alumno gana +1 % de XP en el quinto desafío, +2 % en el décimo, y así hasta +20 % en el centésimo, donde se queda.",
         "staff": "Suma uno por cada desafío distinto aprobado y vuelve a cero al desaprobar un intento; no depende de los días. Pasado el mínimo, otorga el bono."
+      },
+      "streakTimezone": {
+        "title": "Zona horaria",
+        "step1": "Define cuándo empieza y termina cada día para las rachas.",
+        "step2": "Es la zona de la plataforma y no se puede cambiar."
       }
     },
     "common": {
@@ -23224,8 +23229,6 @@
     "sectionCard": {
       "expandSubsection": "Desplegar {{ title }}",
       "collapseSubsection": "Plegar {{ title }}",
-      "showMore": "Mostrar más descripción",
-      "showLess": "Mostrar menos descripción",
       "outOfIndex": "Fuera del índice",
       "noDescription": "Sin descripción.",
       "restrictionsAria": "Restricciones de {{ title }}",
@@ -23521,11 +23524,11 @@
       "accentColorReset": "Quitar color",
       "collapsible": "Permitir plegar la sección",
       "collapsedByDefault": "Iniciar plegada",
-      "showDescription": "Mostrar resumen",
+      "showDescription": "Mostrar descripción",
       "showActivityCount": "Mostrar cantidad de actividades",
       "inheritPresentation": "Aplicar a las subsecciones",
       "inheritPresentationHint": "Copia esta presentación, tal como está ahora en el formulario, a todas las subsecciones que contiene, incluidas las anidadas.",
-      "inheritPresentationNoChildren": "No tiene subsecciones a las que aplicar esta presentación.",
+      "inheritPresentationNoChildren": "No tiene subsecciones a las que aplicar esta configuración.",
       "inheritPresentationDone": "Se aplicaron estos cambios visuales a las subsecciones anidadas.",
       "tabs": {
         "settings": "Editar",
@@ -24370,7 +24373,7 @@
           "emptyBody": "Abrí una lista desde «Tomar asistencia» para empezar el historial.",
           "saved": "Cambio guardado.",
           "cellAria": "Estado de {{ student }} en la clase del {{ date }}: {{ status }}",
-          "hint": "Seleccioná una celda para editarla con las teclas (letras de los estados, flechas para moverte) y hacé clic en el ícono de la observación para verla.",
+          "hint": "Hacé clic en una celda para elegir Presente o Ausente y sus etiquetas; cada cambio se guarda al momento. Con la celda elegida también podés usar las letras de los estados y las flechas para moverte. Hacé clic en el ícono de la observación para verla.",
           "helpLabel": "Ayuda sobre la tabla de asistencia por clase",
           "search": {
             "label": "Buscar alumno",
@@ -24381,7 +24384,11 @@
           },
           "observationOf": "Observación de {{ student }} en la clase del {{ date }}",
           "hasObservation": "Tiene una observación",
-          "hintReadOnly": "Tu rol solo permite consultar las asistencias. Hacé clic en el ícono de la observación para verla."
+          "hintReadOnly": "Tu rol solo permite consultar las asistencias. Hacé clic en el ícono de la observación para verla.",
+          "menu": {
+            "base": "Asistencia",
+            "tags": "Etiquetas"
+          }
         }
       },
       "mine": {
@@ -27150,20 +27157,18 @@
         "title": "Metas y rachas de desafíos",
         "disclosureSummary": "Ajustá las metas, reglas y premios de las rachas.",
         "loading": "Cargando configuración de rachas",
-        "timezoneHint": "Define cuándo empieza y termina cada día para las rachas.",
-        "timezoneSearch": "Buscá una ciudad o zona",
-        "timezoneEmpty": "Ninguna zona coincide con la búsqueda.",
         "enabled": "Activada",
         "disabled": "Desactivada",
         "enable": "Activar {{ name }}",
         "errorTitle": "No se pudo guardar o cargar la configuración"
       },
       "validation": {
-        "timezone": "Ingresá una zona horaria IANA válida.",
         "dayRule": "Elegí cómo se completa un día.",
         "positive": "Ingresá un número entero mayor que cero.",
         "nonNegative": "Ingresá un número entero igual o mayor que cero.",
         "maximum": "El máximo permitido para una racha es 100.",
+        "maximumReward": "El máximo permitido para un bono es 10.000.000.",
+        "maximumPercent": "El máximo permitido para un aumento es 1.000 %.",
         "server": "Revisá este campo y volvé a guardar."
       },
       "errors": {

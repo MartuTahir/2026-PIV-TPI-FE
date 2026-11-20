@@ -21923,7 +21923,7 @@
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student.",
-        "staff": "The alert activates when absences reach the course limit, by count or percentage. The limit starts at 3 and can be changed in settings. The student sees your note."
+        "staff": "A student goes on alert when they reach the course absence limit, as a number of absences or a percentage of classes. The limit starts at 3 and you change it in the attendance settings. The student sees the note you write."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",
@@ -22024,6 +22024,11 @@
         "step2": "Once the number of challenges in \"Minimum consecutive challenges for the bonus\" is reached, each challenge passed afterwards gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the challenges of the streak.",
         "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays.",
         "staff": "It adds one for each different challenge passed and resets when an attempt fails; it does not depend on days. Past the minimum, it gives the bonus."
+      },
+      "streakTimezone": {
+        "title": "Time zone",
+        "step1": "Sets when each day starts and ends for the streaks.",
+        "step2": "It is the platform's zone and cannot be changed."
       }
     },
     "common": {
@@ -23224,8 +23229,6 @@
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
       "collapseSubsection": "Collapse {{ title }}",
-      "showMore": "Show more description",
-      "showLess": "Show less description",
       "outOfIndex": "Not in the index",
       "noDescription": "No description.",
       "restrictionsAria": "Restrictions of {{ title }}",
@@ -23521,11 +23524,11 @@
       "accentColorReset": "Remove color",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
-      "showDescription": "Show summary",
+      "showDescription": "Show description",
       "showActivityCount": "Show number of activities",
       "inheritPresentation": "Apply to subsections",
       "inheritPresentationHint": "Copies this presentation, as the form has it now, to every subsection inside, nested ones included.",
-      "inheritPresentationNoChildren": "There are no subsections to apply this presentation to.",
+      "inheritPresentationNoChildren": "There are no subsections to apply these settings to.",
       "inheritPresentationDone": "These visual changes were applied to the nested subsections.",
       "tabs": {
         "settings": "Edit",
@@ -24370,7 +24373,7 @@
           "emptyBody": "Open a list from “Take attendance” to start the history.",
           "saved": "Change saved.",
           "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
-          "hint": "Select a cell to edit it with the keys (status letters, arrows to move around) and click the note icon to read it.",
+          "hint": "Click a cell to choose Present or Absent and its tags; each change is saved at once. With the cell chosen you can also use the status letters and the arrows to move around. Click the note icon to read it.",
           "helpLabel": "Help about the attendance by class table",
           "search": {
             "label": "Search student",
@@ -24381,7 +24384,11 @@
           },
           "observationOf": "Note of {{ student }} in the class of {{ date }}",
           "hasObservation": "Has a note",
-          "hintReadOnly": "Your role only allows viewing attendance. Click the note icon to read it."
+          "hintReadOnly": "Your role only allows viewing attendance. Click the note icon to read it.",
+          "menu": {
+            "base": "Attendance",
+            "tags": "Tags"
+          }
         }
       },
       "mine": {
@@ -27150,20 +27157,18 @@
         "title": "Challenge goals and streaks",
         "disclosureSummary": "Adjust streak goals, rules and rewards.",
         "loading": "Loading streak settings",
-        "timezoneHint": "Sets when each day starts and ends for the streaks.",
-        "timezoneSearch": "Search a city or zone",
-        "timezoneEmpty": "No zone matches the search.",
         "enabled": "Enabled",
         "disabled": "Disabled",
         "enable": "Enable {{ name }}",
         "errorTitle": "Could not save or load streak settings"
       },
       "validation": {
-        "timezone": "Enter a valid IANA time zone.",
         "dayRule": "Choose how a day is completed.",
         "positive": "Enter a whole number greater than zero.",
         "nonNegative": "Enter a whole number greater than or equal to zero.",
         "maximum": "The maximum streak length is 100.",
+        "maximumReward": "The maximum bonus is 10,000,000.",
+        "maximumPercent": "The maximum boost is 1,000%.",
         "server": "Check this field and save again."
       },
       "errors": {
