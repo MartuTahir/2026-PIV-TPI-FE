@@ -9228,7 +9228,7 @@
     },
     "misc": {
       "list": {
-        "defaultHeading": "Vitrinas",
+        "defaultHeading": "Tienda",
         "defaultSubtitle": "Lo que cada curso puede comprar con sus monedas. Elegí uno para publicar o editar ofertas.",
         "studentHeading": "Economía",
         "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
@@ -10303,7 +10303,8 @@
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
         "results": "Resultados",
-        "chests": "Cofres"
+        "chests": "Cofres",
+        "gameRooms": "Sala de juegos"
       },
       "store": {
         "typeLabel": "Tipo",
@@ -10684,7 +10685,8 @@
           "warning": "Cierre próximo",
           "urgent": "Último tramo",
           "ended": "Finalizada"
-        }
+        },
+        "closedEarly": "Cerrada antes de tiempo"
       },
       "time": {
         "dayUnit": "d",
@@ -20778,7 +20780,10 @@
           "CHEST_REWARD_CREDIT": "Recompensa del cofre en el mapa",
           "CHEST_COIN_PRIZE_CREDIT": "Premio en monedas de un cofre",
           "MANUAL_GRANT_CREDIT": "Acreditación manual",
-          "MANUAL_GRANT_DEBIT": "Descuento manual"
+          "MANUAL_GRANT_DEBIT": "Descuento manual",
+          "CASINO_BUY_IN_DEBIT": "Sala de juegos · Entrada",
+          "CASINO_PAYOUT_CREDIT": "Sala de juegos · Retiro",
+          "CASINO_SESSION": "Sala de juegos · Entrada y retiro"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -20875,8 +20880,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Coins y movimientos",
-      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
+      "title": "Monedas y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de monedas, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -20957,7 +20962,8 @@
         "life": "Vida",
         "item": "Ítem",
         "coins": "Monedas",
-        "manual": "Ajuste manual"
+        "manual": "Ajuste manual",
+        "casino": "Sala de juegos"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recibido",
@@ -46052,7 +46058,7 @@
   "casino": {
     "title": "Sala de Juegos",
     "picker": {
-      "subtitle": "Elegí un curso para ver sus salas de juego.",
+      "subtitle": "Elegí un curso para ver sus salas de juego. Solo aparecen los cursos con la Sala de Juegos habilitada en su configuración.",
       "loading": "Cargando tus cursos",
       "region": "Tus cursos",
       "emptyTitle": "No tenés cursos activos",

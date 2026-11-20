@@ -151,6 +151,19 @@ const gameRooms: NavItem = {
   labelKey: 'navbar.items.gameRooms',
   icon: 'dice',
 };
+/**
+ * The stores of the courses the staff manages (Tienda): the course picker whose title the
+ * breadcrumb repeats. The market of each course stays a tab of the course.
+ */
+const staffMarket: NavItem = {
+  path: '/marketplace',
+  labelKey: 'navbar.items.marketplace',
+  icon: 'store',
+};
+/** The staff economy shortcuts (Tienda, Sala de Juegos), for whoever manages course catalogs. */
+function staffEconomyItems(can: (capability: Capability) => boolean): NavItem[] {
+  return can('manageCourseCatalog') ? [staffMarket, gameRooms] : [];
+}
 /** The inventory of the student (Mochila): a section of the global wallet with its own item. */
 const backpack: NavItem = {
   path: '/accounting/inventory',
@@ -203,6 +216,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
     overview,
     ...(groups.length > 0 ? [groups[0]] : []),
     courses,
+    ...staffEconomyItems(can),
     ...groups.slice(1),
     ...(settings ? [settings] : []),
   ];
@@ -313,7 +327,7 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
   STUDENT: { primary: [studentCourses, market, gameRooms, wallet, backpack], secondary: [] },
-  PROFESSOR: { primary: [dashboard, courses, gameRooms], secondary: [] },
+  PROFESSOR: { primary: [dashboard, courses, staffMarket, gameRooms], secondary: [] },
   GESTOR: managerNavigation(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };

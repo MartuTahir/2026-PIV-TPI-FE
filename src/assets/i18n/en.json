@@ -9228,7 +9228,7 @@
     },
     "misc": {
       "list": {
-        "defaultHeading": "Storefronts",
+        "defaultHeading": "Shop",
         "defaultSubtitle": "What each course can buy with its coins. Choose one to publish or edit offers.",
         "studentHeading": "Economy",
         "studentSubtitle": "Each course has its own storefront and its own coins. Choose where you want to spend.",
@@ -10303,7 +10303,8 @@
         "filtersActive": "Filters ({{ count }} active)",
         "filtersDone": "Done",
         "results": "Results",
-        "chests": "Chests"
+        "chests": "Chests",
+        "gameRooms": "Game room"
       },
       "store": {
         "typeLabel": "Type",
@@ -10684,7 +10685,8 @@
           "warning": "Closing soon",
           "urgent": "Final stretch",
           "ended": "Ended"
-        }
+        },
+        "closedEarly": "Closed early"
       },
       "time": {
         "dayUnit": "d",
@@ -20778,7 +20780,10 @@
           "CHEST_REWARD_CREDIT": "Map chest reward",
           "CHEST_COIN_PRIZE_CREDIT": "Coins prize of a chest",
           "MANUAL_GRANT_CREDIT": "Manual credit",
-          "MANUAL_GRANT_DEBIT": "Manual debit"
+          "MANUAL_GRANT_DEBIT": "Manual debit",
+          "CASINO_BUY_IN_DEBIT": "Game room · Buy-in",
+          "CASINO_PAYOUT_CREDIT": "Game room · Cash-out",
+          "CASINO_SESSION": "Game room · Buy-in and cash-out"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -20957,7 +20962,8 @@
         "life": "Life",
         "item": "Item",
         "coins": "Coins",
-        "manual": "Manual adjustment"
+        "manual": "Manual adjustment",
+        "casino": "Game room"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} received",
@@ -46052,7 +46058,7 @@
   "casino": {
     "title": "Game Room",
     "picker": {
-      "subtitle": "Pick a course to see its game rooms.",
+      "subtitle": "Pick a course to see its game rooms. Only the courses with the game room enabled in their settings are listed.",
       "loading": "Loading your courses",
       "region": "Your courses",
       "emptyTitle": "You have no active courses",

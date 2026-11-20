@@ -871,81 +871,27 @@ describe('CohortLayoutPageComponent', () => {
     @Component({ selector: 'app-blank-market', template: '' })
     class BlankMarketComponent {}
 
-    async function renderMarket(url: string): Promise<ComponentFixture<CohortLayoutPageComponent>> {
+    it('keeps the course header and tabs with no second course switcher (the crumbs switch courses)', async () => {
       (TestBed.inject(TokenStoreService).roles as unknown as WritableSignal<Role[]>).set([
         'PROFESSOR',
       ]);
-      const cohort = (id: string, professorRole?: string): object => ({
-        id,
-        courseBaseName: `Course ${id}`,
-        startDate: '2026-03-01',
-        endDate: '2026-07-01',
-        professorRole,
-      });
-      const courses = TestBed.inject(CoursesService) as unknown as {
-        getMyActiveCohortsResource: () => object;
-      };
-      const content = [
-        cohort(mockCohort.id, 'PROFESSOR'),
-        cohort('taught', 'GESTOR'),
-        cohort('studied'),
-      ];
-      courses.getMyActiveCohortsResource = (): object => ({
-        value: (): object => ({ content }),
-        isLoading: (): boolean => false,
-      });
-      const marketRoute = {
-        path: 'courses/:cohortId/market',
-        data: { staffCourseSwitcher: true },
-        children: [{ path: '**', component: BlankMarketComponent }],
-      };
-      router.resetConfig([marketRoute, { path: 'o/:orgSlug', children: [marketRoute] }]);
-      await router.navigateByUrl(url);
+      router.resetConfig([
+        {
+          path: 'courses/:cohortId/market',
+          children: [{ path: '**', component: BlankMarketComponent }],
+        },
+      ]);
+      await router.navigateByUrl(`/courses/${mockCohort.id}/market/auctions`);
       const layout = TestBed.createComponent(CohortLayoutPageComponent);
       facade.isLoading.set(false);
       facade.cohort.set(mockCohort);
       layout.detectChanges();
       await layout.whenStable();
-      return layout;
-    }
-
-    /** Picks `courseId` in the switcher and answers the URL the layout navigated to. */
-    async function switchFrom(url: string): Promise<unknown> {
-      const layout = await renderMarket(url);
-      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-      const switcher = layout.debugElement.query(By.css('app-course-switcher'));
-      switcher.triggerEventHandler('courseChange', 'taught');
-      return navigate.mock.calls[0]?.[0];
-    }
-
-    it('keeps the course header and adds the switcher of the courses the person teaches', async () => {
-      const layout = await renderMarket(`/courses/${mockCohort.id}/market/auctions`);
       const page = layout.nativeElement as HTMLElement;
-      const switcher = layout.debugElement.query(By.css('app-course-switcher'));
 
       expect(page.querySelector('app-cohort-professor-header')).not.toBeNull();
-      expect(
-        (switcher.componentInstance as { courses: () => { id: string }[] })
-          .courses()
-          .map(course => course.id),
-      ).toEqual([mockCohort.id, 'taught']);
-    });
-
-    it.each([
-      ['market', 'market'],
-      ['market/auctions', 'market/auctions'],
-      ['market/goals/g-1/edit', 'market/goals'],
-      ['market/movements', 'market/movements'],
-      ['market/publish', 'market/publish'],
-      ['market/edit/o-1', 'market'],
-    ])('opens the same section of the picked course from %s', async (from, to) => {
-      expect(await switchFrom(`/courses/${mockCohort.id}/${from}`)).toBe(`/courses/taught/${to}`);
-    });
-
-    it('keeps the organization and the section when the organization slug is "market"', async () => {
-      expect(await switchFrom(`/o/market/courses/${mockCohort.id}/market/auctions`)).toBe(
-        '/o/market/courses/taught/market/auctions',
-      );
+      expect(page.querySelector('app-cohort-professor-nav')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
     });
   });
 });

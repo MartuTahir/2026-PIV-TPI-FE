@@ -958,9 +958,8 @@ export const COURSES_ROUTES: Routes = [
       {
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
-        // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
-        data: { preload: true, staffCourseSwitcher: true },
+        data: { preload: true },
         title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
