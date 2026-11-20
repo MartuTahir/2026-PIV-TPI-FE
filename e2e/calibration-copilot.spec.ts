@@ -458,6 +458,6 @@ test('the copilot asks how to guide the teacher once, and then shows the chosen 
   await expect(page.getByText('Modo: primera vez')).toBeVisible();
   await expect(question).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Cambiar a al grano' }).click();
+  await page.getByRole('button', { name: 'Cambiar a «al grano»' }).click();
   await expect(page.getByText('Modo: al grano')).toBeVisible();
 });

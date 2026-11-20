@@ -46142,8 +46142,8 @@
       "recommended": "Recomendado",
       "currentFirstTime": "Modo: primera vez",
       "currentDirect": "Modo: al grano",
-      "switchToDirect": "Cambiar a al grano",
-      "switchToFirstTime": "Cambiar a primera vez"
+      "switchToDirect": "Cambiar a «al grano»",
+      "switchToFirstTime": "Cambiar a «primera vez»"
     },
     "chat": {
       "author": "Asistente",
