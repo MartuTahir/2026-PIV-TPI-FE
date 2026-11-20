@@ -16,14 +16,14 @@
   <div class="rules">
     <div class="row" [class.row-practical]="type() === 'PRACTICAL'">
       <div class="field field-difficulty">
-        <!-- The segmented control is named by its own label; this one is only visual. -->
+        <!-- The carousel is named by its own label; this one is only visual. -->
         <span class="field-label" aria-hidden="true">
           {{ 'challengeNodeCreate.rulesStep.difficultyLabel' | t }}
         </span>
-        <generic-segmented
-          size="md"
-          fullWidth
+        <generic-carousel
           [label]="'challengeNodeCreate.rulesStep.difficultyLabel' | t"
+          [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+          [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
           [options]="difficultyOptions()"
           [value]="difficulty()"
           [disabled]="disabled()"

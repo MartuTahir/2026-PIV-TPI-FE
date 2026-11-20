@@ -13,8 +13,8 @@ import {
   GenericDisclosure,
   GenericInput,
   GenericSectionCard,
-  GenericSegmented,
-  type GenericSegmentedOption,
+  GenericCarousel,
+  type GenericCarouselOption,
   GenericSelect,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -57,7 +57,7 @@ const isOneOf = <Value extends string>(value: string, options: readonly Value[])
     GenericDisclosure,
     GenericInput,
     GenericSectionCard,
-    GenericSegmented,
+    GenericCarousel,
     GenericSelect,
     TPipe,
   ],
@@ -96,7 +96,7 @@ export class ChallengeRulesStepComponent {
   /** «Volver a los valores por defecto». */
   readonly resetDefaults = output<void>();
 
-  readonly difficultyOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly difficultyOptions = computed<GenericCarouselOption[]>(() => {
     this.i18n.lang();
     const xp = this.xpByDifficulty();
     return DIFFICULTIES.map(value => ({
