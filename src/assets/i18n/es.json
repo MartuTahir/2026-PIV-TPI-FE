@@ -36066,8 +36066,20 @@
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
   },
   "autoGrading": {
+    "cardTypes": {
+      "class": {
+        "classes": "Clase completa",
+        "files": "Archivo completo"
+      },
+      "methods": {
+        "classes": "Métodos específicos",
+        "files": "Tests específicos"
+      }
+    },
     "languageFileTests": "Los tests se editan como archivos en las carpetas públicas y privadas del lenguaje.",
     "title": "Ejecución y límites",
+    "executionTitle": "Ejecución",
+    "executionActionsMore": "Más acciones de ejecución",
     "tab": "Ejecución y límites",
     "missingFileTitle": "Configuración no disponible",
     "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador. Agregalo desde la pestaña Contenido para poder configurar la ejecución.",
@@ -36089,6 +36101,10 @@
     "summary": {
       "seconds": "{{ value }} s",
       "megabytes": "{{ value }} MB",
+      "secondsLong": "{{ value }} segundos",
+      "megabytesLong": "{{ value }} MB de memoria",
+      "runsOn": "Se ejecuta en {{ target }}.",
+      "configureHint": "Con «Configurar» cambiás el perfil y los límites.",
       "notSet": "—"
     },
     "help": {
@@ -36102,8 +36118,8 @@
         "title": "Pruebas",
         "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
-        "step3": "Los pesos son relativos: el Sandbox los normaliza para que el total sea 100, así que no hace falta que sumen 100.",
-        "staff": "Una prueba agrupa tests del desafío que se corrigen juntos y valen parte de los 100 puntos. En cada entrega el Sandbox las corre y normaliza el puntaje a 100."
+        "step3": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todas tienen que sumar 100 %.",
+        "staff": "Una prueba agrupa tests del desafío que se corrigen juntos y valen parte de la nota. Cada peso es un porcentaje y entre todas las pruebas tienen que sumar 100 %."
       },
       "scoring": {
         "title": "Modo de puntaje",
@@ -36133,10 +36149,10 @@
       },
       "importFile": {
         "title": "Importar pruebas desde un archivo",
-        "step1": "Cada fila del archivo define una prueba: su nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad.",
+        "step1": "Cada fila del archivo define una prueba: su nombre, {{ classLabel }}, {{ methodsLabel }}, peso, puntaje y visibilidad.",
         "step2": "No hace falta un ID: el sistema se lo asigna.",
         "step3": "Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
-        "staff": "Cada fila define una prueba ({{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad). No hace falta un ID; si ponés una ref de una prueba existente, se actualiza en vez de duplicarse."
+        "staff": "Cada fila define una prueba ({{ classLabel }}, {{ methodsLabel }}, peso, puntaje y visibilidad). No hace falta un ID; si ponés una ref de una prueba existente, se actualiza en vez de duplicarse."
       },
       "limits": {
         "title": "Límites de ejecución",
@@ -36179,8 +36195,11 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
-      "weights": "Pesos: {{ p }}",
-      "weightsHint": "Los pesos son relativos: el Sandbox los normaliza a 100.",
+      "weights": "Peso total: {{ p }} %",
+      "weightsHint": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.",
+      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %.",
+      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %.",
+      "adjustWeights": "Ajustar a 100 manteniendo proporciones",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
@@ -36201,7 +36220,7 @@
       "sandboxOverlaps": " · tests repetidos entre pruebas: {{ n }}"
     },
     "testTree": {
-      "classLabel": "Clase de test (obligatorio)",
+      "classLabel": "Clase de test",
       "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Elegí una clase",
       "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
@@ -36256,7 +36275,7 @@
         "name": "Nombre",
         "id": "ID",
         "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
-        "points": "Peso",
+        "points": "Peso (%)",
         "scoring": "Modo de puntaje"
       },
       "scoring": {
@@ -36270,8 +36289,10 @@
         "idFormat": "El ID empieza con letra o número y solo admite letras, números, punto, guion y guion bajo.",
         "idTrailingDot": "El ID no puede terminar en punto.",
         "idDuplicate": "Ya hay otra prueba con este ID.",
-        "pointsRequired": "Indicá el puntaje.",
-        "pointsMin": "El puntaje mínimo es 1.",
+        "pointsRequired": "Indicá el peso.",
+        "pointsMin": "El peso mínimo es 1 %.",
+        "pointsDecimals": "Usá hasta 2 decimales.",
+        "pointsMax": "El peso máximo es 100 %.",
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
         "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba.",
@@ -36284,8 +36305,7 @@
       "testNumberSr": "Prueba {{ n }}",
       "untitled": "Sin nombre",
       "noClass": "Sin clase",
-      "weight": "Peso {{ n }}",
-      "percentage": "≈ {{ p }} %",
+      "weight": "Peso {{ n }} %",
       "errorsCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "groupIdentity": "Qué prueba es",
@@ -36309,7 +36329,10 @@
       "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
       "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
       "actionsMore": "Más acciones de {{ name }}",
-      "classFieldLabel": "Clase de test (obligatorio)"
+      "classFqnHint": "{{ name }} · componente {{ component }}",
+      "scoringHintProportional": "Suma según las pruebas que pasan.",
+      "scoringHintAllOrNothing": "Suma solo si pasan todos los métodos.",
+      "classFieldLabel": "Clase de test"
     },
     "saveDisabled": {
       "yamlInvalid": "El archivo YAML no es válido.",
@@ -36408,7 +36431,7 @@
       },
       "byClassDialog": {
         "title": "Crear una prueba por cada {{ what }} del repo",
-        "help": "Se crea una prueba por cada {{ what }} que marques, con todos sus {{ methodsLabel }}, modo proporcional y el detalle visible para el alumno. Los puntos que faltan para llegar a 100 se reparten en partes iguales entre las nuevas. Después podés ajustar lo que quieras.",
+        "help": "Se crea una prueba por cada {{ what }} que marques, con todos sus {{ methodsLabel }}, modo proporcional y el detalle visible para el alumno. El peso que falta para llegar a 100 % se reparte en partes iguales entre las nuevas. Después podés ajustar lo que quieras.",
         "allExist": "Ya hay pruebas para todas las {{ classPlural }} del repo.",
         "selectAll": "Marcar todas",
         "selectNone": "Ninguna",
@@ -36427,7 +36450,7 @@
         "downloadCsv": "Descargar plantilla CSV",
         "dropzonePrompt": "Arrastrá un archivo acá o elegilo desde tu equipo",
         "acceptedFormats": "Formatos aceptados: .json o .csv",
-        "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, puntos, modo y visibilidad). Podés deshacerlo después.",
+        "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, peso, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
         "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
@@ -36439,7 +36462,7 @@
         "tableName": "Nombre",
         "tableClass": "Clase",
         "tableMethods": "Métodos",
-        "tablePoints": "Puntos",
+        "tablePoints": "Peso",
         "tableStatus": "Qué pasa",
         "okButton": "Importar {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Importar",
@@ -36456,7 +36479,7 @@
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
         "tooMany": "Con este archivo habría {{ total }} pruebas y el máximo es {{ max }}.",
         "missingName": "Falta el nombre.",
-        "badPoints": "Puntos: ingresá un entero de 1 o más.",
+        "badPoints": "Peso: ingresá un número de 1 a 100, con hasta 2 decimales.",
         "badScoring": "Puntaje: usá \"proporcional\" o \"todo_o_nada\".",
         "badVisibility": "Visibilidad: usá \"detalle\", \"estado\" o \"puntaje\".",
         "classMissing": "{{ classLabel }}: «{{ className }}» no existe en el repo.",
@@ -36475,7 +36498,8 @@
         "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
         "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
         "created": "Se crearon {{ count }} pruebas.",
-        "split": "Puntos repartidos en partes iguales.",
+        "split": "Pesos repartidos en partes iguales.",
+        "adjust": "Pesos ajustados a 100.",
         "button": "Deshacer",
         "pendingCount": " ({{ count }} en espera)"
       },

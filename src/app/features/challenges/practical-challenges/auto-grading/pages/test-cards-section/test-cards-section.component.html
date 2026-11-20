@@ -1,17 +1,22 @@
 <section class="test-cards-section" [attr.aria-labelledby]="titleId">
-  <div class="title-row">
-    <generic-title [id]="titleId" tabindex="-1" [level]="2">
-      {{ 'autoGrading.cards.sectionTitle' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.tests" />
-  </div>
-
   @if (store.suitesUnsupported()) {
+    <div class="title-row">
+      <generic-title [id]="titleId" tabindex="-1" [level]="2">
+        {{ 'autoGrading.cards.sectionTitle' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.tests" />
+    </div>
     <generic-callout tone="warning" [title]="'autoGrading.cards.unsupportedTitle' | t">
       <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>
     </generic-callout>
     <div class="test-cards-section-add">
-      <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+      <generic-button
+        data-testid="add-card"
+        variant="primary"
+        icon="plus"
+        iconPosition="start"
+        [disabled]="true"
+      >
         {{ 'autoGrading.cards.add' | t }}
       </generic-button>
     </div>
@@ -25,16 +30,35 @@
       [errorCardCount]="errorCardCount()"
       [localErrorCount]="localErrorCount()"
       (split)="onSplit($event)"
+      (adjust)="onAdjust($event)"
     >
+      <div heading class="title-row">
+        <generic-title [id]="titleId" tabindex="-1" [level]="2">
+          {{ 'autoGrading.cards.sectionTitle' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.tests" />
+      </div>
       <div actions class="test-cards-section-add">
         @if (addDisabledReason(); as reason) {
           <!-- ui-review: UI-035; the add buttons are exclusive @if branches, only one primary renders -->
-          <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+          <generic-button
+            data-testid="add-card"
+            variant="primary"
+            icon="plus"
+            iconPosition="start"
+            [disabled]="true"
+          >
             {{ 'autoGrading.cards.add' | t }}
           </generic-button>
           <generic-text size="sm">{{ reason }}</generic-text>
         } @else if (cardTypes().length === 1) {
-          <generic-button data-testid="add-card" variant="primary" (click)="onAddSingle()">
+          <generic-button
+            data-testid="add-card"
+            variant="primary"
+            icon="plus"
+            iconPosition="start"
+            (click)="onAddSingle()"
+          >
             {{ 'autoGrading.cards.add' | t }}
           </generic-button>
         } @else {
@@ -158,7 +182,6 @@
             [card]="card"
             [position]="store.cards().indexOf(card) + 1"
             [total]="store.cards().length"
-            [totalWeight]="totalWeight()"
             [typeLabel]="typeLabels().get(card.typeId) ?? ''"
             [errors]="store.cardErrors()[card.uid] ?? {}"
             [canDuplicate]="store.canAddCard()"
