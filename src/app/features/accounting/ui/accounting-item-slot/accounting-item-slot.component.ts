@@ -8,7 +8,7 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
@@ -28,7 +28,7 @@ export const DOUBLE_CLICK_MS = 300;
  */
 @Component({
   selector: 'app-accounting-item-slot',
-  imports: [GenericButtonStyle, GenericItemIcon, GenericItemTile],
+  imports: [GenericItemIcon, GenericItemTile],
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,11 +40,6 @@ export const DOUBLE_CLICK_MS = 300;
 })
 export class AccountingItemSlotComponent {
   readonly item = input.required<AccountingItem>();
-  /**
-   * How the item is drawn: the kit `tile` (the default), the `card` of the available items list
-   * (coloured art with its name and uses under it) or the 72px `slot` of an equipped item.
-   */
-  readonly layout = input<'tile' | 'card' | 'slot'>('tile');
   /** Units on the tile; the kit hides the badge when it is 1. */
   readonly quantity = input(1);
   /** Marks the tile as the item the view is explaining. */
@@ -98,65 +93,12 @@ export class AccountingItemSlotComponent {
     return this.i18n.t('accounting.slot.units');
   });
 
-  /** Colour family of the art of a card or slot: one per kind of item the design draws. */
-  protected readonly tone = computed((): 'shield' | 'xp' | 'coins' | 'other' => {
-    switch (this.item().art.kind) {
-      case 'shield':
-        return 'shield';
-      case 'xp-boost':
-        return 'xp';
-      case 'coins-boost':
-        return 'coins';
-      default:
-        return 'other';
-    }
-  });
-
-  /** Line icon the design draws on the art; kinds without one keep the pixel-art sprite. */
-  protected readonly glyph = computed((): string | null => {
-    switch (this.tone()) {
-      case 'shield':
-        return 'assets/backpack/shield.svg';
-      case 'xp':
-        return 'assets/backpack/chart-column.svg';
-      case 'coins':
-        return 'assets/backpack/coin.svg';
-      default:
-        return null;
-    }
-  });
-
-  /** "3 de 3 usos" under the name of a card; items that are not multi-use say nothing. */
-  protected readonly usesText = computed((): string | null => {
-    const current = this.item();
-    this.i18n.lang();
-    return current.maxCharges !== undefined && current.remainingUses !== undefined
-      ? this.i18n.t('accounting.slot.usesShort', {
-          left: current.remainingUses,
-          max: current.maxCharges,
-        })
-      : null;
-  });
-
   /** Charges left of a multi-use item, e.g. `1/2`; `null` for single-use items. */
   readonly charges = computed(() => {
     const current = this.item();
     return (current.maxCharges ?? 1) > 1 && current.remainingUses !== undefined
       ? `${current.remainingUses}/${current.maxCharges}`
       : null;
-  });
-
-  /**
-   * Accessible name of a card or slot: what the kit tile says, which is the name, the scope and,
-   * on the list, the units; the tile of the design draws none of them as text.
-   */
-  protected readonly cardLabel = computed(() => {
-    this.i18n.lang();
-    const parts = [this.label(), this.scopeLabel()];
-    if (this.layout() === 'card') {
-      parts.push(`${this.quantity()} ${this.unitsLabel()}`);
-    }
-    return parts.join(', ');
   });
 
   /** The item also goes into exams (Accounting `usable_in_exams`); missing means it does. */
