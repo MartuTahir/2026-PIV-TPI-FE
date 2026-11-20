@@ -84,19 +84,26 @@ export class TermsHistoryComponent {
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
   protected readonly currentTerms = this.termsService.currentTermsResource();
+  /** The page of retired versions; undefined while it loads or when it failed (see its callout). */
+  protected readonly historyPage = computed(() => valueOr(this.historyResource, undefined));
   /**
-   * The page of retired versions; undefined when it failed (see its callout) or before the first
-   * one arrives. While another page loads the last one stays, so the list, its layout and the pager
-   * (with the focus on it) are not torn down and rebuilt on every page change.
+   * The rows of the page being shown. Only retired versions: the current one is listed apart, so
+   * it shows once even if the history ever returned it too. Empty while a page loads, so rows of
+   * another page are never shown (or opened) in its place.
    */
-  protected readonly historyPage = linkedSignal<
+  protected readonly retiredRows = computed(() =>
+    (this.historyPage()?.content ?? []).filter(entry => entry.status === 'RETIRED'),
+  );
+  /**
+   * The last page that arrived, kept while another one loads. It only holds the layout and the
+   * pager (with the focus on it) in place on a page change; the rows always come from the page
+   * being shown.
+   */
+  protected readonly pagerPage = linkedSignal<
     { value: TermsHistoryPageResponse | undefined; loading: boolean },
     TermsHistoryPageResponse | undefined
   >({
-    source: () => ({
-      value: valueOr(this.historyResource, undefined),
-      loading: this.historyResource.isLoading(),
-    }),
+    source: () => ({ value: this.historyPage(), loading: this.historyResource.isLoading() }),
     computation: (source, previous) =>
       source.value ?? (source.loading ? previous?.value : undefined),
   });
@@ -106,7 +113,7 @@ export class TermsHistoryComponent {
   );
   /** With versions to list, the title goes on top and the list runs under it at full width. */
   protected readonly stacked = computed(
-    () => !!this.shownCurrent() || (this.historyPage()?.content.length ?? 0) > 0,
+    () => !!this.shownCurrent() || (this.pagerPage()?.content.length ?? 0) > 0,
   );
 
   /** Every version the person can open: the retired ones plus the current one. */
@@ -117,7 +124,7 @@ export class TermsHistoryComponent {
   protected readonly currentOpen = signal(false);
   /** The newest retired version, the one the current one replaced; read when the current opens. */
   private readonly previousCode = computed(() =>
-    this.page() === 0 ? (this.historyPage()?.content[0]?.versionCode ?? null) : null,
+    this.page() === 0 ? (this.retiredRows()[0]?.versionCode ?? null) : null,
   );
   protected readonly previousResource = this.termsService.versionResource(() =>
     this.currentOpen() ? this.previousCode() : null,

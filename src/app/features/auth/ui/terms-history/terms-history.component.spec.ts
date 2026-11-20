@@ -165,9 +165,26 @@ describe('TermsHistoryComponent', () => {
     expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('keeps the list and its stacked layout while another page loads', async () => {
+  it('lists the current version once even when the history also returns it', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({
+        value: historyPage([
+          { ...ENTRY, versionCode: 'v2', status: 'ACTIVE', retiredAt: null },
+          ENTRY,
+        ]),
+      }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    const titles = rows(fixture).map(row => row.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toContain('termsHistory.currentEntryTitle');
+  });
+
+  it('keeps the layout and the pager while another page loads, without its old rows', async () => {
     const state = signal<{ value?: HistoryPage; isLoading?: boolean }>({
-      value: historyPage([ENTRY]),
+      value: { ...historyPage([ENTRY]), totalElements: 50, totalPages: 5 },
     });
     const live: FakeResource<HistoryPage> = {
       value: () => state().value,
@@ -184,8 +201,11 @@ describe('TermsHistoryComponent', () => {
     state.set({ isLoading: true });
     fixture.detectChanges();
 
-    expect(elementOf(fixture).querySelector('.srow.stacked')).not.toBeNull();
-    expect(rows(fixture)).toHaveLength(1);
+    const root = elementOf(fixture);
+    expect(root.querySelector('.srow.stacked')).not.toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    // The rows of the page being left are not offered while the next one loads.
+    expect(rows(fixture)).toHaveLength(0);
   });
 
   it('puts the title on top and the versions under it when there are versions', async () => {

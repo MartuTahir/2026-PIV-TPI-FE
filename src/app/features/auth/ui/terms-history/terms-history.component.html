@@ -1,10 +1,11 @@
 @let showCurrent = shownCurrent();
-@let retired = historyPage();
+@let retired = pagerPage();
 
 <!--
   With versions, the title (and the withdraw action) sit on top and the versions run under them
-  across the whole width; each one opens its text. The current one goes first (the history only
-  returns retired versions). While another page loads, the last one stays on screen.
+  across the whole width; each one opens its text. The current one goes first, then the retired
+  ones of the page being shown. While another page loads, its rows wait for it (a spinner shows)
+  but the layout and the pager stay in place.
 -->
 @if (stacked()) {
   <section class="srow stacked" aria-labelledby="terms-versions-title">
@@ -45,21 +46,19 @@
             </button>
           </li>
         }
-        @if (retired) {
-          @for (entry of retired.content; track entry.versionCode) {
-            <li class="version-row">
-              <button
-                type="button"
-                class="version-link"
-                genericButton
-                variant="link"
-                size="md"
-                (click)="openVersion(entry.versionCode)"
-              >
-                {{ 'termsHistory.entryTitle' | t: { version: entry.versionCode } }}
-              </button>
-            </li>
-          }
+        @for (entry of retiredRows(); track entry.versionCode) {
+          <li class="version-row">
+            <button
+              type="button"
+              class="version-link"
+              genericButton
+              variant="link"
+              size="md"
+              (click)="openVersion(entry.versionCode)"
+            >
+              {{ 'termsHistory.entryTitle' | t: { version: entry.versionCode } }}
+            </button>
+          </li>
         }
       </ul>
 
