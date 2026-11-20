@@ -89,6 +89,13 @@ describe('InventoryItemPopupComponent', () => {
     expect(host.querySelector('.scope-row .muted')?.textContent).toContain('2 libres');
   });
 
+  it('says "1 libre" for a single free unit, not "1 libres"', () => {
+    open({ from: 'pool', free: 1 });
+
+    expect(host.querySelector('.scope-row .muted')?.textContent).toContain('1 libre');
+    expect(host.querySelector('.scope-row .muted')?.textContent).not.toContain('1 libres');
+  });
+
   it('marks an item that is usable in exams and explains the marker', () => {
     open({ from: 'pool', free: 2, item: { ...SHIELD, usableInExams: true } });
     const badges = Array.from(host.querySelectorAll('.scope-row generic-badge')).map(badge =>

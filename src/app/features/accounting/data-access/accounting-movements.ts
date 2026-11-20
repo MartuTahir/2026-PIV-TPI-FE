@@ -1,3 +1,4 @@
+import { dayKeyOf, offsetAt } from '../../../core/format';
 import type { RegionalFormatService } from '../../../core/format';
 import {
   GRADE_CORRECTION_TYPES,
@@ -6,6 +7,7 @@ import {
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
 import {
+  MARKET_CHEST_XP_KIND,
   isOrderRef,
   joinTransactions,
   mergeParts,
@@ -190,28 +192,81 @@ export type CustomRangeProblem = 'incomplete' | 'invalid' | 'future';
 const FIRST_YEAR = 2000;
 
 /**
- * Window of a custom range of local days (`yyyy-mm-dd`, as a date input gives them). Both days
- * are included, so `to` is the start of the day after `toDay`, matching the exclusive bound of
- * the backend. `toDay` cannot be after the day of `now`.
+ * Window of a custom range of days (`yyyy-mm-dd`, as a date input gives them), cut in `timeZone`,
+ * the platform zone (SYS-02). It is the zone `groupMovementsByDay` and the visible dates use, so a
+ * movement the list shows on a day falls inside a range that includes that day, whatever the zone
+ * of the browser is. Both days are included, so `to` is the start of the day after `toDay`,
+ * matching the exclusive bound of the backend. `toDay` cannot be after today in that zone.
  */
 export function customWindow(
   fromDay: string,
   toDay: string,
+  timeZone: string,
   now: Date = new Date(),
 ): MovementWindow | CustomRangeProblem {
-  const start = localDay(fromDay);
-  const end = localDay(toDay);
-  if (!start || !end) {
+  if (!localDay(fromDay) || !localDay(toDay)) {
     return 'incomplete';
   }
-  if (start > end) {
+  // Both are checked `yyyy-mm-dd` days with a four-digit year, so the text order is the date order.
+  if (fromDay > toDay) {
     return 'invalid';
   }
-  if (end > new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+  if (toDay > dayKeyOf(now, timeZone)) {
     return 'future';
   }
-  end.setDate(end.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
+  return {
+    from: startOfDayIn(civilDay(fromDay), timeZone).toISOString(),
+    to: startOfDayIn(nextCivilDay(civilDay(toDay)), timeZone).toISOString(),
+  };
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/** A calendar day; `month` goes from 1 to 12. */
+interface CivilDay {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** Parts of a `yyyy-mm-dd` day already checked by `localDay`. */
+function civilDay(text: string): CivilDay {
+  const [year, month, day] = text.split('-').map(Number);
+  return { year, month, day };
+}
+
+/** The calendar day after `day`, by civil arithmetic: a 23 or 25 hour day cannot skip one. */
+function nextCivilDay({ year, month, day }: CivilDay): CivilDay {
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() };
+}
+
+/** Minutes east of UTC of an offset like `-0300`, or undefined when there is none. */
+function offsetMinutes(offset: string | undefined): number | undefined {
+  const match = offset ? /^([+-])(\d{2})(\d{2})$/.exec(offset) : null;
+  if (!match) {
+    return undefined;
+  }
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+/**
+ * First instant of a calendar day in `timeZone`. The offset is read at noon and then again at the
+ * resulting midnight, so a day that changes to or from daylight saving still starts at its own
+ * midnight. A zone the browser does not know falls back to the browser one, as `dayKeyOf` does.
+ */
+function startOfDayIn({ year, month, day }: CivilDay, timeZone: string): Date {
+  const utcMidnight = Date.UTC(year, month - 1, day);
+  const offsetOf = (instant: number): number | undefined =>
+    offsetMinutes(offsetAt(new Date(instant), timeZone));
+  const noonOffset = offsetOf(utcMidnight + 12 * HOUR_MS);
+  if (noonOffset === undefined) {
+    return new Date(year, month - 1, day);
+  }
+  const midnightOffset = offsetOf(utcMidnight - noonOffset * MINUTE_MS) ?? noonOffset;
+  return new Date(utcMidnight - midnightOffset * MINUTE_MS);
 }
 
 /**
@@ -268,11 +323,12 @@ export const UNKNOWN_KIND_KEYS: Readonly<Record<Exclude<MovementResource, 'items
 };
 
 /**
- * What an XP movement was. Roadmap sends no movement type: it is read from the attempt the XP
- * came from. A correction of a grade is a revision of that attempt, never a new award.
+ * What an XP movement was. Roadmap sends no movement type: it is read from its source and from
+ * the attempt the XP came from. A correction of a grade is a revision of that attempt, never a
+ * new award; the prize of a Mercado chest has no attempt (DEC-033).
  */
 export type XpMovementKind =
-  'RECTIFICATION' | 'POST_PASS_REPEAT' | 'APPROVED' | 'DISAPPROVED' | 'OTHER';
+  'RECTIFICATION' | 'POST_PASS_REPEAT' | 'APPROVED' | 'DISAPPROVED' | 'MARKET_CHEST' | 'OTHER';
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
@@ -280,15 +336,20 @@ export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
+  MARKET_CHEST: 'accounting.movements.kinds.xp.MARKET_CHEST',
   OTHER: UNKNOWN_KIND_KEYS.xp,
 };
 
 /**
  * Kind of an XP movement. A revision above the first is a correction of the grade, whatever its
  * sign: Roadmap guarantees that a negative row is always one. `DISAPPROVE` is the status Motor
- * closes a failed attempt with; `DISAPPROVED` is accepted too, in case it ever sends that.
+ * closes a failed attempt with; `DISAPPROVED` is accepted too, in case it ever sends that. The
+ * prize of a chest is told by its source alone.
  */
 export function xpMovementKind(entry: BackendXpMovement): XpMovementKind {
+  if (entry.sourceType === 'MARKET_CHEST') {
+    return 'MARKET_CHEST';
+  }
   if ((entry.resultRevision ?? 1) > 1) {
     return 'RECTIFICATION';
   }
@@ -497,6 +558,9 @@ export function toWalletMovements(
       .filter(entry => entry.countedInCourse)
       .map((entry, index) => {
         const kind = xpMovementKind(entry);
+        if (kind === 'MARKET_CHEST') {
+          return chestXpMovement(entry, name(XP_KIND_KEYS[kind]), index);
+        }
         const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
         const challengeKey =
           kind === 'RECTIFICATION'
@@ -531,6 +595,29 @@ export function toWalletMovements(
       }),
   ];
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+}
+
+/**
+ * The XP a Mercado chest gave (DEC-033). It joins the chest debit of the same order, whose
+ * `sourceReferenceId` is the `order_id` Roadmap keeps as `referenceId`, so the purchase reads as
+ * one row: the coins it cost and the XP it gave.
+ */
+function chestXpMovement(entry: BackendXpMovement, title: string, index: number): WalletMovement {
+  return {
+    id: `xp-chest-${entry.referenceId ?? 'unknown'}-${index}`,
+    resource: 'xp',
+    amount: entry.xp,
+    title,
+    auction: false,
+    reversal: false,
+    correction: false,
+    reversed: false,
+    orderId: null,
+    transactionRef: transactionRef('order', entry.referenceId),
+    kind: MARKET_CHEST_XP_KIND,
+    balanceAfter: null,
+    occurredAt: new Date(entry.recordedAt),
+  };
 }
 
 /** Rows of the item ledger as movements of the full list: their title also names the item. */

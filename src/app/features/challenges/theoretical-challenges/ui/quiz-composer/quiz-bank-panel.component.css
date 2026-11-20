@@ -169,6 +169,13 @@
   order: -1;
 }
 
+/* In the panel, the page you are on takes the primary color (the kit draws it in another one). */
+.panel-foot.is-picker generic-pagination ::ng-deep .tpi-num[aria-current='page'] {
+  border-color: var(--accent-primary-fill);
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
 /* The main action goes in the bottom right corner; "Volver al cuestionario" sits to its left. */
 .panel-foot .add-checked-button {
   margin-left: auto;
@@ -217,4 +224,42 @@
   margin: 0;
   color: var(--tpi-danger);
   font-size: var(--fs-small);
+}
+
+.picker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.picker-total,
+.picker-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Air between "Seleccionar todas" and the first card. */
+.bank-list.is-picker {
+  margin-top: var(--space-3);
+}
+
+.bank-list.is-picker .row-head {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  row-gap: 0;
+}
+
+.bank-list.is-picker .picker-meta {
+  grid-column: 2;
+}
+
+/* In the panel the statement is a smaller line, the same size as its type under it. */
+.bank-list.is-picker .statement {
+  font-size: var(--fs-small);
+}
+
+.bank-list.is-picker .bank-row.is-checked {
+  border-color: var(--tpi-primary);
 }

@@ -24,7 +24,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { FormLeave } from '../../data-access/form-leave';
-import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
+import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalCreateRequest, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
 import {
@@ -36,8 +36,9 @@ import {
   isMarketForbidden,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
+import { offerPicker } from '../../data-access/offer-picker';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
+import { GOAL_REWARD_PICKER_SIZE, GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
@@ -107,7 +108,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
-        } @else if (!canMutate() || catalog.isLoading() || templates.isLoading()) {
+        } @else if (!canMutate() || templates.isLoading()) {
           <div class="loading" aria-busy="true">
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
             <p class="tpi-sr-only" role="status">
@@ -119,13 +120,6 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               }}
             </p>
           </div>
-        } @else if (catalogError(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
-            <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-              {{ 'marketplace.manage.retry' | t }}
-            </generic-button>
-          </generic-callout>
         } @else if (templatesError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
             <p>{{ message }}</p>
@@ -137,7 +131,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           <app-goal-form
             [courseId]="courseId()"
             [templates]="templateList()"
-            [courseOffers]="offers()"
+            [rewardPicker]="rewardPicker"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
             (saveDraft)="onSubmit({ request: $event, asDraft: true })"
@@ -200,32 +194,20 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
-  readonly catalog = this.catalogManage.catalogResource(() =>
-    this.canEdit() ? this.courseId() : undefined,
+  /**
+   * The offers that can be a reward, searched on the server (tpi-market#353). The form shows their
+   * loading and their failure next to the select, so the other fields can be filled meanwhile.
+   */
+  readonly rewardPicker = offerPicker(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    'GOAL_REWARD',
+    GOAL_REWARD_PICKER_SIZE,
   );
   readonly templates = this.catalogManage.templatesResource(() => this.canEdit());
-  readonly offers = computed(() =>
-    this.catalog.error() ? [] : (this.catalog.value()?.map(mapOffer) ?? []),
-  );
   /** A resource in error state throws on `value()`, so it is only read without one. */
   readonly templateList = computed(() =>
     this.templates.error() ? [] : (this.templates.value() ?? []),
   );
-
-  /**
-   * Why the course offers could not be loaded. Without them the reward source
-   * picker would look like a course with no eligible items, so the form waits.
-   */
-  readonly catalogError = computed(() => {
-    const error = this.catalog.error();
-    if (!error || isMarketForbidden(error)) return undefined;
-    this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
-  });
 
   /** Why the base templates could not be loaded; the form is only rendered without it. */
   readonly templatesError = computed(() => {
@@ -247,7 +229,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
     () =>
       !this.canEdit() ||
       this.submitForbidden() ||
-      isMarketForbidden(this.catalog.error()) ||
+      isMarketForbidden(this.rewardPicker.error()) ||
       isMarketForbidden(this.templates.error()),
   );
 

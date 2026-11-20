@@ -199,3 +199,97 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+/*
+ * Cards: a grid of item cards (tick, icon, name over type) instead of the table. The column titles
+ * go, and «select all» carries the ticked count on its right.
+ */
+:host(.cards) .select-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.allowed-count {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+:host(.cards) .item-table {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+}
+
+:host(.cards) .item-columns {
+  display: none;
+}
+
+/* Figma 2.4a: three cards per row at most, fewer when the room is narrow. */
+:host(.cards) .item-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(14rem, calc((100% - 2 * var(--space-3)) / 3)), 1fr)
+  );
+  gap: var(--space-3);
+}
+
+/*
+ * Each card is one cell of the grid (not a full table row) and starts at its tick, as in Figma.
+ * Figma 2.4a at full scale: about 80px high, 16px inside, 16px between tick, sprite and text.
+ * The kit's button rule fixes `height: 38px` and `padding: 0 16px`, so both are reset here.
+ */
+:host(.cards) .item-option {
+  display: flex;
+  grid-column: auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-4);
+  height: auto;
+  min-height: 5rem;
+  padding: var(--space-4);
+  white-space: normal;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+:host(.cards) .item-check {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+:host(.cards) .item-name {
+  font-size: var(--fs-ui);
+}
+
+:host(.cards) .item-option:last-child {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Figma 2.4a: the tick tells a chosen item; the card keeps its plain border. */
+:host(.cards) .item-option.selected {
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+:host(.cards) .item-option:not(.selected) .item-icon {
+  opacity: 1;
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-type {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

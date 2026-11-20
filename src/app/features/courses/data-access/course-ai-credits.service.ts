@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
   StudentCreditHistory,
+  StudentCreditMovement,
   StudentCreditSummary,
 } from '../../../shared/ai-credits/data-access/ai-credit.models';
 import type {
@@ -20,6 +21,7 @@ import type {
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
   ProfessorCreditHistory,
+  ProfessorCreditMovement,
 } from './course-ai-credit.models';
 
 /**
@@ -27,6 +29,25 @@ import type {
  * reads and the pages can search, sort and paginate every student on the client.
  */
 const STUDENTS_PAGE_LIMIT = '100';
+
+/** Movements per history read: the contract maximum. */
+export const CREDIT_HISTORY_PAGE_LIMIT = 100;
+/**
+ * Safety cap of a full history read: 20 pages, 2 000 movements. Past it the screen shows what was
+ * read and says so, instead of reading without end.
+ */
+export const CREDIT_HISTORY_MAX_PAGES = 20;
+
+/** Every movement of a history, all pages up to the cap, ready to page on the client. */
+export interface CreditHistoryWindow<T> {
+  readonly items: readonly T[];
+  readonly asOf: string | null;
+  /** The cap was reached and older movements were left out. */
+  readonly capped: boolean;
+}
+
+/** The query of the full history of the signed-in student: the course and an optional range. */
+export type MyCreditFullHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
 
 /**
  * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
@@ -90,6 +111,50 @@ export class CourseAiCreditsService {
             context: this.quiet(),
           }
         : undefined;
+    });
+  }
+  /**
+   * The whole history of the signed-in student (`GET /me/ai-consumption/history`, MOVEMENTS),
+   * read page after page by cursor (100 at a time, up to `CREDIT_HISTORY_MAX_PAGES`), so the
+   * screen pages it with the kit paginator and a real total. The contract gives no total of its
+   * own. A repeated cursor or an answer for another course is an error, never a mixed list.
+   */
+  myFullHistoryResource(
+    query: () => MyCreditFullHistoryQuery | undefined,
+  ): ResourceRef<CreditHistoryWindow<StudentCreditMovement> | undefined> {
+    return resource({
+      params: query,
+      loader: ({ params: q, abortSignal }) =>
+        this.allHistoryPages<StudentCreditHistory>(
+          '/llm/me/ai-consumption/history',
+          {
+            course_cohort_id: q.cohortId,
+            view: 'MOVEMENTS',
+            ...(q.from ? { from: q.from } : {}),
+            ...(q.to ? { to: q.to } : {}),
+          },
+          q.cohortId,
+          abortSignal,
+        ),
+    });
+  }
+  /**
+   * The whole movement history of one student for the teaching team
+   * (`GET …/ai-consumption/credits/history?student_id=`, MOVEMENTS), read like the student's own:
+   * 100 at a time up to `CREDIT_HISTORY_MAX_PAGES`, so the detail pages it with a real total.
+   */
+  studentFullHistoryResource(
+    query: () => CourseCreditStudentQuery | undefined,
+  ): ResourceRef<CreditHistoryWindow<ProfessorCreditMovement> | undefined> {
+    return resource({
+      params: query,
+      loader: ({ params: q, abortSignal }) =>
+        this.allHistoryPages<ProfessorCreditHistory>(
+          this.base(q.cohortId) + '/history',
+          { ...this.dates(q), view: 'MOVEMENTS', student_id: q.studentId },
+          q.cohortId,
+          abortSignal,
+        ),
     });
   }
   summaryResource(
@@ -202,6 +267,52 @@ export class CourseAiCreditsService {
       },
       validate ? { parse: value => validate(value as T) } : undefined,
     );
+  }
+  /** Reads a cursor history to its end or to the cap, checking every page belongs to the course. */
+  private async allHistoryPages<
+    H extends {
+      courseCohortId: string;
+      items: readonly unknown[];
+      nextCursor: string | null;
+      asOf: string;
+    },
+  >(
+    url: string,
+    params: Record<string, string>,
+    cohortId: string,
+    abortSignal: AbortSignal,
+  ): Promise<CreditHistoryWindow<H['items'][number]>> {
+    const items: H['items'][number][] = [];
+    const visited = new Set<string>();
+    let cursor: string | undefined;
+    let asOf: string | null = null;
+    for (let page = 0; page < CREDIT_HISTORY_MAX_PAGES; page++) {
+      abortSignal.throwIfAborted();
+      const answer = await firstValueFrom(
+        this.http
+          .get<H>(url, {
+            params: {
+              ...params,
+              limit: String(CREDIT_HISTORY_PAGE_LIMIT),
+              ...(cursor === undefined ? {} : { cursor }),
+            },
+            context: this.quiet(),
+          })
+          .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
+        { defaultValue: undefined },
+      );
+      abortSignal.throwIfAborted();
+      if (!answer) throw new Error('Missing credit history page');
+      if (answer.courseCohortId !== cohortId)
+        throw new Error('Unexpected cohort in credit history');
+      items.push(...answer.items);
+      asOf ??= answer.asOf;
+      if (answer.nextCursor === null) return { items, asOf, capped: false };
+      if (visited.has(answer.nextCursor)) throw new Error('Repeated credit history cursor');
+      visited.add(answer.nextCursor);
+      cursor = answer.nextCursor;
+    }
+    return { items, asOf, capped: true };
   }
   private dates(q: CourseCreditScope): Record<string, string> {
     return { ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };

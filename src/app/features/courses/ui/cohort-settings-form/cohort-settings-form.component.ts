@@ -626,6 +626,8 @@ export class CohortSettingsFormComponent {
   readonly streaksInvalid = input(false);
   /** Whether the game room (casino) is on for the cohort, as saved. */
   readonly initialCasinoEnabled = input(false);
+  /** Section the screen opens and brings into view on its first render, when a link asks for one. */
+  readonly initialSection = input<CohortSettingsSection | null>(null);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
   /** The save bar discarded its changes, so the streaks panel has to discard its own. */
@@ -748,6 +750,17 @@ export class CohortSettingsFormComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
+    afterNextRender(
+      () => {
+        const section = this.initialSection();
+        if (!section) return;
+        this.openSection.set(section);
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-section="${section}"]`)
+          ?.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
     effect(() => this.dirtyChange.emit(this.hasChanges()));
   }
 

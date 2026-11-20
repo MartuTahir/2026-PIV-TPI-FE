@@ -83,13 +83,14 @@ describe('shell navigation', () => {
     expect(primaryPaths('ADMIN')).toEqual([
       '/admin',
       '/admin/users',
-      '/admin/parameters',
+      '/courses',
       '/admin/llm/providers',
       '/admin/ai-consumption',
       '/admin/alerts',
       '/admin/reports/builder',
+      '/admin/parameters',
     ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([]);
   });
 
   it('gives managers only the home, the users and the courses', () => {
@@ -116,7 +117,7 @@ describe('shell navigation', () => {
     expect(
       NAVIGATION_BY_ROLE.GESTOR.primary.find(item => item.path === '/admin/users')?.labelKey,
     ).toBe('admin.backoffice.sections.users');
-    expect(pathsOf(navigationForRole('ADMIN', all))[1]).toEqual(['/courses']);
+    expect(pathsOf(navigationForRole('ADMIN', all))[1]).toEqual([]);
   });
 
   it('builds the session navigation as the rail does, also without Backoffice access', () => {
@@ -143,8 +144,11 @@ describe('shell navigation', () => {
       ['readUsers', 'manageWhitelist'].includes(capability),
     );
 
-    expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users']);
-    expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual(['/admin']);
+    expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users', '/courses']);
+    expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual([
+      '/admin',
+      '/courses',
+    ]);
   });
 
   it('adds granted Backoffice destinations to a role navigation by permission', () => {

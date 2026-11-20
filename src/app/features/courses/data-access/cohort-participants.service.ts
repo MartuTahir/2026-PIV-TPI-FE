@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, throwError } from 'rxjs';
+import { Observable, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
@@ -16,11 +16,30 @@ import {
   COHORT_PROFESSOR_ENDPOINT,
   CohortParticipant,
   CohortParticipantPageResponse,
+  CohortParticipantsQuery,
+  cohortParticipantsParams,
   UpdateCohortProfessorStatusRequest,
 } from './cohort-participant.models';
 
 /** The largest page the participants endpoint serves; the whole roster is read in pages of it. */
 const ALL_PARTICIPANTS_PAGE_SIZE = 100;
+
+/** Pages of the export requested at once: the read has no page cap, so it must not fire them all. */
+const EXPORT_PAGE_CONCURRENCY = 4;
+
+/**
+ * The export read fewer rows than Courses counted: the list changed while it was read (a row
+ * shifted past the last page) and a file saved now would be silently incomplete.
+ */
+export class IncompleteParticipantsReadError extends Error {
+  constructor(
+    readonly read: number,
+    readonly expected: number,
+  ) {
+    super(`Read ${read} of ${expected} cohort participants`);
+    this.name = 'IncompleteParticipantsReadError';
+  }
+}
 
 /**
  * Reactive data-access service for managing and querying cohort participants.
@@ -70,6 +89,79 @@ export class CohortParticipantsService {
         ...(options.quiet ? { context: skipErrorToast() } : {}),
       };
     });
+  }
+
+  /**
+   * One page of the participants list, with the search, filters and order applied by Courses
+   * before counting: the totals of the answer describe the filtered set. Skips the global toast:
+   * the screen shows the load error itself.
+   *
+   * `refresh` is read with the query: every change of it reads the page again, so a signal bumped
+   * elsewhere (the professors assigned from the cohort layout) refreshes the list.
+   *
+   * @param query filters and order; `undefined` keeps the resource idle.
+   * @param page zero-based page to read.
+   * @param size rows per page.
+   * @param refresh signal whose changes read the page again.
+   */
+  getCohortParticipantsPageResource(
+    query: () => CohortParticipantsQuery | undefined,
+    page: () => number,
+    size: () => number,
+    refresh: () => unknown = () => undefined,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    return this.httpService.resource<CohortParticipantPageResponse>(() => {
+      const current = query();
+      refresh();
+      if (!current?.cohortId) {
+        return undefined;
+      }
+      const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace(
+        '{cohortId}',
+        encodeURIComponent(current.cohortId),
+      );
+      const params = cohortParticipantsParams(current, page(), size());
+      return { url: `${endpoint}?${params.toString()}`, context: skipErrorToast() };
+    });
+  }
+
+  /**
+   * Every participant matching the query, in its order, read page by page (100 per request).
+   * Meant for a one-off action over the whole filtered list, such as the export. Reads every page
+   * Courses reports, with no page cap, a few at a time. Skips the global toast: the caller tells
+   * the failure.
+   *
+   * Fails with {@link IncompleteParticipantsReadError} when fewer rows arrive than Courses counted,
+   * so a cut list is never handed over as the whole one.
+   *
+   * @param query filters and order of the list.
+   */
+  readCohortParticipants(query: CohortParticipantsQuery): Observable<CohortParticipant[]> {
+    const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace(
+      '{cohortId}',
+      encodeURIComponent(query.cohortId),
+    );
+    return readAllPages(
+      page =>
+        this.httpService.get<CohortParticipantPageResponse>(
+          `${endpoint}?${cohortParticipantsParams(query, page, ALL_PARTICIPANTS_PAGE_SIZE).toString()}`,
+          { context: skipErrorToast() },
+        ),
+      participant => participant.id,
+      first => first.totalPages,
+      (first, content) => ({ ...first, content }),
+      Number.POSITIVE_INFINITY,
+      EXPORT_PAGE_CONCURRENCY,
+    ).pipe(
+      switchMap(answer => {
+        const content = answer.content ?? [];
+        const expected = answer.totalElements;
+        if (typeof expected === 'number' && content.length < expected) {
+          return throwError(() => new IncompleteParticipantsReadError(content.length, expected));
+        }
+        return of(content);
+      }),
+    );
   }
 
   /**

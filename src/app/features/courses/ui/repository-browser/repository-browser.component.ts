@@ -5,7 +5,6 @@ import {
   GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
-  GenericCodeBlock,
   GenericEmptyState,
   GenericListItem,
   GenericSkeleton,
@@ -13,6 +12,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { type ContentPreview } from '../../data-access/content-preview';
 import { formatFileSize } from '../../data-access/course-content.models';
 import {
   RepositoryEntry,
@@ -20,7 +20,9 @@ import {
   RepositoryFolder,
   entryNameOf,
   folderTrail,
+  repositoryFilePreview,
 } from '../../data-access/repository-browser.models';
+import { ContentPreviewComponent } from '../content-preview/content-preview.component';
 
 /**
  * Presentational browser of a published GitHub repository: the trail of folders, the open folder
@@ -34,7 +36,7 @@ import {
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
-    GenericCodeBlock,
+    ContentPreviewComponent,
     GenericEmptyState,
     GenericListItem,
     GenericSkeleton,
@@ -78,11 +80,14 @@ import {
             @for (entry of entries(); track entry.path) {
               <generic-list-item
                 [title]="entry.name"
-                [meta]="entryMeta(entry)"
                 [icon]="entry.type === 'DIRECTORY' ? 'folder' : 'scroll'"
                 clickable
+                [active]="isOpen(entry)"
                 (itemClick)="open(entry)"
-              />
+              >
+                <!-- The kind and the size at the end of the row, as the design lays it out. -->
+                <span trailing class="entry-meta">{{ entryMeta(entry) }}</span>
+              </generic-list-item>
             }
           </div>
         }
@@ -122,7 +127,14 @@ import {
           </div>
         } @else if (file(); as shown) {
           @if (shown.previewable && shown.content !== null) {
-            <generic-code-block [code]="shown.content" [filename]="shown.path" />
+            <!-- The same viewer as the file page: Markdown rendered, a CSV as a table, code as text. -->
+            <app-content-preview
+              [preview]="filePreview()"
+              [title]="nameOf(shown.path)"
+              [fileName]="shown.path"
+              [showCopy]="true"
+              [linkBase]="shown.htmlUrl"
+            />
           } @else {
             <generic-empty-state
               [title]="
@@ -193,10 +205,20 @@ export class RepositoryBrowserComponent {
     this.i18n.lang();
     if (entry.type === 'DIRECTORY') return this.i18n.t('courses.repository.folder');
     const size = entry.size === null ? '' : formatFileSize(entry.size);
-    const open = !this.isReadme() && entry.path === this.shownPath();
-    if (open) return this.i18n.t('courses.repository.openFile', { size });
+    if (this.isOpen(entry)) return this.i18n.t('courses.repository.openFile', { size });
     return size || this.i18n.t('courses.repository.file');
   }
+
+  /** The file the person opened, not the README shown by default. */
+  protected isOpen(entry: RepositoryEntry): boolean {
+    return entry.type !== 'DIRECTORY' && !this.isReadme() && entry.path === this.shownPath();
+  }
+
+  /** The open file ready for its viewer, read once per file and not on every render. */
+  protected readonly filePreview = computed((): ContentPreview => {
+    const file = this.file();
+    return file ? repositoryFilePreview(file) : { kind: 'none' };
+  });
 
   protected nameOf(path: string): string {
     return entryNameOf(path);

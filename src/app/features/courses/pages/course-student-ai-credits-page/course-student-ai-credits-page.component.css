@@ -29,8 +29,7 @@ section {
   gap: var(--space-3);
 }
 
-.filters > generic-input,
-.filters > generic-select {
+.filters > generic-input {
   flex: 1 1 12rem;
   min-width: 0;
 }
@@ -47,12 +46,6 @@ p {
   margin-block: var(--space-2);
 }
 
-.more {
-  display: flex;
-  justify-content: center;
-  margin-block: var(--space-4);
-}
-
 .credit-panel,
 .filter-content {
   display: grid;
@@ -61,6 +54,44 @@ p {
   min-width: 0;
 }
 
-.activity-controls {
-  max-inline-size: 24rem;
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-4);
+}
+
+.meta {
+  margin: var(--space-2) 0 0;
+}
+
+.history,
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}
+
+.pagination > generic-pagination {
+  width: 100%;
+  min-width: 0;
 }

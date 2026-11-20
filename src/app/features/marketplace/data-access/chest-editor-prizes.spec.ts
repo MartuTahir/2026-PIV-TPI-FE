@@ -20,7 +20,6 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
     name: `Oferta ${overrides.id}`,
     itemType: 'SHIELD',
     icon: { shape: 2, variant: 'azure' },
-    blockedReason: null,
     ...overrides,
   });
   const saved = (
@@ -62,7 +61,7 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
     const [item] = chestEditorPrizeItems(
       [prize(1, 5)],
       [saved({ sourceOfferId: 5, name: 'Vida (copia)', iconShape: 3, iconVariant: 'emerald' })],
-      [offer({ id: 5, name: 'Escudo editado', blockedReason: 'INCOMPLETE' })],
+      [offer({ id: 5, name: 'Escudo editado', itemType: 'BOOST_XP' })],
       i18n,
     );
 
@@ -123,6 +122,31 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       name: '1.500 monedas',
       kind: 'coin',
       rarity: 'EPIC',
+      blockedReason: null,
+    });
+  });
+
+  it('shows an XP prize as the xp sprite named by its amount, never blocked (DEC-033)', () => {
+    const xp: ChestEditorPrize = {
+      id: 6,
+      kind: 'XP',
+      sourceOfferId: null,
+      xpAmount: 1500,
+      rarity: 'RARE',
+    };
+    const [item] = chestEditorPrizeItems(
+      [xp],
+      [saved({ sourceOfferId: 5 }), { ...saved({ sourceOfferId: 0 }), rewardKind: 'XP' }],
+      [offer({ id: 5 })],
+      i18n,
+    );
+
+    expect(item).toMatchObject({
+      id: 6,
+      sourceOfferId: null,
+      name: '1.500 XP',
+      kind: 'xp',
+      rarity: 'RARE',
       blockedReason: null,
     });
   });

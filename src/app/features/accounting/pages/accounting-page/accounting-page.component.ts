@@ -8,6 +8,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -90,7 +91,8 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { RegionalFormatService, todayDateValue } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -201,6 +203,7 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly logger = inject(LoggerService);
@@ -214,7 +217,7 @@ export class AccountingPageComponent {
    */
   protected readonly sectionItems = computed((): GenericNavTabItem[] => {
     const course = this.selected()?.courseId;
-    const queryParams = course ? { course } : undefined;
+    const queryParams = { ...(course ? { course } : {}), ...this.returnQuery() };
     return (['wallet', 'inventory'] as const).map(section => {
       const link = economyPath(null, section);
       return {
@@ -393,7 +396,8 @@ export class AccountingPageComponent {
   });
   /**
    * Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. "To" starts
-   * on today, in local time like the cap of `customWindow`, so only "from" is left to pick.
+   * on today in the platform zone (SYS-02), the one the cap of `customWindow` and the days of the
+   * list use, so only "from" is left to pick.
    */
   protected readonly rangeFrom = linkedSignal<AccountingView, string>({
     source: this.view,
@@ -401,7 +405,8 @@ export class AccountingPageComponent {
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => todayDateValue(),
+    // Untracked: the zone is read once, so a change of the settings keeps the day picked.
+    computation: () => untracked(() => this.format.todayKey()),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
@@ -436,11 +441,15 @@ export class AccountingPageComponent {
    * The way back to the challenge the student left to equip items, in the inventory only. The
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
-  protected readonly returnTo = computed(() => {
-    // Only for the course it was opened for: another course is not the challenge's.
+  protected readonly returnUrl = computed(() => {
     const asked = this.courseParam();
     const sameCourse = !!asked && this.activeCourseId() === asked;
-    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
+    return sameCourse ? safeReturnUrl(this.returnParam()) : null;
+  });
+
+  /** Link of "Volver al desafío", shown in the inventory only. */
+  protected readonly challengeLink = computed(() => {
+    const url = this.isInventory() ? this.returnUrl() : null;
     return url ? this.router.parseUrl(url) : null;
   });
 
@@ -453,7 +462,12 @@ export class AccountingPageComponent {
   private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
     const row = this.rowParam();
-    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
+    const asked = this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    return {
+      ...(sameCourse && url ? { returnTo: url } : {}),
+      ...(sameCourse && isBagRow(row) ? { row } : {}),
+    };
   }
 
   /**
@@ -477,6 +491,16 @@ export class AccountingPageComponent {
       courses.find(c => c.courseId === this.rememberedCourse()) ??
       courses[0]
     );
+  });
+
+  /**
+   * The same in the global page when every course of the student is archived. A course that is
+   * only not offered yet keeps "Sin cursos": its economy is not closed.
+   */
+  protected readonly allCoursesArchived = computed(() => {
+    if (this.selected()) return false;
+    const cohorts = valueOr(this.cohorts, undefined)?.content ?? [];
+    return cohorts.length > 0 && cohorts.every(cohort => cohort.status === 'ARCHIVED');
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
@@ -511,20 +535,34 @@ export class AccountingPageComponent {
 
   /**
    * Narrowed by the stats shortcuts through `?resource=`; goes back to it (or "all") whenever the
-   * course changes, however it changed.
+   * course, the tab or the scope changes, however it changed. The page outlives its tabs, so a
+   * resource picked in the full list would otherwise narrow the next list opened from the wallet
+   * (the auctions, with "Vidas" still picked, would read as empty).
    */
   protected readonly resourceFilter = linkedSignal<
-    { courseId: string | undefined; resource: MovementResourceFilter },
+    {
+      courseId: string | undefined;
+      view: AccountingView;
+      scope: MovementScope;
+      resource: MovementResourceFilter;
+    },
     MovementResourceFilter
   >({
-    source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
+    source: () => ({
+      courseId: this.activeCourseId(),
+      view: this.view(),
+      scope: this.scope(),
+      resource: this.resourceParam(),
+    }),
     computation: ({ resource }) => resource,
   });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
     const period = this.period();
-    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+    return period === CUSTOM_PERIOD
+      ? customWindow(this.rangeFrom(), this.rangeTo(), this.systemSettings.settings().timeZone)
+      : undefined;
   });
   /** Why the custom range is not asked for yet, for the list to explain it. */
   protected readonly rangeProblem = computed(() => {
@@ -706,10 +744,15 @@ export class AccountingPageComponent {
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );
-  /** Waits for the items too, so the full list does not move when they arrive. */
+  /**
+   * Waits for the items too, Accounting's own. The XP of Roadmap is not waited for: the list keeps
+   * its page and open detail when it lands, and a Roadmap that never answers does not hold it.
+   */
   protected readonly listLoading = computed(
     () => this.movementsLoading() || this.itemMovements.isLoading(),
   );
+  /** Which list the full list is (course and scope): another one starts on its first page. */
+  protected readonly listId = computed(() => `${this.activeCourseId() ?? ''}:${this.scope()}`);
   /**
    * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
    * Roadmap owns the XP and the wallet keeps working without it.

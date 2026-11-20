@@ -27,9 +27,13 @@ import {
   ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
+  CohortParticipantsQuery,
   UpdateCohortProfessorStatusRequest,
 } from '../../data-access/cohort-participant.models';
-import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
@@ -305,7 +309,33 @@ class MockCohortParticipantsService {
   readonly error = signal<unknown>(null);
   reloaded = false;
 
-  getAllCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  /** The page Courses is asked for: read lazily, like the real resource does. */
+  private request?: {
+    query: () => CohortParticipantsQuery | undefined;
+    page: () => number;
+    size: () => number;
+  };
+
+  /** Rows Courses answers to the export; the page rows when unset. */
+  exportRows?: CohortParticipant[];
+  failExport = false;
+  incompleteExport = false;
+  lastExportQuery?: CohortParticipantsQuery;
+
+  sentQuery(): CohortParticipantsQuery | undefined {
+    return this.request?.query();
+  }
+
+  sentPage(): number | undefined {
+    return this.request?.page();
+  }
+
+  getCohortParticipantsPageResource(
+    query: () => CohortParticipantsQuery | undefined,
+    page: () => number,
+    size: () => number,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    this.request = { query, page, size };
     return {
       value: this.mockData,
       hasValue: () => this.mockData() !== undefined,
@@ -317,6 +347,17 @@ class MockCohortParticipantsService {
         return true;
       },
     } as unknown as HttpResourceRef<CohortParticipantPageResponse | undefined>;
+  }
+
+  readCohortParticipants(query: CohortParticipantsQuery): Observable<CohortParticipant[]> {
+    this.lastExportQuery = query;
+    if (this.incompleteExport) {
+      return throwError(() => new IncompleteParticipantsReadError(1, 2));
+    }
+    if (this.failExport) {
+      return throwError(() => new HttpErrorResponse({ status: 503 }));
+    }
+    return of(this.exportRows ?? this.mockData().content);
   }
 
   lastRoleCall?: { cohortId: string; participantId: string; req: ChangeParticipantRoleRequest };
@@ -631,12 +672,45 @@ describe('CohortParticipantsPageComponent', () => {
       expect(coursesService.exportCalled).toBe(false);
     });
 
-    it('exports only the participants of the current filters', async () => {
+    it('reads every page of the current filters and order from Courses, not only the one shown', async () => {
       component.roleFilter.set('STUDENT');
+      component.sortBy.set('NEWEST_CONNECTION');
+      participantsService.exportRows = [
+        participantsService.mockData().content[0],
+        { ...participantsService.mockData().content[0], id: 'part-9', fullName: 'Otra Página' },
+      ];
+
       component.exportParticipants(['fullName']);
 
+      const exported = participantsService.lastExportQuery;
+      expect([exported?.cohortId, exported?.role, exported?.sort]).toEqual([
+        'cohort-100',
+        'STUDENT',
+        'NEWEST_CONNECTION',
+      ]);
       const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
-      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme']);
+      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme', 'Otra Página']);
+      expect(component.isExporting()).toBe(false);
+    });
+
+    it('tells a failed export once, in a toast, and saves nothing', () => {
+      participantsService.failExport = true;
+
+      component.exportParticipants(['fullName']);
+
+      expect(savedBlobs).toEqual([]);
+      expect(toastService.lastMessage).toBeTruthy();
+      expect(component.isExporting()).toBe(false);
+    });
+
+    it('tells an export cut by a list that changed meanwhile, and saves nothing', () => {
+      participantsService.incompleteExport = true;
+
+      component.exportParticipants(['fullName']);
+
+      expect(savedBlobs).toEqual([]);
+      expect(toastService.lastMessage).toContain('La lista cambió mientras se exportaba');
+      expect(component.isExporting()).toBe(false);
     });
 
     it('does not save a file without columns', () => {
@@ -685,16 +759,25 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participants.length).toBe(0);
   });
 
-  it('updates searchTerm and resets page on search input', () => {
-    const search = fixture.debugElement.query(By.directive(GenericSearchField));
-    expect(search).not.toBeNull();
-    (search.componentInstance as GenericSearchField).value.set('Riquelme');
-    fixture.detectChanges();
+  it('sends the search to Courses once typing pauses, from the first page', () => {
+    vi.useFakeTimers();
+    try {
+      component.page.set(2);
+      const search = fixture.debugElement.query(By.directive(GenericSearchField));
+      expect(search).not.toBeNull();
+      (search.componentInstance as GenericSearchField).value.set('Riquelme');
+      fixture.detectChanges();
 
-    expect(component.searchTerm()).toBe('Riquelme');
-    expect(component.page()).toBe(0);
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
+      expect(component.searchTerm()).toBe('Riquelme');
+      expect(participantsService.sentQuery()?.search).toBe('');
+
+      vi.advanceTimersByTime(300);
+
+      expect(participantsService.sentQuery()?.search).toBe('Riquelme');
+      expect(component.page()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('labels the import and export actions of the toolbar', () => {
@@ -745,39 +828,49 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
-  it('selects role and group from filter menu and clears them', () => {
+  it('sends the role and group filters to Courses and clears them', () => {
+    const sentGroup = (): unknown[] => [
+      participantsService.sentQuery()?.groupId,
+      participantsService.sentQuery()?.withoutGroup,
+    ];
     component.selectRole('PROFESSOR');
     fixture.detectChanges();
     expect(component.roleFilter()).toBe('PROFESSOR');
     expect(component.activeFiltersCount()).toBe(1);
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
+    expect(participantsService.sentQuery()?.role).toBe('PROFESSOR');
 
-    component.selectGroup('Grupo Alpha');
+    // Groups are picked by id: two groups may share a name.
+    expect(component.groupFilterOptions().map(option => option.value)).toEqual([
+      '',
+      'UNASSIGNED',
+      'g-1',
+      'g-2',
+    ]);
+    component.selectGroup('g-1');
     fixture.detectChanges();
-    expect(component.groupFilter()).toBe('Grupo Alpha');
     expect(component.activeFiltersCount()).toBe(2);
+    expect(sentGroup()).toEqual(['g-1', false]);
 
-    // Reset filters
+    component.selectGroup('UNASSIGNED');
+    expect(sentGroup()).toEqual([null, true]);
+
     component.clearAllFilters();
     fixture.detectChanges();
     expect(component.roleFilter()).toBe('');
     expect(component.groupFilter()).toBe('');
     expect(component.activeFiltersCount()).toBe(0);
-    expect(component.filteredParticipants().length).toBe(2);
+    expect(participantsService.sentQuery()?.role).toBe('');
+    expect(sentGroup()).toEqual([null, false]);
   });
 
-  it('sorts participants by last connection date', () => {
-    // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
+  it('asks Courses for the order picked, by name when none is', () => {
+    expect(participantsService.sentQuery()?.sort).toBe('NAME');
+
     component.sortBy.set('NEWEST_CONNECTION');
-    fixture.detectChanges();
-    let sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Román Riquelme');
+    expect(participantsService.sentQuery()?.sort).toBe('NEWEST_CONNECTION');
 
     component.sortBy.set('OLDEST_CONNECTION');
-    fixture.detectChanges();
-    sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Mario Santos');
+    expect(participantsService.sentQuery()?.sort).toBe('OLDEST_CONNECTION');
   });
 
   it('applies the picked sort option and resets the page', () => {
@@ -790,14 +883,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortBy()).toBe('DEFAULT');
   });
 
-  it('orders the table rows by the sort select, the only sort control, and clears it', () => {
-    const rowNames = (): string[] =>
-      Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll(
-          'app-cohort-participants-table generic-table tbody tr .user-fullname',
-        ),
-      ).map(name => name.textContent?.trim() ?? '');
-
+  it('orders the list by the sort select, the only sort control, and clears it', () => {
     // The table headers do not sort.
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll(
@@ -814,15 +900,16 @@ describe('CohortParticipantsPageComponent', () => {
 
     sortSelect!.triggerEventHandler('valueChange', 'NEWEST_CONNECTION');
     fixture.detectChanges();
-    expect(rowNames()).toEqual(['Román Riquelme', 'Mario Santos']);
+    expect(participantsService.sentQuery()?.sort).toBe('NEWEST_CONNECTION');
 
     sortSelect!.triggerEventHandler('valueChange', 'OLDEST_CONNECTION');
     fixture.detectChanges();
-    expect(rowNames()).toEqual(['Mario Santos', 'Román Riquelme']);
+    expect(participantsService.sentQuery()?.sort).toBe('OLDEST_CONNECTION');
 
     // "Limpiar filtros" also resets the sort to its default.
     component.clearAllFilters();
     expect(component.sortBy()).toBe('DEFAULT');
+    expect(participantsService.sentQuery()?.sort).toBe('NAME');
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
@@ -920,12 +1007,12 @@ describe('CohortParticipantsPageComponent', () => {
     expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
-  it('warns when the roster stopped at the read cap and lists fewer than the cohort has', () => {
+  it('takes the totals of the filtered set from Courses and shows only the page it answered', () => {
     const items: CohortParticipant[] = Array.from({ length: 3 }, (_, i) => ({
-      id: `cut-${i}`,
-      userId: `cu-${i}`,
+      id: `page-${i}`,
+      userId: `pu-${i}`,
       fullName: `Participante ${i}`,
-      email: `cut${i}@utn.edu.ar`,
+      email: `page${i}@utn.edu.ar`,
       role: 'STUDENT',
       status: 'VALIDATED',
       groupId: null,
@@ -936,26 +1023,38 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.mockData.set({
       content: items,
       page: 0,
-      size: 100,
-      pageSize: 100,
-      total: 1200,
-      totalElements: 1200,
-      totalPages: 12,
+      size: 3,
+      pageSize: 3,
+      total: 300,
+      totalElements: 300,
+      totalPages: 100,
     });
     fixture.detectChanges();
 
-    expect(component.rosterCut()).toEqual({ shown: 3, total: 1200 });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Se muestran 3 de 1200 participantes',
-    );
-
-    participantsService.mockData.set({ ...participantsService.mockData(), totalElements: 3 });
-    fixture.detectChanges();
-    expect(component.rosterCut()).toBeNull();
+    expect(component.totalElements()).toBe(300);
+    expect(component.totalPages()).toBe(100);
+    expect(component.paginatedParticipants().length).toBe(3);
+    expect(component.viewTabs()[0].count).toBe(300);
   });
 
-  it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
-    const items: CohortParticipant[] = Array.from({ length: 25 }, (_, i) => ({
+  it('moves back to the last page that has rows when the page asked for ran out of them', () => {
+    component.page.set(4);
+    participantsService.mockData.set({
+      content: [],
+      page: 4,
+      size: 10,
+      pageSize: 10,
+      total: 15,
+      totalElements: 15,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+  });
+
+  it('asks Courses for the page picked (CA-2 / CA-3)', () => {
+    const items: CohortParticipant[] = Array.from({ length: 20 }, (_, i) => ({
       id: `part-${i}`,
       userId: `u-${i}`,
       fullName: `Participante ${i}`,
@@ -971,8 +1070,8 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.mockData.set({
       content: items,
       page: 0,
-      size: 25,
-      pageSize: 25,
+      size: 20,
+      pageSize: 20,
       total: 25,
       totalElements: 25,
       totalPages: 2,
@@ -980,7 +1079,7 @@ describe('CohortParticipantsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.totalPages()).toBe(2);
-    expect(component.page()).toBe(0);
+    expect(participantsService.sentPage()).toBe(0);
     expect(component.paginatedParticipants().length).toBe(20);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
 
@@ -988,8 +1087,7 @@ describe('CohortParticipantsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.page()).toBe(1);
-    expect(component.paginatedParticipants().length).toBe(5);
-    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 20');
+    expect(participantsService.sentPage()).toBe(1);
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {
@@ -1078,7 +1176,6 @@ describe('CohortParticipantsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.combinedParticipants().length).toBe(5);
-    expect(component.filteredParticipants().length).toBe(5);
     expect(component.paginatedParticipants().length).toBe(5);
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -1298,71 +1395,26 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   describe('Status filtering and deactivation flows', () => {
-    it('filters participants by status (ACTIVE / INACTIVE)', () => {
-      // Mock participants: 1 validated (active), 1 active
-      expect(component.filteredParticipants().length).toBe(2);
+    it('asks Courses for the active and pending participants until the inactive ones are asked for', () => {
+      const statuses = (): readonly string[] | undefined =>
+        participantsService.sentQuery()?.statuses;
 
-      // Filter by ACTIVE
+      expect(statuses()).toEqual(['PENDING', 'VALIDATED', 'ACTIVE']);
+
+      component.page.set(3);
+      component.selectStatus('PENDING');
+      expect(statuses()).toEqual(['PENDING']);
+      expect(component.page()).toBe(0);
+
       component.selectStatus('ACTIVE');
-      expect(component.statusFilter()).toBe('ACTIVE');
-      expect(component.filteredParticipants().length).toBe(2);
+      expect(statuses()).toEqual(['VALIDATED', 'ACTIVE']);
 
-      // Filter by INACTIVE
       component.selectStatus('INACTIVE');
-      expect(component.statusFilter()).toBe('INACTIVE');
-      expect(component.filteredParticipants().length).toBe(0);
+      expect(statuses()).toEqual(['WITHDRAWN']);
 
-      // Clear all filters resets statusFilter
       component.clearAllFilters();
       expect(component.statusFilter()).toBe('');
-      expect(component.filteredParticipants().length).toBe(2);
-    });
-
-    it('lists only the active and pending participants until the inactive ones are asked for', () => {
-      const student = (id: string, status: string): CohortParticipant => ({
-        id,
-        userId: `u-${id}`,
-        firstName: id,
-        lastName: 'Test',
-        email: `${id}@utn.edu.ar`,
-        role: 'STUDENT' as const,
-        status,
-        groups: [],
-      });
-      participantsService.mockData.set({
-        content: [
-          student('validated', 'VALIDATED'),
-          student('pending', 'PENDING'),
-          student('withdrawn', 'WITHDRAWN'),
-          student('inactive', 'INACTIVE'),
-        ],
-        page: 0,
-        size: 10,
-        pageSize: 10,
-        total: 4,
-        totalElements: 4,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-      const ids = (): string[] =>
-        component
-          .filteredParticipants()
-          .map(p => p.id)
-          .sort();
-
-      expect(ids()).toEqual(['pending', 'validated']);
-
-      component.selectStatus('PENDING');
-      expect(ids()).toEqual(['pending']);
-
-      component.selectStatus('ACTIVE');
-      expect(ids()).toEqual(['validated']);
-
-      component.selectStatus('INACTIVE');
-      expect(ids()).toEqual(['inactive', 'withdrawn']);
-
-      component.clearAllFilters();
-      expect(ids()).toEqual(['pending', 'validated']);
+      expect(statuses()).toEqual(['PENDING', 'VALIDATED', 'ACTIVE']);
     });
 
     it('offers the pending participants as a status filter', () => {

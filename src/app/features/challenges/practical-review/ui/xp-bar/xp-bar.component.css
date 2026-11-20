@@ -54,6 +54,9 @@
 }
 
 .bar-fill {
+  --penalty-cut: calc(var(--penalty-share, 0) * var(--penalty-reveal, 1));
+
+  position: relative;
   display: flex;
   gap: 0;
   width: 100%;
@@ -114,12 +117,52 @@
   );
 }
 
+/* What was earned: the penalty cuts it back from the end, so the bar ends at the net total. */
+.bar-earned {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.bar-earned.has-penalty {
+  clip-path: inset(0 calc(var(--penalty-cut) * 100%) 0 0 round 9999px);
+}
+
+/* The ghost of what the penalty took back, right after the net total. */
+.segment.is-penalty {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tpi-danger) 35%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+  border-radius: 9999px;
+  outline: 1px dashed var(--tpi-danger);
+  outline-offset: -1px;
+  box-shadow: none;
+  opacity: var(--penalty-reveal, 1);
+}
+
+.segment.is-penalty.is-active {
+  --segment-color: var(--tpi-danger);
+
+  z-index: 1;
+}
+
+.segment.is-penalty:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
+}
+
 /* The segment paints as far as the shared clock says (--reveal, 0 to 1), left to right. */
 .bar-fill.is-animated .segment {
   clip-path: inset(0 calc((1 - var(--reveal, 1)) * 100%) 0 0 round 9999px);
 }
 
-.bar:has(.segment.is-active) .segment:not(.is-active) {
+.bar:has(.segment.is-active) .segment:not(.is-active, .is-penalty) {
   opacity: 0.55;
 }
 
@@ -256,6 +299,14 @@
     135deg,
     var(--segment-color) 0 3px,
     color-mix(in srgb, var(--segment-color) 35%, transparent) 3px 6px
+  );
+}
+
+.chip-dot.is-penalty {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--tpi-danger) 0 3px,
+    color-mix(in srgb, var(--tpi-danger) 35%, var(--tpi-surface)) 3px 6px
   );
 }
 

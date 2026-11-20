@@ -1442,6 +1442,65 @@ describe('TechnologySelectionStore', () => {
     });
   });
 
+  describe('SQL under a project modality', () => {
+    const PROJECT = 'ALGORITHMS_WITH_AUTOMATIC_TESTS';
+    const JAVA = option('java', { language: 'JAVA', combinations: [pair(PROJECT, true)] });
+    const CSHARP = option('csharp', { language: 'CSHARP', combinations: [pair(PROJECT, true)] });
+    const SQL = option('sql-query', {
+      language: 'SQL',
+      kind: 'neutral',
+      combinations: [pair('SQL_QUERY', true)],
+    });
+    const H2 = option('h2', {
+      language: 'JAVA',
+      kind: 'persistence',
+      combinations: [pair(PROJECT, true)],
+    });
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, CSHARP, SQL, H2]);
+      store.challengeType.set(PROJECT);
+    });
+
+    it('offers SQL while nothing is picked, so SQL alone can be chosen from the modality', () => {
+      expect(store.offeredOptions().map(entry => entry.id)).toContain('sql-query');
+    });
+
+    it('stops offering SQL once another technology that carries no database is picked', async () => {
+      store.toggle('csharp', true);
+      await settle();
+      http.match(URL);
+
+      expect(store.offeredOptions().map(entry => entry.id)).not.toContain('sql-query');
+    });
+
+    it('offers SQL, as the database of the stack, while a stack that carries SQLite is chosen', async () => {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush({
+        max_components: 3,
+        capabilities: [],
+        web_stacks: [
+          {
+            stack_id: 'aspnet-core-efcore-sqlite',
+            technology_id: 'csharp',
+            framework: 'aspnet_core',
+            persistence: 'efcore_sqlite',
+            mode: 'HTTP_SERVICE',
+            available: true,
+          },
+        ],
+      });
+      await settle();
+      store.chooseStack('aspnet-core-efcore-sqlite');
+      await settle();
+      http.match(URL);
+
+      expect(store.chosenStackId()).toBe('aspnet-core-efcore-sqlite');
+      expect(store.offeredOptions().map(entry => entry.id)).toContain('sql-query');
+    });
+  });
+
   describe('a language with no combination to create', () => {
     const javascript = (combinations: TechnologyOption['combinations']): TechnologyOption =>
       option('javascript', { language: 'JAVASCRIPT', kind: 'dual', combinations });

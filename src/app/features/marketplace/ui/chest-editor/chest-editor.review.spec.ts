@@ -5,6 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
 import { ChestEditorSaveError, ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
+import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { ChestEditorComponent } from './chest-editor.component';
 
 /** A course offer as the manage catalog sends it. */
@@ -60,6 +61,7 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   let component: ChestEditorComponent;
   let emitted: ChestEditorSubmit[];
   let reloads: number;
+  let picker: FakeOfferPicker;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
@@ -87,11 +89,8 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     component.reloadRequested.subscribe(() => reloads++);
     fixture.componentRef.setInput('courseId', 'c-prog4');
     // At 100 coins: 50 is Common, 120 Rare, 300 Legendary.
-    fixture.componentRef.setInput('catalog', [
-      rawOffer(1, 50),
-      rawOffer(2, 120),
-      rawOffer(3, 300, 0),
-    ]);
+    picker = fakeOfferPicker([rawOffer(1, 50), rawOffer(2, 120), rawOffer(3, 300, 0)]);
+    fixture.componentRef.setInput('prizePicker', picker);
     fixture.detectChanges();
   });
 
@@ -123,9 +122,21 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     ]);
   });
 
+  it('keeps warning about a sold-out prize once the grid shows another page', () => {
+    toReview(3);
+    // The professor went to another page of the grid: offer 3 is no longer on it.
+    picker.offers.set([rawOffer(7, 20)]);
+    fixture.detectChanges();
+
+    expect(component.warningTexts()).toContain(
+      'La oferta de Escudo 3 está agotada, pero el cofre sigue entregando el premio: el sorteo no descuenta stock.',
+    );
+    expect(host().querySelector('app-chest-step-review')!.textContent).toContain('Escudo 3');
+  });
+
   it('says there are no warnings when there are none', () => {
     toReview(1);
-    fixture.componentRef.setInput('catalog', [rawOffer(1, 50)]);
+    picker.offers.set([rawOffer(1, 50)]);
     component.patch({ rarityWeights: { common: '1', rare: '0', epic: '0', legendary: '0' } });
     fixture.detectChanges();
 

@@ -700,10 +700,70 @@ describe('AttemptRewardComponent', () => {
       });
 
       const notVerifiable = i18n.t('attemptResult.reward.notVerifiable');
-      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(notVerifiable);
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.coins.unavailable'),
+      );
       expect(el.querySelector('.lives .hint')?.textContent?.trim()).toBe(notVerifiable);
       expect(el.querySelector('.items-col .status')?.textContent?.trim()).toBe(notVerifiable);
       expect(el.querySelector('.coins .amount-coins')).toBeNull();
+    });
+
+    it('never says "not confirmed" for the UNKNOWN coins of a reversed attempt with confirmed lives', () => {
+      const el = show({
+        kind: 'settled',
+        coins: null,
+        lives: 0,
+        xp: 10,
+        adjusted: true,
+        passed: true,
+        verdict: 'passed',
+        ...details(),
+        coinsUnavailable: true,
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'CONFIRMED',
+        livesDelta: 0,
+        itemsStatus: 'CONFIRMED',
+      });
+
+      const coins = el.querySelector('.coins .hint')?.textContent?.trim();
+      expect(coins).toBe(i18n.t('attemptResult.reward.coins.unavailable'));
+      expect(coins).not.toBe(i18n.t('attemptResult.reward.notConfirmed'));
+      expect(el.querySelector('.coins .amount-coins')).toBeNull();
+    });
+
+    it('shows unavailable, not "not confirmed", for unreadable coins without a block status', () => {
+      const el = show({
+        kind: 'settled',
+        coins: null,
+        lives: 0,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details(),
+        coinsUnavailable: true,
+      });
+
+      const coins = el.querySelector('.coins .hint')?.textContent?.trim();
+      expect(coins).toBe(i18n.t('attemptResult.reward.coins.unavailable'));
+      expect(coins).not.toBe(i18n.t('attemptResult.reward.notConfirmed'));
+    });
+
+    it('keeps "not confirmed" for coins that are only missing', () => {
+      const el = show({
+        kind: 'settled',
+        coins: null,
+        lives: 0,
+        xp: 10,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details(),
+      });
+
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.notConfirmed'),
+      );
     });
 
     it('shows confirming state when blocks are PENDING', () => {

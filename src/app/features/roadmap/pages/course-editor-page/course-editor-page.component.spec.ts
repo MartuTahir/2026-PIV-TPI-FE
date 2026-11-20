@@ -64,6 +64,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
               { path: '', pathMatch: 'full', redirectTo: 'map' },
               { path: 'map', component: MapViewStub },
               { path: 'roadmaps', component: RoadmapsViewStub },
+              { path: 'roadmaps/setup', component: RoadmapsViewStub },
               { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
             ],
           },
@@ -285,6 +286,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
             { path: '', pathMatch: 'full', redirectTo: 'map' },
             { path: 'map', component: MapViewStub },
             { path: 'roadmaps', component: RoadmapsViewStub },
+            { path: 'roadmaps/setup', component: RoadmapsViewStub },
             { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
             { path: 'badges', component: BadgesViewStub },
           ],
@@ -328,6 +330,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       ['', 'nodes', 'map view'],
       ['/map', 'nodes', 'map view'],
       ['/roadmaps', 'roadmaps', 'roadmaps view'],
+      ['/roadmaps/setup', 'roadmaps', 'roadmaps view'],
       ['/graph', 'nodes', 'map view'],
       ['/badges', 'badges', 'badges view'],
     ])('the route %j opens the %s tab', async (suffix, id, view) => {
@@ -379,6 +382,24 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       },
     );
 
+    it('leaves setup when opening the chest and keeps unrelated query context', async () => {
+      const page = await open(COURSE_SEED_ID, '/roadmaps/setup?roadmap=r2&group=g1');
+      await choose(page, 'chest');
+      expect(TestBed.inject(Router).url).toBe(at('/roadmaps?group=g1&tab=cofre'));
+      expect(editor().activeTab()).toBe('chest');
+      expect(tab(page, 'chest').getAttribute('aria-selected')).toBe('true');
+      expect(TestBed.inject(Router).url).not.toContain('setup');
+      await choose(page, 'roadmaps');
+      expect(TestBed.inject(Router).url).toBe(at('/roadmaps?group=g1'));
+    });
+
+    it('drops a stale roadmap selection when leaving setup for the map', async () => {
+      const page = await open(COURSE_SEED_ID, '/roadmaps/setup?roadmap=r2');
+      await choose(page, 'nodes');
+      expect(TestBed.inject(Router).url).toBe(at('/map'));
+      expect(editor().activeTab()).toBe('nodes');
+    });
+
     it('drops ?roadmap= on the badges tab and comes back to the primary roadmap', async () => {
       const page = await open(COURSE_SEED_ID, '/map?roadmap=r2');
       const router = TestBed.inject(Router);
@@ -409,6 +430,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       ['/graph', true],
       ['/map', true],
       ['/roadmaps', false],
+      ['/roadmaps/setup', false],
       ['/badges', false],
     ])('%s uses the compact header: %s', async (suffix, compact) => {
       const page = await open(COURSE_SEED_ID, suffix);

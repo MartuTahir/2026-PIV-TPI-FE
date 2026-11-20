@@ -1,5 +1,74 @@
 /** Why a file or a link cannot be added, before anything is sent. */
-export type NotebookUploadProblem = 'empty' | 'tooLarge' | 'notAccepted' | 'limitReached';
+export type NotebookUploadProblem =
+  'empty' | 'tooLarge' | 'notAccepted' | 'limitReached' | 'fileLimitReached';
+
+/**
+ * Whether the student already has every own file the course allows. Notes and links do not count,
+ * and a backend without the course limit (`maxFiles` missing) never says so.
+ */
+export function fileLimitReached(
+  limits: { readonly maxFiles?: number },
+  ownFiles: number,
+): boolean {
+  return limits.maxFiles !== undefined && ownFiles >= limits.maxFiles;
+}
+
+/** One counter of own sources: how many there are, out of how many the course allows. */
+export interface NotebookSourceCount {
+  readonly used: number;
+  readonly max: number;
+}
+
+/** The counters of own sources and what each one leaves room for. */
+export interface NotebookSourceCounters {
+  /** Own files against `maxFiles`; `null` when the course does not limit them apart. */
+  readonly files: NotebookSourceCount | null;
+  /** Own links and notes against `maxLinksAndNotes`; `null` before 4.107.0. */
+  readonly linksAndNotes: NotebookSourceCount | null;
+  /** Every own source against `maxOwnSources`: the only limit of links and notes before 4.107.0. */
+  readonly total: NotebookSourceCount | null;
+  readonly canAddFile: boolean;
+  readonly canAddLinkOrNote: boolean;
+}
+
+/** How many own sources of each kind the student keeps. */
+export interface NotebookOwnCounts {
+  readonly total: number;
+  readonly files: number;
+  readonly linksAndNotes: number;
+}
+
+/**
+ * The counters the sources panel shows. With `maxLinksAndNotes` (4.107.0) each kind has its own
+ * limit and only that one closes it; without it the total limit closes links and notes, and files
+ * too while the course does not limit them apart either.
+ * @param limits what the course allows
+ * @param own how many own sources of each kind the student keeps
+ * @returns the counters to show and what can still be added
+ */
+export function notebookSourceCounters(
+  limits: {
+    readonly maxOwnSources: number;
+    readonly maxFiles?: number;
+    readonly maxLinksAndNotes?: number;
+  },
+  own: NotebookOwnCounts,
+): NotebookSourceCounters {
+  const files = limits.maxFiles === undefined ? null : { used: own.files, max: limits.maxFiles };
+  const linksAndNotes =
+    limits.maxLinksAndNotes === undefined
+      ? null
+      : { used: own.linksAndNotes, max: limits.maxLinksAndNotes };
+  const total = linksAndNotes === null ? { used: own.total, max: limits.maxOwnSources } : null;
+  const totalFull = total !== null && total.used >= total.max;
+  return {
+    files,
+    linksAndNotes,
+    total,
+    canAddFile: !(files !== null && files.used >= files.max) && !totalFull,
+    canAddLinkOrNote: linksAndNotes ? linksAndNotes.used < linksAndNotes.max : !totalFull,
+  };
+}
 
 const ACCEPTED_EXTENSIONS: readonly string[] = [
   'pdf',
@@ -43,10 +112,17 @@ export function checkNotebookFile(
     readonly maxFileBytes: number;
     readonly maxOwnSources: number;
     readonly acceptedTypes?: readonly string[];
+    readonly maxFiles?: number;
+    readonly maxLinksAndNotes?: number;
   },
   ownSources: number,
+  ownFiles = 0,
 ): NotebookUploadProblem | null {
-  if (ownSources >= limits.maxOwnSources) return 'limitReached';
+  // With a limit of their own for links and notes, only the file limit closes the files.
+  if (limits.maxLinksAndNotes === undefined && ownSources >= limits.maxOwnSources) {
+    return 'limitReached';
+  }
+  if (fileLimitReached(limits, ownFiles)) return 'fileLimitReached';
   if (file.size <= 0) return 'empty';
   if (file.size > limits.maxFileBytes) return 'tooLarge';
   const dot = file.name.lastIndexOf('.');

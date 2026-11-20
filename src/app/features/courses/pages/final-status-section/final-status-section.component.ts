@@ -12,7 +12,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
-import { GenericConfirmModal, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -42,14 +42,14 @@ export const FINAL_STATUS_QUERY_PARAM = 'finalStatus';
   imports: [
     CohortFinalStatusCardComponent,
     FinalStatusSummaryComponent,
+    GenericButton,
     GenericConfirmModal,
     GenericDrawer,
     OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './final-status-section.component.html',
-  // No box of its own: when nothing shows, the host leaves no gap in the page layout.
-  styles: ':host { display: contents; }',
+  styleUrl: './final-status-section.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinalStatusSectionComponent {
@@ -68,7 +68,7 @@ export class FinalStatusSectionComponent {
 
   readonly panelOpen = linkedSignal(() => this.openOnArrival());
 
-  private readonly card = viewChild(CohortFinalStatusCardComponent);
+  readonly card = viewChild(CohortFinalStatusCardComponent);
   /** Whether the professor picked statuses and did not save them. They live in the card, so they survive a closed panel. */
   readonly hasUnsaved = computed(() => (this.card()?.changes().length ?? 0) > 0);
   /** The question "discard the changes?", asked before closing the panel or leaving the page. */

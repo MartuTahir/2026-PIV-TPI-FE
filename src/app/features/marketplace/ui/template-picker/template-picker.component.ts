@@ -14,6 +14,8 @@ export interface TemplateCard {
   readonly kind: ItemKind;
   /** Sprite tier of the art: it grows with how strong the template's defaults are. */
   readonly tier: number;
+  /** The template cannot be picked, with the reason shown under it. */
+  readonly unavailableReason?: string;
 }
 
 /** Card colour of each tone, as the kit's option card expects it. */
@@ -63,7 +65,8 @@ export class TemplatePickerComponent {
       tag: card.typeLabel,
       tagTone: card.tone,
       color: TONE_COLOR[card.tone] ?? TONE_COLOR.primary,
-      disabled: this.disabled(),
+      disabled: this.disabled() || !!card.unavailableReason,
+      disabledReason: card.unavailableReason,
     })),
   );
 

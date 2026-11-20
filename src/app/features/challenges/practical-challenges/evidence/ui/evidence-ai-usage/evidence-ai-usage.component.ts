@@ -130,6 +130,19 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
             [value]="totalTokens()"
             [hint]="tokensHint()"
           />
+          @if (budget(); as used) {
+            <generic-stat
+              data-testid="ai-budget-turns"
+              [label]="'evidencePanel.aiUsage.stats.budgetTurns' | t"
+              [value]="used.turnsUsed"
+              [of]="turnsAllowed(used.turnsMax)"
+            />
+            <generic-stat
+              data-testid="ai-budget-steps"
+              [label]="'evidencePanel.aiUsage.stats.budgetSteps' | t"
+              [value]="used.stepsUsed"
+            />
+          }
         </section>
         <generic-data-list [items]="indicators()" [columns]="3" />
         @if (hasOrigin()) {
@@ -272,6 +285,9 @@ export class EvidenceAiUsageComponent {
   readonly visibleOrigin = computed(() => this.origin().filter(share => share.lines > 0));
   readonly hasOrigin = computed(() => this.visibleOrigin().length > 0);
 
+  /** Turns used against the teacher's budget, and steps used as a metric; nothing when the attempt has none. */
+  readonly budget = computed(() => this.data()?.aiBudget ?? undefined);
+
   readonly totalMessages = computed(() => {
     const profiles = this.data()?.messagesByProfile;
     return (profiles?.tutor ?? 0) + (profiles?.ask ?? 0) + (profiles?.agent ?? 0);
@@ -359,6 +375,14 @@ export class EvidenceAiUsageComponent {
 
   originLabel(key: CodeOriginKey): string {
     return this.i18n.t(`evidencePanel.aiUsage.origin.keys.${key}`);
+  }
+
+  /** The allowed part of the turns stat: the maximum, or empty when the turns are unlimited. */
+  turnsAllowed(max: number | null | undefined): string {
+    this.i18n.lang();
+    return max === null || max === undefined
+      ? ''
+      : this.i18n.t('evidencePanel.aiUsage.stats.budgetOf', { max });
   }
 
   /** The policy in words; a value this screen does not know is shown as the backend sent it. */

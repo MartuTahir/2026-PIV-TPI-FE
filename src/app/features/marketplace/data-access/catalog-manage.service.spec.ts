@@ -14,6 +14,7 @@ import { CourseCatalogManageOffer } from './catalog-manage.models';
 import { wireCatalogPage } from './catalog-page.testing';
 import { togglePayload } from './catalog-manage-update';
 import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
+import { isMarketNotFound } from './market-api-error';
 
 describe('mapOffer', () => {
   const rawBase = {
@@ -410,6 +411,63 @@ describe('CatalogManageService · paged catalog', () => {
     const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
     expect(req.request.urlWithParams).toBe(`${CATALOG_URL}?page=0`);
     req.flush(wireCatalogPage([]));
+  });
+
+  it('sends the purpose with the search, the type and the page', () => {
+    TestBed.runInInjectionContext(() =>
+      service.catalogPageResource({
+        courseId: () => 'C1',
+        itemType: () => 'SHIELD',
+        q: () => 'escudo',
+        purpose: () => 'CHEST_PRIZE',
+        page: () => 1,
+        size: () => 6,
+      }),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
+    expect(req.request.urlWithParams).toBe(
+      `${CATALOG_URL}?item_type=SHIELD&q=escudo&purpose=CHEST_PRIZE&page=1&size=6`,
+    );
+    req.flush(wireCatalogPage([]));
+  });
+
+  it('reads one offer by id as camelCase and stays idle without both ids', async () => {
+    const offerId = signal<number | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogOfferResource(() => 'C1', offerId),
+    );
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    offerId.set(42);
+    TestBed.tick();
+    const req = http.expectOne(`${CATALOG_URL}/42`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ ...raw(42), units_sold: 3, publication_duration_minutes: 60 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.id).toBe(42);
+    expect(resource.value()?.unitsSold).toBe(3);
+    expect(resource.value()?.publicationDurationMinutes).toBe(60);
+  });
+
+  it('keeps the 404 of an unknown offer as the resource error', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogOfferResource(
+        () => 'C1',
+        () => 7,
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush({ status: 404, title: 'Not Found' }, { status: 404, statusText: 'Not Found' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.error()).toBeTruthy();
+    expect(isMarketNotFound(resource.error())).toBe(true);
   });
 
   it('stays idle without a course and re-fetches when a filter changes', async () => {

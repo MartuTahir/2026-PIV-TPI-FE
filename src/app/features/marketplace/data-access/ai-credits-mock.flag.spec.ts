@@ -1,3 +1,4 @@
+import { environment as production } from '../../../../environments/environment.production';
 import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   AI_CREDITS_MOCK_TEMPLATE_ID,
@@ -70,5 +71,12 @@ describe('aiCreditsMockListed', () => {
   it('is false when tpi-market lists the real tpl-ai-credits, which shares the id of the mock', () => {
     expect(REAL.templateId).toBe(AI_CREDITS_MOCK_TEMPLATE_ID);
     expect(aiCreditsMockListed([BOOST, REAL], true)).toBe(false);
+  });
+});
+
+describe('production build', () => {
+  it('never offers the mock AI credits template (guide MK5)', () => {
+    expect(production.aiCreditsMockEnabled).toBe(false);
+    expect(aiCreditsMockListed([BOOST], production.aiCreditsMockEnabled)).toBe(false);
   });
 });

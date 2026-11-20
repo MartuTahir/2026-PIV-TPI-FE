@@ -1,0 +1,216 @@
+@if (room(); as room) {
+  <app-page
+    [title]="room.name"
+    [subtitle]="courseName()"
+    [backLink]="backLink()"
+    [backLabel]="'casino.detail.back' | t"
+  >
+    @if (staff()) {
+      <generic-badge titleAside size="md" [tone]="statusTone()">
+        {{ 'casino.status.' + statusKey() | t }}
+      </generic-badge>
+    } @else if (room.openNow !== undefined) {
+      <generic-badge titleAside size="md" [tone]="room.openNow ? 'success' : 'neutral'">
+        {{ (room.openNow ? 'casino.rooms.openNow' : 'casino.rooms.closedNow') | t }}
+      </generic-badge>
+    }
+
+    <div actions class="head-actions">
+      @if (staff() && status(); as status) {
+        <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
+          <generic-icon name="edit" [size]="16" />
+          {{ 'casino.actions.editRoom' | t }}
+        </a>
+        @if (status === 'PUBLISHED') {
+          <generic-button
+            variant="secondary"
+            destructive
+            size="sm"
+            [disabled]="!!busy()"
+            (click)="ask('pause')"
+          >
+            {{ (busy() === 'pause' ? 'casino.actions.working' : 'casino.actions.pauseRoom') | t }}
+          </generic-button>
+        } @else {
+          <!-- Only a draft or a paused room can be published or deleted. -->
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="!!busy()"
+            (click)="ask('publish')"
+          >
+            {{
+              (busy() === 'publish' ? 'casino.actions.working' : 'casino.actions.publishRoom') | t
+            }}
+          </generic-button>
+          <generic-button
+            variant="ghost"
+            destructive
+            size="sm"
+            [disabled]="!!busy()"
+            (click)="ask('delete')"
+          >
+            <generic-icon name="trash" [size]="16" />
+            {{ 'casino.actions.deleteRoom' | t }}
+          </generic-button>
+        }
+      }
+    </div>
+
+    @if (actionError(); as message) {
+      <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+    }
+    @if (staff() && status() === 'PAUSED') {
+      <generic-callout tone="info">{{ 'casino.detail.pausedNotice' | t }}</generic-callout>
+    }
+    @if (publishWarning(); as warning) {
+      <generic-callout tone="warning" [title]="'casino.detail.beforePublish' | t">
+        {{ warning }}
+      </generic-callout>
+    }
+
+    <generic-card>
+      <section class="card-inner" aria-labelledby="room-summary-title">
+        <div class="summary-head">
+          <generic-title id="room-summary-title" [level]="2">
+            {{ 'casino.detail.summaryTitle' | t }}
+          </generic-title>
+          <span class="head-badges">
+            <generic-badge size="sm" tone="primary">
+              {{ 'casino.game.' + gameKey() | t }}
+            </generic-badge>
+            <generic-badge size="sm" [tone]="banked() ? 'neutral' : 'gold'">
+              {{ (banked() ? 'casino.form.gameTag.banked' : 'casino.form.gameTag.players') | t }}
+            </generic-badge>
+          </span>
+        </div>
+        @if (reading()) {
+          <p class="description-text">{{ reading() }}</p>
+        }
+
+        <dl class="stats tpi-stat-strip">
+          @for (stat of stats(); track stat.label) {
+            <div>
+              <dt class="tpi-k">{{ stat.label }}</dt>
+              <dd class="tpi-v tpi-num stat-value">
+                <span class="stat-main" [class.coin-value]="stat.coin">
+                  @if (stat.coin) {
+                    <generic-item-icon kind="coin" [size]="16" />
+                  }
+                  {{ stat.value }}
+                </span>
+                @if (stat.hint) {
+                  <span class="stat-hint">{{ stat.hint }}</span>
+                }
+                @if (stat.over) {
+                  <generic-badge size="sm" tone="gold">
+                    {{ 'casino.detail.overBudget' | t }}
+                  </generic-badge>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+
+        <dl class="facts">
+          @for (fact of facts(); track fact.label) {
+            <div class="fact">
+              <dt>{{ fact.label }}</dt>
+              <dd>
+                {{ fact.value }}
+                @if (fact.note) {
+                  <span class="fact-note">{{ fact.note }}</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+    </generic-card>
+
+    <section class="rules-section" aria-labelledby="room-rules-title">
+      <h2 id="room-rules-title" class="section-title">{{ sectionTitleKey() | t }}</h2>
+      @if (staff() && status() && status() !== 'DRAFT') {
+        <generic-callout tone="info">{{ 'casino.detail.openSessions' | t }}</generic-callout>
+      }
+
+      @if (room.game === 'ROULETTE') {
+        <generic-table
+          rowKey="id"
+          [searchable]="false"
+          [columns]="betColumns()"
+          [rows]="betRows()"
+          [pageSize]="betRows().length || 1"
+          [separatorRow]="isSeparatorRow"
+          [caption]="'casino.detail.betsCaption' | t"
+        >
+          <ng-template genericTableSeparator let-row>
+            <generic-badge size="sm" tone="neutral">{{ row['group'] }}</generic-badge>
+          </ng-template>
+          <ng-template genericTableCell="name" let-row>
+            <span class="bet-name" [class.off]="row['off']">{{ row['name'] }}</span>
+          </ng-template>
+          <ng-template genericTableCell="payout" let-row>
+            @if (row['off']) {
+              <span class="off">{{ row['payout'] }}</span>
+            } @else {
+              <strong class="tpi-num">{{ row['payout'] }}</strong>
+            }
+          </ng-template>
+          <ng-template genericTableCell="cap" let-row>
+            <span class="tpi-num" [class.off]="row['off']">{{ row['cap'] }}</span>
+          </ng-template>
+        </generic-table>
+      } @else {
+        <div class="rule-cards">
+          @for (group of ruleGroups(); track group.title) {
+            <generic-card [fill]="true">
+              <section class="rule-group" [attr.aria-label]="group.title">
+                <generic-title [level]="3">{{ group.title }}</generic-title>
+                <dl class="data-list">
+                  @for (fact of group.facts; track fact.label) {
+                    <div class="data-item">
+                      <dt>{{ fact.label }}</dt>
+                      <dd>{{ fact.value }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            </generic-card>
+          }
+        </div>
+      }
+    </section>
+  </app-page>
+
+  <generic-confirm-modal
+    [open]="!!confirmation()"
+    [destructive]="!!confirmation()?.destructive"
+    [title]="confirmation()?.title ?? ''"
+    [message]="confirmation()?.message ?? ''"
+    [confirmLabel]="confirmation()?.confirm ?? ''"
+    [cancelLabel]="'casino.actions.cancel' | t"
+    (confirmed)="confirm()"
+    (cancelled)="closeConfirmation()"
+  />
+} @else {
+  <app-page
+    [title]="'casino.title' | t"
+    [backLink]="backLink()"
+    [backLabel]="'casino.detail.back' | t"
+  >
+    @if (error(); as failure) {
+      <app-casino-load-error
+        [error]="failure"
+        [backLink]="backLink()"
+        [backLabel]="'casino.detail.back' | t"
+        (retry)="reload()"
+      />
+    } @else {
+      <div class="loading-state" role="status" [attr.aria-label]="'casino.detail.loading' | t">
+        <generic-skeleton variant="card" aria-hidden="true" />
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
+    }
+  </app-page>
+}

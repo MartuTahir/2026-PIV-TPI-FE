@@ -395,6 +395,23 @@ describe('CourseImportRunComponent', () => {
       expect(notice()).toBeNull();
     });
 
+    it('counts a practical as ready once its repository is READY, before its publication outcome', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, provisioned: true } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+    });
+
     it('computes the percent from the resolved steps and never reaches 100 while it runs', () => {
       render({ submission: SUBMISSION });
 
@@ -537,7 +554,8 @@ describe('CourseImportRunComponent', () => {
     const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
       link => link.getAttribute('href') ?? '',
     );
-    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings'))).toBe(true);
+    // The link opens the settings with the integrations section expanded.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings#integrations'))).toBe(true);
     // Its practical waits for GitHub too: it is not reported as a repository that failed.
     expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
     expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');
@@ -616,7 +634,9 @@ describe('CourseImportRunComponent', () => {
 
       fixture.componentInstance.linkGit();
 
-      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings'], {
+        fragment: 'integrations',
+      });
       expect(closed).toHaveBeenCalledTimes(1);
     });
 
