@@ -1154,7 +1154,7 @@ describe('CourseImportOrchestrator', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
-          return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] });
         }
         if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
           return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
@@ -1236,7 +1236,7 @@ describe('CourseImportOrchestrator', () => {
       serve(request => {
         if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
           return ++freezes < 2
-            ? refused(409, { status: 'REJECTED', diagnostics: ['CONTENT_NOT_CONFIRMED'] })
+            ? refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] })
             : ok({ status: 'FROZEN' });
         }
         if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
@@ -1249,6 +1249,79 @@ describe('CourseImportOrchestrator', () => {
       expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
       expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
       expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('keeps asking while a bug-fix baseline is still running, then publishes', () => {
+      let freezes = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return ++freezes < 2
+            ? refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] })
+            : ok({ status: 'FROZEN' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(freezes).toBe(2);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('leaves a bug-fix practical whose baseline never finishes PENDING, with the baseline text', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      // It kept asking the Motor while it waited: more than one freeze.
+      expect(
+        log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze')).length,
+      ).toBeGreaterThan(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('stops at once when the baseline is pending together with another diagnostic', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, {
+            status: 'REJECTED',
+            diagnostics: ['BASELINE_NOT_READY', 'TEMPLATE_VERSION_PENDING'],
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
     });
 
     it('retries a retryable FAILED provisioning once, then publishes when it is READY', () => {
@@ -1335,7 +1408,7 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).not.toBe('completed');
     });
 
-    it('leaves it PENDING when the status change is refused after a good freeze, until the deadline', () => {
+    it('stops at a refusal that waiting will not fix: PENDING with the backend code, no retry', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
@@ -1347,12 +1420,168 @@ describe('CourseImportOrchestrator', () => {
         return happyRoute(request);
       });
 
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
       expect(log.some(entry => entry.line.includes('/nodes/node-ch-p1/availability'))).toBe(false);
-      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
         status: 'PENDING',
-        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+        errorDetail: 'ENGINE_CHALLENGE_NOT_PUBLISHABLE',
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('stops at once when the template version is pending, with the text that says to save the template', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_VERSION_PENDING'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+        provisioned: true,
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it.each([
+      [
+        'with its reason',
+        {
+          code: 'ENGINE_CHALLENGE_INCOMPLETE',
+          params: { reason: 'PRACTICAL_CONTENT_NOT_CONFIRMED' },
+        },
+      ],
+      ['without a reason', { code: 'ENGINE_CHALLENGE_INCOMPLETE' }],
+    ])('stops at once when the content is incomplete, %s', (_label, problem) => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(409, problem);
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
       });
       expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('says the material is missing, not the tests, when Motor gives that reason', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(409, {
+            code: 'ENGINE_CHALLENGE_INCOMPLETE',
+            params: { reason: 'CHALLENGE_MATERIAL_MISSING' },
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+    });
+
+    it('stops at any other freeze refusal and keeps its diagnostic as the detail', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['COMPOSITION_NOT_PUBLISHABLE'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+        errorDetail: 'COMPOSITION_NOT_PUBLISHABLE',
+      });
+    });
+
+    it('counts the practical as ready once its repository is READY, even when the publication is refused', () => {
+      let reads = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')) {
+          return ok(provisioning(++reads < 3 ? 'PROVISIONING' : 'READY'));
+        }
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_VERSION_PENDING'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      const whileWaiting = states.find(
+        state => statusOf(state, 'publish:p1')?.status === 'running',
+      );
+      const firstReady = states.find(state => statusOf(state, 'publish:p1')?.provisioned === true);
+      if (!whileWaiting || !firstReady) throw new Error('The run never waited for the repository');
+      expect(statusOf(whileWaiting, 'publish:p1')?.provisioned).toBeUndefined();
+      expect(statusOf(firstReady, 'publish:p1')?.status).toBe('running');
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        provisioned: true,
+      });
+    });
+
+    it('does not count a practical whose repository failed as ready', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')
+          ? ok(provisioning('FAILED', 'ch-p1', { retryable: false, errorCode: 'REPO_GONE' }))
+          : happyRoute(request),
+      );
+      expect(statusOf(lastOf(states), 'publish:p1')?.provisioned).toBeUndefined();
     });
 
     it('settles the publish step when the refused challenge is already published', () => {
@@ -1452,7 +1681,10 @@ describe('CourseImportOrchestrator', () => {
       ],
     };
 
-    /** happyRoute, except that the second practical has no publishable content yet. */
+    /**
+     * happyRoute, except that the second practical is not provisioned for publication yet: a refusal
+     * that waiting fixes, so the run keeps asking until the deadline.
+     */
     function e2eRoute(request: HttpRequest<unknown>): Reply {
       const path = pathOf(request);
       if (
@@ -1463,7 +1695,7 @@ describe('CourseImportOrchestrator', () => {
         return ok({ id: 'ch-p2' });
       }
       if (request.method === 'POST' && path.endsWith('/ch-p2/publication/freeze')) {
-        return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+        return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] });
       }
       if (request.method === 'GET' && path === '/engine-challenge/challenges/ch-p2') {
         return ok({ id: 'ch-p2', status: 'DRAFT', type: 'PRACTICAL' });

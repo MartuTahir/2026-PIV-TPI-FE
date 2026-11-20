@@ -860,7 +860,12 @@
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "O repositório do desafio prático ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo e habilitar seu nó.",
+      "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "O desafio ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "Não foi possível criar o repositório do desafio prático. Tente novamente; se continuar falhando, revise-o no editor do desafio.",
+      "COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING": "Abra o editor do desafio prático, salve o template e publique-o.",
+      "COURSE_IMPORT_PUBLISH_MATERIAL_MISSING": "O desafio prático não tem material associado. Associe-o no editor do desafio e publique-o.",
+      "COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE": "Ao desafio prático falta conteúdo para ser publicado (por exemplo, os testes). Complete-o no editor e publique-o.",
+      "COURSE_IMPORT_PUBLISH_REFUSED": "O motor não aceitou publicar o desafio prático. Revise-o no editor e publique-o novamente. O código do motor aparece abaixo.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "O desafio prático não pôde ser criado porque sua conta do GitHub não está vinculada ou falta o usuário ou o e-mail de autor. Vincule-a no seu perfil e tente a importação novamente.",
       "COURSE_IMPORT_GIT_LINK_COURSE": "Não foi possível criar um desafio prático porque falta vincular o GitHub. Vincule-o e retome a importação.",
@@ -21391,7 +21396,7 @@
         "practicalWait": {
           "title": "Preparando os repositórios dos desafios práticos… Isso pode levar alguns minutos. Não feche esta tela.",
           "progressLabel": "Andamento da importação",
-          "count": "{{ ready }} de {{ total }} desafios práticos prontos"
+          "count": "{{ ready }} de {{ total }} repositórios de desafios práticos prontos"
         },
         "leaveConfirm": "Fechar mesmo assim",
         "leaveCancel": "Continuar aqui",
@@ -27902,6 +27907,10 @@
       "notStarted": "A tentativa não chegou a começar: nenhum tempo acadêmico foi consumido.",
       "startAgain": "Voltar ao desafio",
       "recheck": "Verificar novamente",
+      "startFailures": {
+        "PRACTICAL_BUG_FIX_BASELINE_NOT_READY": "O desafio ainda não está pronto para começar: o professor precisa terminar de prepará-lo. Tente de novo em alguns minutos.",
+        "PRACTICAL_STUDENT_GIT_NOT_CONFIGURED": "Para começar esta tentativa você precisa vincular sua conta do GitHub. Vincule-a nas suas configurações e tente de novo."
+      },
       "reasons": {
         "PREPARATION_TIMEOUT": "A preparação do repositório ultrapassou o limite de 2 minutos.",
         "PROVIDER_TERMINAL_FAILURE": "O provedor Git recusou a criação do repositório.",
