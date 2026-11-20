@@ -46480,6 +46480,16 @@
         "title": "Revisar",
         "step1": "A sala é salva como rascunho: os alunos não a veem até você publicá-la pelo seu detalhe."
       }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAGA 3 PARA 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAGA 6 PARA 5",
+      "blackjackDealerRuleStand17": "A banca pede até 16 e para com 17",
+      "blackjackDealerRuleHitSoft17": "A banca pede até 16 e pede com 17 suave",
+      "blackjackInsurance": "SEGURO PAGA 2 PARA 1",
+      "roulettePlaceBets": "Façam suas apostas",
+      "rouletteNoMoreBets": "Não vai mais",
+      "fallbackNotice": "Visualização 2D ativa porque WebGL não está disponível neste navegador."
     }
   },
   "studentTour": {
