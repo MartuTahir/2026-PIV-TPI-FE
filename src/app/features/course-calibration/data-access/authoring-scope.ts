@@ -240,7 +240,7 @@ export interface CalibrationScope extends AuthoringScope {
   readonly capabilities: ScopeCapabilities;
   readonly launchLink: Signal<string[]>;
   readonly createLink: Signal<string[]>;
-  /** Reads the calibration in use again, after a launch or an activation. */
+  /** Reads the calibration in use (and the runs) again: on entering, after a launch or approval. */
   reloadState(): void;
   /** The platform only: the bundle, the review and the follow-up of the shared pages. */
   readonly flow?: PlatformFlow;
@@ -404,7 +404,12 @@ function courseCalibration(): CalibrationScope {
     },
     launchLink: computed(() => [...base.hubLink(), 'launch']),
     createLink: computed(() => [...base.hubLink(), 'create']),
-    reloadState: () => void active.reload(),
+    // The scope outlives the screens (a route keeps its providers), so what it read before an
+    // approval is old: the state and the newest run are asked again together.
+    reloadState: () => {
+      void active.reload();
+      void history.reload();
+    },
   };
 }
 

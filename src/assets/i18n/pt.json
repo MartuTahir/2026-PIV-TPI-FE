@@ -17521,6 +17521,9 @@
           "chatVerified": "Testado no chat",
           "chatPending": "Não testado no chat",
           "free": "Lugar livre",
+          "candidateScope": "Candidato para a organização",
+          "candidateInUseOne": "Candidato para a organização · Em uso em {{ n }} curso calibrado",
+          "candidateInUseMany": "Candidato para a organização · Em uso em {{ n }} cursos calibrados",
           "discard": "Descartar",
           "discardLabel": "Descartar o candidato {{ name }}",
           "discardConfirm": {

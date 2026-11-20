@@ -174,6 +174,9 @@ export class CalibrationHubPageComponent {
   });
 
   constructor() {
+    // The scope lives on after the screen closes: an approval that happened elsewhere (a run, a
+    // review, a correction) would show "inactive" until a reload, so the hub always asks fresh.
+    if (this.scope.state() !== 'loading') this.scope.reloadState();
     // A request the old course flow left in this browser can no longer be resumed: forget it.
     effect(() => {
       const id = this.scopeId();

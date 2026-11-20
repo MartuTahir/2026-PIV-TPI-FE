@@ -237,7 +237,13 @@ describe('CalibrationHubPageComponent', () => {
     expect(card?.textContent).toContain('No pudimos consultar el estado');
     expect(card?.textContent).not.toContain('Todavía no hay calibración');
     const retry = card!.querySelector<HTMLElement>('generic-button')!;
+    (scope.reloadState as Mock).mockClear();
     retry.click();
+    expect(scope.reloadState).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the scope for a fresh state on entering, so an approval elsewhere is not hidden', () => {
+    create({ state: 'inactive' });
     expect(scope.reloadState).toHaveBeenCalledTimes(1);
   });
 

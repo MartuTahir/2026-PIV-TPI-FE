@@ -339,6 +339,8 @@ describe('LaunchCalibrationPageComponent', () => {
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
       });
+      // Entering already asked once for a fresh state; the count here is the polling's.
+      historyResource.reload.mockClear();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(historyResource.reload).toHaveBeenCalledTimes(1);
     });
