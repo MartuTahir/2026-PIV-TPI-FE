@@ -15,13 +15,13 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericCourseCard,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
@@ -136,12 +136,12 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     CourseImportRunComponent,
     StudentCoursesComponent,
     SurveyModalComponent,
-    GenericBackLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericSearchField,
     GenericSpinner,
@@ -243,10 +243,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       <section class="course-page">
         @if (showBackToHome()) {
           <div class="back-to-home">
-            <generic-back-link
-              [link]="backofficeHomeLink()"
-              [label]="'admin.backoffice.nav.backToHome' | t"
-            />
+            <a class="back-to-home-link" [routerLink]="backofficeHomeLink()">
+              <generic-icon name="arrow-left" [size]="16" />
+              {{ 'admin.backoffice.nav.backToHome' | t }}
+            </a>
           </div>
         }
         <header class="page-header">
@@ -705,7 +705,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   );
   readonly showBackToHome = computed(() => {
     const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
-    return role === 'ADMIN' || role === 'MANAGER';
+    return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
   });
   readonly backofficeHomeLink = computed(() =>
     scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin'),
