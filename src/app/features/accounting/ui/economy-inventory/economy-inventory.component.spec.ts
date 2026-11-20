@@ -17,6 +17,7 @@ import type { AccountingItem, CourseAccounting } from '../../data-access/account
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
 
@@ -312,15 +313,37 @@ describe('EconomyInventoryComponent', () => {
       expect(selection).not.toHaveBeenCalled();
     });
 
-    it('keeps the slot and the menu when the click lands on this screen', async () => {
+    it('lets the slot go when the click lands elsewhere on this screen, like the search or the filters', async () => {
       click(freeSlots(1)[0]);
       await settle();
 
       host.querySelector<HTMLElement>('.panel-heading')?.click();
       await settle();
 
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
+    it('keeps the slot and the menu when the click lands on the list of items', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      host.querySelector<HTMLElement>('.pool')?.click();
+      await settle();
+
       expect(menu()).not.toBeNull();
       expect(host.querySelector('.drop.chosen')).not.toBeNull();
+    });
+
+    it('moves the focus to the menu when another free slot is chosen while it is open', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      const other = freeSlots(0)[0];
+      other.focus();
+      click(other);
+      await settle();
+
+      expect(menu()?.contains(document.activeElement)).toBe(true);
     });
 
     it('says nothing fits when no available item goes in the row', async () => {
@@ -336,6 +359,38 @@ describe('EconomyInventoryComponent', () => {
       expect(menu()?.querySelector('.empty')?.textContent?.trim()).toBe(
         'No tenés ítems que entren en esta ranura.',
       );
+    });
+
+    describe('with nothing that fits the row', () => {
+      beforeEach(async () => {
+        show({
+          ...course,
+          equippedItems: [],
+          unlockedItems: [item('Terminal', { scope: 'PRACTICAL_ONLY' })],
+        });
+        click(freeSlots(1)[0]);
+        await settle();
+      });
+
+      it('lets the slot go with Escape pressed on the slot, where the focus stays', async () => {
+        const slot = host.querySelector<HTMLElement>('.drop.chosen button');
+        slot?.focus();
+        slot?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+      });
+
+      it('lets the slot go with Tab pressed on the slot', async () => {
+        const slot = host.querySelector<HTMLElement>('.drop.chosen button');
+        slot?.focus();
+        slot?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+      });
     });
 
     it('does not open in the map menu, which keeps its own text for the chosen slot', async () => {
@@ -418,22 +473,9 @@ describe('EconomyInventoryComponent', () => {
     expect(href).toContain('returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1');
   });
 
-  it('moves the focus into the movements panel when it opens, and back to where it was when it closes', async () => {
-    const opener = document.createElement('button');
-    document.body.appendChild(opener);
-    opener.focus();
-
-    fixture.componentInstance.ledgerOpen.set(true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const panel = document.querySelector('.ledger-drawer [role="dialog"]');
-    expect(panel?.contains(document.activeElement)).toBe(true);
-
-    fixture.componentInstance.ledgerOpen.set(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(document.activeElement).toBe(opener);
-    opener.remove();
+  it('mounts the overlay focus directive on the movements panel', () => {
+    const drawer = fixture.debugElement.query(By.css('generic-drawer.ledger-drawer'));
+    expect(drawer.injector.get(OverlayFocusDirective, null)).not.toBeNull();
   });
 
   it('closes the panel when the footer leads to the full list', async () => {

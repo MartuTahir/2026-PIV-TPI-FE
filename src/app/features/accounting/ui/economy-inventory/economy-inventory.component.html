@@ -68,7 +68,6 @@
         size="sm"
         routerLink="/accounting/movements"
         [queryParams]="ledgerParams()"
-        [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
         (click)="ledgerOpen.set(false)"
       >
         {{ 'accounting.itemLedger.seeAll' | t }}
@@ -189,6 +188,7 @@
     [cdkConnectedOverlayOpen]="slotMenuOpen()"
     [cdkConnectedOverlayPositions]="slotMenuPositions"
     (overlayOutsideClick)="closeSlotMenuOutside($event)"
+    (overlayKeydown)="onSlotMenuKeydown($event)"
     (attach)="focusSlotMenu()"
   >
     @if (targetInfo(); as slot) {

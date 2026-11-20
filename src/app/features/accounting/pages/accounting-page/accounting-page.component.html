@@ -36,10 +36,13 @@
       @if (!cohorts.isLoading() && !coursesError() && selected()) {
         <div class="title-tools">
           @if (isInventory()) {
-            <!-- The movements of the items open in a drawer beside the page. -->
-            <generic-button variant="secondary" size="sm" (click)="ledgerOpen.set(true)">
-              {{ 'accounting.itemLedger.title' | t }}
-            </generic-button>
+            <!-- The movements of the items open in a drawer beside the page, which the inventory draws
+                 once the course is loaded. -->
+            @if (course() && !courseError()) {
+              <generic-button variant="secondary" size="sm" (click)="ledgerOpen.set(true)">
+                {{ 'accounting.itemLedger.title' | t }}
+              </generic-button>
+            }
           } @else {
             <generic-nav-tabs
               [items]="sectionItems()"

@@ -553,8 +553,31 @@ export class EconomyInventoryComponent {
   /** The menu of the slot, to move the focus into it. */
   private readonly slotMenu = viewChild(SlotItemMenuComponent);
 
+  /**
+   * Moves the focus into the menu, unless the person is on the list (an item popup that just
+   * closed leaves it on its tile): it only takes the focus from the backpack, where the slot was
+   * pressed, or from nowhere.
+   */
   protected focusSlotMenu(): void {
-    afterNextRender(() => this.slotMenu()?.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (active && active !== document.body && !active.closest('.suitcase')) return;
+        this.slotMenu()?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Escape or Tab with the focus outside the menu (an empty one has nothing to focus, so it stays
+   * on the slot) lets the slot go. With the focus inside, the menu answers it itself.
+   */
+  protected onSlotMenuKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' && event.key !== 'Tab') return;
+    const from = event.target;
+    if (from instanceof Element && from.closest('app-slot-item-menu')) return;
+    this.releaseSlot();
   }
 
   /**
@@ -581,11 +604,13 @@ export class EconomyInventoryComponent {
     anchor?.querySelector<HTMLElement>('button')?.focus();
   }
 
-  /** A click elsewhere on the page lets the slot go; the ones on this screen (the slots, the
-   * tiles) handle it themselves. */
+  /**
+   * A click elsewhere lets the slot go: the search, the filters, the order, the pager or the rest
+   * of the page. The slots and the tiles of the list handle their own click.
+   */
   protected closeSlotMenuOutside(event: MouseEvent): void {
     const target = event.target;
-    if (target instanceof Node && this.host.nativeElement.contains(target)) return;
+    if (target instanceof Element && target.closest('.suitcase .drop, .pool')) return;
     this.target.set(null);
   }
 
@@ -761,6 +786,8 @@ export class EconomyInventoryComponent {
     if (this.picked()?.from === 'pool' || this.layout()[row][index] !== null) return;
     this.notice.set(null);
     this.target.set(this.isTarget(row, index) ? null : { row, index });
+    // Another slot while the menu is open moves it there without opening it again: it gets the focus.
+    if (this.target() !== null) this.focusSlotMenu();
   }
 
   /**
