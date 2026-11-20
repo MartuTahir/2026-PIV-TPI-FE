@@ -66,6 +66,21 @@
   grid-column: 2 / -1;
 }
 
+/* A row with a list: the title (and its action) on top, the list under it across the whole width. */
+.srow.stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.srow.stacked > .srow-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.srow.stacked > .srow-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 @media (width <= 640px) {
   .srow {
     grid-template-columns: minmax(0, 1fr);
@@ -78,5 +93,19 @@
 
   .srow-actions {
     justify-content: flex-start;
+  }
+
+  /* Phones: title, then its action, then the list. */
+  .srow.stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srow.stacked > .srow-actions {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .srow.stacked > .srow-body {
+    grid-row: 3;
   }
 }

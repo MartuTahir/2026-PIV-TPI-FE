@@ -164,6 +164,38 @@ describe('TermsHistoryComponent', () => {
     expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
+  it('lists the current version once even when the history also returns it', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({
+        value: historyPage([
+          { ...ENTRY, versionCode: 'v2', status: 'ACTIVE', retiredAt: null },
+          ENTRY,
+        ]),
+      }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    const titles = rows(fixture).map(row => row.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toContain('termsHistory.currentEntryTitle');
+  });
+
+  it('puts the title on top and the versions under it when there are versions', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked .version-list')).not.toBeNull();
+  });
+
+  it('keeps the plain row, without stacking, when there is nothing to list', async () => {
+    const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked')).toBeNull();
+  });
+
   it('lists just the current version when there is nothing retired', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([]) }),
