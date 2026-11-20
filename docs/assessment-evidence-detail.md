@@ -31,18 +31,26 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
 - **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
   directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
   `generic-disclosure` ("Datos del pedido").
-- **Origen y proceso** is the whole attempt in figures, each block at full width so none leaves a gap under a
-  shorter neighbour: provenance, AI usage, and the build-up of the code last.
-  - **AI usage** opens with its spend as framed stats (messages, turns of the limit with a bar, steps, tokens
-    with input and output); the budget's steps are the steps, shown once. The conversation indicators
-    (solution requests, re-asks, follow-ups, final similarity) and the profile's collapsed detail are gone. The
-    patterns of use are one line of badges, the strongest first, with what each means behind the "i". The card
-    no longer lists turns: each one is a row of the process with its conversation.
-  - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend
-    moved into the "i". The app exits are no longer a table here: each one is already in the process.
-  - The chart stays empty with `@2026-p4-fe/ui` 0.21.0: the kit declares only its CSS as `sideEffects`, so the
-    bundler drops the `use([...])` of its time-chart engine and ECharts has no renderer
-    (`Renderer 'undefined' is not imported`). It needs a kit release; the engine loader token is not public.
+- **Origen y proceso** is the whole attempt in figures: two panels side by side, stretched to the same height
+  (`app-evidence-origin-overview`), and the build-up of the code below them at full width. The overview reads
+  the AI usage, the usage profile (only with AI activity) and the provenance once each and hands them down.
+  - **Uso de IA** (first panel): the policy, the spend as framed stats (messages, turns of the limit with a
+    bar, steps, tokens with input and output; the budget's steps shown once), what the student asked, the
+    feedback and the policy denials. The note that the profile never grades sits behind the "i".
+  - **Origen del código** (second panel): the key metrics, how the text appeared (characters) and how the lines
+    of the final code appeared (lines), each as one compact bar with its legend, and what became of the agent's
+    changes. The provenance table is gone; what each way of appearing means is behind the "i", and the notice
+    from 50 % not typed stays.
+  - Gone: the conversation indicators, the profile's collapsed detail, the patterns of use, the turn list
+    (each turn is a row of the process) and the app exits table (each exit is in the process).
+  - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend is
+    behind the "i" and the chart no longer shades the absences.
+  - The review uses the whole width of the screen while it shows the evidence (`main-layout` lifts the
+    reading width for `app-evidence-panel-page`).
+  - **Chart workaround.** `@2026-p4-fe/ui` 0.21.0 declares only its CSS as `sideEffects`, so the bundler drops
+    the `use([...])` of its time-chart engine and ECharts has no renderer (`Renderer 'undefined' is not
+imported`). `evidence-chart-engine.ts` registers the series, components and SVG renderer the chart uses
+    on the same `echarts/core`; drop it once the kit keeps its engine's side effects.
 - **Data limits.** The timeline preview carries no tokens and no question text, and there are no tokens per
   profile: per-turn tokens appear in the turn detail (`ai-turns/{turnId}`), totals in the band and in the AI
   usage card. The AI usage read follows `EVIDENCE_TELEMETRY_CONFIG.enabled`, like the other analytical reads.
