@@ -1483,12 +1483,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
+  /**
+   * The roadmap creates life recovery nodes itself and refuses to create one or turn a node into
+   * one (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED, tpi-roadmap#479). The option stays only for the
+   * guided recovery flow and for a node that already is a recovery one, so it is shown as it is.
+   */
+  readonly recoveryAllowed = computed(
+    () => this.recoveryOnly() === '1' || this.node()?.livesPolicy === 'RECOVERY',
+  );
   readonly livesModeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'NONE', label: this.i18n.t('challengeNodeCreate.course.livesNone') },
       { value: 'STANDARD', label: this.i18n.t('challengeNodeCreate.course.livesConsume') },
-      { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
+      ...(this.recoveryAllowed()
+        ? [{ value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') }]
+        : []),
     ];
   });
   /**
@@ -3216,7 +3226,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.availableUntil.set(draft.availableUntil);
     this.isMandatory.set(draft.isMandatory);
     this.publishVisible.set(draft.publishVisible);
-    this.livesMode.set(draft.livesMode);
+    // A draft saved before recovery nodes became system-managed may still ask for one.
+    this.livesMode.set(
+      draft.livesMode === 'RECOVERY' && !this.recoveryAllowed() ? 'STANDARD' : draft.livesMode,
+    );
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
@@ -3456,6 +3469,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setLivesMode(value: string): void {
+    if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
   }
 

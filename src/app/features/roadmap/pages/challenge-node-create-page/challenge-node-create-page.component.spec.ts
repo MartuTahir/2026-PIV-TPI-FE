@@ -2544,17 +2544,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto).toMatchObject({ type: 'boss', livesPolicy: 'STANDARD' });
   });
 
-  it('keeps the standard lives when recovery is chosen with the exam already on', () => {
+  it('keeps the standard lives when the exam is turned on and off again', () => {
     readyExam();
+    page.setLivesMode('NONE');
     page.setExamMode(true);
-
-    page.setLivesMode('RECOVERY');
     expect(page.livesPolicy()).toBe('STANDARD');
 
-    // Off again, the choice made meanwhile comes back.
+    // Off again, the choice made before comes back.
     page.setExamMode(false);
-    expect(page.livesShown()).toBe('RECOVERY');
-    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.livesPolicy()).toBe('LLM');
   });
 
   it('lets an exam without prerequisites go after the previous node', async () => {
@@ -2814,17 +2813,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('saves «no life» as the LLM policy, and the other two as they are', () => {
+  it('saves «no life» as the LLM policy, and the standard one as it is', () => {
     expect(page.livesPolicy()).toBe('STANDARD');
 
     page.setLivesMode('NONE');
     expect(page.livesPolicy()).toBe('LLM');
 
-    page.setLivesMode('RECOVERY');
-    expect(page.livesPolicy()).toBe('RECOVERY');
-
     page.setLivesMode('STANDARD');
     expect(page.livesPolicy()).toBe('STANDARD');
+  });
+
+  it('does not offer recovery on a new node: the roadmap creates recovery nodes itself', () => {
+    expect(page.livesModeOptions().map(option => option.value)).toEqual(['NONE', 'STANDARD']);
+
+    // Roadmap would refuse it (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED), so the choice is ignored.
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('STANDARD');
+  });
+
+  it('offers recovery only in the guided recovery flow', () => {
+    fixture.componentRef.setInput('recoveryOnly', '1');
+
+    expect(page.livesModeOptions().map(option => option.value)).toEqual([
+      'NONE',
+      'STANDARD',
+      'RECOVERY',
+    ]);
+    expect(page.livesPolicy()).toBe('RECOVERY');
   });
 
   it('reviews the lives with the option chosen, with no amount', () => {
