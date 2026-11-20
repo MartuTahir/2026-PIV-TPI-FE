@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
@@ -33,6 +33,9 @@ export const EVIDENCE_MAX_LIMIT = 500;
 
 /** The default page size. */
 export const EVIDENCE_DEFAULT_LIMIT = 100;
+
+/** The widest range the backend takes for a drilldown read. */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A page request: cursor, limit and the two filters of CON-502. */
 export interface EvidenceTimelineQuery extends Omit<EvidenceDrilldown, 'type'> {
@@ -340,7 +343,8 @@ export class EvidencePanelService {
   /**
    * Reads the first output chunk recorded from a command on, where "Ver la salida" lands. Commands run
    * one after the other, so the first chunk after one is its output; the detail of the chunk names its
-   * command, and the command shows its whole output.
+   * command, and the command shows its whole output. The backend only takes `from_ts` with a `to_ts`, a
+   * UTC range of at most a day, so the read looks one day ahead of the command.
    * @param attemptId the attempt of the command
    * @param command the `PTY_COMMAND` event
    * @returns the chunk, or undefined when the command printed nothing that was recorded
@@ -349,9 +353,16 @@ export class EvidencePanelService {
     attemptId: string,
     command: TimelineItem,
   ): Observable<TimelineItem | undefined> {
+    const from = Date.parse(command.serverTs);
+    if (!Number.isFinite(from)) return of(undefined);
     return this.http
       .get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
-        params: timelineParams({ types: ['PTY_OUTPUT'], fromTs: command.serverTs, limit: 1 }),
+        params: timelineParams({
+          types: ['PTY_OUTPUT'],
+          fromTs: new Date(from).toISOString(),
+          toTs: new Date(from + DAY_MS).toISOString(),
+          limit: 1,
+        }),
         context: skipErrorToast(),
       })
       .pipe(map(page => page.items.find(item => item.type === 'PTY_OUTPUT')));

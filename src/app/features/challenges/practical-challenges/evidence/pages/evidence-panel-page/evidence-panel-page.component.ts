@@ -1594,8 +1594,12 @@ export class EvidencePanelPageComponent {
       .pipe(
         switchMap(event =>
           event && reference.output && event.type === 'PTY_COMMAND'
-            ? // error-toast-exempt: a failed read falls back to finding the command in the process.
-              this.service.readCommandOutput(attemptId, event).pipe(map(chunk => chunk ?? event))
+            ? // error-toast-exempt: a failed read opens the command itself, which shows what ran.
+              this.service.readCommandOutput(attemptId, event).pipe(
+                map(chunk => chunk ?? event),
+                // Without its output the command still opens: it shows what ran and the inspector keeps Volver.
+                catchError(() => of(event)),
+              )
             : of(event),
         ),
         takeUntilDestroyed(this.destroyRef),

@@ -14,6 +14,7 @@ import {
   evidenceSummaryEndpoint,
   evidenceTimelineEndpoint,
 } from './evidence-panel.service';
+import type { TimelineItem } from './evidence-panel.models';
 
 /** A minimal summary body, snake_case as the backend sends it. */
 const summaryBody = {
@@ -486,5 +487,30 @@ describe('EvidencePanelService', () => {
     expect(audits.length).toBe(1);
     audits.forEach(request => request.flush({ actorId: 'prof-1' }));
     await settle();
+  });
+  it('reads one event by id, and the output of a command inside a UTC range of one day', () => {
+    const events: (string | undefined)[] = [];
+    service.readEvent('a1', 'e-cmd').subscribe(item => events.push(item?.eventId));
+    const one = http.expectOne(request => request.url.endsWith('/attempts/a1/evidence/timeline'));
+    expect(one.request.params.get('event_id')).toBe('e-cmd');
+    expect(one.request.params.get('limit')).toBe('1');
+    one.flush({ items: [{ event_id: 'e-cmd', type: 'PTY_COMMAND' }], next_cursor: null });
+
+    service
+      .readCommandOutput('a1', {
+        eventId: 'e-cmd',
+        type: 'PTY_COMMAND',
+        serverTs: '2026-11-19T20:43:00Z',
+      } as TimelineItem)
+      .subscribe(item => events.push(item?.eventId));
+    const output = http.expectOne(request =>
+      request.url.endsWith('/attempts/a1/evidence/timeline'),
+    );
+    expect(output.request.params.get('type')).toBe('PTY_OUTPUT');
+    expect(output.request.params.get('from_ts')).toBe('2026-11-19T20:43:00.000Z');
+    expect(output.request.params.get('to_ts')).toBe('2026-11-20T20:43:00.000Z');
+    output.flush({ items: [{ event_id: 'e-out', type: 'PTY_OUTPUT' }], next_cursor: null });
+
+    expect(events).toEqual(['e-cmd', 'e-out']);
   });
 });
