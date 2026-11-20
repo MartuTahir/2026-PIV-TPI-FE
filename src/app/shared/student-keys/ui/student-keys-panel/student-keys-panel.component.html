@@ -1,12 +1,20 @@
-<generic-card padding="md">
+<div class="intro-block">
   <div class="header">
     <div class="header-copy">
       <generic-title [level]="1">{{ 'studentKeys.title' | t }}</generic-title>
-      <generic-text>{{ 'studentKeys.intro.' + view().role | t }}</generic-text>
-      <p class="tutor-note">
-        <generic-icon name="info" [size]="16" />
-        <span>{{ 'studentKeys.tutorNote.' + view().role | t }}</span>
-      </p>
+      <div class="intro-line">
+        <generic-text>{{ 'studentKeys.intro.' + view().role | t }}</generic-text>
+        <generic-tooltip [text]="infoText()">
+          <button
+            type="button"
+            genericIconButton
+            size="sm"
+            [attr.aria-label]="'studentKeys.info.label' | t"
+          >
+            <generic-icon name="info" [size]="16" />
+          </button>
+        </generic-tooltip>
+      </div>
     </div>
     <generic-switch
       class="label-hidden"
@@ -35,7 +43,7 @@
       }
     </div>
   }
-</generic-card>
+</div>
 
 @if (view().notice; as notice) {
   @switch (notice) {

@@ -45533,8 +45533,8 @@
   "studentKeys": {
     "title": "Chaves de alunos",
     "intro": {
-      "admin": "Permite que cada aluno use a própria chave ou plano nos desafios com a modalidade Assistido. Depois, cada professor decide quais provedores e modelos o curso usa.",
-      "teacher": "Permite que seus alunos usem a própria chave ou plano nos desafios com a modalidade Assistido. Você só pode escolher entre os provedores e modelos que a organização habilitou."
+      "admin": "Permite que cada aluno use a própria chave ou plano nos desafios com a modalidade Assistido.",
+      "teacher": "Permite que seus alunos usem a própria chave ou plano nos desafios com a modalidade Assistido."
     },
     "tutorNote": {
       "admin": "O tutor socrático nunca usa chaves de alunos: sempre responde com os modelos da organização ou do professor.",
@@ -45738,6 +45738,13 @@
       "saved": "Alterações salvas.",
       "added": "{{ model }} adicionado ao catálogo. Aceite a retenção em Detalhes para habilitá-lo.",
       "removed": "{{ model }} removido do catálogo."
+    },
+    "introMore": {
+      "admin": "Depois, cada professor decide quais provedores e modelos o curso usa.",
+      "teacher": "Você só pode escolher entre os provedores e modelos que a organização habilitou."
+    },
+    "info": {
+      "label": "Mais informações"
     }
   }
 }

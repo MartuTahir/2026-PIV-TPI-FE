@@ -45533,8 +45533,8 @@
   "studentKeys": {
     "title": "Keys de alumnos",
     "intro": {
-      "admin": "Permite que cada alumno use su propia key o plan en los desafíos con la modalidad Asistido. Cada profesor decide después qué proveedores y modelos usa su curso.",
-      "teacher": "Permite que tus alumnos usen su propia key o plan en los desafíos con la modalidad Asistido. Solo podés elegir entre los proveedores y modelos que habilitó la organización."
+      "admin": "Permite que cada alumno use su propia key o plan en los desafíos con la modalidad Asistido.",
+      "teacher": "Permite que tus alumnos usen su propia key o plan en los desafíos con la modalidad Asistido."
     },
     "tutorNote": {
       "admin": "El tutor socrático nunca usa keys de alumnos: siempre responde con los modelos de la organización o del profesor.",
@@ -45738,6 +45738,13 @@
       "saved": "Cambios guardados.",
       "added": "{{ model }} agregado al catálogo. Aceptá la retención en Detalles para habilitarlo.",
       "removed": "{{ model }} quitado del catálogo."
+    },
+    "introMore": {
+      "admin": "Cada profesor decide después qué proveedores y modelos usa su curso.",
+      "teacher": "Solo podés elegir entre los proveedores y modelos que habilitó la organización."
+    },
+    "info": {
+      "label": "Más información"
     }
   }
 }
