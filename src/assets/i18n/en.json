@@ -46029,47 +46029,172 @@
     "form": {
       "createTitle": "New room",
       "editTitle": "Edit room",
-      "createSubtitle": "Pick the game and a template, then adjust anything you want. The room stays a draft until you publish it.",
+      "createSubtitle": "Pick the game, start from a template and adjust what you want. The room stays a draft until you publish it.",
       "editSubtitle": "Changes do not affect the sessions that are already open.",
       "loading": "Loading the form",
+      "steps": {
+        "game": "Game",
+        "room": "Room",
+        "coins": "Coins",
+        "rules": "Rules",
+        "review": "Review"
+      },
+      "backTo": "Back to {{ step }}",
+      "nextTo": "Next: {{ step }}",
+      "stepInvalid": "Check the marked fields before going on.",
+      "gameTitle": "Which room do you want to open?",
       "game": "Game",
       "template": "Template",
-      "templateHint": "Changing the game or the template replaces the values of the form.",
+      "fixedTitle": "It cannot be changed",
+      "fixed": "The game and the template stay fixed once the room is created. Change the values in the next steps.",
+      "gameCard": {
+        "roulette": "Each student bets chips on numbers, colours or groups, against the bank of the course.",
+        "blackjack": "Each student plays their hand against the bank: whoever gets closest to 21 without going over wins.",
+        "truco": "Matches between students. The bank does not play: it can keep a commission."
+      },
+      "gameTag": {
+        "banked": "Against the bank",
+        "players": "Between students"
+      },
       "difficulty": {
         "easy": "Easy",
         "medium": "Medium",
         "hard": "Hard"
       },
+      "difficultyWhy": {
+        "easy": "Low bets and rules in favour of the student.",
+        "medium": "Medium bets.",
+        "hard": "High bets and rules in favour of the bank."
+      },
+      "tierFacts": "Buy-in from {{ min }} to {{ max }} coins, bets up to {{ bet }} chips.",
+      "tierFactsTruco": "{{ mode }}, {{ stake }} coins per player, {{ commission }} % commission.",
+      "infoLabel": "More information",
+      "roomTitle": "Room details",
       "name": "Room name",
+      "nameCount": "{{ n }} of {{ max }} characters",
+      "sessionsPerDay": "Sessions per day",
+      "scheduleBlock": "When it is played",
+      "allDay": "Open all day",
+      "allDayOn": "Students can come in at any time.",
+      "allDayOff": "Sessions only open within the schedule.",
       "opensAt": "Opens at",
       "closesAt": "Closes at",
-      "scheduleHint": "Leave both times empty to keep it open all day.",
       "hour": "Hour",
       "minute": "Minutes",
+      "coinsTitle": "How much goes in and out",
+      "coinsTrucoTitle": "How much is played",
+      "buyInBlock": "Buy-in and cash-out",
+      "betsBlock": "Bets",
+      "bank": {
+        "covered": "A round can pay up to {{ need }} coins; the bank budget ({{ budget }}) covers it.",
+        "short": "A round can pay up to {{ need }} coins and the bank budget is {{ budget }}: you will not be able to publish it like this.",
+        "notConfigured": "The course has no bank yet: set it up before publishing the room.",
+        "unknown": "We could not read the bank of the course: if it falls short, you will see it when publishing."
+      },
+      "rulesTitle": {
+        "roulette": "Roulette rules",
+        "blackjack": "Blackjack rules",
+        "truco": "Truco rules"
+      },
+      "timesBlock": "Times",
+      "tableBlock": "Table",
+      "playsBlock": "Allowed plays",
+      "matchBlock": "Match",
+      "betTypesBlock": "Bet types and payouts",
+      "betTable": {
+        "label": "Bet types",
+        "type": "Type",
+        "payout": "Pays",
+        "cap": "Cap per spin",
+        "payoutOf": "Payout of {{ type }}",
+        "capOf": "Cap of {{ type }}",
+        "payoutUnit": "to 1"
+      },
+      "reviewTitle": "Review the room",
+      "review": {
+        "template": "Template",
+        "name": "Name",
+        "buyIn": "Buy-in",
+        "bet": "Bet",
+        "offered": "Bets offered",
+        "offeredValue": "{{ n }} of {{ total }}",
+        "table": "Table",
+        "tableValue": "{{ seats }} seats · {{ decks }} decks",
+        "plays": "Double / split / insure",
+        "soft17": "Hits on soft 17",
+        "waitSeconds": "Table wait",
+        "none": "No"
+      },
+      "preview": {
+        "title": "How your students see it",
+        "sub": "It updates while you fill in the form.",
+        "unnamed": "Unnamed room",
+        "draft": "While it is a draft, only the teaching team sees it.",
+        "edit": "The changes show in the next session that opens."
+      },
+      "reading": {
+        "banked": "A student comes in with {{ buyIn }} and bets {{ bet }} per {{ per }}.",
+        "perSpin": "spin",
+        "perRound": "round",
+        "buyInRange": "{{ min }} to {{ max }} coins",
+        "betRange": "{{ min }} to {{ max }} chips",
+        "cashOut": "Once they reach {{ chips }} they can no longer bet and leave with all of them.",
+        "truco": "Each player puts in {{ stake }}. If their team wins, they get it back and add {{ each }}; if it loses, they are left with nothing.",
+        "trucoBank": "The bank keeps {{ coins }} per match.",
+        "trucoNoBank": "No commission: the bank neither wins nor loses."
+      },
       "unit": {
         "coins": "coins",
         "chips": "chips",
         "seconds": "seconds",
         "percent": "%"
       },
-      "hint": {
-        "seats": "From 1 to 5.",
-        "decks": "From 1 to 8.",
-        "bettingWindow": "From 5 to 120 seconds.",
-        "commission": "From 0 to 50%.",
-        "waitSeconds": "From 30 to 3600 seconds.",
-        "disconnectTolerance": "From 30 to 600 seconds.",
-        "stake": "It is also the buy-in of each player."
-      },
       "flor": {
         "label": "Flor",
         "yes": "With flor",
         "no": "Without flor"
       },
-      "betTypes": {
-        "hint": "Leave the payout empty to not offer that bet type. The maximum is optional.",
-        "payoutOf": "{{ type }}: pays (to 1)",
-        "maxBetOf": "{{ type }}: maximum per spin"
+      "tips": {
+        "template": "Fills in every value of the room. Easy: low bets and rules in favour of the student. Hard: high bets and rules in favour of the bank. You adjust whatever you want afterwards.",
+        "name": "It is what students see in the list of rooms. Up to 150 characters.",
+        "schedule": "Outside this schedule nobody can open a session, bet or sit at a table. Argentina time.",
+        "sessionsPerDay": "How many times a day each student can open a session in this room. The day is counted in Argentina time.",
+        "buyIn": "In coins of the student wallet. When opening a session they pick how many become chips; when leaving, every chip left goes back to their wallet.",
+        "minBuyIn": "The least a student has to turn into chips to open a session.",
+        "maxBuyIn": "The most they can turn into chips when opening a session.",
+        "maxCashOut": "When the chips of the session reach this amount, the student can no longer bet and has to leave. They take all their chips. It cannot be lower than the maximum buy-in.",
+        "bets": "In chips: one chip is worth one coin.",
+        "minBet": "The smallest bet accepted.",
+        "maxBet": "The largest bet accepted per round. Each bet reserves in the bank what it could pay.",
+        "maxBetPerSpin": "The sum of every bet of one spin. Each spin reserves in the bank what it could pay.",
+        "betType": "Turn off the bet types you do not want to offer.",
+        "payout": "How much it pays per chip bet, on top of returning it: «35 to 1» returns the chip and adds 35.",
+        "cap": "Cap of what can be bet on that type in one spin. Empty: only the maximum bet per spin limits it.",
+        "times": "How long each player is waited for before going on without them.",
+        "turnBlackjack": "If the student does not play their turn in time, they stand automatically.",
+        "turnTruco": "If the player does not play in time, the system plays for them: it declines the pending call or plays their lowest card.",
+        "idleTimeoutSeconds": "If the student does nothing for this long, the session closes and their chips go back to their wallet.",
+        "idleTruco": "If the student does nothing for this long, the session closes and their chips go back to their wallet. It does not apply during a match in play: there the disconnection tolerance counts.",
+        "bettingWindowSeconds": "Starts with the first bet of the round. When it ends, cards are dealt to those who bet; if everyone seated bet, they are dealt earlier.",
+        "seats": "How many students play at once at a table.",
+        "decks": "With more decks it is harder to keep count of the cards already played.",
+        "blackjackPayout": "What the student gets for a blackjack with their first two cards. 3 to 2 favours them; 6 to 5 favours the bank.",
+        "allowDouble": "With the first two cards, double the bet in exchange for a single extra card.",
+        "allowSplit": "Split two cards of the same value into two hands, once per round.",
+        "allowInsurance": "When the bank shows an ace, bet half the bet aside that it has blackjack.",
+        "dealerHitsSoft17": "With 17 counting an ace as 11, the bank draws another card instead of standing. Favours the bank.",
+        "mode": "How many players each team has. The match starts when the table is full.",
+        "points": "How many points the match is played to.",
+        "withFlor": "Three cards of the same suit are worth 3 points. Played without contraflor.",
+        "stake": "What each player puts in when sitting down; it is also their buy-in. If their team loses, they lose it; if it wins, they take their share of what the other team lost.",
+        "commissionPercent": "The part of what the losing team loses that the bank keeps.",
+        "waitSeconds": "If the table is not full within this time, it closes and every player gets their buy-in back.",
+        "disconnectToleranceSeconds": "If a player lets their turns pass for this long, their team loses the match."
+      },
+      "hint": {
+        "stake": "It is also the buy-in of each player.",
+        "range": "From {{ min }} to {{ max }}.",
+        "rangeUnit": "From {{ min }} to {{ max }} {{ unit }}."
       },
       "save": "Save changes",
       "create": "Create room",
@@ -46081,15 +46206,45 @@
         "blank": "Fill in this field.",
         "maxLength": "Use up to 150 characters.",
         "integer": "Enter a whole number, without decimals.",
-        "min": "It must be 1 or more.",
-        "range": "It is outside the allowed range.",
+        "range": "It must be between {{ min }} and {{ max }}.",
         "belowMin": "It cannot be lower than the minimum.",
         "belowBuyIn": "It cannot be lower than the maximum buy-in.",
-        "pair": "Fill in both the opening and the closing, or leave both empty.",
-        "noTypes": "Enable at least one bet type: set its payout.",
-        "typeCap": "It must be between the minimum bet and the maximum per spin."
+        "aboveBuyIn": "It cannot be higher than the maximum buy-in.",
+        "sameTime": "Opening and closing cannot be at the same time.",
+        "noTypes": "Enable at least one bet type.",
+        "typeCap": "It must be between the minimum bet and the maximum per spin.",
+        "server": "The server did not accept this value: check it."
+      }
+    },
+    "help": {
+      "roomEditor": {
+        "title": "New room",
+        "step1": "Pick the game, start from a template and adjust what you want."
       },
-      "clearSchedule": "Remove schedule"
+      "roomGame": {
+        "title": "Which room to open",
+        "step1": "The game stays fixed once the room is created. The template only fills in the values: you change them in the next steps."
+      },
+      "roomData": {
+        "title": "The room",
+        "step1": "How it shows in the list of rooms, when it can be played and how many times a day each student comes in."
+      },
+      "roomCoins": {
+        "title": "Coins",
+        "step1": "How much a student brings in and how much they can bet. Each bet reserves in the bank of the course what it could pay: to publish the room, the bank has to cover the payout of the largest bet."
+      },
+      "roomCoinsTruco": {
+        "title": "Truco coins",
+        "step1": "In truco the bank does not play: what one team loses goes to the other, minus the commission."
+      },
+      "roomRules": {
+        "title": "Rules",
+        "step1": "How long players are waited for and the rules of the game."
+      },
+      "roomReview": {
+        "title": "Review",
+        "step1": "The room is saved as a draft: students do not see it until you publish it from its detail."
+      }
     }
   },
   "studentTour": {
