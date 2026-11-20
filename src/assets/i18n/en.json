@@ -47109,7 +47109,8 @@
       "warning": {
         "title": "In this mode, if the student's key fails, there is no AI.",
         "body": "The assistant does not answer with your key or the organization's: the student continues the challenge without help until they fix their key."
-      }
+      },
+      "liveNotice": "Switching to “Answer with my key or the organization's” applies from the next message, also in practices already started. Switching to “Do not answer” applies only to new practices."
     },
     "notice": {
       "agentOff": {
@@ -47245,11 +47246,12 @@
         "OWNER_VISIBLE_POSSIBLE": "What it receives may stay visible to the account owner, for example in their history.",
         "UNKNOWN": "We do not know how it retains it."
       },
-      "accept": "I accept that this model receives the students' code and questions.",
+      "accept": "I accept the retention and enable the model",
       "acceptedByAdmin": "The organization's administrator accepted it."
     },
     "probe": {
       "legend": "How we check that the student's key works",
+      "needsEnabled": "Enable the model to choose how it is tested.",
       "models": {
         "label": "Ask for the model list (free)",
         "hint": "With the student's key we ask the provider which models it can use. It costs nothing."
@@ -47258,6 +47260,11 @@
         "label": "Send a test message (minimal cost)",
         "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
       }
+    },
+    "stale": {
+      "title": "Models disabled by the organization",
+      "hint": "The organization stopped enabling these models. Your students do not use them; they come back on their own if the organization enables them again.",
+      "remove": "Remove from course"
     },
     "drawer": {
       "subtitle": "Model details",

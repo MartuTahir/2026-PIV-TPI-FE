@@ -46,6 +46,9 @@
           <p>{{ 'studentKeys.fallback.warning.body' | t }}</p>
         </generic-callout>
       }
+      <generic-callout tone="info" density="compact">
+        <p>{{ 'studentKeys.fallback.liveNotice' | t }}</p>
+      </generic-callout>
     </div>
   }
 </div>
@@ -91,6 +94,33 @@
 }
 
 @if (view().main === 'on') {
+  @if (isTeacher() && view().staleModels?.length) {
+    <section class="stale" aria-labelledby="student-keys-stale-title">
+      <generic-title id="student-keys-stale-title" [level]="2">
+        {{ 'studentKeys.stale.title' | t }}
+      </generic-title>
+      <generic-text>{{ 'studentKeys.stale.hint' | t }}</generic-text>
+      <ul class="stale-list" role="list">
+        @for (stale of view().staleModels; track stale.deploymentId) {
+          <li class="stale-item">
+            <span class="stale-name">
+              <strong>{{ stale.modelId }}</strong>
+              <generic-text size="sm">{{ stale.providerLabel }}</generic-text>
+            </span>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="view().busy"
+              (click)="removeStale(stale.deploymentId)"
+            >
+              {{ 'studentKeys.stale.remove' | t }}
+            </generic-button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   <section class="providers" aria-labelledby="student-keys-providers-title">
     <div class="section-head">
       <div>
@@ -551,9 +581,12 @@
           [label]="'studentKeys.probe.legend' | t"
           [options]="probeOptions()"
           [value]="model.probeMode"
-          [disabled]="view().busy"
+          [disabled]="view().busy || !model.enabled"
           (valueChange)="setProbe(model, $event)"
         />
+        @if (!model.enabled) {
+          <generic-text size="sm">{{ 'studentKeys.probe.needsEnabled' | t }}</generic-text>
+        }
       }
     </div>
 

@@ -47109,7 +47109,8 @@
       "warning": {
         "title": "Neste modo, se a chave do aluno falhar, não há IA.",
         "body": "O assistente não responde com a sua chave nem com a da organização: o aluno segue o desafio sem ajuda até corrigir a chave."
-      }
+      },
+      "liveNotice": "Passar para «Responder com a minha chave ou a da organização» vale a partir da próxima mensagem, também em práticas já iniciadas. Passar para «Não responder» vale apenas para práticas novas."
     },
     "notice": {
       "agentOff": {
@@ -47245,11 +47246,12 @@
         "OWNER_VISIBLE_POSSIBLE": "O que recebe pode ficar visível para o dono da conta, por exemplo no histórico.",
         "UNKNOWN": "Não sabemos como retém."
       },
-      "accept": "Aceito que este modelo receba o código e as perguntas dos alunos.",
+      "accept": "Aceito a retenção e habilito o modelo",
       "acceptedByAdmin": "O administrador da organização aceitou."
     },
     "probe": {
       "legend": "Como verificamos se a chave do aluno funciona",
+      "needsEnabled": "Habilite o modelo para escolher como ele é testado.",
       "models": {
         "label": "Pedir a lista de modelos (grátis)",
         "hint": "Com a chave do aluno perguntamos ao provedor quais modelos pode usar. Não gasta nada."
@@ -47258,6 +47260,11 @@
         "label": "Enviar uma mensagem de teste (custo mínimo)",
         "hint": "Enviamos a este modelo uma mensagem de uma palavra e vemos se responde. Para provedores que não listam os modelos; gasta uma fração de centavo da chave do aluno."
       }
+    },
+    "stale": {
+      "title": "Modelos desabilitados pela organização",
+      "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo.",
+      "remove": "Remover do curso"
     },
     "drawer": {
       "subtitle": "Detalhes do modelo",

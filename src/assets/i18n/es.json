@@ -47109,7 +47109,8 @@
       "warning": {
         "title": "En este modo, si la key del alumno falla, no hay IA.",
         "body": "El asistente no responde con tu key ni con la de la organización: el alumno sigue el desafío sin ayuda hasta que arregle su key."
-      }
+      },
+      "liveNotice": "Pasar a «Responder con mi key o la de la organización» rige desde el próximo mensaje, también en prácticas ya empezadas. Pasar a «No responder» rige solo para prácticas nuevas."
     },
     "notice": {
       "agentOff": {
@@ -47245,11 +47246,12 @@
         "OWNER_VISIBLE_POSSIBLE": "Lo que recibe puede quedar visible para el dueño de la cuenta, por ejemplo en su historial.",
         "UNKNOWN": "No sabemos cómo lo retiene."
       },
-      "accept": "Acepto que este modelo reciba el código y las consultas de los alumnos.",
+      "accept": "Acepto la retención y habilito el modelo",
       "acceptedByAdmin": "La aceptó el administrador de la organización."
     },
     "probe": {
       "legend": "Cómo comprobamos que la key del alumno funciona",
+      "needsEnabled": "Habilitá el modelo para elegir cómo se prueba.",
       "models": {
         "label": "Pedir la lista de modelos (gratis)",
         "hint": "Con la key del alumno le preguntamos al proveedor qué modelos puede usar. No gasta nada."
@@ -47258,6 +47260,11 @@
         "label": "Mandar un mensaje de prueba (costo mínimo)",
         "hint": "Le mandamos a este modelo un mensaje de una palabra y vemos si responde. Para proveedores que no dan la lista de modelos; gasta una fracción de centavo de la key del alumno."
       }
+    },
+    "stale": {
+      "title": "Modelos deshabilitados por la organización",
+      "hint": "La organización dejó de habilitar estos modelos. Tus alumnos no los usan; vuelven solos si la organización los habilita de nuevo.",
+      "remove": "Quitar del curso"
     },
     "drawer": {
       "subtitle": "Detalle del modelo",
