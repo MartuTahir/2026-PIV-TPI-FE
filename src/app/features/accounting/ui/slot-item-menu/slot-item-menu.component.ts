@@ -43,7 +43,7 @@ export class SlotItemMenuComponent {
 
   /** The item the student pressed. */
   readonly chosen = output<string>();
-  /** Escape was pressed: the inventory lets the slot go. */
+  /** Escape or Tab was pressed: the inventory lets the slot go and puts the focus back on it. */
   readonly closed = output<void>();
 
   /** The second line of each item: its uses left, or how many units are free when it has none. */
@@ -69,6 +69,11 @@ export class SlotItemMenuComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.stopPropagation();
+      this.closed.emit();
+      return;
+    }
+    // Tab leaves the menu: it closes with the focus on its slot, and the key goes on from there.
+    if (event.key === 'Tab') {
       this.closed.emit();
       return;
     }

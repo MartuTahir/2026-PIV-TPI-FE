@@ -79,6 +79,16 @@ describe('SlotItemMenuComponent', () => {
     host.remove();
   });
 
+  it('asks to close with Tab and lets the key go on', () => {
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    host.querySelector('.choice')?.dispatchEvent(tab);
+
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(tab.defaultPrevented).toBe(false);
+  });
+
   it('asks to close with Escape', () => {
     const closed = vi.fn();
     fixture.componentInstance.closed.subscribe(closed);

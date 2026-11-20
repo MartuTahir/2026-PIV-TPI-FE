@@ -555,17 +555,24 @@ export class EconomyInventoryComponent {
     afterNextRender(() => this.slotMenu()?.focus(), { injector: this.injector });
   }
 
-  /** An item of the menu goes into the chosen slot, and the slot is let go. */
+  /**
+   * An item of the menu goes into the chosen slot, and the slot is let go. The menu item that had
+   * the focus goes away, so the focus moves to the slot once it draws the item it was given.
+   */
   protected pickForSlot(itemId: string): void {
     const target = this.targetInfo();
     if (!target || this.saving()) return;
+    const anchor = this.slotAnchor();
     // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
     if (!this.equipInto(itemId, target))
       this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
     this.target.set(null);
+    afterNextRender(() => anchor?.querySelector<HTMLElement>('button')?.focus(), {
+      injector: this.injector,
+    });
   }
 
-  /** Escape: the slot is let go and the focus goes back to it. */
+  /** Escape or Tab: the slot is let go and the focus goes back to it, so Tab goes on from there. */
   protected releaseSlot(): void {
     const anchor = this.slotAnchor();
     this.target.set(null);

@@ -255,6 +255,38 @@ describe('EconomyInventoryComponent', () => {
       expect(host.querySelector('.drop.chosen')).toBeNull();
     });
 
+    it('puts the focus on the item given to the slot after one is chosen from the menu', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      const choice = document.querySelector<HTMLButtonElement>(
+        'app-slot-item-menu .choice:nth-child(2)',
+      );
+      choice?.focus();
+      choice?.click();
+      await settle();
+
+      const equipped = host.querySelector('.compartment:nth-child(2) .tpi-slot.tpi-filled');
+      expect(equipped).not.toBeNull();
+      expect(equipped?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('lets the slot go and puts the focus back on it with Tab', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      const slot = host.querySelector('.compartment:nth-child(2) .drop.chosen button');
+
+      const choice = document.querySelector<HTMLElement>('app-slot-item-menu .choice');
+      choice?.focus();
+      choice?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(document.activeElement).toBe(slot);
+      expect(selection).not.toHaveBeenCalled();
+    });
+
     it('lets the slot go and closes the menu with Escape', async () => {
       click(freeSlots(1)[0]);
       await settle();
