@@ -57,6 +57,24 @@ describe('RecalculationConflictsService (O-6, HU53)', () => {
     expect(service.pointsConflicts.value()).toEqual([]);
   });
 
+  it('asks for the conflicts of the course it is given (QA H-02)', async () => {
+    const service = TestBed.inject(RecalculationConflictsService);
+    service.cohortId.set('cohort 1');
+    TestBed.tick();
+
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts?cohortId=cohort%201')
+      .flush([]);
+    controller
+      .expectOne(
+        '/api/theoretical-challenge/corrections/recalculation-conflicts?cohortId=cohort%201',
+      )
+      .flush([]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.pointsConflicts.value()).toEqual([]);
+  });
+
   it('keeps the manual grade with the KEEP_MANUAL choice on the attempt endpoint', () => {
     const service = TestBed.inject(RecalculationConflictsService);
     let grade: unknown;

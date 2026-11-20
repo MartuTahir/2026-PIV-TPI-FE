@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -28,6 +28,15 @@ export const totalGradeConflictEndpoint = (attemptId: string): string =>
   `/theoretical-challenge/attempts/${encodeURIComponent(attemptId)}/total-grade-conflict`;
 
 /**
+ * A conflicts endpoint for one course, or for no course when none is given.
+ * @param path the endpoint
+ * @param cohortId the course, or empty
+ * @returns the endpoint with its `cohortId` query
+ */
+const inCourse = (path: string, cohortId: string): string =>
+  cohortId ? `${path}?cohortId=${encodeURIComponent(cohortId)}` : path;
+
+/**
  * The professor's recalculation conflicts (O-6 and HU53). Both lists are anonymous: they carry no
  * student and no attempt beyond the id that resolves each row.
  */
@@ -35,14 +44,20 @@ export const totalGradeConflictEndpoint = (attemptId: string): string =>
 export class RecalculationConflictsService {
   private readonly httpService = inject(HttpGenericService);
 
+  /**
+   * The course whose conflicts are listed (QA H-02). Without one the backend only answers the
+   * professor's own quizzes outside any course: a quiz of a course needs its course to be read.
+   */
+  readonly cohortId = signal('');
+
   /** The manual total grades in conflict with a recalculation, for the professor's contents. */
-  readonly totalGrades = this.httpService.resource<TotalGradeConflict[]>(
-    () => TOTAL_GRADE_CONFLICTS_PATH,
+  readonly totalGrades = this.httpService.resource<TotalGradeConflict[]>(() =>
+    inCourse(TOTAL_GRADE_CONFLICTS_PATH, this.cohortId()),
   );
 
   /** The manual scores above the maximum a recalculation gives them. */
-  readonly pointsConflicts = this.httpService.resource<RecalculationConflict[]>(
-    () => RECALCULATION_CONFLICTS_PATH,
+  readonly pointsConflicts = this.httpService.resource<RecalculationConflict[]>(() =>
+    inCourse(RECALCULATION_CONFLICTS_PATH, this.cohortId()),
   );
 
   /**

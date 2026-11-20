@@ -9,6 +9,7 @@ import {
   RecalculationConflict,
   TotalGradeConflict,
 } from '../../data-access/recalculation-conflicts.models';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { RecalculationConflictsService } from '../../data-access/recalculation-conflicts.service';
 import { RecalculationConflictsPageComponent } from './recalculation-conflicts-page.component';
 
@@ -60,7 +61,9 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
   let fixture: ComponentFixture<RecalculationConflictsPageComponent>;
   let totals: ResourceStub<TotalGradeConflict[]>;
   let points: ResourceStub<RecalculationConflict[]>;
+  let activeCourse: WritableSignal<{ id: string } | null>;
   let service: {
+    cohortId: WritableSignal<string>;
     totalGrades: ResourceStub<TotalGradeConflict[]>;
     pointsConflicts: ResourceStub<RecalculationConflict[]>;
     resolveTotalGrade: Mock;
@@ -77,7 +80,9 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
   beforeEach(() => {
     totals = resource<TotalGradeConflict[]>([]);
     points = resource<RecalculationConflict[]>([]);
+    activeCourse = signal<{ id: string } | null>(null);
     service = {
+      cohortId: signal(''),
       totalGrades: totals,
       pointsConflicts: points,
       resolveTotalGrade: vi.fn(() =>
@@ -91,8 +96,24 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: RecalculationConflictsService, useValue: service },
+        { provide: CohortContextFacade, useValue: { cohort: activeCourse } },
       ],
     });
+  });
+
+  it('reads the conflicts of the active course, which the backend only lists with its course (QA H-02)', () => {
+    activeCourse.set({ id: 'cohort-1' });
+    render();
+    TestBed.tick();
+
+    expect(service.cohortId()).toBe('cohort-1');
+  });
+
+  it('reads the conflicts without a course when the professor has none open', () => {
+    render();
+    TestBed.tick();
+
+    expect(service.cohortId()).toBe('');
   });
 
   it('shows the manual grade and the calculated one in the scale of the quiz, without the student', () => {
