@@ -1,7 +1,18 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, concat, exhaustMap, of, switchMap, takeWhile, throwError, timer } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  concat,
+  exhaustMap,
+  of,
+  switchMap,
+  takeWhile,
+  throwError,
+  timer,
+} from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
@@ -98,7 +109,16 @@ export class CasinoSessionService {
     const url = `${API.marketCasino(courseId)}/sessions/${encodeURIComponent(String(sessionId))}`;
 
     return concat(of(0), timer(pollIntervalMs, pollIntervalMs)).pipe(
-      exhaustMap(() => this.http.get<CasinoSession>(url, QUIET())),
+      // A failed poll (502, network blip) just skips this tick until the deadline.
+      exhaustMap(() =>
+        this.http
+          .get<CasinoSession>(url, QUIET())
+          .pipe(
+            catchError((failure: unknown) =>
+              Date.now() - startedAt < timeoutMs ? EMPTY : throwError(() => failure),
+            ),
+          ),
+      ),
       switchMap(session => {
         if (isPendingSessionStatus(session.status) && Date.now() - startedAt >= timeoutMs) {
           return throwError(() => new Error('CASINO_SESSION_SETTLE_TIMEOUT'));

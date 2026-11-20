@@ -229,6 +229,59 @@ describe('CasinoPlayPageComponent', () => {
     expect(host.textContent).toContain('80');
   });
 
+  it('re-reads the session and leaves the table when cash-out finds it already closed', async () => {
+    const host = mount();
+
+    http.expectOne(`${BASE}/rooms/9`).flush(ROULETTE_ROOM);
+    http.expectOne(`${BASE}/sessions`).flush({
+      content: [wireSession({ status: 'ACTIVE' })],
+      page: { size: 20, number: 0, total_elements: 1, total_pages: 1 },
+    });
+    await settle();
+    vi.useFakeTimers();
+
+    clickButton('Retirarme');
+    fixture.detectChanges();
+    clickButton('Sí, retirarme', 'generic-confirm-modal');
+    http.expectOne(`${BASE}/sessions/42/cash-out`).flush(
+      {
+        type: 'https://aulaquest.utn.edu.ar/errors/casino-session-not-active',
+        title: 'casino-session-not-active',
+        status: 409,
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    http
+      .expectOne(`${BASE}/sessions/42`)
+      .flush(wireSession({ status: 'CLOSED', chips: 0, close_reason: 'CASH_OUT' }));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Resumen de tu sesión');
+    expect(host.textContent).not.toContain('Retirarme');
+  });
+
+  it('shows the clamped buy-in in the exact field once it loses focus', async () => {
+    const host = mount();
+
+    http.expectOne(`${BASE}/rooms/9`).flush(ROULETTE_ROOM);
+    http.expectOne(`${BASE}/sessions`).flush({
+      content: [],
+      page: { size: 20, number: 0, total_elements: 0, total_pages: 0 },
+    });
+    await settle();
+
+    const input = host.querySelector<HTMLInputElement>('.buy-in-input-row input')!;
+    for (const raw of ['200', '9999']) {
+      input.value = raw;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(input.value).toBe('200');
+  });
+
   it('shows closed room notice and disables buy-in when openNow is false', async () => {
     const host = mount();
 

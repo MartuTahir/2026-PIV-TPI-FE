@@ -37,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { extractMarketSlug } from '../../../marketplace/data-access/market-api-error';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
   CasinoSession,
@@ -54,6 +55,7 @@ import { CasinoService } from '../../data-access/casino.service';
 import { BlackjackGameComponent } from '../../games/blackjack/blackjack-game.component';
 import { RouletteGameComponent } from '../../games/roulette/roulette-game.component';
 import { TrucoGameComponent } from '../../games/truco/truco-game.component';
+import { clearCardTextureCache, clearChipTextureCache } from '../../ui/casino-3d';
 import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load-error.component';
 import { CasinoPlayHudComponent } from '../../ui/casino-play-hud/casino-play-hud.component';
 
@@ -161,7 +163,8 @@ export class CasinoPlayPageComponent {
 
   /** Selected buy-in amount; resets cleanly when switching rooms. */
   protected readonly buyIn = linkedSignal(() => this.minBuyIn());
-  protected readonly buyInInput = computed(() => String(this.buyIn()));
+  /** Text shown in the exact buy-in field; snaps back to the clamped amount on blur. */
+  protected readonly buyInInput = linkedSignal(() => String(this.buyIn()));
 
   protected readonly buyInRangeValid = computed(() => {
     const value = this.buyIn();
@@ -267,7 +270,11 @@ export class CasinoPlayPageComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stopPolling());
+    this.destroyRef.onDestroy(() => {
+      this.stopPolling();
+      clearCardTextureCache();
+      clearChipTextureCache();
+    });
 
     // Resumes the latest open session of this room once room + sessions have loaded.
     effect(() => {
@@ -302,6 +309,10 @@ export class CasinoPlayPageComponent {
     if (!Number.isFinite(parsed)) return;
     const clamped = Math.min(this.maxBuyIn(), Math.max(this.minBuyIn(), parsed));
     this.buyIn.set(clamped);
+  }
+
+  protected syncBuyInInput(): void {
+    this.buyInInput.set(String(this.buyIn()));
   }
 
   protected buyChips(): void {
@@ -395,6 +406,8 @@ export class CasinoPlayPageComponent {
       error: (failure: unknown) => {
         this.cashingOut.set(false);
         this.actionError.set(casinoErrorText(this.i18n, failure));
+        // The backend already closed it: re-read the session so the view leaves `active`.
+        if (extractMarketSlug(failure) === 'casino-session-not-active') this.startPolling(session);
       },
     });
   }

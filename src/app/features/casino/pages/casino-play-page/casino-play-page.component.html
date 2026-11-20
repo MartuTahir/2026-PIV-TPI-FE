@@ -78,8 +78,9 @@
                       [unit]="'casino.form.unit.coins' | t"
                       [hint]="'casino.play.lobby.buyInRangeHint' | t: { range: buyInRangeLabel() }"
                       [disabled]="opening() || roomClosed()"
-                      [value]="buyInInput()"
+                      [(value)]="buyInInput"
                       (valueChange)="onBuyInInputChange($event)"
+                      (touch)="syncBuyInInput()"
                     />
                   </div>
                 </div>

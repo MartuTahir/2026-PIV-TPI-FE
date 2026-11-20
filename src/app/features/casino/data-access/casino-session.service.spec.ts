@@ -137,6 +137,27 @@ describe('CasinoSessionService', () => {
     http.expectNone(`${BASE}/sessions/42`);
   });
 
+  it('keeps polling after a transient error instead of failing', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    let failed = false;
+
+    service.waitUntilSettled('COURSE_1', 42).subscribe({
+      next: value => statuses.push(value.status),
+      error: () => {
+        failed = true;
+      },
+    });
+
+    http.expectOne(`${BASE}/sessions/42`).flush(null, { status: 502, statusText: 'Bad Gateway' });
+    expect(failed).toBe(false);
+
+    vi.advanceTimersByTime(1000);
+    http.expectOne(`${BASE}/sessions/42`).flush(wireSession({ status: 'ACTIVE' }));
+    expect(statuses).toEqual(['ACTIVE']);
+    expect(failed).toBe(false);
+  });
+
   it('stops polling on unsubscribe and errors after the timeout deadline', () => {
     vi.useFakeTimers();
 
