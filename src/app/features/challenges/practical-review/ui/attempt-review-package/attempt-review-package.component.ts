@@ -15,11 +15,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
-  GenericDataItem,
-  GenericDataList,
   GenericDisclosure,
   GenericEmptyState,
-  GenericIcon,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -67,10 +64,8 @@ export const DESKTOP_LAUNCH_GRACE_MS = 2500;
     AttemptReviewDesktopActionComponent,
     GenericButton,
     GenericCallout,
-    GenericDataList,
     GenericDisclosure,
     GenericEmptyState,
-    GenericIcon,
     GenericSkeleton,
     GenericTitle,
     TPipe,
@@ -91,8 +86,6 @@ export class AttemptReviewPackageComponent {
 
   /** Whether the teacher opened the package details. Closed on arrival so the code stays visible. */
   protected readonly open = signal(false);
-  /** The desktop entry was asked for: open the details and start the one-time session. */
-  protected readonly wantsDesktop = signal(false);
   /**
    * Whether the package was asked for. The delivery tab shows the desktop entry before the details
    * are open, so the top action and a manual open both trigger the read.
@@ -119,21 +112,6 @@ export class AttemptReviewPackageComponent {
   /** The read failed: the section offers a retry instead of an empty package. */
   protected readonly failed = computed(() => this.reviewResource.status() === 'error');
 
-  /**
-   * Whether the delivery tab shows the top “Ver en la app de escritorio” entry. It is visible before the package
-   * is read, and hidden once it is known that the attempt has no delivery or cannot run in Desktop.
-   */
-  protected readonly desktopEntryVisible = computed(() => {
-    if (this.open() || this.failed()) return false;
-    const reviewPackage = this.reviewPackage();
-    return reviewPackage === null || (this.showsDesktop() && reviewPackage.submittedSha !== null);
-  });
-
-  /** The entry is waiting for the package or asking for the code. */
-  protected readonly desktopOpening = computed(
-    () => this.wantsDesktop() || this.sessionState() === 'preparing',
-  );
-
   /** Whether the review mode can run the frozen submission in the desktop app. */
   protected readonly showsDesktop = computed(() => {
     const mode = this.reviewPackage()?.reviewMode;
@@ -159,28 +137,6 @@ export class AttemptReviewPackageComponent {
     return parts.length
       ? parts.join(' · ')
       : this.i18n.t('practicalReview.package.summaryFallback');
-  });
-
-  /** Test summary of the frozen package, as label/value pairs. */
-  protected readonly items = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const tests = this.reviewPackage()?.tests;
-    const passed = tests?.passed;
-    const total = tests?.total;
-    return [
-      {
-        label: this.i18n.t('practicalReview.package.tests'),
-        value: passed != null && total != null ? `${passed} / ${total}` : '',
-      },
-      {
-        label: this.i18n.t('practicalReview.package.failed'),
-        value: tests?.failed ?? '',
-      },
-      {
-        label: this.i18n.t('practicalReview.package.skipped'),
-        value: tests?.skipped ?? '',
-      },
-    ];
   });
 
   /** One-time code requested for the desktop app, or null before the teacher asks. */
@@ -210,24 +166,6 @@ export class AttemptReviewPackageComponent {
       this.attemptId();
       untracked(() => this.resetSession());
     });
-    // The top entry opens the details and starts the session as soon as the package is known.
-    effect(() => {
-      if (!this.wantsDesktop()) return;
-      const reviewPackage = this.reviewPackage();
-      if (reviewPackage === null) return;
-      this.wantsDesktop.set(false);
-      if (!this.showsDesktop() || reviewPackage.submittedSha === null) return;
-      untracked(() => this.prepareSession());
-    });
-  }
-
-  /** The delivery tab entry: open the details and ask for the one-time code. */
-  openDesktop(): void {
-    if (this.desktopOpening()) return;
-    this.requested.set(true);
-    this.open.set(true);
-    // A code already on screen (or one that expired or failed) keeps its own state and actions.
-    if (this.sessionState() === 'idle') this.wantsDesktop.set(true);
   }
 
   /** Opens or closes the details; the first open asks for the package. */
@@ -289,11 +227,10 @@ export class AttemptReviewPackageComponent {
   }
 
   /**
-   * Closing the details drops whatever the desktop entry was waiting for: a package that arrives
-   * later must not start a session, and a code still on its way must not open the app.
+   * Closing the details drops a code still on its way, so it cannot open the app after the package
+   * was closed.
    */
   private cancelDesktopIntent(): void {
-    this.wantsDesktop.set(false);
     if (this.sessionState() !== 'preparing') return;
     this.sessionRequestSeq++;
     this.clearLaunchHelp();
@@ -307,7 +244,6 @@ export class AttemptReviewPackageComponent {
     this.session.set(null);
     this.sessionError.set(null);
     this.sessionState.set('idle');
-    this.wantsDesktop.set(false);
     this.open.set(false);
     this.requested.set(false);
   }

@@ -1,20 +1,3 @@
-@if (desktopEntryVisible()) {
-  <div class="desktop-entry">
-    <p class="desktop-entry-hint">
-      {{ 'practicalReview.package.desktop.entryHint' | t }}
-    </p>
-    <generic-button
-      variant="primary"
-      data-testid="review-desktop-open"
-      [disabled]="desktopOpening()"
-      (click)="openDesktop()"
-    >
-      <generic-icon name="play" [size]="16" />
-      {{ 'practicalReview.package.desktop.action' | t }}
-    </generic-button>
-  </div>
-}
-
 <generic-disclosure
   [title]="'practicalReview.package.title' | t"
   [summary]="summary()"
@@ -41,13 +24,6 @@
       </generic-callout>
     } @else if (reviewPackage(); as reviewPackage) {
       @if (reviewPackage.submittedSha) {
-        <generic-data-list
-          [items]="items()"
-          [emptyText]="'practicalReview.package.notAvailable' | t"
-          [columns]="2"
-        />
-        <p class="tests-note">{{ 'practicalReview.package.testsNote' | t }}</p>
-
         @if (showsDesktop()) {
           <section class="desktop" aria-labelledby="attempt-review-desktop-title">
             <generic-title id="attempt-review-desktop-title" [level]="3">

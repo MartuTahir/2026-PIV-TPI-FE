@@ -109,57 +109,29 @@ describe('AttemptReviewPackageComponent', () => {
     expect(readId()).toBe('a1');
   });
 
-  it('shows the desktop entry before the read and starts the code once the package arrives', () => {
-    packageValue.set(null);
-    status.set('idle');
-    fixture.detectChanges();
-
-    expect(readId()).toBeUndefined();
-    const entry = root().querySelector<HTMLButtonElement>(
-      '[data-testid="review-desktop-open"] button',
-    );
-    expect(entry?.textContent).toContain('Ver en la app de escritorio');
-
-    entry?.click();
-    fixture.detectChanges();
-
-    expect(readId()).toBe('a1');
-    expect(createSession).not.toHaveBeenCalled();
-
-    packageValue.set(PACKAGE);
-    status.set('success');
-    fixture.detectChanges();
-
-    expect(createSession).toHaveBeenCalledWith('a1');
-    expect(openDeepLink).toHaveBeenCalledWith(SESSION.launchUri);
+  it('keeps the desktop action inside the package disclosure', () => {
     expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+    expect(
+      root().querySelector('generic-disclosure app-attempt-review-desktop-action'),
+    ).not.toBeNull();
   });
 
-  it('hides the desktop entry when the delivery cannot run in the desktop app', () => {
-    expect(root().querySelector('[data-testid="review-desktop-open"]')).not.toBeNull();
-
+  it('hides the desktop action when the delivery cannot run in the desktop app', () => {
     packageValue.set({ ...PACKAGE, submittedSha: null });
     fixture.detectChanges();
-    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+    expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
 
     packageValue.set({ ...PACKAGE, reviewMode: 'TESTS_ONLY' });
     fixture.detectChanges();
-    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+    expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
   });
 
-  it('hides the desktop entry when the package read failed', () => {
-    status.set('error');
-    fixture.detectChanges();
-
-    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
-    expect(textOf(root())).toContain('No pudimos cargar el paquete de la entrega');
-  });
-
-  it('summarizes the tests of the package', () => {
+  it('summarizes the package without a second test breakdown', () => {
     expect(textOf(root())).toContain('Paquete de entrega');
     expect(textOf(root())).toContain('9 de 10 pruebas');
     expect(textOf(root())).toContain('Revisión en la app de escritorio');
-    expect(textOf(root())).toContain('9 / 10');
+    expect(root().querySelector('generic-data-list')).toBeNull();
+    expect(textOf(root())).not.toContain('9 / 10');
   });
 
   it('offers the desktop run only for a review mode that can execute it', () => {
@@ -196,31 +168,11 @@ describe('AttemptReviewPackageComponent', () => {
     expect(textOf(root())).toContain('Todavía no hay una entrega para revisar');
   });
 
-  it('drops the desktop intent when the details close before the package arrives', () => {
-    packageValue.set(null);
-    status.set('idle');
-    fixture.detectChanges();
-
-    root().querySelector<HTMLButtonElement>('[data-testid="review-desktop-open"] button')?.click();
-    fixture.detectChanges();
-    expect(readId()).toBe('a1');
-
-    root().querySelector<HTMLButtonElement>('generic-disclosure .toggle')?.click();
-    fixture.detectChanges();
-
-    packageValue.set(PACKAGE);
-    status.set('success');
-    fixture.detectChanges();
-
-    expect(createSession).not.toHaveBeenCalled();
-    expect(openDeepLink).not.toHaveBeenCalled();
-  });
-
   it('does not open the desktop when the details close while the code is on its way', () => {
     const pendingSession = new Subject<AttemptReviewSession>();
     createSession.mockReturnValue(pendingSession.asObservable());
 
-    fixture.componentInstance.openDesktop();
+    fixture.componentInstance.prepareSession();
     fixture.detectChanges();
     expect(createSession).toHaveBeenCalledWith('a1');
 
@@ -239,7 +191,7 @@ describe('AttemptReviewPackageComponent', () => {
     const pendingSession = new Subject<AttemptReviewSession>();
     createSession.mockReturnValueOnce(pendingSession.asObservable());
 
-    fixture.componentInstance.openDesktop();
+    fixture.componentInstance.prepareSession();
     fixture.detectChanges();
     fixture.componentInstance.onOpenChange(false);
     fixture.detectChanges();
@@ -247,7 +199,7 @@ describe('AttemptReviewPackageComponent', () => {
     pendingSession.complete();
     fixture.detectChanges();
 
-    root().querySelector<HTMLButtonElement>('[data-testid="review-desktop-open"] button')?.click();
+    fixture.componentInstance.prepareSession();
     fixture.detectChanges();
 
     expect(createSession).toHaveBeenCalledTimes(2);
