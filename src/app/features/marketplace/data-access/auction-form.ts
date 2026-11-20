@@ -107,18 +107,25 @@ export function localDateTimeValue(moment: Date): string {
   )}:${pad(moment.getMinutes())}`;
 }
 
-/** A typed number with either decimal mark ("1,5" or "1.5"); `null` when empty or not a number. */
+/** Strict positive decimal with `.` or `,` (rejects signs, scientific notation and hex). */
+const DECIMAL_PATTERN = /^\d+(?:[.,]\d+)?$/;
+/** Strict non-negative integer digits only (rejects signs, decimals, scientific notation). */
+const WHOLE_PATTERN = /^\d+$/;
+
+/** A typed non-negative number with either decimal mark ("1,5" or "1.5"); `null` when empty or invalid. */
 function numberOf(text: string): number | null {
-  const trimmed = text.trim().replace(',', '.');
-  if (trimmed === '') return null;
-  const value = Number(trimmed);
+  const trimmed = text.trim();
+  if (!DECIMAL_PATTERN.test(trimmed)) return null;
+  const value = Number(trimmed.replace(',', '.'));
   return Number.isFinite(value) ? value : null;
 }
 
-/** A typed whole number (no decimal part); `null` when empty or not one. */
+/** A typed non-negative whole number (plain digits only); `null` when empty or invalid. */
 function wholeOf(text: string): number | null {
-  const value = numberOf(text);
-  return value !== null && Number.isInteger(value) ? value : null;
+  const trimmed = text.trim();
+  if (!WHOLE_PATTERN.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) ? value : null;
 }
 
 /**
@@ -185,7 +192,7 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
       errors.duration = 'duration';
     }
     const base = wholeOf(value.base);
-    if (value.base.trim() !== '' && (base === null || base < 0 || base > MAX_AUCTION_AMOUNT)) {
+    if (value.base.trim() !== '' && (base === null || base < 1 || base > MAX_AUCTION_AMOUNT)) {
       errors.base = 'base';
     }
     if (value.mode === 'VISIBLE') {
@@ -197,9 +204,14 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
         errors.increment = 'increment';
       }
       const finalPhase = wholeOf(value.finalPhase);
-      // Compared with the duration only once the duration itself is valid.
+      // Compared with the duration only once the duration itself is valid; still capped at max duration.
       const durationValid = !errors.duration && duration !== null;
-      if (finalPhase === null || finalPhase < 1 || (durationValid && finalPhase >= duration)) {
+      if (
+        finalPhase === null ||
+        finalPhase < 1 ||
+        finalPhase >= AUCTION_MAX_MINUTES ||
+        (durationValid && finalPhase >= duration)
+      ) {
         errors.finalPhase = 'finalPhase';
       }
     }
@@ -215,28 +227,46 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
   return errors;
 }
 
+function validWholeInRange(text: string, min: number, max: number): number | undefined {
+  const n = wholeOf(text);
+  return n !== null && n >= min && n <= max ? n : undefined;
+}
+
+function validMultiplier(text: string): number | undefined {
+  const n = numberOf(text);
+  return n !== null && n >= 1.1 && isBoostMultiplierWithinCap(n) ? n : undefined;
+}
+
 /** The lot override: name and description only when typed, the mechanics of its type. */
 function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const name = value.name.trim();
   const description = value.description.trim();
   // Shields and boosts share where they apply and whether they work in exams.
   const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
-  const configuration =
-    value.itemType === 'AI_CREDITS'
-      ? { creditsQuantity: numberOf(value.credits) ?? undefined }
+  const configuration = !value.itemType
+    ? {}
+    : value.itemType === 'AI_CREDITS'
+      ? { creditsQuantity: aiCreditsPackageOf(value.credits) ?? undefined }
       : value.itemType === 'SHIELD'
-        ? { charges: numberOf(value.charges) ?? 1, ...scope }
+        ? {
+            charges: validWholeInRange(value.charges, 1, MAX_ITEM_CHARGES),
+            ...scope,
+          }
         : value.boostMode === 'TTL'
           ? {
-              multiplier: numberOf(value.multiplier) ?? undefined,
+              multiplier: validMultiplier(value.multiplier),
               boostMode: 'TTL' as const,
-              durationMinutes: numberOf(value.boostDuration) ?? undefined,
+              durationMinutes: validWholeInRange(
+                value.boostDuration,
+                1,
+                MAX_BOOST_DURATION_MINUTES,
+              ),
               ...scope,
             }
           : {
-              multiplier: numberOf(value.multiplier) ?? undefined,
+              multiplier: validMultiplier(value.multiplier),
               boostMode: 'PER_EXAM' as const,
-              attempts: numberOf(value.attempts) ?? undefined,
+              attempts: validWholeInRange(value.attempts, 1, MAX_ITEM_ATTEMPTS),
               consumptionRule: value.consumption,
               ...scope,
             };
@@ -255,16 +285,16 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
 /** Body of `POST /auctions` and `POST /auctions/drafts` (`AuctionLaunchDto`). */
 export function toLaunchRequest(value: AuctionFormValue): AuctionLaunchRequest {
   const visible = value.mode === 'VISIBLE';
-  const base = numberOf(value.base);
-  const increment = numberOf(value.increment);
-  const finalPhase = numberOf(value.finalPhase);
+  const base = validWholeInRange(value.base, 1, MAX_AUCTION_AMOUNT);
+  const increment = validWholeInRange(value.increment, 1, MAX_AUCTION_AMOUNT);
+  const finalPhase = validWholeInRange(value.finalPhase, 1, AUCTION_MAX_MINUTES - 1);
   const duration = durationOf(value);
   return {
     mode: value.mode,
     ...(duration !== null ? { durationMinutes: duration } : {}),
-    ...(visible && finalPhase !== null ? { finalPhaseMinutes: finalPhase } : {}),
-    ...(visible && increment !== null ? { minIncrement: increment } : {}),
-    ...(base !== null ? { baseAmount: base } : {}),
+    ...(visible && finalPhase !== undefined ? { finalPhaseMinutes: finalPhase } : {}),
+    ...(visible && increment !== undefined ? { minIncrement: increment } : {}),
+    ...(base !== undefined ? { baseAmount: base } : {}),
     // tpi-market only accepts it for a blind auction; absent means false.
     ...(!visible && value.allowRebidAfterWithdrawal ? { allowRebidAfterWithdrawal: true } : {}),
     lot: lotOf(value),

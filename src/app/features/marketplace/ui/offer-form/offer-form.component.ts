@@ -23,7 +23,7 @@ import {
   GenericCard,
   GenericCallout,
   GenericCheckbox,
-  GenericDateTimeField,
+  GenericDateField,
   GenericIcon,
   GenericInput,
   GenericRadioGroup,
@@ -34,6 +34,7 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -252,7 +253,8 @@ let nextLegendGroup = 0;
     GenericStepper,
     GenericCallout,
     GenericCheckbox,
-    GenericDateTimeField,
+    GenericDateField,
+    GenericTimeField,
     GenericIcon,
     FieldTipComponent,
     ItemIconPickerComponent,
@@ -295,13 +297,14 @@ let nextLegendGroup = 0;
               <div class="tpi-form-grid">
                 <div class="name-field-row tpi-full">
                   <generic-input
+                    #nameInput
                     class="name-input"
                     [label]="'marketplace.offerForm.nameLabel' | t"
                     [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                     [required]="true"
                     [maxlength]="maxNameLength"
                     [value]="customName()"
-                    (valueChange)="onFieldChange('customName', customName, $event)"
+                    (valueChange)="onNameChange($event)"
                     [error]="visibleError('customName', customNameRawError())"
                     [hint]="nameLimitNotice()"
                   />
@@ -410,15 +413,37 @@ let nextLegendGroup = 0;
                         (checkedChange)="toggleExpiry($event)"
                       />
                       @if (publicationDuration() > 0) {
-                        <generic-date-time-field
-                          [label]="'marketplace.offerForm.duration.until' | t"
-                          [hint]="'marketplace.offerForm.duration.untilHint' | t"
-                          [min]="untilMin()"
-                          [max]="untilMax()"
-                          [disabled]="durationDisabled()"
-                          [value]="publicationUntil()"
-                          (valueChange)="onUntilChange($event)"
-                        />
+                        <fieldset class="until-fields">
+                          <legend class="tpi-sr-only">
+                            {{ 'marketplace.offerForm.duration.until' | t }}
+                          </legend>
+                          <div class="until-row">
+                            <generic-date-field
+                              [label]="'marketplace.offerForm.duration.untilDate' | t"
+                              [min]="untilMin().slice(0, 10)"
+                              [max]="untilMax().slice(0, 10)"
+                              [disabled]="durationDisabled()"
+                              [placeholder]="'common.dateField.placeholder' | t"
+                              [pickerLabel]="'common.dateField.picker' | t"
+                              [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                              [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                              [invalidLabel]="'common.dateField.invalid' | t"
+                              [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                              [locale]="i18n.locale()"
+                              [value]="untilDate()"
+                              (valueChange)="onUntilPartsChange($event, untilTime())"
+                            />
+                            <generic-time-field
+                              [label]="'marketplace.offerForm.duration.untilTime' | t"
+                              [disabled]="durationDisabled()"
+                              [hourLabel]="'marketplace.professor.auctions.form.hourLabel' | t"
+                              [minuteLabel]="'marketplace.professor.auctions.form.minuteLabel' | t"
+                              [value]="untilTime()"
+                              (valueChange)="onUntilPartsChange(untilDate(), $event)"
+                            />
+                          </div>
+                          <p class="note">{{ 'marketplace.offerForm.duration.untilHint' | t }}</p>
+                        </fieldset>
                       }
                     </div>
                     <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
@@ -871,7 +896,7 @@ export class OfferFormComponent {
   }
 
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   readonly cohortEndDate = input<string | null>(null);
@@ -1067,6 +1092,8 @@ export class OfferFormComponent {
     computation: () => 'default',
   });
   readonly customName = signal('');
+  private readonly nameInput = viewChild<GenericInput>('nameInput');
+  private readonly nameInputHost = viewChild('nameInput', { read: ElementRef });
   /** Native cap on the name field, so typing and paste stop at the backend maximum. */
   protected readonly maxNameLength = MAX_NAME_LENGTH;
   protected readonly fieldLength = MARKET_FIELD_LENGTH;
@@ -1141,6 +1168,8 @@ export class OfferFormComponent {
       ? toLocalInput(new Date(this.publicationReference().getTime() + total * 60000))
       : '';
   });
+  readonly untilDate = computed(() => this.publicationUntil().slice(0, 10));
+  readonly untilTime = computed(() => this.publicationUntil().slice(11, 16));
   readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
   /** Last minute the offer can be on sale: the cohort's cutoff is exclusive. */
   readonly untilMax = computed(() => {
@@ -1874,6 +1903,27 @@ export class OfferFormComponent {
   private touch(field: string): void {
     if (this.touchedFields().has(field)) return;
     this.touchedFields.update(set => new Set(set).add(field));
+  }
+
+  onNameChange(value: string): void {
+    this.touch('customName');
+    const capped =
+      value.length > MAX_NAME_LENGTH && !this.nameUnchanged()
+        ? value.slice(0, MAX_NAME_LENGTH)
+        : value;
+    this.customName.set(capped);
+    if (capped !== value) {
+      this.nameInput()?.value.set(capped);
+      const native = (
+        this.nameInputHost()?.nativeElement as HTMLElement | undefined
+      )?.querySelector<HTMLInputElement>('input');
+      if (native) native.value = capped;
+    }
+  }
+
+  onUntilPartsChange(date: string, time: string): void {
+    if (!date || !time) return;
+    this.onUntilChange(`${date}T${time}`);
   }
 
   onFieldChange(field: string, target: WritableSignal<string>, value: string): void {
