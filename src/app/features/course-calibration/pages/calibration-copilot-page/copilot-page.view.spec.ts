@@ -428,12 +428,23 @@ describe('copilot page view builders', () => {
   });
 
   describe('what is missing', () => {
-    it('asks for the weights when the stage is focus and they do not add up', () => {
+    it('asks for a weight when a criterion of the focus has none, not for a total of 100', () => {
       const session = sessionView({ stage: 'FOCUS' });
-      const dimensions = dimensionRows(
+      const withZero = dimensionRows(
+        sessionView({
+          bundle_draft: {
+            schema_version: 2,
+            dimensions: [{ ...DIMENSIONS[0], weight: 0 }, DIMENSIONS[1]],
+          },
+        }),
+      );
+      expect(missingKeyOf(session, 'FOCUS', withZero)).toBe('calibrationCopilot.weights.hint');
+      const notHundred = dimensionRows(
         sessionView({ bundle_draft: { schema_version: 2, dimensions: DIMENSIONS } }),
       );
-      expect(missingKeyOf(session, 'FOCUS', dimensions)).toBe('calibrationCopilot.weights.hint');
+      expect(missingKeyOf(session, 'FOCUS', notHundred)).toBe(
+        'calibrationCopilot.stageIncompleteHint',
+      );
     });
 
     it('says nothing is missing once the server says the stage is complete', () => {

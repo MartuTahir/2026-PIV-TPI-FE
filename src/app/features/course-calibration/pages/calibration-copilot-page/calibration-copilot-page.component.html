@@ -19,8 +19,42 @@
       >
         {{ 'calibrationCopilot.map.open' | t }}
       </button>
+      @if (session()) {
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="!canRestart()"
+          (click)="restartOpen.set(true)"
+        >
+          {{ 'calibrationCopilot.actions.abandon' | t }}
+        </button>
+      }
     </div>
   </header>
+
+  @if (resumedFromText(); as from) {
+    <p class="resumed" role="status">{{ 'calibrationCopilot.resumed' | t: { from } }}</p>
+  }
+
+  <generic-modal
+    size="sm"
+    [open]="restartOpen()"
+    [title]="'calibrationCopilot.restart.title' | t"
+    [closeLabel]="'calibrationCopilot.restart.cancel' | t"
+    (openChange)="$event ? null : restartOpen.set(false)"
+  >
+    <p>{{ 'calibrationCopilot.restart.body' | t }}</p>
+    <div class="restart-actions">
+      <button genericButton variant="secondary" type="button" (click)="restartOpen.set(false)">
+        {{ 'calibrationCopilot.restart.cancel' | t }}
+      </button>
+      <button genericButton variant="danger" type="button" (click)="restart()">
+        {{ 'calibrationCopilot.restart.confirm' | t }}
+      </button>
+    </div>
+  </generic-modal>
 
   @if (showIntro()) {
     <section aria-labelledby="copilot-intro-title">

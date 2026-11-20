@@ -29,9 +29,8 @@ import {
   CopilotSkillOption,
   CopilotSkillRow,
   CopilotSkillsView,
-  WEIGHTS_TOTAL,
 } from '../../ui/copilot/copilot-items.models';
-import { stageComplete, weightSum } from '../../ui/copilot/copilot-journey';
+import { stageComplete } from '../../ui/copilot/copilot-journey';
 
 /** Translation with named parameters (the page passes its `I18nPort.t`). */
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -367,7 +366,7 @@ export function missingKeyOf(
   if (session.pending_proposals?.some(proposal => proposal.stage === stage)) {
     return 'calibrationCopilot.proposal.pendingHint';
   }
-  if (stage === 'FOCUS' && weightSum(dimensions) !== WEIGHTS_TOTAL) {
+  if (stage === 'FOCUS' && !dimensions.every(dimension => dimension.weight > 0)) {
     return 'calibrationCopilot.weights.hint';
   }
   return 'calibrationCopilot.stageIncompleteHint';

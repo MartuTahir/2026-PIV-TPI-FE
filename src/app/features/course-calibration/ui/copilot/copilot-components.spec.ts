@@ -187,11 +187,12 @@ describe('copilot presentational pieces', () => {
       return fixture;
     }
 
-    it('shows the sum of the weights as it stands, with what is missing', () => {
+    it('shows how much each criterion counts, without asking the weights to add up to 100', () => {
       const fixture = setUp(dimensions);
       expect(fixture.componentInstance.weightSum()).toBe(95);
-      expect(fixture.componentInstance.weightsOk()).toBe(false);
-      expect(root(fixture).querySelector('.sum .pill.warn')).toBeTruthy();
+      expect(fixture.componentInstance.weightsOk()).toBe(true);
+      expect(fixture.componentInstance.shares()).toBe('Claridad 63 %, Autonomía 37 %');
+      expect(root(fixture).querySelector('.sum .pill.good')).toBeTruthy();
     });
 
     it('updates the live sum while the teacher types a weight', () => {
@@ -202,6 +203,8 @@ describe('copilot presentational pieces', () => {
       fixture.componentInstance.editWeight.set('65');
       expect(fixture.componentInstance.weightSum()).toBe(100);
       expect(fixture.componentInstance.weightsOk()).toBe(true);
+      fixture.componentInstance.editWeight.set('0');
+      expect(fixture.componentInstance.weightsOk()).toBe(false);
     });
 
     it('does not save a weight outside 1 to 100 and says why', () => {

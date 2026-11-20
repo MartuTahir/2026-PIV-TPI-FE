@@ -53,6 +53,7 @@ interface FakeStoreOptions {
   readonly pendingTurn?: TurnView | null;
   readonly loading?: boolean;
   readonly composer?: string;
+  readonly resumedFrom?: string | null;
 }
 
 /**
@@ -80,6 +81,7 @@ interface FakeStore {
   composer: WritableSignal<string>;
   loading: WritableSignal<boolean>;
   saving: WritableSignal<boolean>;
+  resumedFrom: WritableSignal<string | null>;
   handedOffDraftId: WritableSignal<string | null>;
   hasPendingTurn: Signal<boolean>;
   canSend: Signal<boolean>;
@@ -95,6 +97,7 @@ interface FakeStore {
   generateCases: Mock;
   rehearse: Mock;
   handoff: Mock;
+  abandon: Mock;
 }
 
 /**
@@ -122,6 +125,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     composer: signal(options.composer ?? ''),
     loading: signal(options.loading ?? false),
     saving: signal(false),
+    resumedFrom: signal<string | null>(options.resumedFrom ?? null),
     handedOffDraftId: signal<string | null>(null),
     hasPendingTurn,
     canSend,
@@ -137,6 +141,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     generateCases: vi.fn(),
     rehearse: vi.fn(),
     handoff: vi.fn(),
+    abandon: vi.fn(),
   };
 }
 
@@ -262,6 +267,38 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(text()).toContain('calibrationCopilot.guideMode.currentFirstTime');
       buttonWith('calibrationCopilot.guideMode.switchToDirect')?.click();
       expect(store.chooseGuideMode).toHaveBeenCalledWith('DIRECT');
+    });
+  });
+
+  describe('starting over', () => {
+    it('says that the conversation is a resumed one, and says nothing for a new one', () => {
+      setUp({ resumedFrom: '2026-11-19T23:54:17Z' });
+      expect(text()).toContain('calibrationCopilot.resumed');
+      store.resumedFrom.set(null);
+      fixture.detectChanges();
+      expect(text()).not.toContain('calibrationCopilot.resumed');
+    });
+
+    it('asks before deleting, and deletes only on confirm', () => {
+      setUp({ resumedFrom: '2026-11-19T23:54:17Z' });
+      buttonWith('calibrationCopilot.actions.abandon')?.click();
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.restart.body');
+      expect(store.abandon).not.toHaveBeenCalled();
+
+      buttonWith('calibrationCopilot.restart.cancel')?.click();
+      fixture.detectChanges();
+      expect(store.abandon).not.toHaveBeenCalled();
+
+      buttonWith('calibrationCopilot.actions.abandon')?.click();
+      fixture.detectChanges();
+      buttonWith('calibrationCopilot.restart.confirm')?.click();
+      expect(store.abandon).toHaveBeenCalledTimes(1);
+    });
+
+    it('cannot start over while a turn is in progress', () => {
+      setUp({ pendingTurn: turnView({ status: 'RUNNING' }) });
+      expect(buttonWith('calibrationCopilot.actions.abandon')?.disabled).toBe(true);
     });
   });
 

@@ -172,6 +172,53 @@ describe('CopilotStore', () => {
     expect(store.loading()).toBe(false);
   });
 
+  it('marks a resumed conversation with when it started, and a new one without a date', () => {
+    setUp();
+    api.activeSession.mockReturnValue(
+      of(
+        sessionView({
+          turns: [
+            turnView({
+              id: 't1',
+              author: 'TEACHER',
+              text: 'Hola',
+              created_at: '2026-11-19T23:54:17Z',
+            }),
+            turnView({ id: 't2', text: 'Hola, ¿qué calibramos?' }),
+          ],
+        }),
+      ),
+    );
+    store.enter('c-1');
+    expect(store.resumedFrom()).toBe('2026-11-19T23:54:17Z');
+
+    api.activeSession.mockReturnValue(
+      throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+    );
+    api.createSession.mockReturnValue(of(sessionView({ id: 'new-1', turns: [] })));
+    store.enter('c-1');
+    expect(store.resumedFrom()).toBeNull();
+  });
+
+  it('starts over: deletes the session and opens a new one in its place', () => {
+    setUp();
+    api.activeSession.mockReturnValueOnce(
+      of(sessionView({ id: 'old-1', turns: [turnView({ text: 'Hola' })] })),
+    );
+    store.enter('c-1', 'ch-1');
+    api.activeSession.mockReturnValue(
+      throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+    );
+    api.createSession.mockReturnValue(of(sessionView({ id: 'new-1', turns: [] })));
+
+    store.abandon();
+
+    expect(api.abandon).toHaveBeenCalledWith('c-1', 'old-1');
+    expect(api.createSession).toHaveBeenCalledWith('c-1', 'ch-1');
+    expect(store.session()?.id).toBe('new-1');
+    expect(store.resumedFrom()).toBeNull();
+  });
+
   it('on a revision conflict: reloads the session, shows the notice and keeps the text', () => {
     setUp();
     store.enter('c-1');

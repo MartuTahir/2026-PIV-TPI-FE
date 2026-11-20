@@ -130,7 +130,10 @@ function checklistOf(session) {
   const done = {
     SCOPE_SET: draft.kind !== null,
     DIMENSIONS_COUNT: draft.dimensions.length >= 2,
-    WEIGHTS_SUM_100: draft.dimensions.length > 0 && sumWeights(draft.dimensions) === 100,
+    // Like the backend since the common guide: the weights do not have to add up to 100, each
+    // one only has to be above zero (by default they all weigh the same).
+    WEIGHTS_SUM_100:
+      draft.dimensions.length > 0 && draft.dimensions.every(item => Number(item.weight) > 0),
     CRITERIA_ALL:
       draft.dimensions.length > 0 &&
       draft.dimensions.every(item => item.description.length >= MIN_CRITERION_LENGTH),

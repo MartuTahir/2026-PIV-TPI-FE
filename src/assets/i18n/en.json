@@ -45977,7 +45977,7 @@
       "PROPOSAL_PENDING": "Review the pending proposal",
       "SCOPE_SET": "You chose what to calibrate",
       "DIMENSIONS_COUNT": "You defined the criteria to evaluate",
-      "WEIGHTS_SUM_100": "Weights add up to 100",
+      "WEIGHTS_SUM_100": "Each criterion has its weight",
       "CRITERIA_ALL": "Each criterion has its description",
       "LEVELS_ALL": "Each criterion has its three grades: low, medium and high",
       "SKILLS_DECIDED": "You decided whether the evaluator uses skills",
@@ -46032,7 +46032,7 @@
     },
     "taskLead": {
       "scope": "We define what to calibrate: the whole course or one challenge.",
-      "focus": "We choose 3 to 5 aspects and how much each one weighs.",
+      "focus": "We choose 2 to 5 criteria. By default they all weigh the same; if you want, you change how much each one weighs.",
       "criteria": "For each dimension, one sentence that says what good looks like.",
       "skills": "Own guidelines the evaluator will follow in this course.",
       "cases": "From 6 to 12 trial conversations, with scores you confirm.",
@@ -46062,10 +46062,9 @@
       "skillsInherit": "The course skills"
     },
     "weights": {
-      "ok": "{{ sum }} of 100 ✓",
-      "missing": "{{ sum }} of 100 · {{ missing }} missing",
-      "extra": "{{ sum }} of 100 · {{ extra }} over",
-      "hint": "Weights must add up to 100"
+      "ok": "How each criterion counts: {{ shares }}",
+      "missing": "Each criterion needs a weight above 0",
+      "hint": "Each criterion needs a weight above 0"
     },
     "edit": {
       "edit": "Edit",
@@ -46204,6 +46203,13 @@
       "inheritUnavailable": "The course has no active calibration yet, so there is no rubric to inherit. Build its own or calibrate the course first.",
       "inheritHint": "The challenge is graded with the dimensions of the active calibration of the course. We only build its trial conversations.",
       "ownHint": "We define the criteria of this challenge in the next steps."
+    },
+    "resumed": "You are continuing the conversation you started on {{ from }}.",
+    "restart": {
+      "title": "Start over?",
+      "body": "This conversation and everything you built in it are deleted. The calibrations you already sent do not change.",
+      "confirm": "Delete and start over",
+      "cancel": "Keep this one"
     }
   }
 }
