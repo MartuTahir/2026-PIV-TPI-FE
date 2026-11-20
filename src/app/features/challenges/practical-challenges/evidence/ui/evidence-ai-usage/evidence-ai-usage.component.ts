@@ -1,12 +1,10 @@
 import { HttpContext } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDataList,
-  type GenericDataItem,
   GenericEmptyState,
   GenericSkeleton,
   GenericStat,
@@ -14,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import {
@@ -23,8 +22,8 @@ import {
   codeOriginShares,
   evidenceAiUsageEndpoint,
   hasAiActivity,
-  ratioPercent,
 } from '../../data-access/evidence-ai-usage';
+import { aiSpend } from '../../data-access/evidence-ai-spend';
 import { EvidenceAiProfileComponent } from '../evidence-ai-profile/evidence-ai-profile.component';
 import {
   EvidenceStackedBarComponent,
@@ -42,10 +41,10 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
 };
 
 /**
- * What the AI did in an attempt, for the professor: the policy the attempt froze, how many messages
- * and steps, the quality indicators, where the lines of the final code came from (as a stacked bar)
- * and the agent turns, each one opening its reconstruction. It describes activity; it never says
- * whether the student did anything wrong.
+ * What the AI did in an attempt, for the professor: the policy the attempt froze, what it spent (messages,
+ * turns against the limit, steps and tokens) up front, the usage profile and where the lines of the final
+ * code came from (as a stacked bar). It describes activity; it never says whether the student did anything
+ * wrong.
  */
 @Component({
   selector: 'app-evidence-ai-usage',
@@ -56,7 +55,6 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDataList,
     GenericEmptyState,
     GenericSkeleton,
     GenericStat,
@@ -66,6 +64,18 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
   template: `
     <header class="usage__head">
       <h3>{{ 'evidencePanel.aiUsage.title' | t }}</h3>
+      @if (data(); as value) {
+        @if (value.aiPolicy) {
+          <generic-badge tone="primary" size="sm" data-testid="ai-policy">
+            {{ policyText(value.aiPolicy) }}
+          </generic-badge>
+        }
+        @if (value.attemptMode) {
+          <generic-badge tone="neutral" size="sm" data-testid="attempt-mode">
+            {{ modeText(value.attemptMode) }}
+          </generic-badge>
+        }
+      }
     </header>
     @if (usage.isLoading()) {
       <generic-skeleton variant="text" [lines]="4" />
@@ -79,59 +89,51 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
         </generic-button>
       </generic-empty-state>
     } @else if (data(); as value) {
-      <div class="usage__policy">
-        @if (value.aiPolicy) {
-          <generic-badge tone="primary" size="sm" data-testid="ai-policy">
-            {{ policyText(value.aiPolicy) }}
-          </generic-badge>
-        }
-        @if (value.attemptMode) {
-          <generic-badge tone="neutral" size="sm" data-testid="attempt-mode">
-            {{ modeText(value.attemptMode) }}
-          </generic-badge>
-        }
-      </div>
       @if (!active()) {
         <generic-empty-state
           [title]="'evidencePanel.aiUsage.empty.title' | t"
           [description]="'evidencePanel.aiUsage.empty.description' | t"
         />
       } @else {
-        <app-evidence-ai-profile
-          [attemptId]="attemptId()"
-          [turns]="turns()"
-          (eventSelected)="eventSelected.emit($event)"
-        />
-        <section class="usage__stats" [attr.aria-label]="'evidencePanel.aiUsage.stats.label' | t">
-          <generic-stat
-            [label]="'evidencePanel.aiUsage.stats.messages' | t"
-            [value]="totalMessages()"
-            [hint]="messagesHint()"
-          />
-          <generic-stat
-            [label]="'evidencePanel.aiUsage.stats.steps' | t"
-            [value]="value.steps ?? 0"
-          />
-          <generic-stat
-            [label]="'evidencePanel.aiUsage.stats.tokens' | t"
-            [value]="totalTokens()"
-            [hint]="tokensHint()"
-          />
-          @if (budget(); as used) {
+        @if (spend(); as used) {
+          <section class="usage__stats" [attr.aria-label]="'evidencePanel.aiUsage.stats.label' | t">
             <generic-stat
-              data-testid="ai-budget-turns"
-              [label]="'evidencePanel.aiUsage.stats.budgetTurns' | t"
-              [value]="used.turnsUsed"
-              [of]="turnsAllowed(used.turnsMax)"
+              class="stat stat--sky"
+              icon="chat"
+              data-testid="ai-messages"
+              [label]="'evidencePanel.aiUsage.stats.messages' | t"
+              [value]="totalMessages()"
+              [hint]="messagesHint()"
+            />
+            @if (used.turnsUsed !== null) {
+              <generic-stat
+                class="stat stat--lime"
+                icon="bot"
+                data-testid="ai-budget-turns"
+                [label]="'evidencePanel.aiUsage.stats.budgetTurns' | t"
+                [value]="used.turnsUsed"
+                [of]="turnsAllowed(used.turnsMax)"
+                [bar]="used.turnsPercent"
+              />
+            }
+            <generic-stat
+              class="stat stat--pink"
+              icon="terminal"
+              data-testid="ai-steps"
+              [label]="'evidencePanel.aiUsage.stats.steps' | t"
+              [value]="used.steps"
             />
             <generic-stat
-              data-testid="ai-budget-steps"
-              [label]="'evidencePanel.aiUsage.stats.budgetSteps' | t"
-              [value]="used.stepsUsed"
+              class="stat stat--orange"
+              icon="numeric"
+              data-testid="ai-tokens"
+              [label]="'evidencePanel.aiUsage.stats.tokens' | t"
+              [value]="number(used.tokens)"
+              [hint]="tokensHint()"
             />
-          }
-        </section>
-        <generic-data-list [items]="indicators()" [columns]="3" />
+          </section>
+        }
+        <app-evidence-ai-profile [attemptId]="attemptId()" />
         @if (hasOrigin()) {
           <section
             class="usage__origin"
@@ -173,19 +175,37 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
       gap: var(--space-3);
       min-width: 0;
     }
+    .usage__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
     .usage__head h3,
     .usage__origin h4 {
       margin: 0;
     }
-    .usage__policy {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
     .usage__stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
       gap: var(--space-3);
+    }
+    /* Each figure framed and tinted in a color of the process screen, as in its summary band. */
+    .stat--sky {
+      --stat-color: var(--evidence-sky);
+    }
+    .stat--pink {
+      --stat-color: var(--evidence-pink);
+    }
+    .stat--lime {
+      --stat-color: var(--evidence-lime);
+    }
+    .stat--orange {
+      --stat-color: var(--evidence-orange);
+    }
+    .stat[class*='stat--'] {
+      --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
+      --bg-surface: color-mix(in srgb, var(--stat-color) 9%, var(--tpi-surface));
     }
     .usage__origin {
       display: grid;
@@ -214,6 +234,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
 export class EvidenceAiUsageComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The attempt whose AI activity is read. */
   readonly attemptId = input.required<string>();
@@ -223,30 +244,21 @@ export class EvidenceAiUsageComponent {
     context: new HttpContext().set(SKIP_ERROR_TOAST, true),
   }));
 
-  /** Emitted with the event a pattern of the profile points at. */
-  readonly eventSelected = output<string>();
-
   readonly data = computed(() =>
     this.usage.status() === 'error' ? undefined : this.usage.value(),
   );
   readonly active = computed(() => hasAiActivity(this.data()));
-  readonly turns = computed(() => this.data()?.turns ?? []);
   readonly origin = computed(() => codeOriginShares(this.data()?.codeOriginBreakdown));
   /** Only the origins with lines: a colour with nothing behind it would only add noise. */
   readonly visibleOrigin = computed(() => this.origin().filter(share => share.lines > 0));
   readonly hasOrigin = computed(() => this.visibleOrigin().length > 0);
 
-  /** Turns used against the teacher's budget, and steps used as a metric; nothing when the attempt has none. */
-  readonly budget = computed(() => this.data()?.aiBudget ?? undefined);
+  /** Tokens, steps and turns against the limit; null without AI activity. */
+  readonly spend = computed(() => aiSpend(this.data()));
 
   readonly totalMessages = computed(() => {
     const profiles = this.data()?.messagesByProfile;
     return (profiles?.tutor ?? 0) + (profiles?.ask ?? 0) + (profiles?.agent ?? 0);
-  });
-
-  readonly totalTokens = computed(() => {
-    const value = this.data();
-    return (value?.promptTokens ?? 0) + (value?.completionTokens ?? 0);
   });
 
   readonly messagesHint = computed(() => {
@@ -263,31 +275,9 @@ export class EvidenceAiUsageComponent {
     this.i18n.lang();
     const value = this.data();
     return this.i18n.t('evidencePanel.aiUsage.stats.tokensHint', {
-      prompt: value?.promptTokens ?? 0,
-      completion: value?.completionTokens ?? 0,
+      prompt: this.number(value?.promptTokens ?? 0),
+      completion: this.number(value?.completionTokens ?? 0),
     });
-  });
-
-  /** The conversation quality indicators; a ratio the backend did not send reads as a dash. */
-  readonly indicators = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const value = this.data();
-    const percent = (ratio: number | null | undefined): string => {
-      const result = ratioPercent(ratio);
-      return result === null ? '—' : `${result} %`;
-    };
-    const label = (key: string): string => this.i18n.t(`evidencePanel.aiUsage.indicators.${key}`);
-    return [
-      { label: label('asksSolution'), value: percent(value?.asksSolutionRatio) },
-      { label: label('reAsks'), value: value?.reAsks ?? 0 },
-      { label: label('followedByEdit'), value: value?.interleaving?.requestsFollowedByEdit ?? 0 },
-      { label: label('followedByRun'), value: value?.interleaving?.requestsFollowedByRun ?? 0 },
-      {
-        label: label('withoutActivity'),
-        value: value?.interleaving?.requestsWithoutActivity ?? 0,
-      },
-      { label: label('finalSimilarity'), value: percent(value?.finalCodeAiSimilarity) },
-    ];
   });
 
   /** One segment per origin, in the order of the legend. */
@@ -301,6 +291,11 @@ export class EvidenceAiUsageComponent {
       label: this.originLabel(share.key),
     }));
   });
+
+  /** A count in the regional format of the user. */
+  number(value: number): string {
+    return this.regionalFormat.number(value);
+  }
 
   /** Tone of an origin: the colour of its segment and of its legend swatch. */
   originTone(key: CodeOriginKey): Tone {

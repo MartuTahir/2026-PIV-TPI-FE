@@ -4607,7 +4607,6 @@
         "insertion": "Inserted block",
         "absence": "Away from the app",
         "summary": "Away from the app in total: {{ away }} over {{ absences }} departures. Pastes or inserted blocks: {{ insertions }}.",
-        "absencesTitle": "Departures from the app",
         "insertionsTitle": "Pastes and inserted blocks",
         "duration": "{{ minutes }} min {{ seconds }} s",
         "absenceLine": "{{ time }}: {{ duration }} away from the app",
@@ -4622,12 +4621,10 @@
         },
         "columns": {
           "when": "When",
-          "duration": "Away from the app",
           "kind": "Type",
           "file": "File",
           "lines": "Lines"
         },
-        "stillAway": "{{ duration }}, up to the last event read",
         "kindPaste": "Paste",
         "kindInsertion": "Inserted block"
       },
@@ -4657,16 +4654,7 @@
         "tokens": "Tokens",
         "tokensHint": "In {{ prompt }} · Out {{ completion }}",
         "budgetTurns": "Turns used / allowed",
-        "budgetSteps": "Steps used",
         "budgetOf": "/ {{ max }}"
-      },
-      "indicators": {
-        "asksSolution": "Requests for the solution",
-        "reAsks": "Repeated questions",
-        "followedByEdit": "Requests followed by an edit",
-        "followedByRun": "Requests followed by a run",
-        "withoutActivity": "Requests with no activity after",
-        "finalSimilarity": "Similarity of the final code to the AI output"
       },
       "bar": {
         "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
@@ -4686,7 +4674,6 @@
       },
       "turns": {
         "title": "Agent turns",
-        "item": "Turn at {{ time }} · {{ steps }} steps",
         "reasons": {
           "end": "finished",
           "cap": "hit the cap",
@@ -4761,9 +4748,6 @@
       "loadError": "The AI usage profile could not be loaded.",
       "patterns": {
         "title": "Usage patterns",
-        "turnsOf": "Turns behind \"{{ pattern }}\"",
-        "noTurns": "This pattern has no associated turns.",
-        "turnFallback": "Turn {{ id }}",
         "codes": {
           "FULL_DELEGATION": "Full delegation",
           "ITERATIVE_BUILDING": "Iterative building",
@@ -4779,8 +4763,7 @@
           "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
           "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
           "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
-        },
-        "turnQuestion": "“{{ question }}”"
+        }
       },
       "feedback": {
         "strengths": "Strengths",
@@ -4804,47 +4787,6 @@
           "HIT_LIMITS": "Hit the policy or solution-filter limits {{ count }} times.",
           "NO_AI_USED": "Did not use the assistant in this attempt."
         }
-      },
-      "groups": {
-        "beforeAsking": {
-          "title": "Before asking",
-          "priorActivity": "Turns with prior own activity"
-        },
-        "quality": {
-          "title": "Request quality",
-          "avgChars": "Average length (characters)",
-          "withError": "With error or trace",
-          "withCodeReference": "With code reference",
-          "withContext": "With attached context",
-          "planLike": "Plan-like requests"
-        },
-        "iteration": {
-          "title": "Iteration",
-          "cycles": "Answer, own work, new request cycles",
-          "reAsks": "Re-asks",
-          "withoutFollowup": "Answers without follow-up"
-        },
-        "ownership": {
-          "title": "Ownership",
-          "similarity": "Similarity of the final code to what the AI said",
-          "editedAfter": "Changes edited after being applied"
-        },
-        "verification": {
-          "title": "Verification",
-          "followedByRun": "AI changes followed by an own run",
-          "testsImproved": "Times the tests improved after editing"
-        },
-        "limits": {
-          "title": "Limits",
-          "policyDenials": "Requests denied by the policy",
-          "solutionRequests": "Solution requests",
-          "guardActions": "Answers trimmed by the filter"
-        }
-      },
-      "verdict": {
-        "kicker": "Main pattern",
-        "showTurns": "Show turns",
-        "strengthLabel": "Strength of \"{{ pattern }}\": {{ percent }} %"
       },
       "metrics": {
         "title": "Key metrics",
@@ -4890,10 +4832,6 @@
           "rejected": "Rejected",
           "reverted": "Reverted"
         }
-      },
-      "detail": {
-        "title": "Show detail",
-        "empty": "No data"
       }
     }
   },

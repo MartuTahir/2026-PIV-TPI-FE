@@ -52,9 +52,10 @@ const MAX_PAGES = 40;
 
 /**
  * How the code of the attempt grew and when the student was away: a running line count with the pastes and
- * the blocks inserted at once marked on it, and the absences from the app with their duration and total.
- * It reads only the five event types it needs. It describes the timing; it never says that being away or
- * pasting was wrong.
+ * the blocks inserted at once marked on it, the absences from the app shaded on it, their total in one line
+ * and the pastes listed below. The absences one by one are already in the process, so they are not listed
+ * here. It reads only the five event types it needs. It describes the timing; it never says that being away
+ * or pasting was wrong.
  */
 @Component({
   selector: 'app-evidence-work-profile',
@@ -72,7 +73,7 @@ const MAX_PAGES = 40;
   template: `
     <header class="work__head">
       <h3>{{ 'evidencePanel.integrity.work.title' | t }}</h3>
-      <app-evidence-info-hint [text]="'evidencePanel.integrity.work.note' | t" />
+      <app-evidence-info-hint [text]="hint()" />
     </header>
     @if (failed()) {
       <generic-empty-state
@@ -107,39 +108,22 @@ const MAX_PAGES = 40;
           [options]="options()"
           (pointSelected)="onPoint($event)"
         />
-        <p class="work__legend">{{ 'evidencePanel.integrity.work.legend' | t }}</p>
       }
-      <div class="work__lists">
-        @if (absences().length > 0) {
-          <section>
-            <h4>{{ 'evidencePanel.integrity.work.absencesTitle' | t }}</h4>
-            <generic-table
-              [caption]="'evidencePanel.integrity.work.absencesTitle' | t"
-              [columns]="absenceColumns()"
-              [rows]="absenceRows()"
-              rowKey="id"
-              [compact]="true"
-              [searchable]="false"
-              [pageSize]="6"
-            />
-          </section>
-        }
-        @if (insertions().length > 0) {
-          <section>
-            <h4>{{ 'evidencePanel.integrity.work.insertionsTitle' | t }}</h4>
-            <generic-table
-              [caption]="'evidencePanel.integrity.work.insertionsTitle' | t"
-              [columns]="insertionColumns()"
-              [rows]="insertionRows()"
-              rowKey="id"
-              [compact]="true"
-              [searchable]="false"
-              [pageSize]="6"
-              (rowClick)="onInsertionRow($event)"
-            />
-          </section>
-        }
-      </div>
+      @if (insertions().length > 0) {
+        <section class="work__insertions">
+          <h4>{{ 'evidencePanel.integrity.work.insertionsTitle' | t }}</h4>
+          <generic-table
+            [caption]="'evidencePanel.integrity.work.insertionsTitle' | t"
+            [columns]="insertionColumns()"
+            [rows]="insertionRows()"
+            rowKey="id"
+            [compact]="true"
+            [searchable]="false"
+            [pageSize]="6"
+            (rowClick)="onInsertionRow($event)"
+          />
+        </section>
+      }
       @if (truncated()) {
         <generic-callout tone="warning">
           {{ 'evidencePanel.integrity.work.truncated' | t }}
@@ -163,33 +147,14 @@ const MAX_PAGES = 40;
     h4 {
       margin: 0;
     }
-    .work__legend {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
     .work__summary {
       margin: 0;
       font-weight: 600;
     }
-    .work__lists {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: var(--space-3);
-    }
-    .work__lists section {
+    .work__insertions {
       display: grid;
       gap: var(--space-1);
-      align-content: start;
       min-width: 0;
-    }
-    .work__list {
-      display: grid;
-      gap: var(--space-1);
-      margin: 0;
-      padding-left: var(--space-5);
-      max-height: 12rem;
-      overflow-y: auto;
-      font-size: var(--fs-small);
     }
   `,
 })
@@ -222,6 +187,11 @@ export class EvidenceWorkProfileComponent {
       absence: this.i18n.t('evidencePanel.integrity.work.absence'),
       time: atMs => formatEvidenceTick(new Date(atMs).toISOString(), this.regionalFormat),
     });
+  });
+  /** What the chart shows and how to read it, for the "i" next to the title. */
+  readonly hint = computed(() => {
+    this.i18n.lang();
+    return `${this.i18n.t('evidencePanel.integrity.work.note')} ${this.i18n.t('evidencePanel.integrity.work.legend')}`;
   });
   /** The chart only draws when some line was added; all-zero points would only show empty axes. */
   readonly hasChart = computed(() => this.points().some(point => point.lines > 0));
@@ -292,17 +262,7 @@ export class EvidenceWorkProfileComponent {
     return this.i18n.t('evidencePanel.integrity.work.duration', { minutes, seconds });
   }
 
-  /** The columns of the two tables, with their translated headers. */
-  readonly absenceColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t(`evidencePanel.integrity.work.columns.${key}`);
-    return [
-      { key: 'when', header: header('when') },
-      { key: 'duration', header: header('duration'), align: 'right' },
-    ];
-  });
-
+  /** The columns of the pastes table, with their translated headers. */
   readonly insertionColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string =>
@@ -313,20 +273,6 @@ export class EvidenceWorkProfileComponent {
       { key: 'file', header: header('file') },
       { key: 'lines', header: header('lines'), align: 'right' },
     ];
-  });
-
-  readonly absenceRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return this.absences().map(absence => ({
-      id: String(absence.fromMs),
-      when: this.timeText(absence.fromMs),
-      duration:
-        absence.toMs === null
-          ? this.i18n.t('evidencePanel.integrity.work.stillAway', {
-              duration: this.durationText(absence.durationMs),
-            })
-          : this.durationText(absence.durationMs),
-    }));
   });
 
   readonly insertionRows = computed<GenericTableRow[]>(() => {

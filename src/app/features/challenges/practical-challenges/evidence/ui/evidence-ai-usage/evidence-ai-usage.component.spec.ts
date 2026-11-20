@@ -80,29 +80,35 @@ describe('EvidenceAiUsageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  it('renders the contract 09 example: policy, mode, counts and indicators', async () => {
+  it('renders the contract 09 example: policy, mode and what the AI spent, first', async () => {
     const root = await answer(USAGE);
 
     expect(root.querySelector('[data-testid="ai-policy"]')?.textContent).toContain('Asistido');
     expect(root.querySelector('[data-testid="attempt-mode"]')?.textContent).toContain('Práctica');
-    const text = root.textContent ?? '';
-    expect(text).toContain('Consulta 14');
-    expect(text).toContain('Entrada 11200');
-    expect(text).toContain('21 %');
-    expect(text).toContain('18 %');
-    expect(text).toContain('rechazó 1 pedidos');
+    expect(root.querySelector('[data-testid="ai-messages"]')?.textContent).toContain('Consulta 14');
+    expect(root.querySelector('[data-testid="ai-steps"]')?.textContent).toContain('14');
+    const tokens = root.querySelector('[data-testid="ai-tokens"]')?.textContent ?? '';
+    expect(tokens).toMatch(/13[.,]?500/);
+    expect(tokens).toMatch(/Entrada 11[.,]?200/);
+    expect(root.textContent).toContain('rechazó 1 pedidos');
   });
 
-  it('shows turns used against the allowed ones and steps as plain data', async () => {
+  it('leaves out the conversation indicators', async () => {
+    const root = await answer(USAGE);
+
+    expect(root.querySelector('generic-data-list')).toBeNull();
+    expect(root.textContent).not.toContain('Repreguntas');
+  });
+
+  it('shows turns used against the allowed ones, and the steps of the budget once', async () => {
     const root = await answer({
       ...USAGE,
       ai_budget: { turns_used: 3, turns_max: 5, steps_used: 120 },
     });
 
     expect(root.querySelector('[data-testid="ai-budget-turns"]')?.textContent).toMatch(/3\s*\/ 5/);
-    const steps = root.querySelector('[data-testid="ai-budget-steps"]')?.textContent ?? '';
-    expect(steps).toContain('120');
-    expect(root.querySelector('[data-testid="ai-budget-steps"] .tpi-of')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-steps"]')?.textContent).toContain('120');
+    expect(root.querySelectorAll('[data-testid="ai-steps"]').length).toBe(1);
   });
 
   it('shows only the turns used when they are unlimited', async () => {
@@ -120,7 +126,7 @@ describe('EvidenceAiUsageComponent', () => {
     const root = await answer(USAGE);
 
     expect(root.querySelector('[data-testid="ai-budget-turns"]')).toBeNull();
-    expect(root.querySelector('[data-testid="ai-budget-steps"]')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-steps"]')?.textContent).toContain('14');
   });
 
   it('draws the code origin as a stacked bar with the lines of each origin', async () => {

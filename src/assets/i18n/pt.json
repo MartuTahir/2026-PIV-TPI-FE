@@ -4607,7 +4607,6 @@
         "insertion": "Bloco inserido",
         "absence": "Fora do app",
         "summary": "Fora do app no total: {{ away }} em {{ absences }} saídas. Colagens ou blocos inseridos: {{ insertions }}.",
-        "absencesTitle": "Saídas do app",
         "insertionsTitle": "Colagens e blocos inseridos",
         "duration": "{{ minutes }} min {{ seconds }} s",
         "absenceLine": "{{ time }}: {{ duration }} fora do app",
@@ -4622,12 +4621,10 @@
         },
         "columns": {
           "when": "Quando",
-          "duration": "Fora do app",
           "kind": "Tipo",
           "file": "Arquivo",
           "lines": "Linhas"
         },
-        "stillAway": "{{ duration }}, até o último evento lido",
         "kindPaste": "Colagem",
         "kindInsertion": "Bloco inserido"
       },
@@ -4657,16 +4654,7 @@
         "tokens": "Tokens",
         "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}",
         "budgetTurns": "Turnos usados / permitidos",
-        "budgetSteps": "Passos usados",
         "budgetOf": "/ {{ max }}"
-      },
-      "indicators": {
-        "asksSolution": "Pedidos da solução",
-        "reAsks": "Perguntas repetidas",
-        "followedByEdit": "Pedidos seguidos de uma edição",
-        "followedByRun": "Pedidos seguidos de uma execução",
-        "withoutActivity": "Pedidos sem atividade depois",
-        "finalSimilarity": "Semelhança do código final com o que a IA disse"
       },
       "bar": {
         "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
@@ -4686,7 +4674,6 @@
       },
       "turns": {
         "title": "Turnos do agente",
-        "item": "Turno de {{ time }} · {{ steps }} passos",
         "reasons": {
           "end": "terminou",
           "cap": "atingiu o limite",
@@ -4761,9 +4748,6 @@
       "loadError": "Não foi possível carregar o perfil de uso da IA.",
       "patterns": {
         "title": "Padrões de uso",
-        "turnsOf": "Turnos que justificam \"{{ pattern }}\"",
-        "noTurns": "Este padrão não tem turnos associados.",
-        "turnFallback": "Turno {{ id }}",
         "codes": {
           "FULL_DELEGATION": "Delegação total",
           "ITERATIVE_BUILDING": "Construção iterativa",
@@ -4779,8 +4763,7 @@
           "CONCEPTUAL_CONSULTATION": "Usou a IA para entender conceitos e escreveu o código por conta própria.",
           "TRIAL_AND_ERROR": "Testou e corrigiu muitas vezes, apoiando-se na IA para superar erros.",
           "LIMIT_PUSHING": "Insistiu em pedidos que a política ou o filtro da IA bloquearam."
-        },
-        "turnQuestion": "“{{ question }}”"
+        }
       },
       "feedback": {
         "strengths": "Pontos fortes",
@@ -4804,47 +4787,6 @@
           "HIT_LIMITS": "Esbarrou {{ count }} vezes nos limites da política ou do filtro de soluções.",
           "NO_AI_USED": "Não usou o assistente nesta tentativa."
         }
-      },
-      "groups": {
-        "beforeAsking": {
-          "title": "Antes de perguntar",
-          "priorActivity": "Turnos com atividade própria prévia"
-        },
-        "quality": {
-          "title": "Qualidade do pedido",
-          "avgChars": "Tamanho médio (caracteres)",
-          "withError": "Com erro ou traço",
-          "withCodeReference": "Com referência ao código",
-          "withContext": "Com contexto anexado",
-          "planLike": "Pedidos em forma de plano"
-        },
-        "iteration": {
-          "title": "Iteração",
-          "cycles": "Ciclos resposta, trabalho próprio, novo pedido",
-          "reAsks": "Repetições de pergunta",
-          "withoutFollowup": "Respostas sem acompanhamento"
-        },
-        "ownership": {
-          "title": "Apropriação",
-          "similarity": "Semelhança do código final com o que a IA disse",
-          "editedAfter": "Mudanças editadas depois de aplicadas"
-        },
-        "verification": {
-          "title": "Verificação",
-          "followedByRun": "Mudanças da IA seguidas de uma execução própria",
-          "testsImproved": "Vezes em que os testes melhoraram após editar"
-        },
-        "limits": {
-          "title": "Limites",
-          "policyDenials": "Pedidos negados pela política",
-          "solutionRequests": "Pedidos da solução",
-          "guardActions": "Respostas cortadas pelo filtro"
-        }
-      },
-      "verdict": {
-        "kicker": "Padrão principal",
-        "showTurns": "Ver turnos",
-        "strengthLabel": "Intensidade de «{{ pattern }}»: {{ percent }} %"
       },
       "metrics": {
         "title": "Indicadores-chave",
@@ -4890,10 +4832,6 @@
           "rejected": "Rejeitadas",
           "reverted": "Revertidas"
         }
-      },
-      "detail": {
-        "title": "Ver detalhe",
-        "empty": "Sem dados"
       }
     }
   },

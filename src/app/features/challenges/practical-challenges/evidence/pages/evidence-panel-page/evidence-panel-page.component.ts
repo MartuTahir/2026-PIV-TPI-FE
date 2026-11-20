@@ -427,13 +427,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
               </header>
               @if (activeTab() === 'origin') {
-                <div class="origin-grid">
-                  <app-evidence-provenance [attemptId]="data.attemptId" />
-                  <app-evidence-ai-usage
-                    [attemptId]="data.attemptId"
-                    (eventSelected)="onTelemetryReference($event)"
-                  />
-                </div>
+                <!-- Each reading at full width, one under the other, the build-up of the code last. -->
+                <app-evidence-provenance [attemptId]="data.attemptId" />
+                <app-evidence-ai-usage [attemptId]="data.attemptId" />
                 <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"
@@ -497,13 +493,6 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       display: grid;
       gap: var(--page-gap);
       min-width: 0;
-    }
-    /* Origen y proceso: the two attempt-wide readings side by side when they fit, the build-up below. */
-    .origin-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-      gap: var(--space-4);
-      align-items: start;
     }
     .evidence-tab[hidden] {
       display: none;

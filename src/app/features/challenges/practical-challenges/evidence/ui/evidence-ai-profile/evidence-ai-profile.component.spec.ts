@@ -71,25 +71,10 @@ const PROFILE = {
   ],
 };
 
-const TURN = {
-  turn_id: 'turn-1',
-  started_at: '2026-11-09T12:00:00Z',
-  reason: 'end',
-  steps: [
-    {
-      step_id: 's1',
-      at: '2026-11-09T12:00:04Z',
-      intent_label: 'asks_solution',
-      tool_calls: [{ tool_call_id: 'c1', tool_name: 'apply_patch', path: 'src/Main.java' }],
-    },
-  ],
-};
-
 describe('EvidenceAiProfileComponent', () => {
   let fixture: ComponentFixture<EvidenceAiProfileComponent>;
   let http: HttpTestingController;
   const profileUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-usage/profile';
-  const turnUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-turns/turn-1';
 
   const settle = async (): Promise<void> => {
     for (let round = 0; round < 3; round++) {
@@ -110,9 +95,6 @@ describe('EvidenceAiProfileComponent', () => {
     fixture = TestBed.createComponent(EvidenceAiProfileComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.componentRef.setInput('attemptId', 'a1');
-    fixture.componentRef.setInput('turns', [
-      { turnId: 'turn-1', startedAt: '2026-11-09T12:00:00Z', steps: 3, reason: 'end' },
-    ]);
   });
   afterEach(() => {
     try {
@@ -136,26 +118,21 @@ describe('EvidenceAiProfileComponent', () => {
     return root();
   };
 
-  it('shows the strongest pattern as the verdict and the others as chips', async () => {
+  it('lists the patterns in one line, the strongest first, with their meaning behind the info', async () => {
     await answer(PROFILE);
 
-    const verdict = root().querySelector('[data-testid="ai-verdict"]');
-    expect(verdict?.querySelector('[data-testid="ai-verdict-title"]')?.textContent).toContain(
-      'Delegación total',
-    );
-    expect(verdict?.querySelector('[data-testid="ai-verdict-why"]')?.textContent).toContain(
-      'resolviera la consigna',
-    );
-    expect(verdict?.querySelector('[data-testid="ai-verdict-strength"]')?.textContent).toContain(
-      '82 %',
-    );
-    expect(verdict?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toContain(
-      '82',
-    );
-    const chips = Array.from(root().querySelectorAll('[data-testid="ai-patterns"] li'));
-    expect(chips.length).toBe(1);
-    expect(chips[0].textContent).toContain('Prueba y error');
-    expect(chips[0].textContent).toContain('40 %');
+    const line = root().querySelector('[data-testid="ai-verdict"]');
+    const badges = Array.from(line?.querySelectorAll('[data-pattern]') ?? []);
+    expect(badges.map(badge => badge.getAttribute('data-pattern'))).toEqual([
+      'FULL_DELEGATION',
+      'TRIAL_AND_ERROR',
+    ]);
+    expect(badges[0].textContent).toContain('Delegación total · 82 %');
+    expect(badges[0].getAttribute('data-main')).toBe('true');
+    expect(badges[1].textContent).toContain('Prueba y error · 40 %');
+    expect(fixture.componentInstance.explanations()).toContain('resolviera la consigna');
+    expect(line?.querySelector('[role="progressbar"]')).toBeNull();
+    expect(root().querySelector('generic-disclosure')).toBeNull();
   });
 
   it('paints the four key metrics with their state', async () => {
@@ -262,67 +239,6 @@ describe('EvidenceAiProfileComponent', () => {
     expect(root().querySelector('[data-testid="ai-strengths"]')?.textContent).toContain(
       'Incluyó contexto en sus pedidos',
     );
-  });
-
-  it('keeps the detail collapsed and leaves out the zeros', async () => {
-    await answer(PROFILE);
-
-    const text = root().querySelector('[data-testid="ai-detail"]')?.textContent ?? '';
-    expect(text).toContain('Ver detalle');
-    expect(text).toContain('Respuestas recortadas por el filtro');
-    expect(text).toContain('Repreguntas');
-    expect(text).not.toContain('Veces que mejoraron los tests');
-    expect(text).not.toContain('Cambios revertidos');
-    const keys = Array.from(root().querySelectorAll('[data-group]'), el =>
-      el.getAttribute('data-group'),
-    );
-    expect(keys).toEqual(['beforeAsking', 'quality', 'iteration', 'ownership', 'limits']);
-  });
-
-  it('says there is no data when every detail indicator is zero', async () => {
-    await answer({
-      ...PROFILE,
-      indicators: { prompts_total: 2, intents: { asks_solution: 1 } },
-    });
-
-    expect(root().querySelector('[data-testid="ai-detail-empty"]')?.textContent).toContain(
-      'Sin datos',
-    );
-    expect(root().querySelector('[data-group]')).toBeNull();
-  });
-
-  it('lists the turns of a pattern on click and opens the reconstruction of one', async () => {
-    await answer(PROFILE);
-    expect(root().querySelector('[data-testid="ai-pattern-turns"]')).toBeNull();
-
-    root().querySelector<HTMLElement>('[data-pattern="FULL_DELEGATION"]')?.click();
-    await settle();
-
-    const turns = root().querySelectorAll('[data-testid="ai-pattern-turns"] [data-turn]');
-    expect(Array.from(turns, el => el.getAttribute('data-turn'))).toEqual(['turn-1', 'turn-3']);
-    // turn-1 se nombra por su hora; turn-3 no está en la lista de uso y usa un id corto.
-    expect(turns[0].textContent).toContain('2026-11-09T12:00:00Z');
-    expect(turns[1].textContent).toContain('turn-3');
-
-    root().querySelector<HTMLElement>('[data-turn="turn-1"]')?.click();
-    fixture.detectChanges();
-    TestBed.tick();
-    http.expectOne(turnUrl).flush(TURN);
-    await settle();
-
-    expect(root().querySelector('app-evidence-ai-turn')?.textContent).toContain('Editó');
-  });
-
-  it('clicking the selected pattern again closes its turns', async () => {
-    await answer(PROFILE);
-
-    root().querySelector<HTMLElement>('[data-pattern="TRIAL_AND_ERROR"]')?.click();
-    await settle();
-    expect(root().querySelector('[data-testid="ai-pattern-turns"]')).not.toBeNull();
-
-    root().querySelector<HTMLElement>('[data-pattern="TRIAL_AND_ERROR"]')?.click();
-    await settle();
-    expect(root().querySelector('[data-testid="ai-pattern-turns"]')).toBeNull();
   });
 
   it('is hidden when the backend answers 404', async () => {

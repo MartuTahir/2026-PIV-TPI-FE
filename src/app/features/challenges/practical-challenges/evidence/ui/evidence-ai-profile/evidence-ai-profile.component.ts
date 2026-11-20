@@ -1,23 +1,12 @@
 import { HttpContext } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDataList,
-  GenericDisclosure,
   GenericIcon,
-  GenericProgress,
   GenericStat,
-  type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
@@ -26,13 +15,12 @@ import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.inter
 import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import {
   changeParts,
-  detailGroups,
   intentParts,
   METRIC_TONES,
   type MetricState,
   profileMetrics,
 } from '../../data-access/evidence-ai-profile-view';
-import { AiTurnSummary, evidenceAiUsageProfileEndpoint } from '../../data-access/evidence-ai-usage';
+import { evidenceAiUsageProfileEndpoint } from '../../data-access/evidence-ai-usage';
 import {
   AiProfileFeedback,
   AiProfilePattern,
@@ -44,7 +32,7 @@ import {
   sortedPatterns,
 } from '../../data-access/evidence-ai-usage-profile';
 import { EvidenceAiBreakdownComponent } from '../evidence-ai-breakdown/evidence-ai-breakdown.component';
-import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
+import { EvidenceInfoHintComponent } from '../evidence-info-hint/evidence-info-hint.component';
 
 /** A key metric ready to paint: the figure, what it measures and how it reads. */
 interface MetricTile {
@@ -55,34 +43,23 @@ interface MetricTile {
   readonly state: MetricState;
 }
 
-/** A group of detail rows under its own heading. */
-interface DetailBlock {
-  readonly key: string;
-  readonly items: GenericDataItem[];
-}
-
-const SHORT_ID = 8;
-const PERCENT = 100;
 const DECIMALS = 10;
 
 /**
- * The usage profile of an attempt for the professor, summary first: a verdict (the strongest
- * pattern of use, explained in one line, with the others as chips that list the turns behind each
- * one), four key metrics, two stacked breakdowns, the feedback in two columns and, collapsed, the
- * remaining indicators without the zeros. It describes how the AI was used; it never grades. It
- * stays hidden when the backend has no profile (404) or says it is not available.
+ * The usage profile of an attempt for the professor: the patterns of use in one line (the strongest
+ * first, what each means behind the "i"), four key metrics, two stacked breakdowns and the feedback in
+ * two columns. It describes how the AI was used; it never grades. It stays hidden when the backend has
+ * no profile (404) or says it is not available.
  */
 @Component({
   selector: 'app-evidence-ai-profile',
   imports: [
     EvidenceAiBreakdownComponent,
-    EvidenceAiTurnComponent,
+    EvidenceInfoHintComponent,
+    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDataList,
-    GenericDisclosure,
     GenericIcon,
-    GenericProgress,
     GenericStat,
     TPipe,
   ],
@@ -99,99 +76,30 @@ const DECIMALS = 10;
       <section class="profile" data-testid="ai-profile" aria-labelledby="ai-profile-title">
         <header class="profile__head">
           <h4 id="ai-profile-title">{{ 'evidencePanel.aiProfile.title' | t }}</h4>
-          <p class="profile__note">{{ 'evidencePanel.aiProfile.note' | t }}</p>
+          <app-evidence-info-hint [text]="'evidencePanel.aiProfile.note' | t" />
         </header>
 
-        @if (headline(); as main) {
-          <article class="verdict" data-testid="ai-verdict" aria-labelledby="ai-verdict-title">
-            <p class="verdict__kicker">{{ 'evidencePanel.aiProfile.verdict.kicker' | t }}</p>
-            <h5 id="ai-verdict-title" class="verdict__title" data-testid="ai-verdict-title">
-              {{ patternText(main) }}
-            </h5>
-            @if (explanation(main); as why) {
-              <p class="verdict__why" data-testid="ai-verdict-why">{{ why }}</p>
-            }
-            <div class="verdict__meter">
-              <generic-progress
-                [value]="strengthPercent(main)"
-                [max]="100"
-                tone="primary"
-                size="sm"
-                [ariaLabel]="strengthLabel(main)"
-              />
-              <span class="verdict__strength" data-testid="ai-verdict-strength">
-                {{ strengthText(main) }}
-              </span>
-            </div>
-            <div class="verdict__actions">
-              <generic-button
-                size="sm"
-                [variant]="selectedPattern() === main.code ? 'primary' : 'secondary'"
-                [attr.aria-pressed]="selectedPattern() === main.code"
-                [attr.data-pattern]="main.code"
-                (click)="selectPattern(main.code)"
-              >
-                {{ 'evidencePanel.aiProfile.verdict.showTurns' | t }}
-              </generic-button>
-            </div>
-            @if (others().length > 0) {
-              <div class="verdict__others">
-                <h5 class="profile__label">
-                  {{ 'evidencePanel.aiProfile.patterns.title' | t }}
-                </h5>
-                <ul class="profile__chips" data-testid="ai-patterns">
-                  @for (pattern of others(); track pattern.code) {
-                    <li>
-                      <generic-button
-                        size="sm"
-                        [variant]="selectedPattern() === pattern.code ? 'primary' : 'secondary'"
-                        [attr.aria-pressed]="selectedPattern() === pattern.code"
-                        [attr.data-pattern]="pattern.code"
-                        (click)="selectPattern(pattern.code)"
-                      >
-                        {{ patternText(pattern) }} · {{ strengthText(pattern) }}
-                      </generic-button>
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
-          </article>
-          @if (selected(); as pattern) {
-            <div class="profile__turns" data-testid="ai-pattern-turns">
-              <p class="profile__note">
-                {{
-                  'evidencePanel.aiProfile.patterns.turnsOf' | t: { pattern: patternText(pattern) }
-                }}
-              </p>
-              @if ((pattern.turnIds ?? []).length === 0) {
-                <p class="profile__note">{{ 'evidencePanel.aiProfile.patterns.noTurns' | t }}</p>
-              } @else {
-                <ul>
-                  @for (turnId of pattern.turnIds; track turnId) {
-                    <li>
-                      <generic-button
-                        variant="quiet"
-                        size="sm"
-                        [attr.aria-pressed]="openTurn() === turnId"
-                        [attr.data-turn]="turnId"
-                        (click)="toggleTurn(turnId)"
-                      >
-                        {{ turnLabel(turnId) }}
-                      </generic-button>
-                      @if (openTurn() === turnId) {
-                        <app-evidence-ai-turn
-                          [attemptId]="attemptId()"
-                          [turnId]="turnId"
-                          (eventSelected)="eventSelected.emit($event)"
-                        />
-                      }
-                    </li>
-                  }
-                </ul>
+        @if (patterns().length > 0) {
+          <div class="patterns" data-testid="ai-verdict">
+            <span class="profile__label">{{ 'evidencePanel.aiProfile.patterns.title' | t }}</span>
+            <ul class="patterns__list" data-testid="ai-patterns">
+              @for (pattern of patterns(); track pattern.code; let first = $first) {
+                <li>
+                  <generic-badge
+                    size="sm"
+                    [tone]="first ? 'primary' : 'neutral'"
+                    [attr.data-pattern]="pattern.code"
+                    [attr.data-main]="first"
+                  >
+                    {{ patternText(pattern) }} · {{ strengthText(pattern) }}
+                  </generic-badge>
+                </li>
               }
-            </div>
-          }
+            </ul>
+            @if (explanations(); as why) {
+              <app-evidence-info-hint [text]="why" />
+            }
+          </div>
         }
 
         <section class="profile__block" aria-labelledby="ai-metrics-title">
@@ -267,27 +175,6 @@ const DECIMALS = 10;
             }
           </div>
         }
-
-        <generic-disclosure
-          density="compact"
-          [title]="'evidencePanel.aiProfile.detail.title' | t"
-          data-testid="ai-detail"
-        >
-          @if (detail().length === 0) {
-            <p class="profile__note" data-testid="ai-detail-empty">
-              {{ 'evidencePanel.aiProfile.detail.empty' | t }}
-            </p>
-          } @else {
-            <div class="detail">
-              @for (block of detail(); track block.key) {
-                <section class="detail__group" [attr.data-group]="block.key">
-                  <h5 class="profile__label">{{ groupTitle(block.key) }}</h5>
-                  <generic-data-list [items]="block.items" [columns]="1" />
-                </section>
-              }
-            </div>
-          }
-        </generic-disclosure>
       </section>
     }
   `,
@@ -297,10 +184,7 @@ const DECIMALS = 10;
       min-width: 0;
     }
     .profile,
-    .profile__block,
-    .profile__turns,
-    .profile__head,
-    .detail__group {
+    .profile__block {
       display: grid;
       gap: var(--space-2);
       min-width: 0;
@@ -308,64 +192,33 @@ const DECIMALS = 10;
     .profile {
       gap: var(--space-4);
     }
+    .profile__head,
+    .patterns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
     .profile h4,
     .profile h5,
     .profile p {
       margin: 0;
-    }
-    .profile__note {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
     }
     .profile__label {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
       font-weight: 600;
     }
-    .verdict {
-      display: grid;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-inline-start: 4px solid var(--tpi-accent);
-      border-radius: var(--radius-md);
-    }
-    .verdict__kicker {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .verdict__title {
-      font-size: var(--fs-large);
-    }
-    .verdict__meter {
-      display: grid;
-      grid-template-columns: minmax(0, 14rem) auto;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .verdict__strength {
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-    }
-    .verdict__others {
-      display: grid;
-      gap: var(--space-1);
-    }
-    .profile__chips,
-    .profile__turns ul,
+    .patterns__list,
     .feedback ul {
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    .profile__chips {
+    .patterns__list {
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);
-    }
-    .profile__turns ul {
-      display: grid;
-      gap: var(--space-1);
     }
     .metrics {
       display: grid;
@@ -399,11 +252,6 @@ const DECIMALS = 10;
     .feedback__icon--warn {
       color: var(--tpi-warning);
     }
-    .detail {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: var(--space-3);
-    }
   `,
 })
 export class EvidenceAiProfileComponent {
@@ -412,19 +260,11 @@ export class EvidenceAiProfileComponent {
 
   /** The attempt whose usage profile is read. */
   readonly attemptId = input.required<string>();
-  /** The turns the usage read lists, to name each turn of a pattern by its question or its time. */
-  readonly turns = input<readonly AiTurnSummary[]>([]);
-  /** Emitted with the event a tool row of an open turn points at. */
-  readonly eventSelected = output<string>();
 
   readonly profile = this.http.resource<AiUsageProfile>(() => ({
     url: evidenceAiUsageProfileEndpoint(this.attemptId()),
     context: new HttpContext().set(SKIP_ERROR_TOAST, true),
   }));
-
-  /** The pattern whose turns are listed, and the turn whose reconstruction is open. */
-  readonly selectedPattern = signal<string | null>(null);
-  readonly openTurn = signal<string | null>(null);
 
   /** A missing profile (404) is not a failure: the block is simply not shown. */
   readonly failed = computed(() => {
@@ -438,12 +278,17 @@ export class EvidenceAiProfileComponent {
     return isProfileAvailable(value) ? value : undefined;
   });
 
+  /** The patterns of use, the strongest first. */
   readonly patterns = computed(() => sortedPatterns(this.data()));
-  /** The strongest pattern is the verdict; the rest are secondary chips. */
-  readonly headline = computed(() => this.patterns()[0] ?? null);
-  readonly others = computed(() => this.patterns().slice(1));
-  readonly selected = computed(
-    () => this.patterns().find(pattern => pattern.code === this.selectedPattern()) ?? null,
+  /** What each known pattern means, one after the other, for the "i" next to them; empty when none is known. */
+  readonly explanations = computed(() =>
+    this.patterns()
+      .map(pattern => {
+        const why = this.explanation(pattern);
+        return why ? `${this.patternText(pattern)}: ${why}` : '';
+      })
+      .filter(line => line.length > 0)
+      .join(' '),
   );
   readonly strengths = computed(() => feedbackOfKind(this.data(), 'STRENGTH'));
   readonly improvements = computed(() => feedbackOfKind(this.data(), 'IMPROVE'));
@@ -504,25 +349,8 @@ export class EvidenceAiProfileComponent {
     ];
   });
 
-  /** The collapsed detail: only the rows with a value; empty when every group is zero. */
-  readonly detail = computed<DetailBlock[]>(() => {
-    this.i18n.lang();
-    return detailGroups(this.data()?.indicators).map(group => ({
-      key: group.key,
-      items: group.rows.map(row => ({
-        label: this.i18n.t(`evidencePanel.aiProfile.groups.${group.key}.${row.key}`),
-        value: row.percent ? percentText(row.value) : Math.round(row.value * DECIMALS) / DECIMALS,
-      })),
-    }));
-  });
-
   tone(state: MetricState): (typeof METRIC_TONES)[MetricState] {
     return METRIC_TONES[state];
-  }
-
-  groupTitle(key: string): string {
-    this.i18n.lang();
-    return this.i18n.t(`evidencePanel.aiProfile.groups.${key}.title`);
   }
 
   /** The pattern in words; a code this screen does not know is shown as the backend sent it. */
@@ -543,53 +371,10 @@ export class EvidenceAiProfileComponent {
     return percentText(pattern.strength);
   }
 
-  strengthPercent(pattern: AiProfilePattern): number {
-    const strength = pattern.strength;
-    return typeof strength === 'number' && Number.isFinite(strength)
-      ? Math.min(PERCENT, Math.max(0, Math.round(strength * PERCENT)))
-      : 0;
-  }
-
-  strengthLabel(pattern: AiProfilePattern): string {
-    this.i18n.lang();
-    return this.i18n.t('evidencePanel.aiProfile.verdict.strengthLabel', {
-      pattern: this.patternText(pattern),
-      percent: this.strengthPercent(pattern),
-    });
-  }
-
   /** The feedback in the professor's wording, with its params; an unknown code reads verbatim. */
   feedbackText(item: AiProfileFeedback): string {
     this.i18n.lang();
     const key = `evidencePanel.aiProfile.feedback.teacher.${item.code}`;
     return this.i18n.has(key) ? this.i18n.t(key, feedbackParams(item.params)) : item.code;
-  }
-
-  /** A turn by its question, else by its time and steps when the usage read lists it, else by a short id. */
-  turnLabel(turnId: string): string {
-    this.i18n.lang();
-    const turn = this.turns().find(candidate => candidate.turnId === turnId);
-    if (turn?.questionPreview) {
-      return this.i18n.t('evidencePanel.aiProfile.patterns.turnQuestion', {
-        question: turn.questionPreview,
-      });
-    }
-    return turn
-      ? this.i18n.t('evidencePanel.aiUsage.turns.item', {
-          time: turn.startedAt ?? '—',
-          steps: turn.steps ?? 0,
-        })
-      : this.i18n.t('evidencePanel.aiProfile.patterns.turnFallback', {
-          id: turnId.slice(0, SHORT_ID),
-        });
-  }
-
-  selectPattern(code: string): void {
-    this.selectedPattern.update(current => (current === code ? null : code));
-    this.openTurn.set(null);
-  }
-
-  toggleTurn(turnId: string): void {
-    this.openTurn.update(current => (current === turnId ? null : turnId));
   }
 }
