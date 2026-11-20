@@ -214,6 +214,29 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly audience = this.audienceService.audienceResource(() =>
     this.audienceOpen() ? this.challengeId() : undefined,
   );
+  /**
+   * QA H-07: who may start the challenge, read with the page. A student out of a restricted audience
+   * has nothing to start: counting them as "not started" mixes "did not do it" with "was not theirs".
+   */
+  private readonly admission = this.audienceService.audienceResource(() => this.challengeId());
+  /** The students admitted, or null while unknown or when the challenge is for everyone. */
+  private readonly admitted = computed<ReadonlySet<string> | null>(() => {
+    const audience = this.admission.hasValue() ? this.admission.value() : undefined;
+    if (audience?.mode !== 'RESTRICTED' || !audience.admittedStudentIds) return null;
+    return new Set(audience.admittedStudentIds);
+  });
+
+  /**
+   * Leaves out the students the audience does not admit, unless they have an attempt: what they did
+   * still counts. While the audience is unknown, everyone stays.
+   * @param row the row of one student
+   * @returns true to show and count it
+   */
+  protected override isTracked(row: TrackingRow): boolean {
+    const admitted = this.admitted();
+    return !admitted || admitted.has(row.studentId) || row.attempt !== null;
+  }
+
   readonly audienceModifiedLabel = computed(() => {
     this.audienceI18n.lang();
     const current = this.audience.value();
@@ -492,6 +515,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         next: () => {
           this.audienceSaving.set(false);
           this.audienceOpen.set(false);
+          this.admission.reload();
         },
         error: () => {
           this.audienceSaving.set(false);

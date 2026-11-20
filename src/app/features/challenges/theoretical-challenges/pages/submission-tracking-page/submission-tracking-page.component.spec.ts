@@ -254,6 +254,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     countReload.mockReset();
     namesOf.mockClear();
     response.set(data);
+    storedAudience.set(undefined);
     loading.set(false);
     error.set(undefined);
     reload.mockReset();
@@ -393,6 +394,43 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('no pide nombres de cuentas si el padrón ya los tiene', () => {
     render();
     expect(namesOf).not.toHaveBeenCalled();
+  });
+
+  it('no cuenta como sin empezar a quien la audiencia deja afuera, pero sí a quien ya tiene un intento (QA H-07)', () => {
+    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+    const admitted = { ...data.enrollments[0], id: 'e3', studentId: 's3', studentNumber: '003' };
+    response.set({ ...data, enrollments: [...data.enrollments, outside, admitted] });
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: ['s3'],
+    });
+    const fixture = render();
+    const page = fixture.componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toEqual(expect.arrayContaining(['s1', 's3']));
+    expect(page.rows().map(row => row.studentId)).not.toContain('s2');
+    storedAudience.set(undefined);
+  });
+
+  it('cuenta a todos mientras no se sabe quién está en la audiencia', () => {
+    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+    response.set({ ...data, enrollments: [...data.enrollments, outside] });
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: null,
+    });
+    const page = render().componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toContain('s2');
+    storedAudience.set(undefined);
   });
 
   it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
