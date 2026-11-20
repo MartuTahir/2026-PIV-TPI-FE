@@ -46614,6 +46614,98 @@
       "roulettePlaceBets": "Place your bets",
       "rouletteNoMoreBets": "No more bets",
       "fallbackNotice": "2D view active because WebGL is not available in this browser."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Green",
+        "red": "Red",
+        "black": "Black"
+      },
+      "wheel": {
+        "spinning": "Spinning the wheel…"
+      },
+      "croupier": {
+        "resultReady": "Winning number",
+        "sessionEnded": "Session ended"
+      },
+      "window": {
+        "timerLabel": "Time left to place bets",
+        "restartedNoBets": "30 seconds passed with no bets. Starting a new betting window: place your bets."
+      },
+      "history": {
+        "label": "Recent winning numbers",
+        "title": "Last 10:",
+        "empty": "No spins yet in this session.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Roulette betting board",
+        "gridLabel": "European roulette betting spots",
+        "totalBet": "Total wagered",
+        "availableChips": "Available chips",
+        "limitsLine": "Bet: {{ min }} to {{ max }} chips",
+        "twoToOne": "2:1",
+        "dozen1": "1st 12 (1–12)",
+        "dozen2": "2nd 12 (13–24)",
+        "dozen3": "3rd 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "EVEN",
+        "oddShort": "ODD",
+        "redShort": "RED",
+        "blackShort": "BLACK",
+        "straightName": "Straight {{ n }}",
+        "dozenName": "Dozen {{ n }}",
+        "columnName": "Column {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, no chips",
+        "cellAriaDisabled": "{{ name }}, disabled in this room",
+        "payoutTooltip": "Pays {{ payout }} to 1",
+        "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
+        "disabledTooltip": "This bet type is not enabled in this room.",
+        "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
+      },
+      "controls": {
+        "chipRack": "Chip denomination selector",
+        "chipAria": "{{ chips }} chip",
+        "modeLabel": "Board click mode",
+        "modePlace": "Place",
+        "modeRemove": "Remove"
+      },
+      "actions": {
+        "spin": "Spin",
+        "spinning": "Spinning…",
+        "clear": "Clear",
+        "repeat": "Repeat last",
+        "double": "Double"
+      },
+      "validation": {
+        "empty": "Place at least one chip on the board to spin.",
+        "typeDisabled": "That bet type is not enabled in this room.",
+        "invalidSelection": "The selected spot is not valid for that bet type.",
+        "belowMinBet": "Each bet must be at least {{ min }}.",
+        "aboveTypeCap": "That bet exceeds the maximum cap for its bet type.",
+        "aboveSpinCap": "Total wager exceeds the maximum of {{ max }} per spin.",
+        "insufficientChips": "Your {{ chips }} cannot cover that bet.",
+        "maxBetsReached": "You can place up to {{ max }} distinct bets per spin."
+      },
+      "notices": {
+        "lockedDuringSpin": "Wait for the current spin to finish before changing your bets.",
+        "savedPlayCannotApply": "Could not apply \"{{ name }}\": {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "No more bets! Spinning the wheel.",
+        "boardCleared": "Board cleared.",
+        "lastRepeated": "Repeated your last bet layout.",
+        "boardDoubled": "Doubled all bets on the board.",
+        "savedPlayApplied": "Saved play \"{{ name }}\" applied and ready to spin.",
+        "resultWon": "Landed on {{ number }} {{ color }}. You won {{ chips }}.",
+        "resultLost": "Landed on {{ number }} {{ color }}. You lost {{ chips }}.",
+        "resultPush": "Landed on {{ number }} {{ color }}. You broke even."
+      },
+      "errors": {
+        "bankInsufficient": "The room bank cannot cover the maximum payout of this play. Try lowering your wager."
+      }
     }
   },
   "studentTour": {
