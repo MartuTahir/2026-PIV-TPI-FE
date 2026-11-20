@@ -1,4 +1,59 @@
 <div class="panel-body">
+  @if (guideMode(); as mode) {
+    <p class="mode-line">
+      <span>
+        {{
+          (mode === 'FIRST_TIME'
+            ? 'calibrationCopilot.guideMode.currentFirstTime'
+            : 'calibrationCopilot.guideMode.currentDirect'
+          ) | t
+        }}
+      </span>
+      <button
+        genericButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        [disabled]="!canChooseMode()"
+        (click)="chooseMode.emit(otherMode(mode))"
+      >
+        {{
+          (mode === 'FIRST_TIME'
+            ? 'calibrationCopilot.guideMode.switchToDirect'
+            : 'calibrationCopilot.guideMode.switchToFirstTime'
+          ) | t
+        }}
+      </button>
+    </p>
+  } @else if (askGuideMode()) {
+    <section class="mode-card" aria-labelledby="copilot-guide-mode-title">
+      <h2 id="copilot-guide-mode-title">{{ 'calibrationCopilot.guideMode.title' | t }}</h2>
+      <div class="choices">
+        <button
+          genericButton
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="!canChooseMode()"
+          (click)="chooseMode.emit('FIRST_TIME')"
+        >
+          {{ 'calibrationCopilot.guideMode.firstTime' | t }}
+        </button>
+        <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
+        <button
+          genericButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="!canChooseMode()"
+          (click)="chooseMode.emit('DIRECT')"
+        >
+          {{ 'calibrationCopilot.guideMode.direct' | t }}
+        </button>
+      </div>
+    </section>
+  }
+
   @if (progress(); as line) {
     <p class="progress" role="status">
       <span class="spin" aria-hidden="true"></span>

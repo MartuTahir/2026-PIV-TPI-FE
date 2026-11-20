@@ -28,6 +28,45 @@
   order: 4;
 }
 
+/* Above the chat: the question of how to guide the teacher, and then the mode in use. */
+.mode-card {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+
+  h2 {
+    margin: 0;
+    font-size: var(--fs-body);
+  }
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recommended {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.mode-line {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .progress {
   order: 1;
   display: flex;

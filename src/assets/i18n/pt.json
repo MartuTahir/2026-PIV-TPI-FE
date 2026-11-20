@@ -46142,6 +46142,16 @@
       "remove": "Tirar o tema",
       "placeholder": "Conte o que você quer mudar…"
     },
+    "guideMode": {
+      "title": "Como você prefere que eu te acompanhe?",
+      "firstTime": "É minha primeira vez: explique tudo",
+      "direct": "Já fiz isso: vamos direto ao ponto",
+      "recommended": "Recomendado",
+      "currentFirstTime": "Modo: primeira vez",
+      "currentDirect": "Modo: direto ao ponto",
+      "switchToDirect": "Mudar para direto ao ponto",
+      "switchToFirstTime": "Mudar para primeira vez"
+    },
     "chat": {
       "author": "Assistente",
       "placeholder": "Escreva o que você quer avaliar…",

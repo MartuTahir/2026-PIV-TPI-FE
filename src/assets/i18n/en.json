@@ -46142,6 +46142,16 @@
       "remove": "Remove topic",
       "placeholder": "Tell me what you want to change…"
     },
+    "guideMode": {
+      "title": "How would you like me to guide you?",
+      "firstTime": "It's my first time: explain everything",
+      "direct": "I've done this before: let's get to the point",
+      "recommended": "Recommended",
+      "currentFirstTime": "Mode: first time",
+      "currentDirect": "Mode: straight to the point",
+      "switchToDirect": "Switch to straight to the point",
+      "switchToFirstTime": "Switch to first time"
+    },
     "chat": {
       "author": "Assistant",
       "placeholder": "Write what you want to evaluate…",

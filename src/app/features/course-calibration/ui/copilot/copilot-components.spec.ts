@@ -537,6 +537,37 @@ describe('copilot presentational pieces', () => {
       return fixture;
     }
 
+    it('asks how to guide only when asked, and emits the chosen mode', () => {
+      const none = setUp();
+      expect(root(none).querySelector('.mode-card')).toBeNull();
+      const asking = setUp({ askGuideMode: true, canChooseMode: true });
+      expect(textOf(root(asking).querySelector('.mode-card h2'))).toContain(
+        'calibrationCopilot.guideMode.title',
+      );
+      const chosen: string[] = [];
+      asking.componentInstance.chooseMode.subscribe(mode => chosen.push(mode));
+      buttonByKey(asking, 'calibrationCopilot.guideMode.firstTime')?.click();
+      buttonByKey(asking, 'calibrationCopilot.guideMode.direct')?.click();
+      expect(chosen).toEqual(['FIRST_TIME', 'DIRECT']);
+    });
+
+    it('with a mode it hides the question and offers the other mode', () => {
+      const fixture = setUp({ askGuideMode: true, guideMode: 'DIRECT', canChooseMode: true });
+      expect(root(fixture).querySelector('.mode-card')).toBeNull();
+      expect(textOf(root(fixture).querySelector('.mode-line'))).toContain(
+        'calibrationCopilot.guideMode.currentDirect',
+      );
+      const chosen: string[] = [];
+      fixture.componentInstance.chooseMode.subscribe(mode => chosen.push(mode));
+      buttonByKey(fixture, 'calibrationCopilot.guideMode.switchToFirstTime')?.click();
+      expect(chosen).toEqual(['FIRST_TIME']);
+    });
+
+    it('does not take a choice while a turn runs', () => {
+      const fixture = setUp({ askGuideMode: true, canChooseMode: false });
+      expect(buttonByKey(fixture, 'calibrationCopilot.guideMode.direct')?.disabled).toBe(true);
+    });
+
     it('shows the quick options above the composer only when the chat takes a message', () => {
       const open = setUp({ quickOptions: ['Sí', 'No'] });
       expect(root(open).querySelectorAll('.chip').length).toBe(2);

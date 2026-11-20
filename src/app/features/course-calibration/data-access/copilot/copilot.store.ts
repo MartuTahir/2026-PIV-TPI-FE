@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, Observable, Subscription, throwError } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
 import { failureAnswer } from '../calibration.models';
 import { mayRetry } from '../course-calibration-api';
 import { CopilotApi, newIdempotencyKey } from './copilot-api';
@@ -10,6 +11,7 @@ import {
   CopilotErrorCode,
   CopilotPatchOp,
   CopilotStage,
+  GuideMode,
   isCopilotErrorCode,
   OPEN_COPILOT_STAGES,
   SessionView,
@@ -100,6 +102,7 @@ export class CopilotStore {
   private readonly api = inject(CopilotApi);
   private readonly clock = inject(COPILOT_POLL_CLOCK);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
 
   private course: string | null = null;
   private sessionId: string | null = null;
@@ -235,6 +238,17 @@ export class CopilotStore {
         newIdempotencyKey(),
       ),
     );
+  }
+
+  /**
+   * Registers how the teacher wants to be guided (first time or straight to the point), with the
+   * language of the screen. It is a direct edit, so a revision conflict reads the session again.
+   *
+   * @param mode the chosen way of being guided
+   */
+  chooseGuideMode(mode: GuideMode): void {
+    if (this.session()?.guide_mode === mode) return;
+    this.editDraft([{ op: 'set_guide_mode', mode, lang: this.i18n.lang() }]);
   }
 
   /**
