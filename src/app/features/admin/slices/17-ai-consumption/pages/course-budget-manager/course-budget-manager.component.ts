@@ -40,6 +40,7 @@ import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 import { marketCredits } from '../../../../../../shared/ai-credits/data-access/credit-distribution';
+import { isTeacherFunded } from '../../../../../../shared/ai-credits/data-access/credit-economy-presentation';
 import { CreditEconomyV2Service } from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.service';
 import { CreditFundingV2Service } from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
@@ -152,8 +153,6 @@ export class CourseBudgetManagerComponent {
   readonly courseLabel = input('');
   /** Cohort whose total change the service refused because teachers fund it. */
   private readonly refusedCohort = signal<string | null>(null);
-  /** The total is managed by contributions here, as the service said. */
-  readonly lockedByContributions = computed(() => this.refusedCohort() === this.cohortId());
   /** A change was applied (saved or found applied after a lost answer). */
   readonly saved = output<void>();
 
@@ -174,6 +173,31 @@ export class CourseBudgetManagerComponent {
   private readonly allPools = this.economy.allMarketPoolsResource(() =>
     this.cohortId() ? { cohortId: this.cohortId() } : undefined,
   );
+  private readonly contributionScope = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.canManage() && this.permissions.can('readCourseCreditFunding')
+      ? { cohortId }
+      : undefined;
+  });
+  // These optional reads inform the editor; only a known approved contribution locks it.
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingEconomy = this.economy.fundingEconomyResource(this.contributionScope);
+  private readonly fundingMode = computed(() =>
+    this.fundingEconomy.hasValue() ? this.fundingEconomy.value()?.mode : undefined,
+  );
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingSources = this.economy.fundingSourcesResource(() =>
+    this.fundingMode() === 'MANAGED' ? this.contributionScope() : undefined,
+  );
+  readonly lockedByContributions = computed(
+    () =>
+      this.refusedCohort() === this.cohortId() ||
+      isTeacherFunded(
+        this.fundingMode(),
+        this.fundingSources.hasValue() ? this.fundingSources.value() : undefined,
+      ),
+  );
+
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
@@ -301,6 +325,11 @@ export class CourseBudgetManagerComponent {
     effect(() => {
       const read = this.budgetRead();
       if (read?.course !== this.cohortId() || this.budgetLoading()) return;
+      if (
+        read.purpose === 'opening' &&
+        (this.fundingEconomy.isLoading() || this.fundingSources.isLoading())
+      )
+        return;
       const budgetError = this.budget.error();
       const poolError = this.pool.error();
       const failed =
@@ -337,6 +366,8 @@ export class CourseBudgetManagerComponent {
       this.budget.reload();
       this.pool.reload();
       this.allPools.reload();
+      this.fundingEconomy.reload();
+      this.fundingSources.reload();
     }
   }
 
@@ -644,6 +675,10 @@ export class CourseBudgetManagerComponent {
       this.budgetPhase.set('editing');
       this.budgetNotice.set('differentResult');
     } else if (read.purpose === 'opening') {
+      if (this.lockedByContributions()) {
+        this.resetBudgetEditor();
+        return;
+      }
       this.budgetBaseline.set(current);
       // A course without credits starts empty, so the admin types the first total.
       const credits = usdToCredits(current.totalUsd);

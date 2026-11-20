@@ -6,6 +6,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -18,7 +19,10 @@ import { CourseBudgetManagerComponent } from './course-budget-manager.component'
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
-const ECONOMY = `/api/llm/v2/credits/courses/${COURSE}/economy`;
+const CREDIT_V2 = `/api/llm/v2/credits/courses/${COURSE}`;
+const ECONOMY = CREDIT_V2 + '/economy';
+const FUNDING_ECONOMY = CREDIT_V2 + '/funding/economy';
+const FUNDING_SOURCES = CREDIT_V2 + '/funding/sources';
 
 /** A Market pool on the wire committing `allocated` credits. */
 function wirePool(index: number, allocated: number, state = 'OPEN'): Record<string, unknown> {
@@ -90,7 +94,11 @@ describe('CourseBudgetManagerComponent', () => {
     });
   }
   async function create(
-    inputs: { courseLabel?: string; can?: string[] } = {},
+    inputs: {
+      courseLabel?: string;
+      can?: string[];
+      funding?: 'approved' | 'pending' | 'unavailable';
+    } = {},
   ): Promise<CourseBudgetManagerComponent> {
     capabilities.set(new Set(inputs.can ?? ['manageCourseAiBudget']));
     toast.success.mockClear();
@@ -116,6 +124,22 @@ describe('CourseBudgetManagerComponent', () => {
     fixture.componentRef.setInput('courseLabel', inputs.courseLabel ?? 'Curso Demo · Activo');
     step();
     reads();
+    if (inputs.funding) {
+      const economy = http.expectOne(FUNDING_ECONOMY);
+      expect(economy.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      economy.flush({ course_cohort_id: COURSE, mode: 'MANAGED' });
+      for (let round = 0; round < 4; round++) {
+        await Promise.resolve();
+        step();
+      }
+      const sources = http.expectOne(FUNDING_SOURCES);
+      expect(sources.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      if (inputs.funding === 'unavailable')
+        sources.flush({}, { status: 403, statusText: 'Forbidden' });
+      else sources.flush([{ kind: 'TEACHER', approval: inputs.funding.toUpperCase() }]);
+    } else {
+      http.expectNone(FUNDING_ECONOMY);
+    }
     await settle();
     return fixture.componentInstance;
   }
@@ -175,7 +199,10 @@ describe('CourseBudgetManagerComponent', () => {
           provideHttpClientTesting(),
           provideSpanishI18n(),
           provideSystemSettingsTesting(),
-          { provide: PermissionsService, useValue: { can: (): boolean => true } },
+          {
+            provide: PermissionsService,
+            useValue: { can: (capability: string): boolean => capabilities().has(capability) },
+          },
           { provide: ToastService, useValue: toast },
         ],
       });
@@ -217,6 +244,32 @@ describe('CourseBudgetManagerComponent', () => {
     reads();
     await settle();
     expect(manager.budgetPhase()).toBe('confirming');
+  });
+
+  it.each([
+    ['approved', true],
+    ['pending', false],
+    ['unavailable', false],
+  ] as const)('applies the preventive lock when teacher funding is %s', async (funding, locked) => {
+    const manager = await create({
+      can: ['manageCourseAiBudget', 'readCourseCreditFunding'],
+      funding,
+    });
+    expect(manager.lockedByContributions()).toBe(locked);
+    if (locked) {
+      expect(button('Cambiar créditos')).toBeUndefined();
+      expect(text()).toContain('El total de este curso no se puede cambiar desde acá.');
+      manager.openBudgetEditor();
+      expect(manager.budgetPhase()).toBe('idle');
+      http!.expectNone(BASE);
+    } else {
+      expect(button('Cambiar créditos')?.disabled).toBe(false);
+      manager.openBudgetEditor();
+      step();
+      reads();
+      await settle();
+      expect(manager.budgetEditorOpen()).toBe(true);
+    }
   });
 
   it('sends the total typed in credits as its exact USD', async () => {
