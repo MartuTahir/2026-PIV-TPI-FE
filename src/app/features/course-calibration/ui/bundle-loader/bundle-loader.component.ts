@@ -137,7 +137,10 @@ export class BundleLoaderComponent {
     this.scope() === 'course' && this.courseId() ? this.courseId() : undefined,
   );
   /** What the teacher chose to calibrate: the whole course, or the id of one challenge. */
-  readonly choice = linkedSignal(() => this.challengeId() || WHOLE_COURSE);
+  readonly choice = linkedSignal(() => {
+    const id = this.challengeId();
+    return id === undefined || id === '' ? WHOLE_COURSE : id;
+  });
   /** The challenges of the course by name, to choose one and to name them in a message. */
   private readonly challengeNames = computed(
     () =>
@@ -155,7 +158,8 @@ export class BundleLoaderComponent {
     const names = this.challengeNames();
     const chosen = this.choice();
     // A challenge that came in the route is offered even while the list is still loading.
-    const ids = chosen === WHOLE_COURSE || names.has(chosen) ? [...names.keys()] : [chosen, ...names.keys()];
+    const ids =
+      chosen === WHOLE_COURSE || names.has(chosen) ? [...names.keys()] : [chosen, ...names.keys()];
     return [
       { value: WHOLE_COURSE, label: this.i18n.t('calibrationFlow.bundle.target.course') },
       ...ids.map(id => ({ value: id, label: this.nameOfChallenge(id) })),
@@ -366,12 +370,15 @@ export class BundleLoaderComponent {
   /** @returns the real title of the chosen challenge, or undefined when it has none */
   private chosenChallengeTitle(): string | undefined {
     const chosen = this.choice();
-    return chosen === WHOLE_COURSE ? undefined : this.challengeNames().get(chosen) || undefined;
+    return chosen === WHOLE_COURSE ? undefined : this.challengeNames().get(chosen);
   }
 
   /** @returns the name of a challenge of the course, or the words for one nobody named */
   private nameOfChallenge(id: string): string {
-    return this.challengeNames().get(id) || this.i18n.t('calibrationFlow.challenges.unnamed');
+    const name = this.challengeNames().get(id);
+    return name === undefined || name === ''
+      ? this.i18n.t('calibrationFlow.challenges.unnamed')
+      : name;
   }
 
   /** @returns the check of the scope */

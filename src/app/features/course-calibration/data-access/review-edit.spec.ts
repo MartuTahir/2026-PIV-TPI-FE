@@ -223,7 +223,7 @@ describe('score reading', () => {
     expect(levelOfScore(20, anchors)).toBe('low');
     expect(levelOfScore(70, anchors)).toBe('medium');
     expect(levelOfScore(80, anchors)).toBe('high');
-    expect(levelOfScore(42.5 as number, anchors)).toBeNull();
+    expect(levelOfScore(42.5, anchors)).toBeNull();
     expect(levelOfScore(75, anchors)).toBe('medium');
   });
 

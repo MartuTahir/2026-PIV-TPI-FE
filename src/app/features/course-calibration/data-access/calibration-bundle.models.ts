@@ -58,7 +58,7 @@ export function bundleIssuesOf(failure: unknown): BundleIssue[] {
         path: issue['field'],
         message,
         ...(typeof issue['code'] === 'string' ? { code: issue['code'] } : {}),
-        ...(Object.keys(params).length > 0 ? { params: params as BundleIssue['params'] } : {}),
+        ...(Object.keys(params).length > 0 ? { params } : {}),
       },
     ];
   });

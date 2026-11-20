@@ -190,7 +190,8 @@ describe('CalibrationHubPageComponent', () => {
   it('passes the challenge of the route to the loader, already chosen; without it the course is', () => {
     create({ state: 'active' });
     const loader = (): BundleLoaderComponent =>
-      fixture.debugElement.query(By.directive(BundleLoaderComponent)).componentInstance;
+      fixture.debugElement.query(By.directive(BundleLoaderComponent))
+        .componentInstance as BundleLoaderComponent;
     expect(loader().choice()).toBe('course');
 
     fixture.componentRef.setInput('challengeId', 'ch-7');
