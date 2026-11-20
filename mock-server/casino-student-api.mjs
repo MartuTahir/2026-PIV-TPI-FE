@@ -148,7 +148,10 @@ function sendProblem(res, status, slug, detail, extra = {}) {
 
 function springPagedModel(items, rawPage, rawSize, defaultSize = 20) {
   const page = Math.max(0, Number.parseInt(String(rawPage ?? 0), 10) || 0);
-  const size = Math.max(1, Math.min(100, Number.parseInt(String(rawSize ?? defaultSize), 10) || defaultSize));
+  const size = Math.max(
+    1,
+    Math.min(100, Number.parseInt(String(rawSize ?? defaultSize), 10) || defaultSize),
+  );
   const totalElements = items.length;
   const totalPages = totalElements === 0 ? 0 : Math.ceil(totalElements / size);
   const content = items.slice(page * size, (page + 1) * size);
@@ -324,7 +327,12 @@ function blackjackLegalActions(round, config) {
   const actions = ['HIT', 'STAND'];
   const twoCards = hand.cards.length === 2;
   if (config.allow_double && twoCards) actions.push('DOUBLE');
-  if (config.allow_split && twoCards && seat.hands.length === 1 && hand.cards[0][0] === hand.cards[1][0]) {
+  if (
+    config.allow_split &&
+    twoCards &&
+    seat.hands.length === 1 &&
+    hand.cards[0][0] === hand.cards[1][0]
+  ) {
     actions.push('SPLIT');
   }
   if (
@@ -583,18 +591,34 @@ function decideTrucoHandFromTricks(match) {
 
 function applyTrucoAction(match, seatNo, action, card) {
   const legal = trucoLegalActions(match, seatNo);
-  if (match.finished) return { ok: false, status: 409, slug: 'casino-table-state-conflict', detail: 'La partida ya terminó.' };
+  if (match.finished)
+    return {
+      ok: false,
+      status: 409,
+      slug: 'casino-table-state-conflict',
+      detail: 'La partida ya terminó.',
+    };
   if (seatNo !== trucoCurrentSeat(match)) {
     return { ok: false, status: 409, slug: 'casino-not-your-turn', detail: 'No es tu turno.' };
   }
   if (!legal.includes(action)) {
-    return { ok: false, status: 409, slug: 'casino-table-state-conflict', detail: 'Esa jugada no se puede hacer ahora.' };
+    return {
+      ok: false,
+      status: 409,
+      slug: 'casino-table-state-conflict',
+      detail: 'Esa jugada no se puede hacer ahora.',
+    };
   }
 
   if (action === 'PLAY_CARD') {
     const hand = match.hands[seatNo] ?? [];
     if (!hand.includes(card)) {
-      return { ok: false, status: 409, slug: 'casino-table-state-conflict', detail: 'No tenés esa carta.' };
+      return {
+        ok: false,
+        status: 409,
+        slug: 'casino-table-state-conflict',
+        detail: 'No tenés esa carta.',
+      };
     }
     match.hands[seatNo] = hand.filter(c => c !== card);
     const trickNo = match.tricks.length + 1;
@@ -710,7 +734,12 @@ function applyTrucoAction(match, seatNo, action, card) {
     }
   }
 
-  return { ok: false, status: 409, slug: 'casino-table-state-conflict', detail: 'Acción no válida.' };
+  return {
+    ok: false,
+    status: 409,
+    slug: 'casino-table-state-conflict',
+    detail: 'Acción no válida.',
+  };
 }
 
 function trucoPlayerView(match, seatNo) {
@@ -735,9 +764,7 @@ function trucoPlayerView(match, seatNo) {
     truco_value: match.truco_value,
     table_cards: match.table.map(c => ({ ...c })),
     envido_result:
-      match.envido_seat > 0
-        ? { points: match.envido_points, seat_no: match.envido_seat }
-        : null,
+      match.envido_seat > 0 ? { points: match.envido_points, seat_no: match.envido_seat } : null,
     my_cards: seatNo ? [...(match.hands[seatNo] ?? [])] : [],
     legal_actions: seatNo ? trucoLegalActions(match, seatNo) : [],
     finished: match.finished,
@@ -979,7 +1006,8 @@ export function registerCasinoStudentMock(app, { requireSession, timings = {} } 
       while (r.shoe.length > 0) {
         const dEval = handEval(r.dealer_cards);
         const shouldHit =
-          dEval.total < 17 || (dEval.total === 17 && dEval.soft && table.config.dealer_hits_soft_17);
+          dEval.total < 17 ||
+          (dEval.total === 17 && dEval.soft && table.config.dealer_hits_soft_17);
         if (!shouldHit) break;
         r.dealer_cards.push(r.shoe.pop());
       }
@@ -1441,7 +1469,8 @@ export function registerCasinoStudentMock(app, { requireSession, timings = {} } 
       const table = bjTables.get(bjId);
       const seat = table?.seats.find(s => s.sessionId === session.sessionId);
       const hasLiveHand =
-        table?.phase === 'PLAYING' && table.round?.seats.some(rs => rs.seat_no === seat?.seatNo && !rs.voided);
+        table?.phase === 'PLAYING' &&
+        table.round?.seats.some(rs => rs.seat_no === seat?.seatNo && !rs.voided);
       if (hasLiveHand) {
         sendProblem(
           res,
@@ -1510,175 +1539,190 @@ export function registerCasinoStudentMock(app, { requireSession, timings = {} } 
 
   // --- Routes: Roulette -----------------------------------------------------
 
-  app.post('/api/market/courses/:courseId/casino/sessions/:sessionId/roulette/spins', (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    const session = findOwnSession(req, res, user);
-    if (!session) return;
-    if (session.game !== 'ROULETTE') {
-      sendProblem(res, 422, 'casino-game-not-available', 'Esta sesión no es de ruleta.');
-      return;
-    }
-    if (session.status !== 'ACTIVE') {
-      sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
-      return;
-    }
+  app.post(
+    '/api/market/courses/:courseId/casino/sessions/:sessionId/roulette/spins',
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const session = findOwnSession(req, res, user);
+      if (!session) return;
+      if (session.game !== 'ROULETTE') {
+        sendProblem(res, 422, 'casino-game-not-available', 'Esta sesión no es de ruleta.');
+        return;
+      }
+      if (session.status !== 'ACTIVE') {
+        sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
+        return;
+      }
 
-    const room = findRoom(session.courseId, session.roomId);
-    const check = validateRouletteBets(req.body?.bets, room.config, session.chips);
-    if (!check.ok) {
-      sendProblem(res, 422, 'casino-bet-out-of-limits', check.detail);
-      return;
-    }
+      const room = findRoom(session.courseId, session.roomId);
+      const check = validateRouletteBets(req.body?.bets, room.config, session.chips);
+      if (!check.ok) {
+        sendProblem(res, 422, 'casino-bet-out-of-limits', check.detail);
+        return;
+      }
 
-    const drawn = randomInt(37);
-    const color = rouletteColorOf(drawn);
-    let totalReturned = 0;
-    const betResults = check.bets.map(bet => {
-      const won = rouletteBetWins(bet, drawn);
-      const payout = room.config.payout_by_type[bet.type];
-      const returned = won ? bet.amount * (1 + payout) : 0;
-      totalReturned += returned;
-      return {
-        type: bet.type,
-        selection: bet.selection,
-        amount: bet.amount,
-        won,
-        returned,
-      };
-    });
+      const drawn = randomInt(37);
+      const color = rouletteColorOf(drawn);
+      let totalReturned = 0;
+      const betResults = check.bets.map(bet => {
+        const won = rouletteBetWins(bet, drawn);
+        const payout = room.config.payout_by_type[bet.type];
+        const returned = won ? bet.amount * (1 + payout) : 0;
+        totalReturned += returned;
+        return {
+          type: bet.type,
+          selection: bet.selection,
+          amount: bet.amount,
+          won,
+          returned,
+        };
+      });
 
-    session.chips = session.chips - check.total + totalReturned;
-    const now = new Date().toISOString();
-    session.lastActivityAt = now;
-    if (session.chips <= 0) {
-      session.chips = 0;
-      session.status = 'CLOSED';
-      session.closeReason = 'BUSTED';
-      session.payoutAmount = 0;
-      session.closedAt = now;
-    }
+      session.chips = session.chips - check.total + totalReturned;
+      const now = new Date().toISOString();
+      session.lastActivityAt = now;
+      if (session.chips <= 0) {
+        session.chips = 0;
+        session.status = 'CLOSED';
+        session.closeReason = 'BUSTED';
+        session.payoutAmount = 0;
+        session.closedAt = now;
+      }
 
-    const roundId = nextRoundId++;
-    rounds.push({
-      userId: user.id,
-      courseId: session.courseId,
-      wire: {
+      const roundId = nextRoundId++;
+      rounds.push({
+        userId: user.id,
+        courseId: session.courseId,
+        wire: {
+          round_id: roundId,
+          room_id: session.roomId,
+          game: 'ROULETTE',
+          outcome: { number: drawn, color, staked: check.total, returned: totalReturned },
+          bank_delta: check.total - totalReturned,
+          created_at: now,
+        },
+      });
+
+      res.status(200).json({
         round_id: roundId,
-        room_id: session.roomId,
-        game: 'ROULETTE',
-        outcome: { number: drawn, color, staked: check.total, returned: totalReturned },
-        bank_delta: check.total - totalReturned,
-        created_at: now,
-      },
-    });
-
-    res.status(200).json({
-      round_id: roundId,
-      number: drawn,
-      color,
-      bets: betResults,
-      chips: session.chips,
-      session_status: session.status,
-    });
-  });
+        number: drawn,
+        color,
+        bets: betResults,
+        chips: session.chips,
+        session_status: session.status,
+      });
+    },
+  );
 
   // --- Routes: Blackjack ----------------------------------------------------
 
-  app.post('/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/seat', (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    const session = findOwnSession(req, res, user);
-    if (!session) return;
-    if (session.game !== 'BLACKJACK') {
-      sendProblem(res, 422, 'casino-game-not-available', 'Esta sesión no es de blackjack.');
-      return;
-    }
-    if (session.status !== 'ACTIVE') {
-      sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
-      return;
-    }
-
-    const existingTableId = sessionToBjTable.get(session.sessionId);
-    if (existingTableId !== undefined) {
-      const existing = bjTables.get(existingTableId);
-      if (existing && existing.seats.some(s => s.sessionId === session.sessionId)) {
-        res.status(200).json(bjTableToWire(existing));
+  app.post(
+    '/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/seat',
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const session = findOwnSession(req, res, user);
+      if (!session) return;
+      if (session.game !== 'BLACKJACK') {
+        sendProblem(res, 422, 'casino-game-not-available', 'Esta sesión no es de blackjack.');
         return;
       }
-      sessionToBjTable.delete(session.sessionId);
-    }
-
-    const room = findRoom(session.courseId, session.roomId);
-    const tableId = nextTableId++;
-    const table = {
-      tableId,
-      courseId: session.courseId,
-      roomId: room.room_id,
-      config: room.config,
-      turnTimeoutSeconds: room.turn_timeout_seconds ?? 30,
-      phase: 'WAITING',
-      phaseDeadline: null,
-      version: 1,
-      seats: [
-        { seatNo: 1, studentId: user.id, sessionId: session.sessionId, leaving: false, isBot: false },
-        { seatNo: 2, studentId: 'bot-blackjack-1', sessionId: null, leaving: false, isBot: true },
-      ],
-      round: null,
-      lastRound: null,
-      subscribers: new Set(),
-      bettingTimer: null,
-      botBetTimer: null,
-      botTurnTimer: null,
-    };
-    bjTables.set(tableId, table);
-    sessionToBjTable.set(session.sessionId, tableId);
-    res.status(200).json(bjTableToWire(table));
-  });
-
-  app.delete('/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/seat', (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    const session = findOwnSession(req, res, user);
-    if (!session) return;
-
-    const tableId = sessionToBjTable.get(session.sessionId);
-    const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
-    const seat = table?.seats.find(s => s.sessionId === session.sessionId);
-    if (!table || !seat) {
-      sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada en una mesa.');
-      return;
-    }
-
-    const roundSeat = table.round?.seats.find(rs => rs.seat_no === seat.seatNo && !rs.voided);
-    if (roundSeat && table.phase === 'PLAYING') {
-      seat.leaving = true;
-      roundSeat.abandoned = true;
-      for (const h of roundSeat.hands) h.done = true;
-      table.version += 1;
-      if (!blackjackTurnSeat(table.round)) {
-        settleBjRound(table);
-      } else {
-        broadcastBjTable(table);
-        scheduleBjBotIfTurn(table);
+      if (session.status !== 'ACTIVE') {
+        sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
+        return;
       }
-      res.status(200).json(bjTableToWire(table));
-      return;
-    }
 
-    table.seats = table.seats.filter(s => s.sessionId !== session.sessionId);
-    sessionToBjTable.delete(session.sessionId);
-    if (!table.seats.some(s => !s.isBot)) {
-      clearBjTimers(table);
-      table.seats = [];
-      table.phase = 'WAITING';
-      table.phaseDeadline = null;
-      table.round = null;
-    }
-    table.version += 1;
-    broadcastBjTable(table);
-    res.status(200).json(bjTableToWire(table));
-  });
+      const existingTableId = sessionToBjTable.get(session.sessionId);
+      if (existingTableId !== undefined) {
+        const existing = bjTables.get(existingTableId);
+        if (existing && existing.seats.some(s => s.sessionId === session.sessionId)) {
+          res.status(200).json(bjTableToWire(existing));
+          return;
+        }
+        sessionToBjTable.delete(session.sessionId);
+      }
+
+      const room = findRoom(session.courseId, session.roomId);
+      const tableId = nextTableId++;
+      const table = {
+        tableId,
+        courseId: session.courseId,
+        roomId: room.room_id,
+        config: room.config,
+        turnTimeoutSeconds: room.turn_timeout_seconds ?? 30,
+        phase: 'WAITING',
+        phaseDeadline: null,
+        version: 1,
+        seats: [
+          {
+            seatNo: 1,
+            studentId: user.id,
+            sessionId: session.sessionId,
+            leaving: false,
+            isBot: false,
+          },
+          { seatNo: 2, studentId: 'bot-blackjack-1', sessionId: null, leaving: false, isBot: true },
+        ],
+        round: null,
+        lastRound: null,
+        subscribers: new Set(),
+        bettingTimer: null,
+        botBetTimer: null,
+        botTurnTimer: null,
+      };
+      bjTables.set(tableId, table);
+      sessionToBjTable.set(session.sessionId, tableId);
+      res.status(200).json(bjTableToWire(table));
+    },
+  );
+
+  app.delete(
+    '/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/seat',
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const session = findOwnSession(req, res, user);
+      if (!session) return;
+
+      const tableId = sessionToBjTable.get(session.sessionId);
+      const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
+      const seat = table?.seats.find(s => s.sessionId === session.sessionId);
+      if (!table || !seat) {
+        sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada en una mesa.');
+        return;
+      }
+
+      const roundSeat = table.round?.seats.find(rs => rs.seat_no === seat.seatNo && !rs.voided);
+      if (roundSeat && table.phase === 'PLAYING') {
+        seat.leaving = true;
+        roundSeat.abandoned = true;
+        for (const h of roundSeat.hands) h.done = true;
+        table.version += 1;
+        if (!blackjackTurnSeat(table.round)) {
+          settleBjRound(table);
+        } else {
+          broadcastBjTable(table);
+          scheduleBjBotIfTurn(table);
+        }
+        res.status(200).json(bjTableToWire(table));
+        return;
+      }
+
+      table.seats = table.seats.filter(s => s.sessionId !== session.sessionId);
+      sessionToBjTable.delete(session.sessionId);
+      if (!table.seats.some(s => !s.isBot)) {
+        clearBjTimers(table);
+        table.seats = [];
+        table.phase = 'WAITING';
+        table.phaseDeadline = null;
+        table.round = null;
+      }
+      table.version += 1;
+      broadcastBjTable(table);
+      res.status(200).json(bjTableToWire(table));
+    },
+  );
 
   app.get('/api/market/courses/:courseId/casino/tables/:tableId', (req, res) => {
     const user = requireSession(req, res);
@@ -1704,217 +1748,226 @@ export function registerCasinoStudentMock(app, { requireSession, timings = {} } 
     setupSse(req, res, table.subscribers, () => bjTableToWire(table));
   });
 
-  app.post('/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/bets', (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    const session = findOwnSession(req, res, user);
-    if (!session) return;
-    if (session.status !== 'ACTIVE') {
-      sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
-      return;
-    }
-
-    const tableId = sessionToBjTable.get(session.sessionId);
-    const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
-    const seat = table?.seats.find(s => s.sessionId === session.sessionId);
-    if (!table || !seat) {
-      sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada.');
-      return;
-    }
-    if (table.phase !== 'WAITING' && table.phase !== 'BETTING') {
-      sendProblem(res, 409, 'casino-table-state-conflict', 'Las apuestas están cerradas.');
-      return;
-    }
-
-    const amount = req.body?.amount;
-    if (
-      !Number.isInteger(amount) ||
-      amount < table.config.min_bet ||
-      amount > table.config.max_bet ||
-      amount > session.chips
-    ) {
-      sendProblem(res, 422, 'casino-bet-out-of-limits', 'La apuesta está fuera de los límites.');
-      return;
-    }
-
-    if (!table.round) {
-      table.round = { phase: 'BETTING', seats: [], dealer_cards: [], shoe: [] };
-      table.phase = 'BETTING';
-      table.phaseDeadline = isoAfterMs((table.config.betting_window_seconds ?? 6) * 1000);
-      table.bettingTimer = setTimeout(() => {
-        table.bettingTimer = null;
-        if (table.phase === 'BETTING') dealBjRound(table);
-      }, (table.config.betting_window_seconds ?? 6) * 1000);
-      table.bettingTimer.unref?.();
-    }
-
-    if (table.round.seats.some(rs => rs.seat_no === seat.seatNo)) {
-      sendProblem(res, 409, 'casino-table-state-conflict', 'Ya apostaste en esta ronda.');
-      return;
-    }
-
-    session.chips -= amount;
-    session.lastActivityAt = new Date().toISOString();
-    table.round.seats.push({
-      seat_no: seat.seatNo,
-      session_id: session.sessionId,
-      student_id: user.id,
-      bet: amount,
-      staked: amount,
-      insurance: 0,
-      acted: false,
-      abandoned: false,
-      voided: false,
-      hands: [],
-    });
-    table.round.seats.sort((a, b) => a.seat_no - b.seat_no);
-    table.version += 1;
-
-    // Schedule the bot seat to place its bet shortly after, then deal immediately once all bet
-    const botSeats = table.seats.filter(
-      s => s.isBot && !table.round.seats.some(rs => rs.seat_no === s.seatNo),
-    );
-    if (botSeats.length === 0 && table.round.seats.length >= table.seats.length) {
-      dealBjRound(table);
-    } else {
-      broadcastBjTable(table);
-      if (botSeats.length > 0 && !table.botBetTimer) {
-        table.botBetTimer = setTimeout(() => {
-          table.botBetTimer = null;
-          if (table.phase !== 'BETTING' || !table.round) return;
-          for (const bot of botSeats) {
-            if (!table.round.seats.some(rs => rs.seat_no === bot.seatNo)) {
-              const botBet = Math.min(table.config.max_bet, Math.max(table.config.min_bet, 5));
-              table.round.seats.push({
-                seat_no: bot.seatNo,
-                session_id: null,
-                student_id: bot.studentId,
-                bet: botBet,
-                staked: botBet,
-                insurance: 0,
-                acted: false,
-                abandoned: false,
-                voided: false,
-                hands: [],
-              });
-            }
-          }
-          table.round.seats.sort((a, b) => a.seat_no - b.seat_no);
-          if (table.round.seats.length >= table.seats.length) {
-            dealBjRound(table);
-          } else {
-            table.version += 1;
-            broadcastBjTable(table);
-          }
-        }, blackjackBotBetMs);
-        table.botBetTimer.unref?.();
+  app.post(
+    '/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/bets',
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const session = findOwnSession(req, res, user);
+      if (!session) return;
+      if (session.status !== 'ACTIVE') {
+        sendProblem(res, 409, 'casino-session-not-active', 'La sesión no está activa.');
+        return;
       }
-    }
 
-    res.status(200).json(bjTableToWire(table));
-  });
+      const tableId = sessionToBjTable.get(session.sessionId);
+      const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
+      const seat = table?.seats.find(s => s.sessionId === session.sessionId);
+      if (!table || !seat) {
+        sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada.');
+        return;
+      }
+      if (table.phase !== 'WAITING' && table.phase !== 'BETTING') {
+        sendProblem(res, 409, 'casino-table-state-conflict', 'Las apuestas están cerradas.');
+        return;
+      }
 
-  app.post('/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/actions', (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    const session = findOwnSession(req, res, user);
-    if (!session) return;
+      const amount = req.body?.amount;
+      if (
+        !Number.isInteger(amount) ||
+        amount < table.config.min_bet ||
+        amount > table.config.max_bet ||
+        amount > session.chips
+      ) {
+        sendProblem(res, 422, 'casino-bet-out-of-limits', 'La apuesta está fuera de los límites.');
+        return;
+      }
 
-    const tableId = sessionToBjTable.get(session.sessionId);
-    const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
-    const seat = table?.seats.find(s => s.sessionId === session.sessionId);
-    if (!table || !seat) {
-      sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada.');
-      return;
-    }
+      if (!table.round) {
+        table.round = { phase: 'BETTING', seats: [], dealer_cards: [], shoe: [] };
+        table.phase = 'BETTING';
+        table.phaseDeadline = isoAfterMs((table.config.betting_window_seconds ?? 6) * 1000);
+        table.bettingTimer = setTimeout(
+          () => {
+            table.bettingTimer = null;
+            if (table.phase === 'BETTING') dealBjRound(table);
+          },
+          (table.config.betting_window_seconds ?? 6) * 1000,
+        );
+        table.bettingTimer.unref?.();
+      }
 
-    const { action, version } = req.body ?? {};
-    if (!Number.isInteger(version) || version !== table.version) {
-      sendProblem(res, 409, 'casino-version-conflict', 'La mesa cambió; actualizando.');
-      return;
-    }
-    if (table.phase !== 'PLAYING' || !table.round) {
-      sendProblem(res, 409, 'casino-table-state-conflict', 'No hay una mano en juego.');
-      return;
-    }
+      if (table.round.seats.some(rs => rs.seat_no === seat.seatNo)) {
+        sendProblem(res, 409, 'casino-table-state-conflict', 'Ya apostaste en esta ronda.');
+        return;
+      }
 
-    const turn = blackjackTurnSeat(table.round);
-    if (!turn || turn.seat_no !== seat.seatNo) {
-      sendProblem(res, 409, 'casino-not-your-turn', 'No es tu turno.');
-      return;
-    }
-    const legal = blackjackLegalActions(table.round, table.config);
-    if (!legal.includes(action)) {
-      sendProblem(res, 409, 'casino-table-state-conflict', 'Acción no permitida ahora.');
-      return;
-    }
+      session.chips -= amount;
+      session.lastActivityAt = new Date().toISOString();
+      table.round.seats.push({
+        seat_no: seat.seatNo,
+        session_id: session.sessionId,
+        student_id: user.id,
+        bet: amount,
+        staked: amount,
+        insurance: 0,
+        acted: false,
+        abandoned: false,
+        voided: false,
+        hands: [],
+      });
+      table.round.seats.sort((a, b) => a.seat_no - b.seat_no);
+      table.version += 1;
 
-    const handIdx = blackjackCurrentHandIndex(turn);
-    const hand = turn.hands[handIdx];
-    const cost =
-      action === 'DOUBLE'
-        ? hand.bet
-        : action === 'SPLIT'
-          ? turn.bet
-          : action === 'INSURANCE'
-            ? Math.floor(turn.bet / 2)
-            : 0;
+      // Schedule the bot seat to place its bet shortly after, then deal immediately once all bet
+      const botSeats = table.seats.filter(
+        s => s.isBot && !table.round.seats.some(rs => rs.seat_no === s.seatNo),
+      );
+      if (botSeats.length === 0 && table.round.seats.length >= table.seats.length) {
+        dealBjRound(table);
+      } else {
+        broadcastBjTable(table);
+        if (botSeats.length > 0 && !table.botBetTimer) {
+          table.botBetTimer = setTimeout(() => {
+            table.botBetTimer = null;
+            if (table.phase !== 'BETTING' || !table.round) return;
+            for (const bot of botSeats) {
+              if (!table.round.seats.some(rs => rs.seat_no === bot.seatNo)) {
+                const botBet = Math.min(table.config.max_bet, Math.max(table.config.min_bet, 5));
+                table.round.seats.push({
+                  seat_no: bot.seatNo,
+                  session_id: null,
+                  student_id: bot.studentId,
+                  bet: botBet,
+                  staked: botBet,
+                  insurance: 0,
+                  acted: false,
+                  abandoned: false,
+                  voided: false,
+                  hands: [],
+                });
+              }
+            }
+            table.round.seats.sort((a, b) => a.seat_no - b.seat_no);
+            if (table.round.seats.length >= table.seats.length) {
+              dealBjRound(table);
+            } else {
+              table.version += 1;
+              broadcastBjTable(table);
+            }
+          }, blackjackBotBetMs);
+          table.botBetTimer.unref?.();
+        }
+      }
 
-    if (cost > session.chips) {
-      sendProblem(res, 422, 'casino-bet-out-of-limits', 'No tenés fichas suficientes.');
-      return;
-    }
+      res.status(200).json(bjTableToWire(table));
+    },
+  );
 
-    session.chips -= cost;
-    session.lastActivityAt = new Date().toISOString();
-    turn.staked += cost;
+  app.post(
+    '/api/market/courses/:courseId/casino/sessions/:sessionId/blackjack/actions',
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      const session = findOwnSession(req, res, user);
+      if (!session) return;
 
-    if (action === 'HIT') {
-      hand.cards.push(table.round.shoe.pop());
-      if (handEval(hand.cards).total >= 21) hand.done = true;
-    } else if (action === 'STAND') {
-      hand.done = true;
-    } else if (action === 'DOUBLE') {
-      hand.bet *= 2;
-      hand.doubled = true;
-      hand.cards.push(table.round.shoe.pop());
-      hand.done = true;
-    } else if (action === 'SPLIT') {
-      const aces = hand.cards[0][0] === 'A';
-      const [c1, c2] = hand.cards;
-      const h1 = {
-        cards: [c1, table.round.shoe.pop()],
-        bet: turn.bet,
-        from_split: true,
-        doubled: false,
-        done: aces,
-      };
-      const h2 = {
-        cards: [c2, table.round.shoe.pop()],
-        bet: turn.bet,
-        from_split: true,
-        doubled: false,
-        done: aces,
-      };
-      if (handEval(h1.cards).total >= 21) h1.done = true;
-      if (handEval(h2.cards).total >= 21) h2.done = true;
-      turn.hands = [h1, h2];
-    } else if (action === 'INSURANCE') {
-      turn.insurance = cost;
-    }
-    turn.acted = true;
-    table.version += 1;
+      const tableId = sessionToBjTable.get(session.sessionId);
+      const table = tableId !== undefined ? bjTables.get(tableId) : undefined;
+      const seat = table?.seats.find(s => s.sessionId === session.sessionId);
+      if (!table || !seat) {
+        sendProblem(res, 404, 'casino-table-not-found', 'La sesión no está sentada.');
+        return;
+      }
 
-    if (!blackjackTurnSeat(table.round)) {
-      settleBjRound(table);
-    } else {
-      table.phaseDeadline = isoAfterMs((table.turnTimeoutSeconds ?? 30) * 1000);
-      broadcastBjTable(table);
-      scheduleBjBotIfTurn(table);
-    }
+      const { action, version } = req.body ?? {};
+      if (!Number.isInteger(version) || version !== table.version) {
+        sendProblem(res, 409, 'casino-version-conflict', 'La mesa cambió; actualizando.');
+        return;
+      }
+      if (table.phase !== 'PLAYING' || !table.round) {
+        sendProblem(res, 409, 'casino-table-state-conflict', 'No hay una mano en juego.');
+        return;
+      }
 
-    res.status(200).json(bjTableToWire(table));
-  });
+      const turn = blackjackTurnSeat(table.round);
+      if (!turn || turn.seat_no !== seat.seatNo) {
+        sendProblem(res, 409, 'casino-not-your-turn', 'No es tu turno.');
+        return;
+      }
+      const legal = blackjackLegalActions(table.round, table.config);
+      if (!legal.includes(action)) {
+        sendProblem(res, 409, 'casino-table-state-conflict', 'Acción no permitida ahora.');
+        return;
+      }
+
+      const handIdx = blackjackCurrentHandIndex(turn);
+      const hand = turn.hands[handIdx];
+      const cost =
+        action === 'DOUBLE'
+          ? hand.bet
+          : action === 'SPLIT'
+            ? turn.bet
+            : action === 'INSURANCE'
+              ? Math.floor(turn.bet / 2)
+              : 0;
+
+      if (cost > session.chips) {
+        sendProblem(res, 422, 'casino-bet-out-of-limits', 'No tenés fichas suficientes.');
+        return;
+      }
+
+      session.chips -= cost;
+      session.lastActivityAt = new Date().toISOString();
+      turn.staked += cost;
+
+      if (action === 'HIT') {
+        hand.cards.push(table.round.shoe.pop());
+        if (handEval(hand.cards).total >= 21) hand.done = true;
+      } else if (action === 'STAND') {
+        hand.done = true;
+      } else if (action === 'DOUBLE') {
+        hand.bet *= 2;
+        hand.doubled = true;
+        hand.cards.push(table.round.shoe.pop());
+        hand.done = true;
+      } else if (action === 'SPLIT') {
+        const aces = hand.cards[0][0] === 'A';
+        const [c1, c2] = hand.cards;
+        const h1 = {
+          cards: [c1, table.round.shoe.pop()],
+          bet: turn.bet,
+          from_split: true,
+          doubled: false,
+          done: aces,
+        };
+        const h2 = {
+          cards: [c2, table.round.shoe.pop()],
+          bet: turn.bet,
+          from_split: true,
+          doubled: false,
+          done: aces,
+        };
+        if (handEval(h1.cards).total >= 21) h1.done = true;
+        if (handEval(h2.cards).total >= 21) h2.done = true;
+        turn.hands = [h1, h2];
+      } else if (action === 'INSURANCE') {
+        turn.insurance = cost;
+      }
+      turn.acted = true;
+      table.version += 1;
+
+      if (!blackjackTurnSeat(table.round)) {
+        settleBjRound(table);
+      } else {
+        table.phaseDeadline = isoAfterMs((table.turnTimeoutSeconds ?? 30) * 1000);
+        broadcastBjTable(table);
+        scheduleBjBotIfTurn(table);
+      }
+
+      res.status(200).json(bjTableToWire(table));
+    },
+  );
 
   // --- Routes: Truco 1vs1 ---------------------------------------------------
 
@@ -1952,14 +2005,22 @@ export function registerCasinoStudentMock(app, { requireSession, timings = {} } 
 
     if (requestedCode) {
       const found = [...trucoTables.values()].find(
-        t => t.courseId === session.courseId && t.roomId === room.room_id && t.inviteCode === requestedCode,
+        t =>
+          t.courseId === session.courseId &&
+          t.roomId === room.room_id &&
+          t.inviteCode === requestedCode,
       );
       if (!found) {
         sendProblem(res, 404, 'casino-table-not-found', 'No existe una mesa con ese código.');
         return;
       }
       if (found.phase !== 'WAITING' || found.seats.length >= 2) {
-        sendProblem(res, 409, 'casino-table-state-conflict', 'Esa mesa ya arrancó o está completa.');
+        sendProblem(
+          res,
+          409,
+          'casino-table-state-conflict',
+          'Esa mesa ya arrancó o está completa.',
+        );
         return;
       }
       const takenSeatNo = found.seats[0]?.seatNo ?? 1;

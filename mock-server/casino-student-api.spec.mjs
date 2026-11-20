@@ -77,7 +77,12 @@ test('lists 3 demo rooms, opens session -> ACTIVE, spins roulette, logs round, c
 
     const spin = await call(`${root}/sessions/${sessionId}/roulette/spins`, {
       method: 'POST',
-      body: { bets: [{ type: 'RED', amount: 5 }, { type: 'BLACK', amount: 5 }] },
+      body: {
+        bets: [
+          { type: 'RED', amount: 5 },
+          { type: 'BLACK', amount: 5 },
+        ],
+      },
     });
     assert.equal(spin.status, 200);
     assert.ok(spin.json.number >= 0 && spin.json.number <= 36);
