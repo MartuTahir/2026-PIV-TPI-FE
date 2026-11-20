@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
@@ -50,6 +49,11 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import {
+  errorBody,
+  errorDetail,
+  errorStatus,
+} from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
@@ -755,25 +759,24 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     );
     return false;
   }
-  /** The words for a failed request; a stale list is reloaded so the next try starts from the truth. */
+  /**
+   * The words for a failed request; a stale list is reloaded so the next try starts from the truth.
+   * A `problem+json` answer arrives as an `ApiError` (auth interceptor), not as the raw
+   * `HttpErrorResponse`: the status and body are read through the shared helpers, or a 409 of a
+   * stale version read as "check your connection".
+   */
   requestErrorText(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 422) {
-      const payload: unknown = error.error;
-      const detail =
-        typeof payload === 'object' && payload !== null && 'detail' in payload
-          ? payload.detail
-          : null;
-      return typeof detail === 'string'
-        ? detail
-        : this.i18n.t('admin.llm.functionPage.errors.generic');
+    const status = errorStatus(error);
+    if (status === 422) {
+      return errorDetail(error) ?? this.i18n.t('admin.llm.functionPage.errors.generic');
     }
-    if (error instanceof HttpErrorResponse && error.status === 409) {
+    if (status === 409) {
       this.exceptions.reload();
       return this.i18n.t('admin.llm.functionPage.errors.conflict', {
         courses: this.courseNames(error),
       });
     }
-    if (error instanceof HttpErrorResponse && error.status === 404) {
+    if (status === 404) {
       this.exceptions.reload();
       return this.i18n.t('admin.llm.functionPage.errors.coursesMissing', {
         courses: this.courseNames(error),
@@ -786,8 +789,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     if (name) return name;
     return this.i18n.t('admin.courseCatalog.unnamed');
   }
-  private courseNames(error: HttpErrorResponse): string {
-    const details = error.error as {
+  private courseNames(error: unknown): string {
+    const details = errorBody(error) as {
       course_ids?: unknown;
       courseIds?: unknown;
       extensions?: { course_ids?: unknown; courseIds?: unknown };
@@ -797,7 +800,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       details?.course_ids ??
       details?.extensions?.courseIds ??
       details?.extensions?.course_ids;
-    const ids = Array.isArray(raw) ? raw.map(String) : (this.applyIds() ?? this.selected());
+    const ids = Array.isArray(raw)
+      ? raw.map(String)
+      : (this.removeIds() ?? this.applyIds() ?? this.selected());
     return ids
       .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
       .join(', ');

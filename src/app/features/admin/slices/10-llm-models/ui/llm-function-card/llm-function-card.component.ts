@@ -49,6 +49,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
@@ -370,7 +371,7 @@ export class LlmFunctionCardComponent {
     this.models
       .removeCoursePolicy(this.key(), item.courseId, {
         reason,
-        version: item.version,
+        version: this.latestCourseExceptionVersion(item),
         ...(effectiveAt ? { effectiveAt } : {}),
         ...(this.removalNeedsAcknowledge() && this.acknowledgeRemovalDependents()
           ? { acknowledgeDependents: true }
@@ -386,8 +387,21 @@ export class LlmFunctionCardComponent {
           this.acknowledgeRemovalDependents.set(false);
           this.courseExceptions.reload();
         },
-        error: () => this.removalFailure.set(true),
+        error: (error: unknown) => {
+          this.removalFailure.set(true);
+          // A stale version (the worker applied the change meanwhile): the list comes again, so
+          // the row shows what rules now and the next try sends the version just read.
+          if (errorStatus(error) === 409) this.courseExceptions.reload();
+        },
       });
+  }
+
+  /** The version of the exception as last read, so a retry after a reload is not stale again. */
+  private latestCourseExceptionVersion(item: CourseFunctionPolicy): number {
+    const fresh = this.courseExceptions.hasValue()
+      ? this.courseExceptions.value().find(entry => entry.courseId === item.courseId)
+      : undefined;
+    return fresh?.version ?? item.version;
   }
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
