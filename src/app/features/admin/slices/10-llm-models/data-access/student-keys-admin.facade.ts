@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import { errorCode } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import type { ProbeMode } from '../../../../../core/models/llm-retention.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import type {
@@ -25,6 +26,7 @@ import { StudentKeysAdminService } from './student-keys-admin.service';
 /** The 409 the backend answers when the organization's code agent is off. */
 const LOCKED_CODE = 'STUDENT_KEYS_LOCKED_BY_CODE_AGENT';
 const CODEX_PROVIDER = 'chatgpt-codex';
+const DEFAULT_PROBE_MODE: ProbeMode = 'MODELS';
 
 /**
  * State of the organization's student keys. It joins the three reads of the Backoffice into the
@@ -108,10 +110,7 @@ export class StudentKeysAdminFacade {
       .subscribe({
         next: settings => {
           this.settings.set(settings);
-          this.busy.set(false);
-          this.toast.success(
-            this.i18n.t(enabled ? 'studentKeys.toast.mainOn' : 'studentKeys.toast.mainOff'),
-          );
+          this.refreshAfterSave(enabled ? 'studentKeys.toast.mainOn' : 'studentKeys.toast.mainOff');
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -132,8 +131,7 @@ export class StudentKeysAdminFacade {
           this.providers.update(list =>
             list.map(provider => (provider.provider === entry.provider ? entry : provider)),
           );
-          this.busy.set(false);
-          this.toast.success(this.i18n.t('studentKeys.toast.saved'));
+          this.refreshAfterSave('studentKeys.toast.saved');
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -233,7 +231,14 @@ export class StudentKeysAdminFacade {
     this.busy.set(true);
     const models = this.models()
       .map(change)
-      .filter(model => model.codeAgentEnabled || model.deploymentId === changedDeploymentId)
+      // The PUT replaces every mark: a model that is off keeps its acceptance and probe mode.
+      .filter(
+        model =>
+          model.codeAgentEnabled ||
+          model.deploymentId === changedDeploymentId ||
+          model.acceptedForAssistedLevels ||
+          model.probeMode !== DEFAULT_PROBE_MODE,
+      )
       .map(model => ({
         deploymentId: model.deploymentId,
         tutorEnabled: false as const,

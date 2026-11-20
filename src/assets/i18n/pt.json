@@ -46677,6 +46677,16 @@
     },
     "info": {
       "label": "Mais informações"
+    },
+    "providerOff": {
+      "title": "Remover {{ provider }} do curso?",
+      "message": "Hoje {{ primary }} alunos o usam como chave principal e {{ backup }} como reserva. Eles vão deixar de usar este provedor.",
+      "confirm": "Remover"
+    },
+    "errors": {
+      "needOneModel": "O curso precisa de pelo menos um modelo habilitado. Deixe outro ligado ou desligue as chaves de alunos.",
+      "noModels": "A organização não tem modelos habilitados para este curso.",
+      "modelGone": "Esse modelo não está mais disponível. Atualize a tela."
     }
   }
 }

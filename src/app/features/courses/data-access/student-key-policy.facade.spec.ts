@@ -69,12 +69,16 @@ describe('StudentKeyPolicyFacade', () => {
   let service: {
     policy: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
+    providerImpact: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn> };
 
   function setup(initial: StudentKeyPolicy): void {
     service = {
       policy: vi.fn(() => of(initial)),
+      providerImpact: vi.fn(() =>
+        of({ courseId: 'c1', provider: 'openai', primaryCount: 0, backupCount: 0 }),
+      ),
       save: vi.fn((_courseId: string, request: StudentKeyPolicyRequest) =>
         of(
           policy({
@@ -105,7 +109,11 @@ describe('StudentKeyPolicyFacade', () => {
 
   function setupWithPendingSave(initial: StudentKeyPolicy): Subject<StudentKeyPolicy> {
     const pending = new Subject<StudentKeyPolicy>();
-    service = { policy: vi.fn(() => of(initial)), save: vi.fn(() => pending) };
+    service = {
+      policy: vi.fn(() => of(initial)),
+      providerImpact: vi.fn(),
+      save: vi.fn(() => pending),
+    };
     toast = { success: vi.fn() };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -337,5 +345,100 @@ describe('StudentKeyPolicyFacade', () => {
       const request = call[1] as StudentKeyPolicyRequest;
       expect(request.models.every(model => model.function === 'code_agent')).toBe(true);
     }
+  });
+
+  it('keeps the function of every model it resends', () => {
+    const other = {
+      ...courseModel('d1'),
+      function: 'tutor',
+    } as unknown as StudentKeyPolicy['models'][number];
+    setup(
+      policy({
+        models: [other, courseModel('d2')],
+        availableModels: [available('d1'), available('d2'), available('d3')],
+      }),
+    );
+
+    facade.modelToggled({ deploymentId: 'd3', enabled: true });
+
+    expect(savedRequest().models.map(model => model.function)).toEqual([
+      'tutor',
+      'code_agent',
+      'code_agent',
+    ]);
+  });
+
+  it('asks before removing a provider that students use, and removes it on confirm', () => {
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('g1', 'gemini')],
+      }),
+    );
+    service.providerImpact.mockReturnValue(
+      of({ courseId: 'c1', provider: 'openai', primaryCount: 3, backupCount: 1 }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: false });
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().providerOffConfirm).toMatchObject({
+      provider: 'openai',
+      primary: 3,
+      backup: 1,
+    });
+
+    facade.confirmProviderOff();
+
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['g1']);
+    expect(facade.view().providerOffConfirm).toBeNull();
+  });
+
+  it('cancelling the provider removal sends nothing', () => {
+    setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+    service.providerImpact.mockReturnValue(
+      of({ courseId: 'c1', provider: 'openai', primaryCount: 1, backupCount: 0 }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: false });
+    facade.cancelProviderOff();
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().providerOffConfirm).toBeNull();
+  });
+
+  it('says why nothing happened when the last model would go away', () => {
+    setup(
+      policy({
+        models: [courseModel('d1')],
+        availableModels: [available('d1'), available('d2')],
+      }),
+    );
+
+    facade.modelToggled({ deploymentId: 'd1', enabled: false });
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().error).toContain('al menos un modelo');
+  });
+
+  it('does not turn the course on when there is no model to offer', () => {
+    setup(policy({ practiceMode: 'SYSTEM_ONLY', models: [], availableModels: [] }));
+
+    facade.mainToggled(true);
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().error).toContain('no tiene modelos');
+  });
+
+  it('reads a missing organizationEnabled as on', () => {
+    setup(
+      policy({
+        organizationEnabled: undefined as unknown as boolean,
+        models: [courseModel('d1')],
+        availableModels: [available('d1')],
+      }),
+    );
+
+    expect(facade.view().main).toBe('on');
   });
 });

@@ -4,6 +4,7 @@ import { Subject, takeUntil } from 'rxjs';
 
 import { userErrorMessage } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
+import { retentionClassOf } from '../../../core/models/llm-retention.model';
 import { ToastService } from '../../../core/services/toast.service';
 import type {
   StudentKeysFallback,
@@ -11,11 +12,15 @@ import type {
   StudentKeysModelToggle,
   StudentKeysModelView,
   StudentKeysPanelView,
+  StudentKeysProviderOffConfirm,
   StudentKeysProviderToggle,
   StudentKeysProviderView,
-  StudentKeysRetentionClass,
 } from '../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
-import { StudentKeyPolicy, StudentKeyPolicyRequest } from './student-key-policy.models';
+import {
+  StudentKeyAvailableModel,
+  StudentKeyPolicy,
+  StudentKeyPolicyRequest,
+} from './student-key-policy.models';
 import { StudentKeyPolicyService } from './student-key-policy.service';
 
 export type StudentKeyPolicyStatus = 'loading' | 'ready' | 'error';
@@ -34,14 +39,6 @@ const EMPTY_VIEW: StudentKeysPanelView = {
   error: null,
   addError: null,
 };
-
-function retentionOf(value: string | undefined): StudentKeysRetentionClass {
-  return value === 'FORCED_NO_STORE' ||
-    value === 'NOT_VISIBLE_TO_OWNER' ||
-    value === 'OWNER_VISIBLE_POSSIBLE'
-    ? value
-    : 'UNKNOWN';
-}
 
 /**
  * Course policy for the students' own AI keys, as the teacher's tab needs it: the shared panel
@@ -64,6 +61,7 @@ export class StudentKeyPolicyFacade {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly selectedProvider = signal<string | null>(null);
+  private readonly pendingOff = signal<StudentKeysProviderOffConfirm | null>(null);
 
   private readonly available = computed(() =>
     (this.policy()?.availableModels ?? []).filter(model => model.assistedAllowed !== false),
@@ -73,7 +71,8 @@ export class StudentKeyPolicyFacade {
     const policy = this.policy();
     if (!policy) return 'off';
     if (policy.organizationLockedReason === 'CODE_AGENT_OFF') return 'lockedByAgent';
-    if (!policy.organizationEnabled) return 'lockedByOrg';
+    // A missing flag reads as on, like the profile model does.
+    if (policy.organizationEnabled === false) return 'lockedByOrg';
     return policy.practiceMode !== 'SYSTEM_ONLY' ? 'on' : 'off';
   });
 
@@ -103,6 +102,7 @@ export class StudentKeyPolicyFacade {
       busy: this.busy(),
       error: this.error(),
       addError: null,
+      providerOffConfirm: this.pendingOff(),
     };
   });
 
@@ -132,6 +132,10 @@ export class StudentKeyPolicyFacade {
     if (!policy || this.busy() || (this.main() !== 'on' && this.main() !== 'off')) return;
     const current = this.courseModels();
     const models = enabled && current.length === 0 ? this.availableRequests() : current;
+    if (enabled && models.length === 0) {
+      this.error.set(this.i18n.t('studentKeys.errors.noModels'));
+      return;
+    }
     const mode = enabled ? 'STUDENT_THEN_SYSTEM' : 'SYSTEM_ONLY';
     this.mutate(mode, models, enabled ? 'studentKeys.toast.mainOn' : 'studentKeys.toast.mainOff');
   }
@@ -148,11 +152,66 @@ export class StudentKeyPolicyFacade {
   providerToggled(toggle: StudentKeysProviderToggle): void {
     const policy = this.policy();
     if (!policy || this.busy()) return;
+    if (toggle.enabled) {
+      this.saveProvider(toggle.provider, true);
+      return;
+    }
+    const courseId = this.courseId;
+    if (!courseId || !policy.models.some(model => model.provider === toggle.provider)) {
+      this.saveProvider(toggle.provider, false);
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    this.service
+      .providerImpact(courseId, toggle.provider)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: impact => {
+          this.busy.set(false);
+          if (impact.primaryCount + impact.backupCount === 0) {
+            this.saveProvider(toggle.provider, false);
+            return;
+          }
+          const label =
+            this.providersOf(policy).find(provider => provider.id === toggle.provider)?.label ??
+            toggle.provider;
+          this.pendingOff.set({
+            provider: toggle.provider,
+            label,
+            primary: impact.primaryCount,
+            backup: impact.backupCount,
+          });
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.error.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+
+  confirmProviderOff(): void {
+    const pending = this.pendingOff();
+    if (!pending || this.busy()) return;
+    this.pendingOff.set(null);
+    this.saveProvider(pending.provider, false);
+  }
+
+  cancelProviderOff(): void {
+    this.pendingOff.set(null);
+  }
+
+  private saveProvider(provider: string, enabled: boolean): void {
+    const policy = this.policy();
+    if (!policy) return;
     const current = this.courseModels();
-    const models = toggle.enabled
-      ? this.withProvider(current, toggle.provider)
-      : current.filter(model => model.provider !== toggle.provider);
-    if (models.length === 0 && policy.practiceMode !== 'SYSTEM_ONLY') return;
+    const models = enabled
+      ? this.withProvider(current, provider)
+      : current.filter(model => model.provider !== provider);
+    if (models.length === 0 && policy.practiceMode !== 'SYSTEM_ONLY') {
+      this.error.set(this.i18n.t('studentKeys.errors.needOneModel'));
+      return;
+    }
     this.mutate(policy.practiceMode, models, 'studentKeys.toast.saved');
   }
 
@@ -163,7 +222,14 @@ export class StudentKeyPolicyFacade {
     const models = toggle.enabled
       ? this.withModel(current, toggle.deploymentId)
       : current.filter(model => model.deploymentId !== toggle.deploymentId);
-    if (!models || (models.length === 0 && policy.practiceMode !== 'SYSTEM_ONLY')) return;
+    if (!models) {
+      this.error.set(this.i18n.t('studentKeys.errors.modelGone'));
+      return;
+    }
+    if (models.length === 0 && policy.practiceMode !== 'SYSTEM_ONLY') {
+      this.error.set(this.i18n.t('studentKeys.errors.needOneModel'));
+      return;
+    }
     this.mutate(policy.practiceMode, models, 'studentKeys.toast.saved');
   }
 
@@ -207,6 +273,8 @@ export class StudentKeyPolicyFacade {
   ): void {
     const courseId = this.courseId;
     if (!courseId) return;
+    // A read still in flight would answer with the policy from before this save.
+    this.reads$.next();
     this.busy.set(true);
     this.error.set(null);
     const request: StudentKeyPolicyRequest = { practiceMode, models };
@@ -270,7 +338,7 @@ export class StudentKeyPolicyFacade {
         deploymentId: model.deploymentId,
         modelId: match?.modelId ?? model.modelId,
         enabled: true,
-        retentionClass: retentionOf(match?.retentionClass),
+        retentionClass: retentionClassOf(match?.retentionClass),
         accepted: match?.acceptedForAssistedLevels === true,
         needsAcceptance: false,
         probeMode: null,
@@ -284,7 +352,7 @@ export class StudentKeyPolicyFacade {
         deploymentId: model.deploymentId,
         modelId: model.modelId,
         enabled: false,
-        retentionClass: retentionOf(model.retentionClass),
+        retentionClass: retentionClassOf(model.retentionClass),
         accepted: model.acceptedForAssistedLevels === true,
         needsAcceptance: false,
         probeMode: null,
@@ -297,28 +365,28 @@ export class StudentKeyPolicyFacade {
   private courseModels(): PolicyModel[] {
     return (this.policy()?.models ?? []).map(model => ({
       provider: model.provider,
-      function: 'code_agent',
+      function: model.function,
       deploymentId: model.deploymentId,
     }));
   }
 
   private availableRequests(): PolicyModel[] {
-    return this.available().map(model => ({
+    return this.available().map(model => this.requestOf(model));
+  }
+
+  private requestOf(model: StudentKeyAvailableModel): PolicyModel {
+    return {
       provider: model.provider,
-      function: 'code_agent',
+      function: model.function,
       deploymentId: model.deploymentId,
-    }));
+    };
   }
 
   private withProvider(current: readonly PolicyModel[], provider: string): PolicyModel[] {
     const present = new Set(current.map(model => model.deploymentId));
     const additions = this.available()
       .filter(model => model.provider === provider && !present.has(model.deploymentId))
-      .map(model => ({
-        provider: model.provider,
-        function: 'code_agent' as const,
-        deploymentId: model.deploymentId,
-      }));
+      .map(model => this.requestOf(model));
     return [...current, ...additions];
   }
 
@@ -327,11 +395,7 @@ export class StudentKeyPolicyFacade {
     if (current.some(model => model.deploymentId === deploymentId)) return [...current];
     const available = this.available().find(model => model.deploymentId === deploymentId);
     if (!available) return null;
-    const added: PolicyModel = {
-      provider: available.provider,
-      function: 'code_agent',
-      deploymentId: available.deploymentId,
-    };
+    const added = this.requestOf(available);
     const last = current.map(model => model.provider).lastIndexOf(available.provider);
     if (last < 0) return [...current, added];
     return [...current.slice(0, last + 1), added, ...current.slice(last + 1)];

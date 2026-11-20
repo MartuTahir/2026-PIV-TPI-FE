@@ -27,6 +27,8 @@
           (providerToggled)="facade.providerToggled($event)"
           (modelToggled)="facade.modelToggled($event)"
           (modelMoved)="facade.modelMoved($event)"
+          (providerOffConfirmed)="facade.confirmProviderOff()"
+          (providerOffCancelled)="facade.cancelProviderOff()"
           (retry)="facade.retry()"
         />
       }

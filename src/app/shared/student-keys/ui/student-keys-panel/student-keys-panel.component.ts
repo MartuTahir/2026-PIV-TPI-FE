@@ -154,6 +154,8 @@ export class StudentKeysPanelComponent {
   readonly probeChanged = output<StudentKeysProbeChange>();
   readonly catalogAdd = output<string>();
   readonly catalogRemove = output<string>();
+  readonly providerOffConfirmed = output<void>();
+  readonly providerOffCancelled = output<void>();
   readonly retry = output<void>();
 
   /** Role is a stable string, so a new `view` object does not reset the remembered layout. */

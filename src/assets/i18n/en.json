@@ -46678,6 +46678,16 @@
     },
     "info": {
       "label": "More information"
+    },
+    "providerOff": {
+      "title": "Remove {{ provider }} from the course?",
+      "message": "{{ primary }} students use it as their main key and {{ backup }} as a backup. They will stop using this provider.",
+      "confirm": "Remove"
+    },
+    "errors": {
+      "needOneModel": "The course needs at least one enabled model. Keep another one on or turn student keys off.",
+      "noModels": "The organization has no models enabled for this course.",
+      "modelGone": "That model is no longer available. Refresh the screen."
     }
   }
 }

@@ -1,8 +1,9 @@
+import type { ProbeMode, RetentionClass } from '../../../../core/models/llm-retention.model';
+
 export type StudentKeysRole = 'admin' | 'teacher';
 export type StudentKeysFallback = 'STUDENT_THEN_SYSTEM' | 'STUDENT_ONLY';
-export type StudentKeysProbeMode = 'MODELS' | 'CHAT_1_TOKEN';
-export type StudentKeysRetentionClass =
-  'FORCED_NO_STORE' | 'NOT_VISIBLE_TO_OWNER' | 'OWNER_VISIBLE_POSSIBLE' | 'UNKNOWN';
+export type StudentKeysProbeMode = ProbeMode;
+export type StudentKeysRetentionClass = RetentionClass;
 /** Estado del interruptor principal. */
 export type StudentKeysMainState = 'on' | 'off' | 'lockedByAgent' | 'lockedByOrg';
 /** Aviso bajo el encabezado; null sin aviso. */
@@ -29,6 +30,14 @@ export interface StudentKeysModelView {
   readonly lastEnabled: boolean; // profesor con el curso prendido: es el único modelo habilitado del curso
 }
 
+/** Teacher: removing a provider that students use as primary or backup key waits for a yes. */
+export interface StudentKeysProviderOffConfirm {
+  readonly provider: string;
+  readonly label: string;
+  readonly primary: number;
+  readonly backup: number;
+}
+
 export interface StudentKeysPanelView {
   readonly role: StudentKeysRole;
   readonly main: StudentKeysMainState;
@@ -40,6 +49,7 @@ export interface StudentKeysPanelView {
   readonly busy: boolean; // un guardado en curso: deshabilita todos los controles
   readonly error: string | null; // texto ya traducido de la última falla; null sin falla
   readonly addError: string | null; // falla del alta en el catálogo (409/422), ya traducida
+  readonly providerOffConfirm?: StudentKeysProviderOffConfirm | null; // profesor: confirmación pendiente
 }
 
 export interface StudentKeysModelToggle {

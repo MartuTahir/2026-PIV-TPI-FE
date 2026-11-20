@@ -617,3 +617,25 @@
   (confirmed)="confirmRemoval()"
   (cancelled)="confirmRemove.set(null)"
 />
+
+<generic-confirm-modal
+  destructive
+  [open]="view().providerOffConfirm !== null && view().providerOffConfirm !== undefined"
+  [title]="
+    'studentKeys.providerOff.title' | t: { provider: view().providerOffConfirm?.label ?? '' }
+  "
+  [message]="
+    'studentKeys.providerOff.message'
+      | t
+        : {
+            primary: view().providerOffConfirm?.primary ?? 0,
+            backup: view().providerOffConfirm?.backup ?? 0,
+          }
+  "
+  [confirmLabel]="'studentKeys.providerOff.confirm' | t"
+  [cancelLabel]="'studentKeys.cancel' | t"
+  [confirmDisabled]="view().busy"
+  [cancelDisabled]="view().busy"
+  (confirmed)="providerOffConfirmed.emit()"
+  (cancelled)="providerOffCancelled.emit()"
+/>

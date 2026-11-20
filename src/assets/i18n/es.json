@@ -46678,6 +46678,16 @@
     },
     "info": {
       "label": "Más información"
+    },
+    "providerOff": {
+      "title": "¿Quitar {{ provider }} del curso?",
+      "message": "Hoy {{ primary }} alumnos lo usan como key principal y {{ backup }} como respaldo. Van a dejar de usar este proveedor.",
+      "confirm": "Quitar"
+    },
+    "errors": {
+      "needOneModel": "El curso necesita al menos un modelo habilitado. Dejá otro prendido o apagá las keys de alumnos.",
+      "noModels": "La organización no tiene modelos habilitados para este curso.",
+      "modelGone": "Ese modelo ya no está disponible. Actualizá la pantalla."
     }
   }
 }

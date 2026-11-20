@@ -209,6 +209,8 @@ describe('StudentKeysAdminFacade', () => {
     load();
     const updated = provider('openai', true, 2, 2);
     service.saveProvider.mockReturnValue(of(updated));
+    service.models.mockReturnValue(of([]));
+    service.providers.mockReturnValue(of([updated]));
 
     facade.providerToggled({ provider: 'openai', enabled: true });
 
@@ -233,8 +235,39 @@ describe('StudentKeysAdminFacade', () => {
         acceptedForAssistedLevels: true,
         probeMode: 'MODELS',
       },
+      {
+        deploymentId: 'dep-2',
+        tutorEnabled: false,
+        codeAgentEnabled: false,
+        acceptedForAssistedLevels: true,
+        probeMode: 'MODELS',
+      },
     ]);
     expect(service.models).toHaveBeenCalledTimes(2);
+  });
+
+  it('A7b keeps the acceptance and the probe mode of a model that is off', () => {
+    load();
+    service.saveModels.mockReturnValue(of([]));
+    service.models.mockReturnValue(of([]));
+    service.providers.mockReturnValue(of(knownProviders));
+
+    facade.modelToggled({ deploymentId: 'dep-1', enabled: false });
+
+    const sent = service.saveModels.mock.calls[0][0] as { deploymentId: string }[];
+    expect(sent.map(mark => mark.deploymentId)).toEqual(['dep-1', 'dep-2']);
+  });
+
+  it('A7c reloads the models and the counters after the main toggle', () => {
+    load();
+    service.saveSettings.mockReturnValue(of({ ...settings, enabled: false }));
+    service.models.mockReturnValue(of([]));
+    service.providers.mockReturnValue(of(knownProviders));
+    const before = service.models.mock.calls.length;
+
+    facade.mainToggled(false);
+
+    expect(service.models.mock.calls.length).toBe(before + 1);
   });
 
   it('A8 unchecking the acceptance also disables the model and still sends it', () => {
