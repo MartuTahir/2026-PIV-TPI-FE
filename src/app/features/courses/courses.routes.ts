@@ -915,6 +915,14 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'auctions/:auctionId',
+            // Teacher-only segments ("new", "edit") fall through to the professor market route
+            // where cohortProfessorGuard redirects students, just like `/market/publish`.
+            canMatch: [
+              (_route, segments): boolean => {
+                const id = segments[1]?.path;
+                return id !== 'new' && id !== 'edit';
+              },
+            ],
             title: titleOf('breadcrumb.auction'),
             loadComponent: () =>
               import('../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component').then(
@@ -931,6 +939,13 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'goals/:goalId',
+            // Teacher-only creation segments fall through to cohortProfessorGuard like `/market/publish`.
+            canMatch: [
+              (_route, segments): boolean => {
+                const id = segments[1]?.path;
+                return id !== 'publish' && id !== 'new';
+              },
+            ],
             title: titleOf('breadcrumb.goal'),
             loadComponent: () =>
               import('../marketplace/pages/goal-detail-student-page/goal-detail-student-page.component').then(

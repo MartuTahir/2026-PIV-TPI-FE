@@ -254,12 +254,12 @@ describe('CatalogManageListPageComponent', () => {
       expect(catalog).toHaveBeenCalledTimes(2);
     });
 
-    it('titles the page as Economía, without the old market badge', () => {
+    it('titles the page as Tienda, without the old market badge', () => {
       fixture.componentRef.setInput('heading', STUDENT_HEADING);
       fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
       fixture.detectChanges();
 
-      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda');
       expect(element().querySelector('generic-title')).toBeNull();
       expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',

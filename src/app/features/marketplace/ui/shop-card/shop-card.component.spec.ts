@@ -56,12 +56,13 @@ describe('ShopCardComponent', () => {
   describe('detail link', () => {
     const LINK = ['/courses', 'c1', 'market', 'offers', '1'];
 
-    it('links a blocked offer name to its detail page', () => {
+    it('links a blocked offer name to its detail page without button-link chrome', () => {
       const root = render({ detailLink: LINK }, { ...SHOP, lack: 10 });
+      const link = root.querySelector<HTMLAnchorElement>('.name a');
 
-      expect(root.querySelector('.name a')?.getAttribute('href')).toBe(
-        '/courses/c1/market/offers/1',
-      );
+      expect(link?.getAttribute('href')).toBe('/courses/c1/market/offers/1');
+      expect(link?.classList.contains('name-link')).toBe(true);
+      expect(link?.classList.contains('tpi-btn-link')).toBe(false);
     });
 
     it('keeps a buyable offer name as plain text', () => {
@@ -99,11 +100,17 @@ describe('ShopCardComponent', () => {
       expect(root.querySelector('.lack')?.textContent?.trim()).toBe('Te falta 1 moneda');
     });
 
-    it('puts the lives cap before the missing coins', () => {
-      expect(label(render({ maxLivesReached: true }, { ...SHOP, lack: 10 }))).toBe(
-        'Máximo de vidas',
+    it('puts the lives cap before the missing coins and hides the missing-coins note (A19)', () => {
+      const maxed = render({ maxLivesReached: true }, { ...SHOP, lack: 10 });
+      expect(label(maxed)).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.notes')?.textContent).toContain(
+        'Ya tenés el máximo de vidas de este curso',
       );
-      expect(label(render({ livesRoom: 2 }, { ...SHOP, lack: 10 }))).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.lack')).toBeNull();
+
+      const room = render({ livesRoom: 2 }, { ...SHOP, lack: 10 });
+      expect(label(room)).toBe('Máximo de vidas');
+      expect(room.querySelector('.lack')).toBeNull();
     });
 
     it('explains the lives cap in the notes', () => {

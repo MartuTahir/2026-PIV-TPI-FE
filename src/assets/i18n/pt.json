@@ -9230,7 +9230,7 @@
       "list": {
         "defaultHeading": "Vitrines",
         "defaultSubtitle": "O que cada curso pode comprar com suas moedas. Escolha um para publicar ou editar ofertas.",
-        "studentHeading": "Economia",
+        "studentHeading": "Loja",
         "studentSubtitle": "Cada curso tem sua própria vitrine e suas próprias moedas. Escolha onde você deseja gastar.",
         "market": "Loja",
         "scopeActive": "Ativos",
@@ -9509,7 +9509,7 @@
       "loadFailedTitle": "Não foi possível carregar os leilões",
       "loadFailedDescription": "Ocorreu um erro ao consultar os leilões abertos do curso.",
       "loadBidsFailedTitle": "Não foi possível carregar seus lances",
-      "loadBidsFailedDescription": "Verifique sua conexão e atualize a página.",
+      "loadBidsFailedDescription": "Tente atualizar a página.",
       "loadBidsPartialTitle": "Não foi possível carregar alguns dos seus lances",
       "loadBidsPartialDescription": "É possível que alguns leilões não mostrem seu estado atual.",
       "retry": "Tentar novamente",
@@ -9585,7 +9585,8 @@
         "withdrawalFinal": "Você não pode ofertar novamente",
         "closes": "Encerramento",
         "coins": "{{ amount }} moedas",
-        "coinsOne": "{{ amount }} moeda"
+        "coinsOne": "{{ amount }} moeda",
+        "noBase": "Sem base"
       },
       "detail": {
         "back": "Voltar aos leilões",
@@ -9643,7 +9644,9 @@
         "sending": "Lance enviado",
         "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar.",
         "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta",
-        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente."
+        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente.",
+        "submitGeneric": "Dar lance",
+        "raiseGeneric": "Aumentar meu lance"
       },
       "withdrawConfirm": {
         "title": "Retirar sua oferta?",
@@ -9653,7 +9656,8 @@
       },
       "withdrawSuccessRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento e pode demorar alguns instantes.",
       "withdrawSuccessRebidDetail": "Sua oferta foi retirada e suas moedas já foram liberadas. Você já pode ofertar novamente.",
-      "withdrawSuccessRebidRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento; quando for liberado, você poderá ofertar novamente."
+      "withdrawSuccessRebidRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento; quando for liberado, você poderá ofertar novamente.",
+      "noBidsYet": "Sem lances ainda"
     },
     "orders": {
       "statusLabel": "Estado",

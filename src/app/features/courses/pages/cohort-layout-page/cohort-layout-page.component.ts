@@ -198,7 +198,8 @@ function staffMarketSection(url: string): string {
           />
         }
 
-        <main
+        <!-- Not a <main>: MainLayoutComponent already supplies the single page <main> landmark. -->
+        <div
           class="cohort-main-body"
           id="cohort-main-content"
           tabindex="-1"
@@ -238,7 +239,7 @@ function staffMarketSection(url: string): string {
             <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
-        </main>
+        </div>
 
         @if (showAgentChat()) {
           <app-course-agent-chat [cohortId]="currentCohort.id" />

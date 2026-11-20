@@ -127,6 +127,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
   };
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.market.auctions.reservedNoticeSeen.anon');
     mockToast.show.mockClear();
     mockToast.success.mockClear();
     mockToast.info.mockClear();
@@ -182,14 +183,22 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
     afterEach(() => pageOf().setViewMode('cards'));
 
-    it.each(['cards', 'list'] as const)('says the course has no auctions yet (%s view)', view => {
-      auctionsSignal.set([]);
-      pageOf().setViewMode(view);
-      fixture.detectChanges();
+    it.each(['cards', 'list'] as const)(
+      'hides search, filters, legend and counters when the course has no auctions (%s view)',
+      view => {
+        auctionsSignal.set([]);
+        pageOf().setViewMode(view);
+        fixture.detectChanges();
 
-      expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
-      expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
-    });
+        const el = fixture.nativeElement as HTMLElement;
+        expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
+        expect(el.querySelector('generic-search-field')).toBeNull();
+        expect(el.querySelector('app-manage-market-frame')).toBeNull();
+        expect(el.querySelector('.legend')).toBeNull();
+        expect(el.querySelector('.head-actions')).toBeNull();
+      },
+    );
 
     it.each(['cards', 'list'] as const)(
       'keeps the filters message when the search hides every auction (%s view)',
@@ -512,9 +521,29 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(mockToast.show).toHaveBeenCalledTimes(1);
   });
 
+  it('does not show the coin reservation toast on an empty course or on a second visit by the same student (A22)', () => {
+    // Already shown once in beforeEach for 'anon'; a second visit does not repeat it.
+    mockToast.show.mockClear();
+    const secondVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    secondVisit.componentRef.setInput('courseId', 'course-prog4');
+    secondVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    secondVisit.destroy();
+
+    // Fresh student visiting an empty course also sees no reservation toast.
+    localStorage.removeItem('tpi.market.auctions.reservedNoticeSeen.anon');
+    auctionsSignal.set([]);
+    const emptyVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    emptyVisit.componentRef.setInput('courseId', 'course-prog4');
+    emptyVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    emptyVisit.destroy();
+  });
+
   it('auto-dismisses the reserve toast after 10 seconds, pauses on hover/focus, and allows user dismissal', () => {
     vi.useFakeTimers();
     try {
+      localStorage.removeItem('tpi.market.auctions.reservedNoticeSeen.anon');
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [CourseAuctionsStudentPageComponent, GenericToast],
@@ -560,7 +589,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
       vi.advanceTimersByTime(4_000);
       expect(uiToast.toasts().length).toBe(0);
 
-      // Re-create page to verify manual dismissal via the close button
+      // Clear the seen flag to simulate a fresh student and verify manual dismissal via the close button
+      localStorage.removeItem('tpi.market.auctions.reservedNoticeSeen.anon');
       const secondPage = TestBed.createComponent(CourseAuctionsStudentPageComponent);
       secondPage.componentRef.setInput('courseId', 'course-prog4');
       secondPage.detectChanges();
