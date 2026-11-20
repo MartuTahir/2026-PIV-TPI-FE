@@ -172,6 +172,7 @@ export class TrucoGameComponent {
   protected readonly refreshedSession = signal<CasinoSession | null>(null);
   protected readonly refreshingSession = signal(false);
   private refreshedForTableId: number | null = null;
+  private boundKey = '';
 
   /** Last announced markers to avoid duplicate live announcements. */
   private lastAnnouncedKey = '';
@@ -396,9 +397,13 @@ export class TrucoGameComponent {
     });
 
     // Check whether this active session is already seated at a Truco table (supports reloads).
+    // Keyed by ids: chip updates re-emit `session` and must not re-check the seat.
     effect(() => {
       const courseId = this.courseId();
       const sessionId = this.session().sessionId;
+      const key = `${courseId}:${sessionId}`;
+      if (this.boundKey === key) return;
+      this.boundKey = key;
       untracked(() => this.checkExistingSeat(courseId, sessionId));
     });
 

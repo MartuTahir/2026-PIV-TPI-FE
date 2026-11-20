@@ -265,6 +265,17 @@ describe('TrucoGameComponent', () => {
     expect(emittedSessions[0].status).toBe('PAYOUT_PENDING');
   });
 
+  it('does not re-check the seat when session is re-emitted with the same ids', () => {
+    mount();
+    http.expectOne(`${BASE}/sessions/42/truco/table`).flush(PLAYING_WIRE);
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('session', { ...ACTIVE_SESSION, chips: 48 });
+    fixture.detectChanges();
+
+    http.expectNone(`${BASE}/sessions/42/truco/table`);
+  });
+
   it('requires destructive confirmation before abandoning an active match', () => {
     mount();
     http.expectOne(`${BASE}/sessions/42/truco/table`).flush(PLAYING_WIRE);
