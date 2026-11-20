@@ -57,6 +57,35 @@ describe('HttpGenericService.deleteWithBody', () => {
   });
 });
 
+describe('HttpGenericService.postBlob', () => {
+  let service: HttpGenericService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(HttpGenericService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('posts the body and answers the file the backend builds', () => {
+    let file: Blob | undefined;
+    service
+      .postBlob('/backoffice/audit/users/export', { rows: [] })
+      .subscribe(blob => (file = blob));
+
+    const req = controller.expectOne(r => r.method === 'POST');
+    expect(req.request.url).toBe('/api/backoffice/audit/users/export');
+    expect(req.request.body).toEqual({ rows: [] });
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    expect(file?.type).toBe('application/pdf');
+  });
+});
+
 describe('HttpGenericService same-origin API URL contract', () => {
   let service: HttpGenericService;
   let controller: HttpTestingController;

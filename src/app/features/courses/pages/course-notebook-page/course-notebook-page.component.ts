@@ -57,6 +57,8 @@ import {
   NotebookNoteRequest,
   NotebookProfileInput,
   NotebookSource,
+  NotebookSourceText,
+  safeExternalUrl,
   isProcessing,
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
@@ -88,7 +90,7 @@ import {
   NotebookNewLink,
 } from '../../ui/course-notebook/notebook-add-source-modal/notebook-add-source-modal.component';
 import {
-  DEFAULT_CONVERSATION,
+  NO_CONVERSATION,
   NotebookChatComponent,
 } from '../../ui/course-notebook/notebook-chat/notebook-chat.component';
 import {
@@ -110,6 +112,7 @@ import {
   NotebookSourceEdit,
   NotebookSourceEditModalComponent,
 } from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
+import { NotebookSourceTextModalComponent } from '../../ui/course-notebook/notebook-source-text-modal/notebook-source-text-modal.component';
 import {
   NotebookLabelRename,
   NotebookLabelsModalComponent,
@@ -185,6 +188,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookSettingsDrawerComponent,
     NotebookLabelsModalComponent,
     NotebookSourceEditModalComponent,
+    NotebookSourceTextModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
   ],
@@ -239,7 +243,7 @@ export class CourseNotebookPageComponent {
   private readonly requestCohortId = (): string | undefined => this.cohortId() || undefined;
   protected readonly info = this.service.info(this.requestCohortId);
   protected readonly sourcesRef = this.service.sources(this.requestCohortId);
-  protected readonly conversationId = signal(DEFAULT_CONVERSATION);
+  protected readonly conversationId = signal(NO_CONVERSATION);
   protected readonly history = this.service.history(
     this.requestCohortId,
     () => this.conversationId() || undefined,
@@ -305,6 +309,14 @@ export class CourseNotebookPageComponent {
   /** The section found for each content of the course on screen, so it is looked up once. */
   private readonly materialSections = new Map<string, string>();
 
+  // Viewing an own file: the text read from it, read-only.
+  protected readonly textOpen = signal(false);
+  protected readonly textRead = signal<NotebookSourceText | null>(null);
+  protected readonly textLoading = signal(false);
+  protected readonly textFailed = signal(false);
+  /** The text being read: a new "Ver" cancels it, so a slow answer never shows another file. */
+  private textRequest: Subscription | null = null;
+
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
   /** The note being edited, once read; `null` while writing a new one or reading it. */
@@ -326,6 +338,10 @@ export class CourseNotebookPageComponent {
   protected readonly renameTitle = signal('');
   protected readonly renameBusy = signal(false);
   protected readonly renameFailed = signal(false);
+  /** The last pin or unpin did not go through; the history says so. */
+  protected readonly pinFailed = signal(false);
+  /** A pin or unpin is on its way: the history menus wait. */
+  protected readonly pinBusy = signal(false);
   protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
 
   // Narrow screens: the sources open as a drawer.
@@ -427,6 +443,7 @@ export class CourseNotebookPageComponent {
     this.watchPageHeight();
     this.watchNarrowScreens();
     this.resetOnCourseChange();
+    this.openMostRecent();
     this.keepSelectionPerConversation();
     const ticking = setInterval(() => this.clock.set(new Date()), 60_000);
     this.destroyRef.onDestroy(() => {
@@ -511,7 +528,7 @@ export class CourseNotebookPageComponent {
           this.addAttempt = null;
           this.materialSections.clear();
           this.state.reset();
-          this.conversationId.set(DEFAULT_CONVERSATION);
+          this.conversationId.set(NO_CONVERSATION);
           this.addOpen.set(false);
           this.editOpen.set(false);
           this.deleteOpen.set(false);
@@ -520,6 +537,9 @@ export class CourseNotebookPageComponent {
           this.settingsOpen.set(false);
           this.renameOpen.set(false);
           this.noteOpen.set(false);
+          this.textRequest?.unsubscribe();
+          this.textRequest = null;
+          this.textOpen.set(false);
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
@@ -611,6 +631,10 @@ export class CourseNotebookPageComponent {
    * section at once), so the section is looked up first, as the course page links it.
    */
   private viewMaterial(source: NotebookSource): void {
+    if (source.origin === 'own') {
+      this.viewOwn(source);
+      return;
+    }
     const contentId = source.contentId;
     if (!contentId || this.materialBusy()) return;
     const known = this.materialSections.get(contentId);
@@ -652,6 +676,38 @@ export class CourseNotebookPageComponent {
     void this.router.navigate(['/courses', this.cohortId(), 'files', contentId], {
       queryParams: { ...(sectionId ? { sectionId } : {}), returnUrl: this.router.url },
     });
+  }
+
+  /**
+   * An own link or video opens in a new tab; an own file shows the text read from it, since the
+   * backend does not keep the original.
+   */
+  private viewOwn(source: NotebookSource): void {
+    const link = safeExternalUrl(source.url);
+    if (link) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (source.kind !== 'file') return;
+    this.textRequest?.unsubscribe();
+    this.textRead.set(null);
+    this.textFailed.set(false);
+    this.textLoading.set(true);
+    this.textOpen.set(true);
+    this.drawerOpen.set(false);
+    this.textRequest = this.service
+      .sourceText(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          this.textRead.set(read);
+          this.textLoading.set(false);
+        },
+        error: () => {
+          this.textLoading.set(false);
+          this.textFailed.set(true);
+        },
+      });
   }
 
   // ---- Adding, editing and deleting an own source ----------------------------------------
@@ -884,6 +940,20 @@ export class CourseNotebookPageComponent {
     });
   }
 
+  /**
+   * Every conversation is a real one and the student always has one (4.109.0): with none chosen,
+   * or when the one on screen is gone, the page opens the most recent once the list is read.
+   */
+  private openMostRecent(): void {
+    effect(() => {
+      const list = this.conversations();
+      const current = this.conversationId();
+      if (this.conversationsRef.isLoading() || list.length === 0) return;
+      if (current !== NO_CONVERSATION && list.some(item => item.id === current)) return;
+      untracked(() => this.pickConversation(list[0].id));
+    });
+  }
+
   private rememberSelection(): void {
     saveNotebookSelection(this.cohortId(), this.conversationId(), this.state.unselected());
   }
@@ -906,7 +976,34 @@ export class CourseNotebookPageComponent {
 
   protected onHistoryRequest({ conversation, action }: NotebookHistoryRequest): void {
     if (action === 'delete') this.askDeleteConversation(conversation);
+    else if (action === 'pin' || action === 'unpin') this.setPinned(conversation, action === 'pin');
     else this.openRename(conversation);
+  }
+
+  /** Pins a conversation, or takes it out of the pinned ones; the history shows it at once. */
+  private setPinned(conversation: NotebookConversation, pinned: boolean): void {
+    if (this.pinBusy()) return;
+    this.pinBusy.set(true);
+    this.pinFailed.set(false);
+    const change = pinned
+      ? this.service.pinConversation(this.cohortId(), conversation.id)
+      : this.service.unpinConversation(this.cohortId(), conversation.id);
+    change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.pinBusy.set(false);
+        this.conversationsRef.reload();
+      },
+      error: () => {
+        this.pinBusy.set(false);
+        this.pinFailed.set(true);
+      },
+    });
+  }
+
+  /** Opens the history without the notice of a pin that failed before. */
+  protected openHistory(): void {
+    this.pinFailed.set(false);
+    this.historyOpen.set(true);
   }
 
   protected newConversation(): void {
@@ -946,8 +1043,10 @@ export class CourseNotebookPageComponent {
         next: () => {
           this.conversationBusy.set(false);
           forgetNotebookSelection(this.cohortId(), id);
-          // Deleting the one on screen goes back to the default one; another one just leaves.
-          if (id === this.conversationId()) this.pickConversation(DEFAULT_CONVERSATION);
+          // Leaves the deleted one at once (also its queue and the question on its way): even if
+          // reading the list again fails, nothing is asked in a conversation that is gone. When the
+          // list comes back, openMostRecent opens the next one (or the empty one the backend leaves).
+          if (id === this.conversationId()) this.pickConversation(NO_CONVERSATION);
           this.conversationsRef.reload();
         },
         error: () => {

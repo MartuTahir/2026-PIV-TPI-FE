@@ -72,7 +72,7 @@ export class MissingRuleComponent {
   readonly explained = input.required<ExplainedGroup>();
   /** What the backend says is left of that rule. */
   readonly missing = input.required<MissingRule>();
-  /** Names of the nodes the student can see, by id; any other node reads as a neutral text. */
+  /** Visible prerequisite node/section names by id; unresolved entries use neutral text. */
   readonly names = input.required<ReadonlyMap<string, string>>();
 
   private readonly words = computed(() => {

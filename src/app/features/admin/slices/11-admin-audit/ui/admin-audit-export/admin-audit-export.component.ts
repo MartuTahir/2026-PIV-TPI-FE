@@ -60,7 +60,7 @@ export class AdminAuditExportComponent {
   /** Emits the format the ADMIN wants to download. */
   readonly exportRequested = output<AuditExportFormat>();
 
-  /** Formats this source offers: the PDF exists only as a Backoffice report of the parameters. */
+  /** Formats this source offers; the Backoffice prints the PDF of both tabs. */
   readonly formats = input<AuditExportFormat[]>(['json', 'csv', 'pdf']);
   readonly maxRows = MAX_EXPORT_ROWS;
   readonly menuItems = computed(() =>

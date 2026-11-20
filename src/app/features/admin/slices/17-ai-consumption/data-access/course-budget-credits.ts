@@ -17,11 +17,11 @@ export type CourseCreditsTotalError = 'invalid' | 'belowMinimum';
 
 /**
  * A typed total of credits as digits only, or null when it is not a whole number. Thousands may be
- * grouped with dots, commas or spaces (`200.000`); anything else, such as a decimal, is refused.
+ * grouped with a consistent separator: dots, commas or spaces (`200.000`); anything else, such as a decimal, is refused.
  */
 export function parseCreditsTotal(value: string): string | null {
   const text = value.trim();
-  if (!/^\d{1,3}(?:[., ]\d{3})+$/.test(text) && !/^\d+$/.test(text)) return null;
+  if (!/^\d{1,3}([., ])\d{3}(?:\1\d{3})*$/.test(text) && !/^\d+$/.test(text)) return null;
   const digits = text.replace(/[., ]/g, '');
   const normalized = digits.replace(/^0+(?=\d)/, '');
   return normalized.length <= MAX_DIGITS ? normalized : null;

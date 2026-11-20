@@ -412,6 +412,26 @@ describe('ExecutionLimitsFormComponent', () => {
     });
   });
 
+  describe('help hints', () => {
+    it('puts a help hint beside the profile, the target, the time and the memory fields', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('targetOptions', [{ value: 'JENKINS', label: 'Jenkins' }]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const topics = Array.from(host.querySelectorAll('[data-help-topic]')).map(el =>
+        el.getAttribute('data-help-topic'),
+      );
+      expect(topics).toEqual(['profile', 'target', 'limits', 'limits']);
+      for (const hint of Array.from(host.querySelectorAll('[data-help-topic]'))) {
+        expect(hint.tagName.toLowerCase()).toBe('app-help-hint');
+      }
+    });
+  });
+
   describe('execution target', () => {
     const KINDS = [
       { value: 'JENKINS', label: 'Jenkins' },

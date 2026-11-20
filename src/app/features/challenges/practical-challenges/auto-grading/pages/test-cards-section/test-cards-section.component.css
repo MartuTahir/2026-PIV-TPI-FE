@@ -3,9 +3,6 @@
   flex-direction: column;
   gap: var(--space-4, 1rem);
   width: 100%;
-
-  /* A little more room from the card above. */
-  margin-top: var(--space-2, 0.5rem);
 }
 
 /* One tight line, shared by every card: a warning icon and small text, no box. */

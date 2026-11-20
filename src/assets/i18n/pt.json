@@ -14904,6 +14904,8 @@
           "confirm": "Habilitar venda",
           "enabling": "Habilitando…",
           "enabledToast": "Pronto: a venda de créditos no Mercado foi habilitada.",
+          "serverDisabled": "O curso está pronto para vender, mas a venda no Mercado está desativada no servidor. Avise a equipe de LLM.",
+          "verificationFailed": "O curso está pronto para vender, mas não foi possível confirmar se a venda no Mercado está habilitada. Tente de novo.",
           "errors": {
             "denied": "Você não tem permissão para habilitar a venda de créditos neste curso.",
             "unavailable": "A venda de créditos no Mercado ainda não está disponível. Avise a equipe de LLM.",
@@ -16960,7 +16962,10 @@
           },
           "actionWithResult": "{{ action }}: {{ result }}",
           "export": {
-            "changes": "Campos alterados"
+            "changes": "Campos alterados",
+            "pdfUnavailable": "O PDF do histórico de usuários ainda não está disponível. Exporte em JSON ou CSV.",
+            "pdfTruncated": "Somente os primeiros {{ max }} registros",
+            "searchTruncated": "A busca foi aplicada somente aos primeiros {{ max }} registros que correspondem aos filtros"
           }
         },
         "diff": {
@@ -27337,6 +27342,7 @@
         "noteAria": "Escrever uma nota como fonte própria",
         "editNote": "Abrir nota",
         "view": "Ver material",
+        "viewOwn": "Ver",
         "tabs": {
           "course": "Do curso · {{ used }}/{{ total }}",
           "own": "Minhas · {{ used }}/{{ total }}"
@@ -27354,7 +27360,6 @@
       },
       "chat": {
         "region": "Chat do caderno",
-        "default": "Conversa padrão",
         "new": "Nova",
         "newTitle": "Nova conversa",
         "delete": "Apagar conversa",
@@ -27468,7 +27473,6 @@
         "close": "Fechar histórico",
         "search": "Buscar conversa",
         "searchHint": "Busque pelo título…",
-        "defaultMeta": "Fixada · a de sempre",
         "period": {
           "today": "Hoje",
           "week": "Últimos 7 dias",
@@ -27477,7 +27481,10 @@
         "options": "Opções de {{ name }}",
         "rename": "Renomear",
         "delete": "Excluir",
-        "empty": "Você ainda não tem outras conversas. Crie uma com «Nova».",
+        "pinned": "Fixadas",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "pinFailed": "Não conseguimos alterar as fixadas. Tente de novo.",
         "noMatchTitle": "Sem resultados",
         "noMatchBody": "Nenhuma conversa tem esse título."
       },
@@ -27624,7 +27631,6 @@
           "nameHint": "Opcional. Como o assistente se apresenta. Letras, números, espaços e . ' -",
           "everywhere": "Usar em todas as minhas conversas",
           "everywhereHint": "Se estiver desligado, vale só para esta conversa.",
-          "everywhereDefault": "Na conversa padrão sempre vale para todas.",
           "reset": "Redefinir do zero",
           "inheritedNotice": "Esta conversa já usa a configuração de todas as suas conversas, então não há nada próprio para apagar. Para voltar à base, ative «Usar em todas as minhas conversas» e salve."
         },
@@ -27655,6 +27661,16 @@
           "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
           "manage": "Gerenciar minhas keys"
         }
+      },
+      "sourceText": {
+        "title": "Fonte própria",
+        "subtitle": "Texto lido do arquivo, somente leitura",
+        "loading": "Carregando o texto…",
+        "notice": "É o texto lido do arquivo, o que o agente usa: não é o arquivo original e não inclui os blocos de código nem os fragmentos muito curtos.",
+        "page": "Página {{ number }}",
+        "empty": "Ainda não há texto lido desta fonte.",
+        "failed": "Não conseguimos abrir o texto da fonte. Tente de novo.",
+        "close": "Fechar"
       }
     }
   },
@@ -29407,8 +29423,9 @@
       "afterReading": "Pronto! Guardei «{{ annex }}» na Biblioteca: você pode vê-lo de novo quando quiser com {{ librarian }}, na Biblioteca, no início do caminho. 📚 {{ next }}",
       "departure": "É assim que eu gosto! Estou levando você para o desafio «{{ title }}»... 🚀",
       "libraryIntro": "{{ greeting }} Sou {{ name }} e esta é a Biblioteca 📚. Guardo todos os anexos de «{{ section }}» que você vai lendo.",
-      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Abra os baús do caminho: o que você ler, eu guardo aqui para você.",
+      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Quando encontrar baús pelo caminho, abra-os: vou guardar aqui o que você ler.",
       "libraryEmptyGuards": "Você ainda não leu nenhum anexo. Fale com os guardiões de cada desafio: o que eles te derem, eu guardo aqui para você.",
+      "libraryEmptyNone": "Ainda não há anexos para ler nesta zona. Quando houver algum, vou guardá-lo aqui.",
       "libraryPending": "Eu tenho {{ count }} da unidade para você.",
       "libraryAgainOne": "Você tem {{ count }} salvo: qual quer ver de novo?",
       "libraryAgainMany": "Você tem {{ count }} salvos: qual quer ver de novo?"
@@ -29505,12 +29522,17 @@
     "hintThird": "W/S avançar · A/D girar · Shift correr · 1-3/V câmera · X efeitos · entre nas 🏠",
     "hintOther": "WASD/setas mover-se · Shift correr · 1-3/V câmera · X efeitos · entre nas 🏠",
     "contents": "Nós da unidade",
+    "zoneContentsTitle": "Nós da zona",
     "contentsLoading": "Carregando conteúdo da unidade",
+    "zoneContentsLoading": "Carregando conteúdo da zona",
     "contentsErrorTitle": "Não foi possível carregar os conteúdos",
     "tryAgainSoon": "Não foi possível carregar este conteúdo. Verifique sua conexão e tente novamente.",
     "lockedTitle": "Esta unidade está bloqueada",
+    "zoneLockedTitle": "Esta zona ainda está bloqueada",
     "lockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
-    "noNodes": "Esta unidade ainda não possui nós.",
+    "zoneLockedBody": "Os conteúdos dela existem, mas você poderá vê-los quando for desbloqueada.",
+    "noNodesUnit": "Esta unidade ainda não possui nós.",
+    "noNodesZone": "Esta zona ainda não possui nós.",
     "completed": "Unidade concluída!",
     "chests": "{{ title }} · {{ visited }} / {{ total }} baús",
     "finalWaits": "O fim da estrada espera por você...",
@@ -29586,6 +29608,7 @@
       "newStretch": "🌫️ Novo trecho liberado!",
       "librarianSaved": "📚 {{ name }} guardou na Biblioteca",
       "unitDone": "🏆 Unidade concluída!",
+      "zoneDone": "🏆 Zona concluída!",
       "deleted": "⚠️ Esta unidade foi excluída pelo professor",
       "unitUpdated": "📝 Unidade atualizada: {{ name }}",
       "milestone": "📍 «{{ name }}» é o marco da unidade: não possui lugar no mapa.",
@@ -31054,6 +31077,16 @@
         "generic": "Abra as unidades anteriores e complete os nós obrigatórios; depois volte a esta.",
         "livesAvailable": "Você ainda tem vidas: o desafio de recuperação abre quando ficar sem nenhuma."
       }
+    },
+    "zoneLocked": {
+      "one": "Para entrar, complete: {{ name }}",
+      "all": "Complete todos estes requisitos: {{ names }}",
+      "any": "Complete qualquer um destes requisitos: {{ names }}",
+      "xp": "Para entrar, some mais {{ xp }} XP",
+      "oneXp": "Para entrar, complete {{ name }} e some mais {{ xp }} XP",
+      "allXp": "Complete todos estes requisitos: {{ names }}; também some mais {{ xp }} XP",
+      "anyXp": "Complete qualquer um destes requisitos: {{ names }}; também some mais {{ xp }} XP",
+      "generic": "Esta zona ainda está bloqueada: primeiro complete os requisitos de acesso."
     },
     "unitOrder": {
       "title": "Ordem das unidades",
@@ -36170,8 +36203,20 @@
     "descriptionShownAsText": "O enunciado é exibido sem formatação porque não passou na verificação de segurança. Avise seu professor."
   },
   "autoGrading": {
+    "cardTypes": {
+      "class": {
+        "classes": "Classe completa",
+        "files": "Arquivo completo"
+      },
+      "methods": {
+        "classes": "Métodos específicos",
+        "files": "Testes específicos"
+      }
+    },
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
     "title": "Execução e limites",
+    "executionTitle": "Execução",
+    "executionActionsMore": "Mais ações de execução",
     "tab": "Execução e limites",
     "missingFileTitle": "Configuração não disponível",
     "missingFileDescription": "O arquivo tests/grading.yml não foi encontrado no rascunho. Adicione-o na aba Conteúdo para poder configurar a execução.",
@@ -36193,6 +36238,10 @@
     "summary": {
       "seconds": "{{ value }}s",
       "megabytes": "{{ value }}MB",
+      "secondsLong": "{{ value }} segundos",
+      "megabytesLong": "{{ value }} MB de memória",
+      "runsOn": "Executa em {{ target }}.",
+      "configureHint": "Com «Configurar» você altera o perfil e os limites.",
       "notSet": "—"
     },
     "help": {
@@ -36206,8 +36255,8 @@
         "title": "Testes",
         "step1": "Um teste agrupa os testes do desafio que são corrigidos juntos e valem uma parte dos 100 pontos.",
         "step2": "A cada entrega, o Sandbox executa os testes no código do aluno e soma a pontuação obtida em cada um.",
-        "step3": "Os pesos son relativos: o Sandbox os normaliza para que o total seja 100, então não precisam somar 100.",
-        "staff": "Um teste agrupa testes do desafio corrigidos juntos, que valem parte dos 100 pontos. A cada entrega o Sandbox os executa e normaliza a pontuação em 100."
+        "step3": "Cada peso é a porcentagem da nota que o teste vale, e todos juntos precisam somar 100 %.",
+        "staff": "Um teste agrupa testes do desafio corrigidos juntos, que valem parte da nota. Cada peso é uma porcentagem e os pesos de todos os testes precisam somar 100 %."
       },
       "scoring": {
         "title": "Modo de pontuação",
@@ -36237,10 +36286,10 @@
       },
       "importFile": {
         "title": "Importar testes de um arquivo",
-        "step1": "Cada linha do arquivo define um teste: nome, {{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade.",
+        "step1": "Cada linha do arquivo define um teste: nome, {{ classLabel }}, {{ methodsLabel }}, peso, pontuação e visibilidade.",
         "step2": "Não é preciso um ID: o sistema atribui um.",
         "step3": "Se você colocar uma ref e esse teste já existir, ele é atualizado em vez de duplicado, assim você pode importar o mesmo arquivo de novo sem criar cópias.",
-        "staff": "Cada linha define um teste ({{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade). Não é preciso um ID; uma ref de um teste existente o atualiza em vez de duplicar."
+        "staff": "Cada linha define um teste ({{ classLabel }}, {{ methodsLabel }}, peso, pontuação e visibilidade). Não é preciso um ID; uma ref de um teste existente o atualiza em vez de duplicar."
       },
       "limits": {
         "title": "Limites de execução",
@@ -36283,8 +36332,11 @@
       "moreErrorsOne": "Há 1 erro a mais que o Sandbox não detalhou. Corrija este e ele será revisado novamente sozinho."
     },
     "totals": {
-      "weights": "Pesos: {{ p }}",
-      "weightsHint": "Os pesos são relativos: o Sandbox os normaliza para 100.",
+      "weights": "Peso total: {{ p }} %",
+      "weightsHint": "Cada peso é a porcentagem da nota que o teste vale, e todos juntos precisam somar 100 %.",
+      "weightsMissing": "Os pesos somam {{ total }} %: faltam {{ amount }} %.",
+      "weightsOver": "Os pesos somam {{ total }} %: sobram {{ amount }} %.",
+      "adjustWeights": "Ajustar para 100 mantendo as proporções",
       "tooManyMethods": "Há mais de 500 métodos no total. Remova métodos de algum teste.",
       "tooManyClasses": "Há mais de 500 classes no total. Remova algum teste.",
       "tooManyTests": "Há mais de 100 testes. Remova os que sobrarem.",
@@ -36305,7 +36357,7 @@
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
     },
     "testTree": {
-      "classLabel": "Classe de teste (obrigatório)",
+      "classLabel": "Classe de teste",
       "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Escolha uma classe",
       "manualNotice": "O template não tem classes de teste privadas (tests/src/test/java); escreva os nomes à mão.",
@@ -36360,7 +36412,7 @@
         "name": "Nome",
         "id": "ID",
         "idHint": "É gerado a partir do nome; se você o editar, deixa de acompanhá-lo.",
-        "points": "Peso",
+        "points": "Peso (%)",
         "scoring": "Modo de pontuação"
       },
       "scoring": {
@@ -36374,8 +36426,10 @@
         "idFormat": "O ID começa com letra ou número e só aceita letras, números, ponto, hífen e sublinhado.",
         "idTrailingDot": "O ID não pode terminar em ponto.",
         "idDuplicate": "Já há outro teste com este ID.",
-        "pointsRequired": "Indique a pontuação.",
-        "pointsMin": "A pontuação mínima é 1.",
+        "pointsRequired": "Indique o peso.",
+        "pointsMin": "O peso mínimo é 1 %.",
+        "pointsDecimals": "Use até 2 decimais.",
+        "pointsMax": "O peso máximo é 100 %.",
         "scoringRequired": "Escolha um modo de pontuação.",
         "scoringInvalid": "Escolha um modo de pontuação válido.",
         "typeUnavailable": "Tipo não disponível: o perfil escolhido não oferece mais esse tipo de teste. Altere o perfil ou exclua o teste.",
@@ -36388,8 +36442,7 @@
       "testNumberSr": "Teste {{ n }}",
       "untitled": "Sem nome",
       "noClass": "Sem aula",
-      "weight": "Peso {{ n }}",
-      "percentage": "≈ {{ p }} %",
+      "weight": "Peso {{ n }} %",
       "errorsCount": "{{ n }} erros",
       "errorCountOne": "1 erro",
       "groupIdentity": "Que teste é",
@@ -36413,7 +36466,10 @@
       "methodsSkippedMany": "Foram omitidos {{ count }} métodos que já estão em outro teste: um método só pode estar em um.",
       "actionDuplicateMax": "Duplicar (máximo de 100 atingido)",
       "actionsMore": "Mais ações de {{ name }}",
-      "classFieldLabel": "Classe de teste (obrigatório)"
+      "classFqnHint": "{{ name }} · componente {{ component }}",
+      "scoringHintProportional": "Soma conforme os testes que passam.",
+      "scoringHintAllOrNothing": "Soma apenas se todos os métodos passarem.",
+      "classFieldLabel": "Classe de teste"
     },
     "saveDisabled": {
       "yamlInvalid": "O arquivo YAML é inválido.",
@@ -36512,7 +36568,7 @@
       },
       "byClassDialog": {
         "title": "Criar um teste para cada {{ what }} do repo",
-        "help": "É criado um teste para cada {{ what }} que você marcar, com todos os seus {{ methodsLabel }}, modo proporcional e o detalhe visível para o aluno. Os pontos que faltam para chegar a 100 são distribuídos em partes iguais entre os novos. Depois você pode ajustar o que quiser.",
+        "help": "É criado um teste para cada {{ what }} que você marcar, com todos os seus {{ methodsLabel }}, modo proporcional e o detalhe visível para o aluno. O peso que falta para chegar a 100 % é distribuído em partes iguais entre os novos. Depois você pode ajustar o que quiser.",
         "allExist": "Já há testes para todas as {{ classPlural }} do repositório.",
         "selectAll": "Marcar tudo",
         "selectNone": "Nenhum",
@@ -36531,7 +36587,7 @@
         "downloadCsv": "Baixar modelo CSV",
         "dropzonePrompt": "Arraste um arquivo aqui ou escolha-o no seu computador",
         "acceptedFormats": "Formatos aceitos: .json ou .csv",
-        "replaceWarning": "Serão substituídos os dados de {{ count }} {{ testLabel }} (nome, métodos, pontos, modo e visibilidade). Você pode desfazer depois.",
+        "replaceWarning": "Serão substituídos os dados de {{ count }} {{ testLabel }} (nome, métodos, peso, modo e visibilidade). Você pode desfazer depois.",
         "existingSingular": "teste existente",
         "existingPlural": "testes existentes",
         "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} novas, {{ updated }} atualizações)",
@@ -36543,7 +36599,7 @@
         "tableName": "Nome",
         "tableClass": "Classe",
         "tableMethods": "Métodos",
-        "tablePoints": "Pontos",
+        "tablePoints": "Peso",
         "tableStatus": "Situação",
         "okButton": "Importar {{ count }}  {{ testLabel }}",
         "okButtonEmpty": "Importar",
@@ -36560,7 +36616,7 @@
         "csvNoNameColumn": "O CSV não contém a coluna \"nome\" na primeira linha.",
         "tooMany": "Com este arquivo haveria {{ total }} testes e o máximo é {{ max }}.",
         "missingName": "Falta o nome.",
-        "badPoints": "Pontos: insira um inteiro de 1 ou mais.",
+        "badPoints": "Peso: insira um número de 1 a 100, com até 2 casas decimais.",
         "badScoring": "Pontuação: use \"proporcional\" ou \"todo_o_nada\".",
         "badVisibility": "Visibilidade: use «detalhe», «estado» ou «pontuação».",
         "classMissing": "{{ classLabel }}: «{{ className }}» não existe no repositório.",
@@ -36579,7 +36635,8 @@
         "bulkVis": "Você alterou o que o aluno vê em {{ count }} testes.",
         "imported": "Importação: {{ added }} novas e {{ updated }} atualizadas.",
         "created": "Foram criados {{ count }} testes.",
-        "split": "Pontos distribuídos igualmente.",
+        "split": "Pesos distribuídos igualmente.",
+        "adjust": "Pesos ajustados para 100.",
         "button": "Desfazer",
         "pendingCount": "({{ count }} aguardando)"
       },
@@ -38392,7 +38449,7 @@
     "goal": "Meta",
     "auction": "Leilão",
     "courseBuilder": "Construtor de Curso",
-    "badge": "Insígnia",
+    "badge": "Insígnias",
     "survey": "Responder à pesquisa",
     "iaCalibration": "Calibração do Curso",
     "notificationTriggers": "Gatilhos de notificação",
