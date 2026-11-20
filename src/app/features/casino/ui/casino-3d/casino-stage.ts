@@ -583,6 +583,8 @@ export class CasinoStage {
   private readonly baseCameraPosition = new THREE.Vector3();
   private readonly baseCameraTarget = new THREE.Vector3();
   private activeFit: CameraFitBounds | null = null;
+  /** End pose of the running camera tween, retargeted by `resize` so it lands on the new aspect. */
+  private cameraTweenEnd: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private readonly spotLight: THREE.SpotLight;
   private readonly baseSpotIntensity: number;
 
@@ -744,6 +746,8 @@ export class CasinoStage {
       return;
     }
 
+    const end = { position: endPos, target: endTarget };
+    this.cameraTweenEnd = end;
     await this.tweens.tween({
       from: 0,
       to: 1,
@@ -755,6 +759,7 @@ export class CasinoStage {
         this.camera.lookAt(this.baseCameraTarget);
       },
     });
+    if (this.cameraTweenEnd === end) this.cameraTweenEnd = null;
   }
 
   /**
@@ -792,6 +797,8 @@ export class CasinoStage {
       this.baseCameraTarget.copy(target);
       this.camera.position.copy(position);
       this.camera.lookAt(target);
+      this.cameraTweenEnd?.position.copy(position);
+      this.cameraTweenEnd?.target.copy(target);
     } else {
       // Fallback Hor+ framing for callers that use a fixed camera pose instead of setCameraFit.
       const minAspect = 1.65;
