@@ -86,6 +86,9 @@ type Problem =
   | 'platform'
   | null;
 
+/** A header name (`Idempotency-Key`): the platform's own, never a place in the teacher's file. */
+const HEADER_NAME = /^[A-Z][A-Za-z]*(-[A-Za-z]+)+$/;
+
 /** Words that only a person would write; a header, a code or a path is not one. */
 const TECHNICAL_WORDS =
   /[A-Z][A-Za-z]*-[A-Za-z-]+|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\/|\bheader\b|\bnull\b/;
@@ -513,7 +516,7 @@ export class BundleLoaderComponent {
    */
   private failed(failure: unknown, step: 'check' | 'create'): void {
     const status = failureAnswer(failure)?.status ?? 0;
-    const issues = bundleIssuesOf(failure).filter(issue => !TECHNICAL_WORDS.test(issue.path));
+    const issues = bundleIssuesOf(failure).filter(issue => !HEADER_NAME.test(issue.path));
     if (status === 422 && issues.length > 0 && issues.length === bundleIssuesOf(failure).length) {
       // The server found what the check did not: the file is not valid after all.
       this.errors.set(issues);

@@ -688,8 +688,7 @@ describe('BundleLoaderComponent', () => {
       expect(page.valid()).toBe(true);
 
       page.clear();
-      const data = new DataTransfer();
-      data.setData('text/plain', FILE_TEXT);
+      const data = { files: [], getData: () => FILE_TEXT };
       const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
       Object.defineProperty(event, 'clipboardData', { value: data });
       page.paste(event);
