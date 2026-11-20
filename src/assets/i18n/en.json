@@ -27485,7 +27485,6 @@
         "pin": "Pin",
         "unpin": "Unpin",
         "pinFailed": "We could not change the pinned ones. Try again.",
-        "empty": "You have no other conversations yet. Start one with \"New\".",
         "noMatchTitle": "No results",
         "noMatchBody": "No conversation has that title."
       },

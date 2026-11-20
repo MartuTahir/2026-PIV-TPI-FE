@@ -256,7 +256,7 @@ export class NotebookService {
     );
   }
 
-  /** The conversations besides the default one, most recent first; idle while there is no cohort. */
+  /** Every conversation of the student, most recent first; idle while there is no cohort. */
   conversations(
     cohortId: () => string | undefined,
   ): HttpResourceRef<readonly NotebookConversation[] | undefined> {

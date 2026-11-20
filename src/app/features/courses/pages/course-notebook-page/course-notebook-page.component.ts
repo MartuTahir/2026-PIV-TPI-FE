@@ -58,6 +58,7 @@ import {
   NotebookProfileInput,
   NotebookSource,
   NotebookSourceText,
+  safeExternalUrl,
   isProcessing,
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
@@ -313,6 +314,8 @@ export class CourseNotebookPageComponent {
   protected readonly textRead = signal<NotebookSourceText | null>(null);
   protected readonly textLoading = signal(false);
   protected readonly textFailed = signal(false);
+  /** The text being read: a new "Ver" cancels it, so a slow answer never shows another file. */
+  private textRequest: Subscription | null = null;
 
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
@@ -337,6 +340,8 @@ export class CourseNotebookPageComponent {
   protected readonly renameFailed = signal(false);
   /** The last pin or unpin did not go through; the history says so. */
   protected readonly pinFailed = signal(false);
+  /** A pin or unpin is on its way: the history menus wait. */
+  protected readonly pinBusy = signal(false);
   protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
 
   // Narrow screens: the sources open as a drawer.
@@ -675,16 +680,19 @@ export class CourseNotebookPageComponent {
    * backend does not keep the original.
    */
   private viewOwn(source: NotebookSource): void {
-    if (source.url) {
-      window.open(source.url, '_blank', 'noopener,noreferrer');
+    const link = safeExternalUrl(source.url);
+    if (link) {
+      window.open(link, '_blank', 'noopener,noreferrer');
       return;
     }
+    if (source.kind !== 'file') return;
+    this.textRequest?.unsubscribe();
     this.textRead.set(null);
     this.textFailed.set(false);
     this.textLoading.set(true);
     this.textOpen.set(true);
     this.drawerOpen.set(false);
-    this.service
+    this.textRequest = this.service
       .sourceText(this.cohortId(), source.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -971,14 +979,28 @@ export class CourseNotebookPageComponent {
 
   /** Pins a conversation, or takes it out of the pinned ones; the history shows it at once. */
   private setPinned(conversation: NotebookConversation, pinned: boolean): void {
+    if (this.pinBusy()) return;
+    this.pinBusy.set(true);
     this.pinFailed.set(false);
     const change = pinned
       ? this.service.pinConversation(this.cohortId(), conversation.id)
       : this.service.unpinConversation(this.cohortId(), conversation.id);
     change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.conversationsRef.reload(),
-      error: () => this.pinFailed.set(true),
+      next: () => {
+        this.pinBusy.set(false);
+        this.conversationsRef.reload();
+      },
+      error: () => {
+        this.pinBusy.set(false);
+        this.pinFailed.set(true);
+      },
     });
+  }
+
+  /** Opens the history without the notice of a pin that failed before. */
+  protected openHistory(): void {
+    this.pinFailed.set(false);
+    this.historyOpen.set(true);
   }
 
   protected newConversation(): void {
@@ -1018,13 +1040,8 @@ export class CourseNotebookPageComponent {
         next: () => {
           this.conversationBusy.set(false);
           forgetNotebookSelection(this.cohortId(), id);
-          // Deleting the one on screen opens the most recent of the others; deleting the last
-          // one leaves a new empty one, which opens once the list is read again.
-          if (id === this.conversationId()) {
-            const next = this.conversations().find(item => item.id !== id);
-            if (next) this.pickConversation(next.id);
-            else this.conversationId.set(NO_CONVERSATION);
-          }
+          // The list comes back without it and openMostRecent opens the next one (or the empty one
+          // the backend leaves when it was the last): one rule chooses it.
           this.conversationsRef.reload();
         },
         error: () => {

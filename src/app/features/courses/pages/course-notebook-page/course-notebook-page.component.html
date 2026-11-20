@@ -110,7 +110,7 @@
         (send)="send()"
         (retry)="retry()"
         (undo)="undoSend()"
-        (openHistory)="historyOpen.set(true)"
+        (openHistory)="openHistory()"
         (newConversation)="newConversation()"
         (renameConversation)="openRename()"
         (deleteConversation)="askDeleteConversation()"
@@ -134,7 +134,7 @@
     <app-notebook-history
       [conversations]="conversations()"
       [activeId]="conversationId()"
-      [disabled]="conversationBusy() || state.sending()"
+      [disabled]="conversationBusy() || state.sending() || pinBusy()"
       [pinFailed]="pinFailed()"
       (pick)="pickFromHistory($event)"
       (request)="onHistoryRequest($event)"

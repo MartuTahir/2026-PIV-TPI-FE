@@ -27485,7 +27485,6 @@
         "pin": "Fijar",
         "unpin": "Quitar de fijados",
         "pinFailed": "No pudimos cambiar los fijados. Probá de nuevo.",
-        "empty": "Todavía no tenés otras conversaciones. Creá una con «Nueva».",
         "noMatchTitle": "Sin resultados",
         "noMatchBody": "Ninguna conversación tiene ese título."
       },

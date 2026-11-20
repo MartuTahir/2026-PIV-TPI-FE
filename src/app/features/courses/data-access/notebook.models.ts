@@ -66,6 +66,20 @@ export interface NotebookSource {
   readonly url?: string | null;
 }
 
+/**
+ * The address of an own link or video, only when it is http or https: anything else (javascript:,
+ * data:, a malformed address) is never opened.
+ */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === 'http:' || protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One page of the text read from an own source. */
 export interface NotebookSourcePage {
   readonly pageNumber: number;

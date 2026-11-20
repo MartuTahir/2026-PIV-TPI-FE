@@ -55,6 +55,7 @@
 
 <!-- One conversation: the same look and menu in every section, pinned or not. -->
 <ng-template #row let-item let-items="items">
+  <!-- ui-kit#583: star stands in for a pin icon until the kit has one. -->
   <generic-list-item
     [icon]="item.pinnedAt ? 'star' : 'chat'"
     [title]="item.title"

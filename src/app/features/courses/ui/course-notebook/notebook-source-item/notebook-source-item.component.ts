@@ -11,7 +11,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { NotebookSource, isAskable, isProcessing } from '../../../data-access/notebook.models';
+import {
+  NotebookSource,
+  isAskable,
+  isProcessing,
+  safeExternalUrl,
+} from '../../../data-access/notebook.models';
 
 /** What the student can do with a source from its menu: open a source, change an own one. */
 export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete';
@@ -21,7 +26,8 @@ export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete'
  * was read. A note opens in its editor instead.
  */
 export function canViewOwn(source: NotebookSource): boolean {
-  if (source.kind === 'link' || source.kind === 'video') return !!source.url;
+  if (source.kind === 'link' || source.kind === 'video')
+    return safeExternalUrl(source.url) !== null;
   return source.kind === 'file' && source.state === 'ready';
 }
 
