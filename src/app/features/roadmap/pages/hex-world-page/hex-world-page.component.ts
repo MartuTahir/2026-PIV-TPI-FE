@@ -1,4 +1,5 @@
-import { genCitySectionWorld as genSectionWorld } from '../../domain/world-gen/city-world';
+import { genCitySectionWorld } from '../../domain/world-gen/city-world';
+import { genOrganicSectionWorld } from '../../domain/world-gen/organic-world';
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
 import type { AnimationClip } from 'three';
@@ -1842,7 +1843,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.activeUnitId.set(u.id);
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
     this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
-    this.layout = genSectionWorld(u, id);
+    this.layout =
+      u.biome === 'japan' || u.biome === 'snow' || u.biome === 'lava'
+        ? genOrganicSectionWorld(u, id)
+        : genCitySectionWorld(u, id);
     this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({

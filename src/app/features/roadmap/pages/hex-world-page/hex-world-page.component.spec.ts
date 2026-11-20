@@ -313,6 +313,7 @@ describe('PlayComponent', () => {
     init: () => Promise<void>,
     role = 'student',
     options: {
+      biome?: string;
       canPreviewChallenges?: boolean;
       reservedLife?: { count: number; title: string };
       /** Lives the student owns, for the tests that depend on the gate's lives rule. */
@@ -407,6 +408,7 @@ describe('PlayComponent', () => {
     }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
+    if (options.biome) fixture.componentRef.setInput('biome', options.biome);
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
@@ -421,6 +423,27 @@ describe('PlayComponent', () => {
     expect(comp.title()).toContain('Fundamentos');
     expect(init).toHaveBeenCalled();
   });
+
+  it.each(['japan', 'snow', 'lava'] as const)(
+    'loads the organic hex terrain in the actual %s course world',
+    async biome => {
+      const { fixture, init } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        biome,
+      });
+      const layout = fixture.componentInstance.currentLayout()!;
+
+      expect(layout.terrain?.style).toBe(biome);
+      expect(layout.terrain!.cells.length).toBeGreaterThan(0);
+      expect(layout.terrain!.stairs.length).toBeGreaterThan(0);
+      expect(init).toHaveBeenCalledWith(
+        expect.any(HTMLCanvasElement),
+        layout,
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      );
+    },
+  );
 
   it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
     const { fixture, init } = await mountStudentWorld(() => Promise.resolve());

@@ -2,7 +2,9 @@
 
 The opt-in development viewer uses the real `World3dService`, original beveled hex assets,
 character controller and biome models. Its lesson data is a fixture. The pilot covers Japan,
-snow and lava; the normal course route keeps its current generator until visual review.
+snow and lava. The normal course world route also selects this generator for those three biomes;
+the other seven biomes retain their current city generator. No special preview URL or query is
+required when opening a Japan, snow or lava course world.
 
 ## Local viewer
 
