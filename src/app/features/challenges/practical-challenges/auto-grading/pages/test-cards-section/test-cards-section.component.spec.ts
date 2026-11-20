@@ -186,7 +186,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('gives every card the same weight when splitting evenly, and shows the same number as its percentage', async () => {
+  it('splits evenly so the weights add up to exactly 100: 33,34 / 33,33 / 33,33', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -197,17 +197,32 @@ describe('TestCardsSectionComponent', () => {
 
     fixture.detectChanges();
 
-    expect(store.cards().map(card => card.points)).toEqual([33.33, 33.33, 33.33]);
+    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
     const weights = Array.from(
       host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
       input => input.value,
     );
-    expect(weights).toEqual(['33.33', '33.33', '33.33']);
-    const percentages = Array.from(
-      host.querySelectorAll('[data-testid="points-percentage"]'),
-      element => element.textContent?.trim(),
+    expect(weights).toEqual(['33.34', '33.33', '33.33']);
+    expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
+  });
+
+  it('shows the sum error with how much is over, and clears it once the weights add up to 100', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Uno');
+    store.addCard('methods', 'Dos');
+    const [first, second] = store.cards().map(card => card.uid);
+    store.updateCard(first, { points: 51 });
+    store.updateCard(second, { points: 50 });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="weights-sum-error"]')?.textContent?.trim()).toBe(
+      'Los pesos suman 101 %: sobra 1 %.',
     );
-    expect(percentages).toEqual(['≈ 33,33 %', '≈ 33,33 %', '≈ 33,33 %']);
+
+    store.updateCard(second, { points: 49 });
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
   });
 
   it('blocks adding a test at the cap of 100 and says why', async () => {

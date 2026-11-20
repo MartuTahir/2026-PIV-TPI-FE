@@ -64,9 +64,8 @@
             <p class="auto-grading-summary-primary" data-testid="execution-primary">
               <span class="auto-grading-summary-item">
                 {{ selectedProfileName() ?? ('autoGrading.notConfigured' | t) }}
-                <app-help-hint [topic]="help.profile" />
               </span>
-              <span aria-hidden="true">·</span>
+              <span class="auto-grading-summary-separator" aria-hidden="true">·</span>
               <span class="auto-grading-summary-item">
                 <!-- ui-review: @let declaration, not visible text -->
                 @let seconds = store.timeoutSec();
@@ -76,7 +75,7 @@
                     : ('autoGrading.summary.notSet' | t)
                 }}
               </span>
-              <span aria-hidden="true">·</span>
+              <span class="auto-grading-summary-separator" aria-hidden="true">·</span>
               <span class="auto-grading-summary-item">
                 <!-- ui-review: @let declaration, not visible text -->
                 @let megabytes = store.memoryMb();
@@ -85,14 +84,12 @@
                     ? ('autoGrading.summary.megabytesLong' | t: { value: megabytes })
                     : ('autoGrading.summary.notSet' | t)
                 }}
-                <app-help-hint [topic]="help.limits" />
               </span>
             </p>
             <p class="auto-grading-summary-secondary" data-testid="execution-secondary">
               @if (targetSummary(); as summary) {
                 <span class="auto-grading-summary-item">
                   {{ 'autoGrading.summary.runsOn' | t: { target: summary } }}
-                  <app-help-hint [topic]="help.target" />
                 </span>
               }
               {{ 'autoGrading.summary.configureHint' | t }}

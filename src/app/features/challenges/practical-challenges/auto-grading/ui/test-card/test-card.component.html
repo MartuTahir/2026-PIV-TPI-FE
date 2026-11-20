@@ -19,7 +19,7 @@
             : 'autoGrading.cards.actions.collapse'
           ) | t: { name: card().name }
         "
-        (click)="toggleCollapsed.emit()"
+        (click)="onToggle()"
       >
         <generic-icon name="chevron" [size]="16" />
       </button>
@@ -38,6 +38,11 @@
           <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
           @if (componentText(); as component) {
             <span class="test-card-component" data-testid="component-name">· {{ component }}</span>
+          }
+          @if (typeText(); as type) {
+            <generic-badge tone="neutral" appearance="outline" size="sm" data-testid="card-type">
+              {{ type }}
+            </generic-badge>
           }
         </div>
         <!-- Expanded, the weight and its percentage live in the field, so the summary line is only for the collapsed card. -->
@@ -98,7 +103,7 @@
             [selectsMethods]="selectsMethods()"
             [className]="card().className"
             [classServerError]="classServerError()"
-            [allTouched]="allTouched()"
+            [allTouched]="showAllErrors()"
             (classNameChange)="onClassChange($event)"
           />
           <div class="field-weight">
@@ -112,13 +117,11 @@
               [error]="pointsError()"
               [required]="true"
               [min]="1"
+              [max]="maxWeight"
               [step]="0.01"
               (valueChange)="onPointsChange($event)"
               (focusout)="markTouched('points')"
             />
-            @if (percentageText(); as percentage) {
-              <p class="points-percentage" data-testid="points-percentage">{{ percentage }}</p>
-            }
           </div>
           <div class="field-with-help field-scoring">
             <generic-select
@@ -154,7 +157,7 @@
             [className]="card().className"
             [methods]="card().methods"
             [methodsServerError]="methodsServerError()"
-            [allTouched]="allTouched()"
+            [allTouched]="showAllErrors()"
             [classNotice]="classNotice()"
             [otherCards]="otherCards()"
             [usedMethodsByOther]="usedMethodsByOther()"

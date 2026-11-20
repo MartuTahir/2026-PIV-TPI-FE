@@ -551,20 +551,14 @@ describe('AutoGradingPageComponent', () => {
     });
   });
 
-  it('explainsTheProfileAndTheLimitsWithAnInfoHintAfterTheProfileAndAfterTheMemory', () => {
+  it('keeps the execution summary free of help hints: they live in the configure panel', () => {
     statusSignal.set('loaded');
     profilesSignal.set([SAMPLE_PROFILE]);
     selectedProfileIdSignal.set('java21-junit');
     fixture.detectChanges();
 
-    const items = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item'),
-    );
-    expect(items.map(item => item.querySelector('app-help-hint') !== null)).toEqual([
-      true,
-      false,
-      true,
-    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.auto-grading-summary app-help-hint')).toBeNull();
   });
 
   describe('execution target', () => {
@@ -790,18 +784,6 @@ describe('AutoGradingPageComponent', () => {
       expect(component.draftTarget()).toBe('JENKINS');
       expect(targetService.assign).not.toHaveBeenCalled();
     });
-  });
-
-  it('puts the help button beside the profile term of the summary, not inside a heading', () => {
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    selectedProfileIdSignal.set('java21-junit');
-    fixture.detectChanges();
-
-    const host = fixture.nativeElement as HTMLElement;
-    const hint = host.querySelector('.auto-grading-summary app-help-hint');
-    expect(hint).not.toBeNull();
-    expect(hint?.closest('h1, h2, h3, h4, h5, h6')).toBeNull();
   });
 
   describe('challenge scope (point 1)', () => {

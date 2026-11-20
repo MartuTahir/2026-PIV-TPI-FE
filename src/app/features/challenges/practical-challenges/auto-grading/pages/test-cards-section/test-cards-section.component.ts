@@ -53,7 +53,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
+import { MAX_TESTS } from '../../data-access/totals/grading-totals';
 import {
   UndoEntry,
   captureSnapshot,
@@ -199,9 +199,6 @@ export class TestCardsSectionComponent {
   readonly addItems = computed<GenericMenuItem[]>(() =>
     this.cardTypes().map(cardType => ({ id: cardType.id, label: cardType.label })),
   );
-
-  /** Sum of the weights of the cards: each test shows what share of it is its own. */
-  readonly totalWeight = computed(() => computeTotals(this.store.cards()).points);
 
   /** Why a card cannot be added, or an empty string when it can. */
   readonly addDisabledReason = computed(() => {
@@ -481,18 +478,13 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Opens or closes a card. Opening one closes the others, so a single test is open at a time.
+   * Opens or closes a card. The other cards keep their state, so several tests can be open at once.
    * @param uid card whose header was pressed
    */
   onToggleCollapsed(uid: string): void {
-    const card = this.store.cards().find(item => item.uid === uid);
-    if (card === undefined) {
-      return;
+    if (this.store.cards().some(item => item.uid === uid)) {
+      this.store.toggleCollapsed(uid);
     }
-    if (card.collapsed) {
-      this.collapseAllExcept(uid);
-    }
-    this.store.toggleCollapsed(uid);
   }
 
   /** Appends a card of the only card type of the profile. */

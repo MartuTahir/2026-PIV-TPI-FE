@@ -22,12 +22,24 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
   - "Qué ve el alumno" as an inline row: label then the three radios ("Todo el detalle", "Solo si pasó o falló", "Solo el puntaje"), gap 20.
   - Collapsed summary line, error badge, methods block and server errors stay.
 - **S9 Rules.** AGENTS.md is binding: only `@2026-p4-fe/ui` components and `--tpi-*` tokens (no hex/rgb, no literal font-size/font-family), signals, no Tailwind. New copy goes through i18n in `es.json`, `en.json`, `pt.json`. Missing kit piece → report it, never hardcode.
+- **S10 Review fixes (done inline).** Help hints move from the execution summary into the "Perfil y límites" panel, beside profile, target, time and memory ("no me gusta que los hints esten ahi, deberian estar al lado de estos cuando abro el panel de configuracion"). Several test cards can be expanded at once ("si hay 2 pruebas no me deja expandir las dos"). Opening a card with an error badge shows its errors ("si expando no se ve nada para saber de donde es el error"). The card header shows its test type ("si agregalo").
+- **S11 Weights are percentages that add up to 100.** User: "me parece un poco rara la relacion entre los pesos y los porcentajes, porque en los porcentajes de 0 a 100 pero los pesos podes poner cualquier numero". Decision: option B, "si, mandale con esa".
+  - The weight field reads "Peso (%)"; what the teacher types is exactly the share of the grade. Each weight is > 0 and ≤ 100, up to 2 decimals (today's minimum of 1 stays). The "≈ X %" helper under the field goes away (it would repeat the value).
+  - The section validates the sum: when it is not 100 it shows an error with how much is over or missing (es: "Los pesos suman 101 %: sobra 1 %." / "Los pesos suman 95 %: faltan 5 %."), and saving is blocked, like any other local error. Agreed example: two tests with 51 and 50 → error, cannot save.
+  - Rounding tolerance only: a sum within ±0.01 of 100 is valid (33,33 + 33,33 + 33,33 = 99,99 passes). A whole point off, like 101, does not.
+  - "Repartir en partes iguales" makes the weights add up to exactly 100 with 2 decimals (3 tests → 33,34 / 33,33 / 33,33).
+  - A saved grading.yml whose weights do not add up to 100 is shown as is (no silent conversion) and the sum error tells the teacher to fix it.
+  - One vocabulary: "Peso" everywhere this tab talks about the weight of a test (field, errors, totals, help texts, import table/errors, "Una por cada clase" help), in es/en/pt. Help texts stop saying weights are relative/normalized.
+  - Collapsed card summary shows "Peso 40 %" (no "≈").
+  - The grading.yml contract is unchanged: `points` keeps holding the weight; the Sandbox normalization is a no-op when they add up to 100.
 
 ## Tasks
 
-| ID  | Specs | Route                                      | Status | Evidence                                                                           |
-| --- | ----- | ------------------------------------------ | ------ | ---------------------------------------------------------------------------------- |
-| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5) | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log |
+| ID  | Specs | Route                                      | Status | Evidence                                                                                 |
+| --- | ----- | ------------------------------------------ | ------ | ---------------------------------------------------------------------------------------- |
+| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5) | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log       |
+| T2  | S10   | inline (small review fixes)                | done   | RED→GREEN per fix; auto-grading 843/843; uncommitted                                     |
+| T3  | S11   | delegated (user preference: writer)        | done   | auto-grading 858/858; lint:all exit 0; parent spot check of weightsSumError; uncommitted |
 
 ## Log
 
@@ -37,3 +49,7 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
 - **L4:** Figma frame located: `2075:7224` "7.1 Editor del práctico · Ejecución y límites / Alta fidelidad · Sobrio". Note: the mock's subtitle "Frontend: JavaScript" contradicts its "Java 21 + Spring Boot" execution (mock data only, header out of scope).
 - **L5 (2026-11-18):** Writer finished T1 (S1–S9). Parent review removed 3 `::ng-deep` overrides it added (GenericTitle 16px, GenericCard 16/20 padding) because `docs/design/SKILL.md` forbids overriding `Generic*` internals; kit title size (`--fs-h2`) and kit card padding (`md`, 20px) stay. These are ui-kit gaps (no `GenericTitle` size input, no 16/20 card padding), not filed yet.
 - **L6 (2026-11-18):** Verification: `ng test` auto-grading = 841 passed; `npm run lint:all` exit 0; differential run of the other failing specs (teacher-panel, dictionaries, topbar, users-list, draft-review, cohort-practical-summary, harbor, character-navigation-guide, world-3d) = 36 failures with and without the change, none new. `template-authoring-v2-page` 67 failures pre-exist on develop (writer stash check).
+- **L7 (2026-11-20, user, mock review):** hints in the summary → move to config panel; cannot expand two tests; error badge with nothing shown when expanded; "si agregalo" (type in header). Done inline as T2.
+- **L8 (2026-11-20, user):** "yo creo que deberia marcarlo como error o algo asi, me parece un poco rara la relacion entre los pesos y los porcentajes, porque en los porcentajes de 0 a 100 pero los pesos podes poner cualquier numero y nose si tiene mucho sentido, me entendes? Como podriamos corregirlo"
+- **L9 (2026-11-20, user):** "en el caso b, si tengo 2 pruebas y a una le pongo 51 y la otra 50, tira error?" → answered yes (blocks, rounding tolerance only). User: "si, mandale con esa".
+- **L10 (2026-11-20):** Writer finished T3. Parent check: auto-grading 858 passed, ESLint 0 errors (1 pre-existing warning), Stylelint/Prettier/i18n OK. Advisories: by-class still splits integers (may leave a sum error when other weights are fractional); `check:tokens` asks for a baseline update (1 violation fixed); RED not observed first for 3 tests (import <=100, store 51+50, store loaded 30+30).

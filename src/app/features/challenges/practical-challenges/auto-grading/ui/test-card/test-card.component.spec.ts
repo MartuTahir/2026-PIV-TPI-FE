@@ -59,7 +59,6 @@ describe('TestCardComponent', () => {
       total?: number;
       errors?: CardErrors;
       allTouched?: boolean;
-      totalWeight?: number;
     } = {},
   ): void {
     fixture.componentRef.setInput('card', { ...CARD, ...options.card });
@@ -70,9 +69,6 @@ describe('TestCardComponent', () => {
     fixture.componentRef.setInput('treeStatus', 'manual');
     fixture.componentRef.setInput('classes', []);
     fixture.componentRef.setInput('allTouched', options.allTouched ?? false);
-    if (options.totalWeight !== undefined) {
-      fixture.componentRef.setInput('totalWeight', options.totalWeight);
-    }
     fixture.detectChanges();
   }
 
@@ -85,6 +81,30 @@ describe('TestCardComponent', () => {
     return field?.querySelector('input') ?? null;
   };
 
+  it('says in the header which type of test the card is, open or collapsed', () => {
+    render();
+    const typeBadge = (): string | undefined =>
+      host.querySelector('[data-testid="card-type"]')?.textContent?.trim();
+    expect(typeBadge()).toBe('Métodos específicos');
+
+    fixture.componentRef.setInput('card', { ...CARD, collapsed: true });
+    fixture.detectChanges();
+    expect(typeBadge()).toBe('Métodos específicos');
+  });
+
+  it('shows the errors its badge counted once a collapsed card is opened', () => {
+    render({ card: { collapsed: true, methods: [] } });
+    expect(host.querySelector('.test-card-meta generic-badge')?.textContent?.trim()).toBe(
+      '1 error',
+    );
+
+    button('toggle')?.click();
+    fixture.componentRef.setInput('card', { ...CARD, methods: [], collapsed: false });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Elegí al menos un método');
+  });
+
   it('shows the local errors as text under their fields when touched', () => {
     render({
       errors: { name: 'required', points: 'min' },
@@ -92,7 +112,7 @@ describe('TestCardComponent', () => {
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('El puntaje mínimo es 1.');
+    expect(host.textContent).toContain('El peso mínimo es 1 %.');
   });
 
   it('does not show required errors prematurely on a fresh untouched card and keeps emphasis="none"', () => {
@@ -114,13 +134,13 @@ describe('TestCardComponent', () => {
       card: { points: null },
       errors: { points: 'required' },
     });
-    expect(host.textContent).not.toContain('Indicá el puntaje.');
+    expect(host.textContent).not.toContain('Indicá el peso.');
 
-    const pointsInput = inputByLabel('Peso');
+    const pointsInput = inputByLabel('Peso (%)');
     pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
   });
 
   it('reveals all required errors when allTouched is true', () => {
@@ -131,7 +151,7 @@ describe('TestCardComponent', () => {
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
   });
 
   it('shows the type not available error', () => {
@@ -222,28 +242,33 @@ describe('TestCardComponent', () => {
     expect(inputByLabel('Nombre')).toBeNull();
   });
 
-  it('shows the effective percentage next to the weight and in the collapsed header', () => {
-    render({ card: { points: 1 }, totalWeight: 3 });
-    expect(host.querySelector('[data-testid="points-percentage"]')?.textContent?.trim()).toBe(
-      '≈ 33,33 %',
-    );
+  it('labels the field "Peso (%)" and shows the collapsed weight as "Peso 40 %", with no ≈', () => {
+    render({ card: { points: 40 } });
+    expect(inputByLabel('Peso (%)')).not.toBeNull();
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
+    expect(host.textContent).not.toContain('≈');
 
-    render({ card: { collapsed: true, points: 30 }, totalWeight: 60 });
-    expect(host.querySelector('.test-card-header')?.textContent).toContain('Peso 30 · ≈ 50,00 %');
+    render({ card: { collapsed: true, points: 40 } });
+    const header = host.querySelector('.test-card-header')?.textContent ?? '';
+    expect(header).toContain('Peso 40 %');
+    expect(header).not.toContain('≈');
+  });
+
+  it('reveals the weight errors for a weight above 100 and for more than 2 decimals', () => {
+    render({ card: { points: 150 }, errors: { points: 'max' }, allTouched: true });
+    expect(host.textContent).toContain('El peso máximo es 100 %.');
+
+    render({ card: { points: 33.333 }, errors: { points: 'decimals' }, allTouched: true });
+    expect(host.textContent).toContain('Usá hasta 2 decimales.');
+
+    render({ card: { points: 0.5 }, errors: { points: 'min' }, allTouched: true });
+    expect(host.textContent).toContain('El peso mínimo es 1 %.');
   });
 
   it('hides the summary line while expanded and keeps the manual notice out of the card', () => {
-    render({ card: { collapsed: false, points: 1 }, totalWeight: 3 });
+    render({ card: { collapsed: false, points: 1 } });
     expect(host.querySelector('.test-card-meta')).toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
-  });
-
-  it('shows no percentage without a weight or without a positive total', () => {
-    render({ card: { points: null }, totalWeight: 3 });
-    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
-
-    render({ card: { points: 5 }, totalWeight: 0 });
-    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
   });
 
   it('counts the class and method errors too', () => {
@@ -256,7 +281,7 @@ describe('TestCardComponent', () => {
     render();
 
     const name = inputByLabel('Nombre');
-    const points = inputByLabel('Peso');
+    const points = inputByLabel('Peso (%)');
     if (!name || !points) {
       throw new Error('fields not rendered');
     }
@@ -294,7 +319,7 @@ describe('TestCardComponent', () => {
     ]);
     render({ errors: { points: 'required' }, allTouched: true });
 
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
     expect(host.textContent).not.toContain('El puntaje debe ser al menos 1.');
   });
 

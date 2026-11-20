@@ -35527,8 +35527,8 @@
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "Weights are relative: the Sandbox normalizes them so the total is 100, so they do not need to add up to 100.",
-        "staff": "A test groups challenge tests graded together, worth part of the 100 points. On each submission the Sandbox runs them and normalizes the score to 100."
+        "step3": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
+        "staff": "A test groups challenge tests graded together, worth part of the grade. Each weight is a percentage and the weights of all the tests must add up to 100 %."
       },
       "scoring": {
         "title": "Scoring mode",
@@ -35558,10 +35558,10 @@
       },
       "importFile": {
         "title": "Import tests from a file",
-        "step1": "Each row of the file defines one test: its name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility.",
+        "step1": "Each row of the file defines one test: its name, {{ classLabel }}, {{ methodsLabel }}, weight, scoring, and visibility.",
         "step2": "No ID required: the system assigns it.",
         "step3": "If you provide a ref and that test already exists, it updates instead of duplicating, so you can re-import the file without creating copies.",
-        "staff": "Each row defines one test ({{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility). No ID required; a ref of an existing test updates it instead of duplicating it."
+        "staff": "Each row defines one test ({{ classLabel }}, {{ methodsLabel }}, weight, scoring, and visibility). No ID required; a ref of an existing test updates it instead of duplicating it."
       },
       "limits": {
         "title": "Execution limits",
@@ -35604,8 +35604,10 @@
       "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "weights": "Weights: {{ p }}",
-      "weightsHint": "Weights are relative: the Sandbox normalizes them to 100.",
+      "weights": "Total weight: {{ p }} %",
+      "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -35681,7 +35683,7 @@
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Weight",
+        "points": "Weight (%)",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -35695,8 +35697,10 @@
         "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
         "idTrailingDot": "The ID cannot end with a dot.",
         "idDuplicate": "Another test already has this ID.",
-        "pointsRequired": "Enter the score.",
-        "pointsMin": "The minimum score is 1.",
+        "pointsRequired": "Enter the weight.",
+        "pointsMin": "The minimum weight is 1 %.",
+        "pointsDecimals": "Use up to 2 decimals.",
+        "pointsMax": "The maximum weight is 100 %.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
         "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test.",
@@ -35709,8 +35713,7 @@
       "testNumberSr": "Test {{ n }}",
       "untitled": "Untitled",
       "noClass": "No class",
-      "weight": "Weight {{ n }}",
-      "percentage": "≈ {{ p }} %",
+      "weight": "Weight {{ n }} %",
       "errorsCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "groupIdentity": "What test it is",
@@ -35836,7 +35839,7 @@
       },
       "byClassDialog": {
         "title": "Create a test per each {{ what }} in repo",
-        "help": "Creates a test for each {{ what }} you select, with all its {{ methodsLabel }}, proportional scoring and detail visible to the student. Remaining points up to 100 are split equally among new tests. You can adjust them later.",
+        "help": "Creates a test for each {{ what }} you select, with all its {{ methodsLabel }}, proportional scoring and detail visible to the student. The weight missing to reach 100 % is split equally among new tests. You can adjust them later.",
         "allExist": "Tests already exist for all {{ classPlural }} in the repository.",
         "selectAll": "Select all",
         "selectNone": "Select none",
@@ -35855,7 +35858,7 @@
         "downloadCsv": "Download CSV template",
         "dropzonePrompt": "Drag a file here or browse from your computer",
         "acceptedFormats": "Accepted formats: .json or .csv",
-        "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
+        "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, weight, mode and visibility). You can undo this afterwards.",
         "existingSingular": "existing test",
         "existingPlural": "existing tests",
         "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} new, {{ updated }} updates)",
@@ -35867,7 +35870,7 @@
         "tableName": "Name",
         "tableClass": "Class",
         "tableMethods": "Methods",
-        "tablePoints": "Points",
+        "tablePoints": "Weight",
         "tableStatus": "Status",
         "okButton": "Import {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Import",
@@ -35884,7 +35887,7 @@
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
         "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
         "missingName": "The name is missing.",
-        "badPoints": "Points: enter a whole number of 1 or more.",
+        "badPoints": "Weight: enter a whole number from 1 to 100.",
         "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
         "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
         "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
@@ -35903,7 +35906,7 @@
         "bulkVis": "Changed student visibility on {{ count }} tests.",
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
-        "split": "Points distributed equally.",
+        "split": "Weights distributed equally.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },

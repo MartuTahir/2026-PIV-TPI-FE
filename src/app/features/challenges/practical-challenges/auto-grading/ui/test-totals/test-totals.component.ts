@@ -10,6 +10,7 @@ import {
   MAX_TESTS,
   splitEvenly,
   totalsLimitErrors,
+  weightsSumError,
 } from '../../data-access/totals/grading-totals';
 import {
   GradingValidationErrorKind,
@@ -19,8 +20,18 @@ import { GradingValidationStatus } from '../../data-access/validation/grading-va
 import { ValidationErrorsComponent } from '../validation-errors/validation-errors.component';
 
 /**
+ * Formats a number of percent points with up to 2 decimals in the language of the screen.
+ * @param value number to format
+ * @param lang language code
+ * @returns e.g. `99,99`
+ */
+function formatPercent(value: number, lang: string): string {
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value);
+}
+
+/**
  * Presentational header of the tests section (HU-8.3-T7, T9): the counters (tests and methods), the
- * sum of the weights (they are relative: the Sandbox normalizes them to 100), one line with what the Sandbox said about the configuration and the
+ * sum of the weights (percentages that must add up to 100; an error says how much is over or missing), one line with what the Sandbox said about the configuration and the
  * even split button. The actions of the section (add a test and the other ways to add) are
  * projected next to the split button. It only reads its inputs and emits the split request; there
  * is no button to validate, since the configuration is checked as the teacher edits.
@@ -72,7 +83,11 @@ export class TestTotalsComponent {
         return this.i18n.t(`${prefix}Validating`);
       case 'valid':
         // The Sandbox only sees what the form can serialize; local errors must not read as "no errors".
-        return this.i18n.t(this.localErrorCount() > 0 ? `${prefix}LocalErrors` : `${prefix}Ok`);
+        return this.i18n.t(
+          this.localErrorCount() > 0 || this.weightsError()
+            ? `${prefix}LocalErrors`
+            : `${prefix}Ok`,
+        );
       case 'invalid': {
         const count = this.errorCardCount();
         const base =
@@ -87,6 +102,8 @@ export class TestTotalsComponent {
   });
 
   readonly totals = computed(() => computeTotals(this.cards()));
+  /** The weights do not add up to 100: how much is over or missing. */
+  readonly weightsError = computed(() => weightsSumError(this.cards()));
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 
@@ -107,10 +124,26 @@ export class TestTotalsComponent {
     return this.i18n.t(`${prefix}counts`, { tests: testsText, methods: methodsText });
   });
 
-  /** "Los pesos suman 6 y se normalizan a 100.": how the weights add up, never a 100-based status. */
+  /** "Peso total: 90 %": what the weights add up to. */
   readonly weightsText = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('autoGrading.totals.weights', { p: this.totals().points });
+    const lang = this.i18n.lang();
+    return this.i18n.t('autoGrading.totals.weights', {
+      p: formatPercent(this.totals().points, lang),
+    });
+  });
+
+  /** "Los pesos suman 101 %: sobra 1 %.": says how far the sum is from 100, or empty when it is valid. */
+  readonly weightsErrorText = computed(() => {
+    const lang = this.i18n.lang();
+    const error = this.weightsError();
+    if (!error) {
+      return '';
+    }
+    const key = error.kind === 'over' ? 'weightsOver' : 'weightsMissing';
+    return this.i18n.t(`autoGrading.totals.${key}`, {
+      total: formatPercent(error.total, lang),
+      amount: formatPercent(error.amount, lang),
+    });
   });
 
   /** Why the split button is disabled, or an empty string when it is enabled. */

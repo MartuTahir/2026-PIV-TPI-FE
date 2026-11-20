@@ -28,14 +28,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
 import { COMPOSITION_PATH } from '../../../data-access/component-add.wire';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
@@ -104,7 +102,6 @@ interface LimitsSnapshot {
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
-    HelpHintComponent,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
     OverlayFocusDirective,
@@ -121,7 +118,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
   readonly executionTarget = inject(ExecutionTargetStore);
   private readonly i18n = inject(I18nPort);
-  protected readonly help = AUTO_GRADING_HELP_TOPICS;
   protected readonly titleId = `auto-grading-page-${nextPageId++}-title`;
 
   readonly challengeId = input<string | null>(null);

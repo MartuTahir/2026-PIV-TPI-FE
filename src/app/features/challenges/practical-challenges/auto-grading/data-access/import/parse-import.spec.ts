@@ -112,6 +112,20 @@ describe('parseImportText', () => {
     expect(result.updateCount).toBe(0);
   });
 
+  it('accepts a weight from 1 to 100 and rejects 101 as a bad weight', () => {
+    const row = (puntos: number): Record<string, unknown> => ({
+      nombre: 'Prueba',
+      clase: 'ar.edu.utn.SumaTest',
+      metodos: ['testSumaCero'],
+      puntos,
+    });
+    const parse = (puntos: number): readonly unknown[] =>
+      parseImportText(JSON.stringify([row(puntos)]), MOCK_CLASSES, []).rows[0].errors;
+
+    expect(parse(100)).toHaveLength(0);
+    expect(parse(101)).toContainEqual({ key: 'autoGrading.listTools.importErrors.badPoints' });
+  });
+
   it('correctly parses valid JSON with array at root', () => {
     const json = JSON.stringify([
       {

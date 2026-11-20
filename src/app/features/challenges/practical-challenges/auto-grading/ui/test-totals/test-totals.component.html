@@ -51,6 +51,12 @@
     </div>
   }
 
+  @if (weightsErrorText(); as weightsText) {
+    <generic-callout tone="danger" data-testid="weights-sum-error">
+      {{ weightsText }}
+    </generic-callout>
+  }
+
   @for (error of limitErrors(); track error) {
     <generic-callout tone="danger">
       {{ 'autoGrading.totals.' + error | t }}

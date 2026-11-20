@@ -116,11 +116,9 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Each value keeps its help button right after it, on the same line. */
-.auto-grading-summary-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+/* Angular drops the whitespace between tags, so each dot gets its own space on both sides. */
+.auto-grading-summary-separator {
+  margin-inline: var(--space-1);
 }
 
 .auto-grading-summary-errors {
