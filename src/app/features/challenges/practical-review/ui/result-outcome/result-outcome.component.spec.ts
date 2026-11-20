@@ -3,10 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { By } from '@angular/platform-browser';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { RectificationPublicationRequest } from '../../data-access/code-review.models';
+import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
 import { ResultOutcomeComponent } from './result-outcome.component';
 
 const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
@@ -97,6 +101,38 @@ const render = (patch: Record<string, unknown> = {}): ComponentFixture<ResultOut
 };
 
 describe('ResultOutcomeComponent', () => {
+  it('explains life-loss and recovery penalties by their reported cause', () => {
+    const fixture = render({
+      experienceBreakdown: {
+        totalAwarded: 60,
+        rows: [],
+        modifiers: [
+          { type: 'LIFE_LOSS_PENALTY', bonusXp: -40, penaltyPercent: 15 },
+          { type: 'RECOVERY_PENALTY', bonusXp: -10, penaltyPercent: 5 },
+        ],
+      },
+    });
+    const labels = fixture.componentInstance.adjustmentLines().map(item => item.label);
+    expect(labels[0]).toContain('reintentos: vida perdida en un intento anterior');
+    expect(labels[0]).toContain('15');
+    expect(labels[1]).toContain('recuperaciones');
+    const icons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[data-testid="adjustment-list"] .adjustment-icon',
+      ),
+    ).map(icon => icon.getAttribute('data-icon'));
+    expect(icons).toEqual(['heart-empty', 'arrow-down']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#outcome-boosts-panel generic-card'),
+    ).not.toBeNull();
+  });
+  it('no longer explains the grade with the old adjustment callout', () => {
+    const fixture = render({ rectified: true, score: 70, breakdown: { ...passed, total: 70 } });
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(86.5);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Puntaje original de los criterios',
+    );
+  });
   it('states the verdict and the reward of a passed attempt', () => {
     const component = render().componentInstance;
 
@@ -169,7 +205,7 @@ describe('ResultOutcomeComponent', () => {
     }).componentInstance;
 
     expect(component.criteriaSubtotal()).toBeNull();
-    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
+    expect(component.boostsSummary()).toBe('Sin modificadores');
     expect(component.segments()).toEqual([]);
   });
 
@@ -200,7 +236,7 @@ describe('ResultOutcomeComponent', () => {
 
     expect(component.segments()).toHaveLength(3);
     expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual(['Criterios:60']);
-    expect(component.boostsSummary()).toBe('No se utilizaron ítems');
+    expect(component.boostsSummary()).toBe('Sin modificadores');
     expect(component.rewardFormula()).toBe('60 XP de criterios = 60 XP');
     const segments = (fixture.nativeElement as HTMLElement).querySelectorAll('.segment');
     expect(segments).toHaveLength(3);
@@ -365,7 +401,7 @@ describe('ResultOutcomeComponent', () => {
     expect(component.boostSubtotal()).toBe('—');
   });
 
-  it('handles signed modifiers (AI_ADJUSTMENT, CAP) and breakdown disagreement honestly', () => {
+  it('handles signed modifiers (AI_ADJUSTMENT, CAP) in the bar and formula when totals match', () => {
     const fixture = render({
       experience: 75,
       experienceBreakdown: {
@@ -383,14 +419,21 @@ describe('ResultOutcomeComponent', () => {
     });
     const component = fixture.componentInstance;
 
-    expect(component.exactBarMatch()).toBe(false);
-    expect(component.segments()).toEqual([]);
-    expect(component.rewardFormula()).toBeNull();
-    expect(component.rewardDiscrepancy()).toContain('75 XP');
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.segments()).toHaveLength(3);
+    expect(component.barGroups().map(g => `${g.label}:${g.xpText}`)).toEqual([
+      'Criterios:60',
+      'Boosts:+30',
+      'Penalizaciones:−15',
+    ]);
+    expect(component.rewardFormula()).toBe(
+      '60 XP de criterios + 30 XP de ítems − 15 XP de ajustes = 75 XP',
+    );
+    expect(component.rewardDiscrepancy()).toBeNull();
     expect(component.adjustmentLines().map(a => a.xp)).toEqual([-10, -5]);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="reward-discrepancy"]'),
-    ).not.toBeNull();
+    ).toBeNull();
   });
 
   it('hides the bar and formula on unexplained breakdown disagreement', () => {
@@ -500,20 +543,18 @@ describe('ResultOutcomeComponent', () => {
       expect(styleSegment.classList.contains('is-active')).toBe(false);
       expect(host.querySelector('[data-testid="bar-active"]')).toBeNull();
 
-      // Clicking the segment directly opens Criterios, expands & scrolls to STYLE, and focuses it.
+      // Clicking a segment opens the table, marks STYLE and focuses the table.
       styleSegment.click();
       fixture.detectChanges();
       expect(component.criteriaOpen()).toBe(true);
-      expect(component.selectedCriterionId()).toBe('STYLE');
+      expect(component.markedCriterionId()).toBe('STYLE');
       expect(rowScrollSpy).toHaveBeenCalledTimes(1);
 
       const directRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(directRow).not.toBeNull();
       expect(directRow!.classList.contains('is-linked')).toBe(true);
-      expect(directRow!.classList.contains('is-open')).toBe(true);
-      expect(document.activeElement).toBe(
-        directRow!.querySelector<HTMLButtonElement>('button.row-toggle'),
-      );
+      expect(directRow!.classList.contains('is-open')).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
 
       // Clicking a boost segment directly opens Boosts and focuses the boost entry.
       component.boostsOpen.set(false);
@@ -541,15 +582,14 @@ describe('ResultOutcomeComponent', () => {
       fixture.detectChanges();
 
       expect(component.criteriaOpen()).toBe(true);
-      expect(component.selectedCriterionId()).toBe('STYLE');
+      expect(component.markedCriterionId()).toBe('STYLE');
       expect(rowScrollSpy).toHaveBeenCalledTimes(3);
 
       const styleRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(styleRow).not.toBeNull();
       expect(styleRow!.classList.contains('is-linked')).toBe(true);
-      expect(styleRow!.classList.contains('is-open')).toBe(true);
-      const rowToggle = styleRow!.querySelector<HTMLButtonElement>('button.row-toggle');
-      expect(document.activeElement).toBe(rowToggle);
+      expect(styleRow!.classList.contains('is-open')).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
@@ -718,5 +758,537 @@ describe('ResultOutcomeComponent', () => {
 
     expect(host.querySelector('.metric-reward .metric-muted')?.textContent?.trim()).toBe('Sin XP');
     expect(host.querySelector('.metric-reward .metric-pending')).toBeNull();
+  });
+
+  it('titles the modifiers section Modificadores and renders RETRY_PENALTY with −3 XP and coins boost', () => {
+    const fixture = render({
+      experience: 264,
+      maxExperience: 267,
+      coins: 2010,
+      experienceBreakdown: {
+        totalAwarded: 264,
+        totalCoinsAwarded: 2010,
+        rows: [
+          { rowId: 'dimension-STYLE', xpAwarded: 53.4 },
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 213.6 },
+        ],
+        modifiers: [
+          {
+            type: 'RETRY_PENALTY',
+            bonusXp: -3,
+            occurrences: 1,
+            penaltyPercent: 1,
+            capped: false,
+          },
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'BOOST_COINS',
+            multiplier: 3,
+            bonusXp: 0,
+            bonusCoins: 1340,
+          },
+        ],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.rewardDiscrepancy()).toBeNull();
+    expect(host.querySelector('app-xp-bar.outcome-bar')).not.toBeNull();
+    expect(host.querySelector('[data-testid="reward-discrepancy"]')).toBeNull();
+
+    const sectionTitles = Array.from(host.querySelectorAll('.section-title')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(sectionTitles).toContain('Modificadores');
+    expect(component.boostsSummary()).toBe('2 activos');
+    expect(component.boostSubtotal()).toBe('−3 XP');
+
+    const subtotalEl = host.querySelector('.row-subtotal.is-danger');
+    expect(subtotalEl?.textContent?.trim()).toBe('−3 XP');
+
+    const adjustmentItem = host.querySelector('[data-testid="adjustment-list"] li.boost');
+    expect(adjustmentItem?.textContent).toContain(
+      'Penalización por reintentos (1 reintento · −1 %)',
+    );
+    const adjustmentXp = adjustmentItem?.querySelector('.boost-xp.is-danger');
+    expect(adjustmentXp?.textContent?.trim()).toBe('−3 XP');
+
+    const coinsBoostText = host.querySelector('.boost-list')?.textContent ?? '';
+    expect(coinsBoostText).toContain('Boost de monedas');
+    expect(coinsBoostText).toContain('+1.340 monedas');
+  });
+
+  it('takes the penalty segment of the bar to the list of modifiers', () => {
+    const fixture = render({
+      experience: 264,
+      maxExperience: 267,
+      experienceBreakdown: {
+        totalAwarded: 264,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 200 },
+          { rowId: 'dimension-STYLE', xpAwarded: 67 },
+        ],
+        modifiers: [
+          { type: 'RETRY_PENALTY', bonusXp: -3, occurrences: 1, penaltyPercent: 1, capped: false },
+        ],
+      },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const list = host.querySelector<HTMLElement>('[data-testid="adjustment-list"]');
+    expect(list).not.toBeNull();
+    const focus = vi.spyOn(list!, 'focus');
+
+    fixture.componentInstance.onSegmentActivated({ id: '__penalty', kind: 'adjustments' });
+    fixture.detectChanges();
+
+    expect(focus).toHaveBeenCalled();
+  });
+
+  it('shows a zero-effect ITEM_XP_BOOST on PASSED with consumed detail, no +0 XP badge, and counts it as active', () => {
+    const fixture = render({
+      experience: 267,
+      maxExperience: 267,
+      experienceBreakdown: {
+        totalAwarded: 267,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 200 },
+          { rowId: 'dimension-STYLE', xpAwarded: 67 },
+        ],
+        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 6.7, bonusXp: 0 }],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.segments().filter(segment => segment.striped)).toHaveLength(0);
+    expect(component.boostsSummary()).toBe('1 activo');
+    expect(component.boostSubtotal()).toBeNull();
+    expect(component.rewardFormula()).toBe('267 XP de criterios = 267 XP');
+
+    const item = host.querySelector('.boost-list li.boost');
+    expect(item?.textContent).toContain('Potenciador de XP');
+    expect(item?.textContent).toContain('x6,7');
+    expect(item?.textContent).toContain(
+      'No sumó XP: ya alcanzaste el XP máximo del desafío. El ítem se consumió igual.',
+    );
+    expect(item?.querySelector('.boost-rewards')).toBeNull();
+    expect(item?.textContent).not.toContain('+0 XP');
+  });
+
+  it('uses originalContribution with contribution fallback for the original total when rows were rectified', () => {
+    const fixture = render({
+      rectified: true,
+      score: 91.5,
+      breakdown: {
+        ...passed,
+        total: 91.5,
+        rows: [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'C1',
+            weight: 50,
+            score: 100,
+            contribution: 50,
+            originalScore: 90,
+            originalContribution: 45,
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'C2',
+            weight: 50,
+            score: 83,
+            contribution: 41.5,
+          }),
+        ],
+      },
+    });
+
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(86.5);
+    expect(fixture.componentInstance.breakdownFooterTotal()).toBeNull();
+
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+    expect(child.totalText()).toBe('91,5');
+  });
+
+  it('keeps original 55 as the original total and current 85 in breakdown footer for rectified criterion rows', () => {
+    const fixture = render({
+      rectified: true,
+      score: 85,
+      breakdown: {
+        ...passed,
+        total: 85,
+        rows: [
+          row({
+            id: 'c1',
+            dimension: null,
+            label: 'C1',
+            weight: 50,
+            score: 100,
+            contribution: 50,
+            originalScore: 40,
+            originalContribution: 20,
+          }),
+          row({
+            id: 'c2',
+            dimension: null,
+            label: 'C2',
+            weight: 50,
+            score: 70,
+            contribution: 35,
+          }),
+        ],
+      },
+    });
+
+    expect(fixture.componentInstance.originalCriteriaTotal()).toBe(55);
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+    expect(child.totalText()).toBe('85');
+  });
+
+  it('forwards rectification and publication inputs/outputs to ResultBreakdownComponent', () => {
+    const scoreAck = { seq: 1, reason: 'Ok', scores: { c1: 90 } };
+    const feedbackAck = { seq: 2, feedback: { c1: 'Bien' } };
+    const fixture = render({
+      expectedRevision: 3,
+      rectificationBusy: true,
+      feedbackBusy: true,
+      criteriaEditingDisabled: true,
+      editableFeedbackIds: ['c1'],
+      rectificationReset: 2,
+      acknowledgedScores: scoreAck,
+      acknowledgedFeedback: feedbackAck,
+    });
+    const component = fixture.componentInstance;
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+
+    expect(child.expectedRevision()).toBe(3);
+    expect(child.rectificationBusy()).toBe(true);
+    expect(child.feedbackBusy()).toBe(true);
+    expect(child.criteriaEditingDisabled()).toBe(true);
+    expect(child.editableFeedbackIds()).toEqual(['c1']);
+    expect(child.rectificationReset()).toBe(2);
+    expect(child.acknowledgedScores()).toEqual(scoreAck);
+    expect(child.acknowledgedFeedback()).toEqual(feedbackAck);
+
+    const published: RectificationPublicationRequest[] = [];
+    const publishSub = component.publicationRequested.subscribe(request => published.push(request));
+    const request: RectificationPublicationRequest = {
+      adjustment: {
+        reason: 'Motivo',
+        expectedRevision: 3,
+        criteria: [{ criterionId: 'c1', score: 90 }],
+      },
+      criterionFeedback: { c1: 'Explicación' },
+    };
+    child.publicationRequested.emit(request);
+    expect(published).toEqual([request]);
+    publishSub.unsubscribe();
+  });
+
+  it('has a single entry row to fix the grade, in place of the old "Podés editar" banner', () => {
+    const fixture = render({
+      teacherPreview: true,
+      canCorrectGrade: true,
+      editableFeedbackIds: ['c1'],
+    });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.criteria-edit-banner')).toBeNull();
+    expect(host.textContent).not.toContain(
+      'Podés editar puntajes y explicaciones antes de publicar.',
+    );
+    expect(host.querySelectorAll('.grade-correction').length).toBe(1);
+    const row = host.querySelector('.grade-correction');
+    const sections = host.querySelector('.sections');
+    expect(row?.compareDocumentPosition(sections as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('enters the editing from the row, unfolds Criterios and takes the row away while editing', () => {
+    const fixture = render({ teacherPreview: true, canCorrectGrade: true });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+      .componentInstance as ResultBreakdownComponent;
+    component.criteriaOpen.set(false);
+    fixture.detectChanges();
+
+    Array.from(host.querySelectorAll('.grade-correction button'))
+      .find(element => element.textContent?.trim() === 'Revisar corrección')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(component.criteriaOpen()).toBe(true);
+    expect(child.isEditingSession()).toBe(true);
+    expect(host.querySelector('.grade-correction')).toBeNull();
+    expect(host.querySelector('app-result-breakdown .editing-banner')?.textContent).toContain(
+      'Estás editando las notas.',
+    );
+
+    child.cancelEditingSession();
+    fixture.detectChanges();
+    expect(host.querySelector('.grade-correction')).not.toBeNull();
+  });
+
+  it('emits editableChange with whether the teacher can start editing', () => {
+    const fixture = render({
+      teacherPreview: false,
+    });
+    const component = fixture.componentInstance;
+    const emitted: boolean[] = [];
+    const sub = component.editableChange.subscribe(v => emitted.push(v));
+
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toBe(true);
+
+    fixture.componentRef.setInput('teacherPreview', false);
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toBe(false);
+
+    sub.unsubscribe();
+  });
+  describe('grade correction', () => {
+    const correction = {
+      original: 70,
+      final: 75,
+      reason: 'La rúbrica era más estricta que el enunciado.',
+      confirmedAt: '2026-10-09T12:00:00Z',
+    };
+    const text = (fixture: ComponentFixture<ResultOutcomeComponent>): string =>
+      (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+    const button = (
+      fixture: ComponentFixture<ResultOutcomeComponent>,
+      label: string,
+    ): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        element => element.textContent?.trim() === label,
+      );
+
+    it('offers to fix the grade to the teacher while the automatic grade is in force', () => {
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true });
+
+      expect(text(fixture)).toContain('La nota 86,5 la puso la corrección automática.');
+      expect(button(fixture, 'Revisar corrección')).toBeDefined();
+    });
+
+    it('does not offer it to the student', () => {
+      const student = render({ canCorrectGrade: false, teacherPreview: false });
+      expect(button(student, 'Revisar corrección')).toBeUndefined();
+    });
+
+    it('says the grade was already fixed over a rubric rectification or a fixed grade', () => {
+      const rectified = render({ canCorrectGrade: true, teacherPreview: true, rectified: true });
+      expect(text(rectified)).toContain(
+        'ya fue corregida por el profesor. Podés volver a cambiarla.',
+      );
+      expect(text(rectified)).not.toContain('la puso la corrección automática');
+      expect(button(rectified, 'Revisar corrección')).toBeDefined();
+    });
+
+    it('says the same over a global grade the professor fixed', () => {
+      const fixed = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        gradeCorrection: correction,
+      });
+      expect(text(fixed)).toContain('ya fue corregida por el profesor. Podés volver a cambiarla.');
+      expect(button(fixed, 'Revisar corrección')).toBeDefined();
+    });
+
+    it('"Revisar corrección" opens Criterios and focuses the first editable in-cell Logro slider, opening only the first row detail', () => {
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true });
+      const host = fixture.nativeElement as HTMLElement;
+      const child = fixture.debugElement.query(By.directive(ResultBreakdownComponent))
+        .componentInstance as ResultBreakdownComponent;
+      const scrolls: ScrollIntoViewOptions[] = [];
+      const original = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = function (
+        options?: boolean | ScrollIntoViewOptions,
+      ): void {
+        scrolls.push(options as ScrollIntoViewOptions);
+      };
+      try {
+        fixture.componentInstance.criteriaOpen.set(false);
+        fixture.detectChanges();
+
+        button(fixture, 'Revisar corrección')?.click();
+        fixture.detectChanges();
+        fixture.detectChanges();
+      } finally {
+        HTMLElement.prototype.scrollIntoView = original;
+      }
+
+      expect(child.isEditingSession()).toBe(true);
+      expect(fixture.componentInstance.criteriaOpen()).toBe(true);
+      expect(host.querySelectorAll('app-result-breakdown .detail-row').length).toBe(1);
+      expect(host.querySelectorAll('app-result-breakdown tbody tr.row input').length).toBe(0);
+      expect(
+        host.querySelectorAll('app-result-breakdown tbody tr.row app-rubric-weight-slider').length,
+      ).toBe(0);
+      const firstBar = host.querySelector<HTMLElement>(
+        'app-result-breakdown .mini.is-editable[role="slider"]',
+      );
+      expect(firstBar).not.toBeNull();
+      expect(document.activeElement).toBe(firstBar);
+      expect(scrolls.some(options => options?.block === 'center')).toBe(true);
+      expect(host.querySelector('app-result-breakdown .final-grade input')).not.toBe(
+        document.activeElement,
+      );
+    });
+
+    it('focuses the first rubric, never Nota final, when a prior direct adjustment is in force', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        rectified: true,
+        score: 75,
+        gradeCorrection: correction,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const miniBars = host.querySelectorAll<HTMLElement>(
+        'app-result-breakdown .mini.is-editable[role="slider"]',
+      );
+      expect(miniBars.length).toBeGreaterThan(0);
+      expect(
+        Array.from(miniBars).every(
+          bar => bar.getAttribute('aria-disabled') !== 'true' && bar.hasAttribute('tabindex'),
+        ),
+      ).toBe(true);
+      const finalInput = host.querySelector<HTMLInputElement>(
+        'app-result-breakdown .final-grade input',
+      );
+      expect(finalInput).not.toBeNull();
+      expect(document.activeElement).not.toBe(finalInput);
+      const active = document.activeElement as HTMLElement | null;
+      expect(active).toBe(miniBars[0]);
+    });
+
+    it('shows the badge, the original grade struck through and the subtitle, and no strip', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        rectified: true,
+        score: 75,
+        gradeCorrection: correction,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.metric-was')?.getAttribute('aria-label')).toBe('antes 70');
+      expect(text(fixture)).toContain('Corregida por el profesor');
+      expect(text(fixture)).toContain('así los evaluó la IA');
+      expect(host.querySelector('app-grade-correction-strip')).toBeNull();
+      expect(text(fixture)).not.toContain(correction.reason);
+      expect(text(fixture)).not.toContain('Puntaje original de los criterios');
+      expect(text(fixture)).not.toContain('la puso la corrección automática');
+    });
+
+    it('offers the minimal final grade editor when the attempt has no criteria to edit', () => {
+      const requests: unknown[] = [];
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true, breakdown: null });
+      fixture.componentInstance.publicationRequested.subscribe(request => requests.push(request));
+      expect(button(fixture, 'Revisar corrección')).toBeDefined();
+
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const input = host.querySelector<HTMLInputElement>('.minimal-grade input');
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(host.querySelector('app-result-breakdown')).toBeNull();
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:last-child button')
+          ?.disabled,
+      ).toBe(true);
+
+      fixture.componentInstance.minimalText.set('150');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.minimalError()).not.toBe('');
+
+      fixture.componentInstance.minimalText.set('82,5');
+      fixture.detectChanges();
+      fixture.componentInstance.requestMinimalPublish();
+      expect(fixture.componentInstance.minimalPublishOpen()).toBe(true);
+
+      fixture.componentInstance.publishMinimal({ reason: 'No lo vio', minimumsWaived: false });
+      fixture.detectChanges();
+      expect(requests).toEqual([
+        {
+          adjustment: null,
+          globalGrade: { quality: 82.5, reason: 'No lo vio' },
+          criterionFeedback: {},
+        },
+      ]);
+      // Preserved if publication fails; resets once rectificationReset increments on success.
+      expect(fixture.componentInstance.minimalOpen()).toBe(true);
+      expect(fixture.componentInstance.minimalText()).toBe('82,5');
+
+      fixture.componentRef.setInput('rectificationBusy', true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:first-child button')
+          ?.disabled,
+      ).toBe(true);
+      expect(
+        host.querySelector<HTMLButtonElement>('.minimal-actions generic-button:last-child button')
+          ?.disabled,
+      ).toBe(true);
+
+      fixture.componentRef.setInput('rectificationBusy', false);
+      fixture.componentRef.setInput('rectificationReset', 1);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.minimalOpen()).toBe(false);
+      expect(fixture.componentInstance.minimalText()).toBe('');
+    });
+
+    it('opens the minimal editor when criteriaEditingDisabled is true', () => {
+      const fixture = render({
+        canCorrectGrade: true,
+        teacherPreview: true,
+        criteriaEditingDisabled: true,
+      });
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.minimalOpen()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.minimal-grade input'),
+      ).not.toBeNull();
+    });
+
+    it('cancels the minimal editor without publishing', () => {
+      const fixture = render({ canCorrectGrade: true, teacherPreview: true, breakdown: null });
+      button(fixture, 'Revisar corrección')?.click();
+      fixture.detectChanges();
+
+      fixture.componentInstance.minimalText.set('90');
+      fixture.componentInstance.cancelMinimal();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.minimalOpen()).toBe(false);
+      expect(fixture.componentInstance.minimalText()).toBe('');
+    });
+
+    it('says in the criteria that Motor is processing a rectification', () => {
+      const fixture = render({ rectificationPending: true });
+      const line = (fixture.nativeElement as HTMLElement).querySelector('.rectification-pending');
+      expect(line?.getAttribute('aria-live')).toBe('polite');
+      expect(line?.textContent).toContain('Rectificación en proceso');
+    });
   });
 });

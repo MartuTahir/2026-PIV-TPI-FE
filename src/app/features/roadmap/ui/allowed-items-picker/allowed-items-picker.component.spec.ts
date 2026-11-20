@@ -200,6 +200,15 @@ describe('AllowedItemsPickerComponent', () => {
       ]);
     });
 
+    it('says «Todos los tipos» for "all" in cards, where the select shows no label (Figma 2.4a)', () => {
+      render({ offers: COURSE_OFFERS });
+      fixture.componentRef.setInput('layout', 'cards');
+      fixture.detectChanges();
+
+      expect(component.typeOptions()[0].label).toBe(LIST.allTypes);
+      expect(component.typeOptions()[1].label).toBe(LIST.types.SHIELD);
+    });
+
     it('keeps only the rows of the chosen type', () => {
       render({ offers: COURSE_OFFERS });
 

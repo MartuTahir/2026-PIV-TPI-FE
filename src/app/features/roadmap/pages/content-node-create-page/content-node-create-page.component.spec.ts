@@ -372,4 +372,536 @@ describe('ContentNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
     });
   });
+
+  describe('several resources in one load (tabs)', () => {
+    interface Fake {
+      title: ReturnType<typeof signal<string>>;
+      publishedResources: ReturnType<typeof signal<{ id: string; title: string }[]>>;
+      formDirty: ReturnType<typeof signal<boolean>>;
+      activeTab: ReturnType<typeof signal<string>>;
+      uploadingResource: ReturnType<typeof signal<boolean>>;
+      saveBlocked: ReturnType<typeof signal<boolean>>;
+      canAdvance: ReturnType<typeof vi.fn>;
+      canSave: ReturnType<typeof vi.fn>;
+      save: ReturnType<typeof vi.fn>;
+      nextStep: ReturnType<typeof vi.fn>;
+    }
+
+    function fakeEditor(
+      init: {
+        title?: string;
+        resources?: { id: string; title: string }[];
+        dirty?: boolean;
+        canAdvance?: boolean;
+        canSave?: boolean;
+        shared?: Record<string, unknown>;
+      } = {},
+    ): Fake & Record<string, unknown> {
+      const title = signal(init.title ?? '');
+      return {
+        title,
+        canSave: vi.fn(() => init.canSave ?? true),
+        save: vi.fn(),
+        snapshot: (): Record<string, unknown> => ({
+          title: title().trim(),
+          description: '',
+          nodeType: 'theory',
+          url: '',
+          contentId: 'content-' + title().trim(),
+          available: true,
+          isMandatory: true,
+          ...init.shared,
+        }),
+        publishedResources: signal(init.resources ?? []),
+        formDirty: signal(init.dirty ?? false),
+        activeTab: signal('identity'),
+        uploadingResource: signal(false),
+        uploadModalOpen: signal(false),
+        externalModalOpen: signal(false),
+        htmlEditorOpen: signal(false),
+        saveBlocked: signal(false),
+        canAdvance: vi.fn(() => init.canAdvance ?? true),
+        nextStep: vi.fn(),
+        setGroupOpen: vi.fn(),
+        tabs: (): { id: string; label: string }[] => [
+          { id: 'identity', label: 'Datos' },
+          { id: 'availability', label: 'Disponibilidad' },
+          { id: 'rules', label: 'Reglas' },
+        ],
+      };
+    }
+
+    type Page = ContentNodeCreatePageComponent;
+
+    /** Mounts a page whose hosted editors are the given stand-ins (the real one is not rendered here). */
+    function mount(fakes: unknown[]): {
+      page: Page;
+      root: HTMLElement;
+      view: ComponentFixture<Page>;
+    } {
+      const view = TestBed.createComponent(ContentNodeCreatePageComponent);
+      view.componentRef.setInput('cohortId', COHORT_ID);
+      view.componentRef.setInput('sectionId', 'sec-1');
+      view.componentRef.setInput('nodeUnitId', UNIT_ID);
+      view.componentRef.setInput('returnUrl', RETURN_URL);
+      const page = view.componentInstance;
+      const internals = page as unknown as { editor: () => unknown; editors: () => unknown };
+      internals.editor = (): unknown => fakes[0];
+      internals.editors = (): unknown => fakes;
+      view.detectChanges();
+      return { page, root: view.nativeElement as HTMLElement, view };
+    }
+
+    function editorElements(root: HTMLElement): (HTMLElement & { batchMode?: boolean })[] {
+      return Array.from(root.querySelectorAll('app-entity-editor-dialog'));
+    }
+
+    function addTabs(page: Page, view: ComponentFixture<Page>, count: number): void {
+      for (let i = 0; i < count; i++) page.addSlot();
+      view.detectChanges();
+    }
+
+    it('with one tab shows no strip and leaves the editor out of the load mode', () => {
+      const { page, root } = mount([fakeEditor()]);
+
+      expect(page.batch()).toBe(false);
+      expect(root.querySelector('[role="tablist"]')).toBeNull();
+      const [editor] = editorElements(root);
+      expect(editor?.batchMode).toBe(false);
+      expect(editor?.hidden).toBe(false);
+      expect(editor?.getAttribute('role')).toBeNull();
+      expect(root.querySelector('.cn-batch-add')).not.toBeNull();
+    });
+
+    it('adds a tab that becomes the active one and turns the editors into steps of the load', () => {
+      const fakes = [fakeEditor({ title: 'Lectura 1' }), fakeEditor()];
+      const { page, root, view } = mount(fakes);
+
+      page.addSlot();
+      view.detectChanges();
+
+      expect(page.batch()).toBe(true);
+      expect(page.activeSlotId()).toBe('slot-2');
+      const tabs = Array.from(root.querySelectorAll<HTMLElement>('[role="tab"]'));
+      expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Lectura 1', 'Recurso 2']);
+      expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+      expect(tabs.map(tab => tab.getAttribute('tabindex'))).toEqual(['-1', '0']);
+      const [first, second] = editorElements(root);
+      expect(first?.batchMode).toBe(true);
+      expect(first?.hidden).toBe(true);
+      expect(second?.hidden).toBe(false);
+      expect(second?.getAttribute('role')).toBe('group');
+    });
+
+    it('keeps what was typed when going back to another tab', () => {
+      const fakes = [fakeEditor({ title: 'Primero' }), fakeEditor({ title: 'Segundo' })];
+      const { page, root, view } = mount(fakes);
+      addTabs(page, view, 1);
+
+      expect(page.selectSlot('slot-1')).toBe(true);
+      view.detectChanges();
+
+      const [first, second] = editorElements(root);
+      expect(first?.hidden).toBe(false);
+      expect(second?.hidden).toBe(true);
+      expect(fakes[0]?.title()).toBe('Primero');
+      expect(fakes[1]?.title()).toBe('Segundo');
+    });
+
+    it('stops at 8 tabs and says why', () => {
+      const { page, root, view } = mount(Array.from({ length: 8 }, () => fakeEditor()));
+
+      addTabs(page, view, 10);
+
+      expect(page.slots().length).toBe(8);
+      expect(page.canAddSlot()).toBe(false);
+      expect(root.querySelector('#cn-batch-max')?.textContent).toContain('8');
+    });
+
+    it('does not leave a tab while its upload is running, nor add one', () => {
+      const fakes = [fakeEditor(), fakeEditor()];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 1);
+      fakes[1]?.uploadingResource.set(true);
+
+      expect(page.selectSlot('slot-1')).toBe(false);
+      expect(page.activeSlotId()).toBe('slot-2');
+      page.addSlot();
+      expect(page.slots().length).toBe(2);
+    });
+
+    it('opens the first tab that lacks its name or resource before the shared steps', () => {
+      const fakes = [fakeEditor(), fakeEditor({ canAdvance: false }), fakeEditor()];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 2);
+      page.selectSlot('slot-1');
+
+      page.goToStep('availability');
+
+      expect(page.activeSlotId()).toBe('slot-2');
+      expect(fakes[1]?.nextStep).toHaveBeenCalledTimes(1);
+      expect(fakes[0]?.activeTab()).toBe('identity');
+    });
+
+    it('opens the shared steps once every tab is ready, and going back is free', () => {
+      const fakes = [fakeEditor(), fakeEditor()];
+      const { page, root, view } = mount(fakes);
+      addTabs(page, view, 1);
+
+      page.goToStep('availability');
+      view.detectChanges();
+
+      expect(fakes[0]?.activeTab()).toBe('availability');
+      const [first, second] = editorElements(root);
+      expect(first?.hidden).toBe(false);
+      expect(second?.hidden).toBe(true);
+      expect(root.querySelector('[role="tablist"]')).toBeNull();
+      expect(root.textContent).toContain('(2)');
+
+      page.goToStep('identity');
+      view.detectChanges();
+      expect(fakes[0]?.activeTab()).toBe('identity');
+      expect(root.querySelector('[role="tablist"]')).not.toBeNull();
+    });
+
+    it('does not offer to close the first tab while there are others', () => {
+      const { page, root, view } = mount([fakeEditor(), fakeEditor()]);
+      addTabs(page, view, 1);
+
+      const [first, second] = page.slots();
+      expect(page.closable(first)).toBe(false);
+      expect(page.closable(second)).toBe(true);
+      expect(root.querySelectorAll('.cn-batch-close').length).toBe(1);
+    });
+
+    it('closes an empty tab right away and moves to its neighbour', () => {
+      const { page, view } = mount([fakeEditor(), fakeEditor()]);
+      addTabs(page, view, 1);
+
+      page.askCloseSlot('slot-2');
+
+      expect(page.pendingClose()).toBeNull();
+      expect(page.slots().map(slot => slot.id)).toEqual(['slot-1']);
+      expect(page.activeSlotId()).toBe('slot-1');
+      expect(page.batch()).toBe(false);
+    });
+
+    it('asks before closing a tab with typed text, and keeps it if the teacher stays', () => {
+      const { page, view } = mount([fakeEditor(), fakeEditor({ dirty: true })]);
+      addTabs(page, view, 1);
+
+      page.askCloseSlot('slot-2');
+      expect(page.pendingClose()).toEqual({ slotId: 'slot-2', kind: 'text' });
+
+      page.cancelClose();
+      expect(page.slots().length).toBe(2);
+      expect(deleteContent).not.toHaveBeenCalled();
+    });
+
+    it('deletes the uploaded resource when closing its tab is confirmed', () => {
+      const fakes = [
+        fakeEditor(),
+        fakeEditor({ resources: [{ id: 'r9', title: 'Guia.pdf' }], dirty: true }),
+      ];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 1);
+
+      page.askCloseSlot('slot-2');
+      expect(page.pendingClose()).toEqual({ slotId: 'slot-2', kind: 'resource' });
+      expect(page.closeResourceNames()).toBe('Guia.pdf');
+      expect(deleteContent).not.toHaveBeenCalled();
+
+      page.confirmClose();
+
+      expect(deleteContent).toHaveBeenCalledWith('r9', { quiet: true });
+      expect(page.slots().map(slot => slot.id)).toEqual(['slot-1']);
+      expect(page.pendingClose()).toBeNull();
+    });
+
+    it('keeps the tab and says so when its resource cannot be deleted', () => {
+      const fakes = [fakeEditor(), fakeEditor({ resources: [{ id: 'r9', title: 'Guia.pdf' }] })];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 1);
+      deleteContent.mockReturnValue(throwError(() => new Error('boom')));
+
+      page.askCloseSlot('slot-2');
+      page.confirmClose();
+
+      expect(page.slots().length).toBe(2);
+      expect(page.closeFailed()).toBe(true);
+      expect(page.pendingClose()).not.toBeNull();
+      expect(page.closing()).toBe(false);
+    });
+
+    it('does not close a tab while its upload runs', () => {
+      const fakes = [fakeEditor(), fakeEditor()];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 1);
+      fakes[1]?.saveBlocked.set(true);
+
+      page.askCloseSlot('slot-2');
+
+      expect(page.slots().length).toBe(2);
+      expect(page.pendingClose()).toBeNull();
+    });
+
+    it('moves between tabs with the arrows, Home and End', () => {
+      const { page, view } = mount([fakeEditor(), fakeEditor(), fakeEditor()]);
+      addTabs(page, view, 2);
+      const press = (key: string, index: number): void =>
+        page.onTabKeydown(new KeyboardEvent('keydown', { key, cancelable: true }), index);
+
+      expect(page.activeSlotId()).toBe('slot-3');
+      press('ArrowRight', 2);
+      expect(page.activeSlotId()).toBe('slot-1');
+      press('ArrowLeft', 0);
+      expect(page.activeSlotId()).toBe('slot-3');
+      press('Home', 2);
+      expect(page.activeSlotId()).toBe('slot-1');
+      press('End', 0);
+      expect(page.activeSlotId()).toBe('slot-3');
+    });
+
+    it('closes the tab in focus with Delete, but never the first one', () => {
+      const { page, view } = mount([fakeEditor(), fakeEditor(), fakeEditor()]);
+      addTabs(page, view, 2);
+      const press = (index: number): void =>
+        page.onTabKeydown(new KeyboardEvent('keydown', { key: 'Delete', cancelable: true }), index);
+
+      press(0);
+      expect(page.slots().length).toBe(3);
+      press(1);
+      expect(page.slots().map(slot => slot.id)).toEqual(['slot-1', 'slot-3']);
+    });
+
+    it('warns softly when two tabs share a name, without blocking anything', () => {
+      const fakes = [fakeEditor({ title: 'Guía' }), fakeEditor({ title: ' guía ' })];
+      const { page, root, view } = mount(fakes);
+      addTabs(page, view, 1);
+
+      expect(page.duplicateTitle()).toBe(true);
+      expect(root.querySelector('.cn-batch-note')).not.toBeNull();
+      fakes[1]?.title.set('Otra');
+      expect(page.duplicateTitle()).toBe(false);
+    });
+
+    it('lists the resources of every tab when leaving, and deletes them all', () => {
+      const fakes = [
+        fakeEditor({ resources: [{ id: 'r1', title: 'Apunte.pdf' }] }),
+        fakeEditor({ resources: [{ id: 'r2', title: 'Enlace' }] }),
+      ];
+      const { page, view } = mount(fakes);
+      addTabs(page, view, 1);
+
+      page.cancel();
+
+      expect(page.pendingNavigation()).toEqual({ url: RETURN_URL });
+      expect(page.sessionResourceNames()).toBe('Apunte.pdf, Enlace');
+      page.removeResourcesAndLeave();
+      expect(deleteContent).toHaveBeenCalledWith('r1', { quiet: true });
+      expect(deleteContent).toHaveBeenCalledWith('r2', { quiet: true });
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    });
+
+    it('holds the route guard for what was typed in a tab that is not on screen', () => {
+      const { page, view } = mount([fakeEditor(), fakeEditor({ dirty: true })]);
+      addTabs(page, view, 1);
+      page.selectSlot('slot-1');
+
+      expect(page.canLeave('/courses')).toBe(false);
+    });
+
+    describe('creating the nodes', () => {
+      interface Pending {
+        dto: { name: string; contentId?: string };
+        position: string;
+        onOk: (created?: { id: string }) => void;
+        onError: (error?: unknown) => void;
+        rule: unknown;
+        options: unknown;
+      }
+      let pending: Pending[];
+
+      beforeEach(() => {
+        pending = [];
+        addActivityAt.mockImplementation(
+          (
+            _unit: string,
+            dto: Pending['dto'],
+            position: string,
+            onOk: Pending['onOk'],
+            onError: Pending['onError'],
+            rule: unknown,
+            options: unknown,
+          ) => pending.push({ dto, position, onOk, onError, rule, options }),
+        );
+      });
+
+      const SHARED = { ruleIds: ['node-a'], ruleMode: 'AND', isMandatory: false, available: false };
+
+      function three(extra: { second?: Parameters<typeof fakeEditor>[0] } = {}): {
+        page: Page;
+        view: ComponentFixture<Page>;
+        fakes: ReturnType<typeof fakeEditor>[];
+      } {
+        const fakes = [
+          fakeEditor({ title: 'Primero', shared: SHARED }),
+          fakeEditor({ title: 'Segundo', ...extra.second }),
+          fakeEditor({ title: 'Tercero' }),
+        ];
+        const { page, view } = mount(fakes);
+        addTabs(page, view, 2);
+        return { page, view, fakes };
+      }
+
+      const save = (page: Page): void =>
+        page.onSave({ title: 'Primero', description: '', nodeType: 'theory' });
+
+      it('creates one node per tab, in order, each one only after the previous one finished', () => {
+        const { page } = three();
+
+        save(page);
+
+        expect(page.saving()).toBe(true);
+        expect(pending.map(call => call.dto.name)).toEqual(['Primero']);
+        pending[0]?.onOk({ id: 'n1' });
+        expect(pending.map(call => call.dto.name)).toEqual(['Primero', 'Segundo']);
+        pending[1]?.onOk({ id: 'n2' });
+        expect(pending.map(call => call.dto.name)).toEqual(['Primero', 'Segundo', 'Tercero']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        pending[2]?.onOk({ id: 'n3' });
+
+        expect(addActivityAfterPrevious).not.toHaveBeenCalled();
+        expect(pending.every(call => call.position === '__end')).toBe(true);
+        expect(pending.map(call => call.dto.contentId)).toEqual([
+          'content-Primero',
+          'content-Segundo',
+          'content-Tercero',
+        ]);
+        expect(pending.map(call => call.options)).toEqual([
+          { silent: true, awaitReload: true },
+          { silent: true, awaitReload: true },
+          { silent: false, awaitReload: true },
+        ]);
+        expect(page.saving()).toBe(false);
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+      });
+
+      it('gives every node the availability and the prerequisites of the first tab', () => {
+        const { page } = three();
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+        pending[1]?.onOk({ id: 'n2' });
+
+        for (const call of pending) {
+          expect(call.rule).toMatchObject({ op: 'AND' });
+          expect(call.dto).toMatchObject({ isMandatory: false, available: false });
+        }
+        expect(pending[1]?.rule).toEqual(pending[0]?.rule);
+      });
+
+      it('creates nothing when a tab cannot be saved, and opens it to say what is missing', () => {
+        const { page, fakes } = three({ second: { canSave: false } });
+
+        save(page);
+
+        expect(addActivityAt).not.toHaveBeenCalled();
+        expect(page.activeSlotId()).toBe('slot-2');
+        expect(fakes[1]?.save).toHaveBeenCalledTimes(1);
+        expect(fakes[0]?.activeTab()).toBe('identity');
+        expect(page.saving()).toBe(false);
+      });
+
+      it('keeps the nodes already created when one fails, says which, and retries only the rest', () => {
+        const { page, fakes } = three();
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+        pending[1]?.onError(new Error('rejected'));
+
+        expect(pending.length).toBe(2);
+        expect(page.slots().map(slot => slot.state)).toEqual(['created', 'draft', 'draft']);
+        expect(page.failure()?.slotId).toBe('slot-2');
+        expect(page.failureText()).toContain('«Segundo»');
+        expect(page.failureText()).toContain('1 de 3');
+        expect(page.createLabel()).toBe('Crear los 2 restantes');
+        expect(page.activeSlotId()).toBe('slot-2');
+        expect(page.saving()).toBe(false);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+
+        save(page);
+        expect(page.failure()).toBeNull();
+        expect(pending.map(call => call.dto.name)).toEqual(['Primero', 'Segundo', 'Segundo']);
+        pending[2]?.onOk({ id: 'n2' });
+        expect(pending.map(call => call.dto.name)).toEqual([
+          'Primero',
+          'Segundo',
+          'Segundo',
+          'Tercero',
+        ]);
+        pending[3]?.onOk({ id: 'n3' });
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+        expect(fakes[2]?.canSave).toHaveBeenCalled();
+      });
+
+      it('does not send a node again when it was created but its resource was not linked', () => {
+        const { page } = three();
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+        pending[1]?.onOk();
+
+        expect(pending.length).toBe(2);
+        expect(page.slots().map(slot => slot.state)).toEqual(['created', 'created', 'draft']);
+        expect(page.unlinkedNote()).toContain('Segundo');
+        expect(page.unlinkedNote()).toContain('Recurso sin nodo');
+        expect(page.failure()).toBeNull();
+        expect(page.saving()).toBe(false);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(page.createLabel()).toBe('Crear los 1 restantes');
+      });
+
+      it('ignores a second press while the nodes are being created', () => {
+        const { page } = three();
+
+        save(page);
+        save(page);
+
+        expect(pending.length).toBe(1);
+      });
+
+      it('selects the first node created when the course is shown as a map', () => {
+        const { page, view } = three();
+        view.componentRef.setInput('returnUrl', '/courses/' + COHORT_ID + '/general/map');
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+        pending[1]?.onOk({ id: 'n2' });
+        pending[2]?.onOk({ id: 'n3' });
+
+        expect(navigateByUrl).toHaveBeenCalledWith(expect.stringContaining('select=n1'));
+      });
+
+      it('leaves the resources of the nodes already created out of the leaving notice', () => {
+        const fakes = [
+          fakeEditor({ title: 'Primero', resources: [{ id: 'r1', title: 'Uno.pdf' }] }),
+          fakeEditor({ title: 'Segundo', resources: [{ id: 'r2', title: 'Dos.pdf' }] }),
+          fakeEditor({ title: 'Tercero', resources: [{ id: 'r3', title: 'Tres.pdf' }] }),
+        ];
+        const { page, view } = mount(fakes);
+        addTabs(page, view, 2);
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+        pending[1]?.onError(new Error('rejected'));
+        page.cancel();
+
+        expect(page.sessionResourceNames()).toBe('Dos.pdf, Tres.pdf');
+        page.removeResourcesAndLeave();
+        expect(deleteContent).toHaveBeenCalledTimes(2);
+        expect(deleteContent).not.toHaveBeenCalledWith('r1', expect.anything());
+      });
+    });
+  });
 });

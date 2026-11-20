@@ -40,6 +40,7 @@ import {
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   ACCESS_DENIED_PATH,
@@ -387,6 +388,7 @@ function staffMarketSection(url: string): string {
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly tourState = inject(StudentTourState);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
@@ -639,7 +641,11 @@ export class CohortLayoutPageComponent {
 
   constructor() {
     // The panel of this page shows the lives: returning from the world must not show the old ones.
-    afterNextRender(() => this.accounting.refresh());
+    afterNextRender(() => {
+      this.accounting.refresh();
+      // Back from a challenge of the student tour: it goes on from here.
+      this.tourState.resumeIn(this.cohortId() ?? this.courseId());
+    });
     // A global section shown for one course leaves the course out of the trail: it starts at the
     // section (the routes, or the market header, name it), in place of Mis cursos.
     inject(BreadcrumbService).bindPageCrumbs(

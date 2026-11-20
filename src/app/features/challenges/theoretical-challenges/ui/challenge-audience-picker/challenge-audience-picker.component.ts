@@ -25,6 +25,7 @@ import {
   ChallengeAudienceMode,
   ChallengeAudienceSelection,
   EVERYONE_AUDIENCE,
+  hasPicks,
   isRestricted,
 } from '../../data-access/challenge-audience.models';
 
@@ -72,6 +73,8 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   readonly initial = input<ChallengeAudienceSelection>(EVERYONE_AUDIENCE);
   /** Emits every change of the audience, as the backend will store it. */
   readonly changed = output<ChallengeAudienceSelection>();
+  /** Emits false while "some" has nobody picked: that audience cannot be saved. */
+  readonly validChanged = output<boolean>();
 
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
@@ -147,8 +150,13 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   /** The value the picker emits: everyone when the mode is "all", the picks otherwise. */
   readonly selection = computed<ChallengeAudienceSelection>(() =>
     this.mode() === 'RESTRICTED'
-      ? { groups: [...this.groupIds()], students: [...this.studentIds()] }
+      ? { mode: 'RESTRICTED', groups: [...this.groupIds()], students: [...this.studentIds()] }
       : EVERYONE_AUDIENCE,
+  );
+
+  /** "Some" with no group and no student picked: the page cannot save it, the service refuses it. */
+  readonly nobodyPicked = computed(
+    () => isRestricted(this.selection()) && !hasPicks(this.selection()),
   );
 
   /** Starts from the audience the page holds, once its inputs are set: picks open in "some". */
@@ -188,5 +196,6 @@ export class ChallengeAudiencePickerComponent implements OnInit {
 
   private emit(): void {
     this.changed.emit(this.selection());
+    this.validChanged.emit(!this.nobodyPicked());
   }
 }

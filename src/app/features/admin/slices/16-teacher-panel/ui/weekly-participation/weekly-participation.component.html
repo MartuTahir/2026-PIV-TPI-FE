@@ -48,6 +48,8 @@
           [tableData]="weekTable()"
           [viewHeight]="chartHeight"
           [valueAxis]="true"
+          [max]="scaleMax()"
+          [valueFormat]="studentsFormat()"
         />
       </div>
       <!-- How much of the course took part in the last full week. Without the size of the course,

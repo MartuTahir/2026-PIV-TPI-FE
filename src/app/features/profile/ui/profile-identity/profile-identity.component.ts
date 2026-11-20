@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -25,6 +26,11 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { MeResponse } from '../../../../core/models/auth.model';
+import { HTML_LANG } from '../../../../core/i18n/i18n.models';
+import { formatRelativeTime } from '../../../../core/format/relative-time';
+
+/** How often the last access is recomputed; "x minutes ago" never needs finer. */
+const CLOCK_INTERVAL_MS = 60_000;
 
 /** One fact of the identity strip (legajo, member since, ...). */
 interface IdentityFact {
@@ -35,7 +41,7 @@ interface IdentityFact {
 /**
  * Identity card at the top of the profile: avatar, name, role, email and account state,
  * the bio projected by the container, and a strip of facts that depends on the role
- * (students show their legajo). The photo can be changed or removed from its column.
+ * (students show their legajo), plus when the account last signed in. The photo can be changed or removed from its column.
  */
 @Component({
   selector: 'app-profile-identity',
@@ -161,6 +167,8 @@ export class ProfileIdentityComponent {
   readonly bannerAccept = input('image/*');
   readonly bannerBusy = input(false);
   readonly bannerError = input<string | null>(null);
+  /** ISO date of the last sign-in, from the extended profile; `null` hides the fact. */
+  readonly lastAccessAt = input<string | null>(null);
 
   /** The image the user picked; the container validates and uploads it. */
   readonly photoSelected = output<File>();
@@ -176,6 +184,8 @@ export class ProfileIdentityComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  /** Ticks every minute so the relative last access stays right while the page sits open. */
+  private readonly clock = signal(Date.now());
   private readonly picker = viewChild.required<ElementRef<HTMLElement>>('picker');
 
   private readonly addLabel = this.i18n.translate('profile.photo.add');
@@ -198,6 +208,11 @@ export class ProfileIdentityComponent {
       return;
     }
     this.picker().nativeElement.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+  }
+
+  constructor() {
+    const clockId = setInterval(() => this.clock.set(Date.now()), CLOCK_INTERVAL_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clockId));
   }
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
@@ -228,6 +243,17 @@ export class ProfileIdentityComponent {
       facts.push({
         labelKey: 'profile.identity.memberSince',
         value: this.format.date(me.createdAt),
+      });
+    }
+    const lastAccessAt = this.lastAccessAt();
+    const lastAccess = lastAccessAt ? new Date(lastAccessAt) : null;
+    if (lastAccess && !Number.isNaN(lastAccess.getTime())) {
+      facts.push({
+        labelKey: 'profile.activity.last',
+        value: formatRelativeTime(lastAccess, {
+          locale: HTML_LANG[this.i18n.lang()],
+          now: this.clock(),
+        }),
       });
     }
     return facts;

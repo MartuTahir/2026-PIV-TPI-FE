@@ -123,6 +123,15 @@ const ELEMENTS_WITH_PENDING: readonly CourseImportElementState[] = [
   { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'blocked' },
 ];
 
+/** The import in its practical publication phase: one practical is waiting for its repository. */
+const ELEMENTS_WAITING_PRACTICAL: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
+  { stepKey: 'practical:p1', ref: 'p1', kind: 'practical', status: 'done', resourceId: '11' },
+  { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'done' },
+  { stepKey: 'publish:p1', ref: 'p1', kind: 'publish', status: 'running' },
+];
+
 const ALL_DONE: readonly CourseImportElementState[] = [
   { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
   { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
@@ -357,6 +366,99 @@ describe('CourseImportRunComponent', () => {
     expect(orchestrator.current.observed).toBe(false);
   });
 
+  describe('while practical publications wait for their repository', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.practical-wait');
+
+    it('shows the notice only while a practical publish is running', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(notice()).not.toBeNull();
+      expect(textOf()).toContain('courses.import.run.practicalWait.title');
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+    });
+
+    it('counts a practical as ready once its repository is READY, before its publication outcome', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, provisioned: true } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+    });
+
+    it('computes the percent from the resolved steps and never reaches 100 while it runs', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      // 4 of 5 steps are resolved.
+      expect(fixture.componentInstance.progressPercent()).toBe(80);
+      expect(fixture.componentInstance.practicalsTotal()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(0);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(99);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'completed',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(100);
+    });
+
+    it('warns that leaving leaves the practicals pending, and keeps the usual warning otherwise', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      expect(fixture.componentInstance.leaveMessage()).toBe('courses.import.run.leaveMessage');
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.leaveMessage()).toContain(
+        'courses.import.run.leavePracticalsMessage',
+      );
+      fixture.componentInstance.requestClose();
+      expect(fixture.componentInstance.leaveConfirmOpen()).toBe(true);
+    });
+  });
+
   it('closes right away once the run has stopped', () => {
     render({ submission: SUBMISSION });
     const closed = vi.fn();
@@ -423,6 +525,54 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
   });
 
+  it('links a pending practical the teacher has to finish to its editor', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(
+      stateOf('incomplete', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'challenge:p1',
+          ref: 'p1',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p1',
+        },
+        {
+          stepKey: 'publish:p1',
+          ref: 'p1',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+        },
+        {
+          stepKey: 'challenge:p2',
+          ref: 'p2',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p2',
+        },
+        {
+          stepKey: 'publish:p2',
+          ref: 'p2',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_STEP_FAILED',
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
+      link => link.getAttribute('href') ?? '',
+    );
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p1'))).toBe(true);
+    expect(textOf()).toContain('courses.import.run.links.practicalEditor');
+    // A code the editor cannot fix gets no editor link.
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p2'))).toBe(false);
+  });
+
   it('lists a practical waiting for its course GitHub in its own group, with a link to the course settings', () => {
     render({ submission: SUBMISSION });
 
@@ -452,7 +602,10 @@ describe('CourseImportRunComponent', () => {
     const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
       link => link.getAttribute('href') ?? '',
     );
-    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings'))).toBe(true);
+    // The link opens the settings with the integrations section expanded.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings#integrations'))).toBe(true);
+    // The course link asks the course to review the recoveries the roadmap queued for it.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1?recoveryReview=1'))).toBe(true);
     // Its practical waits for GitHub too: it is not reported as a repository that failed.
     expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
     expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');
@@ -531,7 +684,9 @@ describe('CourseImportRunComponent', () => {
 
       fixture.componentInstance.linkGit();
 
-      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings'], {
+        fragment: 'integrations',
+      });
       expect(closed).toHaveBeenCalledTimes(1);
     });
 

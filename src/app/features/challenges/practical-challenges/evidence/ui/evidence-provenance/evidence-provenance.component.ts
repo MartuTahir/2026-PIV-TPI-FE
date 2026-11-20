@@ -26,7 +26,7 @@ const WARNING_SHARE = 50;
 const DANGER_SHARE = 75;
 
 /**
- * Where the code of the attempt came from, as a table of four rows: how the text appeared, what that means,
+ * Where the code of the attempt came from, as a table of five rows: how the text appeared, what that means,
  * how many characters and what share of the total. It is always presented as an estimate by timing: it
  * says how the text appeared, not who wrote it.
  */
@@ -136,10 +136,13 @@ export class EvidenceProvenanceComponent {
     return `${this.i18n.t('evidencePanel.integrity.provenance.estimate')}: ${this.i18n.t('evidencePanel.integrity.provenance.note')}`;
   });
 
-  /** The share of the code that did not appear as typing: pasted, similar to the tutor or unexplained. */
+  /**
+   * The share of the code that did not appear as typing: pasted, similar to the tutor or unexplained. What an agent
+   * applied under the attempt's policy is shown in its own row but does not raise the notice.
+   */
   readonly outside = computed(() =>
     this.shares()
-      .filter(share => share.key !== 'typed')
+      .filter(share => share.key !== 'typed' && share.key !== 'agentApplied')
       .reduce((sum, share) => sum + share.percent, 0),
   );
 
@@ -151,7 +154,7 @@ export class EvidenceProvenanceComponent {
 
   /** A row of an origin other than typing takes the tone of its own share (`gold` is the table's warning). */
   readonly rowTone = (row: GenericTableRow): 'gold' | 'danger' | null => {
-    if (row['id'] === 'typed') return null;
+    if (row['id'] === 'typed' || row['id'] === 'agentApplied') return null;
     const share = Number(row['share']);
     return share >= DANGER_SHARE ? 'danger' : share >= WARNING_SHARE ? 'gold' : null;
   };

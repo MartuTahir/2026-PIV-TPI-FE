@@ -166,6 +166,139 @@ describe('IngestionSourcesTableComponent', () => {
     expect(redLines).toEqual(['38,46 % de errores en el período', '4 sin resolver']);
   });
 
+  /** Opens the ⋮ menu with the given name (table row or card) and picks an entry, as a click does. */
+  function pickFromMenu(menuLabel: string, itemId: SourceAction): void {
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${menuLabel}"]`)!.click();
+    fixture.detectChanges();
+    document
+      .querySelector<HTMLButtonElement>(`.tpi-action-dropdown-item[data-item-id="${itemId}"]`)!
+      .click();
+    fixture.detectChanges();
+  }
+
+  /** The "Mostrando x–y de z fuentes" line of the pager, with its spaces collapsed. */
+  function pagerSummary(): string {
+    const summary = (fixture.nativeElement as HTMLElement).querySelector('.tpi-pager-summary');
+    return summary?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  function pagerButton(label: 'Página anterior' | 'Página siguiente'): HTMLButtonElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      `.pager-row button[aria-label="${label}"]`,
+    )!;
+  }
+
+  it('tableMenu_emitsWhatToOpenForThatRow', async () => {
+    // GIVEN: the table
+    await createFixture();
+    fixture.componentInstance.view.set('list');
+    fixture.detectChanges();
+
+    // WHEN: "Ver errores" in the menu of the row of Desafíos
+    pickFromMenu('Acciones: Desafíos', 'failures');
+
+    // THEN
+    expect(emitted).toEqual([{ sourceTeam: 'T03', action: 'failures' }]);
+  });
+
+  it('cardMenu_emitsWhatToOpenForThatCard', async () => {
+    // GIVEN: the cards
+    await createFixture();
+    fixture.componentInstance.view.set('cards');
+    fixture.detectChanges();
+
+    // WHEN: "Ver eventos" in the menu of the card of Desafíos
+    pickFromMenu('Acciones de Desafíos', 'history');
+
+    // THEN
+    expect(emitted).toEqual([{ sourceTeam: 'T03', action: 'history' }]);
+  });
+
+  it('viewToggle_switchesBetweenCardsAndTableKeepingThePage', async () => {
+    // GIVEN: the table on its second page
+    await createFixture();
+    fixture.componentInstance.view.set('list');
+    fixture.componentInstance.pageSize.set(1);
+    fixture.detectChanges();
+    pagerButton('Página siguiente').click();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    // WHEN: the cards button of the toggle
+    host
+      .querySelector<HTMLButtonElement>('button[role="radio"][title="Ver como tarjetas"]')!
+      .click();
+    fixture.detectChanges();
+
+    // THEN: one card, the second source, and the same page in the pager
+    expect(host.querySelector('generic-table')).toBeNull();
+    expect([...host.querySelectorAll('.source-card .source-name')].map(n => n.textContent)).toEqual(
+      ['Cursos'],
+    );
+    expect(pagerSummary()).toBe('Mostrando 2–2 de 3 fuentes');
+
+    // WHEN: back to the table
+    host.querySelector<HTMLButtonElement>('button[role="radio"][title="Ver como tabla"]')!.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(host.querySelector('.source-card')).toBeNull();
+    expect(host.querySelector('generic-table')?.textContent).toContain('Cursos');
+  });
+
+  it('pager_turnsThePagesAndSaysWhichSourcesAreShown', async () => {
+    // GIVEN: one source per page
+    await createFixture();
+    fixture.componentInstance.view.set('list');
+    fixture.componentInstance.pageSize.set(1);
+    fixture.detectChanges();
+    expect(pagerSummary()).toBe('Mostrando 1–1 de 3 fuentes');
+    expect(pagerButton('Página anterior').disabled).toBe(true);
+
+    // WHEN: next twice
+    pagerButton('Página siguiente').click();
+    fixture.detectChanges();
+    pagerButton('Página siguiente').click();
+    fixture.detectChanges();
+
+    // THEN: the last source, and no page after it
+    expect(pagerSummary()).toBe('Mostrando 3–3 de 3 fuentes');
+    expect(fixture.componentInstance.rows().map(row => row['sourceTeam'])).toEqual(['T07']);
+    expect(pagerButton('Página siguiente').disabled).toBe(true);
+
+    // WHEN: previous
+    pagerButton('Página anterior').click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(pagerSummary()).toBe('Mostrando 2–2 de 3 fuentes');
+    expect(fixture.componentInstance.rows().map(row => row['sourceTeam'])).toEqual(['T02']);
+  });
+
+  it('pagerSize_showsThatManySourcesFromTheFirstPage', async () => {
+    // GIVEN: the second page of one source each
+    await createFixture();
+    fixture.componentInstance.view.set('list');
+    fixture.componentInstance.pageSize.set(1);
+    fixture.detectChanges();
+    pagerButton('Página siguiente').click();
+    fixture.detectChanges();
+
+    // WHEN: 20 rows per page in the pager
+    (
+      fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination
+    ).pickPageSize('20');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(20);
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(fixture.componentInstance.rows().length).toBe(3);
+    expect(pagerSummary()).toBe('Mostrando 1–3 de 3 fuentes');
+  });
+
   it('action_emitsTheSourceAndWhatToOpen', async () => {
     // GIVEN
     await createFixture();

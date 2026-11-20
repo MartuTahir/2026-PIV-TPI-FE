@@ -115,6 +115,65 @@
   }
 }
 
+/* The menu layout (Figma 2.8b): a plain number, «Tipo · Categoría» as text, «Puntos» beside the box.
+   The handle column stays in the grid, empty: the wizard reorders from the menu. */
+:host(.is-menu) .question-number {
+  width: auto;
+  border: 0;
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}
+
+/* Under the statement the points sit at the right of the card, next to the actions, not at its left. */
+:host(.is-menu) .points {
+  justify-content: flex-end;
+}
+
+/*
+ * The wizard draws no drag handle, so the grid has no column for it: the number, the statement,
+ * the points and the actions take the four columns. With the handle's column kept, the statement
+ * fell into the number's 2.25rem one and the points took all the room.
+ */
+:host(.is-menu) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+@container (width < 40rem) {
+  :host(.is-menu) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  :host(.is-menu) .question-content {
+    grid-column: 2 / -1;
+  }
+
+  :host(.is-menu) .points {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  :host(.is-menu) .row-actions {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+.meta-line,
+.points-caption {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* In the wizard the statement is bold and, with its type under it, a little smaller. */
+:host(.is-menu) .statement {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+:host(.is-menu) .meta-line {
+  font-size: var(--fs-micro);
+}
+
 /* The open lock is dim: the points still split themselves. */
 .lock-toggle:not(.is-locked) {
   opacity: 0.55;

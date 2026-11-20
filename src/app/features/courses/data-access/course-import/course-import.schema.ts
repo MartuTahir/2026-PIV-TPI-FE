@@ -247,7 +247,8 @@ export type CourseImportIssueCode =
   | 'OUT_OF_RANGE'
   | 'MISSING_QUESTIONS'
   | 'MISSING_CORRECT_OPTION'
-  | 'INCOMPATIBLE_PRACTICAL_SETUP';
+  | 'INCOMPATIBLE_PRACTICAL_SETUP'
+  | 'RECOVERY_SYSTEM_MANAGED';
 
 /**
  * One problem found in the document. `path` is what the teacher wrote: the original keys and

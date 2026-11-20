@@ -48,6 +48,7 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
             [points]="current.points"
             [gradeScale]="gradeScale()"
             [disabled]="disabled()"
+            [fillHeight]="true"
             [response]="response()"
             (responseChange)="responseChange.emit($event)"
           />
@@ -85,7 +86,7 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         @if (isLast()) {
           <generic-button
             class="slot-next slot-submit"
-            variant="success"
+            [variant]="submitTone()"
             [disabled]="!canDeliver()"
             (click)="goDeliver()"
           >
@@ -124,6 +125,8 @@ export class AttemptStepperComponent {
 
   /** Whether "Entregar" is enabled: a sequential attempt only once the student reached the last question. */
   readonly canDeliver = input(true);
+  /** Colour of «Entregar»: green for an attempt that counts, the primary one for the practice quiz. */
+  readonly submitTone = input<'success' | 'primary'>('success');
 
   /** The scale the points show in (HU71). */
   readonly gradeScale = input<GradeScale>(100);

@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   AppearanceService,
   GenericBadge,
@@ -35,6 +35,7 @@ import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibili
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { RobotHandoff, StudentTourService } from '../../../student-tour/student-tour.service';
+import { DesktopSetupPanelComponent } from '../../../desktop-setup/ui/desktop-setup-panel/desktop-setup-panel.component';
 import { LinkedProvidersPanelComponent } from '../../../profile/pages/linked-providers-panel/linked-providers-panel.component';
 
 /** Short tag shown as a chip in a step. */
@@ -121,7 +122,16 @@ function tourSteps(role: Role): WizardStep[] {
   ];
 }
 
-/** Last step of the flow: provider linking. Shown after the tour steps. */
+/** The step after linking: prepare the computer for the practical challenges (students). */
+const EQUIPMENT_STEP: WizardStep = {
+  id: 'equipment',
+  icon: 'download',
+  titleKey: 'onboarding.steps.equipment.title',
+  bodyKey: 'onboarding.wizard.equipment.body',
+  chips: [],
+};
+
+/** Provider linking, right after the tour steps. */
 const REPOSITORIES_STEP: WizardStep = {
   id: 'repositories',
   icon: 'link',
@@ -130,7 +140,7 @@ const REPOSITORIES_STEP: WizardStep = {
   chips: [],
 };
 
-type Phase = 'checking' | 'entering' | 'tour' | 'link';
+type Phase = 'checking' | 'entering' | 'tour' | 'link' | 'equipment';
 
 /**
  * Onboarding = tour + at least one provider link (DEC-BB-12).
@@ -149,6 +159,7 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
     GenericSpinner,
     GenericStepper,
     GenericTitle,
+    DesktopSetupPanelComponent,
     LinkedProvidersPanelComponent,
     TPipe,
   ],
@@ -162,6 +173,7 @@ export class GithubLinkPageComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly appearanceService = inject(AppearanceService);
   private readonly studentTour = inject(StudentTourService);
@@ -177,9 +189,10 @@ export class GithubLinkPageComponent {
   private cheerTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The step on screen: the link phase shows the repositories step. */
-  protected readonly currentStep = computed<WizardStep>(() =>
-    this.phase() === 'link' ? REPOSITORIES_STEP : this.steps()[this.stepIndex()],
-  );
+  protected readonly currentStep = computed<WizardStep>(() => {
+    if (this.phase() === 'equipment') return EQUIPMENT_STEP;
+    return this.phase() === 'link' ? REPOSITORIES_STEP : this.steps()[this.stepIndex()];
+  });
 
   protected readonly styleOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
@@ -209,17 +222,30 @@ export class GithubLinkPageComponent {
   /** Follows the claims: a refresh after the tour brings any change an ADMIN made meanwhile. */
   private readonly linkRequired = this.tokenStore.gitLinkRequired;
   private entering = false;
+  private leaveTo = '/dashboard';
   /** An error came back from the provider. Stay on the list so it can be read. */
   private readonly showingNotice = this.gitLinks.hasNotice();
+  /** The student prepares the computer after linking: the route `onboarding/equipo` opens it. */
+  private readonly onEquipment = this.route.snapshot.data['equipment'] === true;
   /** Decided once: a refresh that changes the claims mid-tour must not read the links again. */
-  private readonly checksLinks = this.linkRequired() && !this.showingNotice;
+  private readonly checksLinks = this.linkRequired() && !this.showingNotice && !this.onEquipment;
   private readonly existingLinks = rxResource({
     params: () => (this.checksLinks ? true : undefined),
     stream: () => this.gitLinks.list(),
   });
 
+  private readonly needsEquipment = computed(
+    () => this.role() === 'STUDENT' && this.linkRequired(),
+  );
+
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.cheerTimer));
+    if (this.onEquipment) {
+      // Not a student, or no link to make: there is nothing to prepare for.
+      if (this.needsEquipment()) this.phase.set('equipment');
+      else void this.router.navigateByUrl('/dashboard');
+      return;
+    }
     if (!this.checksLinks) {
       // With a notice the answer would be ignored: the providers list reads the links itself.
       this.phase.set(this.linkRequired() ? 'link' : 'tour');
@@ -241,12 +267,18 @@ export class GithubLinkPageComponent {
 
   /** Zero-based step shown by the visual-only stepper. Linking is the last one. */
   protected shownStep(): number {
-    return this.phase() === 'link' ? this.progressSteps().length - 1 : this.stepIndex();
+    const last = this.progressSteps().length - 1;
+    if (this.phase() === 'equipment') return last;
+    return this.phase() === 'link' ? last - (this.needsEquipment() ? 1 : 0) : this.stepIndex();
   }
 
   protected readonly progressSteps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    const shown = this.linkRequired() ? [...this.steps(), REPOSITORIES_STEP] : this.steps();
+    const shown = [
+      ...this.steps(),
+      ...(this.linkRequired() ? [REPOSITORIES_STEP] : []),
+      ...(this.needsEquipment() ? [EQUIPMENT_STEP] : []),
+    ];
     return shown.map(step => ({
       id: step.id,
       label: this.i18n.t(`onboarding.stepper.${step.id}`),
@@ -352,7 +384,14 @@ export class GithubLinkPageComponent {
   enter(): void {
     if (this.entering) return;
     this.entering = true;
+    // From the equipment step the way on is the home; from anywhere else it passes through it.
+    this.leaveTo = this.onEquipment || !this.needsEquipment() ? '/dashboard' : '/onboarding/equipo';
     if (this.role() === 'STUDENT') this.studentTour.queueAfterOnboarding(this.robotBox());
+    if (this.onEquipment) {
+      // The link already closed the onboarding and its claims were refreshed: only the way on is left.
+      void this.router.navigateByUrl(this.leaveTo);
+      return;
+    }
     this.phase.set('entering');
     // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
     this.authService.refresh({ quiet: true }).subscribe({
@@ -377,6 +416,6 @@ export class GithubLinkPageComponent {
   /** Refresh writes claims from /me and would put the gate back if it ran last. */
   private finishOnboarding(): void {
     this.authService.patchOnboardingClaims();
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(this.leaveTo);
   }
 }

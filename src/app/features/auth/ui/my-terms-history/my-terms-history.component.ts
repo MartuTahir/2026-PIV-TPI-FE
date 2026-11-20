@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
@@ -11,7 +12,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
   GenericEmptyState,
   GenericPagination,
   GenericSpinner,
@@ -20,7 +20,6 @@ import {
 import { LocalDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
@@ -37,17 +36,15 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
-    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-terms-history.component.html',
-  styleUrl: './my-terms-history.component.css',
+  styleUrls: ['./my-terms-history.component.css', '../../../../shared/ui/security-row.css'],
 })
 export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
@@ -80,6 +77,11 @@ export class MyTermsHistoryComponent {
   protected readonly historyResource = this.termsService.myHistoryResource(
     this.page,
     this.pageSize,
+  );
+
+  /** With events to list, the title goes on top and the list runs under it at full width. */
+  protected readonly stacked = computed(
+    () => !this.historyResource.error() && (this.historyResource.value()?.content.length ?? 0) > 0,
   );
 
   constructor() {

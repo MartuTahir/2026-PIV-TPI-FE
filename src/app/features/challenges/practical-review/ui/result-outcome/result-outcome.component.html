@@ -8,7 +8,14 @@
       />
     </span>
     <div class="head-copy">
-      <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+      <div class="eyebrow-row">
+        <p class="eyebrow">{{ 'practicalReview.outcome.eyebrow' | t }}</p>
+        @if (gradeCorrection()) {
+          <generic-badge tone="gold" size="sm">
+            {{ 'practicalReview.outcome.gradeCorrection.badge' | t }}
+          </generic-badge>
+        }
+      </div>
       <h2 class="verdict">{{ verdictLabel() }}</h2>
     </div>
     <dl class="metrics">
@@ -17,6 +24,16 @@
         <dd class="metric-result" [class.is-pass]="passed()" [class.is-fail]="failed()">
           @if (resultText(); as result) {
             <span class="metric-big num">{{ result }}</span>
+            @if (originalText(); as was) {
+              <s
+                class="metric-was num"
+                [attr.aria-label]="
+                  'practicalReview.outcome.gradeCorrection.was' | t: { grade: was }
+                "
+              >
+                {{ was }}
+              </s>
+            }
             <span class="metric-of num">/ {{ maxScoreText() }}</span>
           } @else {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
@@ -32,7 +49,14 @@
           } @else if (experienceUnknown()) {
             <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
           } @else {
-            <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+            <span class="metric-muted">
+              {{
+                (experience() === 0 && rewardsSuppressionReason() === 'ALREADY_APPROVED'
+                  ? 'attemptResult.reward.xp.alreadyApproved'
+                  : 'practicalReview.resultSummary.noExperience'
+                ) | t
+              }}
+            </span>
           }
         </dd>
       </div>
@@ -45,6 +69,10 @@
           </dd>
         </div>
       }
+      <div class="metric metric-lives">
+        <dt>{{ 'attemptRewards.lives' | t }}</dt>
+        <dd><ng-content select="[outcomeLives]" /></dd>
+      </div>
     </dl>
   </header>
 
@@ -54,6 +82,7 @@
       [segments]="segments()"
       [groups]="barGroups()"
       [fillPercent]="fillPercent()"
+      [penalty]="penalty()"
       [ariaLabel]="barAria()"
       [animationActive]="animationActive()"
       [animationKey]="animationKey()"
@@ -63,8 +92,87 @@
     <p class="bar-note" role="status" data-testid="reward-discrepancy">{{ discrepancy }}</p>
   }
 
+  @if (integritySanction()) {
+    <generic-callout class="grade-correction" tone="danger" density="compact">
+      <strong>{{ 'practicalReview.code.review.grade.integrity.title' | t }}</strong>
+      {{ 'practicalReview.code.review.grade.integrity.message' | t }}
+    </generic-callout>
+  }
+  @if (minimalOpen()) {
+    <div class="grade-correction minimal-grade">
+      <generic-input
+        inputmode="decimal"
+        autocomplete="off"
+        unit="/ 100"
+        [label]="'practicalReview.resultBreakdown.editor.finalLabel' | t"
+        [value]="minimalText()"
+        [error]="minimalError()"
+        [disabled]="minimalBusy()"
+        (valueChange)="minimalText.set($event)"
+      />
+      <div class="minimal-actions">
+        <generic-button
+          variant="danger"
+          size="sm"
+          [disabled]="minimalBusy()"
+          (click)="cancelMinimal()"
+        >
+          {{ 'practicalReview.resultBreakdown.editor.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="minimalBusy() || minimalGrade() === null"
+          (click)="requestMinimalPublish()"
+        >
+          {{ 'practicalReview.code.review.rectification.publishAction' | t }}
+        </generic-button>
+      </div>
+    </div>
+    <app-rectification-publish-modal
+      [open]="minimalPublishOpen()"
+      [hasScoreEdits]="true"
+      [belowMinimum]="minimalBelowMinimum()"
+      [requiredMinimumsMet]="requiredMinimumsMet()"
+      [waivedBefore]="minimumsWaived()"
+      [summary]="minimalSummary()"
+      [aiGrade]="aiGrade()"
+      (published)="publishMinimal($event)"
+      (cancelled)="minimalPublishOpen.set(false)"
+    />
+  } @else if (correctionPromptVisible()) {
+    <div class="grade-correction grade-row">
+      <!-- ui-kit#560: GenericIcon has no 'sparkles' yet; the glyph is inline until it does. -->
+      <svg
+        class="grade-row-icon"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"></path>
+      </svg>
+      <span class="grade-row-text">
+        {{ promptParts().before }}
+        <strong class="num">{{ resultText() }}</strong>
+        {{ promptParts().after }}
+      </span>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="minimalBusy()"
+        (click)="onCorrectGrade()"
+      >
+        {{ 'practicalReview.outcome.gradeCorrection.action' | t }}
+      </generic-button>
+    </div>
+  }
+
   <div class="sections">
-    <section class="outcome-section">
+    <section #criteriaSection class="outcome-section">
       <div class="section-head">
         <div class="section-title-group">
           <h2 class="section-title">
@@ -86,6 +194,11 @@
               <span>{{ 'practicalReview.outcome.criteria.title' | t }}</span>
             </button>
           </h2>
+          @if (gradeCorrection()) {
+            <span class="section-sub">
+              {{ 'practicalReview.outcome.gradeCorrection.criteriaSubtitle' | t }}
+            </span>
+          }
           <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
           <app-help-hint
             [title]="'practicalReview.outcome.criteria.title' | t"
@@ -93,18 +206,44 @@
           />
         </div>
       </div>
+      @if (rectificationPending()) {
+        <p class="rectification-pending" role="status" aria-live="polite">
+          {{ 'practicalReview.code.review.rectification.pending' | t }}
+        </p>
+      }
       <div id="outcome-criteria-panel" class="section-panel" [hidden]="!criteriaOpen()">
         <div class="section-body">
           @if (breakdown(); as result) {
             <app-result-breakdown
+              [teacherPreview]="teacherPreview()"
+              [codeCommentable]="codeCommentable()"
+              [codeViewable]="codeViewable()"
+              [codeComments]="codeComments()"
               [breakdown]="result"
               [rectified]="rectified()"
-              [experienceRows]="experienceBreakdown()?.rows ?? null"
+              [originalTotal]="breakdownFooterTotal()"
+              [expectedRevision]="expectedRevision()"
+              [rectificationBusy]="rectificationBusy()"
+              [feedbackBusy]="feedbackBusy()"
+              [criteriaEditingDisabled]="criteriaEditingDisabled()"
+              [editableFeedbackIds]="editableFeedbackIds()"
+              [rectificationReset]="rectificationReset()"
+              [requiredMinimumsMet]="requiredMinimumsMet()"
+              [aiGrade]="aiGrade()"
+              [globalGrade]="gradeCorrection()?.final ?? null"
+              [minimumsWaived]="minimumsWaived()"
+              [startEditingRequest]="startEditingRequest()"
+              [acknowledgedScores]="acknowledgedScores()"
+              [acknowledgedFeedback]="acknowledgedFeedback()"
               [selectedRowId]="selectedCriterionId()"
-              [activeRowId]="selectedCriterionId()"
+              [activeRowId]="markedCriterionId()"
               [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
+              (editingSessionChange)="editingSessionOpen.set($event)"
+              (publicationRequested)="publicationRequested.emit($event)"
+              (codeCommentRequest)="codeCommentRequest.emit($event)"
+              (codeCommentOpen)="codeCommentOpen.emit($event)"
             />
             @if (labelsLoading()) {
               <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
@@ -125,6 +264,10 @@
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else if (ruleGraded()) {
+            <p role="status" data-testid="rule-graded-breakdown">
+              {{ 'practicalReview.breakdown.ruleGraded' | t }}
+            </p>
           } @else {
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }
@@ -173,7 +316,8 @@
           @if (boostSubtotal(); as subtotal) {
             <span
               class="row-subtotal num"
-              [class.is-xp]="!boostsLocked()"
+              [class.is-xp]="!boostsLocked() && !modifiersNetNegative()"
+              [class.is-danger]="!boostsLocked() && modifiersNetNegative()"
               [attr.aria-label]="
                 boostsLocked() ? ('practicalReview.outcome.boosts.notAppliedLabel' | t) : null
               "
@@ -185,68 +329,80 @@
       </div>
       @if (boosts().length > 0 || adjustmentLines().length > 0) {
         <div id="outcome-boosts-panel" class="section-panel" [hidden]="!boostsOpen()">
-          <div class="section-body">
-            @if (boosts().length > 0) {
-              <ul class="boost-list">
-                @for (boost of boosts(); track boost.id) {
-                  <li
-                    #boostItem
-                    class="boost"
-                    tabindex="-1"
-                    [class.is-linked]="activeBoostId() === boost.id"
-                    [attr.data-boost-id]="boost.id"
-                  >
-                    @if (boost.kind === 'item') {
-                      <generic-item-icon
-                        [kind]="boost.icon"
-                        [tier]="boost.tier"
+          <generic-card padding="md">
+            <div class="section-body">
+              @if (boosts().length > 0) {
+                <ul class="boost-list">
+                  @for (boost of boosts(); track boost.id) {
+                    <li
+                      #boostItem
+                      class="boost"
+                      tabindex="-1"
+                      [class.is-linked]="activeBoostId() === boost.id"
+                      [attr.data-boost-id]="boost.id"
+                    >
+                      @if (boost.kind === 'item') {
+                        <generic-item-icon
+                          [kind]="boost.icon"
+                          [tier]="boost.tier"
+                          [size]="24"
+                          aria-hidden="true"
+                        />
+                      } @else {
+                        <generic-item-icon [kind]="boost.icon" [size]="24" aria-hidden="true" />
+                      }
+                      <span class="boost-copy">
+                        <span class="boost-name">{{ boost.name }}</span>
+                        <span class="boost-detail">{{ boost.detail }}</span>
+                      </span>
+                      @if (boost.xp > 0 || boost.coinsText) {
+                        <span class="boost-rewards">
+                          @if (boost.xp > 0) {
+                            <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
+                          }
+                          @if (boost.coinsText; as coins) {
+                            <strong class="boost-xp num">
+                              {{ 'practicalReview.outcome.boosts.coinsDelta' | t: { coins } }}
+                            </strong>
+                          }
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              @if (adjustmentLines().length > 0) {
+                <ul #adjustmentList class="boost-list" tabindex="-1" data-testid="adjustment-list">
+                  @for (adjustment of adjustmentLines(); track adjustment.id) {
+                    <li class="boost">
+                      <generic-icon
+                        class="adjustment-icon"
+                        [class.is-danger]="adjustment.xp < 0"
+                        [attr.data-icon]="adjustment.icon"
+                        [name]="adjustment.icon"
                         [size]="24"
                         aria-hidden="true"
                       />
-                    } @else {
-                      <generic-item-icon [kind]="boost.icon" [size]="24" aria-hidden="true" />
-                    }
-                    <span class="boost-copy">
-                      <span class="boost-name">{{ boost.name }}</span>
-                      <span class="boost-detail">{{ boost.detail }}</span>
-                    </span>
-                    @if (boost.xp > 0 || boost.coinsText) {
-                      <span class="boost-rewards">
-                        @if (boost.xp > 0) {
-                          <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
-                        }
-                        @if (boost.coinsText; as coins) {
-                          <strong class="boost-xp num">
-                            {{ 'practicalReview.outcome.boosts.coinsDelta' | t: { coins } }}
-                          </strong>
-                        }
+                      <span class="boost-copy">
+                        <span class="boost-name">{{ adjustment.label }}</span>
                       </span>
-                    }
-                  </li>
-                }
-              </ul>
-            }
-            @if (adjustmentLines().length > 0) {
-              <ul class="boost-list" data-testid="adjustment-list">
-                @for (adjustment of adjustmentLines(); track adjustment.id) {
-                  <li class="boost">
-                    <span class="boost-copy">
-                      <span class="boost-name">{{ adjustment.label }}</span>
-                    </span>
-                    <strong class="boost-xp num">{{ adjustment.xpText }} XP</strong>
-                  </li>
-                }
-              </ul>
-            }
-            @if (rewardFormula(); as formula) {
-              <p class="formula">
-                <strong>{{ 'practicalReview.outcome.boosts.reward' | t }}:</strong>
-                {{ formula }}
-              </p>
-            } @else if (rewardDiscrepancy(); as discrepancy) {
-              <p class="formula">{{ discrepancy }}</p>
-            }
-          </div>
+                      <strong class="boost-xp num" [class.is-danger]="adjustment.xp < 0">
+                        {{ adjustment.xpText }} XP
+                      </strong>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (rewardFormula(); as formula) {
+                <p class="formula">
+                  <strong>{{ 'practicalReview.outcome.boosts.reward' | t }}:</strong>
+                  {{ formula }}
+                </p>
+              } @else if (rewardDiscrepancy(); as discrepancy) {
+                <p class="formula">{{ discrepancy }}</p>
+              }
+            </div>
+          </generic-card>
         </div>
       }
     </section>

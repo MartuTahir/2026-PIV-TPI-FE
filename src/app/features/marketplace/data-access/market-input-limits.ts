@@ -33,6 +33,8 @@ export const MAX_CHEST_PURCHASE_LIMIT = 999;
 export const MAX_CHEST_RARITY_WEIGHT = 1000;
 /** Mirrors tpi-market: `ChestLimits.MAX_COIN_PRIZE`, the most coins one coins prize gives (DEC-035 H6). */
 export const MAX_CHEST_COIN_PRIZE = 999_999;
+/** Mirrors tpi-market: `ChestLimits.MAX_XP_PRIZE`, the most XP one XP prize gives (DEC-033). */
+export const MAX_CHEST_XP_PRIZE = 999_999;
 
 /** One character of a whole number, for `appCodeField`. */
 export const DIGIT_CHAR = /[0-9]/;
@@ -58,6 +60,7 @@ export const MARKET_FIELD_LENGTH = {
   chestPurchaseLimit: String(MAX_CHEST_PURCHASE_LIMIT).length,
   chestWeight: String(MAX_CHEST_RARITY_WEIGHT).length,
   chestCoinPrize: String(MAX_CHEST_COIN_PRIZE).length,
+  chestXpPrize: String(MAX_CHEST_XP_PRIZE).length,
 } as const;
 
 /** Whether a multiplier stays under the cap with at most two decimals (float-safe). */

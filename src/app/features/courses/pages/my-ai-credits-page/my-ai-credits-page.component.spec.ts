@@ -7,112 +7,77 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 
 import { BehaviorSubject } from 'rxjs';
 
-import { RegionalFormatService, todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
 import { MyAiCreditsPageComponent, RANGE_APPLY_DELAY_MS } from './my-ai-credits-page.component';
 
 const COHORT = '11111111-1111-4111-8111-111111111111';
 const URL = '/api/llm/me/ai-consumption';
+const HISTORY_URL = URL + '/history';
 
-/** A student summary as llm-service answers GET /me/ai-consumption (no USD anywhere). */
 function amount(credits: string): { credits: string; exact_credits: string } {
   return { credits, exact_credits: credits + '.000' };
 }
+/** A student summary as llm-service answers GET /me/ai-consumption in the cosmetic mode. */
 function summary(
-  availability: Record<string, string> = {},
   balance: Record<string, unknown> = {},
+  usage: Record<string, unknown>[] | null = [
+    { domain: 'tutor', used: amount('9000') },
+    { domain: 'assistant', used: amount('3340') },
+  ],
 ): Record<string, unknown> {
   return {
     course_cohort_id: COHORT,
     as_of: '2026-10-27T12:00:00Z',
-    policy: {
-      unit: 'CREDITS',
-      version: 'CREDITS_V1',
-      factor: '100000',
-      exact_scale: 3,
-      rounding: {},
-      explanation: '',
-    },
+    policy: { unit: 'CREDITS', version: 'CREDITS_V1', factor: '100000', exact_scale: 3 },
     balance: {
       allocated: amount('50000'),
       consumed: amount('12340'),
-      reserved: amount('260'),
-      available: amount('37400'),
+      reserved: amount('0'),
+      available: amount('37660'),
       debt: amount('0'),
       commitment_shortfall: amount('0'),
       ...balance,
     },
-    recorded_totals: {
-      historical_consumption: amount('0'),
-      settled_consumption: amount('12340'),
-      top_ups: amount('0'),
-      settlement_adjustments: null,
-    },
-    financial_quality: {
-      has_estimated_settlements: false,
-      has_partial_settlements: false,
-      pending_attempts: 0,
-      adjustment_breakdown_available: true,
-      historical_coverage: 'FULL',
-    },
+    recorded_totals: {},
+    financial_quality: { pending_attempts: 0 },
     availability: {
       scope: 'SYSTEM_PAID_ASSISTANCE',
-      budget_mode: 'ENFORCE',
+      budget_mode: 'OFF',
       initialization_status: 'READY',
-      status: 'CHECK_ON_REQUEST',
-      ...availability,
+      status: 'NOT_ENFORCED',
     },
-    physical_usage: {
-      from: '2026-10-01',
-      to: '2026-10-27',
-      recorded_attempts: 9,
-      tokens_in: 4200,
-      tokens_out: 900,
-      tokens_total: 5100,
-      known_tokens_in: 4200,
-      known_tokens_out: 900,
-      known_tokens_total: 5100,
-      partial_attempts: 0,
-      unknown_attempts: 0,
-      pending_attempts: 0,
-      has_estimates: false,
-      has_legacy_usage: false,
-    },
+    physical_usage: {},
+    ...(usage === null ? {} : { usage_by_category: usage }),
   };
 }
-
-const HISTORY_URL = URL + '/history';
-const OTHER = '22222222-2222-4222-8222-222222222222';
-
-/** One page of GET /me/ai-consumption/history as llm-service answers it (no USD, no student). */
+/** One page of GET /me/ai-consumption/history. */
 function historyPage(
   items: Record<string, unknown>[] = [],
-  extra: Record<string, unknown> = {},
+  nextCursor: string | null = null,
 ): Record<string, unknown> {
   return {
     course_cohort_id: COHORT,
     view: 'MOVEMENTS',
     as_of: '2026-10-27T12:00:00Z',
-    policy: summary()['policy'],
+    policy: {},
     items,
     coverage: {},
-    next_cursor: null,
-    ...extra,
+    next_cursor: nextCursor,
   };
 }
 function movement(
   id: string,
-  kind: string,
-  direction: string,
+  direction: 'CREDIT' | 'DEBIT',
   credits: string,
+  extra: { source?: string | null; domain?: string | null } = {},
 ): Record<string, unknown> {
   return {
     id,
-    kind,
+    kind: direction === 'CREDIT' ? 'ALLOCATION' : 'CONSUMPTION',
     occurred_at: '2026-10-26T15:00:00Z',
     direction,
     posted_delta: amount(credits),
@@ -120,18 +85,19 @@ function movement(
     quality: 'CALCULATED',
     late: false,
     related_attempt_id: null,
+    domain: extra.domain ?? null,
+    source: extra.source ?? null,
   };
 }
 
 describe('MyAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<MyAiCreditsPageComponent>>;
   let http: HttpTestingController;
-  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   beforeEach(async () => {
-    params = new BehaviorSubject(convertToParamMap({ cohortId: COHORT }));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const part = {
-      paramMap: params,
+      paramMap: new BehaviorSubject(convertToParamMap({ cohortId: COHORT })),
       snapshot: { paramMap: convertToParamMap({ cohortId: COHORT }) },
     };
     await TestBed.configureTestingModule({
@@ -156,626 +122,316 @@ describe('MyAiCreditsPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MyAiCreditsPageComponent);
   });
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify({ ignoreCancelled: true });
+  });
 
   function tick(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
   }
-  /**
-   * Lets an answer reach the page while a request it starts stays open: `whenStable` would wait for
-   * that request, which the test answers next.
-   */
-  async function next(): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve));
-    tick();
+  async function flushMicrotasks(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve();
+      tick();
+    }
   }
-  /** Lets the typed range apply, as when the student stops typing. */
-  async function pause(): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve, RANGE_APPLY_DELAY_MS + 20));
-    tick();
+  /** Answers the next history read with one page. */
+  async function historyRead(
+    page: Record<string, unknown>,
+  ): Promise<ReturnType<HttpTestingController['expectOne']>> {
+    await flushMicrotasks();
+    const req = http.expectOne(r => r.url === HISTORY_URL);
+    req.flush(page);
+    await flushMicrotasks();
+    return req;
   }
   async function load(
-    body: Record<string, unknown>,
+    body: Record<string, unknown> = summary(),
     history: Record<string, unknown> = historyPage(),
   ): Promise<void> {
     tick();
     http.expectOne(req => req.url === URL).flush(body);
-    http.expectOne(req => req.url === HISTORY_URL).flush(history);
+    await historyRead(history);
     await fixture.whenStable();
     tick();
+  }
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
   }
   function text(): string {
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    return host().textContent?.replace(/\s+/g, ' ') ?? '';
   }
 
-  it('asks only for the own credits of the course, never for a student id', () => {
+  it('asks only for the own credits and the whole history, 100 at a time, never for a student id', async () => {
     tick();
-    const request = http.expectOne(req => req.url === URL);
-    expect(request.request.params.keys()).toEqual(['course_cohort_id']);
-    expect(request.request.params.get('course_cohort_id')).toBe(COHORT);
-    request.flush(summary());
-    const history = http.expectOne(req => req.url === HISTORY_URL);
-    expect(history.request.params.keys().sort()).toEqual(['course_cohort_id', 'limit', 'view']);
-    expect(history.request.params.get('view')).toBe('MOVEMENTS');
-    history.flush(historyPage());
+    const own = http.expectOne(req => req.url === URL);
+    expect(own.request.params.keys()).toEqual(['course_cohort_id']);
+    own.flush(summary());
+    const first = await historyRead(historyPage([movement('a', 'CREDIT', '50000')], 'next'));
+    expect(first.request.params.get('limit')).toBe('100');
+    expect(first.request.params.get('view')).toBe('MOVEMENTS');
+    expect(first.request.params.has('student_id')).toBe(false);
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(fixture.componentInstance.movements().map(item => item.id)).toEqual(['a']);
+    expect(host().querySelector('app-credit-movement-list')).not.toBeNull();
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
+    const second = await historyRead(historyPage([movement('b', 'DEBIT', '9000')]));
+    expect(second.request.params.get('cursor')).toBe('next');
+    expect(fixture.componentInstance.movements()).toHaveLength(2);
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('false');
   });
 
-  it('shows what is left first, then what was received and used, and nothing technical', async () => {
-    await load(summary());
-    expect(text()).toContain('Disponibles');
-    expect(text()).toContain('37.400');
-    expect(text()).toContain('50.000');
-    expect(text()).toContain('12.340');
-    // Tokens, USD and the "checked on each request" status stay out; reserved credits are only a
-    // notice, never a balance of their own.
-    expect(text()).not.toContain('Reservad');
-    expect(text()).not.toContain('5100');
-    expect(text()).not.toMatch(/USD|US\$/);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-credit-availability'),
-    ).toBeNull();
-    const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint button');
-    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Tus créditos de IA');
-    expect(text()).not.toContain('myAiCredits.');
-    // The read time follows the regional preference, like the times of the movements.
-    const updated = TestBed.inject(RegionalFormatService).dateTime('2026-10-27T12:00:00Z');
-    expect(text()).toContain(`Actualizado: ${updated}`);
-  });
-
-  it('says when the course does not limit by credits, without zeros of an account never opened', async () => {
-    await load(
-      summary(
-        { budget_mode: 'OFF', initialization_status: 'UNINITIALIZED', status: 'NOT_ENFORCED' },
-        {
-          allocated: amount('0'),
-          consumed: amount('0'),
-          reserved: amount('0'),
-          available: amount('0'),
-        },
-      ),
+  it('shows three numbers, "Tenés, Usaste, Recibiste", and nothing technical', async () => {
+    await load();
+    const stats = [...host().querySelectorAll('generic-stat')].map(stat =>
+      stat.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(text()).toContain('Sin límite de créditos');
-    expect(text()).not.toContain('Disponibles');
+    expect(stats).toEqual(['Tenés 37.660', 'Usaste 12.340', 'Recibiste 50.000']);
+    expect(text()).not.toMatch(/Reservad|deuda|Deuda|contable|bloque|no va a responder|USD|tokens/);
+    expect(host().querySelector('app-credit-availability')).toBeNull();
   });
 
-  it('shows the credits the teachers gave before the account opens in a course without limits', async () => {
+  it('says 0 available and nothing more, without warnings nor blocked states', async () => {
+    await load(summary({ available: amount('0'), consumed: amount('50000') }));
+    expect(text()).toContain('Tenés 0');
+    expect(host().querySelector('generic-callout')).toBeNull();
+    expect(text()).not.toMatch(/sin créditos|no va a|bloque|limit/i);
+  });
+
+  it('charts what the credits were used on from usage_by_category, never from the history', async () => {
+    await load(summary(), historyPage([movement('a', 'DEBIT', '1', { domain: 'tutor' })]));
+    expect(text()).toContain('En qué usaste tus créditos');
+    expect(fixture.componentInstance.usage()).toEqual([
+      { label: 'Tutor', value: 9000 },
+      { label: 'Agente de código', value: 3340 },
+    ]);
+    expect(host().querySelector('generic-chart')).not.toBeNull();
+  });
+
+  it('says nothing was used yet when every category is 0, and leaves the chart out without the field', async () => {
     await load(
-      summary(
-        { budget_mode: 'OFF', initialization_status: 'UNINITIALIZED', status: 'NOT_ENFORCED' },
-        {
-          allocated: amount('80000'),
-          consumed: amount('0'),
-          reserved: amount('0'),
-          available: amount('80000'),
-        },
-      ),
+      summary({}, [
+        { domain: 'tutor', used: amount('0') },
+        { domain: 'assistant', used: amount('0') },
+      ]),
     );
-    expect(text()).toContain('Sin límite de créditos');
-    expect(text()).toContain('Disponibles');
-    expect(text()).toContain('80.000');
+    expect(text()).toContain('Todavía no usaste créditos');
+    expect(host().querySelector('generic-chart')).toBeNull();
+    fixture.destroy();
+    fixture = TestBed.createComponent(MyAiCreditsPageComponent);
+    await load(summary({}, null));
+    expect(text()).not.toContain('En qué usaste tus créditos');
   });
 
-  it('warns about missing balance and about debt', async () => {
-    await load(
-      summary({ status: 'INSUFFICIENT_BUDGET' }, { available: amount('0'), debt: amount('1200') }),
-    );
-    expect(text()).toContain('Bloqueado: sin créditos');
-    expect(text()).toContain('Usaste 1.200 créditos más');
-    expect(text()).toContain('Pedile a tu equipo docente que te asigne más créditos');
-  });
-
-  it('tells a student without a course budget whom to ask, and stays quiet when not blocked', async () => {
-    await load(summary({ status: 'PENDING_COURSE_POOL' }));
-    expect(text()).toContain('Bloqueado: falta presupuesto del curso');
-    expect(text()).toContain('Avisale a tu equipo docente');
-    expect(text()).toContain('Podés seguir resolviendo y entregar');
-  });
-
-  it('adds no blocked help while the AI assistance is available', async () => {
-    await load(summary({ status: 'INITIALIZATION_REQUIRED' }));
-    expect(text()).toContain('Se activa en el primer uso');
-    expect(text()).not.toContain('equipo docente');
-  });
-
-  it('shows a denial without retry and without server detail', async () => {
-    tick();
-    http
-      .expectOne(req => req.url === URL)
-      .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-    http
-      .expectOne(req => req.url === HISTORY_URL)
-      .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('No tenés permiso para hacer esto.');
-    expect(text()).not.toContain('PRIVATE');
-    expect(text()).not.toContain('Reintentar');
-  });
-
-  it('names each movement for the student, in credits, without USD or technical detail', async () => {
+  it('names each movement by its source or AI feature', async () => {
     await load(
       summary(),
       historyPage([
-        movement('a', 'INITIAL_ALLOCATION', 'CREDIT', '50000'),
-        movement('b', 'TOP_UP', 'CREDIT', '5000'),
-        movement('c', 'SETTLEMENT', 'DEBIT', '120'),
-        movement('d', 'RECONCILIATION', 'CREDIT', '10'),
-        movement('e', 'SOMETHING_NEW', 'NONE', '0'),
+        movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' }),
+        movement('2', 'CREDIT', '5000', { source: 'ADMIN' }),
+        movement('3', 'CREDIT', '5000', { source: 'MARKET' }),
+        movement('4', 'CREDIT', '1000', { source: 'INITIAL' }),
+        movement('5', 'DEBIT', '2000', { domain: 'tutor' }),
+        movement('6', 'DEBIT', '3000', { domain: 'assistant' }),
       ]),
+    );
+    const titles = [...host().querySelectorAll('generic-list-item')].map(
+      item =>
+        item.getAttribute('ng-reflect-title') ??
+        item.querySelector('[class*="title"]')?.textContent?.trim(),
     );
     for (const label of [
-      'Asignación del curso',
+      'Te asignó el docente',
       'Recarga',
-      'Uso de asistencia',
-      'Reintegro de créditos',
-      'Movimiento registrado',
-    ]) {
+      'Compra en Mercado',
+      'Asignación inicial',
+      'Tutor',
+      'Agente de código',
+    ])
       expect(text()).toContain(label);
-    }
-    expect(text()).toContain('+5.000');
-    expect(text()).toContain('-120');
-    expect(text()).not.toMatch(/USD|US\$|CALCULATED|Compra|Ajuste/);
+    expect(titles).toHaveLength(6);
+    expect(text()).toContain('+10.000');
+    expect(text()).toContain('-2.000');
   });
 
-  it('names a correction by its direction and says why beside the time', async () => {
-    await load(
-      summary(),
-      historyPage([
-        movement('a', 'ADJUSTMENT', 'CREDIT', '140'),
-        movement('b', 'ADJUSTMENT', 'DEBIT', '60'),
-        movement('c', 'RECONCILIATION', 'NONE', '0'),
-      ]),
+  it('pages the movements with the kit paginator, 10 at a time, and starts again on a new range', async () => {
+    const many = Array.from({ length: 23 }, (_, i) =>
+      movement(`m${i}`, 'DEBIT', '10', { domain: 'tutor' }),
     );
-    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row')].map(
-      row => row.textContent ?? '',
-    );
-    expect(rows[0]).toContain('Reintegro de créditos');
-    expect(rows[0]).toContain('El uso costó menos de lo estimado');
-    expect(rows[1]).toContain('Cobro adicional');
-    expect(rows[1]).toContain('El uso costó más de lo estimado');
-    expect(rows[2]).toContain('Costo confirmado');
-    expect(rows[2]).toContain('Sin cambios en tus créditos');
-  });
-
-  it('says what each use was for, and nothing when the service recorded no feature', async () => {
-    await load(
-      summary(),
-      historyPage([
-        { ...movement('a', 'CONSUMPTION', 'DEBIT', '1850'), domain: 'tutor' },
-        { ...movement('b', 'ADJUSTMENT', 'CREDIT', '140'), domain: 'agent' },
-        { ...movement('c', 'CONSUMPTION', 'DEBIT', '300'), domain: 'unattributed' },
-        { ...movement('d', 'TOP_UP', 'CREDIT', '5000'), domain: null },
-        movement('e', 'CONSUMPTION', 'DEBIT', '90'),
-      ]),
-    );
-    const names = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row .name')].map(
-      name => name.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(names).toEqual([
-      'Uso de asistencia · Tutor',
-      'Reintegro de créditos · Agente',
-      'Uso de asistencia',
-      'Recarga',
-      'Uso de asistencia',
-    ]);
-    expect(text()).not.toContain('Sin funcionalidad informada');
-  });
-
-  it('tells the reserved credits only while some are held, and never lists the reservations', async () => {
-    await load(summary());
-    expect(text()).toContain('Tenés 260 créditos reservados');
-    expect(text()).toContain('No son un consumo');
-    expect(text()).not.toContain('Reservas');
-    const request = http.match(req => req.url === HISTORY_URL);
-    expect(request).toHaveLength(0);
-  });
-
-  it('says nothing about reservations when no credits are held', async () => {
-    await load(summary({}, { reserved: amount('0') }));
-    expect(text()).not.toContain('reservados');
-  });
-
-  it('keeps a movement without a posted amount as no data, never as zero', async () => {
-    await load(
-      summary(),
-      historyPage([{ ...movement('x', 'ADJUSTMENT', 'CREDIT', '0'), posted_delta: null }]),
-    );
-    expect(text()).toContain('Reintegro de créditos');
-    expect(text()).toContain('Sin datos');
-  });
-
-  it('says each day once and keeps every movement of the day on its own line', async () => {
-    const at = (occurredAt: string, id: string): Record<string, unknown> => ({
-      ...movement(id, 'CONSUMPTION', 'DEBIT', '100'),
-      occurred_at: occurredAt,
-    });
-    await load(
-      summary(),
-      historyPage([
-        at(new Date().toISOString(), 'now'),
-        at('2026-10-26T15:00:00Z', 'a'),
-        at('2026-10-26T13:00:00Z', 'b'),
-        at('2026-10-25T15:00:00Z', 'c'),
-      ]),
-    );
-    const host = fixture.nativeElement as HTMLElement;
-    const days = [...host.querySelectorAll('.day-label')].map(node => node.textContent?.trim());
-    expect(days).toEqual(['Hoy', '26/10/2026', '25/10/2026']);
-    // Nothing is added up: the two uses of the same day stay two rows.
-    expect(host.querySelectorAll('.list')[1].querySelectorAll('.row')).toHaveLength(2);
-  });
-
-  /** One movement on each of these UTC days, newest first, as the service sends them. */
-  function onDays(...days: string[]): Record<string, unknown>[] {
-    return days.map(day => ({
-      ...movement(day, 'CONSUMPTION', 'DEBIT', '100'),
-      occurred_at: `${day}T15:00:00Z`,
-    }));
-  }
-  function dayLabels(): (string | undefined)[] {
-    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.day-label')].map(node =>
-      node.textContent?.trim(),
-    );
-  }
-
-  it('shows the three most recent days and leaves older ones to the date search', async () => {
-    await load(
-      summary(),
-      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20'), {
-        next_cursor: 'older',
-      }),
-    );
-    expect(dayLabels()).toEqual(['26/10/2026', '25/10/2026', '24/10/2026']);
-    expect(text()).not.toContain('20/10/2026');
-    // The filter bar sits above the list, as the UI standard asks.
-    const host = fixture.nativeElement as HTMLElement;
-    const bar = host.querySelector('app-list-filter-bar')!;
-    expect(bar.compareDocumentPosition(host.querySelector('.list')!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    // The recent days are complete, so the next page is not offered: older ones come by date.
+    await load(summary(), historyPage(many));
+    const page = fixture.componentInstance;
+    expect(page.pageItems()).toHaveLength(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
     expect(text()).not.toContain('Ver más');
-  });
-
-  it('asks the history for the chosen days and can go back to the recent ones', async () => {
-    await load(
-      summary(),
-      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
-    );
-    const page = fixture.componentInstance;
+    page.goToPage(2);
+    tick();
+    expect(page.pageItems()).toHaveLength(3);
     page.setRangeDay('from', '2026-10-01');
-    page.setRangeDay('to', '2026-10-21');
-    await pause();
-    const ranged = http.expectOne(req => req.url === HISTORY_URL);
-    expect(ranged.request.params.get('from')).toBe('2026-10-01');
-    expect(ranged.request.params.get('to')).toBe('2026-10-21');
-    ranged.flush(historyPage(onDays('2026-10-20', '2026-10-15', '2026-10-10', '2026-10-05')));
-    await fixture.whenStable();
+    page.setRangeDay('to', '2026-10-27');
+    await new Promise(resolve => setTimeout(resolve, RANGE_APPLY_DELAY_MS + 20));
     tick();
-    // Within a range every day shows, not only three, and the bar offers to clear it.
-    expect(dayLabels()).toEqual(['20/10/2026', '15/10/2026', '10/10/2026', '05/10/2026']);
-    expect(text()).toContain('(1)');
-
-    page.clearRange();
-    tick();
-    const recent = http.expectOne(req => req.url === HISTORY_URL);
-    expect(recent.request.params.has('from')).toBe(false);
-    recent.flush(historyPage(onDays('2026-10-26')));
-    await fixture.whenStable();
-    tick();
-    expect(dayLabels()).toEqual(['26/10/2026']);
+    expect(page.page()).toBe(0);
+    expect(page.movements()).toEqual([]);
+    await historyRead(historyPage([]));
+    expect(text()).toContain('No hay resultados con estos filtros');
   });
 
-  it('opens Until on today with the recent days, and asks up to today once Since is typed', async () => {
-    await load(
-      summary(),
-      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
-    );
-    const page = fixture.componentInstance;
-    const [from, to] = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'input[type="date"]',
-      ),
-    ];
-    expect(from.value).toBe('');
-    expect(to.value).toBe(todayDateValue());
-    // The default is not a filter: the recent days stay, with nothing to clear.
-    expect(dayLabels()).toEqual(['26/10/2026', '25/10/2026', '24/10/2026']);
-    expect(text()).not.toContain('(1)');
-
-    page.setRangeDay('from', '2026-10-01');
-    await pause();
-    const ranged = http.expectOne(req => req.url === HISTORY_URL);
-    expect(ranged.request.params.get('from')).toBe('2026-10-01');
-    expect(ranged.request.params.get('to')).toBe(todayDateValue());
-    ranged.flush(historyPage(onDays('2026-10-20')));
-    await fixture.whenStable();
-
-    // Emptying Since again goes back to the recent days, Until still on today.
-    page.setRangeDay('from', '');
-    await pause();
-    const recent = http.expectOne(req => req.url === HISTORY_URL);
-    expect(recent.request.params.has('from')).toBe(false);
-    expect(recent.request.params.has('to')).toBe(false);
-    recent.flush(historyPage(onDays('2026-10-26')));
-    await fixture.whenStable();
-    page.clearRange();
-    expect(page.context.to()).toBe(todayDateValue());
-  });
-
-  it('waits for both days without an error, and asks for nothing while the range is wrong', async () => {
-    await load(
-      summary(),
-      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
-    );
-    const page = fixture.componentInstance;
-    page.setRangeDay('to', '2026-10-01');
-    await pause();
-    // Half a range is someone still typing, not a mistake.
-    expect(page.context.rangeError()).toBe(false);
-    page.setRangeDay('from', '2026-10-21');
-    await pause();
-    expect(page.context.rangeError()).toBe(true);
-    expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
-  });
-
-  it('keeps the focus where the student types, and says nothing until typing pauses', async () => {
-    await load(summary(), historyPage(onDays('2026-10-26')));
-    const page = fixture.componentInstance;
-    const [from] = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'input[type="date"]',
-      ),
-    ];
-    page.setRangeDay('to', '2026-11-01');
-    from.focus();
-    // Each digit of a year already makes a date. While they come, no error is said (it would be
-    // spoken on every digit) and the next digits still reach the same field.
-    for (const year of ['0002', '0020', '0202', '2026']) {
-      page.setRangeDay('from', `${year}-10-25`);
-      tick();
-      expect(page.context.rangeError()).toBe(false);
-      expect(document.activeElement).toBe(from);
-    }
-    await pause();
-    expect(page.context.rangeError()).toBe(false);
-    expect(document.activeElement).toBe(from);
-    http.expectOne(req => req.url === HISTORY_URL && req.params.get('from') === '2026-10-25');
-  });
-
-  it('asks the history once per pause, not once per digit of a complete date', async () => {
-    await load(summary(), historyPage(onDays('2026-10-26')));
-    const page = fixture.componentInstance;
-    page.setRangeDay('from', '2026-10-25');
-    page.setRangeDay('to', '2026-11-01');
-    await pause();
-    http.expectOne(req => req.url === HISTORY_URL).flush(historyPage(onDays('2026-10-26')));
-    await fixture.whenStable();
-    // Changing the day of a complete date: "2", then "21". Each digit is a valid range.
-    page.setRangeDay('from', '2026-10-02');
-    tick();
-    page.setRangeDay('from', '2026-10-21');
-    tick();
-    expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
-    await pause();
-    const requests = http.match(req => req.url === HISTORY_URL);
-    expect(requests.map(req => req.request.params.get('from'))).toEqual(['2026-10-21']);
-  });
-
-  it('loads the next page with its cursor and keeps what was already shown', async () => {
-    await load(
-      summary(),
-      historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')], { next_cursor: 'opaque' }),
-    );
-    const more = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(node =>
-      node.textContent?.includes('Ver más'),
-    );
-    more!.click();
-    tick();
-    const next = http.expectOne(req => req.url === HISTORY_URL);
-    expect(next.request.params.get('cursor')).toBe('opaque');
-    next.flush(historyPage([movement('b', 'CONSUMPTION', 'DEBIT', '120')]));
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('Recarga');
-    expect(text()).toContain('Uso de asistencia');
-    expect(text()).not.toContain('Ver más');
-    // The button is gone with the last page: the focus lands on the first movement it brought,
-    // not on the top of the page.
-    await fixture.whenStable();
-    expect((document.activeElement as HTMLElement | null)?.dataset['movement']).toBe('b');
-  });
-
-  it('keeps a history refresh asked for while "Ver más" loads, and does it once that page arrives', async () => {
-    await load(
-      summary(),
-      historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')], { next_cursor: 'opaque' }),
-    );
-    fixture.componentInstance.loadMore();
-    tick();
-    const older = http.expectOne(
-      req => req.url === HISTORY_URL && req.params.get('cursor') === 'opaque',
-    );
-    // The balance moves while the older page is still on its way.
-    fixture.componentInstance.summary.reload();
-    tick();
-    http
-      .expectOne(req => req.url === URL)
-      .flush(summary({}, { consumed: amount('12640'), available: amount('37100') }));
-    await next();
-    // Nothing is lost: the refresh waits for the running read instead of being dropped.
-    http.expectNone(req => req.url === HISTORY_URL && !req.params.has('cursor'));
-    older.flush(historyPage([movement('b', 'TOP_UP', 'CREDIT', '100')]));
-    await next();
-    const fresh = http.expectOne(req => req.url === HISTORY_URL && !req.params.has('cursor'));
-    fresh.flush(
-      historyPage([
-        movement('c', 'CONSUMPTION', 'DEBIT', '300'),
-        movement('a', 'TOP_UP', 'CREDIT', '5000'),
-      ]),
-    );
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('37.100');
-    expect(text()).toContain('Uso de asistencia');
-  });
-
-  it('tells a failed history apart from the balance, which stays on screen', async () => {
+  it('stops at 2 000 movements and says so', async () => {
     tick();
     http.expectOne(req => req.url === URL).flush(summary());
-    http
-      .expectOne(req => req.url === HISTORY_URL)
-      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('37.400');
-    expect(text()).toContain('Reintentar');
-    expect(text()).not.toContain('PRIVATE');
-  });
-
-  it('keeps the last balance when a refresh fails, and updates it once a retry answers', async () => {
-    await load(summary());
-    fixture.componentInstance.summary.reload();
-    tick();
-    http
-      .expectOne(req => req.url === URL)
-      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
-    tick();
-    // A failed refresh is not an empty account: the balance stays, with what happened beside it.
-    expect(text()).toContain('37.400');
-    expect(text()).toContain('No pudimos actualizar los créditos');
-    expect(text()).not.toContain('PRIVATE');
-    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
-      button => button.textContent?.includes('Reintentar'),
-    );
-    retry!.click();
-    tick();
-    http.expectOne(req => req.url === URL).flush(summary({}, { available: amount('30000') }));
-    await next();
-    // Another balance than the one kept: the history is read again too.
-    http.expectOne(req => req.url === HISTORY_URL).flush(historyPage());
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('30.000');
-    expect(text()).not.toContain('No pudimos actualizar los créditos');
-  });
-
-  it('reads the balance again on its own every poll, silently', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    try {
-      fixture.destroy();
-      fixture = TestBed.createComponent(MyAiCreditsPageComponent);
-      await load(summary());
-      http.expectNone(req => req.url === URL);
-      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
-      tick();
-      http.expectOne(req => req.url === URL).flush(summary());
-      await fixture.whenStable();
-      tick();
-      // Same balance: the history is not asked for, and nothing on screen says a read happened.
-      http.expectNone(req => req.url === HISTORY_URL);
-      expect(text()).toContain('37.400');
-      expect(text()).not.toContain('Cargando');
-    } finally {
-      vi.useRealTimers();
+    for (let page = 0; page < 20; page++) {
+      const items = Array.from({ length: 100 }, (_, row) =>
+        movement(`p${page}-${row}`, 'DEBIT', '10'),
+      );
+      await historyRead(historyPage(items, `cursor-${page}`));
     }
-  });
-
-  it('reads the history again when an automatic refresh brings another balance, not otherwise', async () => {
-    await load(summary(), historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')]));
-    // Everything updates on its own: there is nothing to press.
-    expect(text()).not.toContain('Actualizar datos');
-    fixture.componentInstance.summary.reload();
-    tick();
-    http.expectOne(req => req.url === URL).flush(summary());
-    await fixture.whenStable();
-    tick();
+    await flushMicrotasks();
     http.expectNone(req => req.url === HISTORY_URL);
-    fixture.componentInstance.summary.reload();
+    expect(fixture.componentInstance.movements()).toHaveLength(2_000);
+    expect(fixture.componentInstance.capped()).toBe(true);
+    expect(text()).toContain('Se muestran los últimos 2000 movimientos');
+  });
+
+  it.each([403, 503])('tells a %s of the balance without the server detail', async status => {
     tick();
     http
       .expectOne(req => req.url === URL)
-      .flush(summary({}, { consumed: amount('12640'), available: amount('37100') }));
-    await next();
-    const history = http.expectOne(req => req.url === HISTORY_URL);
-    expect(history.request.params.has('cursor')).toBe(false);
-    // The first page replaces the list: the new use comes first and nothing is repeated.
-    history.flush(
-      historyPage([
-        movement('c', 'CONSUMPTION', 'DEBIT', '300'),
-        movement('a', 'TOP_UP', 'CREDIT', '5000'),
-      ]),
+      .flush({ detail: 'PRIVATE' }, { status, statusText: 'Failure' });
+    await historyRead(historyPage());
+    await fixture.whenStable();
+    tick();
+    expect(text()).not.toContain('PRIVATE');
+    expect(host().querySelector('app-error-state')).not.toBeNull();
+  });
+
+  it('polls only the newest page on a balance change and merges it with the loaded pages', async () => {
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    const first = movement('a', 'CREDIT', '50000');
+    await historyRead(historyPage([first], 'next'));
+    await historyRead(historyPage([movement('older', 'DEBIT', '9000')]));
+
+    vi.advanceTimersByTime(15_000);
+    await flushMicrotasks();
+    http.expectOne(req => req.url === URL).flush(summary());
+    await flushMicrotasks();
+    http.expectNone(req => req.url === HISTORY_URL);
+
+    vi.advanceTimersByTime(15_000);
+    await flushMicrotasks();
+    http.expectOne(req => req.url === URL).flush(summary({ available: amount('37650') }));
+    const refresh = await historyRead(
+      historyPage([movement('new', 'DEBIT', '10'), first], 'unused-cursor'),
     );
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('37.100');
-    expect(text()).toContain('Uso de asistencia');
-    expect(text().split('Recarga')).toHaveLength(2);
+    expect(refresh.request.params.has('cursor')).toBe(false);
+    expect(refresh.request.params.get('limit')).toBe('100');
+    http.expectNone(req => req.url === HISTORY_URL);
+    expect(fixture.componentInstance.movements().map(item => item.id)).toEqual([
+      'new',
+      'a',
+      'older',
+    ]);
   });
 
-  it('says the balance may still change while some uses are not settled', async () => {
-    const pending = summary();
-    pending['financial_quality'] = {
-      ...(pending['financial_quality'] as Record<string, unknown>),
-      pending_attempts: 1,
-    };
-    await load(pending);
-    expect(text()).toContain('todavía se están confirmando');
+  it('fills a gap through the new cursor when the newest page has no overlap', async () => {
+    const older = movement('older', 'DEBIT', '9000');
+    await load(summary(), historyPage([older]));
+    const page = fixture.componentInstance;
+    const newest = Array.from({ length: 100 }, (_, i) => movement('new-' + i, 'DEBIT', '10'));
+
+    page.history.refreshLatest();
+    const head = await historyRead(historyPage(newest, 'gap'));
+    expect(head.request.params.has('cursor')).toBe(false);
+    expect(page.history.isLoading()).toBe(true);
+    expect(page.movements().some(item => item.id === 'older')).toBe(false);
+
+    const gap = await historyRead(historyPage([movement('missed', 'DEBIT', '10'), older]));
+    expect(gap.request.params.get('cursor')).toBe('gap');
+    http.expectNone(req => req.url === HISTORY_URL);
+    expect(page.history.isLoading()).toBe(false);
+    expect(
+      page
+        .movements()
+        .slice(-3)
+        .map(item => item.id),
+    ).toEqual(['new-99', 'missed', 'older']);
   });
 
-  it('says nothing about unsettled uses when every use is settled', async () => {
-    await load(summary());
-    expect(text()).not.toContain('todavía se están confirmando');
+  it('preserves the active page and clears the old error while retrying a full history', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => movement('new-' + i, 'DEBIT', '10'));
+    const rest = Array.from({ length: 60 }, (_, i) => movement('old-' + i, 'DEBIT', '10'));
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    await historyRead(historyPage(first, 'older'));
+    await historyRead(historyPage(rest));
+
+    const page = fixture.componentInstance;
+    const activePage = Math.ceil(100 / page.pageSize());
+    page.goToPage(activePage);
+    tick();
+    const before = page.pageItems();
+    expect(before.length).toBeGreaterThan(0);
+
+    page.history.refreshLatest();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === HISTORY_URL)
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(page.history.error()).toBeDefined();
+    const retry = host().querySelector<HTMLButtonElement>('.history .body generic-callout button');
+    expect(retry?.textContent?.trim()).toBe('Reintentar');
+    retry?.click();
+    await flushMicrotasks();
+    const head = http.expectOne(r => r.url === HISTORY_URL);
+    expect(page.history.error()).toBeUndefined();
+    expect(host().querySelector('.history .body generic-callout')).toBeNull();
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
+    page.history.reload();
+    await flushMicrotasks();
+    expect(head.cancelled).toBe(false);
+    http.expectNone(req => req.url === HISTORY_URL);
+
+    head.flush(historyPage(first, 'older'));
+    await flushMicrotasks();
+    expect(page.history.isLoading()).toBe(true);
+    expect(page.page()).toBe(activePage);
+    expect(page.pageItems()).toEqual(before);
+    await historyRead(historyPage(rest));
+    expect(page.history.isLoading()).toBe(false);
+    expect(page.page()).toBe(activePage);
+    expect(page.pageItems()).toEqual(before);
   });
 
-  it('never offers the kept balance of another course when the new one fails', async () => {
-    await load(summary());
-    params.next(convertToParamMap({ cohortId: OTHER }));
+  it('keeps the streamed first page when the next page fails and retries from the beginning', async () => {
     tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    const first = movement('a', 'CREDIT', '50000', { source: 'PROFESSOR' });
+    await historyRead(historyPage([first], 'next'));
     http
-      .expectOne(req => req.url === URL && req.params.get('course_cohort_id') === OTHER)
-      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
-    http
-      .expectOne(req => req.url === HISTORY_URL && req.params.get('course_cohort_id') === OTHER)
-      .flush(historyPage([], { course_cohort_id: OTHER }));
-    await fixture.whenStable();
-    tick();
-    expect(text()).not.toContain('37.400');
-    expect(text()).not.toContain('No pudimos actualizar los créditos');
-    expect(text()).toContain('Reintentar');
+      .expectOne(r => r.url === HISTORY_URL)
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(text()).toContain('Te asignó el docente');
+    const retry = host().querySelector<HTMLButtonElement>('.history .body generic-callout button');
+    expect(retry?.textContent?.trim()).toBe('Reintentar');
+    retry?.click();
+    const recovered = await historyRead(historyPage([first]));
+    expect(recovered.request.params.has('cursor')).toBe(false);
+    expect(host().querySelector('.history .body generic-callout')).toBeNull();
   });
 
-  it('hides the last balance once access is denied', async () => {
-    await load(summary());
-    fixture.componentInstance.summary.reload();
-    tick();
+  it('keeps the movements on screen when a new read of the history fails', async () => {
+    await load(summary(), historyPage([movement('a', 'CREDIT', '50000', { source: 'PROFESSOR' })]));
+    fixture.componentInstance.history.reload();
+    await flushMicrotasks();
     http
-      .expectOne(req => req.url === URL)
-      .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-    await fixture.whenStable();
-    tick();
-    expect(text()).not.toContain('37.400');
-    expect(text()).toContain('No tenés permiso para hacer esto.');
-    expect(text()).not.toContain('Reintentar');
-  });
-
-  it('never shows the balance or the history of the previous course after a change', async () => {
-    await load(summary(), historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')]));
-    expect(text()).toContain('37.400');
-    params.next(convertToParamMap({ cohortId: OTHER }));
-    tick();
-    expect(text()).not.toContain('37.400');
-    expect(text()).not.toContain('Recarga');
-    http
-      .expectOne(req => req.url === URL && req.params.get('course_cohort_id') === OTHER)
-      .flush({ ...summary(), course_cohort_id: OTHER });
-    http
-      .expectOne(req => req.url === HISTORY_URL && req.params.get('course_cohort_id') === OTHER)
-      .flush(historyPage([], { course_cohort_id: OTHER }));
-    await fixture.whenStable();
-    tick();
-    expect(text()).toContain('Todavía no hay movimientos.');
+      .expectOne(r => r.url === HISTORY_URL)
+      .flush({ detail: 'x' }, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(text()).toContain('Te asignó el docente');
+    expect(host().querySelector('.body generic-callout')).not.toBeNull();
   });
 });

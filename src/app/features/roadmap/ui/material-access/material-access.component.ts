@@ -30,6 +30,7 @@ import {
   contentPreviewKindOf,
   type ContentPreview,
   type ContentPreviewKind,
+  videoEmbedUrlOf,
 } from '../../../courses/data-access/content-preview';
 import { isHtmlPage, renderHtmlPage } from '../../../courses/data-access/html-page';
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
@@ -283,6 +284,16 @@ export class MaterialAccessComponent {
     embeddedViewerOf(this.url(), this.document.location.origin),
   );
 
+  /** YouTube video player for published external videos, which are not file downloads. */
+  private readonly externalVideoPreview = computed(
+    (): Extract<ContentPreview, { kind: 'video' }> | null => {
+      const material = this.material();
+      if (material?.type !== 'VIDEO_EXTERNAL') return null;
+      const embedUrl = videoEmbedUrlOf(this.url());
+      return embedUrl ? ({ kind: 'video', embedUrl } satisfies ContentPreview) : null;
+    },
+  );
+
   /**
    * What the storage says about a file Courses did not describe (the list failed or does not hold
    * it) and whose URL has no extension: asked only once the list settled.
@@ -300,6 +311,7 @@ export class MaterialAccessComponent {
 
   /** Viewer kind: Courses metadata first, then the URL extension, then what the storage says. */
   protected readonly viewer = computed((): ContentPreviewKind | 'html' | undefined => {
+    if (this.externalVideoPreview()) return 'video';
     const content =
       this.courseContent() ??
       (this.storageFile.hasValue()
@@ -311,7 +323,7 @@ export class MaterialAccessComponent {
 
   /** Files with a supported preview are viewable regardless of URL origin or response headers. */
   protected readonly mode = computed((): MaterialMode => {
-    if (this.viewer() === 'video') return 'view';
+    if (this.material()?.type === 'VIDEO_EXTERNAL' && this.externalVideoPreview()) return 'view';
     if (this.material()?.type !== 'FILE') return 'external';
     return this.viewer() && this.viewer() !== 'none' ? 'view' : 'download';
   });
@@ -326,12 +338,16 @@ export class MaterialAccessComponent {
     params: () => {
       const kind = this.viewer();
       const url = this.url();
+      const directVideo = this.externalVideoPreview();
+      if (this.viewerOpen() && directVideo) return directVideo;
       return this.viewerOpen() && kind && kind !== 'html' && kind !== 'none' && url
         ? { kind, url }
         : undefined;
     },
-    loader: async ({ params, abortSignal }) =>
-      this.keepObjectUrl(await this.loadPreview(params.kind, params.url, abortSignal)),
+    loader: async ({ params, abortSignal }) => {
+      if ('embedUrl' in params) return params;
+      return this.keepObjectUrl(await this.loadPreview(params.kind, params.url, abortSignal));
+    },
   });
 
   /** The HTML page the viewer shows, read only while it is open, sanitized and wrapped. */

@@ -58,7 +58,7 @@ describe('EvidenceProvenanceComponent', () => {
     expect(fixture.componentInstance.hint()).toContain('no quién lo escribió');
   });
 
-  it('shows the four origins with their numbers and their explanation, never by color alone', async () => {
+  it('shows the five origins with their numbers and their explanation, never by color alone', async () => {
     const root = await answer({
       attemptId: 'a1',
       estimated: true,
@@ -68,7 +68,8 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 100,
       totalChars: 1000,
     });
-    expect(root.querySelectorAll('tbody tr').length).toBe(4);
+    expect(root.querySelectorAll('tbody tr').length).toBe(5);
+    expect(root.textContent).toContain('Aplicado por el agente');
     expect(root.textContent).toContain('Tipeado');
     expect(root.textContent).toContain('Pegado desde afuera');
     expect(root.textContent).toContain('Pegado parecido al tutor');
@@ -76,6 +77,22 @@ describe('EvidenceProvenanceComponent', () => {
     expect(root.textContent).toContain('500');
     expect(root.textContent).toContain('50 %');
     expect(root.textContent).toContain('Texto que apareció como escritura');
+  });
+
+  it('shows the code an agent applied without raising the outside-the-editor notice', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 36,
+      pastedChars: 0,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      agentAppliedChars: 64,
+      totalChars: 100,
+    });
+    expect(root.textContent).toContain('64 %');
+    expect(fixture.componentInstance.outside()).toBe(0);
+    expect(fixture.componentInstance.level()).toBeNull();
   });
 
   it('says there is nothing to attribute when no code was edited', async () => {

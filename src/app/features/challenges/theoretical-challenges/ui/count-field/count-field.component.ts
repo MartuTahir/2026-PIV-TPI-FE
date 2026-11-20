@@ -15,6 +15,7 @@ import {
 import { GenericIcon, GenericIconButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { MAX_QUESTIONS } from '../../data-access/question-generator.rules';
 
@@ -31,11 +32,17 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-count-field',
-  imports: [GenericIcon, GenericIconButton, GenericInput, TPipe],
+  imports: [GenericIcon, GenericIconButton, GenericInput, HelpHintComponent, TPipe],
   template: `
     <div class="row" [class.compact]="compact()" [class.bare]="labelHidden()">
       <div class="text">
-        <span class="name" aria-hidden="true">{{ label() }}</span>
+        <span class="name-row">
+          <span class="name" aria-hidden="true">{{ label() }}</span>
+          @if (hint()) {
+            <!-- Only the «Agregar preguntas» panel shows the hint as this icon instead of a line. -->
+            <app-help-hint class="hint-info" [iconSize]="16" [title]="label()" [steps]="[hint()]" />
+          }
+        </span>
         @if (hint()) {
           <span class="hint" [id]="hintId">{{ hint() }}</span>
         }

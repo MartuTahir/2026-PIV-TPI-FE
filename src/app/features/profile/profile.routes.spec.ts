@@ -108,7 +108,14 @@ describe('PROFILE_ROUTES · personal Git credentials', () => {
     const root = PROFILE_ROUTES.find(route => route.path === '');
     const paths = root?.children?.map(route => route.path) ?? [];
 
-    expect(paths).toEqual(['', 'sessions', 'ai-keys', 'assistant-key', 'git-credentials']);
+    expect(paths).toEqual([
+      '',
+      'sessions',
+      'ai-keys',
+      'assistant-key',
+      'agent-access',
+      'git-credentials',
+    ]);
     expect(root?.children?.find(route => route.path === 'ai-keys')?.canMatch).toHaveLength(1);
   });
 });

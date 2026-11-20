@@ -17,15 +17,9 @@
     }
     @if (store.roadmap()) {
       <div class="editor-counts">
-        <generic-badge tone="primary">
-          {{ 'courseEditor.unitsBadge' | t: { n: counts().sections } }}
-        </generic-badge>
-        <generic-badge tone="primary">
-          {{ 'courseEditor.nodesBadge' | t: { n: counts().nodes } }}
-        </generic-badge>
-        <generic-badge tone="primary">
-          {{ 'courseEditor.prereqBadge' | t: { n: counts().prerequisites } }}
-        </generic-badge>
+        @for (badge of countBadges(); track badge.key) {
+          <generic-badge tone="primary">{{ badge.key | t: { n: badge.n } }}</generic-badge>
+        }
       </div>
     }
     <!-- On the nodes view the way to edit them in the course lives here, off the tab row. -->

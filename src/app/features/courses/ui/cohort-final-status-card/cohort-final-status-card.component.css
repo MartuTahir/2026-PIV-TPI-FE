@@ -21,43 +21,62 @@
   font-weight: 600;
 }
 
-.bulk-body {
+/* Same row as the students: label on the left, select and action on the right. */
+.bulk {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) 0 var(--space-2);
 }
 
-/* One quiet row per student: a hairline between them, the options fold open under the email. */
+.bulk-label {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.bulk-select {
+  flex: 1 1 12rem;
+  max-width: 16rem;
+}
+
+/* One quiet row per student: name and legajo on the left, the status select on the right. */
 .students {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
-.student + .student {
-  border-top: 1px solid var(--tpi-border);
+.student {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.options {
-  padding: var(--space-1) 0 var(--space-3);
-}
-
-.card-footer-action {
+.identity {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  min-width: 0;
 }
 
-.action-hint {
-  font-size: var(--fs-micro);
+.name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.status {
+  flex: 0 0 11rem;
 }
 
 .loading-state {

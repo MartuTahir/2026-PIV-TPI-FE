@@ -392,6 +392,15 @@ export const COURSES_ROUTES: Routes = [
         // «Marcar como leído» registers the reading through the roadmap store.
         providers: provideRoadmapEditor(),
       },
+      {
+        path: 'general/interactive/:contentId',
+        title: titleOf('courses.interactiveHtml.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+        providers: provideRoadmapEditor(),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',
@@ -658,6 +667,14 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
           {
+            path: 'exit/:classId',
+            title: () => inject(I18nPort).t('courses.attendance.start.qrExit.title'),
+            loadComponent: () =>
+              import('./pages/attendance/attendance-exit-page/attendance-exit-page.component').then(
+                m => m.AttendanceExitPageComponent,
+              ),
+          },
+          {
             path: 'history',
             title: () => inject(I18nPort).t('breadcrumb.attendanceHistory'),
             loadComponent: () =>
@@ -709,6 +726,16 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('../ranking/pages/ranking-page/ranking-page.component').then(
             m => m.RankingPageComponent,
+          ),
+      },
+      {
+        // The student's notebook: the course agent answering only from the sources they choose.
+        path: 'notebook',
+        title: titleOf('courses.notebook.pageTitle'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-notebook-page/course-notebook-page.component').then(
+            m => m.CourseNotebookPageComponent,
           ),
       },
       {
@@ -1221,6 +1248,22 @@ export const COURSES_ROUTES: Routes = [
             ],
           },
         ],
+      },
+      // What the course offers to the students' own keys: the same panel as the Backoffice, for
+      // the providers and models the organization enabled.
+      {
+        path: 'ai-consumption/student-keys',
+        title: titleOf('courses.routes.studentKeys.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component').then(
+            m => m.CohortAiStudentKeysPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.studentKeys.title',
+          description: 'courses.routes.studentKeys.description',
+          section: 'student-keys',
+        },
       },
       {
         path: 'ai-consumption/credits/students/:studentId',

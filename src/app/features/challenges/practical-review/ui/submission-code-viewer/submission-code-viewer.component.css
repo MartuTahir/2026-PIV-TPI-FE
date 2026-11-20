@@ -8,7 +8,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
 }
 
 .summary {
@@ -47,92 +47,133 @@
   font-size: var(--fs-small);
 }
 
+/* The hint sits at the end of the toolbar row and wraps under it on narrow widths. */
+.toolbar .status {
+  flex: 1 1 18rem;
+  text-align: end;
+}
+
 .truncated {
   margin: 0;
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: start;
   min-width: 0;
 }
 
+/* The file panel runs as tall as the code next to it, down to the end of the viewer. */
 .side {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
+  /* Height of the small search field, so the list can stick right below it. */
+  --filter-height: 2rem;
 
-.tree-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tree-folder,
-.tree-file {
-  min-width: 0;
-  padding-inline-start: calc(var(--depth, 0) * var(--space-3));
-}
-
-.tree-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.tree-folder .tree-name {
-  display: block;
-  padding: var(--space-1) var(--space-2);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.tree-file generic-button {
-  display: block;
-  min-width: 0;
-}
-
-.tree-item {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.tree-file.is-active .tree-name {
-  font-weight: 600;
+/*
+ * The file search sticks to the top of the screen with the list. Shadows in the panel surface fill
+ * the strips above and below it, so the tree box does not show there as it scrolls up behind; at
+ * rest those strips are empty gaps of the layout, so nothing else is covered. The lower one reaches
+ * one corner radius into the list, which paints over it, so the sides of the box do not show past
+ * the list's rounded corners.
+ */
+.side generic-search-field {
+  position: sticky;
+  top: var(--space-3);
+  z-index: 2;
+  background: var(--tpi-surface);
+  box-shadow:
+    0 calc(-1 * var(--space-3)) 0 0 var(--tpi-surface),
+    0 calc(var(--space-2) + var(--radius-card)) 0 0 var(--tpi-surface);
 }
 
-.tree-file.is-active generic-button {
-  background: var(--bg-surface-alt);
+/*
+ * Same surface, border and radius as the code boxes. The box fills the rest of the panel, down to
+ * the end of the viewer, while the list inside stays on screen as the reader scrolls the code. Its
+ * top edge is drawn by the list (below), so the edge travels with the list instead of scrolling
+ * away; the box must not clip or scroll, or the list could not stick to the viewport.
+ */
+.tree {
+  display: block;
+  flex: 1 1 0;
+  min-height: 24rem;
+  padding-bottom: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-top: 0;
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+/*
+ * The list sticks below the search and scrolls on its own when it has more files. It draws the top
+ * and side edges of the box over the box's own sides, so stuck or not it reads as one box.
+ */
+.tree ::ng-deep monaco-tree {
+  position: sticky;
+  top: calc(var(--space-3) + var(--filter-height) + var(--space-2));
+  z-index: 3;
+  display: block;
+  box-sizing: border-box;
+
+  /* Never taller than the screen below the search, nor than the box it draws the top of. */
+  max-height: min(calc(100vh - var(--space-3) * 2 - var(--filter-height) - var(--space-2)), 100%);
+  margin-inline: -1px;
+  padding-top: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-bottom: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--tpi-surface);
+  overflow: hidden auto;
+}
+
+/* ngx-monaco-tree paints fixed VS Code greys per theme; bring it onto the platform tokens. */
+.tree ::ng-deep .monaco-tree.vs-dark,
+.tree ::ng-deep .monaco-tree.vs-light {
+  border: 0;
+  height: auto;
+  background: transparent;
+  color: var(--tpi-text);
+  overflow: visible;
+}
+
+.tree ::ng-deep .monaco-tree-row.vs-dark,
+.tree ::ng-deep .monaco-tree-row.vs-light {
+  min-width: 0;
+  margin-inline: var(--space-1);
+  border: 0;
   border-radius: var(--radius-control);
+  background: transparent;
+  font-size: var(--fs-small);
+  line-height: 1.9;
 }
 
-.status-icon {
-  display: inline-flex;
-  flex: none;
+.tree ::ng-deep .monaco-tree-row.vs-dark:hover,
+.tree ::ng-deep .monaco-tree-row.vs-light:hover {
+  background: var(--bg-surface-alt);
 }
 
-.status-added {
-  color: var(--badge-success-text);
+.tree ::ng-deep .monaco-tree-row.vs-dark.active,
+.tree ::ng-deep .monaco-tree-row.vs-light.active {
+  background: var(--bg-surface-alt);
 }
 
-.status-removed {
-  color: var(--badge-danger-text);
+/* Long names end in an ellipsis instead of pushing the status pill out of the panel. */
+.tree ::ng-deep .monaco-tree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.status-renamed {
-  color: var(--tpi-primary);
-}
-
-.status-modified {
-  color: var(--tpi-warning);
+/* A folder row is a chain of path segments: wrap it so the deepest folder stays readable. */
+.tree ::ng-deep .monaco-tree-row:has(.monaco-tree-arrow) .monaco-tree-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pane {
@@ -238,6 +279,9 @@
 }
 
 .row {
+  --ln-width: 3.5rem;
+  --trigger-size: 1.6em;
+
   position: relative;
   display: flex;
   min-width: max-content;
@@ -253,8 +297,10 @@
 }
 
 .ln {
-  min-width: 3.5rem;
-  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--ln-width);
+  padding-inline: var(--space-2) calc(var(--trigger-size) / 2 + var(--space-1));
   color: var(--tpi-text-secondary);
   text-align: end;
   user-select: none;
@@ -308,79 +354,47 @@
   color: var(--accent-gold);
 }
 
-/* Teacher review: "+" in the gutter, comment cards between rows, the composer and the bar. */
+/*
+ * Teacher review: the "+" sits on the edge between the line number and the +/- sign, one line
+ * tall, the way GitHub shows it. It appears on hover and on keyboard focus only: after a mouse
+ * cancel the focus returns to it without :focus-visible, so it does not stay half shown.
+ */
 .comment-trigger {
   position: absolute;
   top: 0;
-  left: 0.125rem;
+  left: calc(var(--ln-width) - var(--trigger-size) / 2);
   z-index: 1;
   opacity: 0;
 }
 
-.comment-trigger:focus-visible {
-  opacity: 1;
+[data-view='changes'] .comment-trigger {
+  left: calc(var(--ln-width) * 2 - var(--trigger-size) / 2);
 }
 
-.row:hover .comment-trigger,
-.row:focus-within .comment-trigger {
+.comment-trigger ::ng-deep button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--trigger-size);
+  min-width: 0;
+  height: var(--trigger-size);
+  min-height: 0;
+  padding: 0;
+  border-radius: calc(var(--radius-control) / 2);
+}
+
+.comment-trigger generic-icon {
+  display: block;
+  line-height: 0;
+}
+
+.comment-trigger:has(:focus-visible),
+.row:hover .comment-trigger {
   opacity: 1;
 }
 
 .row-selected {
   background: var(--bg-surface-alt);
-}
-
-.review-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.review-state {
-  margin: 0;
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.review-state.muted {
-  color: var(--tpi-text-secondary);
-  font-weight: 400;
-}
-
-.review-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
-.review-action .status {
-  margin: 0;
-}
-
-.regrade-status {
-  flex-basis: 100%;
-}
-
-.grade-line,
-.regrade-result,
-.regrade-hint {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.review-notice {
-  flex-basis: 100%;
-  margin: 0;
 }
 
 .thread,
@@ -401,7 +415,7 @@
 
 .round-summaries {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .round-summaries-title {
@@ -412,7 +426,10 @@
 }
 
 .round-summary {
+  gap: var(--space-1);
+  max-width: none;
   margin: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 .thread-head {
@@ -510,6 +527,8 @@
   }
 }
 
-.waiver-confirm {
-  display: grid;
+/* A comment reached from a link in the rubric stays outlined for a moment. */
+.thread.is-revealed {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }

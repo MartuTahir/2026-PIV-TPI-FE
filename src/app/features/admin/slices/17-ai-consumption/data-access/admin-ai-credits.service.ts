@@ -1,6 +1,8 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+import type { Observable } from 'rxjs';
+
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
@@ -52,10 +54,17 @@ export class AdminAiCreditsService {
       const id = course();
       return id
         ? {
-            url: `/llm/courses/${encodeURIComponent(id)}/ai-budget/credits`,
+            url: courseCreditPoolPath(id),
             context: quietContext(),
           }
         : undefined;
+    });
+  }
+
+  /** Fresh pool after a Market activation, to verify whether the server is allowing sales. */
+  readPool(cohortId: string): Observable<AdminCourseCreditPool> {
+    return this.httpService.get<AdminCourseCreditPool>(courseCreditPoolPath(cohortId), {
+      context: quietContext(),
     });
   }
 
@@ -93,6 +102,10 @@ export class AdminAiCreditsService {
       );
     });
   }
+}
+
+function courseCreditPoolPath(cohortId: string): string {
+  return '/llm/courses/' + encodeURIComponent(cohortId) + '/ai-budget/credits';
 }
 
 /**

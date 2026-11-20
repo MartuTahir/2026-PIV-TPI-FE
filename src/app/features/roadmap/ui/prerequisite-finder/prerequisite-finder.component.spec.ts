@@ -71,4 +71,21 @@ describe('PrerequisiteFinderComponent', () => {
 
     expect(finder.visibleCount()).toBe(4);
   });
+
+  it('shows what was searched and clears it from the empty state in cards', () => {
+    fixture.componentRef.setInput('layout', 'cards');
+    finder.search.set('xyz');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('No hay secciones ni nodos que se llamen «xyz»');
+    const clear = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Limpiar búsqueda'),
+    );
+    clear!.click();
+    fixture.detectChanges();
+
+    expect(finder.visibleCount()).toBe(4);
+    expect(host.querySelector('app-prerequisite-picker')).not.toBeNull();
+  });
 });

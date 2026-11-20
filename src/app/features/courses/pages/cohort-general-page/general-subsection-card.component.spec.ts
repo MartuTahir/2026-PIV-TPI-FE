@@ -114,7 +114,7 @@ describe('GeneralSubsectionCardComponent', () => {
       'add-subsection',
     ]);
     expect(component.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);

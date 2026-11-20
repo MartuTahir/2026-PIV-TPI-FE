@@ -28,20 +28,7 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
-        <generic-stat
-          icon="alert"
-          [label]="'admin.backoffice.home.stats.alerts.label' | t"
-          [value]="alertsState() === 'ready' ? activeAlertCount() : '—'"
-          [tone]="activeAlertCount() > 0 ? 'danger' : 'success'"
-          [hint]="
-            alertsState() === 'ready' && activeAlertCount() === 0
-              ? ('admin.backoffice.home.stats.alerts.none' | t)
-              : ''
-          "
-        />
-      </a>
-      <a class="stat" [routerLink]="riskRoute()">
+      <ng-template #riskStat>
         <generic-stat
           icon="users"
           [label]="'admin.backoffice.home.stats.risk.label' | t"
@@ -57,6 +44,24 @@
               ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
               : ('admin.backoffice.home.stats.risk.platform' | t)
           "
+        />
+      </ng-template>
+      @if (riskTarget()) {
+        <a class="stat" [routerLink]="riskRoute()" [queryParams]="riskQueryParams()">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </a>
+      } @else {
+        <div class="stat">
+          <ng-container *ngTemplateOutlet="riskStat" />
+        </div>
+      }
+      <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
+        <generic-stat
+          icon="alert"
+          [label]="'admin.backoffice.home.stats.alerts.label' | t"
+          [value]="alertsState() === 'ready' ? activeAlertCount() : '—'"
+          [tone]="activeAlertCount() > 0 ? 'danger' : 'success'"
+          [hint]="alertsState() === 'ready' ? alertsKpiHint() : ''"
         />
       </a>
       <a class="stat" [routerLink]="scopePath('/admin/reports/kpis')">
@@ -81,6 +86,17 @@
             "
             [tone]="sourcesNeedingAttention() > 0 ? 'gold' : 'success'"
             [hint]="sourcesState() === 'ready' ? dataHint() : ''"
+          />
+        </a>
+      }
+      @if (canViewAiConsumption()) {
+        <a class="stat" [routerLink]="scopePath('/admin/ai-consumption')">
+          <generic-stat
+            icon="coin"
+            [label]="'admin.backoffice.home.stats.aiCost.label' | t"
+            [value]="aiCostValue()"
+            tone="primary"
+            [hint]="aiCostHint()"
           />
         </a>
       }
@@ -110,59 +126,130 @@
                 />
               }
               @default {
-                <app-attention-queue
-                  [items]="attention().items"
-                  [hidden]="attention().hidden"
-                  [moreRoute]="scopePath('/admin/alerts')"
-                />
+                <ul class="attention-list">
+                  @if (canManageWhitelist()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span
+                          class="attention-title"
+                          [class.attention-ok]="pendingRequestsCount() === 0"
+                        >
+                          @if (pendingRequestsCount() === 0) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                            {{ 'admin.backoffice.home.attention.rows.requestsOk' | t }}
+                          } @else {
+                            {{ pendingRequestsCount() }}
+                            {{ 'admin.backoffice.home.attention.rows.requests' | t }}
+                          }
+                        </span>
+                        <span class="attention-meta">
+                          {{ pendingRequestsMeta() }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/whitelist')"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.requests' | t }}
+                      </a>
+                    </li>
+                  }
+                  <li class="attention-row">
+                    <div class="attention-copy">
+                      <span
+                        class="attention-title"
+                        [class.attention-ok]="alertsState() === 'ready' && activeAlertCount() === 0"
+                        [class.attention-error]="alertsState() === 'error'"
+                      >
+                        @if (alertsState() === 'error') {
+                          <generic-icon name="info" [size]="16" aria-hidden="true" />
+                          {{ 'homeSummary.loadError' | t }}
+                        } @else if (alertsState() === 'ready' && activeAlertCount() === 0) {
+                          <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          {{ 'admin.backoffice.home.attention.rows.alertsOk' | t }}
+                        } @else {
+                          {{ activeAlertCount() }}
+                          {{ 'admin.backoffice.home.attention.rows.alerts' | t }}
+                        }
+                      </span>
+                      <span class="attention-meta">
+                        {{ alertsSummaryMeta() }}
+                      </span>
+                    </div>
+                    <a
+                      genericButton
+                      class="attention-btn"
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="scopePath('/admin/alerts')"
+                    >
+                      {{ 'admin.backoffice.home.attention.actions.alerts' | t }}
+                    </a>
+                  </li>
+                  @if (canReadSourcesFreshness()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span
+                          class="attention-title"
+                          [class.attention-ok]="
+                            sourcesState() === 'ready' && sourcesNeedingAttention() === 0
+                          "
+                        >
+                          @if (sourcesState() === 'ready' && sourcesNeedingAttention() === 0) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                            {{ 'admin.backoffice.home.attention.rows.ingestionOk' | t }}
+                          } @else {
+                            {{ sourcesState() === 'ready' ? sourcesNeedingAttention() : '—' }}
+                            {{ 'admin.backoffice.home.attention.rows.ingestion' | t }}
+                          }
+                        </span>
+                        <span class="attention-meta">
+                          {{ 'admin.backoffice.home.attention.subtitles.ingestion' | t }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/ingestion')"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.ingestion' | t }}
+                      </a>
+                    </li>
+                  }
+                  @if (canViewAiConsumption()) {
+                    <li class="attention-row">
+                      <div class="attention-copy">
+                        <span class="attention-title" [class.attention-ok]="aiCreditsVerifiedOk()">
+                          @if (aiCreditsVerifiedOk()) {
+                            <generic-icon name="check" [size]="16" aria-hidden="true" />
+                          }
+                          {{ aiCreditsTitle() }}
+                        </span>
+                        <span class="attention-meta">
+                          {{ 'admin.backoffice.home.attention.subtitles.aiCredits' | t }}
+                        </span>
+                      </div>
+                      <a
+                        genericButton
+                        class="attention-btn"
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="scopePath('/admin/ai-consumption/credits')"
+                        [queryParams]="selectedCourse() ? { course: selectedCourse() } : null"
+                      >
+                        {{ 'admin.backoffice.home.attention.actions.aiCredits' | t }}
+                      </a>
+                    </li>
+                  }
+                </ul>
               }
             }
           </section>
-
-          @if (canReadAudit()) {
-            <section class="changes" aria-labelledby="changes-title">
-              <div class="panel-head">
-                <div class="title-row">
-                  <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-                  <app-help-hint [topic]="help.recentChanges" />
-                </div>
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="scopePath('/admin/audit')"
-                >
-                  {{ 'admin.backoffice.home.changes.link' | t }}
-                </a>
-              </div>
-              @switch (changesState()) {
-                @case ('loading') {
-                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-                }
-                @case ('error') {
-                  <ng-container
-                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
-                  />
-                }
-                @default {
-                  @if (recentChanges().length === 0) {
-                    <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
-                  } @else {
-                    <ul class="feed">
-                      @for (entry of recentChanges(); track entry.eventId) {
-                        <li>
-                          <time [attr.datetime]="entry.occurredAt">
-                            {{ entry.occurredAt | appDateTime }}
-                          </time>
-                          <span>{{ entry.label }}</span>
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-              }
-            </section>
-          }
         </generic-card>
 
         <generic-card padding="md">
@@ -222,9 +309,10 @@
                               aria-hidden="true"
                             />
                           } @else {
-                            <p class="preview-empty">
-                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
-                            </p>
+                            <div class="dashboard-empty">
+                              <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                              <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                            </div>
                           }
                         </div>
                         <span class="dashboard-action">
@@ -270,9 +358,10 @@
                               aria-hidden="true"
                             />
                           } @else {
-                            <p class="preview-empty">
-                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
-                            </p>
+                            <div class="dashboard-empty">
+                              <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                              <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                            </div>
                           }
                         </div>
                         <span class="dashboard-action">
@@ -291,7 +380,7 @@
                       class="dashboard-shortcut"
                       aria-labelledby="dashboard-accounting-title"
                       [routerLink]="scopePath('/admin/dashboards')"
-                      [queryParams]="{ tab: 'accounting' }"
+                      [queryParams]="dashboardAccountingQueryParams()"
                     >
                       <generic-card class="dashboard-tile" padding="sm">
                         <div class="dashboard-tile-content">
@@ -304,6 +393,33 @@
                                 {{ 'admin.dashboards.tabs.accounting' | t }}
                               </h4>
                             </span>
+                          </div>
+                          <div
+                            class="dashboard-preview dashboard-preview-chart-only"
+                            [attr.aria-busy]="dashboardAccountingPreviewState() === 'loading'"
+                          >
+                            @if (dashboardAccountingPreviewState() === 'loading') {
+                              <ng-container
+                                *ngTemplateOutlet="loadingBlock; context: { lines: 2 }"
+                              />
+                            } @else if (dashboardAccountingPoints().length > 0) {
+                              <generic-chart
+                                type="donut"
+                                [data]="dashboardAccountingPoints()"
+                                [height]="112"
+                                aria-describedby="dashboard-accounting-summary"
+                              />
+                              <p id="dashboard-accounting-summary" class="tpi-sr-only">
+                                @for (point of dashboardAccountingPoints(); track point.label) {
+                                  {{ point.label }}: {{ point.value }};
+                                }
+                              </p>
+                            } @else {
+                              <div class="dashboard-empty">
+                                <generic-icon name="inbox" [size]="20" aria-hidden="true" />
+                                <span>{{ 'admin.backoffice.home.dashboards.noData' | t }}</span>
+                              </div>
+                            }
                           </div>
                           <span class="dashboard-action">
                             {{ 'admin.backoffice.home.dashboards.view' | t }}
@@ -318,9 +434,112 @@
             </nav>
           </section>
         </generic-card>
+
+        <generic-card padding="md">
+          <section
+            aria-labelledby="csat-title"
+            [attr.aria-busy]="satisfactionState() === 'loading'"
+          >
+            <div class="panel-head">
+              <div class="title-row">
+                <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
+                <app-help-hint [topic]="help.courseSatisfaction" />
+              </div>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="scopePath('/admin/reports/kpis')"
+              >
+                {{ 'admin.backoffice.home.csatChart.link' | t }}
+              </a>
+              <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
+            </div>
+            @switch (satisfactionState()) {
+              @case ('loading') {
+                <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+              }
+              @case ('error') {
+                <ng-container
+                  *ngTemplateOutlet="failedBlock; context: { $implicit: reloadSatisfaction }"
+                />
+              }
+              @default {
+                @if (satisfactionRows().length === 0) {
+                  <generic-empty-state
+                    [title]="'admin.backoffice.home.csatChart.emptyTitle' | t"
+                    [description]="'admin.backoffice.home.csatChart.emptyDescription' | t"
+                  />
+                } @else {
+                  <ul class="meters">
+                    @for (row of satisfactionRows(); track row.key) {
+                      <li>
+                        <generic-progress
+                          size="sm"
+                          [label]="row.label"
+                          [tone]="row.tone"
+                          [value]="row.value"
+                          [max]="100"
+                          [showPercent]="true"
+                        />
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            }
+          </section>
+        </generic-card>
       </div>
 
       <div class="stack">
+        @if (canReadAudit()) {
+          <generic-card padding="md">
+            <section class="changes" aria-labelledby="changes-title">
+              <div class="panel-head">
+                <div class="title-row">
+                  <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+                  <app-help-hint [topic]="help.recentChanges" />
+                </div>
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="scopePath('/admin/audit')"
+                >
+                  {{ 'admin.backoffice.home.changes.link' | t }}
+                </a>
+              </div>
+              @switch (changesState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+                  />
+                }
+                @default {
+                  @if (recentChanges().length === 0) {
+                    <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+                  } @else {
+                    <ul class="feed">
+                      @for (entry of recentChanges(); track entry.eventId) {
+                        <li>
+                          <time [attr.datetime]="entry.occurredAt">
+                            {{ entry.occurredAt | appDateTime }}
+                          </time>
+                          <span>{{ entry.label }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
+            </section>
+          </generic-card>
+        }
+
         <generic-card padding="md">
           <section aria-labelledby="risk-title" [attr.aria-busy]="riskState() === 'loading'">
             <div class="panel-head">
@@ -328,9 +547,23 @@
                 <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
                 <app-help-hint [topic]="help.academicRisk" />
               </div>
-              <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
-                {{ 'admin.backoffice.home.riskChart.link' | t }}
-              </a>
+              @if (riskTarget()) {
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="riskRoute()"
+                  [queryParams]="riskQueryParams()"
+                >
+                  <!-- The teacher panel is no screen of the ADMIN: it opens the academic summary. -->
+                  {{
+                    (riskOpensSummary()
+                      ? 'admin.backoffice.home.riskChart.linkSummary'
+                      : 'admin.backoffice.home.riskChart.link'
+                    ) | t
+                  }}
+                </a>
+              }
               @if (riskState() === 'ready' && riskFacts()) {
                 <span class="meta sub" role="status">{{ riskFacts() }}</span>
               }
@@ -401,8 +634,8 @@
                               [hint]="row.hint"
                             />
                           </ng-template>
-                          @if (isPlatformView() && !canOpenPlatformPanel()) {
-                            <!-- Without the platform panel (#1716) the level is read, not opened. -->
+                          @if (!riskTarget()) {
+                            <!-- Without permission or platform panel (#1716) the level is read, not opened. -->
                             <div class="risk-level">
                               <ng-container *ngTemplateOutlet="levelStat" />
                             </div>
@@ -410,7 +643,7 @@
                             <a
                               class="risk-level"
                               [routerLink]="riskRoute()"
-                              [queryParams]="{ risk: row.level }"
+                              [queryParams]="riskLevelQueryParams(row.level)"
                               [attr.aria-label]="row.linkLabel"
                             >
                               <ng-container *ngTemplateOutlet="levelStat" />
@@ -470,62 +703,6 @@
         </generic-card>
 
         <div class="pair">
-          <generic-card padding="md">
-            <section
-              aria-labelledby="csat-title"
-              [attr.aria-busy]="satisfactionState() === 'loading'"
-            >
-              <div class="panel-head">
-                <div class="title-row">
-                  <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
-                  <app-help-hint [topic]="help.courseSatisfaction" />
-                </div>
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="scopePath('/admin/reports/kpis')"
-                >
-                  {{ 'admin.backoffice.home.csatChart.link' | t }}
-                </a>
-                <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
-              </div>
-              @switch (satisfactionState()) {
-                @case ('loading') {
-                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
-                }
-                @case ('error') {
-                  <ng-container
-                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadSatisfaction }"
-                  />
-                }
-                @default {
-                  @if (satisfactionRows().length === 0) {
-                    <generic-empty-state
-                      [title]="'admin.backoffice.home.csatChart.emptyTitle' | t"
-                      [description]="'admin.backoffice.home.csatChart.emptyDescription' | t"
-                    />
-                  } @else {
-                    <ul class="meters">
-                      @for (row of satisfactionRows(); track row.key) {
-                        <li>
-                          <generic-progress
-                            size="sm"
-                            [label]="row.label"
-                            [tone]="row.tone"
-                            [value]="row.value"
-                            [max]="100"
-                            [showPercent]="true"
-                          />
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-              }
-            </section>
-          </generic-card>
-
           @if (canReadSourcesFreshness()) {
             <generic-card padding="md">
               <section

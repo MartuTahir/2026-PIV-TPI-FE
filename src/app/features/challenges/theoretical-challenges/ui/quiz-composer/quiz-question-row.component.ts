@@ -15,7 +15,9 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericInput,
+  GenericMenuItem,
   GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -35,10 +37,11 @@ const CUSTOM_POINTS_MARK = '✎';
  */
 @Component({
   selector: 'li[app-quiz-question-row]',
-  imports: [GenericBadge, GenericButton, GenericInput, GenericSelect, TPipe],
+  imports: [GenericBadge, GenericButton, GenericDropdown, GenericInput, GenericSelect, TPipe],
   templateUrl: './quiz-question-row.component.html',
   styleUrl: './quiz-question-row.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-menu]': 'menuLayout()' },
 })
 export class QuizQuestionRowComponent {
   private readonly i18n = inject(I18nPort);
@@ -64,6 +67,50 @@ export class QuizQuestionRowComponent {
   readonly edit = output<void>();
 
   readonly remove = output<void>();
+
+  /**
+   * The new challenge wizard's row (Figma 2.8b): the type and categories as one line, the points
+   * beside «Puntos», and the lock, the order and the edit in a ⋮ menu instead of their own buttons.
+   */
+  readonly menuLayout = input(false);
+
+  /** Whether the question is the last one, so the menu does not offer to move it down. */
+  readonly last = input(false);
+
+  /** The menu moved the question one place up (-1) or down (1). */
+  readonly move = output<-1 | 1>();
+
+  /** «Tipo · Categoría · …», the line under the statement in the menu layout. */
+  readonly metaLine = computed(() =>
+    [this.row().typeLabel, ...(this.row().categories ?? [])].join(' · '),
+  );
+
+  /** The entries of the ⋮ menu, in the order Figma's menu lists them. */
+  readonly menuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const current = this.row();
+    return [
+      { id: 'edit', label: this.i18n.t('myQuiz.actions.edit') },
+      {
+        id: 'lock',
+        label: this.i18n.t(
+          current.locked ? 'myQuiz.wizard.unlockPoints' : 'myQuiz.wizard.lockPoints',
+        ),
+      },
+      { id: 'up', label: this.i18n.t('myQuiz.wizard.moveUp'), disabled: current.position === 1 },
+      { id: 'down', label: this.i18n.t('myQuiz.wizard.moveDown'), disabled: this.last() },
+      { id: 'remove', label: this.i18n.t('myQuiz.actions.remove'), danger: true },
+    ];
+  });
+
+  /** Runs the entry picked in the ⋮ menu. */
+  onMenuSelect(item: GenericMenuItem): void {
+    if (item.id === 'edit') this.edit.emit();
+    else if (item.id === 'lock') this.lockToggle.emit();
+    else if (item.id === 'up') this.move.emit(-1);
+    else if (item.id === 'down') this.move.emit(1);
+    else if (item.id === 'remove') this.remove.emit();
+  }
 
   /** Whether «Personalizado» is picked and its field is open under the select. */
   readonly customOpen = signal(false);
