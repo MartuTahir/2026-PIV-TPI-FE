@@ -29096,6 +29096,31 @@
       "gradeLabel": "Nota",
       "studentSees": "O aluno vê",
       "feedbackLabel": "Devolutiva"
+    },
+    "keyTerms": {
+      "open": "Ajustar termos-chave",
+      "loading": "Carregando os termos-chave…",
+      "ownHint": "São os termos que você salvou para esta pergunta. Valem para todas as respostas e ficam no banco.",
+      "suggestedHint": "São os termos que a correção usou. Remova os que não importam, adicione os que faltam e seus sinônimos: valem para todas as respostas desta pergunta.",
+      "empty": "Não há termos. Adicione os que a resposta precisa nomear.",
+      "listLabel": "Termos-chave",
+      "synonymsLabel": "Sinônimos de {{ term }}",
+      "remove": "Remover",
+      "removeTermLabel": "Remover o termo {{ term }}",
+      "removeSynonymLabel": "Remover o sinônimo {{ synonym }} de {{ term }}",
+      "synonymLabel": "Sinônimo de {{ term }}",
+      "synonymPlaceholder": "Outra palavra que conta igual",
+      "addSynonym": "Adicionar sinônimo",
+      "termLabel": "Novo termo",
+      "termPlaceholder": "Ex.: interceptor",
+      "addTerm": "Adicionar termo",
+      "limit": "Você chegou ao máximo de 50 termos.",
+      "errorTitle": "Não foi possível salvar os termos",
+      "apply": "Aplicar a todas as respostas",
+      "cancel": "Cancelar",
+      "readError": "Não foi possível ler os termos salvos. Você pode editar os da correção.",
+      "saveError": "Verifique a conexão e tente novamente.",
+      "saved": "Termos salvos. {{ count }} respostas pendentes são corrigidas de novo com eles."
     }
   },
   "roscoCreator": {

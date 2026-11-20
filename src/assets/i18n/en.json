@@ -29096,6 +29096,31 @@
       "gradeLabel": "Grade",
       "studentSees": "The student sees it",
       "feedbackLabel": "Feedback"
+    },
+    "keyTerms": {
+      "open": "Adjust key terms",
+      "loading": "Loading the key terms…",
+      "ownHint": "These are the terms you saved for this question. They apply to all its answers and stay in the bank.",
+      "suggestedHint": "These are the terms the correction used. Remove the ones that do not matter, add the missing ones and their synonyms: they apply to every answer to this question.",
+      "empty": "There are no terms. Add the ones the answer must name.",
+      "listLabel": "Key terms",
+      "synonymsLabel": "Synonyms of {{ term }}",
+      "remove": "Remove",
+      "removeTermLabel": "Remove the term {{ term }}",
+      "removeSynonymLabel": "Remove the synonym {{ synonym }} of {{ term }}",
+      "synonymLabel": "Synonym of {{ term }}",
+      "synonymPlaceholder": "Another word that counts the same",
+      "addSynonym": "Add synonym",
+      "termLabel": "New term",
+      "termPlaceholder": "E.g.: interceptor",
+      "addTerm": "Add term",
+      "limit": "You reached the maximum of 50 terms.",
+      "errorTitle": "The terms could not be saved",
+      "apply": "Apply to every answer",
+      "cancel": "Cancel",
+      "readError": "The saved terms could not be read. You can edit the ones of the correction.",
+      "saveError": "Check your connection and try again.",
+      "saved": "Terms saved. {{ count }} pending answers are corrected again with them."
     }
   },
   "roscoCreator": {
