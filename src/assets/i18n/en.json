@@ -21389,7 +21389,8 @@
         },
         "links": {
           "courseGit": "Link the course's GitHub",
-          "professorGit": "Link my GitHub account"
+          "professorGit": "Link my GitHub account",
+          "practicalEditor": "Open the practical challenge editor"
         },
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",

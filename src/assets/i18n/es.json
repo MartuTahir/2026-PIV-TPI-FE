@@ -21389,7 +21389,8 @@
         },
         "links": {
           "courseGit": "Vincular GitHub del curso",
-          "professorGit": "Vincular mi cuenta de GitHub"
+          "professorGit": "Vincular mi cuenta de GitHub",
+          "practicalEditor": "Abrir el editor del práctico"
         },
         "goToCourse": "Ir al curso",
         "leaveTitle": "¿Cerrar la importación?",
