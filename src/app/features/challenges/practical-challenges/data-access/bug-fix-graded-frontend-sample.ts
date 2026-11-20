@@ -105,6 +105,25 @@ export function fitSampleToComposition(
 }
 
 /**
+ * Adds the suite of the frontend a draft grades to a sample's grading file, rescaling the sample's suites so the total
+ * stays 100. The suite is rebuilt from the private Vitest files under the frontend's tests folder, as
+ * {@link fitSampleToComposition} does, rather than carried over from the draft: the sample replaces every suite of the
+ * draft, and the files are the source of truth the Sandbox selects from. A draft that grades no frontend leaves the
+ * grading text unchanged.
+ *
+ * @param draft the files of the draft
+ * @param grading the grading file text of the sample
+ * @returns the grading text with the frontend suite when the draft grades one
+ */
+export function withDraftFrontendSuite(
+  draft: readonly WorkspaceFileDto[],
+  grading: string,
+): string {
+  const vitestFiles = gradedVitestFiles(draft, draft);
+  return vitestFiles.length > 0 ? withFrontendSuite(grading, vitestFiles) : grading;
+}
+
+/**
  * The private Vitest files of the frontend the draft grades, relative to the tests folder of its component, which is
  * how the runner names them; none when the draft grades no frontend.
  */
