@@ -267,6 +267,30 @@ describe('EconomyInventoryComponent', () => {
       expect(selection).not.toHaveBeenCalled();
     });
 
+    it('lets the slot go and closes the menu with a click elsewhere on the page', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      expect(menu()).not.toBeNull();
+
+      document.body.click();
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('keeps the slot and the menu when the click lands on this screen', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      host.querySelector<HTMLElement>('.panel-heading')?.click();
+      await settle();
+
+      expect(menu()).not.toBeNull();
+      expect(host.querySelector('.drop.chosen')).not.toBeNull();
+    });
+
     it('says nothing fits when no available item goes in the row', async () => {
       show({
         ...course,
