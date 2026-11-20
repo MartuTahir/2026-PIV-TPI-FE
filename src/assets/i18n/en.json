@@ -46569,7 +46569,14 @@
         "buyInExactLabel": "Exact amount",
         "buyInRangeHint": "Allowed: {{ range }} coins.",
         "buyButton": "Buy chips",
-        "buying": "Buying chips…"
+        "buying": "Buying chips…",
+        "walletBalance": "You have {{ coins }} in this course.",
+        "insufficientBalance": "Not enough coins: you need at least {{ min }} to enter this room.",
+        "clamped": {
+          "min": "Adjusted to {{ amount }}, the room minimum.",
+          "max": "Adjusted to {{ amount }}, the room maximum.",
+          "balance": "Adjusted to {{ amount }}, what you have in your wallet."
+        }
       },
       "waiting": {
         "title": "Preparing your chips…",
@@ -46634,6 +46641,8 @@
         "description": "Your session is active and your chips are ready. The game table will be available shortly."
       },
       "savedPlays": {
+        "soonTitle": "Coming soon",
+        "soonDescription": "Soon you will be able to save your plays and repeat them in one tap.",
         "title": "My plays",
         "nameLabel": "Save current play",
         "namePlaceholder": "e.g. Safe dozens",
@@ -46732,6 +46741,10 @@
         "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
         "disabledTooltip": "This bet type is not enabled in this room.",
         "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
+      },
+      "layout": {
+        "hideBoard": "Hide board",
+        "showBoard": "Show board"
       },
       "controls": {
         "chipRack": "Chip denomination selector",

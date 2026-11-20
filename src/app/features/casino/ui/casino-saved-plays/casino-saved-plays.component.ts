@@ -63,6 +63,8 @@ export class CasinoSavedPlaysComponent {
   readonly busy = input(false);
   readonly loading = input(false);
   readonly error = input('');
+  /** The endpoint is not deployed yet: show "Disponible pronto" instead of the form and list. */
+  readonly unavailable = input(false);
 
   readonly save = output<string>();
   readonly apply = output<CasinoSavedPlay>();

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { BlackjackGameComponent } from '../../games/blackjack/blackjack-game.component';
 import { RouletteGameComponent } from '../../games/roulette/roulette-game.component';
@@ -21,6 +22,7 @@ import { CasinoPlayPageComponent } from './casino-play-page.component';
 })
 class RouletteGameStubComponent {
   readonly courseId = input<string>();
+  readonly interrupted = input(false);
   readonly room = input<unknown>();
   readonly session = input<unknown>();
   readonly chipsChange = output<number>();
@@ -91,9 +93,19 @@ describe('CasinoPlayPageComponent', () => {
   let fixture: ComponentFixture<CasinoPlayPageComponent>;
   let http: HttpTestingController;
 
-  function mount(): HTMLElement {
+  /** `walletCoins`: the course balance the topbar reads; null while it is unknown. */
+  function mount(walletCoins: number | null = null): HTMLElement {
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AccountingService,
+          useValue: {
+            userAccounting: {
+              hasValue: (): boolean => walletCoins !== null,
+              value: (): unknown => ({ courses: [{ courseId: 'COURSE_1', coins: walletCoins }] }),
+            },
+          },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -320,5 +332,81 @@ describe('CasinoPlayPageComponent', () => {
     clickButton('Probar con otro monto');
     fixture.detectChanges();
     expect(host.textContent).toContain('Comprá tus fichas para empezar');
+  });
+
+  async function openLobby(walletCoins: number | null = null): Promise<HTMLElement> {
+    const host = mount(walletCoins);
+    http.expectOne(`${BASE}/rooms/9`).flush(ROULETTE_ROOM);
+    http.expectOne(`${BASE}/sessions`).flush({
+      content: [],
+      page: { size: 20, number: 0, total_elements: 0, total_pages: 0 },
+    });
+    await settle();
+    return host;
+  }
+
+  function typeBuyIn(host: HTMLElement, raw: string): HTMLInputElement {
+    const input = host.querySelector<HTMLInputElement>('.buy-in-input-row input')!;
+    input.value = raw;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    return input;
+  }
+
+  it('shows the course wallet balance and caps the buy-in at it (A6)', async () => {
+    const host = await openLobby(80);
+
+    expect(host.textContent).toContain('Tenés 80 monedas en este curso.');
+    expect(typeBuyIn(host, '150').value).toBe('80');
+    expect(host.textContent).toContain('Ajustamos a 80, lo que tenés en tu billetera.');
+  });
+
+  it('treats a balance that is not a number as unknown and keeps the room limits (A6)', async () => {
+    const host = await openLobby(Number.NaN);
+
+    expect(host.textContent).not.toContain('Tenés');
+    expect(host.textContent).toContain('Permitido: 20 a 200 monedas.');
+  });
+
+  it('disables "Comprar fichas" with the reason when the wallet cannot cover the minimum (A6)', async () => {
+    const host = await openLobby(5);
+
+    expect(host.textContent).toContain('necesitás al menos 20 monedas');
+    const buyBtn = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Comprar fichas'),
+    )!;
+    expect(buyBtn.disabled).toBe(true);
+  });
+
+  it('says why the exact amount was adjusted to the room limits (A7)', async () => {
+    const host = await openLobby();
+
+    expect(typeBuyIn(host, '5').value).toBe('20');
+    expect(host.textContent).toContain('Ajustamos a 20, el mínimo de la sala.');
+    expect(typeBuyIn(host, '999').value).toBe('200');
+    expect(host.textContent).toContain('Ajustamos a 200, el máximo de la sala.');
+  });
+
+  it('speaks in coins in the lobby and offers a single way back (A8, A9)', async () => {
+    const host = await openLobby();
+
+    expect(host.querySelector('generic-slider')?.textContent).toContain('20 monedas');
+    expect(host.textContent).not.toContain('Volver a las salas');
+    expect(host.textContent).toContain('Detalle de la sala');
+  });
+
+  it('switches the page to the full-height game mode while the table is active (A3)', async () => {
+    const host = mount();
+    http.expectOne(`${BASE}/rooms/9`).flush(ROULETTE_ROOM);
+    http.expectOne(`${BASE}/sessions`).flush({
+      content: [wireSession({ status: 'ACTIVE' })],
+      page: { size: 20, number: 0, total_elements: 1, total_pages: 1 },
+    });
+    await settle();
+
+    expect(host.hasAttribute('data-shell-fullbleed')).toBe(true);
+    expect(host.querySelector('.game-band app-casino-play-hud')).not.toBeNull();
   });
 });

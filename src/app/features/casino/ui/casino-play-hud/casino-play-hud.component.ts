@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -80,9 +81,15 @@ export class CasinoPlayHudComponent {
   readonly showIdentity = input(true);
 
   readonly cashOut = output<void>();
+  /** True while the rules drawer or the cash-out confirmation covers the table. */
+  readonly dialogOpenChange = output<boolean>();
 
   protected readonly rulesOpen = signal(false);
   protected readonly confirmCashOutOpen = signal(false);
+
+  constructor() {
+    effect(() => this.dialogOpenChange.emit(this.rulesOpen() || this.confirmCashOutOpen()));
+  }
 
   protected readonly gameKey = computed(() => enumKey(this.room().game));
   protected readonly locale = computed(() => this.i18n.locale());
