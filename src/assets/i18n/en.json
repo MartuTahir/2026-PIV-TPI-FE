@@ -27229,6 +27229,7 @@
         },
         "notReady": "You can tick it once it is ready.",
         "opError": "We could not complete the action on the source. Try again.",
+        "findingMaterial": "Looking for the material…",
         "note": "Note",
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",

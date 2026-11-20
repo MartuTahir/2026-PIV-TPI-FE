@@ -12,6 +12,11 @@
       </generic-button>
     </generic-callout>
   }
+  @if (materialBusy()) {
+    <generic-callout tone="info" density="compact" [live]="true">
+      {{ 'courses.notebook.sources.findingMaterial' | t }}
+    </generic-callout>
+  }
   @if (sourceActionFailed()) {
     <generic-callout tone="danger" density="compact" [live]="true">
       {{ 'courses.notebook.sources.opError' | t }}

@@ -1,4 +1,7 @@
-import { Observable, concatMap, first, from, map } from 'rxjs';
+import { Observable, concatMap, first, forkJoin, from, map } from 'rxjs';
+
+/** Sections read at once: a few in parallel, so the last of many is not a long wait. */
+const MATERIAL_BATCH = 3;
 
 /**
  * Finding the section of a course source, so its viewer can open it. Courses answers a student
@@ -34,8 +37,8 @@ export function materialSectionOrder(
 }
 
 /**
- * The section that holds a content, reading one section at a time and stopping at the first that
- * has it, so a click costs one or two reads in the usual case.
+ * The section that holds a content, reading the sections a few at a time, in order, and stopping
+ * at the first batch that has it, so a click costs one batch in the usual case.
  * @param order the sections to read, in order
  * @param read reads the contents of one section
  * @param contentId the content of the source
@@ -46,10 +49,17 @@ export function findMaterialSection(
   read: (sectionId: string) => Observable<readonly { readonly id: string }[]>,
   contentId: string,
 ): Observable<string | null> {
-  return from(order).pipe(
-    concatMap(sectionId =>
-      read(sectionId).pipe(
-        map(contents => (contents.some(content => content.id === contentId) ? sectionId : null)),
+  const batches: string[][] = [];
+  for (let start = 0; start < order.length; start += MATERIAL_BATCH) {
+    batches.push(order.slice(start, start + MATERIAL_BATCH));
+  }
+  return from(batches).pipe(
+    concatMap(batch =>
+      forkJoin(batch.map(sectionId => read(sectionId))).pipe(
+        map(
+          read =>
+            batch.find((_, index) => read[index].some(content => content.id === contentId)) ?? null,
+        ),
       ),
     ),
     first((sectionId): sectionId is string => sectionId !== null, null),

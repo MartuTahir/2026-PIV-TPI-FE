@@ -27229,6 +27229,7 @@
         },
         "notReady": "Cuando esté lista podrás tildarla.",
         "opError": "No pudimos completar la acción sobre la fuente. Probá de nuevo.",
+        "findingMaterial": "Buscando el material…",
         "note": "Nota",
         "noteAria": "Escribir una nota como fuente propia",
         "editNote": "Abrir nota",

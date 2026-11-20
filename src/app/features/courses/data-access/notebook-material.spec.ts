@@ -41,10 +41,11 @@ describe('findMaterialSection', () => {
     };
   }
 
-  it('stops at the first section that holds the content', async () => {
+  it('reads three sections at a time and stops at the batch that holds the content', async () => {
     const { read, reads } = reader();
-    expect(await firstValueFrom(findMaterialSection(['s1', 's2', 's3'], read, 'c'))).toBe('s2');
-    expect(reads).toEqual(['s1', 's2']);
+    const order = ['s1', 's2', 's3', 's4', 's5'];
+    expect(await firstValueFrom(findMaterialSection(order, read, 'c'))).toBe('s2');
+    expect(reads).toEqual(['s1', 's2', 's3']);
   });
 
   it('tries the other sections when the one titled as the unit does not hold it', async () => {
@@ -54,8 +55,10 @@ describe('findMaterialSection', () => {
 
   it('says none when no section holds it, or there is none to read', async () => {
     const { read, reads } = reader();
-    expect(await firstValueFrom(findMaterialSection(['s1', 's3'], read, 'z'))).toBeNull();
-    expect(reads).toEqual(['s1', 's3']);
+    expect(
+      await firstValueFrom(findMaterialSection(['s1', 's3', 's2', 's4'], read, 'z')),
+    ).toBeNull();
+    expect(reads).toEqual(['s1', 's3', 's2', 's4']);
     expect(await firstValueFrom(findMaterialSection([], read, 'a'))).toBeNull();
   });
 

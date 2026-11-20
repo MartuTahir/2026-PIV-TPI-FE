@@ -45,10 +45,13 @@ export function labelNameProblem(
   const clean = name.trim();
   if (!clean) return 'empty';
   if (clean.length > NOTEBOOK_LABEL_NAME_MAX) return 'tooLong';
-  const taken = labels.some(
-    label => label.id !== exceptId && label.name.trim().toLowerCase() === clean.toLowerCase(),
-  );
+  const taken = labels.some(label => label.id !== exceptId && sameName(label.name, clean));
   return taken ? 'duplicate' : null;
+}
+
+/** Two label names are the same one, case and spaces aside, as the backend compares them. */
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 /** A rename the student confirmed. */
@@ -137,12 +140,15 @@ export class NotebookLabelsModalComponent {
       const labels = this.labels();
       untracked(() => {
         const created = this.sentNew();
-        if (created !== null && labels.some(label => label.name === created)) {
+        if (created !== null && labels.some(label => sameName(label.name, created))) {
           this.sentNew.set(null);
-          if (this.newName().trim() === created) this.newName.set('');
+          if (sameName(this.newName(), created)) this.newName.set('');
         }
         const rename = this.sentRename();
-        if (rename && labels.some(label => label.id === rename.id && label.name === rename.name)) {
+        if (
+          rename &&
+          labels.some(label => label.id === rename.id && sameName(label.name, rename.name))
+        ) {
           this.sentRename.set(null);
           if (this.editingId() === rename.id) this.editingId.set(null);
         }

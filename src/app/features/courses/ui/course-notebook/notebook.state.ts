@@ -192,7 +192,10 @@ export class NotebookState {
    * chat keeps "Pensando…" and the page reads the history until the answer shows up there.
    */
   readonly awaitingTurn = signal(false);
-  /** The messages already in the history at the 409: only a newer pair is the awaited turn. */
+  /**
+   * The answers already in the history at the 409: only a newer answer ends the wait. The question
+   * itself may already be stored (a retry after a failed send), so it is not left out.
+   */
   private seenAtTurn: ReadonlySet<string> = new Set();
   /**
    * The counter comes from `GET /` (`usage`, or an own key): a history, which still sends the
@@ -348,7 +351,11 @@ export class NotebookState {
     this.failure.set(null);
     this.sending.set(true);
     this.awaitingTurn.set(true);
-    this.seenAtTurn = new Set(this.messages().map(message => message.id));
+    this.seenAtTurn = new Set(
+      this.messages()
+        .filter(message => message.role === 'agent')
+        .map(message => message.id),
+    );
   }
 
   /** The checklist of the conversation now on screen, kept apart from the other ones. */
@@ -490,8 +497,8 @@ export class NotebookState {
 }
 
 /**
- * Whether the history has the question with an answer after it: the awaited turn is done. Only
- * messages that were not there at the 409 count, so an older identical question is not it.
+ * Whether the history has the question with an answer after it: the awaited turn is done. Only an
+ * answer that was not there at the 409 counts, so an older identical pair is not it.
  */
 function answered(
   messages: readonly AgentChatMessage[],
@@ -500,9 +507,7 @@ function answered(
 ): boolean {
   let asked = -1;
   messages.forEach((message, index) => {
-    if (message.role === 'student' && !seen.has(message.id) && message.text.trim() === text) {
-      asked = index;
-    }
+    if (message.role === 'student' && message.text.trim() === text) asked = index;
   });
   return (
     asked >= 0 &&

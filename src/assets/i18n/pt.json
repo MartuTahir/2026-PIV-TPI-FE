@@ -27228,6 +27228,7 @@
         },
         "notReady": "Quando estiver pronta você poderá marcá-la.",
         "opError": "Não conseguimos concluir a ação na fonte. Tente de novo.",
+        "findingMaterial": "Procurando o material…",
         "note": "Nota",
         "noteAria": "Escrever uma nota como fonte própria",
         "editNote": "Abrir nota",

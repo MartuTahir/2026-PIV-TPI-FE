@@ -290,8 +290,8 @@ export class CourseNotebookPageComponent {
   protected readonly deleting = signal<NotebookSource | null>(null);
   protected readonly deleteOpen = signal(false);
   protected readonly sourceActionFailed = signal(false);
-  /** "Ver material" is looking the section up: a second click waits for it. */
-  private materialBusy = false;
+  /** "Ver material" is looking the section up: the page says so, and a second click waits. */
+  protected readonly materialBusy = signal(false);
   /** The section found for each content of the course on screen, so it is looked up once. */
   private readonly materialSections = new Map<string, string>();
 
@@ -599,7 +599,7 @@ export class CourseNotebookPageComponent {
    */
   private viewMaterial(source: NotebookSource): void {
     const contentId = source.contentId;
-    if (!contentId || this.materialBusy) return;
+    if (!contentId || this.materialBusy()) return;
     const known = this.materialSections.get(contentId);
     if (known) {
       this.openMaterial(contentId, known);
@@ -610,7 +610,7 @@ export class CourseNotebookPageComponent {
       this.contents
         .readContentsBySection(cohortId, [sectionId])
         .pipe(map(bySection => bySection[sectionId] ?? []));
-    this.materialBusy = true;
+    this.materialBusy.set(true);
     this.sections
       .getAllActiveSections(cohortId)
       .pipe(
@@ -621,7 +621,7 @@ export class CourseNotebookPageComponent {
       )
       .subscribe({
         next: sectionId => {
-          this.materialBusy = false;
+          this.materialBusy.set(false);
           if (sectionId && cohortId === this.cohortId()) {
             this.materialSections.set(contentId, sectionId);
           }
@@ -629,7 +629,7 @@ export class CourseNotebookPageComponent {
         },
         // Without the section the viewer would not find a file of a unit: say it here instead.
         error: () => {
-          this.materialBusy = false;
+          this.materialBusy.set(false);
           this.sourceActionFailed.set(true);
         },
       });
@@ -1179,10 +1179,18 @@ export class CourseNotebookPageComponent {
   protected restoreSettings(everywhere: boolean): void {
     const cohortId = this.cohortId();
     const conversationId = this.conversationId() || undefined;
+    // A conversation that inherits the default has no profile of its own to drop.
+    const ownProfile = this.profileRef.value()?.source === 'conversation';
     const drops = [
-      ...(conversationId ? [this.service.resetProfile(cohortId, conversationId)] : []),
+      ...(conversationId && ownProfile
+        ? [this.service.resetProfile(cohortId, conversationId)]
+        : []),
       ...(everywhere || !conversationId ? [this.service.resetProfile(cohortId)] : []),
     ];
+    if (drops.length === 0) {
+      this.settingsOpen.set(false);
+      return;
+    }
     this.settingsBusy.set(true);
     this.settingsError.set(null);
     concat(...drops)

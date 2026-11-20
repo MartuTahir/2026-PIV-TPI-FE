@@ -112,6 +112,15 @@ describe('NotebookLabelsModalComponent', () => {
     expect(input().value).toBe('');
   });
 
+  it('clears the name also when the backend writes it another way', () => {
+    render();
+    type('final');
+    button('Crear')?.click();
+    fixture.componentRef.setInput('labels', [...labels, { id: 'l3', name: 'Final', color: null }]);
+    fixture.detectChanges();
+    expect(input().value).toBe('');
+  });
+
   it('renames a label in its row', () => {
     render();
     const renamed: NotebookLabelRename[] = [];

@@ -470,6 +470,17 @@ describe('NotebookState awaiting a turn in progress', () => {
     expect(state.sending()).toBe(false);
   });
 
+  it('ends the wait when the question was already stored before the 409', () => {
+    const state = ready();
+    state.begin();
+    // A failed first send was stored by the server; the retry gets TURN_IN_PROGRESS.
+    state.load(chat([said('q1', 'student', 'Hola')]));
+    state.awaitTurn();
+    state.load(chat([said('q1', 'student', 'Hola'), said('a1', 'agent', 'Respuesta')]));
+    expect(state.awaitingTurn()).toBe(false);
+    expect(state.sending()).toBe(false);
+  });
+
   it('stops waiting when it is cancelled, fails or the conversation changes', () => {
     const state = ready();
     state.begin();
