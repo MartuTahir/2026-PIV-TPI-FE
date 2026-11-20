@@ -17,10 +17,9 @@ never invents payload shapes that the backend does not write.
 
 The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-11-19-evidence-process-tabs-design.md`).
 
-- **Explorar proceso** is the attempt step by step: the signal notice, the stat band and the trail. The band's
-  second figure is the **AI spend** (tokens, steps and turns used of the limit, with the limit as the stat bar)
-  when the attempt used AI, else the captured activity. The evidence summary chart left this tab: the trail
-  and Origen y proceso tell the same.
+- **Explorar proceso** is the attempt step by step: the signal notice, the stat band and the trail. The band
+  keeps its captured activity; the AI spend lives in Origen y proceso only. The evidence summary chart left
+  this tab: the trail and Origen y proceso tell the same.
 - **One row per AI turn.** A turn is the row of the request that opened it, named by the student's question
   (`questionPreview` of the AI usage read) and qualified by its steps, tools and edits. There is no expand
   button: the other events of the turn only show as rows when a flag or a mark reveals one of them, or when a
@@ -30,7 +29,9 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
   visible caption ("Dentro de Tutor IA") sits above the chips, with a hint on how the tutor rows group.
 - **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
   directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
-  `generic-disclosure` ("Datos del pedido").
+  `generic-disclosure` ("Datos del pedido"). "Ver la salida" of a command opens that output event in the
+  inspector, which then offers **Volver** to the turn it came from (`detailTrail` of the timeline; a click on
+  a row starts over). An output that is not loaded is asked to the page, which finds it in the process.
 - **Origen y proceso** is the whole attempt in figures: two panels side by side, stretched to the same height
   (`app-evidence-origin-overview`), and the build-up of the code below them at full width. The overview reads
   the AI usage, the usage profile (only with AI activity) and the provenance once each and hands them down.
@@ -45,8 +46,9 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
     (each turn is a row of the process) and the app exits table (each exit is in the process).
   - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend is
     behind the "i" and the chart no longer shades the absences.
-  - The review uses the whole width of the screen while it shows the evidence (`main-layout` lifts the
-    reading width for `app-evidence-panel-page`).
+  - The review is wider while it shows the evidence: `main-layout` caps it at `max(1600px, 92%)` for
+    `app-evidence-panel-page` instead of the 1600px reading width. The tabs of the panel name themselves, so
+    their titles are for screen readers only and their description is one quiet line.
   - **Chart workaround.** `@2026-p4-fe/ui` 0.21.0 declares only its CSS as `sideEffects`, so the bundler drops
     the `use([...])` of its time-chart engine and ECharts has no renderer (`Renderer 'undefined' is not
 imported`). `evidence-chart-engine.ts` registers the series, components and SVG renderer the chart uses
