@@ -115,7 +115,7 @@ export class CreditEconomyV2Service {
    * `GET /market/pools` (PROPOSED in credit-economy 0.9.0, tpi-llm#506): one page of the Market B8
    * pools of the cohort, for an active teacher (read-only too) or the ADMIN, with `llm.budget.read`.
    * The body is left as sent: `creditMarketPoolDetailOf` checks its shape before anything is
-   * shown, so a contract that changes leaves the detail pending instead of breaking the screen.
+   * shown, so an unexpected shape can be reported as a retryable failure.
    */
   marketPoolsResource(scope: () => CreditMarketPoolsScope | undefined): HttpResourceRef<unknown> {
     return this.http.resource<unknown>(() => {

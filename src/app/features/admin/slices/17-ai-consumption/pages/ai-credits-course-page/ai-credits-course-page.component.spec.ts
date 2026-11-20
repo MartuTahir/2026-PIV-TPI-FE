@@ -44,7 +44,12 @@ describe('AiCreditsCoursePageComponent', () => {
         provideFakeI18n(dictionary),
         provideSystemSettingsTesting(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability !== 'readCourseCreditFunding',
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: route ?? { snapshot: { queryParamMap: convertToParamMap(query) } },

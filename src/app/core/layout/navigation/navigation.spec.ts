@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SECTIONS } from './backoffice-catalog';
+import { SECTIONS, GROUPS } from './backoffice-catalog';
 
 import {
   backofficeNavigation,
@@ -30,6 +30,23 @@ describe('shell navigation', () => {
     );
     expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set');
     expect(navigation.primary.map(item => item.path)).not.toContain('/admin/llm/golden-set/cases');
+  });
+
+  it('adds the student keys tab after calibration, with the models capability', () => {
+    const ai = GROUPS.find(group => group.id === 'ai');
+
+    expect(ai?.sections.map(section => section.id)).toEqual([
+      'providers',
+      'models',
+      'calibration',
+      'student-keys',
+    ]);
+    expect(ai?.sections.at(-1)).toEqual({
+      id: 'student-keys',
+      labelKey: 'admin.backoffice.sections.studentKeys',
+      route: '/admin/llm/student-keys',
+      capability: 'viewAiModels',
+    });
   });
 
   it('picks the most privileged role of the session', () => {

@@ -196,6 +196,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(first.request.params.get('student_id')).toBe(student.student_id);
     expect(first.request.params.get('view')).toBe('MOVEMENTS');
     expect(first.request.params.get('limit')).toBe('100');
+    expect(text()).toContain('Asignación del docente');
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
     await historyRead(
       historyPage([
         movement('2', 'CREDIT', '5000', { source: 'MARKET' }),
@@ -261,6 +263,41 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     tick();
     expect(text()).not.toContain('PRIVATE');
     expect(host().querySelector('app-error-state')).not.toBeNull();
+  });
+
+  it('merges a fresh first page after a balance change and keeps it if the next refresh fails', async () => {
+    const previous = movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' });
+    await load(student, [previous]);
+    const page = fixture.componentInstance;
+
+    page.refreshDetail();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === DETAIL)
+      .flush({
+        ...student,
+        balance: { ...student.balance, available: amount('41990') },
+      });
+    const newest = movement('2', 'DEBIT', '10', { domain: 'tutor' });
+    const refresh = await historyRead(historyPage([newest, previous], 'unused-cursor'));
+    expect(refresh.request.params.has('cursor')).toBe(false);
+    expect(refresh.request.params.get('student_id')).toBe(student.student_id);
+    http.expectNone(r => r.url === HISTORY);
+    expect(page.movements().map(item => item.id)).toEqual(['2', '1']);
+
+    page.refreshDetail();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === DETAIL)
+      .flush({
+        ...student,
+        balance: { ...student.balance, available: amount('41980') },
+      });
+    await flushMicrotasks();
+    http.expectOne(r => r.url === HISTORY).flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(page.movements().map(item => item.id)).toEqual(['2', '1']);
+    expect(host().querySelector('.history .body generic-callout')).not.toBeNull();
   });
 
   it('keeps the movements when a new read of the history fails, and offers a retry', async () => {

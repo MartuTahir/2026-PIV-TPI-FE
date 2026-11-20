@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 import { GenericListItem, type GenericIconName } from '@2026-p4-fe/ui';
 
@@ -54,16 +62,24 @@ export class CreditMovementListComponent {
   /** Heading level of each day, under the section title of the host. */
   readonly dayLevel = input<3 | 4>(3);
 
-  readonly days = computed(() => {
+  private readonly now = signal(new Date());
+  private readonly groupedDays = computed(() => {
     this.i18n.lang();
-    const today = this.format.date(new Date());
-    const yesterday = this.format.date(new Date(Date.now() - 86_400_000));
     const days = new Map<string, MovementRow[]>();
     for (const movement of this.movements()) {
-      const key = this.format.date(movement.occurredAt);
-      days.set(key, [...(days.get(key) ?? []), this.row(movement)]);
+      const key = this.format.dayKey(movement.occurredAt);
+      const row = this.row(movement);
+      const items = days.get(key);
+      if (items) items.push(row);
+      else days.set(key, [row]);
     }
-    return [...days].map(([key, items]) => ({
+    return [...days];
+  });
+
+  readonly days = computed(() => {
+    this.i18n.lang();
+    const { today, yesterday } = this.format.todayAndYesterdayKeys(this.now());
+    return this.groupedDays().map(([key, items]) => ({
       key,
       items,
       label:
@@ -71,7 +87,7 @@ export class CreditMovementListComponent {
           ? this.i18n.t('aiCredits.movements.today')
           : key === yesterday
             ? this.i18n.t('aiCredits.movements.yesterday')
-            : key,
+            : this.format.date(items[0].occurredAt),
     }));
   });
 
@@ -79,6 +95,11 @@ export class CreditMovementListComponent {
     this.i18n.lang();
     return this.i18n.t('aiCredits.movements.unit');
   });
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(new Date()), 60_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
 
   private row(movement: CreditMovementEntry): MovementRow {
     const label = creditMovementLabel(movement, this.audience());

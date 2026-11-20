@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { timeout } from 'rxjs';
@@ -696,7 +697,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
         request.expectedVersion,
         attempt.key,
       )
-      .pipe(timeout(REPLENISH_TIMEOUT_MS))
+      .pipe(timeout(REPLENISH_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.replenishAttempt = null;
