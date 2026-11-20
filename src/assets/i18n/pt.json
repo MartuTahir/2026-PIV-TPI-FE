@@ -20327,11 +20327,6 @@
       "levelProgress": "Nível {{ level }} · faltam {{ missing }} XP para o {{ next }}",
       "levelMax": "Nível {{ level }} · nível máximo"
     },
-    "coursePill": {
-      "summary": "{{ name }}, nível {{ level }}, vidas: {{ lives }}, moedas: {{ coins }}",
-      "summaryNoLevel": "{{ name }}, vidas: {{ lives }}, moedas: {{ coins }}",
-      "change": "Trocar de curso"
-    },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponíveis",
       "backpackOf": "Mochila de {{ course }}",
