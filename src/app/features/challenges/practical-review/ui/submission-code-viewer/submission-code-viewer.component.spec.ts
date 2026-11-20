@@ -1,7 +1,7 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -70,6 +70,8 @@ describe('SubmissionCodeViewerComponent', () => {
   };
 
   beforeEach(() => {
+    // The worktree tree scrolls its current file into view; jsdom does not implement it.
+    Element.prototype.scrollIntoView = vi.fn();
     TestBed.configureTestingModule({
       imports: [SubmissionCodeViewerComponent],
       providers: [
@@ -128,8 +130,8 @@ describe('SubmissionCodeViewerComponent', () => {
     expect(text()).toContain('practicalReview.code.summary');
     expect(box('src/Calculator.java')).not.toBeNull();
     expect(box('src/Stats.java')).not.toBeNull();
-    expect(root.querySelectorAll('.tree-file').length).toBe(3);
-    expect(root.querySelectorAll('.tree-folder').length).toBe(2);
+    expect(root.querySelector('app-authoring-worktree')).not.toBeNull();
+    expect(component().treePaths()).toHaveLength(3);
     expect(box('src/Calculator.java')?.querySelector('.stat-add')?.textContent).toContain('2');
     expect(box('src/Calculator.java')?.querySelector('.stat-del')?.textContent).toContain('1');
   });
@@ -198,7 +200,11 @@ describe('SubmissionCodeViewerComponent', () => {
 
     expect(box('src/Stats.java')).not.toBeNull();
     expect(box('src/Calculator.java')).toBeNull();
-    expect(root.querySelectorAll('.tree-file')).toHaveLength(1);
+    expect(
+      component()
+        .treePaths()
+        .map(file => file.path),
+    ).toEqual(['src/Stats.java']);
   });
 
   it('shows the state message and retries the changes when they fail', () => {

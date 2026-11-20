@@ -1,7 +1,7 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -168,6 +168,8 @@ describe('SubmissionCodeViewerComponent review', () => {
   }
 
   beforeEach(() => {
+    // The worktree tree scrolls its current file into view; jsdom does not implement it.
+    Element.prototype.scrollIntoView = vi.fn();
     TestBed.configureTestingModule({
       imports: [SubmissionCodeViewerComponent],
       providers: [

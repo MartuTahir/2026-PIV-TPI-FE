@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable, catchError, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -166,6 +166,9 @@ import {
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
+import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
+import { authorFullName } from '../../../utils/marketplace-author.util';
+import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
@@ -1478,6 +1481,46 @@ export class PracticalReviewPageComponent {
   readonly reviewList = computed<CodeReviewView | null>(() => {
     if (this.isTeacher) return this.codeReviews.value() ?? null;
     return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
+
+  /**
+   * The teacher's list names who wrote each round; their profile cards give the name and photo.
+   * The card is readable by any signed-in role, unlike the full profile.
+   */
+  private readonly miniProfiles = inject(MiniProfileService);
+  private readonly reviewerIds = computed(
+    () => {
+      if (!this.isTeacher || !this.codeReviews.hasValue()) return [];
+      const list = this.codeReviews.value();
+      const ids = [...list.published, ...(list.draft ? [list.draft] : [])].map(
+        review => review.reviewerId,
+      );
+      return [...new Set(ids)].sort();
+    },
+    { equal: sameIds },
+  );
+  private readonly reviewerCards = rxResource({
+    params: () => (this.reviewerIds().length > 0 ? this.reviewerIds() : undefined),
+    stream: ({ params }) =>
+      forkJoin(
+        params.map(id =>
+          this.miniProfiles.get(id).pipe(
+            map(card => [id, card] as const),
+            catchError(() => of([id, null] as const)),
+          ),
+        ),
+      ),
+  });
+  /** Name and photo of each reviewer that could be read; the others stay as "Teacher". */
+  readonly reviewers = computed(() => {
+    const profiles = new Map<string, ReviewerProfile>();
+    for (const [id, card] of this.reviewerCards.hasValue() ? this.reviewerCards.value() : []) {
+      const name = card ? authorFullName(card.firstNames, card.lastNames) : '';
+      if (card && name) {
+        profiles.set(id, { name, ...(card.avatarUrl ? { avatarUrl: card.avatarUrl } : {}) });
+      }
+    }
+    return profiles;
   });
 
   // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
@@ -3036,9 +3079,12 @@ export class PracticalReviewPageComponent {
     if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
-  /** The composer waits for the files it offers, and a read failure lets the teacher retry. */
+  /**
+   * The composer waits for the files it offers, and a read failure lets the teacher retry. Files
+   * not asked for yet (changes view) are not loading: "show more lines" must stay clickable to ask.
+   */
   readonly codeState = computed<CodeState>(() =>
-    stateOf(this.codeFailure(), this.files.hasValue()),
+    stateOf(this.codeFailure(), this.files.hasValue() || this.files.status() === 'idle'),
   );
   readonly changesFailure = computed<CodeFailure | null>(() => {
     if (this.submissionUnavailable()) return 'notAvailable';

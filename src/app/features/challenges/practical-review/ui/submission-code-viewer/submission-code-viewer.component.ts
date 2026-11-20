@@ -64,7 +64,11 @@ import {
   plainSpans,
 } from './code-syntax';
 import { HiddenGap, gapRevealed, gapTotal, hiddenGaps } from './hidden-gaps';
-import { fileTree } from './file-tree';
+import { buildAuthoringTree } from '../../../practical-challenges/data-access/authoring-worktree';
+import {
+  AuthoringWorktreeComponent,
+  AuthoringWorktreeStatus,
+} from '../../../practical-challenges/ui/authoring-worktree/authoring-worktree.component';
 
 /** `changes`: the diff against the starting template. `files`: the whole selected file. */
 export type CodeView = 'changes' | 'files';
@@ -99,6 +103,14 @@ export interface ReviewCommentView {
   readonly suggestion: string | null;
   readonly draft: boolean;
   readonly publishedAt: string | null;
+  /** Who wrote it; null when the answer does not say (the student's projection). */
+  readonly reviewerId: string | null;
+}
+
+/** Name and photo of a reviewer, once the page has resolved the id. */
+export interface ReviewerProfile {
+  readonly name: string;
+  readonly avatarUrl?: string;
 }
 
 /**
@@ -150,7 +162,6 @@ export const CODE_TOKENIZER = new InjectionToken<() => Promise<CodeTokenizer>>('
 });
 
 type BadgeTone = 'success' | 'danger' | 'neutral' | 'primary';
-type StatusIcon = 'plus' | 'close' | 'edit' | 'arrow-right';
 
 const TOTAL_SQUARES = 5;
 let nextViewerId = 0;
@@ -194,6 +205,7 @@ function linesOf(content: string): PatchRow[] {
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
+    AuthoringWorktreeComponent,
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
@@ -228,6 +240,8 @@ export class SubmissionCodeViewerComponent {
   readonly reviewable = input(false);
   /** The review of the attempt: the published rounds and, for a teacher, their own draft. */
   readonly review = input<CodeReviewView | null>(null);
+  /** Resolved names and photos of the reviewers, by id. */
+  readonly reviewers = input<ReadonlyMap<string, ReviewerProfile>>(new Map());
   /** A review request is in flight; the composer waits for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
@@ -277,7 +291,9 @@ export class SubmissionCodeViewerComponent {
   readonly roundSummaries = computed(() =>
     (this.review()?.published ?? []).flatMap(round => {
       const summary = round.summary?.trim() ?? '';
-      return summary === '' ? [] : [{ summary, publishedAt: round.publishedAt }];
+      return summary === ''
+        ? []
+        : [{ summary, publishedAt: round.publishedAt, reviewerId: round.reviewerId ?? null }];
     }),
   );
   readonly saveError = computed(() => {
@@ -297,9 +313,14 @@ export class SubmissionCodeViewerComponent {
   private readonly reviewComments = computed<readonly ReviewCommentView[]>(() => {
     const list = this.review();
     if (!list) return [];
-    const draft = (list.draft?.comments ?? []).map(comment => this.viewOf(comment, true, null));
+    const draftReviewer = list.draft?.reviewerId ?? null;
+    const draft = (list.draft?.comments ?? []).map(comment =>
+      this.viewOf(comment, true, null, draftReviewer),
+    );
     const published = list.published.flatMap(round =>
-      round.comments.map(comment => this.viewOf(comment, false, round.publishedAt)),
+      round.comments.map(comment =>
+        this.viewOf(comment, false, round.publishedAt, round.reviewerId ?? null),
+      ),
     );
     return [...draft, ...published];
   });
@@ -494,13 +515,29 @@ export class SubmissionCodeViewerComponent {
   );
 
   /** The tree lists the files of the view that match the filter, whichever one is selected. */
-  readonly treeRows = computed(() =>
-    fileTree(
-      (this.view() === 'changes' ? this.changeBoxes() : this.fileBoxes())
-        .filter(box => this.matches(box.path))
-        .map(box => ({ path: box.path, status: box.status })),
-    ),
+  /** Files of the view that match the filter, with their change status. */
+  readonly treePaths = computed(() =>
+    (this.view() === 'changes' ? this.changeBoxes() : this.fileBoxes())
+      .filter(box => this.matches(box.path))
+      .map(box => ({ path: box.path, status: box.status })),
   );
+
+  /** Same nested worktree the challenge editor shows. */
+  readonly worktree = computed(() =>
+    buildAuthoringTree(this.treePaths().map(file => ({ path: file.path, content: '' }))),
+  );
+
+  readonly worktreeStatuses = computed<AuthoringWorktreeStatus[]>(() =>
+    this.treePaths().flatMap(file => {
+      if (!file.status) return [];
+      const kind =
+        file.status === 'ADDED' ? 'new' : file.status === 'REMOVED' ? 'deleted' : 'modified';
+      return [{ path: file.path, kind }];
+    }),
+  );
+
+  readonly treeTheme: 'vs-dark' | 'vs-light' =
+    document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light';
 
   readonly hasFiles = computed(() =>
     this.view() === 'changes' ? this.changeBoxes().length > 0 : this.fileBoxes().length > 0,
@@ -678,6 +715,7 @@ export class SubmissionCodeViewerComponent {
     comment: PublishedCodeComment,
     draft: boolean,
     publishedAt: string | null,
+    reviewerId: string | null,
   ): ReviewCommentView {
     return {
       commentId: comment.commentId,
@@ -688,6 +726,7 @@ export class SubmissionCodeViewerComponent {
       suggestion: comment.suggestion,
       draft,
       publishedAt,
+      reviewerId,
     };
   }
 
@@ -868,8 +907,16 @@ export class SubmissionCodeViewerComponent {
     return this.hasText(composer) && !this.reviewBusy();
   }
 
-  reviewerName(): string {
-    return this.i18n.t('practicalReview.code.review.reviewer');
+  /** The reviewer's name once resolved; "Teacher" while unknown or for the student's projection. */
+  reviewerName(reviewerId: string | null): string {
+    return (
+      (reviewerId ? this.reviewers().get(reviewerId)?.name : undefined) ??
+      this.i18n.t('practicalReview.code.review.reviewer')
+    );
+  }
+
+  reviewerAvatar(reviewerId: string | null): string | undefined {
+    return reviewerId ? this.reviewers().get(reviewerId)?.avatarUrl : undefined;
   }
 
   publishedLabel(publishedAt: string | null): string {
@@ -994,20 +1041,6 @@ export class SubmissionCodeViewerComponent {
         return 'primary';
       default:
         return 'neutral';
-    }
-  }
-
-  /** Icon of a file's change status in the tree; the text next to it says the same. */
-  iconOf(status: DiffFileStatus): StatusIcon {
-    switch (status) {
-      case 'ADDED':
-        return 'plus';
-      case 'REMOVED':
-        return 'close';
-      case 'RENAMED':
-        return 'arrow-right';
-      default:
-        return 'edit';
     }
   }
 
