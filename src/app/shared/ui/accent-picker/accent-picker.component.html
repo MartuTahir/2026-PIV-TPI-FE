@@ -18,10 +18,9 @@
     </div>
 
     <div class="col free-col">
-      <div class="block-title">{{ 'profile.appearance.freePicker' | t }}</div>
       <generic-color-field
         class="color-field"
-        [label]="'profile.appearance.hex' | t"
+        [label]="'profile.appearance.freePicker' | t"
         [swatchLabel]="'profile.appearance.eyedropper' | t"
         [value]="'#' + hexDraft()"
         [error]="hexValid() ? '' : ('profile.appearance.hexInvalid' | t)"

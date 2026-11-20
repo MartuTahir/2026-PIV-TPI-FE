@@ -91,7 +91,6 @@
   @if (isTeacher) {
     <app-pending-correction-bar [attemptId]="attemptId()" />
     <app-ai-grading-status
-      [gradedWith]="gradedWith()"
       [canRetry]="canRetryAi()"
       [busy]="aiRetryBusy()"
       [state]="aiRetryState()"
@@ -743,6 +742,7 @@
           [changesFailure]="changesFailure()"
           [files]="filesList()"
           [filesState]="codeState()"
+          [reviewers]="reviewers()"
           [filesFailure]="codeFailure()"
           [selectedPath]="selectedPath()"
           (selected)="selectFile($event)"

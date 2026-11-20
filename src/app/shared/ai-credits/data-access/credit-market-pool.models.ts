@@ -34,7 +34,11 @@ export interface CreditMarketPoolRow {
   readonly restricted: string;
   /** Delivered by completed purchases: history, already out of the pool, not another balance. */
   readonly delivered: string;
-  /** Whether llm-service says the pool admits a restock (Market's flow, never offered here). */
+  /** Capacity the pool still commits (free + reserved + restricted); delivered is out of it. */
+  readonly allocated: string;
+  /** Configuration version a replenishment must send as `expected_version`. */
+  readonly version: number;
+  /** Whether llm-service says the pool admits a replenishment (DIRECT, OPEN and with a package). */
   readonly replenishable: boolean;
 }
 
@@ -90,6 +94,39 @@ export interface MarketPoolPageWire {
   offset: number;
 }
 
+/**
+ * The pool `POST /market/pools` answers when it reserves the quota of a Market offer (`MarketPool`).
+ * Repeating the call with the same key and terms answers the same pool.
+ */
+export interface ProvisionedMarketPool {
+  readonly capacityPoolId: string;
+  /** Market offer id in canonical decimal. */
+  readonly offerId: string;
+  readonly state: string;
+  readonly packageCredits: number;
+  /** Estimate of the whole packages that can be reserved now. */
+  readonly packagesAvailable: number;
+}
+
+/**
+ * The answer of `POST /market/pools/{pool}/replenishments` (`MarketPoolReplenished`): the same pool
+ * with `addedPackages × packageCredits` more credits and a version one higher. A replay with the
+ * same key and body answers the same replenishment.
+ */
+export interface MarketPoolReplenished {
+  readonly replenishmentId: string;
+  readonly capacityPoolId: string;
+  readonly offerId: string;
+  readonly addedPackages: number;
+  readonly addedCredits: number;
+  readonly packageCredits: number;
+  readonly resultingVersion: number;
+  readonly pool: MarketPoolWire;
+}
+
+/** Most pools one read of `GET /market/pools` returns (the contract maximum). */
+export const MARKET_POOLS_MAX_LIMIT = 200;
+
 /** Pools per page the credit screen asks for; the service caps a page at 200. */
 export const MARKET_POOLS_PAGE_SIZE = 10;
 
@@ -130,8 +167,10 @@ function isPoolWire(value: unknown): value is MarketPoolWire {
     typeof pool['offerId'] === 'string' &&
     typeof pool['kind'] === 'string' &&
     typeof pool['state'] === 'string' &&
+    isCount(pool['version']) &&
     (pool['packageCredits'] === null || isCount(pool['packageCredits'])) &&
     [
+      'allocatedCredits',
       'availableCredits',
       'reservedCredits',
       'restrictedCredits',
@@ -174,6 +213,8 @@ export function toCreditMarketPoolRow(pool: MarketPoolWire): CreditMarketPoolRow
     reserved: String(pool.reservedCredits),
     restricted: String(pool.restrictedCredits),
     delivered: String(pool.deliveredCredits),
+    allocated: String(pool.allocatedCredits),
+    version: pool.version,
     replenishable: pool.replenishable,
   };
 }

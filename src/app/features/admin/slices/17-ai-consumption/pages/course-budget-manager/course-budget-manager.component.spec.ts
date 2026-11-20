@@ -5,7 +5,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -18,53 +18,93 @@ import { CourseBudgetManagerComponent } from './course-budget-manager.component'
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
+const ECONOMY = `/api/llm/v2/credits/courses/${COURSE}/economy`;
+
+/** A Market pool on the wire committing `allocated` credits. */
+function wirePool(index: number, allocated: number, state = 'OPEN'): Record<string, unknown> {
+  return {
+    capacity_pool_id: `pool-${index}`,
+    offer_id: String(index + 1),
+    kind: 'DIRECT',
+    state,
+    version: 1,
+    credits_policy: 'CREDITS_V1',
+    package_credits: 10,
+    allocated_credits: allocated,
+    available_credits: allocated,
+    reserved_credits: 0,
+    restricted_credits: 0,
+    delivered_credits: 0,
+    packages_available: allocated / 10,
+    replenishable: true,
+  };
+}
 
 /**
  * The whole review, confirmation and reconciliation flow is covered through the Backoffice page
  * (`ai-credits-course-budget.spec.ts`); this spec covers what the manager decides on its own,
- * whichever route hosts it.
+ * whichever route hosts it: the four figures, the total in credits and the Market sale.
  */
 describe('CourseBudgetManagerComponent', () => {
   let fixture: ComponentFixture<CourseBudgetManagerComponent>;
   let http: HttpTestingController | undefined;
-  const allowed = signal(true);
-  const toast = { success: vi.fn(), info: vi.fn() };
+  const capabilities = signal<ReadonlySet<string>>(new Set());
+  const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
+  /** Every pool of the course; null answers 404 (Market cannot sell). */
+  let pools: Record<string, unknown>[] | null = null;
+  /** `market_sales_enabled` of the course pool; undefined leaves it out. */
+  let salesEnabled: boolean | undefined;
 
+  function flushPools(): void {
+    for (const req of http!.match(r => r.url.endsWith('/market/pools'))) {
+      if (req.cancelled) continue;
+      if (pools === null) {
+        req.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+        continue;
+      }
+      const offset = Number(req.request.params.get('offset'));
+      const limit = Number(req.request.params.get('limit'));
+      req.flush({ items: pools.slice(offset, offset + limit), total: pools.length, limit, offset });
+    }
+  }
   function step(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
+    flushPools();
   }
   async function settle(): Promise<void> {
+    for (let round = 0; round < 4; round++) {
+      step();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
     await fixture.whenStable();
     step();
   }
   function reads(total = '10.0000', version = 1): void {
     http!.expectOne(BASE).flush(budgetFixture(COURSE, total, version));
-    http!.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, version));
+    http!.expectOne(`${BASE}/credits`).flush({
+      ...poolFixture(COURSE, version),
+      ...(salesEnabled === undefined ? {} : { market_sales_enabled: salesEnabled }),
+    });
   }
   async function create(
-    inputs: {
-      managed?: boolean;
-      teacherFunded?: boolean;
-      courseLabel?: string;
-      canManage?: boolean;
-    } = {},
+    inputs: { courseLabel?: string; can?: string[] } = {},
   ): Promise<CourseBudgetManagerComponent> {
-    allowed.set(inputs.canManage ?? true);
+    capabilities.set(new Set(inputs.can ?? ['manageCourseAiBudget']));
+    toast.success.mockClear();
+    toast.error.mockClear();
     TestBed.configureTestingModule({
       imports: [CourseBudgetManagerComponent],
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        provideFakeI18n(),
+        provideSpanishI18n(),
         provideSystemSettingsTesting(),
         {
           provide: PermissionsService,
-          useValue: {
-            can: (capability: string): boolean =>
-              capability === 'manageCourseAiBudget' && allowed(),
-          },
+          useValue: { can: (capability: string): boolean => capabilities().has(capability) },
         },
         { provide: ToastService, useValue: toast },
       ],
@@ -73,58 +113,143 @@ describe('CourseBudgetManagerComponent', () => {
     fixture = TestBed.createComponent(CourseBudgetManagerComponent);
     fixture.componentRef.setInput('cohortId', COURSE);
     fixture.componentRef.setInput('courseLabel', inputs.courseLabel ?? 'Curso Demo · Activo');
-    fixture.componentRef.setInput('managed', inputs.managed ?? false);
-    fixture.componentRef.setInput('teacherFunded', inputs.teacherFunded ?? false);
     step();
     reads();
     await settle();
     return fixture.componentInstance;
   }
   function text(): string {
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    return (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+  }
+  function button(label: string): HTMLButtonElement | undefined {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      b => b.textContent?.trim() === label,
+    );
   }
   afterEach(() => {
     http?.verify({ ignoreCancelled: true });
     http = undefined;
+    pools = null;
+    salesEnabled = undefined;
   });
 
-  it('shows the budget and offers to replace the total to whoever manages it', async () => {
+  it('says how many credits the course has and shows the four figures as sent', async () => {
+    pools = [
+      ...Array.from({ length: 13 }, (_, i) => wirePool(i, 10000)),
+      wirePool(13, 5000, 'CLOSED'),
+    ];
     const manager = await create();
-    expect(manager.budgetWritable()).toBe(true);
-    expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
-    expect(text()).toContain('US$ 10,00');
+    expect(text()).toContain(
+      'Este curso tiene 1.000.000 créditos. El equipo docente los reparte entre sus alumnos o los vende en Mercado.',
+    );
+    expect(manager.figures().map(figure => [figure.label, figure.value])).toEqual([
+      ['Créditos del curso', '1.000.000'],
+      ['Repartidos', '300.000'],
+      ['En Mercado', '130.000'],
+      ['Disponibles', '600.000'],
+    ]);
+    expect(manager.minimumCredits()).toBe('430000');
+    expect(text()).not.toMatch(/Versión|auditoría|contable|gestionado|US\$/);
   });
 
-  it('shows the budget read-only without the budget capability', async () => {
-    const manager = await create({ canManage: false });
-    expect(manager.budgetWritable()).toBe(false);
-    expect(text()).not.toContain('admin.aiConsumption.credits.budget.modify');
-    manager.openBudgetEditor();
+  it('shows En Mercado as unknown when the pools cannot be read, and uses only what is given out', async () => {
+    const manager = await create();
+    manager.refresh();
     step();
-    http!.expectNone(BASE);
+    reads();
+    // 404 reads as no pools; another failure is unknown.
+    pools = [];
+    await settle();
+    expect(manager.marketTotal()).toBe('0');
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    http = undefined;
+    const failing = await (async (): Promise<CourseBudgetManagerComponent> => {
+      capabilities.set(new Set(['manageCourseAiBudget']));
+      TestBed.configureTestingModule({
+        imports: [CourseBudgetManagerComponent],
+        providers: [
+          provideHttpClient(withInterceptors([caseConverterInterceptor])),
+          provideHttpClientTesting(),
+          provideSpanishI18n(),
+          provideSystemSettingsTesting(),
+          { provide: PermissionsService, useValue: { can: (): boolean => true } },
+          { provide: ToastService, useValue: toast },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(CourseBudgetManagerComponent);
+      fixture.componentRef.setInput('cohortId', COURSE);
+      fixture.componentRef.setInput('courseLabel', 'Curso Demo');
+      fixture.detectChanges();
+      TestBed.inject(ApplicationRef).tick();
+      reads();
+      for (let i = 0; i < 4; i++) {
+        await Promise.resolve();
+        TestBed.inject(ApplicationRef).tick();
+      }
+      http
+        .match(r => r.url.endsWith('/market/pools'))
+        .forEach(req => req.flush({}, { status: 503, statusText: 'Unavailable' }));
+      await settle();
+      return fixture.componentInstance;
+    })();
+    expect(failing.marketTotal()).toBeNull();
+    expect(failing.figures()[2].value).toBe('—');
+    expect(failing.minimumCredits()).toBe('300000');
   });
 
-  it('keeps the editor in MANAGED, where the service still takes the total, with a note', async () => {
-    const manager = await create({ managed: true });
-    expect(manager.budgetWritable()).toBe(true);
-    expect(text()).toContain('admin.aiConsumption.credits.budget.managedHint');
-    expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
-  });
-
-  it('does not offer the editor once an approved teacher contribution is known, and says why', async () => {
-    const manager = await create({ managed: true, teacherFunded: true });
-    expect(manager.budgetWritable()).toBe(false);
-    expect(text()).toContain('admin.aiConsumption.credits.budget.managedByContributions');
-    expect(text()).not.toContain('admin.aiConsumption.credits.budget.modify');
-  });
-
-  it('stops offering the editor after the service refuses a change because teachers fund it', async () => {
-    const manager = await create({ managed: true });
+  it('sends the total typed in credits as its exact USD', async () => {
+    const manager = await create();
     manager.openBudgetEditor();
     step();
     reads();
     await settle();
-    manager.reviewBudget({ totalUsd: '15,00', reason: 'Ampliación autorizada' });
+    expect(manager.budgetInitialCredits()).toBe('1000000');
+    manager.reviewBudget({ totalCredits: '1500000', reason: 'Ampliación autorizada' });
+    step();
+    reads();
+    await settle();
+    expect(manager.budgetPhase()).toBe('confirming');
+    expect(manager.budgetConfirmation().map(item => item.value)).toContain(
+      '1.500.000 créditos (≈ US$ 15,00)',
+    );
+    manager.confirmBudgetChange();
+    const put = http!.expectOne(PUT);
+    expect(put.request.body).toEqual({ total_usd: '15.0000', reason: 'Ampliación autorizada' });
+    put.flush(budgetFixture(COURSE, '15.0000', 2));
+    step();
+    reads('15.0000', 2);
+    await settle();
+  });
+
+  it('never sends a total below what is given out plus Market', async () => {
+    pools = [wirePool(0, 200000)];
+    const manager = await create();
+    manager.openBudgetEditor();
+    step();
+    reads();
+    await settle();
+    manager.reviewBudget({ totalCredits: '400000', reason: 'Recorte' });
+    step();
+    expect(manager.budgetPhase()).toBe('editing');
+    http!.expectNone(BASE);
+  });
+
+  it('shows the budget read-only without the budget capability', async () => {
+    const manager = await create({ can: [] });
+    expect(manager.budgetWritable()).toBe(false);
+    expect(button('Cambiar créditos')).toBeUndefined();
+    expect(text()).not.toContain('Venta en Mercado');
+  });
+
+  it('stops offering the editor after the service refuses a change for the whole course', async () => {
+    const manager = await create();
+    manager.openBudgetEditor();
+    step();
+    reads();
+    await settle();
+    manager.reviewBudget({ totalCredits: '1500000', reason: 'Ampliación autorizada' });
     step();
     reads();
     await settle();
@@ -137,38 +262,8 @@ describe('CourseBudgetManagerComponent', () => {
       );
     step();
     expect(manager.lockedByContributions()).toBe(true);
-    expect(manager.budgetWritable()).toBe(false);
     expect(manager.budgetNotice()).toBe('contributionsManaged');
-  });
-
-  it('waits for the course name before writing, since the confirmation names it', async () => {
-    const manager = await create({ courseLabel: '' });
-    expect(manager.budgetWritable()).toBe(false);
-    expect(text()).toContain('admin.aiConsumption.credits.budget.courseUnavailable');
-  });
-
-  it('tells the host once a change is saved, and reads the budget again', async () => {
-    const manager = await create();
-    let saved = 0;
-    manager.saved.subscribe(() => saved++);
-    manager.openBudgetEditor();
-    step();
-    reads();
-    await settle();
-    manager.reviewBudget({ totalUsd: '15,00', reason: 'Ampliación autorizada' });
-    step();
-    reads();
-    await settle();
-    expect(manager.budgetPhase()).toBe('confirming');
-    manager.confirmBudgetChange();
-    const put = http!.expectOne(PUT);
-    expect(put.request.body).toEqual({ total_usd: '15.0000', reason: 'Ampliación autorizada' });
-    put.flush(budgetFixture(COURSE, '15.0000', 2));
-    expect(saved).toBe(1);
-    step();
-    reads('15.0000', 2);
-    await settle();
-    expect(manager.needsLeaveCheck()).toBe(false);
+    expect(text()).not.toMatch(/aporte/i);
   });
 
   it('asks before leaving with a draft, and lets go without one', async () => {
@@ -179,11 +274,135 @@ describe('CourseBudgetManagerComponent', () => {
     reads();
     await settle();
     manager.budgetDirty.set(true);
-    expect(manager.needsLeaveCheck()).toBe(true);
     const leaving = manager.canLeave();
     expect(manager.budgetDiscardOpen()).toBe(true);
     manager.decideBudgetDiscard(true);
     await expect(leaving).resolves.toBe(true);
-    expect(manager.budgetEditorOpen()).toBe(false);
+  });
+
+  describe('Habilitar venta en Mercado', () => {
+    const admin = ['manageCourseAiBudget', 'manageCourseCreditEconomy'];
+
+    it('says before the button and in the confirmation that it cannot be undone', async () => {
+      await create({ can: admin });
+      expect(text()).toContain('Venta en Mercado');
+      expect(text()).toContain('Una vez habilitada, la venta no se puede deshacer en este curso.');
+      button('Habilitar venta en Mercado')?.click();
+      fixture.detectChanges();
+      const modal = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'generic-confirm-modal',
+      )[1];
+      expect(modal.textContent).toContain('¿Habilitar la venta de créditos en Mercado?');
+      expect(modal.textContent).toContain(
+        'El equipo docente va a poder armar paquetes de créditos en Mercado y los alumnos los van a comprar con monedas. Cada paquete reserva parte de los créditos del curso.',
+      );
+      expect(modal.querySelector('strong')?.textContent).toContain(
+        'Esta acción no se puede deshacer. Para dejar de vender, el equipo docente puede pausar sus paquetes en Mercado.',
+      );
+      expect(modal.textContent).toContain('Habilitar venta');
+      expect(modal.textContent).toContain('Cancelar');
+    });
+
+    it('records the checkpoint, reads the version and activates once, then shows it enabled', async () => {
+      const manager = await create({ can: admin });
+      manager.salesConfirmOpen.set(true);
+      manager.enableSales();
+      expect(manager.salesBusy()).toBe(true);
+      http!
+        .expectOne(`${ECONOMY}/activation`)
+        .flush({ code: 'not_found' }, { status: 404, statusText: 'Not Found' });
+      const checkpoint = http!.expectOne(`${ECONOMY}/checkpoint`);
+      expect(checkpoint.request.body).toEqual({ reference: `market-sales:${COURSE}` });
+      checkpoint.flush({ reference: `market-sales:${COURSE}` });
+      http!.expectOne(`${ECONOMY}/activation`).flush({
+        mode: 'TRACKING',
+        version: 3,
+        reconciled: true,
+        backed: true,
+        drained: true,
+        configured: true,
+      });
+      const activation = http!.expectOne(
+        r => r.method === 'POST' && r.url === `${ECONOMY}/activation`,
+      );
+      expect(activation.request.headers.get('Idempotency-Key')).toBeTruthy();
+      expect(activation.request.body).toEqual({
+        checkpoint_reference: `market-sales:${COURSE}`,
+        transition_reference: `market-sales:${COURSE}`,
+        compatibility_reference: 'frontend-ai-credits-demo',
+        reason: 'Enable AI credit sales in Market',
+        version: 3,
+      });
+      activation.flush({ id: '99999999-9999-4999-8999-999999999999' });
+      expect(manager.salesBusy()).toBe(false);
+      expect(manager.salesConfirmOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith(
+        'Listo: la venta de créditos en Mercado quedó habilitada.',
+      );
+      salesEnabled = true;
+      step();
+      http!
+        .expectOne(`${BASE}/credits`)
+        .flush({ ...poolFixture(COURSE, 1), market_sales_enabled: true });
+      await settle();
+      expect(text()).toContain('Habilitada');
+      expect(button('Habilitar venta en Mercado')).toBeUndefined();
+    });
+
+    it('stops at once for a course that is already MANAGED', async () => {
+      const manager = await create({ can: admin });
+      manager.enableSales();
+      http!.expectOne(`${ECONOMY}/activation`).flush({
+        mode: 'MANAGED',
+        version: 4,
+        reconciled: true,
+        backed: true,
+        drained: true,
+        configured: true,
+      });
+      http!.expectNone(`${ECONOMY}/checkpoint`);
+      expect(toast.success).toHaveBeenCalled();
+      step();
+      http!.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 1));
+      await settle();
+    });
+
+    it.each([
+      [403, null, 'No tenés permiso para habilitar la venta de créditos en este curso.'],
+      [
+        409,
+        'credit_checkpoint_conflict',
+        'Este curso ya tiene una configuración de créditos distinta',
+      ],
+      [422, null, 'El curso todavía no cumple las condiciones para vender créditos.'],
+      [503, null, 'No pudimos confirmar si se habilitó la venta.'],
+    ])(
+      'tells a %s once, in a toast, and leaves the button usable',
+      async (status, code, message) => {
+        const manager = await create({ can: admin });
+        manager.salesConfirmOpen.set(true);
+        manager.enableSales();
+        http!
+          .expectOne(`${ECONOMY}/activation`)
+          .flush(code ? { code, detail: 'PRIVATE' } : { detail: 'PRIVATE' }, {
+            status,
+            statusText: 'x',
+          });
+        expect(toast.error).toHaveBeenCalledOnce();
+        expect(toast.error.mock.calls[0][0]).toContain(message);
+        expect(toast.error.mock.calls[0][0]).not.toContain('PRIVATE');
+        expect(manager.salesBusy()).toBe(false);
+        expect(manager.salesConfirmOpen()).toBe(false);
+        step();
+        http!.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 1));
+        await settle();
+        expect(button('Habilitar venta en Mercado')?.disabled).toBe(false);
+      },
+    );
+
+    it('is not offered without the economy capability', async () => {
+      await create();
+      expect(text()).not.toContain('Venta en Mercado');
+    });
   });
 });

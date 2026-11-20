@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
@@ -76,6 +77,11 @@ export class MyTermsHistoryComponent {
   protected readonly historyResource = this.termsService.myHistoryResource(
     this.page,
     this.pageSize,
+  );
+
+  /** With events to list, the title goes on top and the list runs under it at full width. */
+  protected readonly stacked = computed(
+    () => !this.historyResource.error() && (this.historyResource.value()?.content.length ?? 0) > 0,
   );
 
   constructor() {

@@ -6,8 +6,13 @@
   display: grid;
   grid-template-columns: 19rem minmax(0, 1fr);
 
-  /* The page fills the window under the course header and tabs; it never goes under 36rem. */
-  block-size: max(36rem, calc(100dvh - 15rem));
+  /* The page fills the window under the course header and tabs: the component sets the measured
+     height inline. This is only the guess until it is measured. */
+  block-size: calc(100dvh - 30rem);
+  min-block-size: 22rem;
+
+  /* The measured height already counts the border: with content-box it would run 2px past. */
+  box-sizing: border-box;
   margin-block-start: var(--space-3);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);

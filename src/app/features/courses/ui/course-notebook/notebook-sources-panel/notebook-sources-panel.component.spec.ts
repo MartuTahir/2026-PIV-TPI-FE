@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookSource } from '../../../data-access/notebook.models';
+import { notebookSourceCounters } from '../../../data-access/notebook-upload';
 import { NotebookSourceItemComponent } from '../notebook-source-item/notebook-source-item.component';
 import {
   NotebookSourceRequest,
@@ -39,8 +40,16 @@ describe('NotebookSourcesPanelComponent', () => {
       ownSources: [],
       labels: [],
       unselected: new Set<string>(),
-      maxOwnSources: 10,
+      counters: notebookSourceCounters(
+        { maxOwnSources: 10 },
+        { total: 0, files: 0, linksAndNotes: 0 },
+      ),
     };
+    const own = (inputs['ownSources'] as NotebookSource[] | undefined) ?? [];
+    defaults.counters = notebookSourceCounters(
+      { maxOwnSources: 10 },
+      { total: own.length, files: own.length, linksAndNotes: 0 },
+    );
     for (const [name, value] of Object.entries({ ...defaults, ...inputs })) {
       fixture.componentRef.setInput(name, value);
     }
@@ -92,7 +101,8 @@ describe('NotebookSourcesPanelComponent', () => {
     expect(host().querySelectorAll('app-notebook-source-item').length).toBe(3);
 
     openTab('Mías');
-    expect(say(host().querySelector('.own-head'))).toBe('Mis fuentes 1/10');
+    expect(say(host().querySelector('.own-head .own-title'))).toBe('Mis fuentes');
+    expect(say(host().querySelector('.own-head generic-badge'))).toBe('1/10');
     expect(host().querySelectorAll('app-notebook-source-item').length).toBe(1);
   });
 
@@ -132,10 +142,41 @@ describe('NotebookSourcesPanelComponent', () => {
   });
 
   it('warns at the limit and blocks adding', () => {
-    render({ canAdd: false, maxOwnSources: 2, ownSources: [source('o1', { origin: 'own' })] });
+    render({
+      counters: notebookSourceCounters(
+        { maxOwnSources: 2 },
+        { total: 2, files: 1, linksAndNotes: 1 },
+      ),
+      ownSources: [source('o1', { origin: 'own' })],
+    });
     openTab('Mías');
     expect(host().textContent).toContain('máximo de 2 fuentes propias');
     expect(host().querySelector('.panel-head button')!.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows the two counters and closes only what is full', () => {
+    const limits = { maxOwnSources: 20, maxFiles: 10, maxLinksAndNotes: 10 };
+    render({
+      counters: notebookSourceCounters(limits, { total: 12, files: 10, linksAndNotes: 2 }),
+      maxFileMb: 24,
+    });
+    openTab('Mías');
+    expect(say(host().querySelector('.counters'))).toBe(
+      'Archivos 10/10 · máx. 24 MB por archivo Links y notas 2/10',
+    );
+    expect(host().querySelector('.count.is-full')?.textContent).toContain('Archivos');
+    // Files are full: "Sumar" still opens for links, and "Nota" too.
+    const [note, add] = host().querySelectorAll<HTMLElement>('.panel-head button');
+    expect(note.hasAttribute('disabled')).toBe(false);
+    expect(add.hasAttribute('disabled')).toBe(false);
+    expect(host().textContent).not.toContain('fuentes propias. Borrá');
+
+    render({
+      counters: notebookSourceCounters(limits, { total: 12, files: 2, linksAndNotes: 10 }),
+    });
+    const [fullNote, stillAdd] = host().querySelectorAll<HTMLElement>('.panel-head button');
+    expect(fullNote.hasAttribute('disabled')).toBe(true);
+    expect(stillAdd.hasAttribute('disabled')).toBe(false);
   });
 
   it('never shows ticked an own source that is being read or failed', () => {

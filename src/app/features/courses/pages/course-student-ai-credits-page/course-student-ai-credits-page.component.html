@@ -49,15 +49,6 @@
       <generic-callout tone="info">{{ 'courseAiCredits.readOnly' | t }}</generic-callout>
     }
     <div class="credit-panel" [attr.aria-busy]="detail.isLoading() && !displayed()">
-      <div class="activity-controls">
-        <generic-select
-          [label]="'courseAiCredits.activity.show' | t"
-          [options]="activityOptions()"
-          [value]="activityType()"
-          (valueChange)="setActivityType($event)"
-        />
-      </div>
-
       <generic-section-card
         [title]="'courseAiCredits.period.title' | t"
         [description]="
@@ -121,66 +112,96 @@
         }
       }
       @if (displayed(); as data) {
-        <app-course-credit-financial
-          mode="summary"
-          [balance]="data.balance"
-          [totals]="data.recordedTotals"
-          [quality]="data.financialQuality"
-        />
-        @if (
-          data.availability.status !== 'NOT_ENFORCED' &&
-          data.availability.status !== 'CHECK_ON_REQUEST'
-        ) {
-          <app-credit-availability
-            [availability]="data.availability"
-            [showInitialization]="data.availability.status !== 'INITIALIZATION_REQUIRED'"
-          />
-        }
-        <p>
-          {{ 'aiCredits.asOf' | t: { date: (data.asOf | appDateTime) ?? '' } }}
-        </p>
-      } @else if (detail.isLoading()) {
-        <generic-skeleton variant="card" aria-hidden="true" />
-      }
-      <!-- Only in MANAGED: the V2 breakdown by origin; it never replaces the figures above. -->
-      <app-student-credit-economy
-        [position]="position.hasValue() ? position.value() : undefined"
-        [error]="position.error()"
-        [description]="'aiCredits.economy.student.teacherDescription' | t"
-        (retry)="position.reload()"
-      />
-      <app-course-credit-history
-        [items]="historyCurrent() ? cursor.historyItems() : []"
-        [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
-        [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
-        [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
-        [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
-        [view]="view()"
-        (more)="cursor.moreHistory()"
-        (retry)="cursor.retryHistory()"
-      />
-      @if (displayed(); as data) {
-        <section [attr.aria-label]="'courseAiCredits.layout.accountDetails' | t">
-          <div class="filter-content">
-            <app-course-credit-financial
-              mode="details"
-              [balance]="data.balance"
-              [totals]="data.recordedTotals"
-              [quality]="data.financialQuality"
-            />
-            @if (
-              data.availability.status === 'NOT_ENFORCED' ||
-              data.availability.status === 'CHECK_ON_REQUEST'
-            ) {
-              <!-- A course without limits never opens accounts: its "not open yet" says nothing. -->
-              <app-credit-availability
-                [availability]="data.availability"
-                [showInitialization]="data.availability.status !== 'NOT_ENFORCED'"
-              />
+        <generic-section-card
+          [title]="'courseAiCredits.layout.balanceTitle' | t"
+          [headingLevel]="2"
+        >
+          <div class="figures">
+            @for (figure of figures(); track figure.key) {
+              <generic-stat appearance="plain" [label]="figure.label" [value]="figure.value" />
             }
           </div>
-        </section>
+          <p class="meta">{{ 'aiCredits.asOf' | t: { date: (data.asOf | appDateTime) ?? '' } }}</p>
+        </generic-section-card>
+      } @else if (detail.isLoading()) {
+        <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+        <generic-skeleton variant="card" />
       }
+      <section class="history" aria-labelledby="student-credit-history">
+        <h2 id="student-credit-history" class="title" tabindex="-1">
+          {{ 'courseAiCredits.activity.movements' | t }}
+        </h2>
+        <span class="tpi-sr-only" role="status">
+          @if (history.isLoading()) {
+            {{ 'aiCredits.loading' | t }}
+          }
+        </span>
+        <div class="body" [attr.aria-busy]="history.isLoading()">
+          @if (history.error(); as error) {
+            @if (movements().length > 0) {
+              <generic-callout
+                tone="danger"
+                density="compact"
+                [title]="'aiCredits.errors.title' | t"
+              >
+                <p>{{ errorMessage(error) }}</p>
+                @if (canRetry(error)) {
+                  <generic-button action variant="ghost" size="sm" (click)="history.reload()">
+                    {{ 'aiCredits.retry' | t }}
+                  </generic-button>
+                }
+              </generic-callout>
+            } @else {
+              <app-error-state
+                [title]="'aiCredits.errors.title' | t"
+                [description]="errorMessage(error)"
+                [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+                (retry)="history.reload()"
+              />
+            }
+          }
+          @if (history.isLoading() && !historyWindow()) {
+            <div class="skeleton" aria-hidden="true">
+              @for (item of skeletonRows; track item) {
+                <generic-skeleton variant="text" [lines]="1" />
+              }
+            </div>
+          } @else if (historyWindow() && movements().length === 0) {
+            <generic-empty-state
+              [title]="'aiCredits.history.emptyTitle' | t"
+              [description]="'aiCredits.history.empty' | t"
+            />
+          } @else if (movements().length > 0) {
+            @if (capped()) {
+              <generic-callout tone="info" density="compact">
+                {{ 'aiCredits.movements.capped' | t: { count: cappedCount } }}
+              </generic-callout>
+            }
+            <app-credit-movement-list [movements]="pageItems()" audience="teacher" />
+            @if (movements().length > pageSizeOptions[0]) {
+              <div class="pagination">
+                <generic-pagination
+                  appAnnouncePagination
+                  [page]="page()"
+                  (pageChange)="goToPage($event)"
+                  [pageSize]="pageSize()"
+                  (pageSizeChange)="setPageSize($event)"
+                  [pageSizeOptions]="pageSizeOptions"
+                  [total]="movements().length"
+                  [noun]="'aiCredits.movements.noun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                />
+              </div>
+            }
+          }
+        </div>
+      </section>
     </div>
   }
 </section>
