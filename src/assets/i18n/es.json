@@ -5880,7 +5880,7 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Economía",
-      "wallet": "Inventario",
+      "wallet": "Billetera",
       "resources": "Billetera",
       "backpack": "Mochila",
       "gameRooms": "Sala de Juegos",
@@ -7893,6 +7893,94 @@
     }
   },
   "myQuiz": {
+    "wizard": {
+      "emptyTitle": "Todavía no agregaste preguntas",
+      "emptyHint": "Hace falta al menos una para poder publicar el desafío.",
+      "emptyMissing": "Agregá al menos una pregunta para poder seguir.",
+      "add": {
+        "label": "Agregar preguntas",
+        "write": "Escribir",
+        "bank": "Banco",
+        "ai": "IA"
+      },
+      "panel": {
+        "title": "Agregar preguntas",
+        "subtitle": "Sumá las que quieras y añadilas juntas al desafío.",
+        "close": "Cerrar el panel de preguntas",
+        "tabsLabel": "Cómo agregar preguntas",
+        "picked": "Elegidas ({{ count }})",
+        "pickedNone": "Ninguna todavía",
+        "view": "Ver",
+        "category": "Categoría (opcional)",
+        "noCategory": "Sin categoría",
+        "noCategoriesHint": "Todavía no tenés categorías. Podés crear una acá, sin salir del formulario.",
+        "origin": {
+          "write": "Escribir",
+          "bank": "Banco",
+          "ai": "IA"
+        },
+        "removePicked": "Quitar «{{ statement }}» de las elegidas",
+        "cancel": "Cancelar",
+        "confirm": "Añadir al desafío ({{ count }})",
+        "type": "Tipo de pregunta",
+        "typesHint": "{{ count }} tipos: {{ some }} y más.",
+        "writeHint": "Se suma a la lista y el formulario queda vacío.",
+        "written": "Se sumó a las elegidas. El formulario quedó vacío para la próxima.",
+        "addQuestion": "Agregar esta pregunta",
+        "selectAll": "Seleccionar todas",
+        "bankTotal": "{{ count }} preguntas en el banco",
+        "aiSummary": "{{ count }} borradores generados",
+        "aiAgain": "Cambiar y generar otras",
+        "drafts": "Borradores ({{ count }})",
+        "draftsHint": "Revisalos antes de añadirlos",
+        "draftBadge": "Borrador",
+        "discard": {
+          "title": "¿Descartar las preguntas elegidas?",
+          "message": "Lo que elegiste o escribiste en este panel no se va a añadir al desafío.",
+          "confirm": "Descartar",
+          "stay": "Seguir eligiendo"
+        }
+      },
+      "points": "Puntos",
+      "rowMenu": "Acciones de la pregunta {{ position }}",
+      "lockPoints": "Fijar puntos",
+      "unlockPoints": "Liberar puntos",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "scoreLabel": "Puntaje asignado",
+      "pointsMissing": "Los puntajes deben sumar {{ total }}. Faltan {{ amount }}: asignalos o usá «Repartir equitativamente».",
+      "answer": {
+        "title": "Cómo se responde",
+        "navigation": {
+          "label": "Navegación",
+          "free": "Libre",
+          "forward": "Secuencial",
+          "freeHint": "Puede volver y cambiar sus respuestas.",
+          "forwardHint": "Cada respuesta queda fija al pasar a la siguiente."
+        },
+        "order": {
+          "label": "Orden de las preguntas",
+          "same": "Igual para todos",
+          "random": "Aleatorio",
+          "sameHint": "Todos ven el orden en que las cargaste.",
+          "randomHint": "Cada alumno las ve en su propio orden."
+        },
+        "perStudent": {
+          "label": "Preguntas por alumno",
+          "all": "Todas",
+          "draw": "Sortear",
+          "allHint": "Cada alumno recibe todas las preguntas.",
+          "drawHint": "Cada alumno recibe una selección distinta, en orden aleatorio."
+        },
+        "correction": {
+          "label": "Corrección",
+          "end": "Al terminar",
+          "never": "No mostrar",
+          "endHint": "Si no, el alumno solo ve su nota.",
+          "neverHint": "El alumno solo ve su nota."
+        }
+      }
+    },
     "readOnly": {
       "title": "Cuestionario de solo lectura",
       "description": "Podés consultar esta versión y el historial, pero no modificar el desafío."
@@ -12900,6 +12988,8 @@
     },
     "noStack": "Sin stack específico",
     "noStackDescription": "La plataforma usa su stack por defecto para el backend.",
+    "optional": "opcional",
+    "selectHint": "Si no elegís, la plataforma usa su stack por defecto.",
     "notOffered": "No se ofrece para este tipo de desafío",
     "unavailable": "No disponible ahora",
     "loading": "Cargando los stacks del backend…",
@@ -20075,7 +20165,7 @@
         }
       },
       "search": "Buscar",
-      "searchPlaceholder": "Legajo o email institucional",
+      "searchPlaceholder": "Nombre o email institucional",
       "status": {
         "label": "Estado de la invitación",
         "all": "Todos los estados",
@@ -23544,6 +23634,7 @@
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
         "exported": "Participantes exportados correctamente.",
+        "exportIncomplete": "La lista cambió mientras se exportaba y el archivo quedaría incompleto. Volvé a exportar.",
         "reactivated": "Participante vuelto a activar correctamente.",
         "groupAdded": "Se agregó al grupo {{ group }}.",
         "groupRemoved": "Se quitó del grupo {{ group }}."
@@ -29997,6 +30088,9 @@
         "node": "Nodo"
       },
       "noMatches": "Ningún elemento coincide con la búsqueda o los filtros.",
+      "emptySearch": "No hay secciones ni nodos que se llamen «{{ query }}»",
+      "emptyHint": "Probá con otro nombre o quitá los filtros.",
+      "clearSearch": "Limpiar búsqueda",
       "clearFilters": "Limpiar filtros",
       "summaryHeading": "El alumno tiene que completar",
       "summaryNone": "Sin prerrequisitos · 0 seleccionados",
@@ -30075,6 +30169,7 @@
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del ítem…",
       "type": "Tipo de ítem",
+      "allTypes": "Todos los tipos",
       "emptyFilter": "Ningún ítem coincide con la búsqueda o el filtro.",
       "columns": {
         "icon": "Ítem",
@@ -30087,7 +30182,8 @@
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas"
-      }
+      },
+      "allowedCount": "{{ count }} de {{ total }} permitidos"
     },
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
     "itemEffects": {
@@ -31140,6 +31236,9 @@
       "unitPicked": "{{ n }} en la regla",
       "leafOrder": "prerrequisito {{ n }} de la regla",
       "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
+      "cardsHint": "Marcá lo que tiene que completar antes. La flecha abre o cierra una sección.",
+      "elementsOne": "{{ tag }} · 1 elemento",
+      "elementsMany": "{{ tag }} · {{ n }} elementos",
       "expandAria": "Mostrar el contenido de «{{ name }}»",
       "collapseAria": "Ocultar el contenido de «{{ name }}»",
       "collapsedCount": "{{ n }} elementos",
@@ -38750,8 +38849,33 @@
             "lastMonths": "Últimos {{ count }} meses",
             "lastOneYear": "Último año",
             "lastYears": "Últimos {{ count }} años",
-            "yearOption": "Año {{ year }}"
-          }
+            "yearOption": "Año {{ year }}",
+            "lastWeekOne": "Última semana",
+            "lastWeeksMany": "Últimas {{ count }} semanas",
+            "lastMonthOne": "Último mes",
+            "lastMonthsMany": "Últimos {{ count }} meses",
+            "lastYearOne": "Último año",
+            "lastYearsMany": "Últimos {{ count }} años",
+            "view": "Vista"
+          },
+          "changeColumn": "Cambio vs. semana anterior",
+          "accumulatedColumn": "XP acumulada",
+          "xpValue": "{{ value }} XP",
+          "xpDeltaUp": "↑ +{{ value }} XP",
+          "xpDeltaDown": "↓ -{{ value }} XP",
+          "changeColumnMonth": "Cambio vs. mes anterior",
+          "changeColumnYear": "Cambio vs. año anterior",
+          "monthColumn": "Mes",
+          "yearColumn": "Año",
+          "noDataMonth": {
+            "title": "Todavía no hay XP en estos meses",
+            "description": "Cuando sumes XP, la vas a ver acá mes a mes."
+          },
+          "noDataYear": {
+            "title": "Todavía no hay XP en estos años",
+            "description": "Cuando sumes XP, la vas a ver acá año a año."
+          },
+          "periodSummary": "{{ range }}, hasta el {{ to }}"
         },
         "error": {
           "title": "No pudimos cargar el resumen",
@@ -43429,6 +43553,7 @@
     },
     "newCases": {
       "title": "Casos de prueba nuevos",
+      "updateTemplate": "Actualizar el texto para copiar",
       "intro": "Casos nuevos para «{{ name }}». La rúbrica no cambia.",
       "count": "¿Cuántos casos?",
       "whoLabel": "¿Quién arma las conversaciones?",
@@ -43790,7 +43915,38 @@
       "livesMany": "{{ count }} vidas",
       "livesToTake": "Vidas que descuenta",
       "livesToRecover": "Vidas que recupera",
-      "livesWarning": "Algunos alumnos pueden no tener las vidas necesarias."
+      "livesWarning": "Algunos alumnos pueden no tener las vidas necesarias.",
+      "kindContent": "Contenido",
+      "kindSubsection": "Subsección",
+      "kindMilestone": "Hito"
+    },
+    "reviewStep": {
+      "title": "Revisá y creá el desafío",
+      "hint": "Mirá cómo queda. Con «Cambiar» volvés al paso que corresponde.",
+      "publishTitle": "Se publica al guardar",
+      "publishBody": "Los alumnos lo ven apenas lo creás.",
+      "toDraft": "Dejar en borrador",
+      "draftTitle": "Queda en borrador",
+      "draftBody": "Los alumnos no lo van a ver hasta que lo publiques.",
+      "toPublish": "Publicar al guardar",
+      "errorTitle": "No pudimos crear el desafío",
+      "mapLine": "Aprueba {{ threshold }} · {{ xp }} XP",
+      "changeLabel": "Cambiar {{ step }}",
+      "icon": "Ícono",
+      "statement": "Consigna",
+      "noStatement": "Sin consigna",
+      "difficultyXp": "{{ difficulty }} · {{ xp }} XP",
+      "thresholdOf": "{{ value }} sobre {{ max }}",
+      "lives": "Vidas",
+      "itemsOff": "No permitidos",
+      "opens": "Abre",
+      "opensOnPublish": "Al publicarlo",
+      "closes": "Cierra",
+      "noClose": "Sin fecha de cierre",
+      "prerequisites": "Prerrequisitos",
+      "questions": "Preguntas",
+      "create": "Crear desafío",
+      "saveDraft": "Guardar borrador"
     },
     "review": {
       "name": "Nombre",
@@ -43856,7 +44012,8 @@
           "label": "Configurado",
           "detail": "{{ count }} preguntas · {{ total }} pts",
           "detailOne": "1 pregunta · {{ total }} pts",
-          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts"
+          "detailDraw": "Cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts",
+          "detailDrawOne": "Cada alumno recibe {{ draw }} de {{ count }} pregunta · {{ total }} pts"
         },
         "invalid": {
           "label": "Sin terminar",
@@ -43904,7 +44061,9 @@
         "navigationForward": "Navegación secuencial",
         "correctionShown": "Muestra la corrección al terminar",
         "correctionHidden": "Solo muestra la nota"
-      }
+      },
+      "alreadyLinkedTitle": "Este desafío ya está en el roadmap",
+      "alreadyLinked": "Este desafío ya está vinculado al nodo «{{ name }}» de este roadmap."
     },
     "actions": {
       "addToCourse": "Agregar al curso",
@@ -43939,7 +44098,18 @@
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },
     "content": {
+      "missing": {
+        "questions": "Falta agregar al menos una pregunta.",
+        "points": "Revisá los puntajes."
+      },
       "practicalHint": "Elegí la modalidad y las tecnologías. Al tocar «Siguiente» generás el desafío en su editor.",
+      "practicalWizard": {
+        "title": "Cómo se arma el práctico",
+        "description": "Elegí la modalidad y las tecnologías. Al terminar, el desafío se arma en su editor.",
+        "technologyMissing": "Elegí al menos una tecnología.",
+        "draftNotice": "Al terminar se arma el desafío en su editor. Queda en borrador, con su nodo oculto, hasta que lo publiques.",
+        "buildInEditor": "Armar en el editor"
+      },
       "publishRequiredTitle": "Contenido obligatorio",
       "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",
       "practical": {
@@ -44014,6 +44184,139 @@
       "timeLimit": "Tiempo por intento",
       "ai": "Uso de IA",
       "inheritAll": "Usar los valores del desafío"
+    },
+    "subtitle": "Se agrega a «{{ section }}». Los campos con * son obligatorios.",
+    "basics": {
+      "title": "¿Qué desafío vas a crear?",
+      "heading": "Datos del desafío",
+      "requiredLegend": "Los campos con * son obligatorios.",
+      "useExisting": "Usar uno existente",
+      "required": "obligatorio",
+      "optional": "opcional",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ej.: Consultas con JOIN",
+      "titleRequired": "Poné un título para el desafío.",
+      "typeLabel": "Tipo",
+      "typeRequired": "Elegí si es teórico o práctico.",
+      "theoreticalTitle": "Teórico",
+      "theoreticalDescription": "Preguntas. Las cerradas se corrigen solas; las abiertas las corregís vos o la IA.",
+      "practicalTitle": "Práctico",
+      "practicalDescription": "El alumno escribe código. Lo corrigen las pruebas que definas.",
+      "descriptionLabel": "Consigna",
+      "descriptionPlaceholder": "Escribí qué tiene que hacer el alumno. Podés usar negrita, listas y enlaces.",
+      "iconLabel": "Ícono",
+      "iconDefault": "{{ name }} · por defecto",
+      "changeIcon": "Cambiar ícono",
+      "chosenTitle": "Desafío elegido",
+      "chosenRules": "El curso usa sus reglas tal como están.",
+      "change": "Cambiar",
+      "createNew": "Crear uno nuevo"
+    },
+    "missing": {
+      "title": "Falta el título del desafío.",
+      "type": "Falta el tipo de desafío.",
+      "titleAndType": "Falta el título y el tipo de desafío.",
+      "existing": "Falta elegir el desafío."
+    },
+    "iconDrawer": {
+      "title": "Elegí un ícono",
+      "subtitle": "Es la imagen que identifica al desafío dentro del curso.",
+      "current": "Elegido ahora",
+      "grid": "Íconos",
+      "confirm": "Usar este ícono"
+    },
+    "existingDrawer": {
+      "title": "Usar un desafío existente",
+      "subtitle": "Sus reglas ya están definidas: el curso las usa tal como están.",
+      "searchLabel": "Buscar desafío",
+      "searchPlaceholder": "Buscá por nombre",
+      "filterLabel": "Filtrar por tipo",
+      "theoretical": "Teóricos",
+      "practical": "Prácticos",
+      "listLabel": "Desafíos existentes",
+      "meta": "{{ type }} · {{ difficulty }} · {{ xp }} XP",
+      "metaNoXp": "{{ type }} · {{ difficulty }}",
+      "empty": "Todavía no tenés desafíos para reutilizar.",
+      "confirm": "Usar este desafío",
+      "pagination": {
+        "noun": "desafíos",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de desafíos existentes",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      }
+    },
+    "courseStep": {
+      "title": "Cuándo se habilita",
+      "description": "Por defecto el alumno lo ve y puede empezarlo apenas lo publicás.",
+      "opens": "Abre",
+      "opensHint": "Vacío: abre al publicarlo.",
+      "closes": "Cierra (opcional)",
+      "closesHint": "Vacío: sin fecha de cierre.",
+      "prerequisite": "Prerrequisito",
+      "prerequisiteNone": "Sin prerrequisitos",
+      "prerequisiteSome": "Con prerrequisitos",
+      "mandatory": "Obligatorio",
+      "mandatoryHint": "Cuenta para completar la unidad y en el ranking.",
+      "visibleHint": "Se publica al guardar. El alumno igual necesita cumplir fechas y prerrequisitos.",
+      "prerequisitesTitle": "Prerrequisitos",
+      "summaryOne": "Tiene que completar 1 elemento antes: {{ names }}",
+      "summaryAll": "Tiene que completar {{ count }} elementos antes: {{ names }}",
+      "summaryAny": "Tiene que completar alguno de estos {{ count }} elementos antes: {{ names }}",
+      "modeLabel": "Tiene que completar"
+    },
+    "rulesStep": {
+      "title": "Reglas del desafío",
+      "description": "Ya vienen con valores por defecto. Cambiá solo lo que necesites.",
+      "resetDefaults": "Volver a los valores por defecto",
+      "difficultyLabel": "Dificultad",
+      "difficulty": {
+        "BASIC": "Fácil",
+        "MEDIUM": "Medio",
+        "ADVANCED": "Difícil"
+      },
+      "difficultyXp": "{{ name }} {{ xp }} XP",
+      "thresholdOver": "Aprueba con más de {{ value }} sobre {{ max }}.",
+      "thresholdAtLeast": "Aprueba con {{ value }} o más sobre {{ max }}.",
+      "thresholdRange": "La nota va de 0 a {{ max }}.",
+      "gradingLabel": "Cómo se corrige",
+      "itemsLabel": "Ítems de la tienda",
+      "itemsAllow": "Permitir",
+      "itemsDeny": "No permitir",
+      "itemsTitle": "Ítems permitidos",
+      "attemptsTitle": "Intentos y tiempo",
+      "livesLabel": "Vidas",
+      "lives": {
+        "NONE": "No consume vidas",
+        "STANDARD": "Consume una vida si desaprueba",
+        "RECOVERY": "Recupera vidas en vez de gastarlas"
+      },
+      "retriesLabel": "Intentos sin perder vida",
+      "retriesNone": "Ninguno",
+      "time": {
+        "none": "Sin límite",
+        "minutes": "{{ minutes }} minutos",
+        "hour": "1 hora",
+        "hours": "{{ hours }} horas",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "timeActionHint": "Solo cuenta si ponés un tiempo.",
+      "summary": {
+        "retries": "{{ count }} intentos sin perder vida",
+        "noRetries": "ningún intento sin perder vida",
+        "time": "{{ time }} por intento",
+        "noTime": "sin límite de tiempo"
+      },
+      "aiTitle": "Inteligencia artificial",
+      "aiSummary": "Tutor y evaluador con IA",
+      "missing": {
+        "threshold": "Revisá la nota para aprobar.",
+        "items": "Elegí al menos un ítem permitido.",
+        "other": "Revisá las reglas."
+      }
     }
   },
   "gitLocalClone": {

@@ -51,3 +51,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.embedded {
+  display: grid;
+  gap: var(--space-4);
+}

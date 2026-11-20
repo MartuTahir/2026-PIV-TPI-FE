@@ -103,6 +103,86 @@ export const COHORT_PROFESSOR_ENDPOINT =
 export const PARTICIPANTS_DEFAULT_PAGE_SIZE = 10;
 
 /**
+ * Fewest letters a search of the participants or invitations lists needs: one or two letters
+ * match half the cohort. Courses ignores a shorter term too.
+ */
+export const COHORT_SEARCH_MIN_LENGTH = 3;
+
+/** The term sent to Courses: what was typed, or empty while it is shorter than the minimum. */
+export function cohortSearchTerm(typed: string): string {
+  return typed.trim().length >= COHORT_SEARCH_MIN_LENGTH ? typed : '';
+}
+
+/**
+ * Orders Courses applies to the participants list. Names and logins live in Users, so Courses
+ * orders the whole filtered cohort before cutting the page. Without one, Courses keeps the order
+ * of its database (the cheap one, for screens that read every page).
+ */
+export type ParticipantsSort = 'NAME' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
+
+/**
+ * Filters and order of the participants list, all applied by Courses before counting and
+ * paginating (`GET .../participants`).
+ */
+export interface CohortParticipantsQuery {
+  /** Cohort whose participants are listed. */
+  readonly cohortId: string;
+  /** Words matched against the name, email and student number; blank lists everyone. */
+  readonly search: string;
+  /** Exact role, or blank for every role. */
+  readonly role: string;
+  /** Wire statuses to keep; empty keeps every status. */
+  readonly statuses: readonly string[];
+  /** Group the students must belong to, or null. */
+  readonly groupId: string | null;
+  /** Only the participants that belong to no group. */
+  readonly withoutGroup: boolean;
+  /** Order of the list. */
+  readonly sort: ParticipantsSort;
+}
+
+/**
+ * Wire statuses (`PENDING`, `VALIDATED`, `REJECTED`, `WITHDRAWN`, `ACTIVE`) behind each option
+ * of the status filter: `''` (active and pending), `ACTIVE`, `PENDING` or `INACTIVE`. A rejected
+ * participant is listed under none of them, as before the list moved to Courses.
+ */
+export function participantStatusesForFilter(filter: string): readonly string[] {
+  switch (filter) {
+    case 'ACTIVE':
+      return ['VALIDATED', 'ACTIVE'];
+    case 'PENDING':
+      return ['PENDING'];
+    case 'INACTIVE':
+      return ['WITHDRAWN'];
+    default:
+      return ['PENDING', 'VALIDATED', 'ACTIVE'];
+  }
+}
+
+/**
+ * Query string of one page of the participants list. Courses reads the parameters as they are
+ * written here (snake_case): the case converter only touches bodies.
+ */
+export function cohortParticipantsParams(
+  query: CohortParticipantsQuery,
+  page: number,
+  size: number,
+): URLSearchParams {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    size: size.toString(),
+    sort: query.sort,
+  });
+  const search = query.search.trim();
+  if (search) params.set('search', search);
+  if (query.role.trim()) params.set('role', query.role.trim());
+  if (query.statuses.length > 0) params.set('status', query.statuses.join(','));
+  if (query.groupId) params.set('group_id', query.groupId);
+  if (query.withoutGroup) params.set('without_group', 'true');
+  return params;
+}
+
+/**
  * Role hierarchy levels for status mutation permissions.
  * Higher value means higher authority in the cohort/institution.
  */
