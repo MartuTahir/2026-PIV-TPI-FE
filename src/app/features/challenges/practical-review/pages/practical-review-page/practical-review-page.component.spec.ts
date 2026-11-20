@@ -568,7 +568,7 @@ describe('PracticalReviewPageComponent', () => {
 
         expect(show).toHaveBeenCalledWith(
           'warning',
-          'La revisión vence en 15 minutos. Extendé desde la barra de sesión.',
+          'La revisión vence en 10 min. Abrí el paquete de entrega para extenderla.',
           undefined,
           3_000,
         );
@@ -591,6 +591,54 @@ describe('PracticalReviewPageComponent', () => {
 
         expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
         expect(fixture.componentInstance.reviewSessionStatus()?.expiresAt).toBe(extended);
+        vi.useRealTimers();
+      });
+
+      it('tells the real time and that it can no longer be extended', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 5 * 60_000).toISOString(),
+          extendable_at: new Date(now - 10 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 5 min y ya no se puede extender.',
+          undefined,
+          3_000,
+        );
+        vi.useRealTimers();
+      });
+
+      it('keeps the last live status when a poll fails', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
+
+        vi.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+        await settle();
+        http.expectOne(SESSION_CURRENT).flush({}, { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
         vi.useRealTimers();
       });
     });

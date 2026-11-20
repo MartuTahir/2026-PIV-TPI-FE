@@ -94,6 +94,7 @@ export class ReviewBarComponent {
   private publishing = false;
 
   private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pill');
+  private readonly tray = viewChild<ElementRef<HTMLElement>>('tray');
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   readonly canPublish = computed(() => this.reviewReady() && !this.reviewBusy());
@@ -175,12 +176,14 @@ export class ReviewBarComponent {
    * and the course agent share the corner, but either can be dragged elsewhere.
    */
   private updateAssistantClearance(): void {
-    const pill = this.pill()?.nativeElement;
-    if (pill === undefined) {
+    const tray = this.tray()?.nativeElement;
+    if (tray === undefined) {
       this.clearAssistant.set(false);
       return;
     }
-    const pillRect = pill.getBoundingClientRect();
+    // The tray keeps its fixed corner while its content moves aside, so its rect is the
+    // position without clearance. Measuring the moved pill made the flag flip every event.
+    const trayRect = tray.getBoundingClientRect();
     const bubbles = this.document.querySelectorAll<HTMLElement>(
       '.assistant-chat-launcher, .agent-chat-launcher',
     );
@@ -189,10 +192,10 @@ export class ReviewBarComponent {
       const bubbleRect = bubble.getBoundingClientRect();
       if (bubbleRect.width === 0 && bubbleRect.height === 0) return false;
       return !(
-        bubbleRect.right + gap <= pillRect.left ||
-        bubbleRect.left >= pillRect.right + gap ||
-        bubbleRect.bottom + gap <= pillRect.top ||
-        bubbleRect.top >= pillRect.bottom + gap
+        bubbleRect.right + gap <= trayRect.left ||
+        bubbleRect.left >= trayRect.right + gap ||
+        bubbleRect.bottom + gap <= trayRect.top ||
+        bubbleRect.top >= trayRect.bottom + gap
       );
     });
     this.clearAssistant.set(overlaps);

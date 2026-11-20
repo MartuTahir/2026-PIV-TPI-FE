@@ -6,8 +6,9 @@ import { TPipe } from '../../../../../core/i18n';
 import { AttemptReviewSessionStatus } from '../../../practical-challenges/data-access/attempt-review-package.models';
 
 /**
- * Remaining life of the desktop review token, kept in the review header. The extension button
- * appears only when the last-minutes window is open; before that the bar only counts down.
+ * Remaining life of the desktop review token, kept inside the delivery package disclosure above
+ * the code. The extension button appears only when the last-minutes window is open; before that
+ * the bar only counts down.
  */
 @Component({
   selector: 'app-review-session-bar',
@@ -29,7 +30,7 @@ export class ReviewSessionBarComponent {
 
   protected readonly active = computed(() => {
     const status = this.status();
-    return status !== null && status.active && status.expiresAt !== null;
+    return status !== null && status.active && status.expiresAt !== null && this.remainingMs() > 0;
   });
 
   protected readonly expiresAtMs = computed(() => {

@@ -1333,13 +1333,14 @@
     "reviewSession": {
       "label": "Sesión de revisión en la app de escritorio",
       "expires": "Revisión abierta · vence en {{ time }}",
-      "warning": "La revisión vence en 15 minutos. Extendé desde la barra de sesión.",
+      "warning": "La revisión vence en {{ minutes }} min. Abrí el paquete de entrega para extenderla.",
       "extend": "Extender 1 h",
       "extended": "Revisión extendida.",
       "extendAction": "extender la revisión",
       "extendErrorTitle": "No pudimos extender la revisión",
       "extendFailed": "La revisión sigue con el tiempo que le quedaba. Reintentá desde la barra de sesión.",
-      "max": "Máximo alcanzado"
+      "max": "Máximo alcanzado",
+      "warningNoExtend": "La revisión vence en {{ minutes }} min y ya no se puede extender."
     },
     "reviews": {
       "failed": "No pudimos cargar la revisión publicada",

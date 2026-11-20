@@ -450,14 +450,23 @@ export class PracticalReviewPageComponent {
   private readonly reviewSessionResource = this.reviewPackages.getReviewSessionStatusResource(() =>
     this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
   );
-  /** Bar data: null while loading, failed or without a live desktop review. */
-  readonly reviewSessionStatus = computed<AttemptReviewSessionStatus | null>(() =>
-    this.reviewSessionResource.status() === 'error'
-      ? null
-      : (this.reviewSessionResource.value() ?? null),
-  );
-  /** One-second tick of the bar countdown. */
+  /** Last valid status of the attempt, kept while a poll fails so the bar does not flicker. */
+  private readonly lastReviewSession = signal<{
+    readonly attemptId: string | null;
+    readonly status: AttemptReviewSessionStatus;
+  } | null>(null);
+  /** Bar data: null while loading or without a live desktop review. */
+  readonly reviewSessionStatus = computed<AttemptReviewSessionStatus | null>(() => {
+    if (this.reviewSessionResource.status() === 'error') {
+      const last = this.lastReviewSession();
+      return last?.attemptId === this.attemptId() ? last.status : null;
+    }
+    return this.reviewSessionResource.value() ?? null;
+  });
+  /** One-second tick of the bar countdown, running only while a session is alive. */
   readonly reviewSessionNow = signal(Date.now());
+  /** Timer of the countdown, started and stopped with the live session. */
+  private sessionClock: ReturnType<typeof setInterval> | undefined;
   /** An extension is in flight: the bar keeps its button disabled. */
   readonly extendingReviewSession = signal(false);
   /** Expiry whose warning was already told, so the toast is not repeated every second. */
@@ -3151,8 +3160,20 @@ export class PracticalReviewPageComponent {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
       // The web learns an extension made from the desktop, and the other way round.
       pollEvery(() => this.reviewSessionResource.reload(), { intervalMs: 30_000 });
-      const clock = setInterval(() => this.reviewSessionNow.set(Date.now()), 1_000);
-      this.destroyRef.onDestroy(() => clearInterval(clock));
+      // Keep the last valid status through a failed poll: hiding the bar or resetting the warning
+      // for 30 seconds made the same expiry warn twice.
+      effect(() => {
+        if (this.reviewSessionResource.status() === 'error') return;
+        const status = this.reviewSessionResource.value();
+        if (status === undefined) return;
+        const attemptId = this.attemptId();
+        untracked(() => this.lastReviewSession.set(status === null ? null : { attemptId, status }));
+      });
+      effect(() => {
+        const active = this.reviewSessionStatus()?.active === true;
+        untracked(() => this.syncSessionClock(active));
+      });
+      this.destroyRef.onDestroy(() => this.syncSessionClock(false));
       effect(() => {
         const status = this.reviewSessionStatus();
         const now = this.reviewSessionNow();
@@ -3166,6 +3187,16 @@ export class PracticalReviewPageComponent {
 
   retryLifeOutcome(): void {
     this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
+  /** Starts or stops the countdown with the live session, so an idle page has no timer. */
+  private syncSessionClock(active: boolean): void {
+    if (active && this.sessionClock === undefined) {
+      this.sessionClock = setInterval(() => this.reviewSessionNow.set(Date.now()), 1_000);
+    } else if (!active && this.sessionClock !== undefined) {
+      clearInterval(this.sessionClock);
+      this.sessionClock = undefined;
+    }
   }
 
   /** Asks for one more hour of desktop review; the screen tells its own failure. */
@@ -3195,8 +3226,8 @@ export class PracticalReviewPageComponent {
   }
 
   /**
-   * Tells the last-minutes warning once per expiry. The bar keeps counting down afterwards; the
-   * toast is only the nudge, it carries no action.
+   * Tells the last-minutes warning once per expiry, with the real remaining minutes. The bar keeps
+   * counting down inside the delivery package; the toast is only the nudge, it carries no action.
    */
   private warnExpiringReview(status: AttemptReviewSessionStatus | null, now: number): void {
     if (status === null || !status.active || status.expiresAt === null) {
@@ -3214,12 +3245,11 @@ export class PracticalReviewPageComponent {
     }
     if (this.warnedSessionExpiry === status.expiresAt) return;
     this.warnedSessionExpiry = status.expiresAt;
-    this.toast.show(
-      'warning',
-      this.i18n.t('practicalReview.reviewSession.warning'),
-      undefined,
-      3_000,
-    );
+    const minutes = Math.max(1, Math.ceil((expires - now) / 60_000));
+    const key = status.canExtend
+      ? 'practicalReview.reviewSession.warning'
+      : 'practicalReview.reviewSession.warningNoExtend';
+    this.toast.show('warning', this.i18n.t(key, { minutes }), undefined, 3_000);
   }
 
   reloadResult(): void {

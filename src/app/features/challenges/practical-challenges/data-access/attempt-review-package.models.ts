@@ -472,12 +472,7 @@ function downloadUrlOf(value: unknown): string | null {
   return /^https:\/\//i.test(text) ? text : null;
 }
 
-/**
- * Normalizes the body of a review-session request. A body without a code, an expiry and a launch
- * link cannot open anything, so it is refused as an invalid answer.
- * @param raw response body
- * @returns the session, or null when the body is not a usable one
- */
+/** No live desktop review: the bar hides and there are no dates to count. */
 const INACTIVE_REVIEW_SESSION: AttemptReviewSessionStatus = {
   active: false,
   expiresAt: null,

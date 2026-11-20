@@ -7,6 +7,11 @@
   inset-inline-end: var(--space-5);
   inset-block-end: var(--space-5);
   z-index: var(--z-nav);
+}
+
+/* The tray stays in its corner; only this content moves aside, so measuring the tray always
+   gives the position without the assistant clearance. */
+.tray-anchor {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -21,8 +26,8 @@
 
 /* The assistant bubble lives in the bottom-right corner: leave it its room, and only while it is
    really there (a bubble moved to the other edge or higher up needs no shift). */
-.tray-clear-assistant {
-  inset-inline-end: calc(var(--space-5) + 4rem);
+.tray-anchor-clear-assistant {
+  transform: translateX(-4rem);
 }
 
 .chevron {

@@ -62,10 +62,11 @@ describe('ReviewBarComponent', () => {
 
   it('steps aside for the assistant bubble only while it really covers the pill', async () => {
     const { fixture } = render({ draftCount: 1, drafts: [DRAFTS[0]] });
-    const pill = host(fixture).querySelector<HTMLElement>('.pill');
     const tray = host(fixture).querySelector<HTMLElement>('.tray');
-    if (pill === null || tray === null) throw new Error('tray not rendered');
-    pill.getBoundingClientRect = (): DOMRect => new DOMRect(1000, 700, 120, 40);
+    const anchor = host(fixture).querySelector<HTMLElement>('.tray-anchor');
+    if (tray === null || anchor === null) throw new Error('tray not rendered');
+    // The tray keeps the unshifted corner; its content is what moves aside.
+    tray.getBoundingClientRect = (): DOMRect => new DOMRect(1000, 700, 120, 40);
 
     const bubble = document.createElement('div');
     bubble.className = 'assistant-chat-launcher';
@@ -79,13 +80,13 @@ describe('ReviewBarComponent', () => {
     bubble.getBoundingClientRect = (): DOMRect => new DOMRect(1050, 680, 56, 56);
     document.dispatchEvent(new Event('pointerup', { bubbles: true }));
     await settle();
-    expect(tray.classList).toContain('tray-clear-assistant');
+    expect(anchor.classList).toContain('tray-anchor-clear-assistant');
 
     // Moved to the other edge: the corner is free again.
     bubble.getBoundingClientRect = (): DOMRect => new DOMRect(20, 680, 56, 56);
     document.dispatchEvent(new Event('pointerup', { bubbles: true }));
     await settle();
-    expect(tray.classList).not.toContain('tray-clear-assistant');
+    expect(anchor.classList).not.toContain('tray-anchor-clear-assistant');
 
     bubble.remove();
   });

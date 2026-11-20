@@ -13,6 +13,7 @@ import {
   MAX_REVIEW_DIFF_CHARS,
   MAX_REVIEW_FILES,
   isAttemptReviewMode,
+  isReviewLaunchUri,
   parseAttemptReviewPackage,
   parseAttemptReviewSession,
   parseAttemptReviewSessionStatus,
@@ -304,6 +305,14 @@ describe('attempt review session model', () => {
     expect(
       parseAttemptReviewSession(wireSession({ download_url: 'javascript:alert(1)' }))?.downloadUrl,
     ).toBeNull();
+  });
+
+  it('accepts the signed ticket after the code and rejects extra parameters', () => {
+    expect(isReviewLaunchUri('tpi-assessment://review?code=7KQ2-M9XP&ticket=abc.def')).toBe(true);
+    expect(isReviewLaunchUri('tpi-assessment://review?code=7KQ2-M9XP&ticket=abc.def&x=1')).toBe(
+      false,
+    );
+    expect(parseAttemptReviewSession(wireSession())?.launchUri).toContain('&ticket=');
   });
 
   it('refuses a session that cannot open anything', () => {

@@ -90,10 +90,10 @@ export class AttemptReviewPackageService {
   }
 
   /**
-   * Requests a one-time code that opens the frozen submission in the desktop assessment app. A new
-   * code invalidates the previous one of the same attempt.
-   * @param attemptId attempt to open
-   * @returns the code, its expiry, the launch link and an optional download link
+   * Extends the live desktop review of an attempt by one configured step, only inside its last
+   * minutes and never beyond its maximum duration.
+   * @param attemptId attempt whose review is live
+   * @returns the new status of the review token
    */
   extendReviewSession(attemptId: string): Observable<AttemptReviewSessionStatus> {
     const path = attemptReviewSessionExtendEndpoint(attemptId);
@@ -118,6 +118,12 @@ export class AttemptReviewPackageService {
     );
   }
 
+  /**
+   * Requests a one-time code that opens the frozen submission in the desktop assessment app. A new
+   * code invalidates the previous one of the same attempt.
+   * @param attemptId attempt to open
+   * @returns the code, its expiry, the launch link and an optional download link
+   */
   createReviewSession(attemptId: string): Observable<AttemptReviewSession> {
     const path = attemptReviewSessionEndpoint(attemptId);
     const operation = `POST ${path}`;

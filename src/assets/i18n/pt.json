@@ -1333,13 +1333,14 @@
     "reviewSession": {
       "label": "Sessão de revisão no aplicativo de desktop",
       "expires": "Revisão aberta · vence em {{ time }}",
-      "warning": "A revisão vence em 15 minutos. Estenda na barra da sessão.",
+      "warning": "A revisão vence em {{ minutes }} min. Abra o pacote de entrega para estendê-la.",
       "extend": "Estender 1 h",
       "extended": "Revisão estendida.",
       "extendAction": "estender a revisão",
       "extendErrorTitle": "Não foi possível estender a revisão",
       "extendFailed": "A revisão continua com o tempo que restava. Tente novamente na barra da sessão.",
-      "max": "Máximo atingido"
+      "max": "Máximo atingido",
+      "warningNoExtend": "A revisão vence em {{ minutes }} min e não pode mais ser estendida."
     },
     "reviews": {
       "failed": "Não foi possível carregar a revisão publicada",
@@ -23778,8 +23779,7 @@
         "exportIncomplete": "A lista mudou durante a exportação e o arquivo ficaria incompleto. Exporte novamente.",
         "reactivated": "Participante reativado com sucesso.",
         "groupAdded": "Adicionado ao grupo {{ group }}.",
-        "groupRemoved": "Removido do grupo {{ group }}.",
-        "exportIncomplete": "A lista mudou enquanto era exportada e o arquivo ficaria incompleto. Exporte novamente."
+        "groupRemoved": "Removido do grupo {{ group }}."
       },
       "reactivateTitle": "Reativar o participante",
       "groupRemoveConfirm": {

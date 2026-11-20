@@ -1333,13 +1333,14 @@
     "reviewSession": {
       "label": "Desktop app review session",
       "expires": "Review open · expires in {{ time }}",
-      "warning": "The review expires in 15 minutes. Extend it from the session bar.",
+      "warning": "The review expires in {{ minutes }} min. Open the delivery package to extend it.",
       "extend": "Extend 1 h",
       "extended": "Review extended.",
       "extendAction": "extend the review",
       "extendErrorTitle": "We could not extend the review",
       "extendFailed": "The review keeps the time it had left. Try again from the session bar.",
-      "max": "Maximum reached"
+      "max": "Maximum reached",
+      "warningNoExtend": "The review expires in {{ minutes }} min and can no longer be extended."
     },
     "reviews": {
       "failed": "We could not load the published review",

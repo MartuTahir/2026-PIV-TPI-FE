@@ -99,8 +99,8 @@ export class AttemptReviewPackageComponent {
   /** Whether the teacher opened the package details. Closed on arrival so the code stays visible. */
   protected readonly open = signal(false);
   /**
-   * Whether the package was asked for. The delivery tab shows the desktop entry before the details
-   * are open, so the top action and a manual open both trigger the read.
+   * Whether the package was asked for. A manual open triggers the read; closing the disclosure
+   * keeps it so reopening does not pay for it again.
    */
   private readonly requested = signal(false);
 
