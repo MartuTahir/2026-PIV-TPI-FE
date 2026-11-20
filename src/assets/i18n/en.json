@@ -46614,6 +46614,171 @@
       "roulettePlaceBets": "Place your bets",
       "rouletteNoMoreBets": "No more bets",
       "fallbackNotice": "2D view active because WebGL is not available in this browser."
+    },
+    "truco": {
+      "checkingSeat": "Checking if you are already seated at a table…",
+      "streamReconnecting": "Reconnecting to the live table…",
+      "tableRegion": "Truco table",
+      "tableEmpty": "No cards have been played in this hand yet.",
+      "controlsRegion": "Hand cards and turn actions",
+      "yourCards": "Your cards",
+      "turnTimeoutNote": "If your turn expires, the server plays automatically for you.",
+      "cardLabel": "{{ number }} of {{ suit }}",
+      "playCardAria": "Play {{ card }} (key {{ key }})",
+      "teamNumber": "Team {{ team }}",
+      "manoBadge": "First",
+      "turnBadge": "Turn",
+      "yourTurnBadge": "Your turn",
+      "trickRow": "Trick {{ trick }}",
+      "trickShort": "Trick {{ trick }}",
+      "tricksSummaryLabel": "Cards played per trick",
+      "parda": "Tie",
+      "envidoWonByYou": "Envido: you won with {{ points }}",
+      "envidoWonByPlayer": "Envido: Player {{ seat }} won with {{ points }}",
+      "badges": {
+        "points": "To {{ points }} pts",
+        "withFlor": "With flor",
+        "withoutFlor": "No flor",
+        "stake": "Stake: {{ stake }}"
+      },
+      "suits": {
+        "espadas": "Swords",
+        "bastos": "Clubs",
+        "oros": "Coins",
+        "copas": "Cups"
+      },
+      "seats": {
+        "you": "You",
+        "player": "Player {{ seat }}",
+        "empty": "Open seat",
+        "rosterTitle": "Players at the table",
+        "rosterLabel": "Table seats and teams",
+        "cardsLeft": "{{ count }} cards"
+      },
+      "join": {
+        "title": "Take a seat at a Truco table",
+        "teamLabel": "Team preference (optional)",
+        "teamAny": "Any team",
+        "teamOne": "Team 1 (odd seats)",
+        "teamTwo": "Team 2 (even seats)",
+        "teamHint": "Team 1 takes odd seats and Team 2 takes even seats.",
+        "quickTitle": "Quick match",
+        "quickDescription": "Sit at the first open table or start a new one for your group.",
+        "findTable": "Find a table",
+        "joining": "Joining table…",
+        "codeTitle": "Join with a code",
+        "codeDescription": "If a classmate already opened a table, enter their invite code.",
+        "codeLabel": "Invite code",
+        "codePlaceholder": "E.g. AB12CD34",
+        "codeHint": "{{ length }} uppercase letters or digits (A–Z, 0–9).",
+        "codeInvalidChars": "Use only letters (A–Z) and digits (0–9).",
+        "codeTooShort": "The code must be {{ length }} characters long.",
+        "joinByCode": "Join with code"
+      },
+      "waiting": {
+        "title": "Waiting room",
+        "subtitle": "Share the code or QR with your classmates. The match starts as soon as every seat is filled.",
+        "tableNote": "Waiting for players to fill all seats…",
+        "deadlineLabel": "Wait time remaining",
+        "deadlineExpired": "Wait time expired",
+        "codeLabel": "Invite code",
+        "copyCode": "Copy code",
+        "copyLink": "Copy invite link",
+        "copied": "Copied",
+        "qrLabel": "Link to join Truco table {{ code }}",
+        "seatsLabel": "Waiting seats",
+        "seatsCount": "Seats ({{ current }} / {{ total }})",
+        "seatReady": "Ready",
+        "seatOpen": "Open",
+        "leave": "Leave table",
+        "leaving": "Leaving…",
+        "leftAnnounced": "You left the waiting table.",
+        "seatsAnnounced": "{{ current }} of {{ total }} players seated."
+      },
+      "status": {
+        "handNumber": "Hand {{ hand }}",
+        "handValue": "Hand worth {{ value }}",
+        "manoIs": "First: {{ player }}",
+        "yourTurn": "It is your turn!",
+        "otherTurn": "Player {{ seat }}'s turn",
+        "turnTimerLabel": "Turn timer",
+        "turnTimerExpired": "Turn time expired"
+      },
+      "groups": {
+        "response": "Respond to call",
+        "envido": "Envido & Flor",
+        "truco": "Truco",
+        "mazo": "Fold hand"
+      },
+      "actions": {
+        "playCard": "Play card",
+        "envido": "Envido",
+        "realEnvido": "Real envido",
+        "faltaEnvido": "Falta envido",
+        "flor": "Flor",
+        "truco": "Truco",
+        "retruco": "Retruco",
+        "valeCuatro": "Vale cuatro",
+        "quiero": "Accept (Quiero)",
+        "noQuiero": "Decline (No quiero)",
+        "mazo": "Fold hand (Mazo)"
+      },
+      "calls": {
+        "envido": "Envido!",
+        "realEnvido": "Real envido!",
+        "faltaEnvido": "Falta envido!",
+        "flor": "Flor!",
+        "truco": "Truco!",
+        "retruco": "Retruco!",
+        "valeCuatro": "Vale cuatro!",
+        "quiero": "Accepted!",
+        "noQuiero": "Declined",
+        "mazo": "Folded"
+      },
+      "scoreboard": {
+        "title": "Scoreboard",
+        "region": "Truco match scoreboard",
+        "us": "Us",
+        "them": "Them",
+        "target": "To {{ points }}",
+        "malas": "Malas (1–15)",
+        "buenas": "Buenas (16–30)",
+        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (to {{ target }} points)"
+      },
+      "mazoConfirm": {
+        "title": "Fold this hand?",
+        "message": "Your team concedes this hand for {{ value }} point(s) and the next hand is dealt.",
+        "confirm": "Yes, fold hand",
+        "cancel": "Keep playing"
+      },
+      "abandon": {
+        "button": "Abandon match",
+        "leaving": "Abandoning…",
+        "title": "Abandon the match?",
+        "message": "If you abandon now, your team immediately loses the match and forfeits your stake.",
+        "confirm": "Yes, abandon match",
+        "cancel": "Keep playing"
+      },
+      "end": {
+        "wonBadge": "Victory",
+        "lostBadge": "Defeat",
+        "wonTitle": "You won!",
+        "lostTitle": "You lost",
+        "wonSubtitle": "Great match! The pot has been split across your team and will be credited to your wallet.",
+        "lostSubtitle": "They took this one. You can review your session summary or play another match.",
+        "finalScore": "Final score",
+        "potLabel": "Net pot won",
+        "perWinnerLabel": "Net gain per player",
+        "commissionLabel": "Room commission",
+        "viewSummary": "View session summary",
+        "loadingSummary": "Updating session…",
+        "wonAnnounced": "Your team won the Truco match!",
+        "lostAnnounced": "Your team lost the Truco match."
+      },
+      "announcements": {
+        "call": "{{ player }} called {{ call }}",
+        "newHand": "New hand {{ hand }} dealt."
+      }
     }
   },
   "studentTour": {
