@@ -73,7 +73,7 @@ export interface MarketPoolCommitment {
 }
 
 /**
- * Credits of the course committed in Market: the `allocated_credits` of every pool that is not CLOSED
+ * Credits of the course committed in Market: the `allocated_credits` of open and closing pools
  * (free, reserved and restricted; what was already delivered left the pool).
  *
  * @param pools every pool of the course, all pages.
@@ -81,7 +81,7 @@ export interface MarketPoolCommitment {
  */
 export function marketCredits(pools: readonly MarketPoolCommitment[]): string {
   return pools
-    .filter(pool => pool.state !== 'CLOSED')
+    .filter(pool => pool.state === 'OPEN' || pool.state === 'CLOSING')
     .reduce((sum, pool) => sum + BigInt(pool.allocatedCredits), 0n)
     .toString();
 }
