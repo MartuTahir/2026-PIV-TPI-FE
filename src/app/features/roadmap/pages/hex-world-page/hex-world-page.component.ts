@@ -846,9 +846,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
-  protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
-    this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
-  );
+  protected readonly currentNodeDetail = computed((): NodeDetail | undefined => {
+    const detail = this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined;
+    if (detail?.status !== 'unlocked') return detail;
+    if (detail.readByMe || !this.visitedIds().includes(detail.id)) return detail;
+    return { ...detail, readByMe: true };
+  });
 
   /** Courses sections of this unit and its zones, where the node material is looked up. */
   protected readonly unitCourseSectionIds = computed(() => {
