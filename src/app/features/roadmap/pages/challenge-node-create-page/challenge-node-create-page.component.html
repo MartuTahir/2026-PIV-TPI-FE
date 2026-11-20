@@ -1145,23 +1145,25 @@
                           (chosen)="form.selection.chooseStack($event)"
                         />
                       }
-                      @if (technologySummaryState() === 'ready') {
-                        <div class="cn-runs" data-testid="practical-runs">
-                          <span class="cn-runs-label">
-                            {{ 'challengeNodeCreate.content.practical.runs' | t }}
-                          </span>
-                          <div class="cn-runs-card">
-                            @for (row of technologySummary(); track row.id) {
-                              <div class="cn-runs-row">
-                                <generic-status-icon tone="info" appearance="solid" [size]="18" />
-                                <span class="cn-runs-role">{{ row.role }}</span>
-                                <span class="cn-runs-tech">{{ row.name }}</span>
-                              </div>
-                            }
-                          </div>
-                        </div>
-                      }
                     </div>
+
+                    <!-- Under the row that builds the practical: what the stack decides, in view. -->
+                    @if (technologySummaryState() === 'ready') {
+                      <div class="cn-runs" data-testid="practical-runs">
+                        <span class="cn-runs-label">
+                          {{ 'challengeNodeCreate.content.practical.runs' | t }}
+                        </span>
+                        <div class="cn-runs-card">
+                          @for (row of technologySummary(); track row.id) {
+                            <div class="cn-runs-row">
+                              <generic-status-icon tone="info" appearance="solid" [size]="18" />
+                              <span class="cn-runs-role">{{ row.role }}</span>
+                              <span class="cn-runs-tech">{{ row.name }}</span>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
                     @if (offersStacks()) {
                       <app-web-stack-catalog-notice
                         class="cn-catalog-notice"

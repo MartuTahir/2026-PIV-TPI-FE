@@ -597,7 +597,7 @@ app-challenge-node-create-page {
   /* Modality, backend stack and how it runs, side by side; one under the other when narrow. */
   .cn-practical-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3) var(--space-4);
     align-items: start;
   }
@@ -618,14 +618,15 @@ app-challenge-node-create-page {
     gap: var(--space-1);
   }
 
-  /* What the stack decides, not something to pick: a card that stands apart from the controls. */
+  /* What the stack decides, not something to pick: its own band under the row, in the info tone. */
   .cn-runs-card {
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: var(--border-width, 1px) solid var(--tpi-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width, 1px) solid var(--accent-secondary-fill);
     border-radius: var(--tpi-radius-md);
-    background: var(--tpi-surface);
+    background: color-mix(in srgb, var(--accent-secondary-fill) 10%, var(--tpi-surface));
   }
 
   .cn-runs-row {
@@ -643,14 +644,13 @@ app-challenge-node-create-page {
 
   .cn-runs-tech {
     grid-column: 2;
-    font-size: var(--fs-micro);
+    font-size: var(--fs-small);
     color: var(--tpi-text-secondary);
   }
 
   /*
-   * The three titles of the row (Modalidad, Stack, Cómo se ejecuta) come from three different
-   * components: they share one size, weight and line height, and the gap to what is under them,
-   * so the titles and the controls sit at the same heights.
+   * The titles of the row (Modalidad, Stack) and the one of «Cómo se ejecuta» come from different
+   * components: they share one size, weight and line height, and the gap to what is under them.
    */
   .cn-practical-row .tpi-field > label,
   .cn-practical-row .pick-title,
