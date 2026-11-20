@@ -18,6 +18,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** The three ways to add questions in the panel. */
@@ -46,6 +47,7 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
     GenericIcon,
     GenericIconButton,
     GenericTabs,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
