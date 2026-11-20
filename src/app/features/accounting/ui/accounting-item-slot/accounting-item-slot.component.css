@@ -40,20 +40,28 @@
   cursor: pointer;
 }
 
+/* The art of each kind of item is a gradient between two fixed colours of the design (Figma
+   "Mochila", 144deg, the second colour at 71%), the same in every theme: blue for shields, violet
+   for XP boosters and gold for coins. The design has no other kind, so that one keeps the green
+   of the theme. */
 .card[data-tone='shield'] {
-  --card-tone: var(--accent-primary-fill);
+  --card-from: rgb(36 92 224);
+  --card-to: rgb(102 166 255);
 }
 
 .card[data-tone='xp'] {
-  --card-tone: var(--accent-secondary-fill);
+  --card-from: rgb(115 51 217);
+  --card-to: rgb(191 140 255);
 }
 
 .card[data-tone='coins'] {
-  --card-tone: var(--accent-gold-fill);
+  --card-from: rgb(217 128 13);
+  --card-to: rgb(252 204 64);
 }
 
 .card[data-tone='other'] {
-  --card-tone: var(--accent-success-fill);
+  --card-from: var(--accent-success-fill);
+  --card-to: color-mix(in srgb, var(--accent-success-fill) 60%, white);
 }
 
 .card-art {
@@ -63,11 +71,7 @@
   justify-content: center;
   height: 6.75rem;
   overflow: hidden;
-  background: linear-gradient(
-    144deg,
-    var(--card-tone) 0%,
-    color-mix(in srgb, var(--card-tone) 60%, white) 71%
-  );
+  background: linear-gradient(144deg, var(--card-from) 0%, var(--card-to) 71%);
   border-radius: 1rem; /* 16px in the design, whatever the card radius of the theme is */
 }
 
