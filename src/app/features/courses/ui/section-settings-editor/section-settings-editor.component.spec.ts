@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import {
-  DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionPresentationSettings,
   SectionResponse,
@@ -178,33 +177,22 @@ describe('SectionSettingsEditorComponent', () => {
     expect(saved.mock.calls[0][0].settings.presentation.displayStyle).toBe('PAINTED');
   });
 
-  function resetColorButton(): HTMLButtonElement {
-    const host = (fixture.nativeElement as HTMLElement).querySelector(
-      '.color-field generic-button',
+  it('does not render a duplicate remove color button in the header', () => {
+    const extraButton = (fixture.nativeElement as HTMLElement).querySelector(
+      '.color-header generic-button',
     );
-    const button = host?.querySelector('button');
-    if (!button) throw new Error('Missing reset color button');
-    return button;
-  }
+    expect(extraButton).toBeNull();
+  });
 
-  it('puts the section color back to the default one from its button', () => {
+  it('normalizes default accent color to empty string for the color picker', () => {
+    expect(fixture.componentInstance.accentColor()).toBe('');
+  });
+
+  it('preserves custom accent color', () => {
     const component = fixture.componentInstance;
     component.accentColor.set('#f97316');
     fixture.detectChanges();
-    expect(resetColorButton().disabled).toBe(false);
-
-    resetColorButton().click();
-    fixture.detectChanges();
-
-    expect(component.accentColor()).toBe(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
-    expect(resetColorButton().disabled).toBe(true);
-  });
-
-  it('offers no color to remove while the section keeps the default one', () => {
-    fixture.componentInstance.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
-    fixture.detectChanges();
-
-    expect(resetColorButton().disabled).toBe(true);
+    expect(component.accentColor()).toBe('#f97316');
   });
 
   it('renders the hex color picker in the presentation group', () => {

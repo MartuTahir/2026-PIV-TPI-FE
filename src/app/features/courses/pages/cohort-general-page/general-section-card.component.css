@@ -36,22 +36,10 @@
 
 /* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
-  /* Without a chosen color the designs tint with a neutral. The inline binding overrides it. */
-  --section-accent: var(--tpi-text);
-
-  /* How much of the color each design mixes in. A light background washes a tint out, so light
-     uses about twice what dark needs; the dark theme puts back the values it was designed with. */
-  --tint-banner: 34%;
-  --tint-summary: 45%;
-  --tint-body: 26%;
-  --tint-node: 38%;
+  --body-tint: transparent;
 
   min-width: 0;
   max-width: 100%;
-
-  /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
-  --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
-
   position: relative;
   padding: 0;
   border-bottom: 1px solid var(--tpi-border);
@@ -62,9 +50,16 @@
   z-index: 10;
 }
 
-/* The card keeps the plain sheet: its accent only colors the number. The featured banner is the
-   one that carries the color, on the header only, which reads these two variables. */
-.section-card.banner {
+/* Presentation styles apply tints only when a custom accent color is present.
+   Without an accent, the section remains neutral/transparent and adapts to dark and light mode. */
+.section-card.has-accent {
+  --tint-banner: 34%;
+  --tint-summary: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+}
+
+.section-card.has-accent.banner {
   --summary-tint: var(--tpi-bg);
   --summary-image: linear-gradient(
     100deg,
@@ -73,36 +68,34 @@
   );
 }
 
-/* The painted section carries the color everywhere: the header, the sheet of the content and the
-   rows of its nodes. Each one reads its own variable. */
-.section-card.painted {
+.section-card.has-accent.painted {
   --summary-tint: color-mix(in srgb, var(--section-accent) var(--tint-summary), var(--tpi-bg));
   --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 }
 
-.section-card.banner generic-disclosure ::ng-deep .head {
+.section-card.has-accent.banner generic-disclosure ::ng-deep .head {
   background: var(--summary-image);
 }
 
-.section-card.painted generic-disclosure ::ng-deep .head {
+.section-card.has-accent.painted generic-disclosure ::ng-deep .head {
   background: var(--summary-tint);
 }
 
-.section-card.banner generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
+.section-card.has-accent.banner generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
   background: var(--summary-image);
 }
 
-.section-card.painted generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
+.section-card.has-accent.painted generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
   background: color-mix(in srgb, var(--summary-tint) 85%, var(--tpi-text));
 }
 
-.section-card generic-disclosure ::ng-deep .order {
+.section-card.has-accent generic-disclosure ::ng-deep .order {
   color: var(--section-accent);
   border-color: color-mix(in srgb, var(--section-accent) 30%, var(--tpi-border));
 }
 
-.section-card.painted generic-disclosure ::ng-deep .order {
+.section-card.has-accent.painted generic-disclosure ::ng-deep .order {
   background: color-mix(in srgb, var(--section-accent) 25%, var(--tpi-bg));
   border-color: color-mix(in srgb, var(--section-accent) 45%, var(--tpi-border));
   color: var(--tpi-text);
@@ -328,12 +321,12 @@ app-section-resources-container {
 }
 
 /* The node rows paint themselves with the surface token: the painted section tints it. */
-.section-card.painted app-section-resources-container {
+.section-card.has-accent.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
 }
 
 /* The dark theme keeps the tints the designs were made with (see .section-card). */
-:host-context([data-theme='dark']) .section-card {
+:host-context([data-theme='dark']) .section-card.has-accent {
   --tint-banner: 10%;
   --tint-summary: 16%;
   --tint-body: 8%;

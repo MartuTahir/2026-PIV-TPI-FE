@@ -648,9 +648,30 @@ describe('GeneralSectionCardComponent', () => {
     const studentCard = host().querySelector('.student-section');
     expect(studentCard?.classList.contains('section-card')).toBe(true);
     expect(studentCard?.classList.contains('painted')).toBe(true);
+    expect(studentCard?.classList.contains('has-accent')).toBe(true);
     expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe(
       '#10b981',
     );
+  });
+
+  it('keeps section literally without color when accent color is default', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: DEFAULT_SECTION_SETTINGS_RESPONSE.presentation.accentColor,
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('has-accent')).toBe(false);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe('');
   });
 
   it('hides stats when showActivityCount is false', () => {

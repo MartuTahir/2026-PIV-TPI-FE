@@ -347,15 +347,6 @@ export interface TinyMceEditorConfig {
                     <span class="rich-text-label">
                       {{ 'courses.sectionEditor.accentColor' | t }}
                     </span>
-                    <generic-button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="saving() || isDefaultAccent()"
-                      (click)="resetAccentColor()"
-                    >
-                      {{ 'courses.sectionEditor.accentColorReset' | t }}
-                    </generic-button>
                   </div>
                   <app-cohort-color-picker
                     [showPreview]="false"
@@ -640,18 +631,13 @@ export class SectionSettingsEditorComponent {
   readonly displayStyle = linkedSignal<SectionDisplayStyle>(
     () => this.section().settings.presentation.displayStyle,
   );
-  readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
-  readonly isDefaultAccent = computed(
-    () =>
-      !this.accentColor() ||
-      this.accentColor().toLowerCase() ===
-        DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase(),
-  );
-
-  /** Puts the accent of the section back to the default color. */
-  resetAccentColor(): void {
-    this.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
-  }
+  readonly accentColor = linkedSignal(() => {
+    const raw = this.section().settings.presentation.accentColor;
+    return !raw ||
+      raw.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+      ? ''
+      : raw;
+  });
   readonly collapsedByDefault = linkedSignal(
     () => this.section().settings.presentation.collapsedByDefault,
   );
@@ -851,7 +837,11 @@ export class SectionSettingsEditorComponent {
       this.contentFormat() !== (saved.settings.content.format ?? 'HTML') ||
       this.isVisible() !== saved.isVisible ||
       this.displayStyle() !== presentation.displayStyle ||
-      this.accentColor() !== presentation.accentColor ||
+      this.accentColor().trim().toLowerCase() !==
+        (presentation.accentColor?.toLowerCase() ===
+        DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+          ? ''
+          : (presentation.accentColor?.trim().toLowerCase() ?? '')) ||
       this.collapsedByDefault() !== presentation.collapsedByDefault ||
       this.collapsible() !== presentation.collapsible ||
       this.showDescription() !== presentation.showDescription ||
