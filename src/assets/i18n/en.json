@@ -46501,6 +46501,8 @@
       },
       "backToRoom": "Back to room",
       "backToRooms": "Back to rooms",
+      "roomDetailLabel": "Room details",
+      "roomsListLabel": "Course rooms",
       "loadingSession": "Loading your session",
       "lobby": {
         "title": "Buy your chips to start",

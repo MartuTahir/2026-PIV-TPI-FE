@@ -361,9 +361,9 @@ export function feltSpotWorldPosition(
   tableRadiusZ = 2.2,
 ): FeltWorldPoint {
   // Normalized canvas coordinates [0..1] mirroring paintRouletteMarkings:
-  const gridLeft = 0.42;
+  const gridLeft = 0.455;
   const gridTop = 0.24;
-  const cellW = 0.44 / 13;
+  const cellW = 0.45 / 13;
   const cellH = 0.34 / 3;
   const zeroW = cellW * 1.15;
   const dozensY = gridTop + cellH * 3;

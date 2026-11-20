@@ -1,6 +1,10 @@
 :host {
   display: block;
   min-width: 0;
+
+  /* Let the page title scroll away so the 3D table, HUD, and side panels stay unobstructed. */
+  --page-head-position: static;
+  --page-gap: var(--space-2);
 }
 
 .loading-state {
@@ -131,7 +135,7 @@
 .play-stage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 

@@ -7,6 +7,7 @@ import {
   CARD_WIDTH,
   CHIP_DIAMETER,
   CHIP_THICKNESS,
+  CameraFitBounds,
   CardMesh,
   CasinoPalette,
   CasinoStage,
@@ -60,10 +61,21 @@ interface SeatVisual {
 
 const TABLE_RADIUS = 2.9;
 const CARD_BASE_Y = CARD_THICKNESS / 2 + 0.008;
-const TRICK_CARD_SCALE = 0.78;
+const MY_CARD_SCALE = 1.28;
+const TRICK_CARD_SCALE = 1.04;
 const WINNER_CARD_LIFT = 0.044;
-const MY_CARD_PITCH_RAD = 0.24;
-const MY_CARD_HOVER_LIFT = 0.14;
+const MY_CARD_PITCH_RAD = 0.28;
+const MY_CARD_HOVER_LIFT = 0.16;
+
+/** Bounding-box camera fit so the round Truco table and Spanish cards fill ~90% of the canvas. */
+const TRUCO_TABLE_FIT: CameraFitBounds = {
+  center: { x: 0, y: 0.08, z: 0.48 },
+  halfWidth: 3.22,
+  halfDepth: 3.22,
+  height: 0.46,
+  direction: { x: 0, y: 0.62, z: 0.78 },
+  fill: 0.94,
+};
 
 /**
  * 3D European casino Truco table scene built on the shared `ui/casino-3d` kit.
@@ -137,7 +149,7 @@ export class TrucoSceneController {
     this.celebrationRoot.name = 'truco-celebration-root';
     this.stage.scene.add(this.tableRoot, this.dynamicRoot, this.celebrationRoot);
 
-    void this.stage.setCameraPose({ x: 0, y: 5.2, z: 6.2 }, { x: 0, y: 0, z: 0.25 }, 0);
+    void this.stage.setCameraFit(TRUCO_TABLE_FIT, 0);
     this.rebuildTableGeometry();
 
     this.stage.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
@@ -346,20 +358,21 @@ export class TrucoSceneController {
       visual.glowMesh.visible = isTurn;
       visual.glowMat.opacity = isTurn ? 0.8 : 0;
 
-      // Manage stake chip stack per occupied seat
+      // Manage stake chip stack per occupied seat (placed cleanly beside the 3-card fan)
       const showChips = occupied && this.stake > 0;
       if (showChips && !visual.chipStack) {
+        const chipPos = this.seatStakeChipPosition(anchor);
         const stack = createChipStack(this.stake, undefined, {
           palette,
           maxPerColumn: 8,
         });
-        stack.position.set(anchor.reserveChipAnchor.x, 0, anchor.reserveChipAnchor.z);
+        stack.position.set(chipPos.x, 0, chipPos.z);
         this.tableRoot.add(stack);
         visual.chipStack = stack;
 
         const isNewJoin = !this.lastOccupiedSeatNos.has(anchor.seatNo);
         if (isNewJoin && isWaiting) {
-          void dropChipStack(stack, anchor.reserveChipAnchor, { stage: this.stage });
+          void dropChipStack(stack, chipPos, { stage: this.stage });
         }
       } else if (!showChips && visual.chipStack && isWaiting) {
         disposeChipStack(visual.chipStack);
@@ -523,12 +536,12 @@ export class TrucoSceneController {
         ? match.myCards.length
         : cardsRemainingForSeat(anchor.seatNo, match.tableCards);
       const poses = layoutCardFan(
-        { x: anchor.cardAnchor.x, y: CARD_BASE_Y + (isMe ? 0.14 : 0), z: anchor.cardAnchor.z },
+        { x: anchor.cardAnchor.x, y: CARD_BASE_Y + (isMe ? 0.16 : 0), z: anchor.cardAnchor.z },
         anchor.rotationY,
         count,
         isMe
-          ? { spacing: 0.56, fanAngle: 0.24, elevationStep: 0.008 }
-          : { spacing: 0.34, fanAngle: 0.16, elevationStep: 0.005 },
+          ? { spacing: 0.74, fanAngle: 0.22, elevationStep: 0.01 }
+          : { spacing: 0.36, fanAngle: 0.16, elevationStep: 0.005 },
       );
       seatFanTargets.set(anchor.seatNo, poses);
       if (!isMe) this.opponentCards.set(anchor.seatNo, []);
@@ -548,6 +561,9 @@ export class TrucoSceneController {
           palette,
           faceUp: false,
         });
+        if (isMe) {
+          card.scale.setScalar(MY_CARD_SCALE);
+        }
         card.position.set(origin.x, origin.y, origin.z);
         this.dynamicRoot.add(card);
 
@@ -620,6 +636,7 @@ export class TrucoSceneController {
         nextHand.push(reused);
       } else {
         const created = createCard(code, { deck: 'spanish', palette, faceUp: true });
+        created.scale.setScalar(MY_CARD_SCALE);
         created.rotation.x = MY_CARD_PITCH_RAD;
         this.dynamicRoot.add(created);
         nextHand.push(created);
@@ -635,10 +652,10 @@ export class TrucoSceneController {
     this.myHandBasePoses.clear();
 
     const poses = layoutCardFan(
-      { x: anchor.cardAnchor.x, y: CARD_BASE_Y + 0.14, z: anchor.cardAnchor.z },
+      { x: anchor.cardAnchor.x, y: CARD_BASE_Y + 0.16, z: anchor.cardAnchor.z },
       anchor.rotationY,
       nextHand.length,
-      { spacing: 0.56, fanAngle: 0.24, elevationStep: 0.008 },
+      { spacing: 0.74, fanAngle: 0.22, elevationStep: 0.01 },
     );
 
     nextHand.forEach((card, idx) => {
@@ -805,7 +822,7 @@ export class TrucoSceneController {
       payoutStack.position.set(0, 0, 0);
       this.celebrationRoot.add(payoutStack);
       payTasks.push(
-        payWinningChips(visual.chipStack, payoutStack, anchor.reserveChipAnchor, {
+        payWinningChips(visual.chipStack, payoutStack, this.seatStakeChipPosition(anchor), {
           stage: this.stage,
         }),
       );
@@ -925,6 +942,21 @@ export class TrucoSceneController {
     return {
       x: Math.sin(anchor.angle) * (TABLE_RADIUS * 0.87),
       z: Math.cos(anchor.angle) * (TABLE_RADIUS * 0.87),
+    };
+  }
+
+  /** Positions a seat's stake chip stack cleanly outside its 3-card fan along the rail. */
+  private seatStakeChipPosition(anchor: SeatAnchor): {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+  } {
+    const angle = anchor.angle + 0.56;
+    const radius = TABLE_RADIUS * 0.78;
+    return {
+      x: Math.sin(angle) * radius,
+      y: 0,
+      z: Math.cos(angle) * radius,
     };
   }
 }

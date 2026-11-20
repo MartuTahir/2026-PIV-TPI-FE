@@ -3,7 +3,7 @@
     [title]="room.name"
     [subtitle]="courseName()"
     [backLink]="detailLink()"
-    [backLabel]="'casino.play.backToRoom' | t"
+    [backLabel]="'casino.play.roomDetailLabel' | t"
   >
     <generic-badge titleAside size="md" tone="primary">
       {{ 'casino.game.' + gameKey() | t }}
@@ -170,6 +170,7 @@
                 [lastDelta]="lastDelta()"
                 [cashingOut]="cashingOut()"
                 [courseName]="courseName()"
+                [showIdentity]="false"
                 (cashOut)="cashOut()"
               />
 
@@ -283,7 +284,7 @@
   <app-page
     [title]="'casino.title' | t"
     [backLink]="roomsLink()"
-    [backLabel]="'casino.play.backToRooms' | t"
+    [backLabel]="'casino.play.roomsListLabel' | t"
   >
     @if (roomError(); as failure) {
       <app-casino-load-error

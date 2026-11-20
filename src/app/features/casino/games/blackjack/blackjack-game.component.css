@@ -29,7 +29,7 @@
 .table-column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -53,8 +53,29 @@
 }
 
 .canvas-wrap {
+  --casino-canvas-min-h: 20rem;
+  --casino-canvas-max-h: min(44vh, 430px);
+
   width: 100%;
   min-width: 0;
+}
+
+.controls-dock {
+  border-radius: var(--radius-card);
+}
+
+.controls-dock.is-turn-sticky {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 20;
+  box-shadow: var(--shadow-card);
+}
+
+@media (width <= 640px) {
+  .controls-dock.is-turn-sticky {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 .settlement-banner {

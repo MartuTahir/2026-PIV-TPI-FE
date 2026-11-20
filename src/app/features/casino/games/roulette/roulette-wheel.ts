@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { RouletteBetDraft, RouletteBetResult } from '../../data-access/casino-play.models';
 import {
+  CameraFitBounds,
   CasinoPalette,
   CasinoStage,
   RouletteFeltMarkings,
@@ -32,7 +33,7 @@ const TABLE_RADIUS_X = 3.6;
 const TABLE_RADIUS_Z = 2.2;
 
 /** Position of the European wheel on the left side of the oval table. */
-const WHEEL_CENTER_X = -1.65;
+const WHEEL_CENTER_X = -1.92;
 const WHEEL_CENTER_Z = 0.0;
 const WHEEL_BASE_Y = 0.015;
 
@@ -55,9 +56,29 @@ const FELT_CHIP_SCALE = 0.44;
 const DEALER_RAKE_TARGET: THREE.Vector3Like = { x: 0.4, y: 0, z: -1.75 };
 const PLAYER_PAYOUT_TARGET: THREE.Vector3Like = { x: 1.5, y: 0, z: 1.85 };
 
-/** Default camera framing showing both the European wheel and the betting layout. */
-export const ROULETTE_CAMERA_POSITION: THREE.Vector3Like = { x: 0.05, y: 4.35, z: 5.15 };
-export const ROULETTE_CAMERA_TARGET: THREE.Vector3Like = { x: -0.05, y: 0.05, z: 0.1 };
+/** Default camera framing showing the full European wheel, ball track, and printed layout. */
+export const ROULETTE_CAMERA_POSITION: THREE.Vector3Like = { x: 0.0, y: 4.9, z: 5.2 };
+export const ROULETTE_CAMERA_TARGET: THREE.Vector3Like = { x: 0.0, y: 0.05, z: 0.05 };
+
+/** Bounding-box camera fit for betting & settlement (fills ~90% of desktop and mobile canvases). */
+const ROULETTE_BETTING_FIT: CameraFitBounds = {
+  center: { x: 0.0, y: 0.06, z: 0.32 },
+  halfWidth: 3.92,
+  halfDepth: 2.52,
+  height: 0.4,
+  direction: { x: 0.0, y: 0.56, z: 0.83 },
+  fill: 0.94,
+};
+
+/** Close-up wheel framing during the spin so the player can clearly follow the bouncing ivory ball. */
+const ROULETTE_SPIN_FIT: CameraFitBounds = {
+  center: { x: WHEEL_CENTER_X, y: 0.12, z: WHEEL_CENTER_Z + 0.14 },
+  halfWidth: 1.38,
+  halfDepth: 1.38,
+  height: 0.36,
+  direction: { x: 0.1, y: 0.78, z: 0.62 },
+  fill: 0.92,
+};
 
 /** Options for constructing {@link RouletteWheelScene}. */
 export interface RouletteWheelSceneOptions {
@@ -143,6 +164,7 @@ export class RouletteWheelScene {
     this.chipsRoot.name = 'roulette-felt-chips';
     stage.scene.add(this.chipsRoot);
 
+    void stage.setCameraFit(ROULETTE_BETTING_FIT, 0);
     this.startIdleLoop();
     stage.requestRender();
   }
@@ -156,12 +178,14 @@ export class RouletteWheelScene {
     this.preSpinning = true;
     this.pocketHighlightMesh.visible = false;
     this.dollyGroup.visible = false;
+    void this.stage.setCameraFit(ROULETTE_SPIN_FIT, 550);
     this.stage.requestRender();
   }
 
   /** Stops the pre-spin glide (for example when the HTTP request returns an error). */
   cancelPreSpin(): void {
     this.preSpinning = false;
+    void this.stage.setCameraFit(ROULETTE_BETTING_FIT, 450);
   }
 
   /**
@@ -181,6 +205,7 @@ export class RouletteWheelScene {
     this.pocketHighlightMesh.visible = false;
     this.dollyGroup.visible = false;
     this.lastWinningNumber = winningNumber;
+    void this.stage.setCameraFit(ROULETTE_SPIN_FIT, 550);
 
     const reduced = this.stage.reducedMotion;
     const plan = planWheelSpin(winningNumber, {
@@ -324,6 +349,7 @@ export class RouletteWheelScene {
   async settleBets(winningNumber: number, results: readonly RouletteBetResult[]): Promise<void> {
     if (this.disposed) return;
 
+    void this.stage.setCameraFit(ROULETTE_BETTING_FIT, 550);
     const winPos = feltSpotWorldPosition('STRAIGHT', winningNumber, TABLE_RADIUS_X, TABLE_RADIUS_Z);
     this.dollyGroup.visible = true;
     await dropChipStack(

@@ -131,6 +131,74 @@ export interface FeltTableOptions {
 /** Per-frame callback registered via {@link CasinoStage.addTickListener}. */
 export type StageTickListener = (dtSeconds: number, elapsedSeconds: number) => boolean | void;
 
+/**
+ * Bounding-box camera framing descriptor used by {@link CasinoStage.setCameraFit}.
+ * Computes the exact camera distance on every resize so the table fills ~85–92% of the canvas
+ * across desktop, ultrawide, and mobile viewports without clipping.
+ */
+export interface CameraFitBounds {
+  readonly center: THREE.Vector3Like;
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly height?: number;
+  /** Direction vector from `center` toward the camera (normalized automatically). */
+  readonly direction: THREE.Vector3Like;
+  /** Target fraction of the limiting viewport axis to fill (`0.5..0.98`, default `0.9`). */
+  readonly fill?: number;
+}
+
+/**
+ * Computes the camera position and look-at target that fits `bounds` inside a perspective
+ * camera frustum of vertical `fovDeg` and `aspect = width / height`.
+ */
+export function computeFittedCameraPose(
+  bounds: CameraFitBounds,
+  fovDeg: number,
+  aspect: number,
+): { readonly position: THREE.Vector3; readonly target: THREE.Vector3 } {
+  const dir = new THREE.Vector3(bounds.direction.x, bounds.direction.y, bounds.direction.z);
+  if (dir.lengthSq() < 1e-6) {
+    dir.set(0, 0.65, 0.76);
+  }
+  dir.normalize();
+
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(worldUp, dir);
+  if (right.lengthSq() < 1e-6) {
+    right.set(1, 0, 0);
+  } else {
+    right.normalize();
+  }
+  const camUp = new THREE.Vector3().crossVectors(dir, right).normalize();
+
+  const safeAspect = Math.max(0.45, aspect || 16 / 9);
+  const fill = Math.max(0.5, Math.min(0.98, bounds.fill ?? 0.9));
+  const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+  const tanH = tanV * safeAspect;
+
+  const h = Math.max(0, bounds.height ?? 0.4);
+  const corner = new THREE.Vector3();
+  let requiredDistance = 1.5;
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (const cy of [-0.08, h]) {
+        corner.set(sx * bounds.halfWidth, cy, sz * bounds.halfDepth);
+        const px = Math.abs(corner.dot(right));
+        const py = Math.abs(corner.dot(camUp));
+        const pz = corner.dot(dir);
+        const distForX = pz + px / (tanH * fill);
+        const distForY = pz + py / (tanV * fill);
+        requiredDistance = Math.max(requiredDistance, distForX, distForY);
+      }
+    }
+  }
+
+  const target = new THREE.Vector3(bounds.center.x, bounds.center.y, bounds.center.z);
+  const position = target.clone().addScaledVector(dir, requiredDistance);
+  return { position, target };
+}
+
 /** Options for constructing a {@link CasinoStage}. */
 export interface CasinoStageOptions {
   /** Element whose computed styles supply CSS tokens and whose box drives resizing. */
@@ -421,19 +489,20 @@ export function createFeltTable(palette: CasinoPalette, options: FeltTableOption
   feltMesh.receiveShadow = true;
   group.add(feltMesh);
 
-  // 2. Table under-slab (gives the table physical thickness beneath the felt).
+  // 2. Table under-slab (gives the table physical thickness strictly beneath the y = 0 felt).
+  const slabBevel = 0.03;
   const slabGeo = new THREE.ExtrudeGeometry(woodOuter, {
     depth: thickness,
     bevelEnabled: true,
-    bevelSize: 0.03,
-    bevelThickness: 0.03,
+    bevelSize: slabBevel,
+    bevelThickness: slabBevel,
     bevelSegments: 2,
     curveSegments: 48,
   });
-  slabGeo.rotateX(Math.PI / 2);
+  slabGeo.rotateX(-Math.PI / 2);
   const slabMesh = new THREE.Mesh(slabGeo, createWoodMaterial(palette, { roughness: 0.42 }));
   slabMesh.name = 'table-base';
-  slabMesh.position.y = -0.015;
+  slabMesh.position.y = -(thickness + slabBevel + 0.008);
   slabMesh.castShadow = true;
   slabMesh.receiveShadow = true;
   group.add(slabMesh);
@@ -510,8 +579,10 @@ export class CasinoStage {
 
   private readonly canvas: HTMLCanvasElement;
   private readonly host: HTMLElement;
+  private readonly baseFov: number;
   private readonly baseCameraPosition = new THREE.Vector3();
   private readonly baseCameraTarget = new THREE.Vector3();
+  private activeFit: CameraFitBounds | null = null;
   private readonly spotLight: THREE.SpotLight;
   private readonly baseSpotIntensity: number;
 
@@ -560,11 +631,12 @@ export class CasinoStage {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.renderer.setPixelRatio(Math.min(dpr, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
     const fov = options.fov ?? 38;
+    this.baseFov = fov;
     this.camera = new THREE.PerspectiveCamera(fov, 16 / 10, 0.1, 60);
     this.baseCameraPosition.copy(
       options.cameraPosition
@@ -685,6 +757,18 @@ export class CasinoStage {
     });
   }
 
+  /**
+   * Frames a world-space bounding box to fill the canvas across all aspect ratios,
+   * automatically refitting whenever the canvas resizes.
+   */
+  async setCameraFit(bounds: CameraFitBounds, durationMs = 0): Promise<void> {
+    this.activeFit = bounds;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+    const { position, target } = computeFittedCameraPose(bounds, this.baseFov, this.camera.aspect);
+    await this.setCameraPose(position, target, durationMs);
+  }
+
   /** Marks the scene dirty and schedules a single render frame if the loop is idle. */
   requestRender(): void {
     if (this.disposed) return;
@@ -699,7 +783,26 @@ export class CasinoStage {
   resize(width: number, height: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    this.camera.aspect = aspect;
+    if (this.activeFit) {
+      this.camera.fov = this.baseFov;
+      const { position, target } = computeFittedCameraPose(this.activeFit, this.baseFov, aspect);
+      this.baseCameraPosition.copy(position);
+      this.baseCameraTarget.copy(target);
+      this.camera.position.copy(position);
+      this.camera.lookAt(target);
+    } else {
+      // Fallback Hor+ framing for callers that use a fixed camera pose instead of setCameraFit.
+      const minAspect = 1.65;
+      if (aspect < minAspect) {
+        const halfRad = THREE.MathUtils.degToRad(this.baseFov / 2);
+        const widenedRad = 2 * Math.atan(Math.tan(halfRad) * (minAspect / aspect));
+        this.camera.fov = Math.min(68, THREE.MathUtils.radToDeg(widenedRad));
+      } else {
+        this.camera.fov = this.baseFov;
+      }
+    }
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
     this.dirty = false;
@@ -1001,7 +1104,7 @@ function createFeltSurfaceTexture(
     readonly drawMarkings?: FeltTableOptions['drawMarkings'];
   },
 ): THREE.CanvasTexture {
-  const width = options.markings || options.drawMarkings ? 1024 : 512;
+  const width = options.markings || options.drawMarkings ? 1536 : 512;
   const height =
     options.shape === 'semicircle'
       ? Math.round(width * 0.72)
@@ -1210,16 +1313,16 @@ function paintRouletteMarkings(
   const green = `#${palette.success.getHexString()}`;
   const labels = markings.labels ?? {};
 
-  // Place classic European layout on the right two-thirds of the oval so the wheel sits on the left.
-  const gridLeft = width * 0.42;
+  // Place classic European layout on the right two-thirds of the oval, clear of the wheel bowl.
+  const gridLeft = width * 0.455;
   const gridTop = height * 0.24;
-  const cellW = (width * 0.44) / 13;
+  const cellW = (width * 0.45) / 13;
   const cellH = (height * 0.34) / 3;
   const zeroW = cellW * 1.15;
 
   ctx.save();
   ctx.strokeStyle = gold;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = Math.max(2.5, width * 0.0022);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
@@ -1235,12 +1338,15 @@ function paintRouletteMarkings(
   ctx.fill();
   ctx.stroke();
 
+  const numberFontPx = Math.round(Math.min(cellW * 0.48, cellH * 0.38));
   ctx.fillStyle = ivory;
-  ctx.font = `700 ${Math.round(cellH * 0.42)}px ${palette.fontDisplay}`;
-  ctx.fillText('0', gridLeft - zeroW * 0.46, gridTop + cellH * 1.5);
+  ctx.font = `700 ${Math.round(numberFontPx * 1.15)}px ${palette.fontBody}`;
+  ctx.fillText('0', gridLeft - zeroW * 0.46, gridTop + cellH * 1.5, zeroW * 0.65);
 
   // 1..36 grid (3 rows x 12 columns; top row = 3,6..36, middle = 2,5..35, bottom = 1,4..34).
-  ctx.font = `700 ${Math.round(cellH * 0.36)}px ${palette.fontDisplay}`;
+  const ovalRx = cellW * 0.4;
+  const ovalRy = Math.min(cellH * 0.38, cellW * 0.56);
+  ctx.font = `700 ${numberFontPx}px ${palette.fontBody}`;
   for (let col = 0; col < 12; col++) {
     for (let row = 0; row < 3; row++) {
       const num = col * 3 + (3 - row);
@@ -1250,22 +1356,22 @@ function paintRouletteMarkings(
 
       ctx.fillStyle = ROULETTE_RED_NUMBERS.has(num) ? red : black;
       ctx.beginPath();
-      ctx.ellipse(x + cellW / 2, y + cellH / 2, cellW * 0.38, cellH * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + cellW / 2, y + cellH / 2, ovalRx, ovalRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = ivory;
-      ctx.fillText(String(num), x + cellW / 2, y + cellH / 2);
+      ctx.fillText(String(num), x + cellW / 2, y + cellH / 2, cellW * 0.72);
     }
   }
 
   // 2:1 column boxes at the right end.
   const colX = gridLeft + 12 * cellW;
-  ctx.font = `700 ${Math.round(cellH * 0.28)}px ${palette.fontDisplay}`;
+  ctx.font = `700 ${Math.round(Math.min(cellW * 0.38, cellH * 0.28))}px ${palette.fontBody}`;
   for (let row = 0; row < 3; row++) {
     const y = gridTop + row * cellH;
     ctx.strokeRect(colX, y, cellW, cellH);
     ctx.fillStyle = gold;
-    ctx.fillText(labels.twoToOne ?? '2:1', colX + cellW / 2, y + cellH / 2);
+    ctx.fillText(labels.twoToOne ?? '2:1', colX + cellW / 2, y + cellH / 2, cellW * 0.84);
   }
 
   // Dozens row below the grid.
@@ -1277,11 +1383,12 @@ function paintRouletteMarkings(
     labels.secondTwelve ?? '13–24',
     labels.thirdTwelve ?? '25–36',
   ];
+  ctx.font = `700 ${Math.round(Math.min(dozenW * 0.14, dozenH * 0.34))}px ${palette.fontBody}`;
   for (let i = 0; i < 3; i++) {
     const x = gridLeft + i * dozenW;
     ctx.strokeRect(x, dozensY, dozenW, dozenH);
     ctx.fillStyle = gold;
-    ctx.fillText(dozenLabels[i], x + dozenW / 2, dozensY + dozenH / 2);
+    ctx.fillText(dozenLabels[i], x + dozenW / 2, dozensY + dozenH / 2, dozenW * 0.88);
   }
 
   // Even-money outside row (1–18, EVEN, RED diamond, BLACK diamond, ODD, 19–36).
@@ -1295,7 +1402,7 @@ function paintRouletteMarkings(
     labels.odd ?? 'IMPAR',
     labels.high ?? '19–36',
   ];
-  ctx.font = `700 ${Math.round(cellH * 0.24)}px ${palette.fontDisplay}`;
+  ctx.font = `700 ${Math.round(Math.min(outsideW * 0.24, dozenH * 0.3))}px ${palette.fontBody}`;
   for (let i = 0; i < 6; i++) {
     const x = gridLeft + i * outsideW;
     ctx.strokeRect(x, outsideY, outsideW, dozenH);
@@ -1313,7 +1420,7 @@ function paintRouletteMarkings(
       ctx.stroke();
     } else {
       ctx.fillStyle = gold;
-      ctx.fillText(outsideTexts[i], x + outsideW / 2, outsideY + dozenH / 2);
+      ctx.fillText(outsideTexts[i], x + outsideW / 2, outsideY + dozenH / 2, outsideW * 0.86);
     }
   }
 

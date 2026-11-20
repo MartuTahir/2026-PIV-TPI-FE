@@ -116,12 +116,64 @@
           [insuranceLine]="insuranceLine()"
           [showFallbackNotice]="true"
         />
+
+        <div class="controls-dock" [class.is-turn-sticky]="isTurnMine()">
+          <app-blackjack-controls
+            [phase]="phase()"
+            [phaseDeadline]="phaseDeadline()"
+            [minBet]="config().minBet"
+            [maxBet]="config().maxBet"
+            [chips]="session().chips"
+            [betAmount]="betAmount()"
+            [lastBetAmount]="lastBetAmount()"
+            [canBet]="canBetNow()"
+            [myPlacedBet]="myPlacedBet()"
+            [isMyTurn]="isTurnMine()"
+            [currentTurnSeat]="turnSeatNo()"
+            [currentTurnIsMe]="currentTurnIsMe()"
+            [legalActions]="orderedLegalActions()"
+            [busy]="actionBusy()"
+            [roomClosed]="roomClosed()"
+            [seats]="seatDisplays()"
+            (betAmountChange)="onBetAmountChange($event)"
+            (placeBet)="onPlaceBet($event)"
+            (repeatBet)="onRepeatBet()"
+            (takeAction)="onTakeAction($event)"
+            (deadlineExpired)="onDeadlineExpired()"
+          />
+        </div>
       } @else {
         <div class="canvas-wrap">
           <app-casino-canvas
             [stageOptions]="stageOptions"
             (ready)="onStageReady($event)"
             (unavailable)="onWebGlUnavailable()"
+          />
+        </div>
+
+        <div class="controls-dock" [class.is-turn-sticky]="isTurnMine()">
+          <app-blackjack-controls
+            [phase]="phase()"
+            [phaseDeadline]="phaseDeadline()"
+            [minBet]="config().minBet"
+            [maxBet]="config().maxBet"
+            [chips]="session().chips"
+            [betAmount]="betAmount()"
+            [lastBetAmount]="lastBetAmount()"
+            [canBet]="canBetNow()"
+            [myPlacedBet]="myPlacedBet()"
+            [isMyTurn]="isTurnMine()"
+            [currentTurnSeat]="turnSeatNo()"
+            [currentTurnIsMe]="currentTurnIsMe()"
+            [legalActions]="orderedLegalActions()"
+            [busy]="actionBusy()"
+            [roomClosed]="roomClosed()"
+            [seats]="seatDisplays()"
+            (betAmountChange)="onBetAmountChange($event)"
+            (placeBet)="onPlaceBet($event)"
+            (repeatBet)="onRepeatBet()"
+            (takeAction)="onTakeAction($event)"
+            (deadlineExpired)="onDeadlineExpired()"
           />
         </div>
 
@@ -132,30 +184,6 @@
           [seats]="seatDisplays()"
         />
       }
-
-      <app-blackjack-controls
-        [phase]="phase()"
-        [phaseDeadline]="phaseDeadline()"
-        [minBet]="config().minBet"
-        [maxBet]="config().maxBet"
-        [chips]="session().chips"
-        [betAmount]="betAmount()"
-        [lastBetAmount]="lastBetAmount()"
-        [canBet]="canBetNow()"
-        [myPlacedBet]="myPlacedBet()"
-        [isMyTurn]="isTurnMine()"
-        [currentTurnSeat]="turnSeatNo()"
-        [currentTurnIsMe]="currentTurnIsMe()"
-        [legalActions]="orderedLegalActions()"
-        [busy]="actionBusy()"
-        [roomClosed]="roomClosed()"
-        [seats]="seatDisplays()"
-        (betAmountChange)="onBetAmountChange($event)"
-        (placeBet)="onPlaceBet($event)"
-        (repeatBet)="onRepeatBet()"
-        (takeAction)="onTakeAction($event)"
-        (deadlineExpired)="onDeadlineExpired()"
-      />
     </div>
 
     <aside class="side-column" [attr.aria-label]="'casino.play.savedPlays.title' | t">

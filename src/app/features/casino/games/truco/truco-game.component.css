@@ -114,8 +114,26 @@
 }
 
 .stage-canvas-wrap {
+  --casino-canvas-min-h: 20rem;
+  --casino-canvas-max-h: min(42vh, 410px);
+
   position: relative;
   min-width: 0;
+}
+
+.controls-dock {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 20;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+@media (width <= 640px) {
+  .controls-dock {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 .table-status-bar {
