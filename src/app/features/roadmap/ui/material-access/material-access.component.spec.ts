@@ -160,6 +160,41 @@ describe('MaterialAccessComponent', () => {
     expect(root.textContent).toContain('Enlace');
   });
 
+  it('previews an external video in the viewer and labels it as a video', async () => {
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const video: CourseContent = {
+      ...BASE_CONTENT,
+      type: 'VIDEO_EXTERNAL',
+      title: 'Clase de prueba',
+      externalUrl: videoUrl,
+      fileName: null,
+      contentType: null,
+    };
+    const { fixture, root } = setup(
+      { contentId: 'c-1', status: 'published', title: video.title, type: video.type },
+      video,
+    );
+
+    await settle(fixture);
+    expect(root.textContent).toContain('Video externo');
+    expect(viewButton(root)).not.toBeNull();
+    expect(root.querySelector('.material-actions a[target="_blank"]')?.getAttribute('href')).toBe(
+      videoUrl,
+    );
+
+    loadPreview.mockResolvedValue({
+      kind: 'video',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    });
+    clickView(root);
+    await settle(fixture);
+
+    expect(loadPreview).toHaveBeenCalledWith('video', videoUrl, expect.any(AbortSignal));
+    expect(
+      document.querySelector('app-content-preview iframe.viewer-video')?.getAttribute('title'),
+    ).toBe('Clase de prueba');
+  });
+
   it('does not expose the external URL of a private GitHub repository as a fallback', () => {
     const privateUrl = 'https://github.com/course/private-repository';
     const { root } = setup(

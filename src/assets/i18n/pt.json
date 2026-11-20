@@ -27565,6 +27565,7 @@
     },
     "material": {
       "FILE": "Arquivo",
+      "VIDEO_EXTERNAL": "Vídeo externo",
       "other": "Material suplementar",
       "LINK": "Link",
       "GITHUB_REPO": "Repositório GitHub",

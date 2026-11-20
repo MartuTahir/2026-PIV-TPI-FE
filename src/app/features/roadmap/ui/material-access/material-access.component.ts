@@ -311,6 +311,7 @@ export class MaterialAccessComponent {
 
   /** Files with a supported preview are viewable regardless of URL origin or response headers. */
   protected readonly mode = computed((): MaterialMode => {
+    if (this.viewer() === 'video') return 'view';
     if (this.material()?.type !== 'FILE') return 'external';
     return this.viewer() && this.viewer() !== 'none' ? 'view' : 'download';
   });
