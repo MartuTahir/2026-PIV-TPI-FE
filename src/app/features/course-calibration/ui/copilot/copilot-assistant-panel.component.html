@@ -47,6 +47,14 @@
     </div>
   }
 
+  @if (canSend() && advanceLabel(); as label) {
+    <div class="advance">
+      <button genericButton variant="primary" size="sm" type="button" (click)="advance.emit()">
+        {{ label }}
+      </button>
+    </div>
+  }
+
   @if (canSend() && quickOptions().length > 0) {
     <div class="chips" role="group" [attr.aria-label]="'calibrationCopilot.chat.placeholder' | t">
       @for (option of quickOptions(); track option) {

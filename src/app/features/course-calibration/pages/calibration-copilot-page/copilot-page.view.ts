@@ -391,6 +391,15 @@ export function quickOptionsOf(session: SessionView | null): readonly string[] {
   return last?.quick_options ?? [];
 }
 
+/**
+ * The stage the copilot suggested in its last answer, or null. Only the last turn of the log counts:
+ * once the teacher writes again, the suggestion of the previous answer is stale.
+ */
+export function stageSuggestionOf(session: SessionView | null): CopilotStage | null {
+  const last = session?.turns.at(-1);
+  return last?.author === 'COPILOT' && last.status === 'SUCCEEDED' ? last.stage_suggestion : null;
+}
+
 /** The phase of the turn in progress, translated; the copilot never sends text for it. */
 export function progressText(pending: TurnView | null, translate: Translate): string | null {
   if (!pending) return null;

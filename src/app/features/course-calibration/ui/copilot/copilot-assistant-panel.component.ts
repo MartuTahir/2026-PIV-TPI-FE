@@ -54,6 +54,8 @@ export class CopilotAssistantPanelComponent {
   readonly failure = input<CopilotFailureView | null>(null);
   /** Quick options of the last answer of the copilot. */
   readonly quickOptions = input<readonly string[]>([]);
+  /** Label of the "go to the next stage" action under the answer, or null when it is not offered. */
+  readonly advanceLabel = input<string | null>(null);
   /** The change request in progress: "Pedido de cambio sobre: …", or null. */
   readonly focusLabel = input<string | null>(null);
   /** "Mensaje N de 40", always visible. */
@@ -67,6 +69,7 @@ export class CopilotAssistantPanelComponent {
 
   readonly send = output<void>();
   readonly chip = output<string>();
+  readonly advance = output<void>();
   readonly unfocus = output<void>();
   readonly retry = output<void>();
   readonly otherMethod = output<void>();

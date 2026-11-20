@@ -544,6 +544,23 @@ describe('copilot presentational pieces', () => {
       expect(root(closed).querySelectorAll('.chip').length).toBe(0);
     });
 
+    it('shows the advance action only with a label and when the chat takes a message', () => {
+      const none = setUp();
+      expect(root(none).querySelector('.advance')).toBeNull();
+      const open = setUp({ advanceLabel: 'Pasar a Criterios' });
+      expect(textOf(root(open).querySelector('.advance button'))).toBe('Pasar a Criterios');
+      const closed = setUp({ advanceLabel: 'Pasar a Criterios', canSend: false });
+      expect(root(closed).querySelector('.advance')).toBeNull();
+    });
+
+    it('emits advance when the action is touched', () => {
+      const fixture = setUp({ advanceLabel: 'Pasar a Criterios' });
+      let count = 0;
+      fixture.componentInstance.advance.subscribe(() => count++);
+      root(fixture).querySelector<HTMLButtonElement>('.advance button')?.click();
+      expect(count).toBe(1);
+    });
+
     it('sends the text of a chip as it is', () => {
       const fixture = setUp({ quickOptions: ['Todo el curso'] });
       const emitted: string[] = [];

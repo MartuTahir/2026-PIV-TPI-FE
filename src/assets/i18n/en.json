@@ -45996,6 +45996,7 @@
       "retry": "Retry",
       "reload": "Refresh",
       "continue": "Continue",
+      "advanceTo": "Go to {{ stage }}",
       "back": "Back",
       "abandon": "Start over",
       "handoff": "Go to final review"

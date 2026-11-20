@@ -381,6 +381,70 @@ describe('CalibrationCopilotPageComponent', () => {
     expect(store.goToStage).toHaveBeenCalledWith('CRITERIA');
   });
 
+  describe('advance button under the answer', () => {
+    const focusDone = [{ stage: 'FOCUS' as const, items: [], complete: true }];
+    const focusOpen = [{ stage: 'FOCUS' as const, items: [], complete: false }];
+    const suggestion = (stage: 'CRITERIA' | 'CASES' | null): TurnView =>
+      turnView({ author: 'COPILOT', text: 'Listo', stage_suggestion: stage });
+    const advance = (): HTMLButtonElement | undefined =>
+      [...root(fixture).querySelectorAll('.advance button')][0] as HTMLButtonElement | undefined;
+
+    it('offers "Pasar a ..." when the copilot suggests the next stage and the checklist allows it', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          checklist: focusDone,
+          turns: [suggestion('CRITERIA')],
+        }),
+      });
+      expect(advance()?.textContent).toContain('calibrationCopilot.actions.advanceTo');
+      advance()?.click();
+      expect(store.goToStage).toHaveBeenCalledWith('CRITERIA');
+      expect(store.send).not.toHaveBeenCalled();
+    });
+
+    it('does not offer it while the checklist is incomplete, and Continuar stays disabled', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          checklist: focusOpen,
+          turns: [suggestion('CRITERIA')],
+        }),
+      });
+      expect(advance()).toBeUndefined();
+      expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+    });
+
+    it('does not offer it when the suggestion is not the next stage', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          checklist: focusDone,
+          turns: [suggestion('CASES')],
+        }),
+      });
+      expect(advance()).toBeUndefined();
+    });
+
+    it('does not offer it when the copilot suggested nothing', () => {
+      setUp({
+        session: sessionView({ stage: 'FOCUS', checklist: focusDone, turns: [suggestion(null)] }),
+      });
+      expect(advance()).toBeUndefined();
+    });
+
+    it('never moves by itself', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          checklist: focusDone,
+          turns: [suggestion('CRITERIA')],
+        }),
+      });
+      expect(store.goToStage).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends the text of a quick option as a message', () => {
     setUp({
       session: sessionView({

@@ -21,6 +21,7 @@ import {
   progressText,
   chooseSkillOps,
   quickOptionsOf,
+  stageSuggestionOf,
   scoresOf,
   SkillsSource,
   skillsViewOf,
@@ -467,6 +468,20 @@ describe('copilot page view builders', () => {
         ],
       });
       expect(quickOptionsOf(session)).toEqual(['Sí', 'No']);
+    });
+
+    it('takes the stage suggestion only from the last turn, when it is a finished copilot answer', () => {
+      const suggest = turnView({ author: 'COPILOT', stage_suggestion: 'CRITERIA' });
+      expect(stageSuggestionOf(null)).toBeNull();
+      expect(stageSuggestionOf(sessionView({ turns: [suggest] }))).toBe('CRITERIA');
+      expect(
+        stageSuggestionOf(
+          sessionView({ turns: [suggest, turnView({ author: 'TEACHER', text: 'ok' })] }),
+        ),
+      ).toBeNull();
+      expect(
+        stageSuggestionOf(sessionView({ turns: [{ ...suggest, status: 'FAILED' }] })),
+      ).toBeNull();
     });
 
     it('translates the phase of the turn in progress, with its progress', () => {
