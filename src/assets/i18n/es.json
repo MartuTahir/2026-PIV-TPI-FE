@@ -46604,6 +46604,16 @@
         "savedPlayNotFound": "Esa jugada ya no existe. Actualizamos tu lista.",
         "savedPlayVersionConflict": "La jugada cambió desde otro dispositivo. Actualizamos tu lista para que pruebes de nuevo."
       }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAGA 3 A 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAGA 6 A 5",
+      "blackjackDealerRuleStand17": "La banca pide hasta 16 y se planta con 17",
+      "blackjackDealerRuleHitSoft17": "La banca pide hasta 16 y pide con 17 blando",
+      "blackjackInsurance": "SEGURO PAGA 2 A 1",
+      "roulettePlaceBets": "Hagan sus apuestas",
+      "rouletteNoMoreBets": "No va más",
+      "fallbackNotice": "Vista 2D activa porque WebGL no está disponible en este navegador."
     }
   },
   "studentTour": {

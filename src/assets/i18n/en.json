@@ -46604,6 +46604,16 @@
         "savedPlayNotFound": "That saved play no longer exists. Your list has been refreshed.",
         "savedPlayVersionConflict": "That play changed on another device. Your list has been refreshed so you can try again."
       }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAYS 3 TO 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAYS 6 TO 5",
+      "blackjackDealerRuleStand17": "Dealer draws to 16 and stands on all 17s",
+      "blackjackDealerRuleHitSoft17": "Dealer draws to 16 and hits soft 17",
+      "blackjackInsurance": "INSURANCE PAYS 2 TO 1",
+      "roulettePlaceBets": "Place your bets",
+      "rouletteNoMoreBets": "No more bets",
+      "fallbackNotice": "2D view active because WebGL is not available in this browser."
     }
   },
   "studentTour": {
