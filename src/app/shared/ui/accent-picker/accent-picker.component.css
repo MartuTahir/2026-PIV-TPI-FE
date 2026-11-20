@@ -87,6 +87,30 @@
   max-width: 13rem;
 }
 
+/*
+ * The colour fills its whole box, the same height as the code field beside it: the browser draws
+ * the native swatch inset by a few pixels, which left a small strip of colour inside a taller box.
+ * ui-review: GenericColorField has no input to make its swatch fill the box.
+ */
+.color-field ::ng-deep input[type='color'] {
+  block-size: auto;
+  align-self: stretch;
+}
+
+.color-field ::ng-deep input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-field ::ng-deep input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
+}
+
+.color-field ::ng-deep input[type='color']::-moz-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
+}
+
 .spectrum-wrap {
   display: flex;
   flex-direction: column;
