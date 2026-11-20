@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookCounter } from '../../../data-access/notebook-usage';
+import { NotebookFailure } from '../notebook.state';
 import { NotebookChatComponent } from './notebook-chat.component';
 
 describe('NotebookChatComponent header and limits', () => {
@@ -187,5 +188,36 @@ describe('NotebookChatComponent header and limits', () => {
   it('never says agent', () => {
     render({ counter: interactions });
     expect(text().toLowerCase()).not.toContain('agente');
+  });
+});
+
+function renderNotice(failure: NotebookFailure, inputs: Record<string, unknown> = {}): string {
+  TestBed.configureTestingModule({
+    imports: [NotebookChatComponent],
+    providers: [provideRouter([]), provideSpanishI18n()],
+  });
+  const fixture = TestBed.createComponent(NotebookChatComponent);
+  fixture.componentRef.setInput('messages', []);
+  fixture.componentRef.setInput('failure', failure);
+  for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+  fixture.detectChanges();
+  return (fixture.nativeElement as HTMLElement).querySelector('.notices')?.textContent ?? '';
+}
+
+describe('NotebookChatComponent notices', () => {
+  it('tells the neutral message of a policy cut instead of nothing', () => {
+    expect(renderNotice('policy', { policyMessageKey: 'courses.aiPolicy.student.off' })).toContain(
+      'Esta función de IA está apagada por ahora.',
+    );
+  });
+
+  it('falls back to "not available" when a policy cut comes without its message', () => {
+    expect(renderNotice('policy')).toContain('El cuaderno no está disponible ahora.');
+  });
+
+  it('shows the backend explanation of a blocked question', () => {
+    expect(
+      renderNotice('blocked', { failureDetail: 'Estás enviando consultas demasiado rápido' }),
+    ).toContain('Estás enviando consultas demasiado rápido');
   });
 });
