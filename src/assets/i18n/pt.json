@@ -46603,7 +46603,8 @@
         "errors": {
           "nameRequired": "Digite um nome para salvar a jogada.",
           "nameTooLong": "O nome pode ter até {{ max }} caracteres.",
-          "limitReached": "Você atingiu o limite de {{ max }} jogadas salvas para este jogo. Exclua alguma para salvar outra."
+          "limitReached": "Você atingiu o limite de {{ max }} jogadas salvas para este jogo. Exclua alguma para salvar outra.",
+          "busy": "Ainda estamos salvando a alteração anterior. Aguarde um momento e tente novamente."
         }
       },
       "errors": {

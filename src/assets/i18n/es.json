@@ -46603,7 +46603,8 @@
         "errors": {
           "nameRequired": "Escribí un nombre para guardar la jugada.",
           "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-          "limitReached": "Llegaste al máximo de {{ max }} jugadas guardadas para este juego. Eliminá alguna para guardar otra."
+          "limitReached": "Llegaste al máximo de {{ max }} jugadas guardadas para este juego. Eliminá alguna para guardar otra.",
+          "busy": "Todavía estamos guardando el cambio anterior. Esperá un momento y volvé a intentar."
         }
       },
       "errors": {

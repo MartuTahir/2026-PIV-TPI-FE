@@ -56,6 +56,31 @@ describe('CasinoSavedPlaysComponent', () => {
     expect(onSave).toHaveBeenCalledWith('Mi favorita');
   });
 
+  it('keeps the typed name until the store confirms the save', () => {
+    const host = mount({ plays: [], canSave: true });
+    const input = host.querySelector('input')!;
+    const submit = (): void => {
+      input.value = 'Mi favorita';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      host.querySelector('form')?.dispatchEvent(new Event('submit'));
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+    };
+
+    submit();
+    fixture.componentRef.setInput('busy', false);
+    fixture.componentRef.setInput('error', 'Ya tenés una jugada con ese nombre.');
+    fixture.detectChanges();
+    expect(input.value).toBe('Mi favorita');
+
+    fixture.componentRef.setInput('error', '');
+    submit();
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    expect(input.value).toBe('');
+  });
+
   it('emits apply and confirms delete via GenericConfirmModal', () => {
     const host = mount({ plays: PLAYS, canSave: false });
     const onApply = vi.fn();

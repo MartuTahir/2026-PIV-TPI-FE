@@ -46603,7 +46603,8 @@
         "errors": {
           "nameRequired": "Enter a name to save this play.",
           "nameTooLong": "Name can be at most {{ max }} characters long.",
-          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another."
+          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another.",
+          "busy": "We are still saving your previous change. Wait a moment and try again."
         }
       },
       "errors": {

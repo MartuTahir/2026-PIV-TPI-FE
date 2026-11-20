@@ -177,7 +177,7 @@ export class CasinoSavedPlaysStore {
   save(name: string, payload: CasinoSavedPlayPayload): void {
     const course = this.courseId();
     const game = this.game();
-    if (!course || !game || this.mutating()) return;
+    if (!course || !game || this.rejectWhileMutating()) return;
 
     const trimmed = this.validateName(name);
     if (!trimmed) return;
@@ -206,7 +206,7 @@ export class CasinoSavedPlaysStore {
   /** Renames an existing saved play (accepts either the play object or its id). */
   rename(playOrId: CasinoSavedPlay | number, name: string): void {
     const course = this.courseId();
-    if (!course || this.mutating()) return;
+    if (!course || this.rejectWhileMutating()) return;
     const target =
       typeof playOrId === 'number' ? this.items().find(item => item.playId === playOrId) : playOrId;
     if (!target) return;
@@ -236,7 +236,7 @@ export class CasinoSavedPlaysStore {
   /** Deletes a saved play (accepts either the play object or its id). */
   remove(playOrId: CasinoSavedPlay | number): void {
     const course = this.courseId();
-    if (!course || this.mutating()) return;
+    if (!course || this.rejectWhileMutating()) return;
     const playId = typeof playOrId === 'number' ? playOrId : playOrId.playId;
 
     this.actionError.set('');
@@ -248,6 +248,13 @@ export class CasinoSavedPlaysStore {
       },
       error: (failure: unknown) => this.handleMutationError(failure),
     });
+  }
+
+  /** True (with a visible error) when another create/rename/delete is still in flight. */
+  private rejectWhileMutating(): boolean {
+    if (!this.mutating()) return false;
+    this.actionError.set(this.i18n.t('casino.play.savedPlays.errors.busy'));
+    return true;
   }
 
   private validateName(rawName: string, excludePlayId?: number): string | null {

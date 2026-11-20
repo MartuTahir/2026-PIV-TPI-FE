@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -79,6 +81,23 @@ export class CasinoSavedPlaysComponent {
     () => `${this.plays().length}/${MAX_SAVED_PLAYS_PER_GAME}`,
   );
 
+  /** Emitted save/rename awaiting the store; the typed name is kept until it succeeds. */
+  private pending: 'save' | 'rename' | null = null;
+
+  constructor() {
+    // Settled once the store is idle again: clear on success, keep the typed name on error.
+    effect(() => {
+      const busy = this.busy();
+      const failed = this.error() !== '';
+      untracked(() => {
+        if (busy || !this.pending) return;
+        if (!failed && this.pending === 'save') this.draftName.set('');
+        if (!failed && this.pending === 'rename') this.cancelRename();
+        this.pending = null;
+      });
+    });
+  }
+
   protected summaryOf(play: CasinoSavedPlay): string {
     this.i18n.lang();
     if (play.game === 'BLACKJACK') {
@@ -98,8 +117,8 @@ export class CasinoSavedPlaysComponent {
     const trimmed = this.validateLocalName(this.draftName());
     if (!trimmed) return;
     this.draftError.set('');
+    this.pending = 'save';
     this.save.emit(trimmed);
-    this.draftName.set('');
   }
 
   protected startRename(play: CasinoSavedPlay): void {
@@ -121,8 +140,7 @@ export class CasinoSavedPlaysComponent {
     const trimmed = this.validateLocalName(this.editingName(), playId);
     if (!trimmed) return;
     this.editingError.set('');
-    this.editingId.set(null);
-    this.editingName.set('');
+    this.pending = 'rename';
     this.rename.emit({ id: playId, name: trimmed });
   }
 
