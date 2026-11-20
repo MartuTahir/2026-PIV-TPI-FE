@@ -437,6 +437,17 @@ interface Progress {
   readonly published: boolean;
 }
 
+/** What a challenge added to a course starts with: one attempt, retries are a choice. */
+const NEW_CHALLENGE_DEFAULTS = {
+  difficulty: 'MEDIUM',
+  approvalThreshold: '60',
+  retries: '0',
+} as const satisfies {
+  difficulty: ChallengeDifficulty;
+  approvalThreshold: string;
+  retries: string;
+};
+
 /** Maps pool difficulty aliases (both Motor enums and PAR-01 keys) to `ChallengeDifficulty`. */
 const CHALLENGE_DIFFICULTY_BY_ALIAS: Readonly<Record<string, ChallengeDifficulty>> = {
   BASIC: 'BASIC',
@@ -1232,9 +1243,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Puts back the values a new challenge starts with, for the fields of the «Reglas» step only. */
   resetRules(): void {
-    this.form.difficulty.set('MEDIUM');
-    this.form.approvalThreshold.set('60');
-    this.form.retries.set('0');
+    this.form.difficulty.set(NEW_CHALLENGE_DEFAULTS.difficulty);
+    this.form.approvalThreshold.set(NEW_CHALLENGE_DEFAULTS.approvalThreshold);
+    this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
     this.form.aiEvaluator.set(false);
     this.livesMode.set('STANDARD');
     this.lastItemEffects = [];
@@ -2732,7 +2743,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
-    this.form.retries.set('0');
+    this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
     // Step 1 starts without a preselected challenge type when creating; edit, recovery and `?type=` set it.
     this.form.type.set('' as ChallengeType);
     effect(() => {
@@ -3424,9 +3435,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.title.set(draft?.title ?? '');
     this.form.description.set(draft?.description ?? '');
     this.form.type.set(draft?.type ?? ('' as ChallengeType));
-    this.form.difficulty.set(draft?.difficulty ?? 'MEDIUM');
-    this.form.retries.set(draft?.retries ?? '0');
-    this.form.approvalThreshold.set(draft?.approvalThreshold ?? '60');
+    this.form.difficulty.set(draft?.difficulty ?? NEW_CHALLENGE_DEFAULTS.difficulty);
+    this.form.retries.set(draft?.retries ?? NEW_CHALLENGE_DEFAULTS.retries);
+    this.form.approvalThreshold.set(
+      draft?.approvalThreshold ?? NEW_CHALLENGE_DEFAULTS.approvalThreshold,
+    );
     this.form.loadSettings(draft?.settings ?? CREATE_SETTINGS);
     this.newDraftSnapshot = null;
     this.existingId.set('');
