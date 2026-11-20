@@ -570,13 +570,16 @@ export class EconomyInventoryComponent {
   }
 
   /**
-   * Escape or Tab with the focus outside the menu (an empty one has nothing to focus, so it stays
-   * on the slot) lets the slot go. With the focus inside, the menu answers it itself.
+   * Escape or Tab with the focus on the chosen slot, or on no element (an empty menu has nothing
+   * to focus, and Safari does not focus a button when it is clicked) lets the slot go. With the
+   * focus inside the menu it answers itself, and anywhere else (the list, the search) the key is
+   * left alone.
    */
   protected onSlotMenuKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' && event.key !== 'Tab') return;
     const from = event.target;
-    if (from instanceof Element && from.closest('app-slot-item-menu')) return;
+    if (!(from instanceof Element)) return;
+    if (from !== document.body && !this.slotAnchor()?.contains(from)) return;
     this.releaseSlot();
   }
 

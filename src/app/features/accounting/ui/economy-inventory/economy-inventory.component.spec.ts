@@ -382,6 +382,26 @@ describe('EconomyInventoryComponent', () => {
         expect(host.querySelector('.drop.chosen')).toBeNull();
       });
 
+      it('leaves Tab and Escape alone when the focus is on the list', async () => {
+        const tile = host.querySelector<HTMLElement>('.pool button, .pool [tabindex]');
+        tile?.focus();
+        tile?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        tile?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(host.querySelector('.drop.chosen')).not.toBeNull();
+        expect(document.activeElement).toBe(tile);
+      });
+
+      it('lets the slot go with Escape when no element holds the focus, as in Safari after a click', async () => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+      });
+
       it('lets the slot go with Tab pressed on the slot', async () => {
         const slot = host.querySelector<HTMLElement>('.drop.chosen button');
         slot?.focus();
