@@ -2649,10 +2649,10 @@ export class PracticalReviewPageComponent {
       : undefined;
   });
   /**
-   * Attempt whose own correction is read for the key that graded it. Practical sends `gradedWith`
-   * to teachers only, and only an attempt with an AI criterion has one.
+   * Attempt whose own correction is read for its AI criteria: Practical's grading plan can carry an
+   * AI criterion the Motor result lacks (still pending or provisional). Teachers only.
    */
-  private readonly gradedWithTarget = computed(() => {
+  private readonly aiPlanTarget = computed(() => {
     if (!this.isTeacher) return undefined;
     const aiGraded =
       (this.current()?.criteria ?? []).some(
@@ -2664,7 +2664,7 @@ export class PracticalReviewPageComponent {
     return aiGraded ? (this.projectId() ?? undefined) : undefined;
   });
   private readonly planCorrection = this.service.latestCorrection(
-    computed(() => this.planMinimumsTarget() ?? this.gradedWithTarget()),
+    computed(() => this.planMinimumsTarget() ?? this.aiPlanTarget()),
   );
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
@@ -2676,11 +2676,6 @@ export class PracticalReviewPageComponent {
       this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
-  /** Which key graded the AI criteria, as Practical's correction tells; teachers only. */
-  readonly gradedWith = computed(() => {
-    if (!this.isTeacher || !this.planCorrection.hasValue()) return null;
-    return this.planCorrection.value()?.gradedWith ?? null;
-  });
   /** Some AI criterion has no grade yet, so the teacher can ask for another attempt now. */
   readonly canRetryAi = computed(
     () =>

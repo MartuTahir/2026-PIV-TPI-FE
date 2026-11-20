@@ -505,7 +505,7 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
-    it('shows which key graded from the Practical correction', async () => {
+    it('reads the Practical correction when a criterion was graded by the AI', async () => {
       await openTeacher({
         ...DELIVERED,
         criteria: [
@@ -515,18 +515,11 @@ describe('PracticalReviewPageComponent', () => {
       await answerDelivery();
       await answerSummary();
       await answerName();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush({
-        attempt_id: 'a1',
-        status: 'COMPLETED',
-        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
-      });
+      // Its grading plan can carry AI criteria the Motor result lacks.
+      http
+        .expectOne(PRACTICAL('a1', 'correction'))
+        .flush({ attempt_id: 'a1', status: 'COMPLETED' });
       await tick();
-
-      expect(fixture.componentInstance.gradedWith()).toEqual({
-        credentialScope: 'PERSONAL',
-        modelId: 'gpt-x',
-        fallbackReason: null,
-      });
     });
 
     it('does not read the Practical correction when no criterion was graded by the AI', async () => {
@@ -536,7 +529,6 @@ describe('PracticalReviewPageComponent', () => {
       await answerName();
 
       http.expectNone(PRACTICAL('a1', 'correction'));
-      expect(fixture.componentInstance.gradedWith()).toBeNull();
     });
 
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {

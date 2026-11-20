@@ -527,6 +527,10 @@ export class SubmissionCodeViewerComponent {
     buildAuthoringTree(this.treePaths().map(file => ({ path: file.path, content: '' }))),
   );
 
+  /**
+   * Statuses of the tree rows. The worktree only knows new, modified and deleted, so a RENAMED
+   * file reads as "modified" in the tree; the header of its code box still says it was renamed.
+   */
   readonly worktreeStatuses = computed<AuthoringWorktreeStatus[]>(() =>
     this.treePaths().flatMap(file => {
       if (!file.status) return [];
@@ -1005,8 +1009,13 @@ export class SubmissionCodeViewerComponent {
     this.setFolded(path, !this.isFolded(path));
   }
 
-  /** Tree click: selects the file in the files view, scrolls to its box in the changes view. */
+  /**
+   * Tree click: selects the file in the files view, scrolls to its box in the changes view. The
+   * tree also reports folders (a click that folds or unfolds one, a segment of a compressed chain
+   * such as `src/main`): those are not files of the view and change nothing.
+   */
   jump(path: string): void {
+    if (!this.treePaths().some(file => file.path === path)) return;
     this.activePath.set(path);
     if (this.view() === 'files') {
       this.selected.emit(path);
