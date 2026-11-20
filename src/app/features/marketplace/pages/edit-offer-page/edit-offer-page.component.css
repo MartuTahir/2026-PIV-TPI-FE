@@ -6,7 +6,16 @@
 
 .editor-page {
   display: grid;
-  gap: var(--page-gap);
+  gap: var(--space-3);
+
+  /* The side panel already pads its body: give back most of it, top and bottom, so the form has
+     room and the actions sit close to the edge. */
+  margin-block: calc(-1 * var(--space-4));
+}
+
+/* The head only holds a line for assistive technology here: it must not take a row, or a gap. */
+app-offer-editor-head {
+  display: contents;
 }
 
 .publish-error-actions {
@@ -17,12 +26,4 @@
 
 .loading {
   padding: var(--space-5) 0;
-}
-
-/* The preview heading sits above the form grid, over the 21.25rem preview column of the offer form:
-   the failure stays in the form column so it never covers that heading. */
-@media (width > 61.25rem) {
-  .publish-error {
-    max-width: calc(100% - 21.25rem - var(--space-5));
-  }
 }

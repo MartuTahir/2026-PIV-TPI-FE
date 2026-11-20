@@ -6,6 +6,7 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 
 import { GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
@@ -40,10 +41,12 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestEditorComponent,
+    NgTemplateOutlet,
     TPipe,
   ],
   templateUrl: './chest-publish-manage-page.component.html',
   styleUrl: './chest-publish-manage-page.component.css',
+  host: { '[class.is-embedded]': 'embedded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestPublishManagePageComponent implements LeaveConfirmable {
@@ -53,6 +56,8 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
 
   private readonly editor = viewChild(ChestEditorComponent);
   readonly leave = new FormLeave(() => this.editor()?.isDirty() ?? false);
@@ -81,12 +86,17 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   readonly session = new ChestEditorSession({
     courseId: (): string => this.courseId(),
     chest: (): null => null,
-    done: (): void => this.leave.leaveAfterSave(this.link(this.courseId(), 'chests')),
+    done: (): void =>
+      this.leave.leaveAfterSave(
+        this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests'),
+      ),
   });
 
   readonly forbidden = computed(() => isMarketForbidden(this.prizePicker.error()));
 
   goBack(): void {
-    void this.router.navigate(this.link(this.courseId(), 'chests'));
+    void this.router.navigate(
+      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests'),
+    );
   }
 }
