@@ -72,7 +72,7 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
         [startOpen]="true"
         [showFilters]="true"
         [cohortStartDate]="cohortStartDate()"
-        [chartType]="'bar-horizontal'"
+        [chartType]="'bar'"
         [forbidden]="xpForbidden()"
         (filterRangeChange)="onXpFilterChange($event)"
         (retry)="xpRead.reload()"
@@ -246,11 +246,17 @@ export class StudentProgressPageComponent {
 
   /** Dynamic query range determined by the period and range filters. */
   private readonly dynamicRange = signal<XpWeekRange>(
-    getQueryRangeForSelection('week', '1', dayInStudentZone()),
+    getQueryRangeForSelection('week', '12', dayInStudentZone()),
   );
 
   onXpFilterChange(event: { unit: XpPeriodUnit; target: string }): void {
-    const range = getQueryRangeForSelection(event.unit, event.target, dayInStudentZone());
+    const today = dayInStudentZone();
+    const range = getQueryRangeForSelection(event.unit, event.target, today);
+    const start = this.cohortStartDate();
+    if (start && range.from < start) {
+      this.dynamicRange.set({ from: start, to: range.to });
+      return;
+    }
     this.dynamicRange.set(range);
   }
 

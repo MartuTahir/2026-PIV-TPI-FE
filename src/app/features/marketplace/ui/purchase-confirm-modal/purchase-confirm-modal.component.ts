@@ -284,6 +284,9 @@ export class PurchaseConfirmModalComponent {
   /** Item of the confirmed purchase; turns the dialog into its success step (no footer). */
   readonly success = input<{ readonly name: string } | null>(null);
 
+  /** AI credits only: the purchase is confirmed but LLM has not added the credits yet. */
+  readonly creditsPending = input(false);
+
   readonly open = model(false);
 
   /** The stamp hit the item and the coins burst out; the page can play its sound. */
@@ -319,7 +322,9 @@ export class PurchaseConfirmModalComponent {
   /** AI credits do not go to the inventory: LLM adds them to the student's AI credits afterwards. */
   protected readonly successDetailKey = computed(() =>
     this.offer()?.itemType === 'AI_CREDITS'
-      ? 'marketplace.shop.purchaseSuccessAiCredits'
+      ? this.creditsPending()
+        ? 'marketplace.shop.purchaseSuccessAiCreditsPending'
+        : 'marketplace.shop.purchaseSuccessAiCredits'
       : 'marketplace.shop.purchaseSuccessDetail',
   );
 

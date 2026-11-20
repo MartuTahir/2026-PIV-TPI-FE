@@ -22,7 +22,3 @@
   color: var(--text-muted);
   font-size: var(--fs-small);
 }
-
-.loading-state {
-  padding: var(--space-4) 0;
-}

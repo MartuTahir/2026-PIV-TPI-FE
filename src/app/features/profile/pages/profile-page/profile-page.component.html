@@ -309,7 +309,7 @@
               <div class="srow-actions">
                 <generic-button
                   [block]="true"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
                   (click)="passwordOpen.set(true)"
                 >
@@ -336,7 +336,7 @@
               <div class="srow-actions">
                 <generic-button
                   [block]="true"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
                   (click)="navigate('/profile/sessions')"
                 >
@@ -353,9 +353,8 @@
               <div class="srow-actions">
                 <generic-button
                   [block]="true"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
-                  [destructive]="true"
                   (click)="requestLogout()"
                 >
                   {{ 'navbar.account.signOut' | t }}

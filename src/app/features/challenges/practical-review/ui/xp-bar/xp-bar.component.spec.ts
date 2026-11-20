@@ -13,6 +13,8 @@ function render(inputs: {
   interactive?: boolean;
   animationActive?: boolean;
   animationKey?: string | null;
+  penalty?: { xp: number; name: string; xpText: string } | null;
+  showLegend?: boolean;
 }): ComponentFixture<XpBarComponent> {
   TestBed.configureTestingModule({
     imports: [XpBarComponent],
@@ -35,6 +37,9 @@ function render(inputs: {
   if (inputs.animationKey !== undefined) {
     fixture.componentRef.setInput('animationKey', inputs.animationKey);
   }
+  if (inputs.penalty !== undefined) fixture.componentRef.setInput('penalty', inputs.penalty);
+  if (inputs.showLegend !== undefined)
+    fixture.componentRef.setInput('showLegend', inputs.showLegend);
   fixture.detectChanges();
   return fixture;
 }
@@ -458,5 +463,47 @@ describe('XpBarComponent', () => {
     segment.dispatchEvent(new MouseEvent('mouseenter'));
     fixture.detectChanges();
     expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('Criterio 1');
+  });
+
+  it('draws the penalty as a last segment over the end of the bar and lists it in the legend', () => {
+    const fixture = render({
+      segments: sampleSegments,
+      fillPercent: 100,
+      penalty: { xp: 38, name: 'Penalizaciones', xpText: '−38' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const penalty = host.querySelector<HTMLElement>('.segment.is-penalty');
+    expect(penalty).not.toBeNull();
+    expect(penalty?.tagName).toBe('BUTTON');
+    expect(penalty?.style.width).toBe('20%');
+    const chips = host.querySelectorAll('.legend .chip');
+    expect(chips).toHaveLength(3);
+    expect(chips[2].textContent).toContain('Penalizaciones');
+    expect(chips[2].textContent).toContain('−38 XP');
+    expect(chips[2].textContent).not.toContain('+');
+
+    const emitted: unknown[] = [];
+    fixture.componentInstance.segmentActivated.subscribe(target => emitted.push(target));
+    penalty?.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('−38 XP');
+    penalty?.click();
+    expect(emitted).toEqual([{ id: '__penalty', kind: 'adjustments' }]);
+  });
+
+  it('ends the earned segments at the net total and leaves the removed part as a ghost', () => {
+    const fixture = render({
+      segments: sampleSegments,
+      fillPercent: 100,
+      penalty: { xp: 38, name: 'Penalizaciones', xpText: '−38' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const fill = host.querySelector<HTMLElement>('.bar-fill');
+
+    expect(host.querySelectorAll('.bar-earned .segment')).toHaveLength(2);
+    expect(host.querySelector('.bar-earned .is-penalty')).toBeNull();
+    expect(Number(fill?.style.getPropertyValue('--penalty-share'))).toBeCloseTo(0.2, 5);
+    expect(Number(fill?.style.getPropertyValue('--penalty-reveal'))).toBe(1);
+    expect(host.querySelector('.bar-fill > .segment.is-penalty')).not.toBeNull();
   });
 });

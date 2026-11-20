@@ -74,14 +74,15 @@
             <legend class="tpi-sr-only">{{ 'marketplace.chests.editor.steps.prizes' | t }}</legend>
             <app-chest-step-prizes
               [form]="value()"
+              [picker]="prizePicker()"
               [offers]="pickerOffers()"
               [blockedPrizeNames]="blockedPrizeNames()"
-              [keptOfferIds]="keptOfferIds()"
               [isFrozen]="frozen()"
               [touched]="prizesStepTouched()"
               [createOfferLink]="createOfferLink()"
               (offerToggled)="toggleOffer($event)"
               (coinsPrizeAdded)="addCoinsPrize($event)"
+              (xpPrizeAdded)="addXpPrize($event)"
             />
           </fieldset>
         }

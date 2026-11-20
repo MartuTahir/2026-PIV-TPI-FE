@@ -555,7 +555,13 @@
                   [routerLink]="riskRoute()"
                   [queryParams]="riskQueryParams()"
                 >
-                  {{ 'admin.backoffice.home.riskChart.link' | t }}
+                  <!-- The teacher panel is no screen of the ADMIN: it opens the academic summary. -->
+                  {{
+                    (riskOpensSummary()
+                      ? 'admin.backoffice.home.riskChart.linkSummary'
+                      : 'admin.backoffice.home.riskChart.link'
+                    ) | t
+                  }}
                 </a>
               }
               @if (riskState() === 'ready' && riskFacts()) {

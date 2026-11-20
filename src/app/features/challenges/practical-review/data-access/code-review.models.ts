@@ -164,36 +164,6 @@ export interface CodeReviewView {
   readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;
 }
 
-/** Where a re-correction is. A new status never breaks the screen, so the wire stays a string. */
-export const REGRADE_STATUSES = ['PENDING', 'COMPLETED', 'NO_COMPILE', 'ERROR'] as const;
-
-/**
- * The teacher's "what if" run of a published review: its suggestions applied to a copy of the
- * submission and graded again. It never changes the attempt, its grade or what the student sees.
- */
-export interface Regrade {
-  readonly regradeId: string;
-  readonly attemptId: string;
-  readonly codeReviewId: string;
-  readonly baseCorrectionId: string;
-  readonly submittedSha: string;
-  readonly appliedCommentIds: readonly string[];
-  /** Platform commit the copy ran from; null when it ran locally. */
-  readonly regradeSnapshotSha: string | null;
-  readonly status: string;
-  /** 0-100; the back may send it as a number or as a decimal string. Null until graded. */
-  readonly quality: number | string | null;
-  readonly verdict: string | null;
-  readonly errorReason: string | null;
-  readonly requestedAt: string;
-  readonly completedAt: string | null;
-}
-
-/** Re-corrections of an attempt, newest first. */
-export interface RegradeList {
-  readonly regrades: readonly Regrade[];
-}
-
 /** A grade the teacher confirms for the attempt, with the reason that is audited. */
 export interface GradeChange {
   /** 0-100 with at most two decimals. */
@@ -207,10 +177,107 @@ export interface GradeChange {
   readonly minimumsWaived?: true;
 }
 
-/** What the teacher asks when publishing: the summary and, optionally, a new grade. */
+/** One criterion score in a criterion-based rectification request. */
+export interface GradeCriterionScore {
+  readonly criterionId: string;
+  /** 0-100 with at most two decimals. */
+  readonly score: number;
+}
+
+/** One dimension score in a dimension-based rectification request. */
+export interface GradeDimensionScore {
+  readonly dimension: string;
+  /** 0-100 with at most two decimals. */
+  readonly score: number;
+}
+
+/**
+ * Partial criterion or dimension rectification request. Criteria and dimensions are mutually
+ * exclusive with each other and with a global `quality` override.
+ */
+export type GradeRectificationChange =
+  | {
+      readonly reason: string;
+      readonly expectedRevision: number;
+      readonly minimumsWaived?: true;
+      readonly criteria: readonly GradeCriterionScore[];
+      readonly dimensions?: never;
+      readonly quality?: never;
+    }
+  | {
+      readonly reason: string;
+      readonly expectedRevision: number;
+      readonly minimumsWaived?: true;
+      readonly dimensions: readonly GradeDimensionScore[];
+      readonly criteria?: never;
+      readonly quality?: never;
+    };
+
+/** Any grade adjustment payload accepted by `POST /grade-adjustments`. */
+export type GradeAdjustmentChange = GradeChange | GradeRectificationChange;
+
+/** Combined rectification publication request emitted by the breakdown editor. */
+export interface RectificationPublicationRequest {
+  readonly adjustment: GradeRectificationChange | null;
+  /** A final grade typed by hand: the global adjustment, which excludes `adjustment`. */
+  readonly globalGrade?: GradeChange | null;
+  readonly criterionFeedback: Readonly<Record<string, string>>;
+}
+
+/** Unpublished rubric edits that the review bar publishes together with the review. */
+export interface RectificationDraft {
+  /** Saved score edits, in the shape the back expects (no reason yet); null when only explanations changed. */
+  readonly scores:
+    | { readonly kind: 'criteria'; readonly criteria: readonly GradeCriterionScore[] }
+    | { readonly kind: 'dimensions'; readonly dimensions: readonly GradeDimensionScore[] }
+    | null;
+  /** Revision the edits were made against (`expectedRevision` input of the breakdown); null if unknown. */
+  readonly expectedRevision: number | null;
+  /** Saved explanation edits by criterion id. */
+  readonly criterionFeedback: Readonly<Record<string, string>>;
+  /** Estimated total grade after the saved score edits; null when not computable. */
+  readonly estimatedScore: number | null;
+  /** Some required criterion minimum stays unmet with the saved edits (same rule as `anyCriterionBelowMinimum`). */
+  readonly belowMinimum: boolean;
+  /** An editing session is open (unsaved changes): publishing must wait for save or cancel. */
+  readonly editingOpen: boolean;
+  /** Saved score edits that cannot be sent (invalid values or missing revision). */
+  readonly invalid: boolean;
+}
+
+/** Snapshot of grade scores & reason acknowledged by Motor as APPLIED. */
+export interface ScoreAckSnapshot {
+  readonly seq: number;
+  readonly reason: string;
+  readonly scores: Readonly<Record<string, number>>;
+}
+
+/** Snapshot of criterion explanations acknowledged as published. */
+export interface FeedbackAckSnapshot {
+  readonly seq: number;
+  readonly feedback: Readonly<Record<string, string>>;
+}
+
+/** What the teacher asks when publishing the comments of the draft: the optional summary. */
 export interface PublishRequest {
   readonly summary: string | null;
-  readonly adjustment: GradeChange | null;
+}
+
+/** Criterion or dimension snapshot row stored in a criterion-based grade revision. */
+export interface GradeAdjustmentCriterion {
+  readonly kind: 'CRITERION' | 'DIMENSION' | (string & {});
+  readonly criterionId: string;
+  readonly label?: string | null;
+  readonly weight: number | string;
+  readonly effectiveWeight: number | string;
+  readonly score: number | string;
+  readonly contribution: number | string;
+  readonly minimum?: number | string | null;
+  readonly minimumMet?: boolean | null;
+  readonly notApplicable: boolean;
+  readonly edited: boolean;
+  readonly source?: string | null;
+  readonly capped?: boolean | null;
 }
 
 /** One confirmed grade revision. The automatic correction is revision 1 and is not listed. */
@@ -232,6 +299,12 @@ export interface GradeAdjustment {
    * attempt whose capture was proven disabled). Absent on an older backend.
    */
   readonly origin?: string | null;
+  /** Effective required minimums compliance of this revision when applicable. */
+  readonly requiredMinimumsMet?: boolean | null;
+  /** True when this revision carries a criterion or dimension snapshot. */
+  readonly criteriaRevision?: boolean | null;
+  /** Complete criterion or dimension snapshot of the revision, absent on global revisions. */
+  readonly criteria?: readonly GradeAdjustmentCriterion[] | null;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */
@@ -269,7 +342,6 @@ export type ReviewAction =
   | 'save'
   | 'publish'
   | 'delete'
-  | 'regrade'
   | 'adjust'
   | 'feedbackSave'
   | 'feedbackPublish'
@@ -279,11 +351,41 @@ export type ReviewAction =
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =
-  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'manualGrading' | 'serviceDown' | 'failed';
+  | 'validation'
+  | 'forbidden'
+  | 'notFound'
+  | 'conflict'
+  | 'manualGrading'
+  | 'criterionUnknown'
+  | 'criterionNotEditable'
+  | 'dimensionNotEditable'
+  | 'scoreOutOfRange'
+  | 'scorePrecision'
+  | 'criteriaUnavailable'
+  | 'staleRevision'
+  | 'criteriaDisabled'
+  | 'serviceDown'
+  | 'failed';
 
 export interface ReviewError {
   readonly action: ReviewAction;
   readonly kind: ReviewFailureKind;
   /** Names of the invalid fields, as the backend sends them (`body`, `start_line`, ...). */
   readonly fields: readonly string[];
+  /** Backend problem or field error code when present. */
+  readonly code?: string;
+  /** Named parameters from the problem root or matching field error. */
+  readonly params?: Readonly<Record<string, unknown>>;
+}
+
+/** The global grade the professor set over the automatic one, as the result card shows it. */
+export interface GradeCorrection {
+  /** The automatic grade before the professor changed it; null when the reader cannot know it. */
+  readonly original: number | null;
+  /** The grade in force. */
+  readonly final: number;
+  /** Why it changed; null when the reader does not see it. */
+  readonly reason: string | null;
+  /** When the grade was confirmed (ISO instant); null when unknown. */
+  readonly confirmedAt: string | null;
 }

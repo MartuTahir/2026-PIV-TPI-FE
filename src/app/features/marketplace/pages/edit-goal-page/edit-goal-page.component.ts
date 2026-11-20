@@ -35,10 +35,12 @@ import {
 import {
   isCourseClosedError,
   isMarketForbidden,
+  isMarketNotFound,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
+import { offerPicker } from '../../data-access/offer-picker';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
+import { GOAL_REWARD_PICKER_SIZE, GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
@@ -110,7 +112,10 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (
-          !canMutate() || goalResource.isLoading() || catalog.isLoading() || templates.isLoading()
+          !canMutate() ||
+          goalResource.isLoading() ||
+          storedOfferResource.isLoading() ||
+          templates.isLoading()
         ) {
           <div class="loading" aria-busy="true">
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
@@ -136,7 +141,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         } @else if (catalogError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+            <generic-button variant="ghost" size="sm" (click)="storedOfferResource.reload()">
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -157,7 +162,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [courseId]="courseId()"
             [initialGoal]="goal()"
             [templates]="templateList()"
-            [courseOffers]="offers()"
+            [rewardPicker]="rewardPicker"
+            [storedOffer]="storedOffer()"
+            [storedOfferMissing]="storedOfferMissing()"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
             (saveChanges)="onSubmit({ request: $event })"
@@ -231,25 +238,46 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     return this.goalResource.value();
   });
 
-  readonly catalog = this.catalogManage.catalogResource(() =>
-    this.canEdit() ? this.courseId() : undefined,
+  /**
+   * The offers that can be a reward, searched on the server (tpi-market#353). The form shows their
+   * loading and their failure next to the select.
+   */
+  readonly rewardPicker = offerPicker(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    'GOAL_REWARD',
+    GOAL_REWARD_PICKER_SIZE,
   );
+
+  /** The live offer the stored reward came from, read by id: its name, price and state today. */
+  readonly storedOfferResource = this.catalogManage.catalogOfferResource(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => {
+      const goal = this.goal();
+      return goal?.benefitType === 'ITEM' ? goal.rewardItem?.sourceOfferId : undefined;
+    },
+  );
+  /** A resource in error state throws on `value()`, so it is only read without one. */
+  readonly storedOffer = computed(() => {
+    if (this.storedOfferResource.error()) return null;
+    const raw = this.storedOfferResource.value();
+    return raw ? mapOffer({ ...raw, configuration: raw.configuration ?? {} }) : null;
+  });
+  /** The stored reward's offer is gone: the form keeps it as a "missing" option. */
+  readonly storedOfferMissing = computed(() => isMarketNotFound(this.storedOfferResource.error()));
+
   readonly templates = this.catalogManage.templatesResource(() => this.canEdit());
-  readonly offers = computed(() =>
-    this.catalog.error() ? [] : (this.catalog.value()?.map(mapOffer) ?? []),
-  );
   /** A resource in error state throws on `value()`, so it is only read without one. */
   readonly templateList = computed(() =>
     this.templates.error() ? [] : (this.templates.value() ?? []),
   );
 
   /**
-   * Why the course offers could not be loaded. Without them the reward source
-   * picker would look like a course with no eligible items, so the form waits.
+   * Why the stored reward's offer could not be read (other than a 404). Without it the select
+   * could not name the current reward, so the form waits for a retry.
    */
   readonly catalogError = computed(() => {
-    const error = this.catalog.error();
-    if (!error || isMarketForbidden(error)) return undefined;
+    const error = this.storedOfferResource.error();
+    if (!error || isMarketForbidden(error) || isMarketNotFound(error)) return undefined;
     this.i18n.lang();
     return marketErrorMessage(
       this.i18n,
@@ -279,7 +307,8 @@ export class EditGoalPageComponent implements LeaveConfirmable {
       !this.canEdit() ||
       this.submitForbidden() ||
       isMarketForbidden(this.goalResource.error()) ||
-      isMarketForbidden(this.catalog.error()) ||
+      isMarketForbidden(this.rewardPicker.error()) ||
+      isMarketForbidden(this.storedOfferResource.error()) ||
       isMarketForbidden(this.templates.error()),
   );
 
