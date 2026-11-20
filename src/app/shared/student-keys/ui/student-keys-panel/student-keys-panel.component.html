@@ -227,13 +227,9 @@
   >
     <generic-switch
       headerEnd
+      class="label-hidden"
       [label]="selectedProviderLabel()"
-      [hint]="
-        'studentKeys.models.providerState.' +
-          view().role +
-          '.' +
-          (selectedProvider()?.enabled ? 'on' : 'off') | t
-      "
+      [hint]="'studentKeys.models.state.' + (selectedProvider()?.enabled ? 'on' : 'off') | t"
       [checked]="selectedProvider()?.enabled ?? false"
       [disabled]="providerToggleDisabled()"
       (checkedChange)="toggleProvider($event)"
