@@ -601,6 +601,26 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
     return view;
   };
 
+  // Like the real server: an edit by hand or a change of stage is a teacher's turn with no text,
+  // and the JSON leaves the null text out.
+  const silentTurn = session => {
+    session.turn_no = (session.turn_no ?? 0) + 1;
+    session.turns.push({
+      id: randomUUID(),
+      turn_no: session.turn_no,
+      author: 'TEACHER',
+      focus: null,
+      status: 'SUCCEEDED',
+      phase: null,
+      progress: null,
+      error_code: null,
+      quick_options: [],
+      stage_suggestion: null,
+      patch: [],
+      created_at: new Date().toISOString(),
+    });
+  };
+
   const newSession = (ctx, challengeId) => {
     const session = {
       id: randomUUID(),
@@ -943,6 +963,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         session.pending_proposals = session.pending_proposals.filter(
           item => item.id !== proposal.id,
         );
+      silentTurn(session);
       session.revision += 1;
       return res.json(sessionOut(session));
     }
@@ -964,6 +985,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
           return problem(res, 409, 'COPILOT_STAGE_INCOMPLETE', 'Falta completar el paso.');
       }
       session.stage = target;
+      silentTurn(session);
       session.revision += 1;
       return res.json(sessionOut(session));
     }

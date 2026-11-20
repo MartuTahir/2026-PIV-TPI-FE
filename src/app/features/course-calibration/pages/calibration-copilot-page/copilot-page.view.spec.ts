@@ -460,6 +460,26 @@ describe('copilot page view builders', () => {
       ]);
     });
 
+    it('skips the turns the server sends without text (an edit by hand, a change of stage)', () => {
+      const silent = turnView({ id: 't2', author: 'TEACHER' });
+      delete (silent as { text?: string | null }).text;
+      const session = sessionView({
+        turns: [
+          turnView({ id: 't1', author: 'COPILOT', text: 'Hola' }),
+          silent,
+          turnView({ id: 't3', author: 'TEACHER', text: null }),
+        ],
+      });
+      expect(chatMessages(session)).toEqual([{ id: 't1', from: 'them', text: 'Hola' }]);
+    });
+
+    it('keeps the stage suggestion after a teacher turn without text, such as accepting a proposal', () => {
+      const suggest = turnView({ author: 'COPILOT', text: 'Listo', stage_suggestion: 'CRITERIA' });
+      const edit = turnView({ author: 'TEACHER' });
+      delete (edit as { text?: string | null }).text;
+      expect(stageSuggestionOf(sessionView({ turns: [suggest, edit] }))).toBe('CRITERIA');
+    });
+
     it('takes the quick options of the last answer of the copilot', () => {
       const session = sessionView({
         turns: [

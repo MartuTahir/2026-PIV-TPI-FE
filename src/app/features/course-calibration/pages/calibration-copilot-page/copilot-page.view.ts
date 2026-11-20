@@ -373,15 +373,18 @@ export function missingKeyOf(
   return 'calibrationCopilot.stageIncompleteHint';
 }
 
-/** The copilot's answers and the teacher's messages, oldest first, without empty turns. */
+/**
+ * The copilot's answers and the teacher's messages, oldest first, without the turns that say
+ * nothing (an edit by hand, a change of stage or a rehearsal come without text).
+ */
 export function chatMessages(session: SessionView | null): readonly AssistantChatMessage[] {
   if (!session) return [];
   return session.turns
-    .filter(turn => turn.text.trim() !== '')
+    .filter(turn => (turn.text?.trim() ?? '') !== '')
     .map(turn => ({
       id: turn.id,
       from: turn.author === 'TEACHER' ? 'me' : 'them',
-      text: turn.text,
+      text: turn.text ?? '',
     }));
 }
 
@@ -396,7 +399,11 @@ export function quickOptionsOf(session: SessionView | null): readonly string[] {
  * once the teacher writes again, the suggestion of the previous answer is stale.
  */
 export function stageSuggestionOf(session: SessionView | null): CopilotStage | null {
-  const last = session?.turns.at(-1);
+  // The turns without text (an edit by hand, a change of stage) do not take the suggestion away:
+  // accepting a proposal is what lets the teacher move on.
+  const last = session?.turns
+    .filter(turn => turn.author === 'COPILOT' || (turn.text?.trim() ?? '') !== '')
+    .at(-1);
   return last?.author === 'COPILOT' && last.status === 'SUCCEEDED' ? last.stage_suggestion : null;
 }
 

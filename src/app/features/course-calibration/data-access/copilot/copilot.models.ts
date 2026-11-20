@@ -228,7 +228,11 @@ export interface TurnView {
   id: string;
   turn_no: number;
   author: TurnAuthor;
-  text: string;
+  /**
+   * What the turn says. The server leaves it out for the turns that carry no message (an edit by
+   * hand, a change of stage or a rehearsal), as the contract allows.
+   */
+  text?: string | null;
   /** The path the teacher pointed the message at, or null for a free message. */
   focus: string | null;
   status: TurnStatus;

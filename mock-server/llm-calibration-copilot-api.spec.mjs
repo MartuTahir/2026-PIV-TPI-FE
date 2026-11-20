@@ -203,6 +203,20 @@ async function approved(call, session, course) {
   return edited.body;
 }
 
+test('an edit by hand is a teacher turn without text, as the real server sends it', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: {} });
+    const edited = await approved(call, session);
+    const last = edited.turns.at(-1);
+    assert.equal(last.author, 'TEACHER');
+    assert.equal(last.status, 'SUCCEEDED');
+    assert.equal('text' in last, false, 'the null text is left out of the JSON');
+  } finally {
+    server.close();
+  }
+});
+
 test('handoff of a challenge session answers 200 with the draft, like a course', async () => {
   const { server, call } = await start();
   try {
