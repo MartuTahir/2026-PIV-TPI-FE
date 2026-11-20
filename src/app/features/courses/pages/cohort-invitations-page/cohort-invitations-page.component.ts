@@ -54,6 +54,7 @@ import {
   invitationSentLabel,
   statusCount,
 } from '../../data-access/cohort-invitations.models';
+import { cohortSearchTerm } from '../../data-access/cohort-participant.models';
 import { CoursesService } from '../../data-access/courses.service';
 
 /** Pause after the last keystroke before the roster is queried. */
@@ -173,7 +174,7 @@ export class CohortInvitationsPageComponent {
     () => !this.summaryResource.isLoading() && this.summaryResource.error() !== undefined,
   );
   readonly hasActiveSearch = computed(
-    () => this.search().trim().length > 0 || this.statusFilter() !== 'ALL',
+    () => cohortSearchTerm(this.search()).trim().length > 0 || this.statusFilter() !== 'ALL',
   );
   readonly isEmpty = computed(
     () => !this.isLoading() && !this.error() && this.entries().length === 0,
@@ -341,9 +342,12 @@ export class CohortInvitationsPageComponent {
 
   onSearchChange(term: string): void {
     this.search.set(term);
-    this.page.set(0);
     clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.appliedSearch.set(term), SEARCH_DEBOUNCE_MS);
+    // Below the minimum the roster is not searched; leaving the term unchanged keeps the page.
+    const applied = cohortSearchTerm(term);
+    if (applied === this.appliedSearch()) return;
+    this.page.set(0);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(applied), SEARCH_DEBOUNCE_MS);
   }
 
   onStatusChange(value: string): void {

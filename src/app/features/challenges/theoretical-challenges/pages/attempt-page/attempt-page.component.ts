@@ -527,9 +527,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <app-page
             [title]="'practicalReview.title' | t"
             [subtitle]="title()"
-            [backLink]="attemptsLink()"
-            [backQueryParams]="attemptsQuery()"
-            [backLabel]="attemptsBackKey() | t"
+            [backLink]="returnLink?.target ?? attemptsLink()"
+            [backQueryParams]="returnLink ? null : attemptsQuery()"
+            [backLabel]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
           >
             <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
           </app-page>

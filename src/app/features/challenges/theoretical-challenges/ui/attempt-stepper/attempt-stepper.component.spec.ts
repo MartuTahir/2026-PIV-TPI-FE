@@ -178,6 +178,12 @@ describe('AttemptStepperComponent (HU74)', () => {
     expect(document.activeElement).toBe(host.querySelector('.position'));
   });
 
+  it('asks for the question card at the full height of the answer box', () => {
+    const host = render();
+
+    expect(host.querySelector('app-theory-question-answer')?.classList).toContain('fill-height');
+  });
+
   it('makes the answers the only part that scrolls, with their gutter reserved', () => {
     render();
     const styles = Array.from(document.querySelectorAll('style'))

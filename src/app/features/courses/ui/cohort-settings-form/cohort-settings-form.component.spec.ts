@@ -790,6 +790,19 @@ describe('CohortSettingsFormComponent', () => {
     });
   });
 
+  describe('an initial section asked by a link', () => {
+    it('opens that section on the first render', () => {
+      fixture.componentRef.setInput('initialSection', 'integrations');
+      render();
+      expect(component.openSection()).toBe('integrations');
+    });
+
+    it('keeps every section closed when no section is asked', () => {
+      render();
+      expect(component.openSection()).toBeNull();
+    });
+  });
+
   describe('section indicators', () => {
     function section(id: string): HTMLElement {
       return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(

@@ -309,6 +309,44 @@ describe('renderMarkdown', () => {
       expect(link?.querySelector('strong')?.textContent).toBe('guide');
     });
 
+    describe('relative links of a text that is not about the app', () => {
+      const relative = {
+        topHeadingLevel: 2 as const,
+        links: {
+          baseUrl: 'https://app.example/community',
+          newTabLabel: '(opens in a new tab)',
+          relativeBase: 'https://github.com/utn/tp/blob/0123456/docs/README.md',
+        },
+      };
+
+      it.each([
+        ['guide.md', 'https://github.com/utn/tp/blob/0123456/docs/guide.md'],
+        ['../src/Main.java', 'https://github.com/utn/tp/blob/0123456/src/Main.java'],
+        ['#setup', 'https://github.com/utn/tp/blob/0123456/docs/README.md#setup'],
+        ['/utn/tp/issues', 'https://github.com/utn/tp/issues'],
+      ])('resolves %s against the base and opens it in a new tab', (href, resolved) => {
+        const link = renderHtml(`[guide](${href})`, relative).querySelector('a');
+
+        expect(link?.getAttribute('href')).toBe(resolved);
+        expect(link?.getAttribute('target')).toBe('_blank');
+        expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+      });
+
+      it('leaves absolute links and non-web links as they are', () => {
+        const doc = renderHtml(
+          '[a](https://other.example/x) [b](mailto:a@example.com) [c](https://app.example/x)',
+          relative,
+        );
+        const hrefs = Array.from(doc.querySelectorAll('a')).map(a => a.getAttribute('href'));
+
+        expect(hrefs).toEqual([
+          'https://other.example/x',
+          'mailto:a@example.com',
+          'https://app.example/x',
+        ]);
+      });
+    });
+
     it('wraps the new-tab notice in a visually hidden span so only the link shows', () => {
       const doc = renderHtml('[guide](https://other.example)', options);
       const notice = doc.querySelector('a > span.tpi-sr-only');

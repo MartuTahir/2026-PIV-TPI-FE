@@ -6,7 +6,7 @@
         variant="secondary"
         size="sm"
         icon="edit"
-        [disabled]="!canAdd()"
+        [disabled]="!counters().canAddLinkOrNote"
         [ariaLabel]="'courses.notebook.sources.noteAria' | t"
         (click)="startAdding('note')"
       >
@@ -105,33 +105,61 @@
         id="notebook-sources-panel-own"
         aria-labelledby="notebook-sources-tab-own"
       >
+        @let count = counters();
         <div class="own-head">
           <span class="own-title">{{ 'courses.notebook.sources.own' | t }}</span>
-          <generic-badge tone="neutral" size="sm">
-            {{ ownSources().length }}/{{ maxOwnSources() }}
-          </generic-badge>
+          @if (count.total; as total) {
+            <generic-badge tone="neutral" size="sm">{{ total.used }}/{{ total.max }}</generic-badge>
+          }
         </div>
-        <generic-progress
-          size="sm"
-          tone="primary"
-          [value]="ownSources().length"
-          [max]="maxOwnSources()"
-          [ariaLabel]="'courses.notebook.sources.ownProgress' | t"
-        />
-
-        @if (labels().length > 0) {
-          <generic-segmented
+        @if (count.files || count.linksAndNotes) {
+          <div class="counters">
+            @if (count.files; as files) {
+              <span class="count" [class.is-full]="files.used >= files.max">
+                {{
+                  'courses.notebook.sources.filesCount'
+                    | t: { used: files.used, max: files.max, mb: maxFileMb() }
+                }}
+              </span>
+            }
+            @if (count.linksAndNotes; as linksAndNotes) {
+              <span class="count" [class.is-full]="linksAndNotes.used >= linksAndNotes.max">
+                {{
+                  'courses.notebook.sources.linksAndNotesCount'
+                    | t: { used: linksAndNotes.used, max: linksAndNotes.max }
+                }}
+              </span>
+            }
+          </div>
+        }
+        @if (count.total; as total) {
+          <generic-progress
             size="sm"
-            [label]="'courses.notebook.sources.filter' | t"
-            [options]="filterOptions()"
-            [value]="labelFilter() ?? ''"
-            (valueChange)="onFilter($event)"
+            tone="primary"
+            [value]="total.used"
+            [max]="total.max"
+            [ariaLabel]="'courses.notebook.sources.ownProgress' | t"
           />
         }
 
-        @if (!canAdd()) {
+        <div class="labels-bar">
+          @if (labels().length > 0) {
+            <generic-segmented
+              size="sm"
+              [label]="'courses.notebook.sources.filter' | t"
+              [options]="filterOptions()"
+              [value]="labelFilter() ?? ''"
+              (valueChange)="onFilter($event)"
+            />
+          }
+          <generic-button variant="ghost" size="sm" icon="edit" (click)="manageLabels.emit()">
+            {{ 'courses.notebook.labels.manage' | t }}
+          </generic-button>
+        </div>
+
+        @if (count.total && count.total.used >= count.total.max) {
           <generic-callout tone="warning" density="compact">
-            {{ 'courses.notebook.sources.limit' | t: { max: maxOwnSources() } }}
+            {{ 'courses.notebook.sources.limit' | t: { max: count.total.max } }}
           </generic-callout>
         }
 
