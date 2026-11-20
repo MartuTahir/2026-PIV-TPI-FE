@@ -81,6 +81,33 @@
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 }
 
+.section-card.banner generic-disclosure ::ng-deep .head {
+  background: var(--summary-image);
+}
+
+.section-card.painted generic-disclosure ::ng-deep .head {
+  background: var(--summary-tint);
+}
+
+.section-card.banner generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
+  background: var(--summary-image);
+}
+
+.section-card.painted generic-disclosure ::ng-deep .head:has(> .title .toggle:hover) {
+  background: color-mix(in srgb, var(--summary-tint) 85%, var(--tpi-text));
+}
+
+.section-card generic-disclosure ::ng-deep .order {
+  color: var(--section-accent);
+  border-color: color-mix(in srgb, var(--section-accent) 30%, var(--tpi-border));
+}
+
+.section-card.painted generic-disclosure ::ng-deep .order {
+  background: color-mix(in srgb, var(--section-accent) 25%, var(--tpi-bg));
+  border-color: color-mix(in srgb, var(--section-accent) 45%, var(--tpi-border));
+  color: var(--tpi-text);
+}
+
 .section-disclosure {
   min-width: 0;
   max-width: 100%;

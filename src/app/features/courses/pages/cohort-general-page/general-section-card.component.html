@@ -1,5 +1,13 @@
 @if (studentView()) {
-  <div class="student-section" [attr.data-section-title]="section().title" tabindex="-1">
+  <div
+    class="section-card student-section"
+    [attr.data-section-title]="section().title"
+    tabindex="-1"
+    [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
+    [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
+    [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
+    [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
+  >
     <generic-disclosure
       class="student-section-disclosure"
       flush

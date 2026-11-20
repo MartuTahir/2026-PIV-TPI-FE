@@ -630,6 +630,29 @@ describe('GeneralSectionCardComponent', () => {
     });
   }
 
+  it('applies presentation display styles and accent color in studentView', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: '#10b981',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('section-card')).toBe(true);
+    expect(studentCard?.classList.contains('painted')).toBe(true);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe(
+      '#10b981',
+    );
+  });
+
   it('hides stats when showActivityCount is false', () => {
     fixture.componentRef.setInput('section', {
       ...SECTION,
