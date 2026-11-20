@@ -23661,6 +23661,7 @@
         "withdrawn": "Participante desligado com sucesso.",
         "roleUpdated": "Função atualizada com sucesso",
         "exported": "Os participantes foram exportados com sucesso.",
+        "exportIncomplete": "A lista mudou durante a exportação e o arquivo ficaria incompleto. Exporte novamente.",
         "reactivated": "Participante reativado com sucesso.",
         "groupAdded": "Adicionado ao grupo {{ group }}.",
         "groupRemoved": "Removido do grupo {{ group }}."
