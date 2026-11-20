@@ -1,5 +1,6 @@
 import {
   DISPLAY_NAME_MAX_LENGTH,
+  countHttpServices,
   displayNameError,
   normalizeDisplayName,
   isValidComponentName,
@@ -9,6 +10,7 @@ import {
   suggestComponentName,
   suggestRootPath,
   toComponentSlug,
+  toPendingComponent,
 } from './component-add.models';
 
 describe('component add models', () => {
@@ -75,6 +77,40 @@ describe('component add models', () => {
       for (const value of ['a\nb', 'a\tb', 'a\u0000b', 'a\u007fb', 'a\u009fb']) {
         expect(displayNameError(value)).toBe('displayNameInvalid');
       }
+    });
+  });
+
+  it('counts only the components flagged as HTTP services', () => {
+    expect(countHttpServices([])).toBe(0);
+    expect(
+      countHttpServices([
+        { id: 'a', rootPath: 'a', httpService: true },
+        { id: 'b', rootPath: 'b' },
+        { id: 'c', rootPath: 'c', httpService: false },
+        { id: 'd', rootPath: 'd', httpService: true },
+      ]),
+    ).toBe(2);
+  });
+
+  it('keeps the readable name and the HTTP service flag of a component added to the draft', () => {
+    const base = { technologyId: 'java', function: 'BACKEND' as const };
+    expect(
+      toPendingComponent({
+        ...base,
+        name: 'java-backend',
+        rootPath: 'api',
+        displayName: 'Servicio de notas',
+        stackId: 'spring-boot',
+      }),
+    ).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
+      displayName: 'Servicio de notas',
+      httpService: true,
+    });
+    expect(toPendingComponent({ ...base, name: 'java-backend', rootPath: 'api' })).toEqual({
+      id: 'java-backend',
+      rootPath: 'api',
     });
   });
 });

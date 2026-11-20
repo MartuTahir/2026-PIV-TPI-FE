@@ -16,8 +16,8 @@ import {
 /** The four kinds of resource the wizard can add. */
 export type ResourceKind = 'file' | 'link' | 'video' | 'text';
 
-/** Text resources are written as Markdown or as HTML. */
-export type TextFormat = 'markdown' | 'html';
+/** Text resources are written as Markdown, static HTML, or sandboxed interactive HTML. */
+export type TextFormat = 'markdown' | 'html' | 'interactive';
 
 /** The three steps of the stepper, numbered as the boceto shows them. */
 export type WizardStep = 1 | 2 | 3;
@@ -38,6 +38,7 @@ export interface ResourceDraft {
   readonly textFormat: TextFormat;
   readonly markdown: string;
   readonly html: string;
+  readonly interactiveHtml?: string;
 }
 
 export function emptyResourceDraft(): ResourceDraft {
@@ -51,6 +52,7 @@ export function emptyResourceDraft(): ResourceDraft {
     textFormat: 'markdown',
     markdown: '',
     html: '',
+    interactiveHtml: '',
   };
 }
 
@@ -336,7 +338,11 @@ export function requirementLabel(
 }
 
 export function textSourceOf(draft: ResourceDraft, format: TextFormat): string {
-  return format === 'markdown' ? draft.markdown : draft.html;
+  return format === 'markdown'
+    ? draft.markdown
+    : format === 'interactive'
+      ? (draft.interactiveHtml ?? '')
+      : draft.html;
 }
 
 /** Markdown to HTML, as the editor of the course does it. Output is sanitized before any preview. */
@@ -551,7 +557,9 @@ export class ResourceWizardState {
       this.patch(
         format === 'markdown'
           ? { markdown: text, textFormat: 'markdown' }
-          : { html: text, textFormat: 'html' },
+          : format === 'interactive'
+            ? { interactiveHtml: text, textFormat: 'interactive' }
+            : { html: text, textFormat: 'html' },
       );
     };
     if (current.trim() && current !== text) {
@@ -581,6 +589,6 @@ function hasWrittenFor(draft: ResourceDraft, kind: ResourceKind): boolean {
     case 'video':
       return !!draft.videoUrl.trim();
     case 'text':
-      return !!(draft.markdown.trim() || draft.html.trim());
+      return !!(draft.markdown.trim() || draft.html.trim() || draft.interactiveHtml?.trim());
   }
 }

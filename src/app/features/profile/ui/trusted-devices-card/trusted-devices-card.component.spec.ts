@@ -104,13 +104,16 @@ describe('TrustedDevicesCardComponent', () => {
     expect(host.textContent).toContain('Este dispositivo');
     expect(host.textContent).toContain('Android · Firefox');
     expect(host.textContent).toContain('Máximo 5 dispositivos');
+    expect(host.querySelector('.srow.stacked')).not.toBeNull();
   });
 
-  it('shows the empty state and disables revoking all when there are no devices', () => {
+  it('shows the plain empty text, with no bulk action nor maximum, when there are no devices', () => {
     create({ maxDevices: 5, trimmed: 0, items: [] });
 
-    expect(host.querySelector('generic-empty-state')).not.toBeNull();
-    expect(button('Revocar todos')?.disabled).toBe(true);
+    expect(host.textContent).toContain('No tenés dispositivos de confianza');
+    expect(host.textContent).not.toContain('Máximo');
+    expect(host.querySelector('.srow.stacked')).toBeNull();
+    expect(button('Revocar todos')).toBeUndefined();
   });
 
   it('says the administrator turned the function off', () => {

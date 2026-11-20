@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { PEOPLE_PRELOAD_SIZE, UserAuditEntry, UserAuditQuery } from './users-audit.models';
 import { UsersAuditService, buildUsersAuditParams } from './users-audit.service';
@@ -191,6 +192,37 @@ describe('UsersAuditService', () => {
     expect(first.request.params.get('entity')).toBe('USER');
     expect((await result).entries).toHaveLength(130);
     expect((await result).truncated).toBe(false);
+  });
+
+  it('exportPdf_postsTheRowsAsTheyAreWithoutAToastAndAnswersTheFile', async () => {
+    // GIVEN the worded rows of the table
+    const request = {
+      language: 'es',
+      period: 'Últimos 7 días',
+      filters: '',
+      rows: [
+        {
+          changedAt: '27/10/2026 12:00',
+          actor: 'Ana Pérez',
+          action: 'Actualización de rol',
+          kind: 'Cuentas',
+          subject: 'Beto Gómez',
+          changes: 'Rol',
+        },
+      ],
+    };
+
+    // WHEN
+    const file = firstValueFrom(service.exportPdf(request));
+    const print = http.expectOne('/api/backoffice/audit/users/export');
+    print.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+
+    // THEN: a POST of the body untouched by the case converter, whose failure the panel words
+    expect(print.request.method).toBe('POST');
+    expect(print.request.responseType).toBe('blob');
+    expect(print.request.body).toEqual(request);
+    expect(print.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect((await file).type).toBe('application/pdf');
   });
 
   it('searchPeople_asksTheDirectoryForActiveAccountsByNameEmailOrFileNumber', async () => {

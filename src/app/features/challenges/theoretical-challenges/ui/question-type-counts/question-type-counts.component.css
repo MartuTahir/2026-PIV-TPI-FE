@@ -40,3 +40,8 @@
 .breakdown {
   color: var(--tpi-text-secondary);
 }
+
+/* In the «Agregar preguntas» panel the split by difficulty is a smaller line. */
+:host-context(.add-ai) .breakdown {
+  font-size: var(--fs-small);
+}

@@ -371,4 +371,37 @@ describe('AiDraftReviewComponent', () => {
     expect(dismissed).toHaveBeenCalled();
     expect(addApproved).not.toHaveBeenCalled();
   });
+
+  describe('as the picker of the «Agregar preguntas» panel (Figma 2.11f)', () => {
+    beforeEach(() => fixture.componentRef.setInput('layout', 'picker'));
+
+    it('lists the drafts with a check, the «Borrador» tag and the pencil, without the list review', () => {
+      fixture.componentRef.setInput('picked', new Set(['q-1']));
+      show([question(1), question(2)]);
+
+      const checks = fixture.debugElement.queryAll(By.css('generic-checkbox'));
+      expect(text()).toContain('Borradores (2)');
+      expect(text()).toContain('Borrador');
+      expect(checks.length).toBe(2);
+      expect(rows()).toEqual([]);
+      expect(button('Aprobar')).toBeUndefined();
+    });
+
+    it('approves the ticked drafts, leaves the rest pending and adds the approved ones', () => {
+      fixture.componentRef.setInput('picked', new Set(['q-1']));
+      show([question(1), question(2, 'APPROVED'), question(3)]);
+
+      fixture.componentInstance.addPicked();
+
+      expect(reviewQuestion.mock.calls.map(call => [call[2], call[3]])).toEqual([
+        ['q-1', 'APPROVED'],
+        ['q-2', 'PENDING'],
+      ]);
+      expect(addApproved).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.adding()).toBe(true);
+      adding.next(RESULT);
+      expect(added).toHaveBeenCalledWith(RESULT);
+      expect(fixture.componentInstance.adding()).toBe(false);
+    });
+  });
 });

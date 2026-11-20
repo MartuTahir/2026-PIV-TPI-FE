@@ -1,0 +1,633 @@
+<div class="truco-shell">
+  @if (actionError(); as message) {
+    <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+  }
+
+  @if (streamNotice(); as notice) {
+    <generic-callout tone="warning" density="compact" [live]="true">{{ notice }}</generic-callout>
+  }
+
+  @switch (screenMode()) {
+    @case ('checking') {
+      <generic-card>
+        <div class="checking-state" role="status">
+          <generic-spinner size="md" [label]="'casino.truco.checkingSeat' | t" />
+          <p class="checking-copy">{{ 'casino.truco.checkingSeat' | t }}</p>
+        </div>
+      </generic-card>
+    }
+
+    @case ('join') {
+      <generic-card>
+        <section class="join-screen" aria-labelledby="truco-join-title">
+          <header class="join-header">
+            <generic-title id="truco-join-title" [level]="2">
+              {{ 'casino.truco.join.title' | t }}
+            </generic-title>
+            <div class="room-badges">
+              <generic-badge size="sm" tone="primary">
+                {{ 'casino.mode.' + modeKey() | t }}
+              </generic-badge>
+              <generic-badge size="sm" tone="gold">
+                {{ 'casino.truco.badges.points' | t: { points: config().points } }}
+              </generic-badge>
+              <generic-badge size="sm" [tone]="config().withFlor ? 'success' : 'neutral'">
+                {{
+                  (config().withFlor
+                    ? 'casino.truco.badges.withFlor'
+                    : 'casino.truco.badges.withoutFlor'
+                  ) | t
+                }}
+              </generic-badge>
+              <generic-badge size="sm" tone="neutral">
+                {{ 'casino.truco.badges.stake' | t: { stake: stakeChipsLabel() } }}
+              </generic-badge>
+            </div>
+          </header>
+
+          <div class="team-picker">
+            <span class="field-heading">{{ 'casino.truco.join.teamLabel' | t }}</span>
+            <generic-segmented
+              [label]="'casino.truco.join.teamLabel' | t"
+              [options]="teamOptions()"
+              [value]="teamChoice()"
+              [disabled]="sitting()"
+              (valueChange)="onTeamChange($event)"
+            />
+            <p class="field-hint">{{ 'casino.truco.join.teamHint' | t }}</p>
+          </div>
+
+          <div class="join-paths">
+            <div class="join-path-card">
+              <generic-title [level]="3">{{ 'casino.truco.join.quickTitle' | t }}</generic-title>
+              <p class="path-copy">{{ 'casino.truco.join.quickDescription' | t }}</p>
+              <generic-button
+                type="button"
+                variant="primary"
+                size="lg"
+                [disabled]="sitting()"
+                (click)="findOpenTable()"
+              >
+                <generic-icon name="play" [size]="18" />
+                {{ (sitting() ? 'casino.truco.join.joining' : 'casino.truco.join.findTable') | t }}
+              </generic-button>
+            </div>
+
+            <div class="join-path-card">
+              <generic-title [level]="3">{{ 'casino.truco.join.codeTitle' | t }}</generic-title>
+              <p class="path-copy">{{ 'casino.truco.join.codeDescription' | t }}</p>
+              <div class="code-form-row">
+                <generic-input
+                  type="text"
+                  [label]="'casino.truco.join.codeLabel' | t"
+                  [placeholder]="'casino.truco.join.codePlaceholder' | t"
+                  [hint]="'casino.truco.join.codeHint' | t: { length: inviteCodeMaxLength }"
+                  [error]="inviteCodeError()"
+                  [disabled]="sitting()"
+                  [value]="inviteCode()"
+                  (valueChange)="onInviteCodeChange($event)"
+                  (touch)="inviteCodeTouched.set(true)"
+                />
+                <generic-button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  [disabled]="sitting() || inviteCodeValidation() !== 'valid'"
+                  (click)="joinWithCode()"
+                >
+                  {{ 'casino.truco.join.joinByCode' | t }}
+                </generic-button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </generic-card>
+    }
+
+    @case ('waiting') {
+      @if (table(); as current) {
+        <div class="waiting-layout">
+          <div class="stage-column">
+            <div class="stage-canvas-wrap">
+              @if (use2dFallback()) {
+                <app-truco-table-2d
+                  [seatCount]="seatCount()"
+                  [seats]="current.seats"
+                  [mySeat]="current.mySeat"
+                  [isWaiting]="true"
+                />
+              } @else {
+                <app-casino-canvas
+                  (ready)="onStageReady($event)"
+                  (unavailable)="onWebGlUnavailable()"
+                />
+              }
+            </div>
+
+            <generic-card padding="sm">
+              <section
+                class="seat-roster"
+                [attr.aria-label]="'casino.truco.waiting.seatsLabel' | t"
+              >
+                <header class="roster-header">
+                  <generic-title [level]="3">
+                    {{
+                      'casino.truco.waiting.seatsCount'
+                        | t: { current: current.seats.length, total: seatCount() }
+                    }}
+                  </generic-title>
+                  <div class="room-badges">
+                    <generic-badge size="sm" tone="primary">
+                      {{ 'casino.mode.' + modeKey() | t }}
+                    </generic-badge>
+                    <generic-badge size="sm" tone="gold">
+                      {{ 'casino.truco.badges.points' | t: { points: config().points } }}
+                    </generic-badge>
+                    <generic-badge size="sm" [tone]="config().withFlor ? 'success' : 'neutral'">
+                      {{
+                        (config().withFlor
+                          ? 'casino.truco.badges.withFlor'
+                          : 'casino.truco.badges.withoutFlor'
+                        ) | t
+                      }}
+                    </generic-badge>
+                  </div>
+                </header>
+
+                <ul class="seat-list">
+                  @for (seat of relativeSeats(); track seat.seatNo) {
+                    <li class="seat-item" [class.is-occupied]="seat.occupied">
+                      <span class="seat-item-name">
+                        {{ seatDisplayName(seat) }}
+                      </span>
+                      <generic-badge size="sm" [tone]="seat.team === 0 ? 'primary' : 'gold'">
+                        {{ 'casino.truco.teamNumber' | t: { team: seat.team + 1 } }}
+                      </generic-badge>
+                      <generic-badge size="sm" [tone]="seat.occupied ? 'success' : 'neutral'">
+                        {{
+                          (seat.occupied
+                            ? 'casino.truco.waiting.seatReady'
+                            : 'casino.truco.waiting.seatOpen'
+                          ) | t
+                        }}
+                      </generic-badge>
+                    </li>
+                  }
+                </ul>
+              </section>
+            </generic-card>
+          </div>
+
+          <aside class="side-column">
+            <generic-card>
+              <section class="invite-panel" aria-labelledby="truco-waiting-title">
+                <generic-title id="truco-waiting-title" [level]="2">
+                  {{ 'casino.truco.waiting.title' | t }}
+                </generic-title>
+                <p class="waiting-hint">{{ 'casino.truco.waiting.subtitle' | t }}</p>
+
+                @if (current.phaseDeadline) {
+                  <div class="countdown-box">
+                    <span class="countdown-label">
+                      {{ 'casino.truco.waiting.deadlineLabel' | t }}
+                    </span>
+                    <generic-countdown-timer
+                      [endsAt]="current.phaseDeadline"
+                      format="clock"
+                      size="md"
+                      [showPauseControl]="false"
+                      [label]="'casino.truco.waiting.deadlineLabel' | t"
+                      [expiredLabel]="'casino.truco.waiting.deadlineExpired' | t"
+                      (expired)="onWaitingDeadlineExpired()"
+                    />
+                  </div>
+                }
+
+                @if (current.inviteCode; as code) {
+                  <div class="invite-code-box">
+                    <span class="invite-code-label">
+                      {{ 'casino.truco.waiting.codeLabel' | t }}
+                    </span>
+                    <div class="invite-code-row">
+                      <span class="invite-code-value tpi-num">{{ code }}</span>
+                      <generic-copy-button
+                        [value]="code"
+                        variant="secondary"
+                        size="sm"
+                        [iconOnly]="false"
+                        [label]="'casino.truco.waiting.copyCode' | t"
+                        [copiedLabel]="'casino.truco.waiting.copied' | t"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="invite-qr-box">
+                    <generic-qr-code
+                      [value]="inviteShareUrl()"
+                      [label]="'casino.truco.waiting.qrLabel' | t: { code: code }"
+                      size="md"
+                    />
+                    <generic-copy-button
+                      [value]="inviteShareUrl()"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="false"
+                      [label]="'casino.truco.waiting.copyLink' | t"
+                      [copiedLabel]="'casino.truco.waiting.copied' | t"
+                    />
+                  </div>
+                }
+
+                <generic-button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  [disabled]="leaving()"
+                  (click)="leaveWaitingTable()"
+                >
+                  {{
+                    (leaving() ? 'casino.truco.waiting.leaving' : 'casino.truco.waiting.leave') | t
+                  }}
+                </generic-button>
+              </section>
+            </generic-card>
+          </aside>
+        </div>
+      }
+    }
+
+    @case ('playing') {
+      @if (table(); as current) {
+        @if (match(); as activeMatch) {
+          <div class="playing-layout">
+            <div class="stage-column">
+              <div class="table-status-bar" aria-live="polite">
+                <div class="status-badges">
+                  <generic-badge size="sm" tone="neutral">
+                    {{ 'casino.truco.status.handNumber' | t: { hand: activeMatch.handNo } }}
+                  </generic-badge>
+                  <generic-badge size="sm" tone="gold">
+                    {{ 'casino.truco.status.handValue' | t: { value: activeMatch.trucoValue } }}
+                  </generic-badge>
+                  <generic-badge size="sm" tone="neutral">
+                    {{ 'casino.truco.status.manoIs' | t: { player: manoDisplayName() } }}
+                  </generic-badge>
+                  <generic-badge size="sm" [tone]="isMyTurn() ? 'success' : 'primary'">
+                    {{ turnDisplayText() }}
+                  </generic-badge>
+                </div>
+
+                @if (current.phaseDeadline) {
+                  <div class="turn-timer-group">
+                    <generic-countdown-timer
+                      [endsAt]="current.phaseDeadline"
+                      format="clock"
+                      size="sm"
+                      [showPauseControl]="false"
+                      [label]="'casino.truco.status.turnTimerLabel' | t"
+                      [expiredLabel]="'casino.truco.status.turnTimerExpired' | t"
+                      (expired)="onTurnDeadlineExpired()"
+                    />
+                  </div>
+                }
+              </div>
+
+              @if (envidoBannerText(); as envidoText) {
+                <generic-callout tone="info" density="compact" [live]="true">
+                  {{ envidoText }}
+                </generic-callout>
+              }
+
+              <div class="stage-canvas-wrap">
+                @if (use2dFallback()) {
+                  <app-truco-table-2d
+                    [seatCount]="seatCount()"
+                    [seats]="current.seats"
+                    [mySeat]="current.mySeat"
+                    [manoSeat]="activeMatch.manoSeat"
+                    [currentSeat]="activeMatch.currentSeat"
+                    [pendingCall]="activeMatch.pendingCall"
+                    [tableCards]="activeMatch.tableCards"
+                    [myCards]="activeMatch.myCards"
+                    [canPlayCard]="groupedActions().canPlayCard"
+                    [busy]="actionLocked()"
+                    (cardPlayed)="playCard($event)"
+                  />
+                } @else {
+                  <app-casino-canvas
+                    (ready)="onStageReady($event)"
+                    (unavailable)="onWebGlUnavailable()"
+                  />
+
+                  @if (pendingCallOverlay(); as bubble) {
+                    <div
+                      class="call-bubble-overlay"
+                      [attr.data-slot]="bubble.slot"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <span class="bubble-caller">{{ bubble.callerName }}</span>
+                      <strong class="bubble-phrase">{{ bubble.phrase }}</strong>
+                    </div>
+                  }
+                }
+              </div>
+
+              <div class="controls-dock">
+                <generic-card padding="sm">
+                  <section
+                    class="controls-panel"
+                    [attr.aria-label]="'casino.truco.controlsRegion' | t"
+                  >
+                    @if (myCardViews().length > 0) {
+                      <div class="hand-strip">
+                        <div class="hand-strip-head">
+                          <span class="field-heading">{{ 'casino.truco.yourCards' | t }}</span>
+                          <span class="timeout-note">{{ 'casino.truco.turnTimeoutNote' | t }}</span>
+                        </div>
+                        <div class="hand-buttons">
+                          @for (card of myCardViews(); track card.code) {
+                            <button
+                              type="button"
+                              genericButton
+                              [variant]="
+                                groupedActions().canPlayCard && !actionLocked()
+                                  ? 'secondary'
+                                  : 'quiet'
+                              "
+                              class="hand-card-btn"
+                              [disabled]="!groupedActions().canPlayCard || actionLocked()"
+                              [attr.aria-label]="
+                                'casino.truco.playCardAria'
+                                  | t: { card: card.accessibleName, key: card.shortcut }
+                              "
+                              (mouseenter)="onCardButtonHover(card.code)"
+                              (mouseleave)="onCardButtonHover(null)"
+                              (focus)="onCardButtonHover(card.code)"
+                              (blur)="onCardButtonHover(null)"
+                              (click)="playCard(card.code)"
+                            >
+                              <span class="card-key-hint tpi-num">{{ card.shortcut }}</span>
+                              <span class="card-rank-inline tpi-num">{{ card.number }}</span>
+                              <span aria-hidden="true">{{ suitSymbol(card.suit) }}</span>
+                              <span class="card-suit-text">{{ card.suitName }}</span>
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    @if (groupedActions().response.length > 0) {
+                      <div class="action-group response-group">
+                        <span class="group-label">{{ 'casino.truco.groups.response' | t }}</span>
+                        <div class="action-buttons">
+                          @for (act of groupedActions().response; track act) {
+                            <generic-button
+                              type="button"
+                              [variant]="actionVariant(act)"
+                              size="lg"
+                              [disabled]="actionLocked()"
+                              (click)="onActionClick(act)"
+                            >
+                              {{ actionLabelKey(act) | t }}
+                            </generic-button>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <div class="secondary-action-groups">
+                      @if (groupedActions().envido.length > 0) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.envido' | t }}</span>
+                          <div class="action-buttons">
+                            @for (act of groupedActions().envido; track act) {
+                              <generic-button
+                                type="button"
+                                [variant]="actionVariant(act)"
+                                size="md"
+                                [disabled]="actionLocked()"
+                                (click)="onActionClick(act)"
+                              >
+                                {{ actionLabelKey(act) | t }}
+                              </generic-button>
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      @if (groupedActions().truco.length > 0) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.truco' | t }}</span>
+                          <div class="action-buttons">
+                            @for (act of groupedActions().truco; track act) {
+                              <generic-button
+                                type="button"
+                                [variant]="actionVariant(act)"
+                                size="md"
+                                [disabled]="actionLocked()"
+                                (click)="onActionClick(act)"
+                              >
+                                {{ actionLabelKey(act) | t }}
+                              </generic-button>
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      @if (groupedActions().canMazo) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.mazo' | t }}</span>
+                          <div class="action-buttons">
+                            <generic-button
+                              type="button"
+                              variant="ghost"
+                              size="md"
+                              [disabled]="actionLocked()"
+                              (click)="onActionClick('MAZO')"
+                            >
+                              {{ actionLabelKey('MAZO') | t }}
+                            </generic-button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+
+                    @if (!groupedActions().hasAnyAction) {
+                      <p class="waiting-turn-copy">{{ turnDisplayText() }}</p>
+                    }
+
+                    @if (tricks().length > 0) {
+                      <div
+                        class="dom-tricks-summary"
+                        [attr.aria-label]="'casino.truco.tricksSummaryLabel' | t"
+                      >
+                        @for (trick of tricks(); track trick.trick) {
+                          <div class="dom-trick-line">
+                            <span class="dom-trick-tag">
+                              {{ 'casino.truco.trickShort' | t: { trick: trick.trick } }}
+                            </span>
+                            <span class="dom-trick-cards">
+                              @for (item of trick.cards; track item.seatNo + '-' + item.card) {
+                                <span class="dom-trick-chip" [class.is-winner]="item.isWinner">
+                                  {{ seatShortName(item.seatNo) }}:
+                                  {{ trickCardSummary(item.card) }}
+                                </span>
+                              }
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <div class="match-footer-actions">
+                      <generic-button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="abandoning()"
+                        (click)="askAbandon()"
+                      >
+                        {{
+                          (abandoning()
+                            ? 'casino.truco.abandon.leaving'
+                            : 'casino.truco.abandon.button'
+                          ) | t
+                        }}
+                      </generic-button>
+                    </div>
+                  </section>
+                </generic-card>
+              </div>
+            </div>
+
+            <aside class="side-column">
+              <app-truco-scoreboard
+                [usScore]="scores().us"
+                [themScore]="scores().them"
+                [targetPoints]="config().points"
+              />
+
+              <generic-card padding="sm">
+                <section
+                  class="seat-roster"
+                  [attr.aria-label]="'casino.truco.seats.rosterLabel' | t"
+                >
+                  <generic-title [level]="3">
+                    {{ 'casino.truco.seats.rosterTitle' | t }}
+                  </generic-title>
+                  <ul class="seat-list">
+                    @for (seat of relativeSeats(); track seat.seatNo) {
+                      <li
+                        class="seat-item is-occupied"
+                        [class.is-turn]="activeMatch.currentSeat === seat.seatNo"
+                      >
+                        <div class="seat-item-left">
+                          <span class="seat-item-name">{{ seatDisplayName(seat) }}</span>
+                          <span class="seat-cards-count">
+                            {{
+                              'casino.truco.seats.cardsLeft'
+                                | t: { count: seatCardsLeft(seat.seatNo) }
+                            }}
+                          </span>
+                        </div>
+                        <div class="seat-item-badges">
+                          <generic-badge size="sm" [tone]="seat.team === 0 ? 'primary' : 'gold'">
+                            {{ 'casino.truco.teamNumber' | t: { team: seat.team + 1 } }}
+                          </generic-badge>
+                          @if (activeMatch.manoSeat === seat.seatNo) {
+                            <generic-badge size="sm" tone="gold">
+                              {{ 'casino.truco.manoBadge' | t }}
+                            </generic-badge>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              </generic-card>
+            </aside>
+          </div>
+        }
+      }
+    }
+
+    @case ('finished') {
+      <div class="finished-layout">
+        <generic-card>
+          <section class="winner-card" aria-labelledby="truco-end-title">
+            @if (didWeWin()) {
+              <div class="confetti-chips" aria-hidden="true">
+                @for (idx of confettiChips; track idx) {
+                  <span class="confetti-chip" [attr.data-idx]="idx"></span>
+                }
+              </div>
+            }
+
+            <generic-badge size="md" [tone]="didWeWin() ? 'success' : 'danger'">
+              {{ (didWeWin() ? 'casino.truco.end.wonBadge' : 'casino.truco.end.lostBadge') | t }}
+            </generic-badge>
+
+            <generic-title id="truco-end-title" [level]="2">
+              {{ (didWeWin() ? 'casino.truco.end.wonTitle' : 'casino.truco.end.lostTitle') | t }}
+            </generic-title>
+
+            <p class="end-subtitle">
+              {{
+                (didWeWin() ? 'casino.truco.end.wonSubtitle' : 'casino.truco.end.lostSubtitle') | t
+              }}
+            </p>
+
+            <generic-data-list [items]="finishFacts()" />
+
+            <div class="end-actions">
+              <generic-button
+                type="button"
+                variant="primary"
+                size="lg"
+                [disabled]="refreshingSession()"
+                (click)="proceedToSessionSummary()"
+              >
+                {{
+                  (refreshingSession()
+                    ? 'casino.truco.end.loadingSummary'
+                    : 'casino.truco.end.viewSummary'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          </section>
+        </generic-card>
+
+        <aside class="side-column">
+          <app-truco-scoreboard
+            [usScore]="scores().us"
+            [themScore]="scores().them"
+            [targetPoints]="config().points"
+          />
+        </aside>
+      </div>
+    }
+  }
+</div>
+
+<generic-confirm-modal
+  [open]="confirmMazoOpen()"
+  [title]="'casino.truco.mazoConfirm.title' | t"
+  [message]="'casino.truco.mazoConfirm.message' | t: { value: match()?.trucoValue ?? 1 }"
+  [confirmLabel]="'casino.truco.mazoConfirm.confirm' | t"
+  [cancelLabel]="'casino.truco.mazoConfirm.cancel' | t"
+  (confirmed)="confirmMazo()"
+  (cancelled)="cancelMazo()"
+/>
+
+<generic-confirm-modal
+  [open]="confirmAbandonOpen()"
+  [title]="'casino.truco.abandon.title' | t"
+  [message]="'casino.truco.abandon.message' | t"
+  [confirmLabel]="'casino.truco.abandon.confirm' | t"
+  [cancelLabel]="'casino.truco.abandon.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmAbandon()"
+  (cancelled)="cancelAbandon()"
+/>

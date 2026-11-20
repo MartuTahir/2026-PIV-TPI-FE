@@ -10,6 +10,7 @@ import {
   describePairingFailure,
   describeSessionStatus,
   describeTechnicalAbort,
+  describeWorkspaceStartFailure,
 } from './assessment-pairing-messages';
 import { AssessmentPairingError } from './assessment-pairing.service';
 
@@ -311,6 +312,27 @@ describe('technical abort copy', () => {
     expect(text).toContain('problema técnico');
     expect(text).not.toContain('NEW_BACKEND_REASON');
   });
+});
+
+describe('describeWorkspaceStartFailure', () => {
+  it('explains that the challenge is not ready to start yet', () => {
+    expect(describeWorkspaceStartFailure(i18n, 'PRACTICAL_BUG_FIX_BASELINE_NOT_READY')).toBe(
+      'El desafío todavía no está listo para empezar: el docente tiene que terminar de prepararlo. Probá de nuevo en unos minutos.',
+    );
+  });
+
+  it('asks the student to link the GitHub account', () => {
+    expect(describeWorkspaceStartFailure(i18n, 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED')).toContain(
+      'vincular tu cuenta de GitHub',
+    );
+  });
+
+  it.each([undefined, null, '', 'NEW_BACKEND_START_CODE'])(
+    'explains nothing for an absent or unknown code (%s)',
+    code => {
+      expect(describeWorkspaceStartFailure(i18n, code)).toBeNull();
+    },
+  );
 });
 
 describe('repository cleanup copy', () => {

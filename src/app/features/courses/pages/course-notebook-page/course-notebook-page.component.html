@@ -12,6 +12,11 @@
       </generic-button>
     </generic-callout>
   }
+  @if (materialBusy()) {
+    <generic-callout tone="info" density="compact" [live]="true">
+      {{ 'courses.notebook.sources.findingMaterial' | t }}
+    </generic-callout>
+  }
   @if (sourceActionFailed()) {
     <generic-callout tone="danger" density="compact" [live]="true">
       {{ 'courses.notebook.sources.opError' | t }}
@@ -26,8 +31,8 @@
       [labels]="state.labels()"
       [unselected]="state.unselected()"
       [labelFilter]="state.labelFilter()"
-      [maxOwnSources]="state.limits().maxOwnSources"
-      [canAdd]="state.canAddSource()"
+      [counters]="state.sourceCounters()"
+      [maxFileMb]="maxFileMb()"
       [loading]="firstLoad()"
       (add)="openAdd()"
       (writeNote)="writeNote()"
@@ -36,10 +41,11 @@
       (unitChange)="onUnitChange($event)"
       (filterChange)="state.labelFilter.set($event)"
       (request)="onSourceRequest($event)"
+      (manageLabels)="openLabels()"
     />
   </ng-template>
 
-  <div class="notebook" [class.is-narrow]="narrow()">
+  <div #frame class="notebook" [class.is-narrow]="narrow()" [style.block-size.px]="frameHeight()">
     @if (narrow()) {
       <div class="narrow-bar">
         <generic-button variant="secondary" size="sm" icon="book" (click)="drawerOpen.set(true)">
@@ -73,10 +79,19 @@
         [sending]="state.sending()"
         [queued]="state.queued()"
         [failure]="chatFailure()"
+        [failureDetail]="state.failureDetail()"
+        [policyMessageKey]="state.policyMessageKey()"
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
-        [remaining]="state.remaining() ?? 0"
-        [dailyQuota]="info.value()?.dailyQuota ?? 0"
+        [counter]="counter()"
+        [lane]="lane()"
+        [resetsLabel]="resetsLabel()"
+        [credits]="credits()"
+        [keyNotice]="keyNotice()"
+        [courseProviders]="courseProviders()"
+        [keysLink]="keysLink()"
+        [failureInfo]="failureDetail()"
+        [blockedLabel]="blockedLabel()"
         [selectedCount]="state.selectedCount()"
         [outOfQuestions]="state.outOfQuestions()"
         [noSourceSelected]="state.noSourceSelected()"
@@ -85,7 +100,7 @@
         [creditsLink]="creditsLink()"
         [conversationId]="conversationId()"
         [conversationTitle]="currentConversation()?.title ?? ''"
-        [historyCount]="conversations().length + 1"
+        [historyCount]="conversations().length"
         [historyOpen]="historyOpen()"
         [conversationBusy]="conversationBusy()"
         [conversationFailed]="conversationFailed()"
@@ -95,14 +110,15 @@
         (send)="send()"
         (retry)="retry()"
         (undo)="undoSend()"
-        (openHistory)="historyOpen.set(true)"
+        (openHistory)="openHistory()"
         (newConversation)="newConversation()"
         (renameConversation)="openRename()"
         (deleteConversation)="askDeleteConversation()"
         (cancelQuestion)="cancelQuestion()"
         (clearChat)="clearOpen.set(true)"
         (saveSummary)="saveSummary($event)"
-        (openProfile)="openProfile()"
+        [settingsOpen]="settingsOpen()"
+        (openSettings)="openSettings()"
       />
     </div>
   </div>
@@ -118,48 +134,35 @@
     <app-notebook-history
       [conversations]="conversations()"
       [activeId]="conversationId()"
-      [disabled]="conversationBusy() || state.sending()"
+      [disabled]="conversationBusy() || state.sending() || pinBusy()"
+      [pinFailed]="pinFailed()"
       (pick)="pickFromHistory($event)"
       (request)="onHistoryRequest($event)"
     />
   </generic-drawer>
 
-  <generic-drawer
-    side="right"
-    size="md"
-    [open]="profileOpen()"
-    (openChange)="profileOpen.set($event)"
-    [title]="'courses.notebook.profile.title' | t"
-    [closeLabel]="'courses.notebook.profile.close' | t"
-  >
-    @if (profileRef.value(); as profile) {
-      <app-notebook-profile-form
-        [profile]="profile"
-        [inConversation]="conversationId() !== ''"
-        [saving]="profileBusy()"
-        [error]="profileError()"
-        [optionLabel]="optionLabel"
-        (save)="saveProfile($event)"
-        (resetProfile)="resetProfile()"
-      />
-    } @else if (profileRef.error()) {
-      <generic-callout tone="danger" density="compact" [live]="true">
-        {{ 'courses.notebook.profile.loadError' | t }}
-        <generic-button action variant="secondary" size="sm" (click)="profileRef.reload()">
-          {{ 'courses.notebook.reload' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else {
-      <generic-callout tone="info" density="compact">
-        {{ 'courses.notebook.profile.loading' | t }}
-      </generic-callout>
-    }
-  </generic-drawer>
+  <app-notebook-settings-drawer
+    [(open)]="settingsOpen"
+    [profile]="profile()"
+    [profileFailed]="profileRef.error() !== undefined"
+    [inConversation]="conversationId() !== ''"
+    [saving]="settingsBusy()"
+    [error]="settingsError()"
+    [keySource]="keySource()"
+    [hasOwnKey]="hasOwnKey()"
+    [courseKeySummary]="courseKeySummary()"
+    [keyChoiceEnabled]="keyChoiceEnabled"
+    (save)="saveSettings($event)"
+    (restore)="restoreSettings($event)"
+    (reloadProfile)="profileRef.reload()"
+    (manageKeys)="manageKeys()"
+  />
 
   <app-notebook-add-source-modal
     [(open)]="addOpen"
     [limits]="state.limits()"
-    [ownCount]="state.ownSources().length"
+    [counts]="state.ownCounts()"
+    [failureMb]="addFailureMb()"
     [labels]="state.labels()"
     [busy]="adding()"
     [failure]="addFailure()"
@@ -175,6 +178,13 @@
     [busy]="noteBusy()"
     [failure]="noteFailure()"
     (saved)="saveNote($event)"
+  />
+
+  <app-notebook-source-text-modal
+    [(open)]="textOpen"
+    [text]="textRead()"
+    [loading]="textLoading()"
+    [failed]="textFailed()"
   />
 
   <generic-modal
@@ -219,6 +229,17 @@
     [failed]="editFailed()"
     (saved)="saveEdit($event)"
     (labelCreated)="createLabel($event)"
+  />
+
+  <app-notebook-labels-modal
+    [(open)]="labelsOpen"
+    [labels]="state.labels()"
+    [sources]="state.ownSources()"
+    [busy]="labelsBusy()"
+    [failed]="labelsFailed()"
+    (created)="labelAction('create', $event)"
+    (renamed)="labelAction('rename', $event)"
+    (removed)="labelAction('remove', $event)"
   />
 
   <generic-confirm-modal

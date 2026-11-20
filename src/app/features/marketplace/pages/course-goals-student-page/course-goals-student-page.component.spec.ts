@@ -1,4 +1,3 @@
-import { MarketplaceService } from '../../data-access/marketplace.service';
 import { Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -84,15 +83,6 @@ describe('CourseGoalsStudentPageComponent', () => {
           useValue: {
             list,
             get: (): { hasValue: () => boolean } => ({ hasValue: (): boolean => false }),
-          },
-        },
-        {
-          provide: MarketplaceService,
-          useValue: {
-            allOffers: (): { value: () => never[]; error: () => undefined } => ({
-              value: (): never[] => [],
-              error: (): undefined => undefined,
-            }),
           },
         },
         {

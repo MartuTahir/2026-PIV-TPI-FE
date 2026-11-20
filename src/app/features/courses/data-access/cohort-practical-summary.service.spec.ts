@@ -105,8 +105,27 @@ describe('CohortPracticalSummaryService', () => {
       timeToSubmitMinutes: { average: 142, median: 130 },
       tutor: { studentsUsing: 31, interactionsTotal: 540, averagePerAttempt: 4.5 },
       challenges: [
-        { challengeId: 'ch-1', title: null, submitted: 30, late: 3, averageScore: 72.1 },
-        { challengeId: 'ch-2', title: 'Refactor', submitted: 12, late: 0, averageScore: null },
+        // A backend before the AI retries sends no AI counts: they are read as null, never zero.
+        {
+          challengeId: 'ch-1',
+          title: null,
+          submitted: 30,
+          late: 3,
+          averageScore: 72.1,
+          aiPending: null,
+          aiReviewRequired: null,
+          teacherKeyFallbacks: null,
+        },
+        {
+          challengeId: 'ch-2',
+          title: 'Refactor',
+          submitted: 12,
+          late: 0,
+          averageScore: null,
+          aiPending: null,
+          aiReviewRequired: null,
+          teacherKeyFallbacks: null,
+        },
       ],
     });
   });

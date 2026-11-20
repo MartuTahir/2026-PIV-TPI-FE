@@ -1,8 +1,20 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, resource, type ResourceRef } from '@angular/core';
+
+import { type Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { errorStatus } from '../../../core/http/user-error-message';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
+import {
+  MARKET_POOLS_MAX_LIMIT,
+  isMarketPoolPage,
+  type MarketPoolPageWire,
+  type MarketPoolWire,
+  type MarketPoolReplenished,
+  type ProvisionedMarketPool,
+} from './credit-market-pool.models';
 import type {
   CourseCreditEconomy,
   CreditActivationDiagnosis,
@@ -28,9 +40,11 @@ export interface CreditMarketPoolsScope extends CreditEconomyScope {
 }
 
 /**
- * Read-only client of the credit economy V2 (`/api/llm/v2/credits/courses/{course}`). Identity,
- * tenant, membership and permissions are resolved by the gateway and the service: no user id nor
- * identity header is ever sent. Every read is quiet, because each screen tells its own failure.
+ * Client of the credit economy V2 (`/api/llm/v2/credits/courses/{course}`): its reads and the
+ * Market pool commands the course screens and Mercado share. Identity, tenant, membership and
+ * permissions are resolved by the gateway and the service: no user id nor identity header is ever
+ * sent. Every call is quiet, because each screen tells its own failure (`errors.byCode` holds the
+ * texts of the pool codes).
  */
 @Injectable({ providedIn: 'root' })
 export class CreditEconomyV2Service {
@@ -101,7 +115,7 @@ export class CreditEconomyV2Service {
    * `GET /market/pools` (PROPOSED in credit-economy 0.9.0, tpi-llm#506): one page of the Market B8
    * pools of the cohort, for an active teacher (read-only too) or the ADMIN, with `llm.budget.read`.
    * The body is left as sent: `creditMarketPoolDetailOf` checks its shape before anything is
-   * shown, so a contract that changes leaves the detail pending instead of breaking the screen.
+   * shown, so an unexpected shape can be reported as a retryable failure.
    */
   marketPoolsResource(scope: () => CreditMarketPoolsScope | undefined): HttpResourceRef<unknown> {
     return this.http.resource<unknown>(() => {
@@ -113,6 +127,124 @@ export class CreditEconomyV2Service {
             context: quiet(),
           }
         : undefined;
+    });
+  }
+
+  /**
+   * `POST /market/pools` (teacher with `llm.budget.write` and write membership, MANAGED cohort):
+   * reserves part of the cohort credits as the quota of a Market offer, `packages × packageCredits`.
+   * It creates no credits and does not resize a pool: a pool grows with `replenishMarketPool`.
+   *
+   * @param cohortId the course.
+   * @param offerId id of the Market offer, as the decimal string llm-service expects (`"123"`).
+   * @param packageCredits credits of one package (a multiple of 10).
+   * @param packages how many packages the quota holds (1 to 100 000).
+   * @param idempotencyKey key kept across retries of the same publication, so a lost answer never
+   *   reserves twice; a fresh UUID when omitted. Another body with the same key answers 409.
+   */
+  provisionMarketPool(
+    cohortId: string,
+    offerId: string,
+    packageCredits: number,
+    packages: number,
+    idempotencyKey?: string,
+  ): Observable<ProvisionedMarketPool> {
+    return this.http.post<ProvisionedMarketPool>(
+      creditEconomyBase(cohortId) + '/market/pools',
+      { offerId, packageCredits, packages },
+      commandOptions(idempotencyKey),
+    );
+  }
+
+  /**
+   * `POST /market/pools/{pool}/replenishments` (teacher with `llm.budget.write` and write
+   * membership): adds `additionalPackages` packages to the same pool of the same offer, committing
+   * `additionalPackages × packageCredits` free credits of the cohort. The package never changes.
+   *
+   * @param cohortId the course.
+   * @param poolId `capacity_pool_id` of the pool.
+   * @param offerId the Market offer of the pool; another one answers 409 `offer_mismatch`.
+   * @param additionalPackages packages to add (a positive delta, never a total).
+   * @param expectedVersion the `version` of the pool as it was read; a pool changed meanwhile
+   *   answers 409 `capacity_pool_version_conflict`.
+   * @param idempotencyKey key kept while the same replenishment is retried; a fresh UUID when omitted.
+   */
+  replenishMarketPool(
+    cohortId: string,
+    poolId: string,
+    offerId: string,
+    additionalPackages: number,
+    expectedVersion: number,
+    idempotencyKey?: string,
+  ): Observable<MarketPoolReplenished> {
+    return this.http.post<MarketPoolReplenished>(
+      creditEconomyBase(cohortId) +
+        '/market/pools/' +
+        encodeURIComponent(poolId) +
+        '/replenishments',
+      { offerId, additionalPackages, expectedVersion },
+      commandOptions(idempotencyKey),
+    );
+  }
+
+  /**
+   * `GET /market/pools` as one imperative read (teacher or ADMIN, `llm.budget.read`): one page of
+   * the pools of the cohort, open ones first. Screens that only show pools use
+   * `marketPoolsResource`; this one is for flows that need the list at a given moment.
+   *
+   * @param cohortId the course.
+   * @param offset first pool of the page.
+   * @param limit pools per page, the contract maximum (200) by default.
+   */
+  marketPools(
+    cohortId: string,
+    offset = 0,
+    limit = MARKET_POOLS_MAX_LIMIT,
+  ): Observable<MarketPoolPageWire> {
+    return this.http.get<MarketPoolPageWire>(creditEconomyBase(cohortId) + '/market/pools', {
+      params: { limit: String(limit), offset: String(offset) },
+      context: quiet(),
+    });
+  }
+
+  /**
+   * Every pool of the cohort, all pages (`GET /market/pools`, 200 at a time): what the course has
+   * committed in Market is the sum over all of them, never over the page on display. A course
+   * where Market cannot sell (404 of the route or of the economy, 405 of an older llm-service) has
+   * no pools: it reads as an empty list. Any other failure, or an answer of another shape, is an
+   * error, so the screen says "unknown" instead of 0.
+   */
+  allMarketPoolsResource(
+    scope: () => CreditEconomyScope | undefined,
+  ): ResourceRef<MarketPoolWire[] | undefined> {
+    return resource({
+      params: () => {
+        const s = scope();
+        return s?.cohortId ? { cohortId: s.cohortId } : undefined;
+      },
+      loader: async ({ params, abortSignal }) => {
+        const pools: MarketPoolWire[] = [];
+        for (let offset = 0; ;) {
+          abortSignal.throwIfAborted();
+          let page: unknown;
+          try {
+            page = await firstValueFrom(
+              this.marketPools(params.cohortId, offset).pipe(
+                takeUntil(fromEvent(abortSignal, 'abort')),
+              ),
+              { defaultValue: undefined },
+            );
+          } catch (error: unknown) {
+            if ([404, 405].includes(errorStatus(error))) return [];
+            throw error;
+          }
+          abortSignal.throwIfAborted();
+          if (!isMarketPoolPage(page)) throw new Error('Unexpected Market pool page');
+          pools.push(...page.items);
+          offset += page.items.length;
+          if (page.items.length === 0 || offset >= page.total) return pools;
+        }
+      },
     });
   }
 
@@ -194,4 +326,15 @@ function sameCohort<T extends { courseCohortId: string }>(
 
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
+/** A quiet command with its `Idempotency-Key`: the given one, or a fresh one for a new command. */
+function commandOptions(idempotencyKey: string | undefined): {
+  headers: Record<string, string>;
+  context: HttpContext;
+} {
+  return {
+    headers: { 'Idempotency-Key': idempotencyKey ?? generateUuidV4() },
+    context: quiet(),
+  };
 }

@@ -117,6 +117,11 @@ export class ChallengeRulesCardComponent {
   readonly timeHoursMax = computed(() => Math.floor((this.timeLimitMax() ?? 0) / 60));
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
+  /**
+   * Which fields the card draws: all of them in its own card, or only the AI field, bare, for a
+   * page that lays out the other rules itself. The validation and the settings effects run either way.
+   */
+  readonly fieldsShown = input<'all' | 'ai'>('all');
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
   /**

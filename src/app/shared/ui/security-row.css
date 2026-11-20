@@ -49,11 +49,11 @@
   gap: var(--space-2);
 }
 
-/* Every action of a row is as wide as the widest label of the tab. */
+/* Every action of a row has the same width, whatever its label. */
 .srow-actions > generic-button,
 .srow-actions > app-google-button {
   display: block;
-  min-width: 9.25rem;
+  width: 12rem;
 }
 
 /* A step that needs the whole row (a code field, a failure) goes under the label. */
@@ -64,6 +64,21 @@
 /* A state that needs the width of the content column and the action column together. */
 .srow-full-body {
   grid-column: 2 / -1;
+}
+
+/* A row with a list: the title (and its action) on top, the list under it across the whole width. */
+.srow.stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.srow.stacked > .srow-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.srow.stacked > .srow-actions {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 @media (width <= 640px) {
@@ -78,5 +93,17 @@
 
   .srow-actions {
     justify-content: flex-start;
+  }
+
+  /* Phones: one column in source order (title, its action if any, the list), so a row without an
+     action leaves no empty track and no extra gap. */
+  .srow.stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srow.stacked > .srow-actions,
+  .srow.stacked > .srow-body {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

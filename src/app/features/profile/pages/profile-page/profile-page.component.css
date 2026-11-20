@@ -297,12 +297,18 @@
   height: auto;
 }
 
-/* Connections: the AI keys and the linked providers side by side, one column when narrow. */
+/* Connections: the AI keys and the linked providers side by side, one column when narrow. Side by
+   side they always end at the same height, however many keys or providers each one lists. */
 .connections {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: var(--space-5);
-  align-items: start;
+  align-items: stretch;
+}
+
+/* A grid host lets the card surface inside fill the stretched cell. */
+.connections > generic-card {
+  display: grid;
 }
 
 .providers {

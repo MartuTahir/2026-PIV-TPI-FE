@@ -8,6 +8,7 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { SpringPagedModel } from '../../../core/pagination';
+import { extractMarketSlug } from '../../marketplace/data-access/market-api-error';
 import {
   CasinoBank,
   CasinoBankConfig,
@@ -25,9 +26,11 @@ const QUIET = (): { context: HttpContext } => ({
 });
 
 /** Why a casino read failed, as far as the screens tell them apart. */
-export type CasinoErrorKind = 'forbidden' | 'notFound' | 'generic';
+export type CasinoErrorKind = 'forbidden' | 'notFound' | 'disabled' | 'generic';
 
 export function casinoErrorKind(error: unknown): CasinoErrorKind {
+  // The course turned its game room off: a 403 too, but not a denied course.
+  if (extractMarketSlug(error) === 'casino-disabled-for-course') return 'disabled';
   const status = httpStatusOf(error);
   if (status === 403) return 'forbidden';
   return status === 404 ? 'notFound' : 'generic';

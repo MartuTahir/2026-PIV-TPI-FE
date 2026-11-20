@@ -3,11 +3,30 @@
   gap: var(--space-3);
 }
 
+/* A rule under the trail and another between the list and the file, as the design draws them. */
 .browser {
   display: grid;
   grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
-  align-items: start;
-  gap: var(--space-4);
+  align-items: stretch;
+  border-block-start: var(--border-width) solid var(--tpi-border);
+  padding-block-start: var(--space-4);
+}
+
+.folder {
+  align-content: start;
+  padding-inline-end: var(--space-4);
+}
+
+.file {
+  align-content: start;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-width) solid var(--tpi-border);
+}
+
+.entry-meta {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .folder,
@@ -45,5 +64,15 @@
 @media (width <= 48rem) {
   .browser {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .folder {
+    padding-inline-end: 0;
+  }
+
+  .file {
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 }

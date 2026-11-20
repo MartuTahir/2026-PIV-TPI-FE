@@ -14,7 +14,11 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  ALL_CAPABILITIES,
+  Capability,
+  PermissionsService,
+} from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 
@@ -290,8 +294,9 @@ describe('AdminDashboardHomeComponent', () => {
             can: (c: Capability): boolean => {
               const now = granted();
               return (
-                now === 'all' ||
-                now.includes(c) ||
+                // 'all' is an ADMIN: everything but the teacher panel, closed to its role.
+                (now === 'all' && c !== 'openTeacherPanel') ||
+                (now !== 'all' && now.includes(c)) ||
                 (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
               );
             },
@@ -559,8 +564,12 @@ describe('AdminDashboardHomeComponent', () => {
       expect(tile?.querySelector('generic-chart')).not.toBeNull();
       // The chart is hidden from screen readers, so the link describes the same figures in words
       const summary = host().querySelector('#dashboard-accounting-summary');
-      expect(tile?.getAttribute('aria-describedby')).toBe('dashboard-accounting-summary');
-      expect(summary?.textContent?.trim()).toBe('Emitidas: 900. Consumidas: 300');
+      expect(tile?.querySelector('generic-chart')?.getAttribute('aria-describedby')).toBe(
+        'dashboard-accounting-summary',
+      );
+      expect(summary?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Emitidas: 900; Consumidas: 300;',
+      );
     });
 
     it('leaves out a figure missing from the payload instead of drawing NaN', async () => {
@@ -623,7 +632,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       const tile = host().querySelector('[aria-labelledby="dashboard-accounting-title"]');
       expect(tile?.querySelector('generic-chart')).toBeNull();
-      expect(tile?.textContent).toContain('No hay datos de vista previa disponibles.');
+      expect(tile?.querySelector('.dashboard-empty')?.textContent).toContain('No hay datos');
     });
 
     it('offers no accounting shortcut while there is no real accounting source', async () => {
@@ -662,7 +671,7 @@ describe('AdminDashboardHomeComponent', () => {
       const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
       expect(coursePreview?.querySelector('generic-skeleton')).not.toBeNull();
       expect(coursePreview?.querySelector('generic-chart')).toBeNull();
-      expect(coursePreview?.querySelector('.preview-empty')).toBeNull();
+      expect(coursePreview?.querySelector('.dashboard-empty')).toBeNull();
     });
 
     it('shows an unavailable state rather than a zero chart when the course catalog has no results', async () => {
@@ -685,7 +694,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
       expect(coursePreview?.querySelector('generic-chart')).toBeNull();
-      expect(coursePreview?.querySelector('.preview-empty')).not.toBeNull();
+      expect(coursePreview?.querySelector('.dashboard-empty')).not.toBeNull();
     });
 
     it('keeps user previews in a loading state until the metrics request responds', async () => {
@@ -695,7 +704,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
       expect(userPreview?.querySelector('generic-skeleton')).not.toBeNull();
-      expect(userPreview?.querySelector('.preview-empty')).toBeNull();
+      expect(userPreview?.querySelector('.dashboard-empty')).toBeNull();
       expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
         'true',
       );
@@ -724,9 +733,7 @@ describe('AdminDashboardHomeComponent', () => {
       const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
       expect(userPreview?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
       expect(userPreview?.querySelector('generic-chart')).toBeNull();
-      expect(userPreview?.querySelector('.preview-empty')?.textContent).toContain(
-        'No hay datos de vista previa disponibles',
-      );
+      expect(userPreview?.querySelector('.dashboard-empty')?.textContent).toContain('No hay datos');
     });
 
     it('uses localized fallback labels for unknown statuses', () => {
@@ -760,28 +767,30 @@ describe('AdminDashboardHomeComponent', () => {
       ]);
     });
 
-    it('shows the four readings of the platform, each one linking to its module', async () => {
+    it('shows the readings of the platform, each one linking to its module', async () => {
       create('all');
       await settle();
 
       const stats = statTexts();
-      expect(stats[0]).toContain('Alertas abiertas');
-      expect(stats[0]).toContain('3');
-      expect(stats[1]).toContain('Alumnos en riesgo alto');
-      expect(stats[1]).toContain('4');
-      expect(stats[1]).toContain('de 30');
-      expect(stats[1]).toContain('Toda la plataforma (matrículas)');
+      expect(stats[0]).toContain('Alumnos en riesgo alto');
+      expect(stats[0]).toContain('4');
+      expect(stats[0]).toContain('de 30');
+      expect(stats[0]).toContain('Toda la plataforma (matrículas)');
+      expect(stats[1]).toContain('Alertas abiertas');
+      expect(stats[1]).toContain('3');
       expect(stats[2]).toContain('82%');
       expect(stats[2]).toContain('312 respuestas');
       expect(stats[3]).toContain('1');
       expect(stats[3]).toContain('de 2 fuentes');
+      expect(stats[4]).toContain('Costo de IA del mes');
       expect(
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
+        '/admin/reports/academic-summary',
         '/admin/alerts?tab=alerts',
-        '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',
+        '/admin/ai-consumption',
       ]);
     });
 
@@ -801,7 +810,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       expect(courseOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
-      expect(statTexts()[1]).toContain('Programación IV');
+      expect(statTexts()[0]).toContain('Programación IV');
       expect(text()).toContain('Redes');
     });
 
@@ -1062,7 +1071,7 @@ describe('AdminDashboardHomeComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(statTexts()[1]).toContain('de 33');
+      expect(statTexts()[0]).toContain('de 33');
       expect(fixture.componentInstance.highRiskStudents()).toBe(1);
     });
 
@@ -1070,15 +1079,12 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      // 3 open alerts + the students at risk + 1 disconnected source
-      expect(text()).toContain('5 cosas necesitan tu atención');
-      const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
-      expect(rows.length).toBe(5);
-      expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('Desafíos está sin conexión');
-      expect(
-        rows[rows.length - 1].querySelector<HTMLAnchorElement>('a.action')?.getAttribute('href'),
-      ).toBe('/admin/ingestion?source=T03');
+      // 3 open alerts + 1 disconnected source
+      expect(text()).toContain('Hay 4 cosas para atender');
+      const rows = Array.from(host().querySelectorAll('.attention-list .attention-row'));
+      const alerts = rows.find(row => row.textContent?.includes('alertas de riesgo académico'));
+      expect(alerts?.textContent).toContain('3');
+      expect(alerts?.querySelector('a.attention-btn')?.getAttribute('href')).toBe('/admin/alerts');
     });
 
     it('does not flag a source the data monitor shows without events or turned off', async () => {
@@ -1166,10 +1172,36 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Actualización de parámetro PAR-01',
+        'Actualización de parámetro «PAR-01»',
         'Eliminación de parámetro',
         'Actualización de parámetro',
       ]);
+    });
+
+    it('names a parameter of a micro by the name its catalog declares, never by its key', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-11-09T03:07:00Z',
+              entity_key: 't08.coin_grants.max_amount',
+              summary_label: 'Tope de monedas por ajuste',
+            },
+          ],
+          total: 1,
+          next_offset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual(['Actualización de parámetro «Tope de monedas por ajuste»']);
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
     });
 
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
@@ -1313,8 +1345,30 @@ describe('AdminDashboardHomeComponent', () => {
       ).not.toBeNull();
     });
 
-    it('opens the teacher panel filtered by the level that was touched', async () => {
+    it('opens the academic summary on the course, the teacher panel being no screen of the ADMIN', async () => {
       create('all');
+      await openCourse('C-1');
+      showRiskLevels();
+
+      const links = Array.from(host().querySelectorAll('a.risk-level'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+        '/admin/reports/academic-summary?courseId=C-1',
+      ]);
+      expect(links[0].getAttribute('aria-label')).toBe(
+        'Riesgo alto: 6 alumnos, ver el resumen académico',
+      );
+      const button = host()
+        .querySelector('#risk-title')
+        ?.closest('section')
+        ?.querySelector('a[genericButton]');
+      expect(button?.textContent?.trim()).toBe('Ver resumen académico');
+      expect(button?.getAttribute('href')).toBe('/admin/reports/academic-summary?courseId=C-1');
+    });
+
+    it('keeps the teacher panel, filtered by the level touched, for whoever reads it (a GESTOR)', async () => {
+      create(ALL_CAPABILITIES.filter(capability => capability !== 'viewAcademicSummary'));
       await openCourse('C-1');
       showRiskLevels();
 
@@ -1389,7 +1443,7 @@ describe('AdminDashboardHomeComponent', () => {
           withStudents([student('RED', null, null), student(null, null, null)], null),
         );
 
-        expect(statTexts()[1]).toContain('de 2');
+        expect(statTexts()[0]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
         expect(riskText()).toContain('Alumnos con riesgo calculado');
 
@@ -1413,7 +1467,7 @@ describe('AdminDashboardHomeComponent', () => {
         );
 
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
-        expect(statTexts()[1]).toContain('de 2');
+        expect(statTexts()[0]).toContain('de 2');
         const section = host().querySelector('#risk-title')?.closest('section');
         expect(section?.querySelector('generic-chart')).toBeNull();
         expect(section?.querySelector('a.risk-level')).toBeNull();
@@ -1557,7 +1611,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       const queue = host().querySelector('#attention-title')?.closest('section');
       const freshness = host().querySelector('#fresh-title')?.closest('section');
-      expect(queue?.textContent).toContain('Tasa de reprobación fuera del umbral');
+      expect(queue?.textContent).toContain('3 alertas de riesgo académico');
       expect(queue?.textContent).not.toContain('No se pudieron cargar estos datos.');
       expect(freshness?.textContent).toContain('No se pudieron cargar estos datos.');
     });
@@ -1654,8 +1708,8 @@ describe('AdminDashboardHomeComponent', () => {
         await settle(Object.fromEntries(Object.keys(HEALTHY).map(path => [path, FAIL])));
 
         // THEN the blocks and the navigation counters keep what they had
-        expect(statTexts()[0]).toContain('3');
-        expect(statTexts()[1]).toContain('de 120');
+        expect(statTexts()[1]).toContain('3');
+        expect(statTexts()[0]).toContain('de 120');
         expect(statTexts()[2]).toContain('82%');
         expect(host().querySelectorAll('.feed li').length).toBe(2);
         expect(TestBed.inject(BackofficeStatusService).activeAlertCount()).toBe(3);
@@ -1967,8 +2021,8 @@ describe('AdminDashboardHomeComponent', () => {
       expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
       expect(requested.some(url => url.includes('/teacher'))).toBe(false);
       expect(fixture.componentInstance.highRiskStudents()).toBe(4);
-      expect(statTexts()[1]).toContain('de 30');
-      expect(statTexts()[1]).toContain('Toda la plataforma (matrículas)');
+      expect(statTexts()[0]).toContain('de 30');
+      expect(statTexts()[0]).toContain('Toda la plataforma (matrículas)');
     });
 
     it('selectCourse_emptyValue_linksToThePanelPickerAndHidesWhatOnlyACourseHas', async () => {
@@ -1982,7 +2036,8 @@ describe('AdminDashboardHomeComponent', () => {
       showRiskLevels();
 
       // THEN
-      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/teacher']);
+      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/academic-summary']);
+      expect(fixture.componentInstance.riskQueryParams()).toEqual({});
       expect(text()).toContain('13 % de las matrículas con riesgo calculado');
       expect(text()).toContain('Aprobación de la plataforma 71 %');
       expect(host().querySelector('.risk-trend')).toBeNull();
@@ -1999,7 +2054,8 @@ describe('AdminDashboardHomeComponent', () => {
       await pickWholePlatform(responses);
 
       // THEN
-      expect(text()).toContain('4 matrículas en riesgo alto');
+      expect(statTexts()[0]).toContain('4');
+      expect(statTexts()[0]).toContain('Toda la plataforma (matrículas)');
     });
 
     it('selectCourse_emptyValue_saysThereIsNotEnoughDataWhenTheSampleIsInsufficient', async () => {
@@ -2044,7 +2100,8 @@ describe('AdminDashboardHomeComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.riskState()).toBe('error');
-      expect(text()).not.toContain('Elegí un curso');
+      const risk = host().querySelector('#risk-title')?.closest('section');
+      expect(risk?.textContent).not.toContain('Elegí un curso');
     });
 
     it('selectCourse_courseAfterThePlatform_goesBackToThePanelOfThatCourse', async () => {
@@ -2062,7 +2119,7 @@ describe('AdminDashboardHomeComponent', () => {
       // THEN
       expect(fixture.componentInstance.isPlatformView()).toBe(false);
       expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
-      expect(statTexts()[1]).toContain('de 33');
+      expect(statTexts()[0]).toContain('de 33');
     });
 
     it('selectCourse_aCourse_stopsReadingTheSnapshot', async () => {
@@ -2089,10 +2146,27 @@ describe('AdminDashboardHomeComponent', () => {
       // WHEN
       showRiskLevels();
 
-      // THEN: the platform panel (#1716) opens filtered by the level
+      // THEN: an ADMIN reads the levels of the platform in the academic summary
       const links = host().querySelectorAll<HTMLAnchorElement>('a.risk-level');
       expect(links.length).toBe(3);
-      expect(links[0].getAttribute('href')).toContain('/admin/reports/teacher?risk=');
+      expect(links[0].getAttribute('href')).toBe('/admin/reports/academic-summary');
+    });
+
+    it('reads the risk without links when the account has neither the panel nor the summary', async () => {
+      // GIVEN: an ADMIN without the codes of the academic summary, and no teacher panel
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle(withOverview());
+      showRiskLevels();
+
+      // THEN: nothing leads to a closed route
+      expect(fixture.componentInstance.riskTarget()).toBeNull();
+      const hrefs = Array.from(
+        host().querySelectorAll('a'),
+        link => link.getAttribute('href') ?? '',
+      );
+      expect(hrefs.some(href => href.includes('/admin/reports/teacher'))).toBe(false);
+      expect(hrefs.some(href => href.includes('/admin/reports/academic-summary'))).toBe(false);
+      expect(host().querySelectorAll('div.stat').length).toBe(1);
     });
 
     it('showRiskLevels_platformWithoutPlatformPanel_listsTheLevelsWithoutLinks', async () => {
