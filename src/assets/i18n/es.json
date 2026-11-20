@@ -46028,12 +46028,19 @@
       "noneEnabledDescription": "El equipo docente puede habilitarla en la configuración del curso.",
       "toCourses": "Ir a mis cursos",
       "enter": "Ver salas",
-      "enterAria": "Ver las salas de {{ name }}"
+      "enterAria": "Ver las salas de {{ name }}",
+      "roomsNone": "Sin salas",
+      "roomsNonePublished": "Sin salas publicadas",
+      "roomCountOne": "{{ n }} sala",
+      "roomCountOther": "{{ n }} salas",
+      "openCountOne": "{{ n }} abierta ahora",
+      "openCountOther": "{{ n }} abiertas ahora",
+      "openCountNone": "Ninguna abierta ahora"
     },
     "rooms": {
       "subtitleStaff": "Las salas que creaste en este curso, su banca y el resumen del casino.",
       "subtitleStudent": "Las salas publicadas de este curso y lo que necesitás para entrar.",
-      "back": "Elegir otro curso",
+      "back": "Todos los cursos",
       "listTitle": "Salas",
       "region": "Salas del curso",
       "loading": "Cargando las salas",
@@ -46046,7 +46053,15 @@
       "openNow": "Abierta ahora",
       "closedNow": "Cerrada ahora",
       "noun": "salas",
-      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)"
+      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)",
+      "backPrefix": "Volver a",
+      "open": "Abierta",
+      "closedOpensAt": "Cerrada · abre a las {{ time }}",
+      "opensAt": "Abre a las {{ time }}",
+      "rules": "Reglas",
+      "rulesAria": "Ver reglas de {{ name }}",
+      "playAria": "Jugar en {{ name }}",
+      "editAria": "Editar {{ name }}"
     },
     "detail": {
       "back": "Salas del curso",
@@ -46097,7 +46112,19 @@
       "openSessions": "Las sesiones que ya están abiertas siguen con la configuración con la que entraron: lo que cambies vale para las próximas.",
       "pausedNotice": "La sala está pausada: no acepta sesiones nuevas ni apuestas. Quien ya estaba jugando solo puede retirarse con sus fichas.",
       "beforePublish": "Antes de publicar",
-      "bankShort": "La banca no cubre el pago máximo por {{ per }}: hacen falta {{ need }} monedas y el presupuesto es de {{ budget }}. Subí el presupuesto de la banca o bajá la apuesta máxima."
+      "bankShort": "La banca no cubre el pago máximo por {{ per }}: hacen falta {{ need }} monedas y el presupuesto es de {{ budget }}. Subí el presupuesto de la banca o bajá la apuesta máxima.",
+      "coinRange": "{{ min }} a {{ max }} monedas",
+      "sessionsStaffOne": "1 por alumno",
+      "sessionsStaffOther": "Hasta {{ n }} por alumno",
+      "sessionsStudentOne": "1 sesión",
+      "sessionsStudentOther": "Hasta {{ n }} sesiones",
+      "playOpensAt": "Jugar · abre a las {{ time }}",
+      "playClosed": "Jugar · cerrada ahora",
+      "seatsOne": "{{ n }} asiento",
+      "seatsOther": "{{ n }} asientos",
+      "decksOne": "{{ n }} mazo",
+      "decksOther": "{{ n }} mazos",
+      "trucoSummary": "{{ mode }} · {{ points }}"
     },
     "status": {
       "draft": "Borrador",
@@ -46483,6 +46510,11 @@
         "noTypes": "Habilitá al menos un tipo de apuesta.",
         "typeCap": "Tiene que estar entre la apuesta mínima y la máxima por giro.",
         "server": "El servidor no aceptó este valor: revisalo."
+      },
+      "readingStudent": {
+        "banked": "Entrás con {{ buyIn }} y apostás {{ bet }} por {{ per }}.",
+        "cashOut": "Si juntás {{ chips }} ya no podés apostar y te retirás con todas.",
+        "truco": "Ponés {{ stake }}. Si tu equipo gana, recuperás lo tuyo y sumás {{ each }}; si perdés, te quedás sin nada."
       }
     },
     "help": {
@@ -46529,7 +46561,7 @@
         "chipsExplain": "1 ficha vale 1 moneda. Cuando te retires, las fichas que te queden vuelven a tu billetera.",
         "sessionsWarning": "No pudimos comprobar si tenías una sesión abierta. Podés abrir una nueva o recargar la página.",
         "closedTitle": "La sala está cerrada ahora",
-        "closedSchedule": "Esta sala abre de {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
+        "closedSchedule": "Horario de apertura: {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
         "closedGeneric": "Esta sala no acepta entradas en este momento. Volvé más tarde.",
         "fixedStakeLabel": "Entrada fija de la partida",
         "fixedStakeHint": "En el truco cada jugador entra con la apuesta fija de la mesa.",

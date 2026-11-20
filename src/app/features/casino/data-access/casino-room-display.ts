@@ -9,11 +9,100 @@ export interface RoomFact {
   readonly value: string;
 }
 
+/** Whether a published room is currently open and the translated badge/status text for it. */
+export interface RoomOpenStatus {
+  readonly open: boolean;
+  readonly label: string;
+}
+
 export type Unit = 'coin' | 'chip' | 'second' | 'minute';
+
+const ARGENTINA_TIME_ZONE = 'America/Argentina/Buenos_Aires';
+const CLOCK_PATTERN = /^(\d{1,2}):(\d{2})/;
 
 /** `THREE_TO_TWO` to `threeToTwo`: the dictionary key of a wire enum value. */
 export function enumKey(value: string): string {
   return snakeToCamel(value.toLowerCase());
+}
+
+/** Extracts `HH:mm` from an `HH:mm` or `HH:mm:ss` clock string, or `null` when absent/malformed. */
+export function formatClockTime(time: string | null | undefined): string | null {
+  if (!time) return null;
+  const match = CLOCK_PATTERN.exec(time.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/** Minutes since midnight in Argentina business time (`America/Argentina/Buenos_Aires`). */
+export function argentinaMinutesOfDay(now: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: ARGENTINA_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const hours = Number(parts.find(part => part.type === 'hour')?.value ?? '0') % 24;
+  const minutes = Number(parts.find(part => part.type === 'minute')?.value ?? '0');
+  return hours * 60 + minutes;
+}
+
+/**
+ * Evaluates whether `now` (in Argentina business time) falls within `[opensAt, closesAt)`.
+ * Handles both same-day windows (e.g. 18:00–23:00) and overnight windows (e.g. 22:00–02:00).
+ * A room without both times is open all day.
+ */
+export function isWithinSchedule(
+  opensAt: string | null | undefined,
+  closesAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const start = parseClockMinutes(opensAt);
+  const end = parseClockMinutes(closesAt);
+  if (start === null || end === null || start === end) return true;
+  const current = argentinaMinutesOfDay(now);
+  return start < end ? current >= start && current < end : current >= start || current < end;
+}
+
+/**
+ * Whether a room can be played right now:
+ * - Draft or paused rooms are never open.
+ * - Uses the backend `openNow` flag when supplied (student endpoints), and falls back to evaluating
+ *   `opensAt`/`closesAt` in Argentina time when `openNow` is absent (e.g. staff views or previews).
+ */
+export function isRoomOpenNow(room: CasinoRoom, now: Date = new Date()): boolean {
+  if (room.status && room.status !== 'PUBLISHED') return false;
+  if (room.openNow !== undefined) return room.openNow;
+  return isWithinSchedule(room.opensAt, room.closesAt, now);
+}
+
+/**
+ * Student-facing open/closed status text for a room:
+ * `"Abierta"` when open, `"Cerrada · abre a las HH:MM"` when closed with a schedule, or
+ * `"Cerrada ahora"` when closed without a known opening time.
+ */
+export function roomOpenStatus(
+  room: CasinoRoom,
+  i18n: I18nPort,
+  now: Date = new Date(),
+): RoomOpenStatus {
+  if (isRoomOpenNow(room, now)) {
+    return { open: true, label: i18n.t('casino.rooms.open') };
+  }
+  const time = formatClockTime(room.opensAt);
+  return {
+    open: false,
+    label: time ? i18n.t('casino.rooms.closedOpensAt', { time }) : i18n.t('casino.rooms.closedNow'),
+  };
+}
+
+function parseClockMinutes(time: string | null | undefined): number | null {
+  const formatted = formatClockTime(time);
+  if (!formatted) return null;
+  const [hours, minutes] = formatted.split(':').map(Number);
+  return hours * 60 + minutes;
 }
 
 /** The texts every room builds its facts from, in the active language. */
@@ -82,36 +171,35 @@ export function plainNumber(i18n: I18nPort, value: number): string {
 }
 
 /**
- * What someone needs to know before opening a room: the buy-in, the bets and the main rule of its
- * game, then when it can be played. For the cards of the room list.
+ * The two key facts shown on a room card (entry and bet/match). Secondary rules live behind the
+ * room detail ("Reglas"). Falls back to the schedule if a room arrives without config.
  */
 export function roomHighlights(room: CasinoRoom, i18n: I18nPort): RoomFact[] {
   const w = wording(i18n);
-  const always = [w.fact('schedule', w.schedule(room)), w.fact('sessionsPerDay', w.sessions(room))];
-  // The config comes from another service: a room without it still lists its schedule.
-  if (!(room.config as unknown)) return always;
+  if (!(room.config as unknown)) {
+    return [w.fact('schedule', w.schedule(room))];
+  }
   switch (room.game) {
     case 'ROULETTE':
       return [
         w.fact('buyIn', w.range('coin', room.config.minBuyIn, room.config.maxBuyIn)),
         w.fact('betPerSpin', w.range('chip', room.config.minBet, room.config.maxBetPerSpin)),
-        w.fact('maxCashOut', w.count('coin', room.config.maxCashOut)),
-        ...always,
       ];
     case 'BLACKJACK':
       return [
         w.fact('buyIn', w.range('coin', room.config.minBuyIn, room.config.maxBuyIn)),
         w.fact('bet', w.range('chip', room.config.minBet, room.config.maxBet)),
-        w.fact('blackjackPayout', w.t(`payout.${enumKey(room.config.blackjackPayout)}`)),
-        ...always,
       ];
     case 'TRUCO':
       return [
-        w.fact('mode', w.t(`mode.${enumKey(room.config.mode)}`)),
-        w.fact('points', w.t('value.points', { n: room.config.points })),
-        w.fact('withFlor', w.yesNo(room.config.withFlor)),
         w.fact('stake', w.count('coin', room.config.stake)),
-        ...always,
+        w.fact(
+          'mode',
+          w.t('detail.trucoSummary', {
+            mode: w.t(`mode.${enumKey(room.config.mode)}`),
+            points: w.t('value.points', { n: room.config.points }),
+          }),
+        ),
       ];
   }
 }
