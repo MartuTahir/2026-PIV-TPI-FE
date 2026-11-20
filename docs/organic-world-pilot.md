@@ -8,6 +8,12 @@ required when opening a Japan, snow or lava course world.
 
 ## Local viewer
 
+If Docker Desktop kills the Angular process during a rebuild, the app can run from the same
+Windows checkout with `npm start -- --host 0.0.0.0 --port 4200 --poll 2000 --no-prebundle`.
+Point nginx's `front_webapp` upstream to the Docker-reachable Windows host on that internal port
+and stop the duplicate `webapp` container. Keep the public edge on **7242** and preserve its
+API routes. The preview container below can continue running independently.
+
 The configured local stack runs the viewer in `front-local-world-pilot`, sharing the mesh network
 with nginx. Restart that existing container with:
 
