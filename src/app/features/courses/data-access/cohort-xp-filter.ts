@@ -139,10 +139,11 @@ export function getQueryRangeForSelection(
     };
   }
 
-  // Year unit: target is the selected year (e.g. '2026')
-  const selectedYear = Number(target) || currY;
-  const from = `${selectedYear}-01-01`;
-  const to = selectedYear === currY ? todayStr : `${selectedYear}-12-31`;
+  // Year unit: target is the count of years (1..12) or an explicit 4-digit year
+  const num = Number(target) || 1;
+  const startYear = num > 1900 ? num : currY - (num - 1);
+  const from = `${startYear}-01-01`;
+  const to = num > 1900 && num !== currY ? `${num}-12-31` : todayStr;
   return { from, to };
 }
 
@@ -204,9 +205,7 @@ export function transformTimelineForPeriod(
       }
     }
 
-    const sortedEntries = Array.from(monthlyMap.entries())
-      .filter(([, data]) => data.xp > 0)
-      .sort((a, b) => a[0].localeCompare(b[0]));
+    const sortedEntries = Array.from(monthlyMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
     return sortedEntries.map(([, data]) => {
       const monthLabel = new Intl.DateTimeFormat(locale, {
         month: 'short',
@@ -217,34 +216,17 @@ export function transformTimelineForPeriod(
     });
   }
 
-  // Year unit: aggregates by month within the selected year for an annual progression line chart
-  const monthlyMap = new Map<string, { date: Date; xp: number }>();
-
+  // Year unit: aggregates by year
+  const yearlyMap = new Map<string, number>();
   for (const pt of timeline.points) {
     const parsed = parseIsoWeek(pt.period);
     if (parsed && typeof pt.xpTotal === 'number') {
       const thursday = thursdayOfIsoWeek(parsed.monday);
-      const y = thursday.getUTCFullYear();
-      const m = thursday.getUTCMonth();
-      const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-
-      const existing = monthlyMap.get(key);
-      if (existing) {
-        existing.xp += pt.xpTotal;
-      } else {
-        monthlyMap.set(key, { date: thursday, xp: pt.xpTotal });
-      }
+      const year = String(thursday.getUTCFullYear());
+      yearlyMap.set(year, (yearlyMap.get(year) ?? 0) + pt.xpTotal);
     }
   }
-
-  const sortedEntries = Array.from(monthlyMap.entries())
-    .filter(([, data]) => data.xp > 0)
-    .sort((a, b) => a[0].localeCompare(b[0]));
-  return sortedEntries.map(([, data]) => {
-    const monthLabel = new Intl.DateTimeFormat(locale, {
-      month: 'short',
-      timeZone: 'UTC',
-    }).format(data.date);
-    return { label: monthLabel, xp: data.xp };
-  });
+  return Array.from(yearlyMap.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([label, xp]) => ({ label, xp }));
 }

@@ -252,6 +252,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    /** The saved limits fit the profile: the page shows no raised-limit notice. */
+    limitsRaised: signal(false),
     cards: signal([]),
     cardErrors: signal({}),
     suitesUnsupported: signal(false),
@@ -3189,6 +3191,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('refactoring baseline (starter validation)', () => {
+    // A Java draft carries its pom.xml: the preview refuses a project without its descriptor.
     const renderRefactoring = (
       files = [
         { path: 'Main.java', content: 'class Main {}' },
@@ -3197,6 +3200,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           content: 'class PrivateTest {}',
         },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ],
     ): void => {
       api.challenge.hasValue = (): boolean => true;
@@ -3743,7 +3747,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps a reused baseline current after a documentation-only save', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3767,7 +3774,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps the preview enabled after an unsaved source edit', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3850,6 +3860,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           content: 'class PrivateTest {}',
         },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(typeof previewSignature).toBe('string');
     });
@@ -3876,6 +3887,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
           content: 'class MainTest {}',
         },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -3888,6 +3900,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
           content: 'class MainTest {}',
         },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(previewSignature).toBe(
         draftFilesSignature([
@@ -3896,6 +3909,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
             path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
             content: 'class MainTest {}',
           },
+          { path: 'pom.xml', content: '<project />' },
         ]),
       );
     });
@@ -4057,7 +4071,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
-      renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
+      renderRefactoring([
+        { path: 'README.md', content: '# Calc' },
+        { path: 'pom.xml', content: '<project />' },
+      ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
@@ -4073,6 +4090,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();

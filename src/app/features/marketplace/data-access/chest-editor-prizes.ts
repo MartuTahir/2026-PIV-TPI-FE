@@ -14,7 +14,7 @@ import { ChestPrizeBlock, savedChestPrizeBlock } from './chest-prize-offers';
 import { ChestPrizeResponse, ChestRarity, isItemPrize } from './chest.models';
 import { ItemIcon, itemIconOf } from './item-icon';
 
-/** A course offer as the manage catalog sends it (`CatalogManageService.catalogResource`). */
+/** A course offer as the manage listing sends it (`purpose=CHEST_PRIZE`, one page at a time). */
 export type ChestCatalogOffer = Parameters<typeof mapOffer>[0];
 
 /** What the editor knows of a course offer to name and draw a prize of it. */
@@ -23,8 +23,6 @@ export interface ChestEditorOfferInfo {
   readonly name: string;
   readonly itemType: ItemType;
   readonly icon: ItemIcon;
-  /** Why it cannot be picked; `null` when it can. */
-  readonly blockedReason: ChestPrizeBlock | null;
 }
 
 /** One prize of the editor as the lists draw it. */
@@ -44,11 +42,12 @@ export interface ChestEditorPrizeItem {
  * The editor prizes, in their order, with the name and icon to show. A prize of the saved chest is
  * shown, and judged, by its frozen copy: tpi-market keeps it while the offer is sent again
  * (`ChestPrizeMerger`, DEC-032), so a paused, edited or deleted offer does not matter. Any other
- * prize is shown by the offer as it is today. A coins prize is the coin and an XP prize the XP
- * sprite, both named by their amount (DEC-035 H6, DEC-033), and never blocked: they have no offer.
+ * prize is shown by the offer as it was when it was picked. A coins prize is the coin and an XP
+ * prize the XP sprite, both named by their amount (DEC-035 H6, DEC-033), and never blocked: they
+ * have no offer.
  * @param prizes the editor prizes
  * @param savedPrizes prizes of the chest being edited; empty when creating
- * @param offers the course offers
+ * @param offers the course offers the editor knows: the picked ones and the visible page
  * @param i18n translation port, to name the coins and XP prizes in the active language
  * @returns one item per prize
  */
@@ -107,7 +106,8 @@ export function chestEditorPrizeItems(
       kind: auctionItemKind(offer?.itemType),
       icon: offer?.icon ?? itemIconOf(undefined, null),
       rarity: prize.rarity,
-      blockedReason: offer?.blockedReason ?? null,
+      // The server only lists offers that can be a prize, so a newly picked one never is blocked.
+      blockedReason: null,
     };
   });
 }

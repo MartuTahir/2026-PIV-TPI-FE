@@ -329,15 +329,15 @@ describe('CohortXpTimelineComponent', () => {
     // WHEN: changing target range
     (
       fixture.componentInstance as unknown as { onTargetChange: (t: string) => void }
-    ).onTargetChange('3');
+    ).onTargetChange('2');
     fixture.detectChanges();
 
     // THEN: should emit target change and caption should reflect the friendly label
     expect(emitted.length).toBe(2);
-    expect(emitted[1]).toEqual({ unit: 'month', target: '3' });
-    expect(fixture.componentInstance.selectedTarget()).toBe('3');
+    expect(emitted[1]).toEqual({ unit: 'month', target: '2' });
+    expect(fixture.componentInstance.selectedTarget()).toBe('2');
     const caption = (fixture.componentInstance as unknown as { caption: () => string }).caption();
-    expect(caption).toContain('Últimos 3 meses');
+    expect(caption).toContain('Últimos 2 meses');
   });
 
   it('showFilters_whenYearSelected_switchesActiveChartTypeToLine', async () => {

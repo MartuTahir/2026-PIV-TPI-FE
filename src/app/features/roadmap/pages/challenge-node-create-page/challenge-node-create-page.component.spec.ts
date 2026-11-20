@@ -3047,6 +3047,70 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
     });
 
+    it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: true });
+      expect(store.updateAvailability).toHaveBeenCalledWith(
+        'node-1',
+        true,
+        expect.any(Function),
+        expect.any(Function),
+        { silent: true },
+      );
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      store.addActivityAfterPrevious.mockImplementationOnce((_unit, _dto, _onOk, onError) =>
+        onError?.({ status: 409, backendCode: 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' }),
+      );
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: true });
+      expect(store.addActivityAfterPrevious.mock.calls[1][1]).toMatchObject({ available: false });
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+      expect(store.updateAvailability).toHaveBeenCalledWith(
+        'node-1',
+        true,
+        expect.any(Function),
+        expect.any(Function),
+        { silent: true },
+      );
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
+    });
+
+    it('does not retry a node the teacher left off when the roadmap refuses it (#2864)', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failNode = true;
+      store.nodeError = { status: 409, backendCode: 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED' };
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(page.errorMessage()).not.toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('keeps the challenge a draft when the teacher unchecks the box', async () => {
       fillTheoretical();
       reachReview();
@@ -5674,5 +5738,105 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     fixture.detectChanges();
     expect(box!.hasAttribute('inert')).toBe(false);
     expect(disclosure!.querySelector('app-prerequisite-finder')).not.toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
+  function editNode(ownChallenge: string, otherChallenge: string): void {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'own-node',
+            name: 'Own node',
+            type: 'theoretical-challenge',
+            challengeId: ownChallenge,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+          {
+            id: 'other-node',
+            name: 'Other linked node',
+            type: 'theoretical-challenge',
+            challengeId: otherChallenge,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'own-node');
+    fixture.detectChanges();
+    page.source.set('existing');
+  }
+
+  it('warns about another node while editing a node with unlocked identity', () => {
+    editNode('own-challenge', 'other-challenge');
+    expect(page.identityLocked()).toBe(false);
+    page.existingId.set('other-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('other-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Other linked node');
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+  });
+
+  it('does not warn when the edited node keeps its own unique challenge link', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.existingId.set('own-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Este desafío ya está vinculado al nodo',
+    );
+  });
+
+  it('keeps looking after the edited node when another node shares its challenge', () => {
+    editNode('shared-challenge', 'shared-challenge');
+    page.existingId.set('shared-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('other-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Other linked node');
+  });
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('discloses the node already linked to the selected challenge without creating anything', () => {
+    page.source.set('existing');
+    page.existingId.set('linked-challenge');
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'linked-node',
+            name: 'Lectura existente',
+            challengeId: 'linked-challenge',
+          } as Activity,
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('linked-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este desafío ya está vinculado al nodo',
+    );
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    page.existingId.set('another-challenge');
+    expect(page.existingLinkedNode()).toBeUndefined();
   });
 });

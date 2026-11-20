@@ -19,6 +19,7 @@ import {
   isCourseClosedError,
   isMarketCodeError,
   isMarketForbidden,
+  isMarketNotFound,
   marketErrorMessage,
   marketProblemOf,
 } from './market-api-error';
@@ -133,6 +134,19 @@ describe('isMarketForbidden', () => {
 
   it('is false when there is no HTTP information', () => {
     expect(isMarketForbidden(new Error('boom'))).toBe(false);
+  });
+});
+
+describe('isMarketNotFound', () => {
+  it('is true for a 404, with or without a problem body', () => {
+    expect(isMarketNotFound(apiError('catalog-offer-not-found', 404, 'No existe'))).toBe(true);
+    expect(isMarketNotFound(new HttpErrorResponse({ status: 404 }))).toBe(true);
+  });
+
+  it('is false for any other failure', () => {
+    expect(isMarketNotFound(apiError('access-denied', 403, 'No tenés permisos'))).toBe(false);
+    expect(isMarketNotFound(new HttpErrorResponse({ status: 500 }))).toBe(false);
+    expect(isMarketNotFound(new Error('boom'))).toBe(false);
   });
 });
 

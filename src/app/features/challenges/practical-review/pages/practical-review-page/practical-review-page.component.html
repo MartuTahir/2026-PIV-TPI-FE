@@ -173,28 +173,6 @@
                   }
                 }
                 <ng-container [ngTemplateOutlet]="evaluationContent" />
-                <!-- The student sees the published summary and code observations here, without repeating
-                   criterion explanations already in the table; the teacher also uses it to edit and publish. -->
-                @if (showGradingFeedback()) {
-                  <app-grading-feedback
-                    class="subsection"
-                    [view]="gradingFeedback()"
-                    [criteria]="gradingCriteria()"
-                    [showCriteria]="!criteriaInTable()"
-                    [editable]="isTeacher"
-                    [showAiNotes]="isTeacher"
-                    [busy]="feedbackBusy()"
-                    [error]="feedbackError()"
-                    [files]="filesList()"
-                    [filesLoading]="feedbackFilesLoading()"
-                    [filesFailed]="feedbackFilesFailed()"
-                    (retryFiles)="reloadFiles()"
-                    (openDraft)="openFeedbackDraft()"
-                    (saveDraft)="saveFeedback($event)"
-                    (addComment)="addFeedbackComment($event)"
-                    (discardDraft)="discardFeedbackDraft()"
-                  />
-                }
                 @if (
                   !isSqlReview() &&
                   (correctionData() ||
@@ -208,14 +186,6 @@
             }
             @case ('technical') {
               @if (canInspectSubmission()) {
-                @if (isTeacher && inlineDelivery() && inlineReview()) {
-                  <app-grade-adjust-action
-                    [gradeAdjustments]="gradeInfo()"
-                    [busy]="reviewBusy()"
-                    [error]="reviewError()"
-                    (adjust)="adjustGrade($event)"
-                  />
-                }
                 @if (isTeacher) {
                   @if (attemptId(); as id) {
                     <app-attempt-review-package [attemptId]="id" />
@@ -391,7 +361,7 @@
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
             } @else if (coinsStatus() === 'UNKNOWN') {
-              <span>{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+              <span>{{ 'attemptResult.reward.coins.unavailable' | t }}</span>
             } @else if (coinsStatus() === 'PENDING') {
               <span>{{ 'attemptResult.reward.confirming' | t }}</span>
             } @else if (coins() === 0) {
@@ -472,6 +442,7 @@
             [segments]="summaryXpBar().segments"
             [groups]="summaryXpBar().groups"
             [fillPercent]="summaryXpBar().fillPercent"
+            [penalty]="summaryXpBar().penalty"
             [ariaLabel]="summaryXpBar().ariaLabel"
             [animationActive]="activeTab() === 'summary' && view() === 'ready'"
             [animationKey]="attemptId()"
@@ -649,7 +620,15 @@
           @if (isTeacher && shortSha(); as sha) {
             <div>
               <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
-              <dd class="mono">{{ sha }}</dd>
+              <dd class="version">
+                <span class="mono">{{ sha }}</span>
+                <generic-copy-button
+                  [value]="fullSha() ?? sha"
+                  [label]="'practicalReview.delivery.copyVersion' | t"
+                  [copiedLabel]="'practicalReview.delivery.copiedVersion' | t"
+                  [errorLabel]="'practicalReview.delivery.copyVersionError' | t"
+                />
+              </dd>
             </div>
           }
         </dl>
@@ -765,22 +744,12 @@
           (retryChanges)="reloadDiff()"
           (retryFiles)="reloadFiles()"
           [reviewable]="isTeacher"
+          [commentRequest]="codeCommentTarget()"
           [review]="reviewList()"
           [reviewBusy]="reviewBusy()"
-          [reviewReady]="reviewReady()"
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
-          (reviewPublish)="publishReview($event)"
-          [regrade]="latestRegrade()"
-          [regradeAvailable]="regradeOffered()"
-          [regradeHidden]="regradeHidden()"
-          [regradeNeedsSuggestion]="regradeRound() === null"
-          [regradeBusy]="regrades.isLoading()"
-          (regradeRequest)="requestRegrade()"
-          [gradeAdjustments]="gradeInfo()"
-          [adjustAvailable]="lastPublished() !== null"
-          (gradeAdjust)="adjustGrade($event)"
         />
       }
     </section>
@@ -798,11 +767,105 @@
           (retry)="retryRefactoringCorrection()"
         />
       }
+      @if (isTeacher && criteriaEditingDisabled() && !breakdown()) {
+        <generic-callout
+          class="rectification-callout"
+          tone="warning"
+          [title]="'practicalReview.rectification.criteriaDisabled.title' | t"
+          data-testid="rectification-criteria-disabled"
+        >
+          {{ 'practicalReview.rectification.criteriaDisabled.body' | t }}
+        </generic-callout>
+      }
+      @if (
+        rectificationConflict() &&
+        !(isTeacher && rectificationOutcomeNotice() && gradePublishOutcome() === 'conflict')
+      ) {
+        <generic-callout
+          class="rectification-callout"
+          tone="danger"
+          [title]="'practicalReview.rectification.conflict.title' | t"
+          data-testid="rectification-conflict"
+        >
+          {{ 'practicalReview.rectification.conflict.body' | t }}
+        </generic-callout>
+      } @else if (rectificationPendingNotice() || rectificationPollFailed()) {
+        <generic-callout
+          class="rectification-callout"
+          [tone]="
+            rectificationPollFailed() ? 'danger' : rectificationPollTimedOut() ? 'warning' : 'info'
+          "
+          [title]="'practicalReview.rectification.pending.title' | t"
+          data-testid="rectification-pending"
+        >
+          {{
+            (rectificationPollFailed()
+              ? 'practicalReview.rectification.pending.failed'
+              : rectificationPollTimedOut()
+                ? 'practicalReview.rectification.pending.timedOut'
+                : 'practicalReview.rectification.pending.body'
+            ) | t
+          }}
+          @if (rectificationPollTimedOut() || rectificationPollFailed()) {
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              (click)="retryRectificationStatus()"
+            >
+              {{ 'practicalReview.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+      @if (isTeacher && rectificationOutcomeNotice(); as notice) {
+        <generic-callout
+          class="rectification-callout"
+          [tone]="notice.tone"
+          [title]="notice.title"
+          data-testid="rectification-outcome-notice"
+        >
+          {{ notice.body }}
+          @if (notice.canRetryGrade) {
+            <generic-button action variant="secondary" size="sm" (click)="retryGradePublication()">
+              {{ 'practicalReview.rectification.actions.retryGrade' | t }}
+            </generic-button>
+          }
+          @if (notice.canRetryText) {
+            <generic-button action variant="secondary" size="sm" (click)="retryTextPublication()">
+              {{ 'practicalReview.rectification.actions.retryText' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
       <!-- One card: the verdict, how the reward was computed, and the criteria/boosts breakdown. -->
       <app-result-outcome
         [teacherPreview]="isTeacher"
+        [codeCommentable]="codeCommentable()"
+        [codeViewable]="codeViewable()"
+        [codeComments]="codeComments()"
+        (codeCommentOpen)="openCodeComment($event)"
+        (codeCommentRequest)="commentCodeFrom($event)"
         [breakdown]="breakdown()"
-        [rectified]="!!current()?.rectification"
+        [rectified]="hasAppliedRectification()"
+        [expectedRevision]="expectedResultRevision()"
+        [rectificationBusy]="rectificationEditorBusy()"
+        [feedbackBusy]="rectificationFeedbackBusy()"
+        [criteriaEditingDisabled]="criteriaEditingDisabled()"
+        [editableFeedbackIds]="editableFeedbackIds()"
+        [rectificationReset]="rectificationReset()"
+        [acknowledgedScores]="acknowledgedScores()"
+        [acknowledgedFeedback]="acknowledgedFeedback()"
+        [rectificationPending]="
+          rectificationBusy() || rectificationFeedbackBusy() || rectificationStatus() === 'PENDING'
+        "
+        [gradeCorrection]="gradeCorrection()"
+        [integritySanction]="integrityGrade()"
+        [canCorrectGrade]="isTeacher && gradeAdjustable()"
+        [requiredMinimumsMet]="gradeInfo()?.requiredMinimumsMet ?? null"
+        [minimumsWaived]="gradeWaivedBefore()"
+        (editableChange)="rubricEditable.set($event)"
+        (publicationRequested)="publishRectification($event)"
         [verdict]="current()?.verdict ?? null"
         [score]="current()?.score ?? null"
         [maxScore]="maxScore()"
@@ -812,7 +875,7 @@
         [coins]="coins()"
         [experienceBreakdown]="current()?.experienceBreakdown ?? null"
         [breakdownLoading]="breakdownLoading() || correctionLoading()"
-        [breakdownFailed]="breakdownFailed() || !!correctionFailure()"
+        [breakdownFailed]="breakdownFailed()"
         [ruleGraded]="ruleGraded()"
         [labelsLoading]="llmCriteria.isLoading()"
         [labelsFailed]="!!llmCriteria.error()"
@@ -827,6 +890,8 @@
             outcomeLives
             [summary]="true"
             [inline]="true"
+            [inlineBalance]="true"
+            [balanceWithoutMax]="true"
             [courseId]="current()?.courseId ?? null"
             [staffView]="isTeacher"
             [studentId]="current()?.studentId ?? null"
@@ -952,4 +1017,16 @@
       <p class="muted">{{ 'practicalReview.tabs.noRun' | t }}</p>
     }
   </ng-template>
+  @if (reviewTrayVisible()) {
+    <!-- Outside the tabs, so the tray floats over every one of them. -->
+    <app-review-bar
+      [draftCount]="reviewList()?.draft?.comments?.length ?? 0"
+      [drafts]="reviewList()?.draft?.comments ?? []"
+      [reviewBusy]="reviewBusy()"
+      [reviewReady]="reviewReady()"
+      [reviewError]="reviewError()"
+      (reviewPublish)="publishReview($event)"
+      (commentOpen)="openCodeComment($event)"
+    />
+  }
 </main>
