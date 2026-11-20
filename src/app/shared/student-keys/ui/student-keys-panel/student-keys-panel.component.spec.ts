@@ -203,6 +203,34 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.textContent).not.toContain('Modelos deshabilitados por la organización');
   });
 
+  it('P6e: stale models stay removable for the teacher when the student keys are off', () => {
+    const removed: string[] = [];
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(panelView({ role: 'teacher', main: 'off', fallback: null, staleModels }));
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
+
+    button('Quitar del curso').click();
+    expect(removed).toEqual(['d-groq-1']);
+  });
+
+  it('P6f: stale models are hidden when the organization locked the keys', () => {
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(
+      panelView({
+        role: 'teacher',
+        main: 'lockedByOrg',
+        notice: 'orgOff',
+        fallback: null,
+        staleModels,
+      }),
+    );
+    expect(host.textContent).not.toContain('Modelos deshabilitados por la organización');
+  });
+
   it('P6d: the probe mode is disabled for a model that is off', () => {
     render(panelView({ models: [model({ enabled: false, probeMode: 'MODELS' })] }));
     button('Detalles').click();

@@ -93,34 +93,34 @@
   </generic-callout>
 }
 
-@if (view().main === 'on') {
-  @if (isTeacher() && view().staleModels?.length) {
-    <section class="stale" aria-labelledby="student-keys-stale-title">
-      <generic-title id="student-keys-stale-title" [level]="2">
-        {{ 'studentKeys.stale.title' | t }}
-      </generic-title>
-      <generic-text>{{ 'studentKeys.stale.hint' | t }}</generic-text>
-      <ul class="stale-list" role="list">
-        @for (stale of view().staleModels; track stale.deploymentId) {
-          <li class="stale-item">
-            <span class="stale-name">
-              <strong>{{ stale.modelId }}</strong>
-              <generic-text size="sm">{{ stale.providerLabel }}</generic-text>
-            </span>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="view().busy"
-              (click)="removeStale(stale.deploymentId)"
-            >
-              {{ 'studentKeys.stale.remove' | t }}
-            </generic-button>
-          </li>
-        }
-      </ul>
-    </section>
-  }
+@if (isTeacher() && view().staleModels?.length && (view().main === 'on' || view().main === 'off')) {
+  <section class="stale" aria-labelledby="student-keys-stale-title">
+    <generic-title id="student-keys-stale-title" [level]="2">
+      {{ 'studentKeys.stale.title' | t }}
+    </generic-title>
+    <generic-text>{{ 'studentKeys.stale.hint' | t }}</generic-text>
+    <ul class="stale-list" role="list">
+      @for (stale of view().staleModels; track stale.deploymentId) {
+        <li class="stale-item">
+          <span class="stale-name">
+            <strong>{{ stale.modelId }}</strong>
+            <generic-text size="sm">{{ stale.providerLabel }}</generic-text>
+          </span>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="view().busy"
+            (click)="removeStale(stale.deploymentId)"
+          >
+            {{ 'studentKeys.stale.remove' | t }}
+          </generic-button>
+        </li>
+      }
+    </ul>
+  </section>
+}
 
+@if (view().main === 'on') {
   <section class="providers" aria-labelledby="student-keys-providers-title">
     <div class="section-head">
       <div>
