@@ -274,6 +274,7 @@
       }
       <div class="view-mode" [attr.inert]="view().busy ? '' : null">
         <generic-view-toggle
+          size="control"
           [mode]="mode()"
           (modeChange)="setMode($event)"
           [groupLabel]="'studentKeys.view.group' | t"
