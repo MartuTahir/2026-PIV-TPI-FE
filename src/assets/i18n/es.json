@@ -29085,6 +29085,31 @@
       "gradeLabel": "Nota",
       "studentSees": "La ve el alumno",
       "feedbackLabel": "Devolución"
+    },
+    "keyTerms": {
+      "open": "Ajustar términos clave",
+      "loading": "Cargando los términos clave…",
+      "ownHint": "Son los términos que guardaste para esta pregunta. Valen para todas sus entregas y quedan en el banco.",
+      "suggestedHint": "Son los términos que usó la corrección. Quitá los que no importan, agregá los que faltan y sus sinónimos: valen para todas las entregas de esta pregunta.",
+      "empty": "No hay términos. Agregá los que tiene que nombrar la respuesta.",
+      "listLabel": "Términos clave",
+      "synonymsLabel": "Sinónimos de {{ term }}",
+      "remove": "Quitar",
+      "removeTermLabel": "Quitar el término {{ term }}",
+      "removeSynonymLabel": "Quitar el sinónimo {{ synonym }} de {{ term }}",
+      "synonymLabel": "Sinónimo de {{ term }}",
+      "synonymPlaceholder": "Otra palabra que cuenta igual",
+      "addSynonym": "Agregar sinónimo",
+      "termLabel": "Nuevo término",
+      "termPlaceholder": "Ej.: interceptor",
+      "addTerm": "Agregar término",
+      "limit": "Llegaste al máximo de 50 términos.",
+      "errorTitle": "No se pudieron guardar los términos",
+      "apply": "Aplicar a todas las entregas",
+      "cancel": "Cancelar",
+      "readError": "No se pudieron leer los términos guardados. Podés editar los de la corrección.",
+      "saveError": "Revisá la conexión y volvé a intentarlo.",
+      "saved": "Términos guardados. {{ count }} entregas pendientes se vuelven a corregir con ellos."
     }
   },
   "roscoCreator": {
