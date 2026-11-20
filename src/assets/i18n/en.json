@@ -3938,7 +3938,9 @@
         "addMark": "Add a mark",
         "close": "Close the evidence panel",
         "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
-        "openHint": "The content of this event loads only when you ask for it."
+        "openHint": "The content of this event loads only when you ask for it.",
+        "back": "Back",
+        "backTo": "Back to {{ subject }}"
       },
       "signalsNote": "Signals guide the review; they do not prove misconduct.",
       "timeZone": "Local time · {{ zone }}",
@@ -4470,13 +4472,6 @@
           "noneHint": "Nothing was flagged automatically.",
           "goToEvent": "Go to the event in the sequence",
           "goToGap": "Go to the interval in the sequence"
-        },
-        "aiSpend": {
-          "label": "AI spend",
-          "value": "{{ tokens }} tokens",
-          "steps": "{{ steps }} steps",
-          "turns": "{{ steps }} steps · {{ used }} turns",
-          "turnsOf": "{{ steps }} steps · {{ used }} of {{ max }} turns"
         }
       },
       "trail": {

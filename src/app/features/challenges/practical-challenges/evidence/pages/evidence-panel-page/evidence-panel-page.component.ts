@@ -32,7 +32,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HttpGenericService } from '../../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { AiUsage, evidenceAiUsageEndpoint } from '../../data-access/evidence-ai-usage';
-import { aiSpend, turnQuestions } from '../../data-access/evidence-ai-spend';
+import { turnQuestions } from '../../data-access/evidence-ai-spend';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ReviewMarksService } from '../../data-access/review-marks.service';
 import { formatEvidenceTime } from '../../evidence-timestamps';
@@ -238,29 +238,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   [value]="durationValue()"
                   [hint]="durationHint()"
                 />
-                @if (spend(); as used) {
-                  <generic-stat
-                    class="stat stat--lime"
-                    icon="bot"
-                    data-testid="ai-spend"
-                    [label]="'evidencePanel.process.stats.aiSpend.label' | t"
-                    [value]="spendValue()"
-                    [hint]="spendHint()"
-                    [bar]="used.turnsPercent"
-                  />
-                } @else {
-                  <generic-stat
-                    class="stat stat--lime"
-                    icon="eye"
-                    [label]="'evidencePanel.process.stats.captures.label' | t"
-                    [value]="captureCount()"
-                    [of]="'evidencePanel.process.stats.captures.of' | t"
-                    [hint]="
-                      'evidencePanel.process.stats.captures.hint'
-                        | t: { count: signals().eventCount }
-                    "
-                  />
-                }
+                <generic-stat
+                  class="stat stat--lime"
+                  icon="eye"
+                  [label]="'evidencePanel.process.stats.captures.label' | t"
+                  [value]="captureCount()"
+                  [of]="'evidencePanel.process.stats.captures.of' | t"
+                  [hint]="
+                    'evidencePanel.process.stats.captures.hint' | t: { count: signals().eventCount }
+                  "
+                />
                 <generic-stat
                   class="stat stat--sky"
                   icon="folder"
@@ -348,6 +335,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   (loadMore)="loadNextPage()"
                   (retryPage)="loadNextPage(true)"
                   (detailRequested)="onDetailRequested($event)"
+                  (referenceRequested)="onTelemetryReference($event)"
                   (rowSelected)="onRowSelected()"
                   (detailClosed)="onDetailClosed()"
                   (detailRetry)="onDetailRetry()"
@@ -374,7 +362,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 tabindex="0"
               >
                 <header class="tab-intro">
-                  <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
+                  <h2 class="tpi-sr-only">{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
                   <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
                 </header>
                 @if (challengeInfoRequested()) {
@@ -400,7 +388,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               tabindex="0"
             >
               <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.similarity.title' | t }}</h2>
+                <h2 class="tpi-sr-only">{{ 'evidencePanel.tabs.similarity.title' | t }}</h2>
                 <p>{{ 'evidencePanel.tabs.similarity.description' | t }}</p>
               </header>
               @if (activeTab() === 'similarity') {
@@ -421,7 +409,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               tabindex="0"
             >
               <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.origin.title' | t }}</h2>
+                <h2 class="tpi-sr-only">{{ 'evidencePanel.tabs.origin.title' | t }}</h2>
                 <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
               </header>
               @if (activeTab() === 'origin') {
@@ -445,7 +433,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
             tabindex="0"
           >
             <header class="tab-intro">
-              <h2>{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
+              <h2 class="tpi-sr-only">{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
               <p>{{ 'evidencePanel.tabs.marks.description' | t }}</p>
             </header>
             @if (intentoId(); as marked) {
@@ -501,7 +489,14 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       font-family: var(--font-ui);
       font-size: var(--fs-h2);
     }
-    .tab-intro p,
+    /* The tab already names the panel: its title is only for screen readers, and the description is one
+       quiet line, so the panel starts close to the tabs. */
+    .tab-intro p {
+      margin: 0;
+      max-width: 90ch;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .tab-description {
       margin: var(--space-2) 0 0;
       max-width: 70ch;
@@ -626,7 +621,7 @@ export class EvidencePanelPageComponent {
   /** Only the signals worth a review: integrity and technical notes explain the evidence, they do not set priority. */
   readonly signals = computed(() => evidenceSignalSections(this.summary()?.flags ?? []).review);
   /**
-   * The AI usage read of the attempt: what the band spends and how the timeline names each turn. It
+   * The AI usage read of the attempt, to name each turn of the timeline by its question. It
    * follows the telemetry switch, like the other analytical reads of the panel.
    */
   private readonly aiUsage = inject(EVIDENCE_TELEMETRY_CONFIG).enabled
@@ -643,37 +638,8 @@ export class EvidencePanelPageComponent {
   private readonly aiUsageValue = computed(() =>
     this.aiUsage?.hasValue() ? (this.aiUsage.value() ?? null) : null,
   );
-  /** The AI spend of the attempt; null without AI activity or when the read failed. */
-  readonly spend = computed(() => aiSpend(this.aiUsageValue()));
   /** The question of each AI turn, by turn id, to name its row in the timeline. */
   readonly questions = computed(() => turnQuestions(this.aiUsageValue()));
-  readonly spendValue = computed(() => {
-    this.i18n.lang();
-    const used = this.spend();
-    return used
-      ? this.i18n.t('evidencePanel.process.stats.aiSpend.value', {
-          tokens: this.regionalFormat.number(used.tokens),
-        })
-      : '';
-  });
-  readonly spendHint = computed(() => {
-    this.i18n.lang();
-    const used = this.spend();
-    if (!used) return '';
-    if (used.turnsUsed === null) {
-      return this.i18n.t('evidencePanel.process.stats.aiSpend.steps', { steps: used.steps });
-    }
-    return used.turnsMax === null
-      ? this.i18n.t('evidencePanel.process.stats.aiSpend.turns', {
-          steps: used.steps,
-          used: used.turnsUsed,
-        })
-      : this.i18n.t('evidencePanel.process.stats.aiSpend.turnsOf', {
-          steps: used.steps,
-          used: used.turnsUsed,
-          max: used.turnsMax,
-        });
-  });
   readonly captureCount = computed(() => {
     const counts = this.summary()?.confidenceCounts;
     return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;

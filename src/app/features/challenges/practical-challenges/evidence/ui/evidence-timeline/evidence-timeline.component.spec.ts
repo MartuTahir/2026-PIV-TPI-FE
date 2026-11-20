@@ -1062,6 +1062,39 @@ describe('EvidenceTimelineComponent', () => {
     expect(text()).toContain('Ver detalle');
   });
 
+  it('follows a link of the open detail and offers to go back to where it came from', () => {
+    const turn = item({ eventId: 'evt-a', payloadAvailable: true });
+    const output = item({ eventId: 'evt-b', payloadAvailable: true });
+    render([turn, output]);
+    const requested: string[] = [];
+    const references: string[] = [];
+    component.detailRequested.subscribe(value => requested.push(value.eventId));
+    component.referenceRequested.subscribe(value => references.push(value));
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    expect(component.backTarget()).toBeNull();
+
+    component.openDetailById('evt-b');
+    fixture.componentRef.setInput('selectedItem', output);
+    fixture.detectChanges();
+    expect(requested).toEqual(['evt-b']);
+    expect(component.backTarget()).toEqual(turn);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="detail-back"]'),
+    ).not.toBeNull();
+
+    component.goBack();
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    expect(requested).toEqual(['evt-b', 'evt-a']);
+    expect(component.backTarget()).toBeNull();
+
+    component.openDetailById('evt-unloaded');
+    expect(references).toEqual(['evt-unloaded']);
+    component.openDetail(output);
+    expect(component.backTarget()).toBeNull();
+  });
+
   it('walks the sequence from the inspector, gaps included', () => {
     const first = item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' });
     const last = item({

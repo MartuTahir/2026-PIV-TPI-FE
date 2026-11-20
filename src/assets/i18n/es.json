@@ -3938,7 +3938,9 @@
         "addMark": "Agregar marca",
         "close": "Cerrar el panel de evidencia",
         "unavailable": "Este registro no guarda contenido para mostrar. Su tipo, su hora y su origen alcanzan para ubicarlo en la secuencia.",
-        "openHint": "El contenido de este evento se carga solo cuando lo pedís."
+        "openHint": "El contenido de este evento se carga solo cuando lo pedís.",
+        "back": "Volver",
+        "backTo": "Volver a {{ subject }}"
       },
       "signalsNote": "Las señales orientan la revisión; no prueban una conducta indebida.",
       "timeZone": "Horario local · {{ zone }}",
@@ -4470,13 +4472,6 @@
           "noneHint": "No hay puntos marcados automáticamente.",
           "goToEvent": "Ir al evento en la secuencia",
           "goToGap": "Ir al intervalo en la secuencia"
-        },
-        "aiSpend": {
-          "label": "Gasto de IA",
-          "value": "{{ tokens }} tokens",
-          "steps": "{{ steps }} pasos",
-          "turns": "{{ steps }} pasos · {{ used }} turnos",
-          "turnsOf": "{{ steps }} pasos · {{ used }} de {{ max }} turnos"
         }
       },
       "trail": {

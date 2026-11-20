@@ -253,7 +253,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         }
         @case ('ready') {
           @if (attemptId() && turnId()) {
-            <app-evidence-ai-turn [attemptId]="attemptId() ?? ''" [turnId]="turnId() ?? ''" />
+            <app-evidence-ai-turn
+              [attemptId]="attemptId() ?? ''"
+              [turnId]="turnId() ?? ''"
+              (eventSelected)="eventSelected.emit($event)"
+            />
             <generic-disclosure
               density="compact"
               [title]="'evidencePanel.detail.turnRequest.title' | t"

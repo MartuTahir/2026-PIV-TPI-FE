@@ -377,10 +377,9 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       }
 
       /* The evidence of an attempt (process, panels side by side, the chart of the code) reads better
-         across the whole screen than in the reading width. Only the width. */
+         wider than the reading width: most of the screen, never narrower than the usual width. */
       .content:has(app-evidence-panel-page) {
-        max-width: none;
-        margin-inline: 0;
+        max-width: max(1600px, 92%);
       }
 
       /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its

@@ -569,6 +569,23 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             @if (inspectedItem(); as item) {
               <header class="timeline__detail-head">
                 <div class="timeline__detail-heading">
+                  @if (backTarget(); as back) {
+                    <div class="timeline__detail-back">
+                      <generic-button
+                        variant="quiet"
+                        size="sm"
+                        data-testid="detail-back"
+                        [ariaLabel]="
+                          'evidencePanel.timeline.inspector.backTo'
+                            | t: { subject: rowSubject(back) }
+                        "
+                        (click)="goBack()"
+                      >
+                        <generic-icon name="arrow-left" [size]="16" />
+                        {{ 'evidencePanel.timeline.inspector.back' | t }}
+                      </generic-button>
+                    </div>
+                  }
                   <p class="timeline__detail-kind">
                     <span
                       class="timeline__symbol timeline__symbol--small"
@@ -1239,6 +1256,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         gap: var(--space-2);
         min-width: 0;
       }
+      .timeline__detail-back {
+        justify-self: start;
+      }
       .timeline__detail-kind,
       .timeline__detail-meta {
         display: flex;
@@ -1763,10 +1783,41 @@ export class EvidenceTimelineComponent {
   /** Emitted when the professor retries a failed detail read. */
   readonly detailRetry = output<void>();
 
+  /** Emitted with an event a link of the open detail points at when it is not among the loaded rows. */
+  readonly referenceRequested = output<string>();
+
   private readonly detailPane = viewChild<ElementRef<HTMLElement>>('detailPane');
   private detailTrigger: HTMLElement | null = null;
 
+  /**
+   * The details opened from a link of another detail, oldest first: each step remembers the fact it left
+   * and the event it went to, so the inspector can offer to go back while it still shows that event.
+   */
+  private readonly detailTrail = signal<
+    readonly { readonly from: TimelineItem; readonly to: string }[]
+  >([]);
+
+  /** The fact to go back to: the one the inspector left by a link, while it shows where the link went. */
+  readonly backTarget = computed<TimelineItem | null>(() => {
+    const last = this.detailTrail().at(-1);
+    return last && this.inspectedItem()?.eventId === last.to ? last.from : null;
+  });
+
+  /** Opens the detail of a fact the professor picked: a new start, so nothing is left to go back to. */
   openDetail(item: TimelineItem): void {
+    this.detailTrail.set([]);
+    this.showDetail(item);
+  }
+
+  /** Goes back to the fact the open detail was reached from. */
+  goBack(): void {
+    const last = this.detailTrail().at(-1);
+    if (!last) return;
+    this.detailTrail.update(trail => trail.slice(0, -1));
+    this.showDetail(last.from);
+  }
+
+  private showDetail(item: TimelineItem): void {
     this.detailTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const index = this.rows().findIndex(
@@ -1776,15 +1827,27 @@ export class EvidenceTimelineComponent {
     this.detailRequested.emit(item);
   }
 
-  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  /**
+   * Opens the event a link of the open detail points at, remembering the fact it leaves so the inspector
+   * offers to go back. An event that is not loaded is asked to the page, which finds it in the process.
+   */
   openDetailById(eventId: string): void {
+    const from = this.inspectedItem();
+    if (from && from.eventId !== eventId) {
+      this.detailTrail.update(trail => [...trail, { from, to: eventId }]);
+    }
     const target = this.items().find(entry => entry.eventId === eventId);
-    if (target) this.openDetail(target);
+    if (target) {
+      this.showDetail(target);
+    } else {
+      this.referenceRequested.emit(eventId);
+    }
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */
   closeInspector(): void {
     this.selectedTimelineRow.set(null);
+    this.detailTrail.set([]);
     this.closeDetail();
   }
 

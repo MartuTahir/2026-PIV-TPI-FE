@@ -3938,7 +3938,9 @@
         "addMark": "Adicionar marca",
         "close": "Fechar o painel de evidências",
         "unavailable": "Este registro não guarda conteúdo para exibir. Seu tipo, sua hora e sua origem bastam para situá-lo na sequência.",
-        "openHint": "O conteúdo deste evento é carregado somente quando você o solicita."
+        "openHint": "O conteúdo deste evento é carregado somente quando você o solicita.",
+        "back": "Voltar",
+        "backTo": "Voltar para {{ subject }}"
       },
       "signalsNote": "Os sinais orientam a revisão; não provam uma conduta indevida.",
       "timeZone": "Hora local · {{ zone }}",
@@ -4470,13 +4472,6 @@
           "noneHint": "Não há pontos marcados automaticamente.",
           "goToEvent": "Ir para o evento na sequência",
           "goToGap": "Ir para o intervalo na sequência"
-        },
-        "aiSpend": {
-          "label": "Gasto de IA",
-          "value": "{{ tokens }} tokens",
-          "steps": "{{ steps }} passos",
-          "turns": "{{ steps }} passos · {{ used }} turnos",
-          "turnsOf": "{{ steps }} passos · {{ used }} de {{ max }} turnos"
         }
       },
       "trail": {
