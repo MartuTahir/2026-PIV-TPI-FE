@@ -4,6 +4,7 @@ import { NB, dd, key } from './hex-math';
 import { hexTerrainCanStep } from './hex-terrain-data';
 import type { Section } from './world-types';
 import { JAPAN_KIT } from './japan-kit';
+import { WORLD_BIOMES } from './world-gen';
 
 function section(count: number, biome: Section['biome'] = 'japan'): Section {
   return {
@@ -26,7 +27,7 @@ function section(count: number, biome: Section['biome'] = 'japan'): Section {
 }
 
 describe('organic hex worlds', () => {
-  it.each(['japan', 'snow', 'lava'] as const)(
+  it.each(WORLD_BIOMES)(
     'preserves content and connects the terrain in %s',
     biome => {
       for (const count of [1, 5, 10, 50, 100, 200]) {
@@ -88,23 +89,23 @@ describe('organic hex worlds', () => {
     expect(worlds[0].tiles).not.toEqual(worlds[1].tiles);
     expect(worlds[1].tiles).not.toEqual(worlds[2].tiles);
   });
-  it('is repeatable, grows without moving nodes, and preserves assignments during removals', () => {
-    const a = genOrganicSectionWorld(section(10), 'course'),
-      b = genOrganicSectionWorld(section(100), 'course');
+  it.each(WORLD_BIOMES)('preserves stable node assignments while editing %s', biome => {
+    const a = genOrganicSectionWorld(section(10, biome), 'course'),
+      b = genOrganicSectionWorld(section(100, biome), 'course');
     for (const p of a.modules.filter(m => !m.moduleId.startsWith('__'))) {
       const n = b.modules.find(n => n.moduleId === p.moduleId)!;
       expect([n.q, n.r]).toEqual([p.q, p.r]);
     }
-    const reduced = section(100);
+    const reduced = section(100, biome);
     reduced.modules.splice(3, 4);
     const c = genOrganicSectionWorld(reduced, 'course', { previous: b });
     for (const p of c.modules.filter(m => !m.moduleId.startsWith('__'))) {
       const n = b.modules.find(n => n.moduleId === p.moduleId)!;
       expect([n.q, n.r]).toEqual([p.q, p.r]);
     }
-    expect(genOrganicSectionWorld(section(10), 'course')).toEqual(a);
-    expect(genOrganicSectionWorld(section(10), 'course', { seed: 'another' }).tiles).not.toEqual(
-      a.tiles,
-    );
+    expect(genOrganicSectionWorld(section(10, biome), 'course')).toEqual(a);
+    expect(
+      genOrganicSectionWorld(section(10, biome), 'course', { seed: 'another' }).tiles,
+    ).not.toEqual(a.tiles);
   });
 });

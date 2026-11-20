@@ -5,6 +5,23 @@ import { key } from '../domain/world-gen/hex-math';
 import { hexTerrainHeight, hexTerrainIndex } from '../domain/world-gen/hex-terrain-data';
 import type { WorldLayout } from '../domain/world-gen/world-gen';
 import { geometryBatchSignature } from './static-mesh-batching';
+import type { Biome } from '../domain/world-gen/world-types';
+
+export const HEX_TERRAIN_PALETTES: Record<
+  Biome,
+  { land: number; rock: number; path: number; garden: number }
+> = {
+  meadow: { land: 0x83a760, rock: 0x78836b, path: 0xcdbd98, garden: 0x709354 },
+  desert: { land: 0xd7b879, rock: 0x94734d, path: 0xefe0b2, garden: 0xc89f65 },
+  japan: { land: 0x8ba471, rock: 0x7e8974, path: 0xded5bf, garden: 0x779865 },
+  snow: { land: 0xe4eef1, rock: 0x94afbd, path: 0xb7ced9, garden: 0xc6dce4 },
+  lava: { land: 0x494449, rock: 0x302c32, path: 0x81716c, garden: 0x655451 },
+  space: { land: 0x868b99, rock: 0x414958, path: 0xb5becb, garden: 0x606878 },
+  zombie: { land: 0x5d634f, rock: 0x42483e, path: 0x959380, garden: 0x72805a },
+  cemetery: { land: 0x5b6152, rock: 0x383d3c, path: 0x867e70, garden: 0x454d44 },
+  cyberpunk: { land: 0x293445, rock: 0x192431, path: 0x58647a, garden: 0x3b3d57 },
+  pirate: { land: 0xcabf83, rock: 0x7a8064, path: 0x9c7950, garden: 0x8caa6a },
+};
 
 export interface BuiltHexTerrain {
   group: THREE.Group;
@@ -28,7 +45,11 @@ export async function buildHexTerrain(
   sx: number,
   sz: number,
   load: (model: string) => Promise<THREE.Group>,
-  prepare: (group: THREE.Group, kind: 'land' | 'road' | 'water' | 'ice', model: string) => void,
+  prepare: (
+    group: THREE.Group,
+    kind: 'land' | 'road' | 'water' | 'ice' | 'garden',
+    model: string,
+  ) => void,
 ): Promise<BuiltHexTerrain> {
   const terrain = layout.terrain;
   if (!terrain) throw new Error('Hex terrain data is required');
@@ -54,7 +75,7 @@ export async function buildHexTerrain(
     const templates = new Map<string, THREE.Group>();
     const template = async (
       model: string,
-      kind: 'land' | 'road' | 'water' | 'ice',
+      kind: 'land' | 'road' | 'water' | 'ice' | 'garden',
     ): Promise<THREE.Group> => {
       const k = `${model}:${kind}`,
         hit = templates.get(k);
@@ -94,7 +115,7 @@ export async function buildHexTerrain(
       6,
     );
     const pillarMaterial = new THREE.MeshStandardMaterial({
-      color: terrain.style === 'lava' ? 0x484347 : terrain.style === 'snow' ? 0x788b9d : 0x758576,
+      color: HEX_TERRAIN_PALETTES[terrain.style].rock,
       roughness: 1,
       flatShading: true,
     });
@@ -118,7 +139,7 @@ export async function buildHexTerrain(
     group.add(pillars);
     for (const cell of terrain.cells) {
       if (layout.roads.some(r => r.q === cell.q && r.r === cell.r)) continue;
-      const kind = cell.surface === 'water' ? 'water' : cell.surface === 'ice' ? 'ice' : 'land';
+      const kind = cell.surface === 'land' ? 'land' : cell.surface;
       const model = kind === 'water' ? water : grass,
         root = (await template(model, kind)).clone(true);
       root.position.set(
@@ -199,7 +220,7 @@ export async function buildHexTerrain(
     }
     const stepGeometry = new THREE.BoxGeometry(1, 1, 1),
       stepMaterial = new THREE.MeshStandardMaterial({
-        color: terrain.style === 'snow' ? 0xd4e5ea : terrain.style === 'lava' ? 0x958278 : 0xd8d2be,
+        color: HEX_TERRAIN_PALETTES[terrain.style].path,
         roughness: 1,
       });
     ownedGeometries.add(stepGeometry);

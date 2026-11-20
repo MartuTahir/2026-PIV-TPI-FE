@@ -15,7 +15,13 @@ import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scen
 import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import { buildCityTerrain, cityGroundHeight } from './city-terrain';
-import { buildHexTerrain, organicGroundHeight, type BuiltHexTerrain } from './hex-terrain';
+import {
+  buildHexTerrain,
+  organicGroundHeight,
+  HEX_TERRAIN_PALETTES,
+  type BuiltHexTerrain,
+} from './hex-terrain';
+import { buildingCollider, isBuildingModel } from './building-collider';
 import { hexTerrainCanStep } from '../domain/world-gen/hex-terrain-data';
 import { cityCanStep } from '../domain/world-gen/city-world';
 import { batchCityDecor } from './city-decor';
@@ -121,7 +127,12 @@ import {
 } from '../domain/world-gen/zombie-assets';
 import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
-import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
+import {
+  insideAny,
+  obstacleDistance,
+  standSpot,
+  type GroundPoint,
+} from '../domain/world-gen/stand-spot';
 import { buildNeonOutlines } from './cyberpunk-neon';
 import {
   buildCyberpunkArchitectureFx,
@@ -2697,12 +2708,7 @@ export class World3dService {
     const style = BIOME_STYLE[this.biome];
 
     if (layout.terrain) {
-      const palettes = {
-        japan: { land: 0x8ba471, rock: 0x7e8974, path: 0xded5bf },
-        snow: { land: 0xe4eef1, rock: 0x94afbd, path: 0xb7ced9 },
-        lava: { land: 0x494449, rock: 0x302c32, path: 0x81716c },
-      };
-      const palette = palettes[layout.terrain.style];
+      const palette = HEX_TERRAIN_PALETTES[layout.terrain.style];
       this.originalHexTerrain = await buildHexTerrain(
         layout,
         this.sx,
@@ -2711,11 +2717,13 @@ export class World3dService {
         (root, kind) => {
           if (kind === 'water') {
             if (lava) this.magma(root);
+            else if (space) this.starryVoid(root);
+            else if (cyber) this.neon(root, style.water, CYBER_NEON.waterGlow, 0.32);
             else this.sand(root, style.water, false);
           } else
             trailRoad(
               root,
-              kind === 'ice' ? 0x90c5d8 : palette.land,
+              kind === 'ice' ? 0x90c5d8 : kind === 'garden' ? palette.garden : palette.land,
               kind === 'road' ? palette.path : kind === 'ice' ? 0x6799b7 : palette.rock,
               true,
               true,
@@ -2867,6 +2875,7 @@ export class World3dService {
         ax: (q, r) => this.ax(q, r),
         radius: this.sz / 1.5,
         tileTop: this.tileTop,
+        groundHeight: (x, z) => this.groundY(x, z),
       });
       this.neonGlow = neon.glow;
       this.neonObjs = neon.objs;
@@ -2920,7 +2929,7 @@ export class World3dService {
       m.position.y += this.groundY(x, z);
       shadowed(m);
       this.scene.add(m);
-      this.colliders.push({ x, z, r: rad });
+      this.colliders.push(layout.terrain ? buildingCollider(m, rad) : { x, z, r: rad });
       if (snow) snowStructures.push(m);
       return m;
     };
@@ -2999,7 +3008,9 @@ export class World3dService {
         architecturePlacements.push({ model: m.model, object: g });
       }
       if (!m.moduleId.startsWith('__flag')) {
-        this.colliders.push({ x, z, r: this.sx * 0.42 });
+        this.colliders.push(
+          layout.terrain ? buildingCollider(g, this.sx * 0.42) : { x, z, r: this.sx * 0.42 },
+        );
         // Market and Biblioteca live in the start stretch: never fogged
         if (!m.moduleId.startsWith('__')) this.groupAdd(m.moduleId, g);
       }
@@ -3056,6 +3067,8 @@ export class World3dService {
         prop.position.y += this.groundY(px, pz);
         shadowed(prop);
         this.scene.add(prop);
+        if (layout.terrain && isBuildingModel(x.model))
+          this.colliders.push(buildingCollider(prop, this.sx * 0.42));
         this.groupAdd(x.moduleId, prop);
         continue;
       }
@@ -3079,7 +3092,9 @@ export class World3dService {
       g.traverse(o => {
         if (o.name.toLowerCase().includes('fan')) this.spinners.push(o);
       });
-      this.colliders.push({ x: px, z: pz, r: this.sx * 0.42 });
+      this.colliders.push(
+        layout.terrain ? buildingCollider(g, this.sx * 0.42) : { x: px, z: pz, r: this.sx * 0.42 },
+      );
       this.groupAdd(x.moduleId, g);
 
       const spr = new THREE.Sprite(
@@ -3171,6 +3186,8 @@ export class World3dService {
       g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
+      if (layout.terrain && isBuildingModel(d.model))
+        this.colliders.push(buildingCollider(g, this.sx * 0.42));
       if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
@@ -3853,12 +3870,24 @@ export class World3dService {
     const char = ctl?.char;
     if (!ctl || !char) return { x, z };
     const from = { x: char.position.x, z: char.position.z };
-    return (
-      standSpot({ x, z }, ring, from, p => {
+    for (let extra = 0; extra <= this.sx * 2; extra += this.sx * 0.25) {
+      const spot = standSpot({ x, z }, ring + extra, from, p => {
         if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
         return !insideAny(p, this.colliders, this.charPad());
-      }) ?? { x, z }
-    );
+      });
+      if (spot) return spot;
+    }
+    return { x, z };
+  }
+
+  /** Reach a large building from its wall, without having to enter its footprint. */
+  private interactionDistance(from: GroundPoint, x: number, z: number): number {
+    const centerDistance = Math.hypot(from.x - x, from.z - z);
+    if (!this.layout?.terrain) return centerDistance;
+    const obstacle = this.colliders.find(c => c.bounds && Math.hypot(c.x - x, c.z - z) < 0.01);
+    return obstacle
+      ? Math.min(centerDistance, obstacleDistance(from, obstacle) + this.sx * 0.42)
+      : centerDistance;
   }
 
   /**
@@ -3884,7 +3913,21 @@ export class World3dService {
         return insideAny({ x, z }, this.colliders, this.charPad());
       },
       canStep: (a, b) => {
-        if (this.layout?.terrain) return hexTerrainCanStep(this.layout.terrain, a, b);
+        if (this.layout?.terrain) {
+          if (!hexTerrainCanStep(this.layout.terrain, a, b)) return false;
+          const [ax, az] = this.ax(a.q, a.r),
+            [bx, bz] = this.ax(b.q, b.r);
+          for (let i = 1; i <= 3; i++)
+            if (
+              insideAny(
+                { x: ax + ((bx - ax) * i) / 4, z: az + ((bz - az) * i) / 4 },
+                this.colliders,
+                this.charPad(),
+              )
+            )
+              return false;
+          return true;
+        }
         return !this.layout?.city || cityCanStep(a, b);
       },
     });
@@ -4846,7 +4889,7 @@ export class World3dService {
       for (const x of layout.attachments) {
         if (layout.annexesByNpc || !this.callbacks?.isOpenNode(fogNodeOf(x, x.moduleId))) continue;
         const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
-        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        const d = this.interactionDistance(char.position, px, pz);
         if (d < bd) {
           bd = d;
           bestAttachment = x;
@@ -4865,7 +4908,7 @@ export class World3dService {
         if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenNode(m.moduleId)) continue;
         if (this.isNpcChallenge(m)) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
-        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        const d = this.interactionDistance(char.position, px, pz);
         if (d < td) {
           td = d;
           bestTower = m;
@@ -4883,7 +4926,7 @@ export class World3dService {
       for (const m of layout.modules) {
         if (!m.moduleId.startsWith('__market')) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
-        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        const d = this.interactionDistance(char.position, px, pz);
         if (d < md) {
           md = d;
           bestMarket = m;
@@ -5016,7 +5059,7 @@ export class World3dService {
       }
 
       // Final castle
-      const dc2 = Math.hypot(char.position.x - this.castleXZ.x, char.position.z - this.castleXZ.z);
+      const dc2 = this.interactionDistance(char.position, this.castleXZ.x, this.castleXZ.z);
       const isAtCastle = dc2 < 4.4;
       if (isAtCastle !== this.lastAtCastle) {
         this.lastAtCastle = isAtCastle;

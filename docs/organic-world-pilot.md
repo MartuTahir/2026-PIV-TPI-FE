@@ -1,10 +1,18 @@
-# Organic hex world pilot
+# Organic hex worlds
 
 The opt-in development viewer uses the real `World3dService`, original beveled hex assets,
-character controller and biome models. Its lesson data is a fixture. The pilot covers Japan,
-snow and lava. The normal course world route also selects this generator for those three biomes;
-the other seven biomes retain their current city generator. No special preview URL or query is
-required when opening a Japan, snow or lava course world.
+character controller and biome models. Its lesson data is a fixture. The normal course world route
+uses organic generation for all ten biomes: meadow, desert, Japan, snow, lava, space, zombie,
+cemetery, cyberpunk and pirate. No special preview URL or query is required.
+
+Each biome has its own scene footprints, ground palette, elevations and feature areas: clearings
+and orchards, oases and dune camps, temple gardens, frozen lakes, volcanic pools, lunar craters,
+overgrown yards, crypt gardens, neon plazas and tidal lagoons. Original biome models and effects
+remain in use. Terrain keeps the original beveled hex assets.
+
+Buildings use measured, rotated footprints for movement, route planning and interaction distances.
+Decorative houses are solid too; torii gates and open arches remain passages. Roofs no longer rely
+on a small fixed collision circle. The original circular obstacles remain supported for other props.
 
 ## Local viewer
 
@@ -59,7 +67,7 @@ The local edge exposes it through the existing public port:
 
 `http://localhost:7242/world-pilot/japan?layout=organic&biome=japan&nodes=10`
 
-Use `biome=snow` or `biome=lava`, and `nodes=100` for the large examples. Movement and camera
+Use any biome name above and `nodes=100` for the large examples. Movement and camera
 controls come from the game. The caption identifies the fixture and node count.
 
 `WORLD_PILOT_PORT` configures the internal server (default 5191). `WORLD_PILOT_HOST` defaults
@@ -87,11 +95,13 @@ determinism, growth and removals. Controller checks walk the approaches of eleva
 
 ```powershell
 $env:WORLD_QA_LAYOUT='organic'
-$env:WORLD_QA_BIOMES='japan,snow,lava'
+$env:WORLD_QA_BIOMES='meadow,desert,japan,snow,lava,space,zombie,cemetery,cyberpunk,pirate'
 $env:WORLD_QA_COUNTS='10,100'
 $env:WORLD_QA_OUTPUT='test-results/organic-pilot'
+$env:WORLD_QA_BASE_URL='http://localhost:7242/world-pilot/'
 node scripts/3d/check-world-environment.mjs
 ```
 
-This creates desktop, overview and mobile captures with a JSON report of movement, water coverage,
-rendering and browser errors. Captures live in the ignored `test-results/organic-pilot/` folder.
+This creates desktop, overview and mobile captures with a JSON report of movement, measured building
+collisions, water coverage, rendering and browser errors. Without `WORLD_QA_BASE_URL`, the check
+starts an isolated viewer. Captures live in the ignored `test-results/organic-pilot/` folder.

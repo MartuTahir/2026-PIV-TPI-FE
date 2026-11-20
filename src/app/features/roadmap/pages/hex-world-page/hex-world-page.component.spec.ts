@@ -48,6 +48,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { tooltipOf } from '../../../../testing/tooltip.testing';
+import { WORLD_BIOMES } from '../../domain/world-gen/world-gen';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -424,7 +425,7 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
-  it.each(['japan', 'snow', 'lava'] as const)(
+  it.each(WORLD_BIOMES)(
     'loads the organic hex terrain in the actual %s course world',
     async biome => {
       const { fixture, init } = await mountStudentWorld(() => Promise.resolve(), 'student', {

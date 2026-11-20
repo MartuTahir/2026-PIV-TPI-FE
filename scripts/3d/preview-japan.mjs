@@ -35,7 +35,7 @@ export async function createJapanPreviewServer(
   });
   server.middlewares.use('/japan', async (request, response) => {
     const parameters = new URL(request.url, 'http://preview.invalid').searchParams;
-    const pilot = parameters.get('layout') === 'organic' || base === '/world-pilot/';
+    const pilot = parameters.get('layout') !== 'city';
     const requestedNodes = Number(parameters.get('nodes'));
     const nodes =
       Number.isFinite(requestedNodes) && requestedNodes > 0
@@ -43,7 +43,18 @@ export async function createJapanPreviewServer(
         : pilot
           ? 10
           : 1;
-    const names = { japan: 'Japón', snow: 'Hielo', lava: 'Lava' };
+    const names = {
+      meadow: 'Pradera',
+      desert: 'Desierto',
+      japan: 'Japón',
+      snow: 'Hielo',
+      lava: 'Lava',
+      space: 'Espacio',
+      zombie: 'Zombi',
+      cemetery: 'Cementerio',
+      cyberpunk: 'Cyberpunk',
+      pirate: 'Pirata',
+    };
     const title = pilot
       ? `${names[parameters.get('biome')] ?? 'Japón'} · ${nodes} nodos · Piloto`
       : 'Japón · Escenario real';

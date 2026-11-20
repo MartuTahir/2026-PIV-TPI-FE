@@ -5,12 +5,9 @@ import { AvatarDancePlayback } from '../../harbor/data-access/avatar-dance-playb
 import type { AvatarBuild } from './avatar-modular.service';
 import type { View } from './camera-controller';
 import type { Avatar } from '../domain/world-gen/world-gen';
+import { pushOutside, type GroundCircle } from '../domain/world-gen/stand-spot';
 
-export interface Collider {
-  x: number;
-  z: number;
-  r: number;
-}
+export type Collider = GroundCircle;
 
 export interface FogFrontier {
   x: number;
@@ -368,17 +365,7 @@ export class CharacterController {
       if (!this.mixer) char.position.y = 0;
     }
 
-    // Circular obstacle collisions
-    for (const c of colliders) {
-      const dx = char.position.x - c.x;
-      const dz = char.position.z - c.z;
-      const d = Math.hypot(dx, dz);
-      const min = c.r + this.sx * 0.25;
-      if (d > 0.001 && d < min) {
-        char.position.x = c.x + (dx / d) * min;
-        char.position.z = c.z + (dz / d) * min;
-      }
-    }
+    for (const c of colliders) pushOutside(char.position, c, this.sx * 0.25);
 
     // Island boundary clamp
     const dc = Math.hypot(char.position.x, char.position.z);

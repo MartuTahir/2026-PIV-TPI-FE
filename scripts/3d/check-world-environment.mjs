@@ -10,7 +10,10 @@ const biomes = (
   process.env.WORLD_QA_BIOMES ??
   'japan,pirate,meadow,snow,desert,lava,cemetery,zombie,cyberpunk,space'
 ).split(',');
-const server = await createJapanPreviewServer(0, 'node_modules/.cache/world-environment-browser');
+const server = process.env.WORLD_QA_BASE_URL
+  ? null
+  : await createJapanPreviewServer(0, 'node_modules/.cache/world-environment-browser');
+const baseURL = process.env.WORLD_QA_BASE_URL ?? server.resolvedUrls.local[0];
 let browser;
 const reports = [];
 try {
@@ -29,7 +32,8 @@ try {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
       });
       await page.goto(
-        `${server.resolvedUrls.local[0]}japan?biome=${biome}&nodes=${count}&layout=${process.env.WORLD_QA_LAYOUT ?? 'city'}`,
+        `${baseURL}japan?biome=${biome}&nodes=${count}&layout=${process.env.WORLD_QA_LAYOUT ?? 'organic'}`,
+        { waitUntil: 'commit', timeout: 120000 },
       );
       await page.waitForFunction(() => window.japanPreview?.ready, {}, { timeout: 240_000 });
       const navigation = await page.evaluate(() => {
@@ -57,7 +61,10 @@ try {
                 )
                 .sort((a, b) => a.q - b.q || a.r - b.r)[0]
             : { q: m.q, r: m.r - 1 };
-          const [x, z] = world.ax(door.q, door.r);
+          const [dx, dz] = world.ax(door.q, door.r);
+          const { x, z } = layout.terrain
+            ? (world.nodeSpot(m.moduleId) ?? { x: dx, z: dz })
+            : { x: dx, z: dz };
           world.walkTo(x, z);
           for (let frame = 0; frame < 6000; frame++)
             ctl.update(0.05, frame * 0.05, 0, false, world.colliders, world.walk, 10000, null);
@@ -71,6 +78,32 @@ try {
         assert.ok(goal.distance < 0.3, `${biome} (${count}): walk to building (${goal.distance})`);
         assert.ok(goal.heightError < 0.1, `${biome}: terrain height`);
       }
+      const collisions = await page.evaluate(() => {
+        const { world } = window.japanPreview;
+        const ctl = world.charController;
+        const boxes = world.colliders.filter(c => c.bounds);
+        return [boxes[0], ...boxes.slice(-3)].filter(Boolean).map(c => {
+          const b = c.bounds,
+            yaw = b.yaw ?? 0,
+            cos = Math.cos(yaw),
+            sin = Math.sin(yaw);
+          const localZ = (b.minZ + b.maxZ) / 2;
+          const at = x => ({ x: c.x + x * cos + localZ * sin, z: c.z - x * sin + localZ * cos });
+          const start = at(b.minX - world.sx * 0.25 - 0.2),
+            target = at(b.maxX + 1);
+          ctl.stopMovement();
+          ctl.char.position.set(start.x, world.groundY(start.x, start.z), start.z);
+          ctl.setTarget(target.x, target.z);
+          for (let frame = 0; frame < 90; frame++)
+            ctl.update(0.05, frame * 0.05, 0, false, [c], world.walk, 10000, null);
+          const localX = (ctl.char.position.x - c.x) * cos - (ctl.char.position.z - c.z) * sin;
+          ctl.stopMovement();
+          return { localX, wall: b.minX, blocked: localX <= b.minX - world.sx * 0.25 + 0.01 };
+        });
+      });
+      assert.ok(collisions.length > 0, `${biome}: measured building colliders`);
+      for (const collision of collisions)
+        assert.ok(collision.blocked, `${biome}: walked through building`);
       const samples = [];
       for (const [name, fraction] of [
         ['start', 0],
@@ -167,7 +200,7 @@ try {
       });
       assert.ok(Math.abs(renderer.mobileAspect - 390 / 844) < 0.001);
       assert.deepEqual(errors, [], `${biome} browser errors`);
-      reports.push({ biome, nodes: count, navigation, samples, renderer, errors });
+      reports.push({ biome, nodes: count, navigation, collisions, samples, renderer, errors });
       await writeFile(
         resolve(output, 'verification.json'),
         JSON.stringify(reports, null, 2) + '\n',
@@ -179,5 +212,5 @@ try {
   }
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

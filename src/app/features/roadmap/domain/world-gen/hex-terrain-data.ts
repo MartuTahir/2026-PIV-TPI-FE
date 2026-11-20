@@ -1,6 +1,7 @@
 import { NB, dd, key, type TileRef } from './hex-math';
+import type { Biome } from './world-types';
 
-export type OrganicBiome = 'japan' | 'snow' | 'lava';
+export type OrganicBiome = Biome;
 export interface HexTerrainCell extends TileRef {
   elevation: number;
   surface: 'land' | 'garden' | 'ice' | 'water';

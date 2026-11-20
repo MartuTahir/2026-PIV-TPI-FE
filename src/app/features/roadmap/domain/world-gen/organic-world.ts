@@ -10,7 +10,164 @@ interface ScenePattern {
   lots: readonly TileRef[];
   radius: number;
 }
+const scene = (kind: string, radius: number, lots: readonly [number, number][]): ScenePattern => ({
+  kind,
+  radius,
+  lots: lots.map(([q, r]) => ({ q, r })),
+});
 const PATTERNS: Record<OrganicBiome, readonly ScenePattern[]> = {
+  meadow: [
+    scene('forest-glade', 6, [
+      [-3, 1],
+      [2, -2],
+      [1, 3],
+    ]),
+    scene('lakeside-orchard', 7, [
+      [-4, 0],
+      [2, 3],
+    ]),
+    scene('hill-market', 5, [
+      [-2, -1],
+      [3, -2],
+      [0, 3],
+      [-4, 3],
+    ]),
+    scene('harvest-clearing', 6, [
+      [0, -3],
+      [3, 1],
+      [-3, 2],
+    ]),
+  ],
+  desert: [
+    scene('oasis', 7, [
+      [-4, 2],
+      [3, 0],
+    ]),
+    scene('bazaar', 5, [
+      [-3, 0],
+      [0, -2],
+      [3, -1],
+      [0, 3],
+    ]),
+    scene('dune-camp', 6, [
+      [-3, 3],
+      [1, 0],
+      [2, -4],
+    ]),
+    scene('buried-ruins', 6, [
+      [-4, 1],
+      [2, 2],
+      [1, -3],
+    ]),
+  ],
+  space: [
+    scene('lunar-crater', 7, [
+      [-4, 1],
+      [3, 2],
+    ]),
+    scene('radar-base', 5, [
+      [-2, 0],
+      [2, -3],
+      [1, 3],
+    ]),
+    scene('solar-field', 6, [
+      [-3, -1],
+      [0, 3],
+      [4, -2],
+    ]),
+    scene('moon-ridge', 6, [
+      [-3, 2],
+      [2, 1],
+      [1, -4],
+    ]),
+  ],
+  zombie: [
+    scene('overgrown-square', 6, [
+      [-3, 1],
+      [1, -3],
+      [3, 0],
+    ]),
+    scene('abandoned-yard', 7, [
+      [-4, 0],
+      [3, 2],
+    ]),
+    scene('survivor-camp', 5, [
+      [-2, -1],
+      [2, 0],
+      [0, 3],
+      [-4, 3],
+    ]),
+    scene('wreckage-alley', 6, [
+      [-3, 0],
+      [1, -3],
+      [2, 3],
+    ]),
+  ],
+  cemetery: [
+    scene('crypt-garden', 6, [
+      [-3, 2],
+      [2, 0],
+      [1, -4],
+    ]),
+    scene('willow-pond', 7, [
+      [-4, 1],
+      [3, -1],
+    ]),
+    scene('graveyard-court', 5, [
+      [-2, -1],
+      [2, -2],
+      [0, 3],
+    ]),
+    scene('chapel-hill', 6, [
+      [-3, 0],
+      [1, 3],
+      [3, -3],
+    ]),
+  ],
+  cyberpunk: [
+    scene('neon-plaza', 6, [
+      [-3, 1],
+      [2, -2],
+      [1, 3],
+    ]),
+    scene('industrial-yard', 7, [
+      [-4, 0],
+      [3, 1],
+    ]),
+    scene('arcade-alley', 5, [
+      [-3, 0],
+      [0, -3],
+      [3, -1],
+      [0, 3],
+    ]),
+    scene('skyline-terrace', 6, [
+      [-3, 2],
+      [1, -3],
+      [3, 0],
+    ]),
+  ],
+  pirate: [
+    scene('tidal-lagoon', 7, [
+      [-4, 1],
+      [3, 2],
+    ]),
+    scene('palm-cove', 6, [
+      [-3, 0],
+      [1, -3],
+      [2, 3],
+    ]),
+    scene('smugglers-market', 5, [
+      [-2, -1],
+      [2, 0],
+      [0, 3],
+      [-4, 3],
+    ]),
+    scene('lookout-bluff', 6, [
+      [-3, 2],
+      [2, 1],
+      [1, -4],
+    ]),
+  ],
   japan: [
     {
       kind: 'courtyard',
@@ -137,9 +294,7 @@ export function genOrganicSectionWorld(
   options: { seed?: string; previous?: WorldLayout } = {},
 ): WorldLayout {
   const source = genSectionWorld(section, subjectId);
-  if (!(['japan', 'snow', 'lava'] as string[]).includes(source.biome))
-    throw new Error('Organic pilot supports Japan, snow and lava');
-  const biome = source.biome as OrganicBiome,
+  const biome = source.biome,
     seed = options.seed ?? `${subjectId}:${section.id}:${biome}:organic-v1`,
     random = rng(hash(seed));
   const plots: TileRef[] = [],
@@ -150,6 +305,7 @@ export function genOrganicSectionWorld(
     available: TileRef[] = [];
   const spawn = { q: 0, r: 0 },
     chest = { q: -4, r: -5 };
+  const dryFeatures = biome === 'space' || biome === 'zombie' || biome === 'cyberpunk';
   const pond = biome === 'snow' ? { q: 7, r: -6 } : { q: -6, r: 6 };
   const pools = [{ center: pond, radius: 2 }];
   const poolAt = (p: TileRef): boolean => pools.some(pool => dd(p, pool.center) <= pool.radius);
@@ -235,6 +391,7 @@ export function genOrganicSectionWorld(
     .sort((a, b) => a.moduleId.localeCompare(b.moduleId)))
     modules.push(reserve(m, m.moduleId.includes('market') ? { q: -4, r: 0 } : { q: 4, r: -2 }));
   const castle = reserve(source.castle, { q: 1, r: 7 });
+  const hqs = source.hqs.map(p => reserve(p));
   const portals = source.portals?.map(p => reserve(p));
   for (const m of source.modules.filter(m => !m.moduleId.startsWith('__'))) {
     modules.push(reserve(m));
@@ -246,7 +403,7 @@ export function genOrganicSectionWorld(
   ))
     attachments.push(reserve(a));
   for (const scene of scenes) {
-    if (!/garden|lake|crater/.test(scene.kind)) continue;
+    if (!/garden|lake|crater|oasis|pond|lagoon|plaza|yard/.test(scene.kind)) continue;
     const candidates = [
       scene.center,
       ...NB.map(([q, r]) => ({ q: scene.center.q + q * 3, r: scene.center.r + r * 3 })),
@@ -284,7 +441,7 @@ export function genOrganicSectionWorld(
       for (const [q, r] of NB) {
         const n = { q: p.q + q, r: p.r + r },
           nk = key(n.q, n.r);
-        if (occupied.has(nk) || (biome !== 'snow' && poolAt(n))) continue;
+        if (occupied.has(nk) || (!dryFeatures && biome !== 'snow' && poolAt(n))) continue;
         const cost =
           current.g +
           (graph.has(nk) ? 0.72 : 1.1) +
@@ -316,11 +473,11 @@ export function genOrganicSectionWorld(
         return { q, r };
       })
       .sort((a, b) => dd(a, p) - dd(b, p) || a.q - b.q || a.r - b.r)[0];
-  const destinations = [...modules, castle, ...(portals ?? []), ...attachments];
+  const destinations = [...modules, castle, ...hqs, ...(portals ?? []), ...attachments];
   for (const item of destinations) {
     const street = nearestRoad(item);
     const door = NB.map(([q, r]) => ({ q: item.q + q, r: item.r + r }))
-      .filter(p => !occupied.has(key(p.q, p.r)) && !(biome !== 'snow' && poolAt(p)))
+      .filter(p => !occupied.has(key(p.q, p.r)) && !(!dryFeatures && biome !== 'snow' && poolAt(p)))
       .sort((a, b) => dd(a, street) - dd(b, street))[0];
     if (!door) throw new Error('No clear organic doorway');
     connect(street, door);
@@ -370,7 +527,18 @@ export function genOrganicSectionWorld(
     for (const p of holes.values()) add(p);
   }
   const phase = (hash(seed) % 1000) / 159,
-    amplitude = biome === 'snow' ? 1.6 : biome === 'lava' ? 1.4 : 1.1;
+    amplitude = {
+      meadow: 1.15,
+      desert: 1.35,
+      snow: 1.6,
+      lava: 1.4,
+      space: 0.8,
+      japan: 1.1,
+      zombie: 0.7,
+      cemetery: 0.95,
+      cyberpunk: 0.85,
+      pirate: 1.25,
+    }[biome];
   const field = (p: TileRef): number =>
     Math.max(
       0,
@@ -395,7 +563,9 @@ export function genOrganicSectionWorld(
       surface: pondTile
         ? biome === 'snow'
           ? 'ice'
-          : 'water'
+          : dryFeatures
+            ? 'garden'
+            : 'water'
         : hash(`${seed}:${p.q >> 2}:${p.r >> 2}:garden`) % 4 === 0
           ? 'garden'
           : 'land',
@@ -472,7 +642,12 @@ export function genOrganicSectionWorld(
       rotY: 0,
     });
   const forest = templates.filter(d =>
-    (biome === 'lava' ? /rock|crystal/i : /tree|pine/i).test(d.model),
+    (biome === 'lava' || biome === 'space'
+      ? /rock|crystal|solar/i
+      : biome === 'desert'
+        ? /cactus|palm|rock/i
+        : /tree|pine|palm/i
+    ).test(d.model),
   );
   const decor: Placed[] = [];
   for (const cell of terrain.cells) {
@@ -588,8 +763,10 @@ export function genOrganicSectionWorld(
     waters: [...water.values()],
     islets: [],
     streets: [],
-    clouds: [],
-    hqs: [],
+    clouds: source.clouds
+      .slice(0, Math.max(3, scenes.length))
+      .map((c, i) => ({ ...c, ...(scenes[i % scenes.length]?.center ?? spawn) })),
+    hqs,
     spawn,
     rewardChestArea,
     boundR: Math.max(...land.map(p => dist(p.q, p.r))) + 6,
