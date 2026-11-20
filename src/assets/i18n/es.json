@@ -46706,6 +46706,171 @@
       "errors": {
         "bankInsufficient": "La banca de la sala no alcanza para cubrir el pago máximo de esta jugada. Probá bajar el monto apostado."
       }
+    },
+    "truco": {
+      "checkingSeat": "Comprobando si ya estás sentado en una mesa…",
+      "streamReconnecting": "Reconectando con la mesa en vivo…",
+      "tableRegion": "Mesa de Truco",
+      "tableEmpty": "Todavía no se jugaron cartas en esta mano.",
+      "controlsRegion": "Cartas y acciones del turno",
+      "yourCards": "Tus cartas",
+      "turnTimeoutNote": "Si se vence el tiempo de tu turno, la mesa juega por vos.",
+      "cardLabel": "{{ number }} de {{ suit }}",
+      "playCardAria": "Jugar {{ card }} (tecla {{ key }})",
+      "teamNumber": "Equipo {{ team }}",
+      "manoBadge": "Mano",
+      "turnBadge": "Turno",
+      "yourTurnBadge": "Tu turno",
+      "trickRow": "Baza {{ trick }}",
+      "trickShort": "Baza {{ trick }}",
+      "tricksSummaryLabel": "Cartas jugadas por baza",
+      "parda": "Parda",
+      "envidoWonByYou": "Envido: ganaste con {{ points }}",
+      "envidoWonByPlayer": "Envido: ganó Jugador {{ seat }} con {{ points }}",
+      "badges": {
+        "points": "A {{ points }} pts",
+        "withFlor": "Con flor",
+        "withoutFlor": "Sin flor",
+        "stake": "Apuesta: {{ stake }}"
+      },
+      "suits": {
+        "espadas": "Espadas",
+        "bastos": "Bastos",
+        "oros": "Oros",
+        "copas": "Copas"
+      },
+      "seats": {
+        "you": "Vos",
+        "player": "Jugador {{ seat }}",
+        "empty": "Asiento libre",
+        "rosterTitle": "Jugadores en la mesa",
+        "rosterLabel": "Asientos y equipos de la mesa",
+        "cardsLeft": "{{ count }} cartas"
+      },
+      "join": {
+        "title": "Sentate a una mesa de Truco",
+        "teamLabel": "Preferencia de equipo (opcional)",
+        "teamAny": "Cualquiera",
+        "teamOne": "Equipo 1 (impares)",
+        "teamTwo": "Equipo 2 (pares)",
+        "teamHint": "El Equipo 1 ocupa los asientos impares y el Equipo 2 los pares.",
+        "quickTitle": "Partida rápida",
+        "quickDescription": "Te sentamos en la primera mesa disponible o abrimos una nueva para tu grupo.",
+        "findTable": "Buscar mesa",
+        "joining": "Buscando mesa…",
+        "codeTitle": "Unirme con código",
+        "codeDescription": "Si un compañero ya abrió una mesa, ingresá su código de invitación.",
+        "codeLabel": "Código de invitación",
+        "codePlaceholder": "Ej.: AB12CD34",
+        "codeHint": "{{ length }} letras mayúsculas o números (A–Z, 0–9).",
+        "codeInvalidChars": "Usá solo letras (A–Z) y números (0–9).",
+        "codeTooShort": "El código tiene que tener {{ length }} caracteres.",
+        "joinByCode": "Unirme con código"
+      },
+      "waiting": {
+        "title": "Sala de espera",
+        "subtitle": "Compartí el código o el QR con tus compañeros. La partida arranca apenas se completen todos los asientos.",
+        "tableNote": "Esperando a que se completen los asientos…",
+        "deadlineLabel": "Tiempo de espera",
+        "deadlineExpired": "Se venció el tiempo de espera",
+        "codeLabel": "Código de invitación",
+        "copyCode": "Copiar código",
+        "copyLink": "Copiar enlace de invitación",
+        "copied": "Copiado",
+        "qrLabel": "Enlace para unirse a la mesa de Truco {{ code }}",
+        "seatsLabel": "Asientos en espera",
+        "seatsCount": "Asientos ({{ current }} / {{ total }})",
+        "seatReady": "Listo",
+        "seatOpen": "Libre",
+        "leave": "Salir de la mesa",
+        "leaving": "Saliendo…",
+        "leftAnnounced": "Saliste de la mesa de espera.",
+        "seatsAnnounced": "{{ current }} de {{ total }} jugadores en la mesa."
+      },
+      "status": {
+        "handNumber": "Mano {{ hand }}",
+        "handValue": "La mano vale {{ value }}",
+        "manoIs": "Mano: {{ player }}",
+        "yourTurn": "¡Es tu turno!",
+        "otherTurn": "Turno de Jugador {{ seat }}",
+        "turnTimerLabel": "Tiempo del turno",
+        "turnTimerExpired": "Se venció el turno"
+      },
+      "groups": {
+        "response": "Responder canto",
+        "envido": "Envido y Flor",
+        "truco": "Truco",
+        "mazo": "Retirarse de la mano"
+      },
+      "actions": {
+        "playCard": "Jugar carta",
+        "envido": "Envido",
+        "realEnvido": "Real envido",
+        "faltaEnvido": "Falta envido",
+        "flor": "Flor",
+        "truco": "Truco",
+        "retruco": "Retruco",
+        "valeCuatro": "Vale cuatro",
+        "quiero": "Quiero",
+        "noQuiero": "No quiero",
+        "mazo": "Irse al mazo"
+      },
+      "calls": {
+        "envido": "¡Envido!",
+        "realEnvido": "¡Real envido!",
+        "faltaEnvido": "¡Falta envido!",
+        "flor": "¡Flor!",
+        "truco": "¡Truco!",
+        "retruco": "¡Quiero retruco!",
+        "valeCuatro": "¡Quiero vale cuatro!",
+        "quiero": "¡Quiero!",
+        "noQuiero": "No quiero",
+        "mazo": "Me voy al mazo"
+      },
+      "scoreboard": {
+        "title": "Anotador",
+        "region": "Anotador de puntos del truco",
+        "us": "Nosotros",
+        "them": "Ellos",
+        "target": "A {{ points }}",
+        "malas": "Malas",
+        "buenas": "Buenas",
+        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (a {{ target }} puntos)"
+      },
+      "mazoConfirm": {
+        "title": "¿Te vas al mazo en esta mano?",
+        "message": "Tu equipo pierde esta mano por {{ value }} punto(s) y se reparte la siguiente.",
+        "confirm": "Sí, irme al mazo",
+        "cancel": "Seguir en la mano"
+      },
+      "abandon": {
+        "button": "Abandonar partida",
+        "leaving": "Abandonando…",
+        "title": "¿Querés abandonar la partida?",
+        "message": "Si abandonás ahora, tu equipo pierde la partida inmediatamente y cedés tu apuesta.",
+        "confirm": "Sí, abandonar partida",
+        "cancel": "Seguir jugando"
+      },
+      "end": {
+        "wonBadge": "Victoria",
+        "lostBadge": "Derrota",
+        "wonTitle": "¡Ganaron!",
+        "lostTitle": "Perdieron",
+        "wonSubtitle": "¡Excelente partida! El pozo se repartió entre tu equipo y se acreditará en tu billetera.",
+        "lostSubtitle": "Esta vez se la llevaron ellos. Podés revisar el cierre de tu sesión o jugar otra partida.",
+        "finalScore": "Resultado final",
+        "potLabel": "Pozo ganado (neto)",
+        "perWinnerLabel": "Ganancia neta por jugador",
+        "commissionLabel": "Comisión de la sala",
+        "viewSummary": "Ver resumen de la sesión",
+        "loadingSummary": "Actualizando sesión…",
+        "wonAnnounced": "¡Ganaron la partida de Truco!",
+        "lostAnnounced": "Perdieron la partida de Truco."
+      },
+      "announcements": {
+        "call": "{{ player }} cantó {{ call }}",
+        "newHand": "Nueva mano {{ hand }} repartida."
+      }
     }
   },
   "studentTour": {
