@@ -8699,6 +8699,7 @@
       "typeInfo": "Mais informações",
       "advanced": {
         "title": "Mais opções",
+        "optional": "Opcional",
         "descriptionYes": "Com descrição",
         "descriptionNo": "Sem descrição",
         "expiryNone": "Sem vencimento",
@@ -9917,6 +9918,18 @@
             "fromTemplate": "Monte um item novo só para esta meta, sem publicá-lo na loja."
           },
           "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
+          "rewardPreviewTitle": "Cartão da recompensa",
+          "onlyThisGoal": "só para esta meta",
+          "itemNotBuilt": "Você ainda não montou o item.",
+          "editItem": "Editar item",
+          "buildItem": "Montar item",
+          "studentView": "Como seus alunos veem",
+          "studentViewReward": "Recompensa: {{ name }}",
+          "studentViewProgress": "0 de {{ target }} moedas · encerra em {{ closes }}",
+          "backToGoal": "Voltar à meta",
+          "back": "Voltar",
+          "useItem": "Pronto, usar este item",
+          "imageAuto": "É escolhida pelo item. Os alunos a veem na meta.",
           "onFailureRefundShort": "Reembolso total",
           "onFailureForfeitShort": "Reter moedas"
         },

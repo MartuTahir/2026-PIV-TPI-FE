@@ -686,7 +686,7 @@ let nextLegendGroup = 0;
             flush
             density="compact"
             [title]="'marketplace.offerForm.advanced.title' | t"
-            [summary]="extrasSummary()"
+            [summary]="'marketplace.offerForm.advanced.optional' | t"
             [(open)]="extrasOpen"
           >
             <div class="extras-body">
@@ -791,19 +791,6 @@ export class AuctionFormComponent {
       kind: auctionItemKind(template.itemType),
       tier: 2,
     }));
-  });
-
-  /** What the closed "Más opciones" holds right now, in one line. */
-  protected readonly extrasSummary = computed(() => {
-    this.i18n.lang();
-    const advanced = (key: string): string => this.i18n.t(`marketplace.offerForm.advanced.${key}`);
-    const value = this.value();
-    return [
-      value.description.trim() ? advanced('descriptionYes') : advanced('descriptionNo'),
-      value.launch === 'SCHEDULED' || !this.openNowAvailable
-        ? this.t('launchScheduled')
-        : this.t('launchOpen'),
-    ].join(' · ');
   });
 
   /** How the main button starts the auction: now, or on the scheduled date. */

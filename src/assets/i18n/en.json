@@ -8699,6 +8699,7 @@
       "typeInfo": "More information",
       "advanced": {
         "title": "More options",
+        "optional": "Optional",
         "descriptionYes": "With description",
         "descriptionNo": "No description",
         "expiryNone": "No expiry",
@@ -9917,6 +9918,18 @@
             "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
           },
           "previewEmpty": "Pick the reward item to see its card.",
+          "rewardPreviewTitle": "Reward card",
+          "onlyThisGoal": "only for this goal",
+          "itemNotBuilt": "You have not built the item yet.",
+          "editItem": "Edit item",
+          "buildItem": "Build item",
+          "studentView": "How your students see it",
+          "studentViewReward": "Reward: {{ name }}",
+          "studentViewProgress": "0 of {{ target }} coins · closes {{ closes }}",
+          "backToGoal": "Back to the goal",
+          "back": "Back",
+          "useItem": "Done, use this item",
+          "imageAuto": "It is picked from the item. Students see it on the goal.",
           "onFailureRefundShort": "Full refund",
           "onFailureForfeitShort": "Keep the coins"
         },

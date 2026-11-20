@@ -132,6 +132,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [rewardPicker]="rewardPicker"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
+            [layout]="embedded() ? 'single' : 'steps'"
             (saveDraft)="onSubmit({ request: $event, asDraft: true })"
             (publishGoal)="onSubmit({ request: $event, asDraft: false })"
             (cancelled)="goBack()"

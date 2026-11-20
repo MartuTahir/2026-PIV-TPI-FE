@@ -697,7 +697,7 @@ let nextLegendGroup = 0;
               flush
               density="compact"
               [title]="'marketplace.offerForm.advanced.title' | t"
-              [summary]="advancedSummary()"
+              [summary]="'marketplace.offerForm.advanced.optional' | t"
               [(open)]="advancedOpen"
             >
               <div class="tpi-form-grid advanced-grid">
@@ -1007,17 +1007,6 @@ export class OfferFormComponent {
   readonly advancedOpen = signal(false);
   /** The "Así lo ven tus alumnos" section of the single layout is open. */
   readonly previewOpen = signal(false);
-
-  /** One line for the closed "Más opciones": what its fields hold right now. */
-  readonly advancedSummary = computed(() => {
-    this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(`marketplace.offerForm.advanced.${key}`);
-    return [
-      this.customDescription().trim() ? t('descriptionYes') : t('descriptionNo'),
-      this.publicationDuration() > 0 ? t('expiryOn') : t('expiryNone'),
-      this.active() ? t('stateActive') : t('statePaused'),
-    ].join(' · ');
-  });
 
   /** The closed preview says whose card it is. */
   readonly previewSummary = computed(() => this.customName().trim());
