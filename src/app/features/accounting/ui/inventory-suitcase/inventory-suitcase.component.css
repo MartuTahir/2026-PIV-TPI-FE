@@ -252,11 +252,6 @@
   .suitcase-body:not(.horizontal) .compartment {
     padding: var(--space-2) var(--space-3);
   }
-
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a fifth smaller as above. */
-  .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.8;
-  }
 }
 
 @media (width < 620px) {
