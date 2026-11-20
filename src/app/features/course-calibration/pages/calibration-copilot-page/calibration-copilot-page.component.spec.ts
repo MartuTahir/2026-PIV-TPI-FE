@@ -90,6 +90,7 @@ interface FakeStore {
   retry: Mock;
   reload: Mock;
   editDraft: Mock;
+  chooseGuideMode: Mock;
   goToStage: Mock;
   generateCases: Mock;
   rehearse: Mock;
@@ -131,6 +132,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     retry: vi.fn(),
     reload: vi.fn(),
     editDraft: vi.fn(),
+    chooseGuideMode: vi.fn(),
     goToStage: vi.fn(),
     generateCases: vi.fn(),
     rehearse: vi.fn(),
@@ -220,6 +222,47 @@ describe('CalibrationCopilotPageComponent', () => {
     fixture.detectChanges();
     expect(text()).not.toContain('calibrationCopilot.intro.title');
     expect(localStorage.getItem('copilot-intro:session-1')).toBe('seen');
+  });
+
+  describe('how to guide the teacher', () => {
+    it('asks it above the chat when the session has no mode, and it does not repeat the intro', () => {
+      setUp({ session: sessionView({ stage: 'SCOPE', turns: [turnView()] }) });
+      expect(text()).toContain('calibrationCopilot.guideMode.title');
+      expect(text()).toContain('calibrationCopilot.guideMode.firstTime');
+      expect(text()).toContain('calibrationCopilot.guideMode.recommended');
+      expect(text()).not.toContain('calibrationCopilot.guideMode.currentFirstTime');
+    });
+
+    it('waits for the intro to be closed before asking, so the two cards never stack', () => {
+      setUp({ showIntro: true, session: sessionView({ stage: 'SCOPE', turns: [turnView()] }) });
+      expect(text()).toContain('calibrationCopilot.intro.title');
+      expect(text()).not.toContain('calibrationCopilot.guideMode.title');
+      buttonWith('calibrationCopilot.intro.skip')?.click();
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.guideMode.title');
+    });
+
+    it('does not ask when the session already has a mode, and tells it in words', () => {
+      setUp({ session: sessionView({ guide_mode: 'DIRECT' }) });
+      expect(text()).not.toContain('calibrationCopilot.guideMode.title');
+      expect(text()).toContain('calibrationCopilot.guideMode.currentDirect');
+      expect(text()).not.toContain('DIRECT');
+    });
+
+    it('registers the choice through the store', () => {
+      setUp();
+      buttonWith('calibrationCopilot.guideMode.firstTime')?.click();
+      expect(store.chooseGuideMode).toHaveBeenCalledWith('FIRST_TIME');
+      buttonWith('calibrationCopilot.guideMode.direct')?.click();
+      expect(store.chooseGuideMode).toHaveBeenCalledWith('DIRECT');
+    });
+
+    it('changes the mode from the discreet line', () => {
+      setUp({ session: sessionView({ guide_mode: 'FIRST_TIME' }) });
+      expect(text()).toContain('calibrationCopilot.guideMode.currentFirstTime');
+      buttonWith('calibrationCopilot.guideMode.switchToDirect')?.click();
+      expect(store.chooseGuideMode).toHaveBeenCalledWith('DIRECT');
+    });
   });
 
   it('does not show the first step past the first stage', () => {

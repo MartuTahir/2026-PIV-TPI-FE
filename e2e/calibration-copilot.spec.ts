@@ -427,3 +427,37 @@ test('the scope of a challenge picks its rubric, and inheriting is blocked when 
     await page.context().request.delete(`${bareApi}/sessions/${old.id}`);
   }
 });
+
+test('the copilot asks how to guide the teacher once, and then shows the chosen mode', async ({
+  page,
+}) => {
+  const own = ownCourse('guide-mode');
+  await loginAsTeacher(page);
+  await closeOpenSession(page, own.api);
+
+  await page.goto(own.page);
+  // The intro card goes first; the question comes after it, so the two never stack.
+  await expect(page.getByRole('heading', { name: 'Antes de empezar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Cómo preferís que te acompañe?' })).toHaveCount(
+    0,
+  );
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+
+  const question = page.getByRole('heading', { name: '¿Cómo preferís que te acompañe?' });
+  await expect(question).toBeVisible();
+  await expect(page.getByText('Modo: primera vez')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Es mi primera vez: explicame todo' }).click();
+
+  await expect(question).toHaveCount(0);
+  await expect(page.getByText('Modo: primera vez')).toBeVisible();
+  // Never the technical name on screen.
+  await expect(page.getByText('FIRST_TIME')).toHaveCount(0);
+
+  // The mode is kept in the session: a reload does not ask again.
+  await page.reload();
+  await expect(page.getByText('Modo: primera vez')).toBeVisible();
+  await expect(question).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Cambiar a «al grano»' }).click();
+  await expect(page.getByText('Modo: al grano')).toBeVisible();
+});

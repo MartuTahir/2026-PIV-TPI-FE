@@ -345,6 +345,38 @@ test('the draft takes manual edits without a turn, and rejects an op outside the
   }
 });
 
+test('the guide mode is absent until the teacher chooses, and set_guide_mode registers it', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    assert.equal('guide_mode' in session, false, 'absent until the teacher chooses');
+    const path = `/sessions/${session.id}/draft`;
+
+    const chosen = await call('PATCH', path, {
+      key: 'k-g1',
+      body: { revision: 1, patch: [{ op: 'set_guide_mode', mode: 'FIRST_TIME', lang: 'es' }] },
+    });
+    assert.equal(chosen.status, 200);
+    assert.equal(chosen.body.guide_mode, 'FIRST_TIME');
+
+    const changed = await call('PATCH', path, {
+      key: 'k-g2',
+      body: { revision: 2, patch: [{ op: 'set_guide_mode', mode: 'DIRECT', lang: 'en' }] },
+    });
+    assert.equal(changed.body.guide_mode, 'DIRECT');
+    const read = await call('GET', `/sessions/${session.id}`);
+    assert.equal(read.body.guide_mode, 'DIRECT');
+
+    const invalid = await call('PATCH', path, {
+      key: 'k-g3',
+      body: { revision: 3, patch: [{ op: 'set_guide_mode', mode: 'WHATEVER' }] },
+    });
+    assert.equal(invalid.status, 400);
+  } finally {
+    server.close();
+  }
+});
+
 test('goes to the next stage only when the current one is complete', async () => {
   const { server, call } = await start();
   try {

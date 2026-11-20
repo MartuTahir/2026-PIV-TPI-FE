@@ -12,6 +12,7 @@ import {
 import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { GuideMode } from '../../data-access/copilot/copilot.models';
 import { AssistantChatBodyComponent } from '../../../../core/ui/assistant-chat/assistant-chat-body.component';
 import {
   AssistantChatMessage,
@@ -67,6 +68,14 @@ export class CopilotAssistantPanelComponent {
   /** Whether the composer takes a message now (the chips follow it). */
   readonly canSend = input(false);
 
+  /** How the teacher chose to be guided; null while they have not chosen. */
+  readonly guideMode = input<GuideMode | null>(null);
+  /** Whether the card that asks how to guide the teacher is shown (not while the intro is). */
+  readonly askGuideMode = input(false);
+  /** Whether the teacher can change the way of being guided now (no turn running). */
+  readonly canChooseMode = input(false);
+
+  readonly chooseMode = output<GuideMode>();
   readonly send = output<void>();
   readonly chip = output<string>();
   readonly advance = output<void>();
@@ -87,6 +96,11 @@ export class CopilotAssistantPanelComponent {
       }
       wasSending = sending;
     });
+  }
+
+  /** The other way of being guided: what the "Cambiar" button switches to. */
+  otherMode(mode: GuideMode): GuideMode {
+    return mode === 'FIRST_TIME' ? 'DIRECT' : 'FIRST_TIME';
   }
 
   /** Takes the focus to the composer (after "Pedir cambio"). */
