@@ -29,9 +29,16 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
   visible caption ("Dentro de Tutor IA") sits above the chips, with a hint on how the tutor rows group.
 - **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
   directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
-  `generic-disclosure` ("Datos del pedido"). "Ver la salida" of a command opens that output event in the
-  inspector, which then offers **Volver** to the turn it came from (`detailTrail` of the timeline; a click on
-  a row starts over). An output that is not loaded is asked to the page, which finds it in the process.
+  `generic-disclosure` ("Datos del pedido"). "Ver la salida" of a command (a button) opens its output in the inspector, which then offers **Volver** to
+  the turn it came from (`detailTrail` of the timeline; a click on a row starts over). It opens the first
+  output chunk after the command among the loaded rows; otherwise the page reads it
+  (`EvidencePanelService.readEvent` / `readCommandOutput`, the timeline read with `event_id` or `from_ts`) and
+  opens it beside the list, so the filter and the open turn stay as they were. "Ver el comando" of an output
+  is a button too and goes back the same way.
+- **Subfilters offered.** The tutor offers its requests, answers, turns and blocks; its tools and agent edits
+  read inside the conversation, and the AI settings changes are not offered. The `other` category leaves out
+  the session bookkeeping (`ENV_REPORTED`, `SESSION_STARTED`, `SESSION_STATE_CHANGED`,
+  `SESSION_CONSENT_RECORDED`): those events stay in the list, without a filter of their own.
 - **Origen y proceso** is the whole attempt in figures: two panels side by side, stretched to the same height
   (`app-evidence-origin-overview`), and the build-up of the code below them at full width. The overview reads
   the AI usage, the usage profile (only with AI activity) and the provenance once each and hands them down.
@@ -46,8 +53,9 @@ The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-1
     (each turn is a row of the process) and the app exits table (each exit is in the process).
   - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend is
     behind the "i" and the chart no longer shades the absences.
-  - The review is wider while it shows the evidence: `main-layout` caps it at `max(1600px, 92%)` for
-    `app-evidence-panel-page` instead of the 1600px reading width. The tabs of the panel name themselves, so
+  - The review of an attempt is wider: `main-layout` caps `app-practical-review-page` (and the standalone
+    `app-evidence-panel-page`) at `max(1600px, 92%)` instead of the 1600px reading width, from the first
+    tab on. The tabs of the panel name themselves, so
     their titles are for screen readers only and their description is one quiet line.
   - **Chart workaround.** `@2026-p4-fe/ui` 0.21.0 declares only its CSS as `sideEffects`, so the bundler drops
     the `use([...])` of its time-chart engine and ECharts has no renderer (`Renderer 'undefined' is not
