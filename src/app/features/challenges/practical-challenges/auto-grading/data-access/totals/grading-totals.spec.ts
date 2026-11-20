@@ -4,6 +4,7 @@ import {
   computeTotals,
   MAX_TESTS,
   methodsCount,
+  rescaleToTotal,
   splitEvenly,
   totalsLimitErrors,
   weightsSumError,
@@ -128,5 +129,46 @@ describe('totalsLimitErrors', () => {
       'tooManyMethods',
       'tooManyClasses',
     ]);
+  });
+});
+
+describe('rescaleToTotal', () => {
+  const sum = (values: readonly number[]): number =>
+    Math.round(values.reduce((acc, value) => acc + value, 0) * 100) / 100;
+
+  it('keeps the proportions: 3 / 2 / 1 becomes 50 / 33.33 / 16.67', () => {
+    expect(rescaleToTotal([3, 2, 1])).toEqual([50, 33.33, 16.67]);
+  });
+
+  it('always adds up to exactly 100', () => {
+    const sets = [
+      [1, 1, 1],
+      [7, 3],
+      [0.5, 0.25, 0.25],
+      [13, 29, 41, 5],
+      [99, 1, 0.01],
+      [40, 40],
+    ];
+    for (const set of sets) {
+      expect(sum(rescaleToTotal(set) ?? [])).toBe(100);
+    }
+  });
+
+  it('gives the rounding cents to the largest dropped fraction, ties to the first card', () => {
+    // 1/3 each: every fraction ties, so the extra cent goes to the first card.
+    expect(rescaleToTotal([1, 1, 1])).toEqual([33.34, 33.33, 33.33]);
+    // 6 / 6 / 1 of 13 = 46.153.. / 46.153.. / 7.692..: the first two tie on the dropped fraction.
+    expect(rescaleToTotal([6, 6, 1])).toEqual([46.16, 46.15, 7.69]);
+  });
+
+  it('keeps a weight that falls below 1 as computed', () => {
+    expect(rescaleToTotal([199, 1])).toEqual([99.5, 0.5]);
+  });
+
+  it('returns null when there is nothing valid to rescale', () => {
+    expect(rescaleToTotal([])).toBeNull();
+    expect(rescaleToTotal([0, 0])).toBeNull();
+    expect(rescaleToTotal([3, 0])).toBeNull();
+    expect(rescaleToTotal([3, Number.NaN])).toBeNull();
   });
 });

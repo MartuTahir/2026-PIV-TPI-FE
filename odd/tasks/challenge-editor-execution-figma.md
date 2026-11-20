@@ -36,15 +36,26 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
   - The front names the known card type ids itself, through i18n in es/en/pt, choosing file wording only for the Vitest selector kind (`selectorKind()`), class wording otherwise (a Java class typed by hand, with no test tree, is still a class): `class` → es "Clase completa" / "Archivo completo", en "Whole class" / "Whole file", pt "Classe completa" / "Arquivo completo"; `methods` → es "Métodos específicos" / "Tests específicos", en "Specific methods" / "Specific tests", pt "Métodos específicos" / "Testes específicos".
   - An unknown id keeps showing the backend `label` as is.
   - Applies everywhere the type name is shown: the card header badge (`typeLabels`) and the "Agregar prueba" type menu (`addItems`). The language switch rewrites them.
+- **S13 Adjust to 100 keeping the proportions (PR #2927 review, point 2).** Reviewer: "Desafíos ya guardados con pesos relativos (ej. 3, 2, 1) se abren con "Los pesos suman 6 %: faltan 94 %" y no dejan guardar ni un cambio ajeno a los pesos hasta corregirlos." User: "si, corregilos".
+  - When the weights-sum error is shown, it offers an action "Ajustar a 100 manteniendo proporciones" (es; en "Adjust to 100 keeping proportions"; pt "Ajustar para 100 mantendo as proporções").
+  - It rescales every weight to `weight × 100 / sum`, rounded to 2 decimals, and the result adds up to exactly 100 (the rounding remainder goes in cents to the weights with the largest dropped fraction, ties to the first card). Example: 3 / 2 / 1 → 50 / 33,33 / 16,67.
+  - It is offered only while there is a sum error and every weight is a valid number above 0; nothing changes until the teacher clicks it (no silent conversion).
+  - It is one undoable step, like "Repartir en partes iguales", with its own undo text.
+  - A rescaled weight below 1 is still applied; the existing per-card minimum error then tells the teacher.
+- **S14 "Una por cada clase" splits in cents (review point 3).** The new tests share `100 − current total` in hundredths so the total is exactly 100 (66,67 already used + 1 new class → 33,33). When less than 1 per new test remains (for example the total is already 100), each new test keeps today's weight of 1 and the sum error shows (no change to that case).
+- **S15 Import accepts up to 2 decimals (review point 4).** An imported weight is a number from 1 to 100 with up to 2 decimals (`33.33` valid; `33.333`, `0`, `101` invalid). Error text es: "Peso: ingresá un número de 1 a 100, con hasta 2 decimales." (en/pt equivalent).
+- **S16 Template alias (review point 5).** In `test-totals.component.html`, the `@if (weightsErrorText(); as weightsText)` alias no longer shadows the `weightsText` computed (rename the alias). No visible change.
 
 ## Tasks
 
-| ID  | Specs | Route                                            | Status | Evidence                                                                                       |
-| --- | ----- | ------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
-| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5)       | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log             |
-| T2  | S10   | inline (small review fixes)                      | done   | RED→GREEN per fix; auto-grading 843/843; uncommitted                                           |
-| T3  | S11   | delegated (user preference: writer)              | done   | auto-grading 858/858; lint:all exit 0; parent spot check of weightsSumError; commit 6b2a695fe0 |
-| T4  | S12   | delegated (user preference: writer) + parent fix | done   | auto-grading 863/863; parent RED→GREEN for Java without tree; uncommitted                      |
+| ID  | Specs              | Route                                            | Status | Evidence                                                                                       |
+| --- | ------------------ | ------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
+| T1  | S1–S9              | delegated (user asked: writer, Sonnet 5.5)       | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log             |
+| T2  | S10                | inline (small review fixes)                      | done   | RED→GREEN per fix; auto-grading 843/843; uncommitted                                           |
+| T3  | S11                | delegated (user preference: writer)              | done   | auto-grading 858/858; lint:all exit 0; parent spot check of weightsSumError; commit 6b2a695fe0 |
+| T4  | S12                | delegated (user preference: writer) + parent fix | done   | auto-grading 863/863; parent RED→GREEN for Java without tree; commit 1a0bc56478                |
+| T5  | S13, S16, S15 copy | delegated writer A (parallel)                    | done   | RED (compile) → GREEN; seam check 873/873                                                      |
+| T6  | S14, S15           | delegated writer B (parallel)                    | done   | RED → GREEN; seam check 873/873                                                                |
 
 ## Log
 
@@ -61,3 +72,5 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
 - **L11 (2026-11-20):** T2+T3 committed together as 6b2a695fe0 (user: "commitea todo"); proxy.conf.community-local.cjs left out (pre-existing, unrelated).
 - **L12 (2026-11-20, user):** "verifica en origin/develop del repo tpi-sandbox a ver como lo manda" → labels per profile, mixed languages (see S12). User: "si hacelo".
 - **L13 (2026-11-20):** Writer finished T4. Parent found the `namesClasses()` choice named Java-without-tree types as files (RED: expected "Archivo completo" to be "Clase completa"); fixed to use `selectorKind()`; S12 updated. Checks: 863 passed, ESLint/Prettier/i18n OK.
+- **L14 (2026-11-20):** PR #2927 opened. Review by Lantieri-Martin: no blockers, 5 observations; CI red checks have 0 steps and no runner (infra). User: "si, corregilos mandando workers con ODD y TDD" → S13–S16; point 1 (criteria change) answered in the PR, no code.
+- **L15 (2026-11-20):** Writers A and B finished in parallel with disjoint surfaces. Seam check: auto-grading 873 passed, ESLint 0 errors, Stylelint/Prettier/i18n OK.

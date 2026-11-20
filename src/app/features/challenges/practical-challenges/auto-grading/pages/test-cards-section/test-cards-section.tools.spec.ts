@@ -588,4 +588,31 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(JSON.stringify(store.cards())).toBe(before);
     });
   });
+
+  describe('adjust to 100', () => {
+    const adjustButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
+
+    function seedRelativeWeights(): void {
+      seed(3);
+      [3, 2, 1].forEach((points, index) => store.updateCard(store.cards()[index].uid, { points }));
+      fixture.detectChanges();
+    }
+
+    it('rescales the weights keeping the proportions and is undone as one step', () => {
+      seedRelativeWeights();
+
+      adjustButton()?.click();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([50, 33.33, 16.67]);
+      expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+      expect(text()).toContain('Pesos ajustados a 100.');
+
+      component.undo();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([3, 2, 1]);
+    });
+  });
 });

@@ -47,3 +47,7 @@
 .test-totals-split generic-tooltip {
   display: inline-flex;
 }
+
+.test-totals-adjust {
+  display: flex;
+}

@@ -51,10 +51,17 @@
     </div>
   }
 
-  @if (weightsErrorText(); as weightsText) {
+  @if (weightsErrorText(); as sumErrorText) {
     <generic-callout tone="danger" data-testid="weights-sum-error">
-      {{ weightsText }}
+      {{ sumErrorText }}
     </generic-callout>
+    @if (adjustedPoints() !== null) {
+      <div class="test-totals-adjust">
+        <generic-button data-testid="adjust-weights" variant="secondary" (click)="onAdjust()">
+          {{ 'autoGrading.totals.adjustWeights' | t }}
+        </generic-button>
+      </div>
+    }
   }
 
   @for (error of limitErrors(); track error) {
