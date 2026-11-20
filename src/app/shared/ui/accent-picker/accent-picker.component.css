@@ -72,8 +72,9 @@
   border-radius: 999px;
 }
 
+/* The swatch and a 160px code field, as drawn in the design. */
 .color-field {
-  max-width: 16rem;
+  max-width: 13rem;
 }
 
 .spectrum-wrap {
