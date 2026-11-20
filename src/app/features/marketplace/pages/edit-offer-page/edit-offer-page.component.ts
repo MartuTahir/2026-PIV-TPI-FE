@@ -79,6 +79,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
+          [embedded]="true"
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
           [helpTopic]="helpTopics.manageOffers"
@@ -147,6 +148,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           />
         } @else {
           <app-offer-form
+            layout="single"
             mode="edit"
             [initialValue]="offer()"
             [serverErrors]="fieldErrors()"

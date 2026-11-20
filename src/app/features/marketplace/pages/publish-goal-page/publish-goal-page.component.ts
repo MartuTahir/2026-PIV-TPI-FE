@@ -69,22 +69,26 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="editor-page">
-        <div class="head-block">
-          <header>
-            <app-back-link
-              [to]="link(courseId(), 'goals')"
-              [label]="'marketplace.professor.goals.backToSection' | t"
-            />
-            <div class="title-with-hint">
-              <generic-title [level]="1">
-                {{ 'marketplace.goals.manage.createTitle' | t }}
-              </generic-title>
-              <app-help-hint [topic]="helpTopics.manageGoals" />
-            </div>
-            <p class="subtitle">{{ subtitle() }}</p>
-          </header>
-        </div>
+      <section class="editor-page" [class.is-embedded]="embedded()">
+        @if (embedded()) {
+          <p class="tpi-sr-only" tabindex="-1">{{ subtitle() }}</p>
+        } @else {
+          <div class="head-block">
+            <header>
+              <app-back-link
+                [to]="link(courseId(), 'goals')"
+                [label]="'marketplace.professor.goals.backToSection' | t"
+              />
+              <div class="title-with-hint">
+                <generic-title [level]="1">
+                  {{ 'marketplace.goals.manage.createTitle' | t }}
+                </generic-title>
+                <app-help-hint [topic]="helpTopics.manageGoals" />
+              </div>
+              <p class="subtitle">{{ subtitle() }}</p>
+            </header>
+          </div>
+        }
 
         @if (errorDetail(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.goals.manage.createFailedTitle' | t">
@@ -170,6 +174,8 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
@@ -256,7 +262,9 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(this.link(this.courseId(), 'goals'));
+    void this.router.navigate(
+      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
+    );
   }
 
   onSubmit(event: { request: GoalCreateRequest | GoalUpdateRequest; asDraft: boolean }): void {

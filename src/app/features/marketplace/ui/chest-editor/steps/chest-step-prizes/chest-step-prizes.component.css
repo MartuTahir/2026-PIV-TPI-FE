@@ -191,3 +191,42 @@ generic-offer-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* The compact row of a side panel: art, name and kind, price and the action on one line. */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md);
+  background: var(--tpi-surface);
+}
+
+.pick-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-name {
+  overflow: hidden;
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-meta {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
+}

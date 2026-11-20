@@ -115,6 +115,7 @@ describe('CatalogManagePageComponent', () => {
 
   afterEach(() => {
     try {
+      answerOverview();
       http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -124,6 +125,22 @@ describe('CatalogManagePageComponent', () => {
   function buttonNamed(label: string, root: ParentNode = element()): HTMLButtonElement | undefined {
     return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button =>
       button.textContent?.trim().startsWith(label),
+    );
+  }
+
+  /** The ⋮ button of a card: the pause/activate entry lives in its menu. */
+  function toggleTrigger(card: HTMLElement): HTMLButtonElement | undefined {
+    return card.querySelector<HTMLButtonElement>('generic-dropdown button') ?? undefined;
+  }
+
+  /** Opens the ⋮ menu of a card and returns the entry that starts with `label` (it is an overlay). */
+  function menuEntry(card: HTMLElement, label: string): HTMLElement | undefined {
+    const trigger = toggleTrigger(card);
+    if (!trigger) return undefined;
+    trigger.click();
+    fixture.detectChanges();
+    return Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      entry => entry.textContent?.trim().startsWith(label),
     );
   }
 
@@ -226,6 +243,25 @@ describe('CatalogManagePageComponent', () => {
     });
   }
 
+  /** The overview strip reads the week's sales and the open goals: answer them with nothing. */
+  function answerOverview(): void {
+    http
+      .match(request => request.url.includes('/sales/summary'))
+      .forEach(request => {
+        if (!request.cancelled) request.flush({ confirmedOrders: 0, totalCoinsSpent: 0 });
+      });
+    http
+      .match(request => /\/goals(\?|$)/.test(request.url))
+      .forEach(request => {
+        if (!request.cancelled) {
+          request.flush({
+            content: [],
+            page: { number: 0, size: 1, totalElements: 0, totalPages: 0 },
+          });
+        }
+      });
+  }
+
   /** Lets the page ask, answers everything it asked from `served`, until it asks no more. */
   async function settle(): Promise<void> {
     // The app is never stable while a request is open, so this waits on timers, not on stability.
@@ -233,6 +269,7 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
+      answerOverview();
       const pending = http.match(isCatalogRead);
       if (pending.length === 0) break;
       pending.forEach(answer);
@@ -657,13 +694,27 @@ describe('CatalogManagePageComponent', () => {
     it('invites to publish the first offer and hides stats, tabs and tools of an empty vitrina', async () => {
       await renderOffers([]);
 
-      expect(text()).toContain('Esta vitrina está vacía.');
-      expect(text()).toContain('Tus alumnos todavía no tienen nada para comprar.');
+      expect(text()).toContain('Todavía no publicaste nada en la tienda');
+      expect(text()).toContain('Lo que publiques va a aparecer acá');
       expect(element().querySelector('generic-empty-state generic-item-icon')).not.toBeNull();
       expect(element().querySelectorAll('generic-radio-group').length).toBe(0);
       expect(element().querySelector('generic-search-field')).toBeNull();
-      expect(linkNamed('Publicar la primera oferta')?.getAttribute('href')).toBe(
+      expect(linkNamed('Publicar en la tienda')?.getAttribute('href')).toBe(
         '/courses/C1/market/publish',
+      );
+      // Each other type starts from its own publish screen (the header tabs have similar names).
+      const empty = element().querySelector<HTMLElement>('generic-empty-state') ?? element();
+      expect(linkNamed('Ítem a la venta', empty)?.getAttribute('href')).toBe(
+        '/courses/C1/market/publish',
+      );
+      expect(linkNamed('Cofre', empty)?.getAttribute('href')).toBe(
+        '/courses/C1/market/publish/chest',
+      );
+      expect(linkNamed('Subasta', empty)?.getAttribute('href')).toBe(
+        '/courses/C1/market/publish/auction',
+      );
+      expect(linkNamed('Meta del curso', empty)?.getAttribute('href')).toBe(
+        '/courses/C1/market/publish/goal',
       );
     });
 
@@ -676,7 +727,7 @@ describe('CatalogManagePageComponent', () => {
 
       expect(offerCards().length).toBe(0);
       expect(text()).toContain('Ninguna oferta coincide con esos filtros.');
-      expect(text()).not.toContain('Esta vitrina está vacía.');
+      expect(text()).not.toContain('Todavía no publicaste nada en la tienda');
 
       buttonNamed('Limpiar filtros')?.click();
       await settle();
@@ -701,7 +752,7 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(element().querySelectorAll('.row').length).toBe(3);
+      expect(element().querySelectorAll('.tpi-offer-list').length).toBe(3);
       expect(localStorage.getItem(VIEW_KEY)).toBe('list');
     });
 
@@ -709,7 +760,7 @@ describe('CatalogManagePageComponent', () => {
       localStorage.setItem(VIEW_KEY, 'list');
       await renderOffers();
 
-      expect(element().querySelectorAll('.row').length).toBe(3);
+      expect(element().querySelectorAll('.tpi-offer-list').length).toBe(3);
     });
 
     it('shows row skeletons, one per offer of a page, while loading in the list view', async () => {
@@ -727,18 +778,18 @@ describe('CatalogManagePageComponent', () => {
   describe('list view', () => {
     it('switches the same offers to compact rows and back', async () => {
       await renderOffers();
-      expect(element().querySelector('.row')).toBeNull();
+      expect(element().querySelector('.tpi-offer-list')).toBeNull();
 
       fixture.componentInstance.view.set('list');
       fixture.detectChanges();
       await settle();
-      expect(element().querySelectorAll('.row').length).toBe(3);
+      expect(element().querySelectorAll('.tpi-offer-list').length).toBe(3);
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
 
       fixture.componentInstance.view.set('cards');
       fixture.detectChanges();
       await settle();
-      expect(element().querySelector('.row')).toBeNull();
+      expect(element().querySelector('.tpi-offer-list')).toBeNull();
     });
   });
 
@@ -840,7 +891,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
       const toast = TestBed.inject(ToastService);
       const info = vi.spyOn(toast, 'info');
-      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       confirmPause();
 
       const request = http.expectOne(`${CATALOG_URL}/101`);
@@ -853,7 +904,7 @@ describe('CatalogManagePageComponent', () => {
       });
 
       // While the request is in flight the actions of that card wait.
-      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
       expect(buttonNamed('Editar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Vida extra'))?.disabled).toBe(false);
 
@@ -866,12 +917,12 @@ describe('CatalogManagePageComponent', () => {
         '"Escudo Arcano" se sacó de la tienda. Los que ya la compraron la conservan.',
       );
       expect(cardOf('Escudo Arcano').textContent).toContain('Pausada');
-      expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
     it('asks for confirmation before pausing and leaves the offer untouched when cancelled', async () => {
       await renderOffers();
-      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       fixture.detectChanges();
 
       const dialog = Array.from(element().querySelectorAll<HTMLElement>('generic-confirm-modal'))
@@ -885,14 +936,14 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
 
       http.expectNone(`${CATALOG_URL}/101`);
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
+      expect(menuEntry(cardOf('Escudo Arcano'), 'Pausar')).toBeDefined();
       expect(buttonNamed('Pausar oferta')).toBeUndefined();
     });
 
     it('reloads the status counts too, so the filter chips follow the change', async () => {
       await renderOffers();
       expect(filterLabels('Estado')).toContain('Activas (1)');
-      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       confirmPause();
       served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
@@ -909,7 +960,7 @@ describe('CatalogManagePageComponent', () => {
 
     it('keeps the offer busy until the reloaded catalog reflects the change', async () => {
       await renderOffers();
-      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       confirmPause();
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
@@ -918,7 +969,7 @@ describe('CatalogManagePageComponent', () => {
       const reloads = http.match(isCatalogRead);
       expect(reloads.some(reload => isListRead(reload.request))).toBe(true);
       fixture.detectChanges();
-      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
       fixture.componentInstance.toggleOffer(101);
       http.expectNone(`${CATALOG_URL}/101`);
 
@@ -926,13 +977,13 @@ describe('CatalogManagePageComponent', () => {
       reloads.forEach(answer);
       await settle();
 
-      expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
     it('activates a paused offer with unlimited stock without re-sending its stock', async () => {
       await renderOffers();
       const success = vi.spyOn(TestBed.inject(ToastService), 'success');
-      buttonNamed('Activar', cardOf('Vida extra'))?.click();
+      menuEntry(cardOf('Vida extra'), 'Activar')?.click();
 
       const request = http.expectOne(`${CATALOG_URL}/102`);
       expect(request.request.body).toEqual({
@@ -952,15 +1003,15 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
 
       const expired = cardOf('Potenciador de temporada');
-      expect(buttonNamed('Pausar', expired)).toBeUndefined();
-      expect(buttonNamed('Activar', expired)).toBeUndefined();
+      expect(menuEntry(expired, 'Pausar')).toBeUndefined();
+      expect(menuEntry(expired, 'Activar')).toBeUndefined();
       expect(buttonNamed('Editar', expired)).toBeDefined();
     });
 
     it('reports the failure with a danger toast, frees the card and does not reload', async () => {
       await renderOffers();
       const error = vi.spyOn(TestBed.inject(ToastService), 'error');
-      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       confirmPause();
 
       http
@@ -973,7 +1024,7 @@ describe('CatalogManagePageComponent', () => {
       await fixture.whenStable();
 
       expect(error).toHaveBeenCalledWith('La oferta cambió mientras la editabas.');
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
       http.expectNone(isCatalogRead);
     });
   });
@@ -1037,9 +1088,9 @@ describe('CatalogManagePageComponent', () => {
 
       expect(cardOf('Créditos x5000').textContent).toContain('Pausada · falta reservar el cupo');
       expect(buttonNamed('Terminar de publicar', cardOf('Créditos x5000'))).toBeDefined();
-      expect(buttonNamed('Activar', cardOf('Créditos x5000'))).toBeUndefined();
+      expect(menuEntry(cardOf('Créditos x5000'), 'Activar')).toBeUndefined();
       // Another paused offer keeps its plain activation.
-      expect(buttonNamed('Activar', cardOf('Vida extra'))).toBeDefined();
+      expect(menuEntry(cardOf('Vida extra'), 'Activar')).toBeDefined();
       expect(buttonNamed('Terminar de publicar', cardOf('Vida extra'))).toBeUndefined();
     });
 
@@ -1050,8 +1101,8 @@ describe('CatalogManagePageComponent', () => {
       ]);
 
       expect(buttonNamed('Terminar de publicar')).toBeUndefined();
-      expect(buttonNamed('Activar', cardOf('Con cupo'))).toBeDefined();
-      expect(buttonNamed('Activar', cardOf('Sin campo'))).toBeDefined();
+      expect(menuEntry(cardOf('Con cupo'), 'Activar')).toBeDefined();
+      expect(menuEntry(cardOf('Sin campo'), 'Activar')).toBeDefined();
     });
 
     it('goes to the activation when LLM already holds the quota of the offer, reserving nothing', async () => {
@@ -1230,7 +1281,7 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
 
       expect(linkNamed('Publicar ítem')).toBeDefined();
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
+      expect(menuEntry(cardOf('Escudo Arcano'), 'Pausar')).toBeDefined();
     });
 
     it('shows the closed notice and no actions when the course is closed', async () => {
@@ -1262,8 +1313,8 @@ describe('CatalogManagePageComponent', () => {
       readOnlyProfessor.set(true);
       await renderOffers([]);
 
-      expect(text()).toContain('Esta vitrina está vacía.');
-      expect(linkNamed('Publicar la primera oferta')).toBeUndefined();
+      expect(text()).toContain('Todavía no publicaste nada en la tienda');
+      expect(linkNamed('Publicar en la tienda')).toBeUndefined();
     });
   });
 
@@ -1279,6 +1330,7 @@ describe('CatalogManagePageComponent', () => {
             { status: 403, statusText: 'Forbidden' },
           ),
         );
+      answerOverview();
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1298,7 +1350,7 @@ describe('CatalogManagePageComponent', () => {
       expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
         'Cargando ofertas...',
       );
-      expect(text()).not.toContain('Esta vitrina está vacía.');
+      expect(text()).not.toContain('Todavía no publicaste nada en la tienda');
       await settle();
     });
 
@@ -1308,6 +1360,7 @@ describe('CatalogManagePageComponent', () => {
       http
         .match(isCatalogRead)
         .forEach(request => request.flush({}, { status: 500, statusText: 'Server Error' }));
+      answerOverview();
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1315,7 +1368,7 @@ describe('CatalogManagePageComponent', () => {
 
       buttonNamed('Reintentar')?.click();
       fixture.detectChanges();
-      expect(text()).not.toContain('Esta vitrina está vacía.');
+      expect(text()).not.toContain('Todavía no publicaste nada en la tienda');
 
       await settle();
 

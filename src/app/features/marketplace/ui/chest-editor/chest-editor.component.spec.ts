@@ -385,4 +385,48 @@ describe('ChestEditorComponent', () => {
       expect(names).toEqual(['300 XP']);
     });
   });
+
+  describe('single layout (side panel)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('layout', 'single');
+    });
+
+    const button = (label: string): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll('button')).find(candidate =>
+        candidate.textContent?.trim().startsWith(label),
+      );
+
+    it('draws the data and the folded sections on one screen, without stepper or side preview', () => {
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-stepper')).toBeNull();
+      expect(host().querySelector('.form-card')).toBeNull();
+      expect(host().querySelector('app-chest-step-data')).not.toBeNull();
+      expect(host().querySelectorAll('generic-disclosure').length).toBe(3);
+      expect(text()).toContain('Todavía sin premios');
+    });
+
+    it('keeps cancel, save and publish in view, and cancel leaves the editor', () => {
+      let cancelled = 0;
+      component.cancelled.subscribe(() => cancelled++);
+      fixture.detectChanges();
+
+      expect(button('Guardar borrador')).toBeDefined();
+      expect(button('Publicar cofre')).toBeDefined();
+      button('Cancelar')?.click();
+
+      expect(cancelled).toBe(1);
+    });
+
+    it('opens the section with the problem when publishing is refused', () => {
+      fixture.detectChanges();
+      component.patch({ name: 'Cofre Épico', coinPrice: '100' });
+      expect(component.prizesOpen()).toBe(false);
+
+      button('Publicar cofre')?.click();
+      fixture.detectChanges();
+
+      expect(component.prizesOpen()).toBe(true);
+    });
+  });
 });
