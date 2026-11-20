@@ -535,3 +535,108 @@ describe('TestCardsSectionComponent nouns', () => {
     expect(section.methodNoun()).toBe('método');
   });
 });
+
+describe('TestCardsSectionComponent card type names', () => {
+  function profiles(cardTypes: { id: string; label: string }[]): GradingProfilesWire {
+    return {
+      profiles: [
+        {
+          id: 'p',
+          display_name: 'P',
+          desktop_toolchain_image: null,
+          card_types: cardTypes.map(item => ({ ...item, selectors: [] })),
+          limits: {
+            default_timeout_sec: 120,
+            max_timeout_sec: 120,
+            timeout_options_sec: [120],
+            default_memory_mb: 1024,
+            max_memory_mb: 1024,
+            memory_options_mb: [1024],
+          },
+        },
+      ],
+    };
+  }
+
+  async function create(
+    language: { javaTestSelectors: boolean; gradingProfile: string | null },
+    cardTypes: { id: string; label: string }[],
+    testFiles: { path: string; content: string }[] = [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+    ],
+  ): Promise<TestCardsSectionComponent> {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideLangTaggedI18n()],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const store = TestBed.inject(AutoGradingStore);
+    fixture.componentRef.setInput('language', language);
+    fixture.componentRef.setInput('testFiles', testFiles);
+    store.loadProfiles();
+    store.profilesStatus();
+    TestBed.tick();
+    http.expectOne(request => request.url.endsWith('/grading/profiles')).flush(profiles(cardTypes));
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  const BACKEND = [
+    { id: 'methods', label: 'Methods (backend)' },
+    { id: 'class', label: 'Class (backend)' },
+  ];
+  const JAVA = { javaTestSelectors: true, gradingProfile: 'java21-junit' };
+  const VITEST = { javaTestSelectors: false, gradingProfile: 'node22-vitest' };
+
+  afterEach(() => {
+    TestBed.inject(AutoGradingStore).reset();
+  });
+
+  it('names the card types with class wording for a Java profile', async () => {
+    const section = await create(JAVA, BACKEND);
+
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+    expect(section.typeLabels().get('methods')).toBe('Métodos específicos');
+    expect(section.addItems().map(item => item.label)).toEqual([
+      'Métodos específicos',
+      'Clase completa',
+    ]);
+  });
+
+  it('keeps class wording for a Java profile whose test classes are typed by hand', async () => {
+    const section = await create(JAVA, BACKEND, []);
+
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+    expect(section.typeLabels().get('methods')).toBe('Métodos específicos');
+  });
+
+  it('names the card types with file wording for a Vitest profile', async () => {
+    const section = await create(VITEST, BACKEND);
+
+    expect(section.typeLabels().get('class')).toBe('Archivo completo');
+    expect(section.typeLabels().get('methods')).toBe('Tests específicos');
+  });
+
+  it('keeps the backend label of an unknown card type', async () => {
+    const section = await create(JAVA, [{ id: 'custom', label: 'Custom (backend)' }]);
+
+    expect(section.typeLabels().get('custom')).toBe('Custom (backend)');
+    expect(section.addItems().map(item => item.label)).toEqual(['Custom (backend)']);
+  });
+
+  it('rewrites the card type names when the language changes', async () => {
+    const section = await create(JAVA, BACKEND);
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+
+    await TestBed.inject(I18nPort).setLang('en');
+
+    expect(section.typeLabels().get('class')).toBe('[en] Clase completa');
+    expect(section.addItems()[0].label).toBe('[en] Métodos específicos');
+  });
+});

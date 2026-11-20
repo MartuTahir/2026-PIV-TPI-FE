@@ -96,6 +96,9 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
 /** Card type the by-class and import flows create: a test of chosen methods of one class. */
 const METHODS_CARD_TYPE = 'methods';
 
+/** Card type ids the front names itself through i18n (`autoGrading.cardTypes.<id>`). */
+const KNOWN_CARD_TYPE_IDS: ReadonlySet<string> = new Set(['class', 'methods']);
+
 /**
  * Container of the "Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
  * cards from `AutoGradingStore`, derives the test tree from the template files and turns the card
@@ -192,12 +195,29 @@ export class TestCardsSectionComponent {
 
   readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
-  readonly typeLabels = computed(
-    () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
-  );
+  /**
+   * Name of each card type: the front names the known ids in the active language, with class or
+   * file wording like the rest of the section; an unknown id keeps the label of the backend.
+   */
+  readonly typeLabels = computed(() => {
+    this.i18n.lang();
+    // The language decides it, not the test tree: a Java class typed by hand is still a class.
+    const wording = this.selectorKind() === 'vitest' ? 'files' : 'classes';
+    return new Map(
+      this.cardTypes().map(cardType => [
+        cardType.id,
+        KNOWN_CARD_TYPE_IDS.has(cardType.id)
+          ? this.i18n.t(`autoGrading.cardTypes.${cardType.id}.${wording}`)
+          : cardType.label,
+      ]),
+    );
+  });
 
   readonly addItems = computed<GenericMenuItem[]>(() =>
-    this.cardTypes().map(cardType => ({ id: cardType.id, label: cardType.label })),
+    this.cardTypes().map(cardType => ({
+      id: cardType.id,
+      label: this.typeLabels().get(cardType.id) ?? cardType.label,
+    })),
   );
 
   /** Why a card cannot be added, or an empty string when it can. */

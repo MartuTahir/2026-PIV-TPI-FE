@@ -35623,6 +35623,16 @@
     "descriptionShownAsText": "O enunciado é exibido sem formatação porque não passou na verificação de segurança. Avise seu professor."
   },
   "autoGrading": {
+    "cardTypes": {
+      "class": {
+        "classes": "Classe completa",
+        "files": "Arquivo completo"
+      },
+      "methods": {
+        "classes": "Métodos específicos",
+        "files": "Testes específicos"
+      }
+    },
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
     "title": "Execução e limites",
     "executionTitle": "Execução",

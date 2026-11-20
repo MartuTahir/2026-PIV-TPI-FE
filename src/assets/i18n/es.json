@@ -35485,6 +35485,16 @@
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
   },
   "autoGrading": {
+    "cardTypes": {
+      "class": {
+        "classes": "Clase completa",
+        "files": "Archivo completo"
+      },
+      "methods": {
+        "classes": "Métodos específicos",
+        "files": "Tests específicos"
+      }
+    },
     "languageFileTests": "Los tests se editan como archivos en las carpetas públicas y privadas del lenguaje.",
     "title": "Ejecución y límites",
     "executionTitle": "Ejecución",

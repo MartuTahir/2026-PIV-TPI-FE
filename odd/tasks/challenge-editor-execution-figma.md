@@ -32,14 +32,19 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
   - One vocabulary: "Peso" everywhere this tab talks about the weight of a test (field, errors, totals, help texts, import table/errors, "Una por cada clase" help), in es/en/pt. Help texts stop saying weights are relative/normalized.
   - Collapsed card summary shows "Peso 40 %" (no "≈").
   - The grading.yml contract is unchanged: `points` keeps holding the weight; the Sandbox normalization is a no-op when they add up to 100.
+- **S12 Card type names translated by the front.** User: "si hacelo" (translate in the front). Evidence (tpi-sandbox origin/develop 02010a9a migrations): profile `card_types[].label` is free text in one language per profile — Java "Clase completa" / "Métodos específicos de una clase", Vitest "Archivo completo" / "Archivo de tests", .NET (V58) "Whole class" / "Specific methods".
+  - The front names the known card type ids itself, through i18n in es/en/pt, choosing file wording only for the Vitest selector kind (`selectorKind()`), class wording otherwise (a Java class typed by hand, with no test tree, is still a class): `class` → es "Clase completa" / "Archivo completo", en "Whole class" / "Whole file", pt "Classe completa" / "Arquivo completo"; `methods` → es "Métodos específicos" / "Tests específicos", en "Specific methods" / "Specific tests", pt "Métodos específicos" / "Testes específicos".
+  - An unknown id keeps showing the backend `label` as is.
+  - Applies everywhere the type name is shown: the card header badge (`typeLabels`) and the "Agregar prueba" type menu (`addItems`). The language switch rewrites them.
 
 ## Tasks
 
-| ID  | Specs | Route                                      | Status | Evidence                                                                                 |
-| --- | ----- | ------------------------------------------ | ------ | ---------------------------------------------------------------------------------------- |
-| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5) | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log       |
-| T2  | S10   | inline (small review fixes)                | done   | RED→GREEN per fix; auto-grading 843/843; uncommitted                                     |
-| T3  | S11   | delegated (user preference: writer)        | done   | auto-grading 858/858; lint:all exit 0; parent spot check of weightsSumError; uncommitted |
+| ID  | Specs | Route                                            | Status | Evidence                                                                                       |
+| --- | ----- | ------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
+| T1  | S1–S9 | delegated (user asked: writer, Sonnet 5.5)       | done   | auto-grading specs 841/841 green; RED→GREEN per writer report; commit: see git log             |
+| T2  | S10   | inline (small review fixes)                      | done   | RED→GREEN per fix; auto-grading 843/843; uncommitted                                           |
+| T3  | S11   | delegated (user preference: writer)              | done   | auto-grading 858/858; lint:all exit 0; parent spot check of weightsSumError; commit 6b2a695fe0 |
+| T4  | S12   | delegated (user preference: writer) + parent fix | done   | auto-grading 863/863; parent RED→GREEN for Java without tree; uncommitted                      |
 
 ## Log
 
@@ -53,3 +58,6 @@ Branch: `feature/challenge-editor-execution-figma` (off `origin/develop` a689c7e
 - **L8 (2026-11-20, user):** "yo creo que deberia marcarlo como error o algo asi, me parece un poco rara la relacion entre los pesos y los porcentajes, porque en los porcentajes de 0 a 100 pero los pesos podes poner cualquier numero y nose si tiene mucho sentido, me entendes? Como podriamos corregirlo"
 - **L9 (2026-11-20, user):** "en el caso b, si tengo 2 pruebas y a una le pongo 51 y la otra 50, tira error?" → answered yes (blocks, rounding tolerance only). User: "si, mandale con esa".
 - **L10 (2026-11-20):** Writer finished T3. Parent check: auto-grading 858 passed, ESLint 0 errors (1 pre-existing warning), Stylelint/Prettier/i18n OK. Advisories: by-class still splits integers (may leave a sum error when other weights are fractional); `check:tokens` asks for a baseline update (1 violation fixed); RED not observed first for 3 tests (import <=100, store 51+50, store loaded 30+30).
+- **L11 (2026-11-20):** T2+T3 committed together as 6b2a695fe0 (user: "commitea todo"); proxy.conf.community-local.cjs left out (pre-existing, unrelated).
+- **L12 (2026-11-20, user):** "verifica en origin/develop del repo tpi-sandbox a ver como lo manda" → labels per profile, mixed languages (see S12). User: "si hacelo".
+- **L13 (2026-11-20):** Writer finished T4. Parent found the `namesClasses()` choice named Java-without-tree types as files (RED: expected "Archivo completo" to be "Clase completa"); fixed to use `selectorKind()`; S12 updated. Checks: 863 passed, ESLint/Prettier/i18n OK.

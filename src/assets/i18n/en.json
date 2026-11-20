@@ -35485,6 +35485,16 @@
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."
   },
   "autoGrading": {
+    "cardTypes": {
+      "class": {
+        "classes": "Whole class",
+        "files": "Whole file"
+      },
+      "methods": {
+        "classes": "Specific methods",
+        "files": "Specific tests"
+      }
+    },
     "languageFileTests": "Edit test files in the public and private test directories for this language.",
     "title": "Execution and limits",
     "executionTitle": "Execution",
