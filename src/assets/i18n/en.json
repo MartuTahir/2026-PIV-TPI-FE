@@ -29512,7 +29512,7 @@
     "contentsErrorTitle": "The contents could not be loaded",
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
-    "zoneLockedTitle": "This zone is locked",
+    "zoneLockedTitle": "This zone is still locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
     "zoneLockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
     "noNodesUnit": "This unit has no nodes yet.",
@@ -29600,7 +29600,6 @@
       "thatNode": "That node"
     },
     "unitLockedTitle": "This unit is still locked",
-    "zoneLockedTitle": "This zone is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
@@ -31064,14 +31063,14 @@
       }
     },
     "zoneLocked": {
-      "one": "To enter, complete the zone: {{ name }}",
-      "all": "To enter, complete the zones: {{ names }}",
-      "any": "To enter, complete any of these zones: {{ names }}",
+      "one": "To enter, complete: {{ name }}",
+      "all": "Complete all these requirements: {{ names }}",
+      "any": "Complete any of these requirements: {{ names }}",
       "xp": "To enter you need {{ xp }} more XP",
-      "oneXp": "To enter, complete the zone {{ name }} and earn {{ xp }} more XP",
-      "allXp": "To enter, complete the zones {{ names }} and earn {{ xp }} more XP",
-      "anyXp": "To enter, complete one of these zones ({{ names }}) and earn {{ xp }} more XP",
-      "generic": "This zone is still locked: first complete what its nodes require in other zones."
+      "oneXp": "To enter, complete {{ name }} and earn {{ xp }} more XP",
+      "allXp": "Complete all these requirements: {{ names }}; also earn {{ xp }} more XP",
+      "anyXp": "Complete any of these requirements: {{ names }}; also earn {{ xp }} more XP",
+      "generic": "This zone is still locked: complete its access requirements first."
     },
     "unitOrder": {
       "title": "Unit order",

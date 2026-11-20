@@ -29512,7 +29512,7 @@
     "contentsErrorTitle": "No se pudieron cargar los contenidos",
     "tryAgainSoon": "No pudimos cargar este contenido. Revisá tu conexión e intentá de nuevo.",
     "lockedTitle": "Esta unidad está bloqueada",
-    "zoneLockedTitle": "Esta zona está bloqueada",
+    "zoneLockedTitle": "Esta zona todavía está bloqueada",
     "lockedBody": "Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.",
     "zoneLockedBody": "Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.",
     "noNodesUnit": "Esta unidad todavía no tiene nodos.",
@@ -29600,7 +29600,6 @@
       "thatNode": "Ese nodo"
     },
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
-    "zoneLockedTitle": "Esta zona todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap",
     "castleBackWorlds": "Volver al Archipiélago",
@@ -31064,14 +31063,14 @@
       }
     },
     "zoneLocked": {
-      "one": "Para entrar completá la zona: {{ name }}",
-      "all": "Para entrar completá las zonas: {{ names }}",
-      "any": "Para entrar completá alguna de estas zonas: {{ names }}",
+      "one": "Para entrar, completá: {{ name }}",
+      "all": "Completá todos estos requisitos: {{ names }}",
+      "any": "Completá cualquiera de estos requisitos: {{ names }}",
       "xp": "Para entrar sumá {{ xp }} XP más",
-      "oneXp": "Para entrar completá la zona {{ name }} y sumá {{ xp }} XP más",
-      "allXp": "Para entrar completá las zonas {{ names }} y sumá {{ xp }} XP más",
-      "anyXp": "Para entrar completá alguna de estas zonas ({{ names }}) y sumá {{ xp }} XP más",
-      "generic": "Esta zona todavía está bloqueada: primero completá lo que piden sus nodos en otras zonas."
+      "oneXp": "Para entrar, completá {{ name }} y sumá {{ xp }} XP más",
+      "allXp": "Completá todos estos requisitos: {{ names }}; además, sumá {{ xp }} XP más",
+      "anyXp": "Completá cualquiera de estos requisitos: {{ names }}; además, sumá {{ xp }} XP más",
+      "generic": "Esta zona todavía está bloqueada: primero completá los requisitos de acceso."
     },
     "unitOrder": {
       "title": "Orden de las unidades",
