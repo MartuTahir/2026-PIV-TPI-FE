@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import {
   GenericBadge,
@@ -14,6 +25,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -76,6 +88,13 @@ export class AgentAccessPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
+  /** Stays mounted while the rows change, so focus has somewhere to go when a button leaves. */
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  /** The revoke button that opened the confirmation, to return focus to it after a failure. */
+  private opener: HTMLElement | null = null;
 
   protected readonly tokensResource = this.service.tokensResource();
   private readonly totpStatus = this.totp.statusResource();
@@ -178,6 +197,7 @@ export class AgentAccessPageComponent {
   protected askRevoke(id: unknown): void {
     const token = this.tokens().find(item => item.id === id && item.status === 'ACTIVE');
     if (!token || this.revoking()) return;
+    this.opener = overlayTrigger(this.document);
     this.revokeTarget.set(token);
     this.revokeOpen.set(true);
   }
@@ -186,17 +206,22 @@ export class AgentAccessPageComponent {
     if (this.revoking()) return;
     this.revokeOpen.set(false);
     this.revokeTarget.set(null);
+    this.opener = null;
   }
 
   protected confirmRevoke(): void {
     const target = this.revokeTarget();
     if (!target || this.revoking()) return;
     this.revoking.set(true);
+    // The revoke buttons are disabled while the request runs and the revoked one then leaves the
+    // row, so focus would drop to <body>: it moves to the list now and stays there on success.
+    this.focusAfterRender(null);
     this.service.revoke(target.id).subscribe({
       next: () => {
         this.revoking.set(false);
         this.revokeOpen.set(false);
         this.revokeTarget.set(null);
+        this.opener = null;
         this.tokensResource.reload();
         this.toast.success(this.i18n.t('profile.agentAccess.revoke.done'));
       },
@@ -205,12 +230,25 @@ export class AgentAccessPageComponent {
         this.revokeOpen.set(false);
         this.revokeTarget.set(null);
         this.tokensResource.reload();
+        this.focusAfterRender(this.opener);
+        this.opener = null;
         this.toast.error(
           this.i18n.t('profile.agentAccess.revoke.errorTitle'),
           this.i18n.t('profile.agentAccess.revoke.errorText'),
         );
       },
     });
+  }
+
+  /** Focuses `control` when it is still on the page and enabled, otherwise the list. */
+  private focusAfterRender(control: HTMLElement | null): void {
+    afterNextRender(
+      () => {
+        if (control?.isConnected && !control.matches(':disabled')) control.focus();
+        else this.list()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private messageOf(error: unknown): string {

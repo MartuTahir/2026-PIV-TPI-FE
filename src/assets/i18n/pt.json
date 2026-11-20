@@ -7476,6 +7476,7 @@
         "clientHint": "Identificador do agente: minúsculas, números, ponto, hífen.",
         "clientInvalid": "Use minúsculas, números, ponto, hífen ou sublinhado (até 64).",
         "scopes": "Permissões",
+        "scopesRequired": "Escolha pelo menos uma permissão.",
         "days": "Vence em (dias)",
         "daysHint": "Entre {{ min }} e {{ max }} dias.",
         "daysInvalid": "Informe um número inteiro entre {{ min }} e {{ max }}.",
@@ -7495,6 +7496,7 @@
         "warning": "Ele não será mostrado de novo. Se perder, revogue e crie outro.",
         "lead": "Token de \"{{ name }}\". Cole na configuração do seu agente.",
         "saved": "Já guardei em um lugar seguro",
+        "copied": "Token copiado para a área de transferência.",
         "done": "Pronto"
       },
       "revoke": {

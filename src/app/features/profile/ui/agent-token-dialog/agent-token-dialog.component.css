@@ -21,3 +21,15 @@
   justify-content: flex-end;
   gap: var(--space-3);
 }
+
+.scopes-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--urgent);
+}
+
+/* It stays mounted (a live region); while empty it cancels the grid gap it would add. */
+.scopes-error:empty {
+  margin-top: calc(-1 * var(--space-3));
+}

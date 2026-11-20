@@ -139,6 +139,20 @@ describe('AgentAccessPageComponent', () => {
     expect(host.textContent).not.toContain('tpi_agent_');
   });
 
+  it('shows the name with a middle dot and an ellipsis before the hint', () => {
+    const cells = Array.from(host.querySelectorAll('td')).map(cell => cell.textContent?.trim());
+    // Escapes, so the expectation does not depend on how this file is decoded.
+    expect(cells).toContain('Laptop \u00b7 \u2026a1b2');
+    expect(cells).toContain('Old \u00b7 \u2026c3d4');
+  });
+
+  it('names the revoke button after its token for screen readers only', () => {
+    const button = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Revocar'),
+    );
+    expect(button?.querySelector('.tpi-sr-only')?.textContent).toBe('Laptop \u00b7 \u2026a1b2');
+  });
+
   it('offers revoke only on active tokens', () => {
     const buttons = Array.from(host.querySelectorAll('button')).filter(b =>
       b.textContent?.includes('Revocar'),
@@ -198,6 +212,13 @@ describe('AgentAccessPageComponent', () => {
     expect(toast.success).toHaveBeenCalled();
     expect(reload).toHaveBeenCalled();
     expect(page.revokeOpen()).toBe(false);
+  });
+
+  it('moves focus to the list once the revoked button leaves the row', () => {
+    page.askRevoke('pat-active');
+    page.confirmRevoke();
+    TestBed.tick();
+    expect(document.activeElement).toBe(host.querySelector('.list'));
   });
 
   it('does not ask to revoke a token that is already revoked', () => {

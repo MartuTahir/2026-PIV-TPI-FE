@@ -24,7 +24,14 @@
     <generic-code-block
       [code]="token.token"
       [copyFailedLabel]="'common.clipboard.copyFailed' | t"
+      (copied)="copied.set(true)"
     />
+    <!-- The kit only swaps the button text on copy, which a screen reader may not announce. -->
+    <p class="copy-status tpi-sr-only" role="status">
+      @if (copied()) {
+        {{ 'profile.agentAccess.created.copied' | t }}
+      }
+    </p>
     <generic-checkbox
       [label]="'profile.agentAccess.created.saved' | t"
       [checked]="saved()"
@@ -39,6 +46,7 @@
         [label]="'profile.agentAccess.dialog.name' | t"
         [hint]="'profile.agentAccess.dialog.nameHint' | t"
         [required]="true"
+        [maxlength]="nameMax"
         [value]="name()"
         [disabled]="busy()"
         (valueChange)="name.set($event)"
@@ -54,7 +62,10 @@
         [disabled]="busy()"
         (valueChange)="clientId.set($event)"
       />
-      <fieldset class="scopes">
+      <fieldset
+        class="scopes"
+        [attr.aria-describedby]="selected().length === 0 ? scopesErrorId : null"
+      >
         <legend>{{ 'profile.agentAccess.dialog.scopes' | t }}</legend>
         @for (scope of scopes; track scope) {
           <generic-checkbox
@@ -65,6 +76,12 @@
             (checkedChange)="toggle(scope, $event)"
           />
         }
+        <!-- Mounted all the time, so the polite region announces the error once it appears. -->
+        <p class="scopes-error" [id]="scopesErrorId" aria-live="polite">
+          @if (selected().length === 0) {
+            {{ 'profile.agentAccess.dialog.scopesRequired' | t }}
+          }
+        </p>
       </fieldset>
       <generic-input
         type="number"

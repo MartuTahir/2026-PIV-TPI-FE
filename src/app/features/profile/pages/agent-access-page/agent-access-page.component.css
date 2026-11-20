@@ -6,3 +6,12 @@
   display: grid;
   gap: var(--space-3);
 }
+
+.list:focus {
+  outline: none;
+}
+
+.list:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}

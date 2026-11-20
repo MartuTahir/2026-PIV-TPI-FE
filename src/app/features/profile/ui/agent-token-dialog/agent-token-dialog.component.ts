@@ -30,6 +30,8 @@ import {
   OFFERED_AGENT_SCOPES,
 } from '../../data-access/agent-access.models';
 
+let nextDialogId = 0;
+
 /**
  * Create dialog of an agent access token, with the show-once panel as its second step. It does
  * not call the backend: the page does. The secret arrives in `created`, is shown here and is
@@ -76,6 +78,10 @@ export class AgentTokenDialogComponent {
   protected readonly expiresInDays = signal(String(AGENT_TOKEN_DAYS.default));
   protected readonly password = signal('');
   protected readonly code = signal('');
+  /** Ties the "choose a scope" error to its fieldset. */
+  protected readonly scopesErrorId = `agent-token-scopes-error-${++nextDialogId}`;
+  /** The secret reached the clipboard; a polite status says so. */
+  protected readonly copied = signal(false);
   /** The person says the token is saved somewhere safe. */
   protected readonly saved = signal(false);
 
@@ -112,6 +118,7 @@ export class AgentTokenDialogComponent {
       this.password.set('');
       this.code.set('');
       this.saved.set(false);
+      this.copied.set(false);
     });
     // The password was accepted (or the secret is on screen): do not keep it.
     effect(() => {

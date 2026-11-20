@@ -16,6 +16,7 @@ interface DialogInternals {
   clientId: WritableSignal<string>;
   expiresInDays: WritableSignal<string>;
   saved: WritableSignal<boolean>;
+  copied: WritableSignal<boolean>;
   submitted: OutputEmitterRef<CreateAgentTokenRequest>;
   canSubmit(): boolean;
   dismissable(): boolean;
@@ -58,6 +59,22 @@ describe('AgentTokenDialogComponent', () => {
     expect(dialog.canSubmit()).toBe(true);
     dialog.toggle('agent.read', false);
     expect(dialog.canSubmit()).toBe(false);
+  });
+
+  it('tells why it cannot submit without a scope and links the text to the scopes', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const fieldset = (): HTMLFieldSetElement => root.querySelector('fieldset')!;
+    expect(fieldset().getAttribute('aria-describedby')).toBeNull();
+    dialog.toggle('agent.read', false);
+    fixture.detectChanges();
+    const id = fieldset().getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(root.querySelector(`#${id}`)?.textContent).toContain('Elegí al menos un permiso.');
+  });
+
+  it('caps the name at the length users-service accepts', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input[type="text"]');
+    expect(input?.getAttribute('maxlength')).toBe('100');
   });
 
   it('rejects a lifetime out of range and a malformed client id', () => {
@@ -119,6 +136,30 @@ describe('AgentTokenDialogComponent', () => {
     expect(dialog.dismissable()).toBe(false);
     dialog.saved.set(true);
     expect(dialog.dismissable()).toBe(true);
+  });
+
+  it('announces the copy in a status region without repeating the secret', () => {
+    fixture.componentRef.setInput('created', {
+      id: 'p',
+      token: 'tpi_agent_SECRET',
+      clientId: 'claude-code',
+      name: 'Laptop',
+      scopes: ['agent.read'],
+      createdAt: 'a',
+      expiresAt: 'b',
+    });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const status = root.querySelector('.copy-status');
+    expect(status?.textContent?.trim()).toBe('');
+    dialog.copied.set(true);
+    fixture.detectChanges();
+    expect(status?.textContent).toContain('Token copiado al portapapeles.');
+    expect(status?.textContent).not.toContain('tpi_agent_');
+    const labels = Array.from(root.querySelectorAll('[aria-label]')).map(el =>
+      el.getAttribute('aria-label'),
+    );
+    expect(labels.join(' ')).not.toContain('tpi_agent_');
   });
 
   it('drops the typed password once the token is created', () => {

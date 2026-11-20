@@ -8,52 +8,55 @@
     {{ 'profile.agentAccess.create' | t }}
   </generic-button>
 
-  @if (tokensResource.isLoading() && !tokensResource.hasValue()) {
-    <div class="loading" aria-busy="true">
-      <span class="tpi-sr-only" role="status">{{ 'profile.agentAccess.loading' | t }}</span>
-      <generic-skeleton variant="card" />
-    </div>
-  } @else if (tokensResource.error() && !tokensResource.hasValue()) {
-    <generic-callout tone="danger" [title]="'profile.agentAccess.loadError' | t">
-      <generic-button variant="ghost" size="sm" (click)="tokensResource.reload()">
-        {{ 'profile.agentAccess.retry' | t }}
-      </generic-button>
-    </generic-callout>
-  } @else if (tokens().length === 0) {
-    <generic-empty-state
-      [title]="'profile.agentAccess.emptyTitle' | t"
-      [description]="'profile.agentAccess.emptyText' | t"
-    />
-  } @else {
-    <generic-card padding="md">
-      <generic-table
-        [caption]="'profile.agentAccess.listLabel' | t"
-        [columns]="columns()"
-        [rows]="rows()"
-        rowKey="id"
-      >
-        <ng-template genericTableCell="status" let-row>
-          <generic-badge [tone]="row.statusTone">{{ row.statusLabel }}</generic-badge>
-        </ng-template>
-        <ng-template genericTableCell="lastUsed" let-row>{{ row.lastUsedLabel }}</ng-template>
-        <ng-template genericTableCell="expires" let-row>{{ row.expiresLabel }}</ng-template>
-        <ng-template genericTableCell="action" let-row>
-          @if (row.revocable) {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [destructive]="true"
-              [disabled]="revoking()"
-              (click)="askRevoke(row.id)"
-            >
-              {{ 'profile.agentAccess.revoke.action' | t }}
-              <span class="visually-hidden">{{ row.name }}</span>
-            </generic-button>
-          }
-        </ng-template>
-      </generic-table>
-    </generic-card>
-  }
+  <!-- Focus target while a revoke runs and after it: it stays mounted when the rows change. -->
+  <div #list class="list" tabindex="-1">
+    @if (tokensResource.isLoading() && !tokensResource.hasValue()) {
+      <div class="loading" aria-busy="true">
+        <span class="tpi-sr-only" role="status">{{ 'profile.agentAccess.loading' | t }}</span>
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (tokensResource.error() && !tokensResource.hasValue()) {
+      <generic-callout tone="danger" [title]="'profile.agentAccess.loadError' | t">
+        <generic-button variant="ghost" size="sm" (click)="tokensResource.reload()">
+          {{ 'profile.agentAccess.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (tokens().length === 0) {
+      <generic-empty-state
+        [title]="'profile.agentAccess.emptyTitle' | t"
+        [description]="'profile.agentAccess.emptyText' | t"
+      />
+    } @else {
+      <generic-card padding="md">
+        <generic-table
+          [caption]="'profile.agentAccess.listLabel' | t"
+          [columns]="columns()"
+          [rows]="rows()"
+          rowKey="id"
+        >
+          <ng-template genericTableCell="status" let-row>
+            <generic-badge [tone]="row.statusTone">{{ row.statusLabel }}</generic-badge>
+          </ng-template>
+          <ng-template genericTableCell="lastUsed" let-row>{{ row.lastUsedLabel }}</ng-template>
+          <ng-template genericTableCell="expires" let-row>{{ row.expiresLabel }}</ng-template>
+          <ng-template genericTableCell="action" let-row>
+            @if (row.revocable) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [destructive]="true"
+                [disabled]="revoking()"
+                (click)="askRevoke(row.id)"
+              >
+                {{ 'profile.agentAccess.revoke.action' | t }}
+                <span class="tpi-sr-only">{{ row.name }}</span>
+              </generic-button>
+            }
+          </ng-template>
+        </generic-table>
+      </generic-card>
+    }
+  </div>
 
   <app-agent-token-dialog
     [open]="dialogOpen()"

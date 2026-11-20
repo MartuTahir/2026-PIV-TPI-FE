@@ -7476,6 +7476,7 @@
         "clientHint": "Agent identifier: lowercase letters, digits, dot, hyphen.",
         "clientInvalid": "Use lowercase letters, digits, dot, hyphen or underscore (up to 64).",
         "scopes": "Permissions",
+        "scopesRequired": "Choose at least one scope.",
         "days": "Expires in (days)",
         "daysHint": "Between {{ min }} and {{ max }} days.",
         "daysInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
@@ -7495,6 +7496,7 @@
         "warning": "It will not be shown again. If you lose it, revoke it and create another.",
         "lead": "Token for \"{{ name }}\". Paste it into your agent's configuration.",
         "saved": "I saved it in a safe place",
+        "copied": "Token copied to the clipboard.",
         "done": "Done"
       },
       "revoke": {
