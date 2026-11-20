@@ -939,7 +939,7 @@ function cohortYear(startDate: string): number {
                     density="compact"
                     [title]="'courses.cohortForm.advanced.title' | t"
                     [summary]="'courses.cohortForm.advanced.summary' | t"
-                    [open]="!!tagsError() || !!gitOrgError()"
+                    [(open)]="advancedOpen"
                   >
                     <div class="grid-gap advanced-fields">
                       <!-- Descripciones -->
@@ -1134,7 +1134,7 @@ function cohortYear(startDate: string): number {
                   density="compact"
                   [title]="'courses.cohortForm.enrollmentTitle' | t"
                   [summary]="enrollmentSummary()"
-                  [open]="!!enrollmentDeadlineError()"
+                  [(open)]="enrollmentOpen"
                 >
                   <div class="grid-2">
                     <generic-input
@@ -2373,6 +2373,19 @@ export class CourseCohortFormModalComponent {
 
   readonly hasSubmitted = signal(false);
 
+  /**
+   * Open state of the optional sections. Two-way on purpose: they open when one of their fields
+   * has an error, but the person can fold them again, so a failed attempt re-opens them.
+   */
+  readonly enrollmentOpen = signal(false);
+  readonly advancedOpen = signal(false);
+
+  /** Opens the optional sections that hide a field with an error, so a blocked step is explained. */
+  private openSectionsWithErrors(): void {
+    if (this.enrollmentDeadlineError()) this.enrollmentOpen.set(true);
+    if (this.tagsError() || this.gitOrgError()) this.advancedOpen.set(true);
+  }
+
   /** The subjects in alphabetical order; the picker filters them by what the user types. */
   readonly courseBaseOptions = computed<SearchableSelectOption[]>(() =>
     [...this.courseBases()]
@@ -2796,6 +2809,16 @@ export class CourseCohortFormModalComponent {
     effect(() => {
       const callout = this.requestErrorCallout()?.nativeElement as HTMLElement | undefined;
       callout?.scrollIntoView?.({ block: 'nearest' });
+    });
+
+    // An error appearing in an optional section opens it (a failed attempt re-opens it).
+    effect(() => {
+      const hasEnrollmentError = !!this.enrollmentDeadlineError();
+      const hasAdvancedError = !!this.tagsError() || !!this.gitOrgError();
+      untracked(() => {
+        if (hasEnrollmentError) this.enrollmentOpen.set(true);
+        if (hasAdvancedError) this.advancedOpen.set(true);
+      });
     });
 
     // Keep the clone name on MATERIA-AÑO (following the start date) until the user types another one.
@@ -3453,11 +3476,13 @@ export class CourseCohortFormModalComponent {
     if (index > this.currentStep()) {
       if (!this.isStep0Valid()) {
         this.hasSubmitted.set(true);
+        this.openSectionsWithErrors();
         this.currentStep.set(0);
         return;
       }
       if (index >= 2 && !this.isStep1Valid()) {
         this.hasSubmitted.set(true);
+        this.openSectionsWithErrors();
         this.currentStep.set(1);
         return;
       }
@@ -3486,11 +3511,13 @@ export class CourseCohortFormModalComponent {
     if (this.currentStep() === 0) {
       if (!this.isStep0Valid()) {
         this.hasSubmitted.set(true);
+        this.openSectionsWithErrors();
         return false;
       }
     } else if (this.currentStep() === 1) {
       if (!this.isStep1Valid()) {
         this.hasSubmitted.set(true);
+        this.openSectionsWithErrors();
         return false;
       }
     }
@@ -3684,6 +3711,7 @@ export class CourseCohortFormModalComponent {
     }
 
     if (this.gitOrgError() || this.tagsError()) {
+      this.openSectionsWithErrors();
       this.currentStep.set(0);
       return;
     }
@@ -3695,6 +3723,7 @@ export class CourseCohortFormModalComponent {
       this.maxStudentsError() ||
       this.enrollmentDeadlineError()
     ) {
+      this.openSectionsWithErrors();
       this.currentStep.set(1);
       return;
     }

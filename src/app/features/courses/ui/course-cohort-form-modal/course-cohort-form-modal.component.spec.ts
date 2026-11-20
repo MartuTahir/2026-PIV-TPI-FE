@@ -688,6 +688,25 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.isStep1Valid()).toBe(true);
   });
 
+  it('opens the enrollment section when its deadline has an error, and again after it is folded', () => {
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.currentStep.set(1);
+    expect(component.enrollmentOpen()).toBe(false);
+
+    component.enrollmentDeadline.set('2027-08-31');
+    fixture.detectChanges();
+    expect(component.enrollmentOpen()).toBe(true);
+
+    // The person folds it: the error is still there, so the blocked "next" must show it again.
+    component.enrollmentOpen.set(false);
+    component.nextStep();
+
+    expect(component.currentStep()).toBe(1);
+    expect(component.enrollmentOpen()).toBe(true);
+  });
+
   it('sends the user back to the period step when the capacity is wrong at the submit', () => {
     component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
