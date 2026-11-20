@@ -347,15 +347,11 @@
   font-weight: 700;
 }
 
-/* The 3D showcase of the backpack. The model fills about 70% of its canvas, while the picture of
-   the design fills the 160x154 box, so the canvas is drawn 40% larger and the margins give the
-   extra back: the backpack looks as large as in the design and the row keeps its size. */
+/* The 3D backpack keeps the size the rules above give it (as in develop) but never goes over 16rem,
+   so its name, the meter and the slots in use fit on its right, as in the design, instead of
+   wrapping under it. */
 .suitcase-body:not(.horizontal) .pack-art {
-  flex: none;
-  width: 14rem;
-  min-width: 0;
-  margin-block: calc(-1 * var(--space-6) - var(--space-1));
-  margin-inline: calc(-1 * var(--space-5) - var(--space-1));
+  max-width: 16rem;
 }
 
 .suitcase-body:not(.horizontal) .slot-meter {
@@ -446,12 +442,13 @@
   border-color: transparent;
 }
 
-/* TODO(ui-kit): generic-item-tile has a fixed 52px size; in the 72px box of a slot it is drawn
-   larger as a whole (72 / 52), so the icon, the scope marker and the units badge keep their
-   proportions. It goes by a class of the draggable, which also reaches the copy that floats while
-   it is dragged from the body. */
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; in a slot it is drawn a quarter larger,
+   as the tiles of the list, as a whole so the icon, the scope marker and the units badge keep
+   their proportions. It sits in the middle of the 72px box of the slot, which draws no frame. It
+   goes by a class of the draggable, which also reaches the copy that floats while it is dragged
+   from the body. */
 .drag.large-tile app-accounting-item-slot {
-  zoom: 1.385;
+  zoom: 1.25;
 }
 
 /* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */
