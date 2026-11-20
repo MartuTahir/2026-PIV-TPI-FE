@@ -23,9 +23,10 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -93,13 +94,14 @@ function blockContainers(
 @Component({
   selector: 'app-subsection-create-page',
   imports: [
+    FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     StickyActionsDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericPageLoading,
     PageComponent,
     SectionFormModalComponent,
     TPipe,

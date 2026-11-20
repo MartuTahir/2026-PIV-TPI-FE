@@ -37,7 +37,6 @@ import {
   type GenericIconPickerOption,
   GenericIconPickerPreview,
   GenericModal,
-  GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
   GenericTooltip,
@@ -59,6 +58,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
@@ -480,6 +480,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    FormSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -502,7 +503,6 @@ const NOTHING_SAVED: Progress = {
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericModal,
-    GenericPageLoading,
     OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,

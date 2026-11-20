@@ -40,12 +40,11 @@
     </nav>
   }
 
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
+  <!-- While it loads, the placeholder draws the strip and the cards of the editor. -->
+  @if (loading()) {
+    <app-form-steps-skeleton actions />
+    <app-form-skeleton layout="form" [label]="'challengeNodeCreate.loading' | t" />
+  } @else {
     @if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
