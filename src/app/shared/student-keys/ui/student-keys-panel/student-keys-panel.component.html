@@ -86,24 +86,117 @@
         </generic-title>
         <generic-text>{{ 'studentKeys.providers.hint.' + view().role | t }}</generic-text>
       </div>
-      <generic-segmented
-        [label]="'studentKeys.providers.title' | t"
-        [options]="filterOptions()"
-        [value]="providerFilter()"
-        [disabled]="view().busy"
-        (valueChange)="setFilter($event)"
-      />
+      <div class="head-controls">
+        <generic-segmented
+          [label]="'studentKeys.providers.title' | t"
+          [options]="filterOptions()"
+          [value]="providerFilter()"
+          [disabled]="view().busy"
+          (valueChange)="setFilter($event)"
+        />
+        <div [attr.inert]="view().busy ? '' : null">
+          <generic-view-toggle
+            [mode]="providerMode()"
+            (modeChange)="setProviderMode($event)"
+            [groupLabel]="'studentKeys.view.group' | t"
+            [listLabel]="'studentKeys.view.list' | t"
+            [listTitle]="'studentKeys.view.listTitle' | t"
+            [cardsLabel]="'studentKeys.view.cards' | t"
+            [cardsTitle]="'studentKeys.view.cardsTitle' | t"
+          />
+        </div>
+      </div>
     </div>
 
     @if (visibleProviders().length > 0) {
-      <generic-option-cards
-        name="student-keys-provider"
-        [label]="'studentKeys.providers.title' | t"
-        [options]="providerOptions()"
-        [value]="view().selectedProvider ?? undefined"
-        [disabled]="view().busy"
-        (valueChange)="selectProvider($event)"
-      />
+      @if (providerMode() === 'list') {
+        <generic-table
+          [columns]="providerColumns()"
+          [rows]="providerRows()"
+          [pageSizeOptions]="[]"
+          [searchable]="false"
+          [caption]="'studentKeys.providers.title' | t"
+          rowKey="id"
+        >
+          <ng-template genericTableCell="label" let-row>
+            @if (providerOf(row); as provider) {
+              <generic-cell-name [name]="provider.label" />
+            }
+          </ng-template>
+          <ng-template genericTableCell="auth" let-row>
+            @if (providerOf(row); as provider) {
+              {{ authLabel(provider) }}
+            }
+          </ng-template>
+          <ng-template genericTableCell="state" let-row>
+            @if (providerOf(row); as provider) {
+              <generic-badge
+                [tone]="provider.enabled ? 'success' : 'neutral'"
+                appearance="soft"
+                size="sm"
+              >
+                {{ providerTag(provider) }}
+              </generic-badge>
+            }
+          </ng-template>
+          <ng-template genericTableCell="actions" let-row>
+            @if (providerOf(row); as provider) {
+              <generic-button
+                [variant]="provider.id === view().selectedProvider ? 'primary' : 'ghost'"
+                size="sm"
+                [disabled]="view().busy"
+                [attr.aria-pressed]="provider.id === view().selectedProvider"
+                (click)="selectProvider(provider.id)"
+              >
+                {{
+                  (provider.id === view().selectedProvider
+                    ? 'studentKeys.providers.selected'
+                    : 'studentKeys.providers.select'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </ng-template>
+        </generic-table>
+      } @else {
+        <ul class="cards provider-cards" role="list">
+          @for (provider of visibleProviders(); track provider.id) {
+            <li>
+              <generic-card padding="md" [fill]="true">
+                <div class="card-body">
+                  <h3 class="card-title">{{ provider.label }}</h3>
+                  <generic-text size="sm">{{ authLabel(provider) }}</generic-text>
+                  <div class="card-meta">
+                    <generic-badge
+                      [tone]="provider.enabled ? 'success' : 'neutral'"
+                      appearance="soft"
+                      size="sm"
+                    >
+                      {{ providerTag(provider) }}
+                    </generic-badge>
+                  </div>
+                  <div class="row-actions">
+                    <generic-button
+                      [variant]="provider.id === view().selectedProvider ? 'primary' : 'secondary'"
+                      size="sm"
+                      [disabled]="view().busy"
+                      [attr.aria-pressed]="provider.id === view().selectedProvider"
+                      (click)="selectProvider(provider.id)"
+                    >
+                      {{
+                        (provider.id === view().selectedProvider
+                          ? 'studentKeys.providers.selected'
+                          : 'studentKeys.providers.select'
+                        ) | t
+                      }}
+                    </generic-button>
+                  </div>
+                </div>
+              </generic-card>
+            </li>
+          }
+        </ul>
+      }
     } @else {
       <generic-empty-state
         [title]="'studentKeys.providers.empty.title.' + view().role | t"

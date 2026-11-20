@@ -24,7 +24,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericInput,
-  GenericOptionCards,
   GenericPagination,
   GenericRadioGroup,
   GenericSearchField,
@@ -39,7 +38,6 @@ import {
   GenericTooltip,
   GenericViewToggle,
   type GenericDataItem,
-  type GenericOptionCard,
   type GenericRadioOption,
   type GenericSegmentedOption,
   type GenericTableColumn,
@@ -119,7 +117,6 @@ const RETENTION_BADGE: Readonly<
     GenericEmptyState,
     GenericIcon,
     GenericInput,
-    GenericOptionCards,
     GenericPagination,
     GenericRadioGroup,
     GenericSearchField,
@@ -163,6 +160,7 @@ export class StudentKeysPanelComponent {
   protected readonly providerFilter = signal<ProviderFilter>('all');
   protected readonly search = signal('');
   protected readonly mode = signal<ViewMode>('list');
+  protected readonly providerMode = signal<ViewMode>('cards');
   protected readonly page = signal(0);
   protected readonly pageSize = signal(PAGE_SIZE);
   protected readonly drawer = signal<DrawerState | null>(null);
@@ -235,22 +233,6 @@ export class StudentKeysPanelComponent {
       { value: 'enabled', label: this.i18n.t('studentKeys.providers.filter.enabled') },
       { value: 'all', label: this.i18n.t('studentKeys.providers.filter.all') },
     ];
-  });
-
-  protected readonly providerOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return this.visibleProviders().map(provider => ({
-      value: provider.id,
-      title: provider.label,
-      description: this.i18n.t(`studentKeys.providers.auth.${provider.auth}`),
-      tag: `${this.i18n.t(
-        `studentKeys.providers.state.${provider.enabled ? 'on' : 'off'}`,
-      )} · ${this.i18n.t('studentKeys.providers.count', {
-        enabled: provider.modelsEnabled,
-        total: provider.modelsTotal,
-      })}`,
-      tagTone: provider.enabled ? 'success' : 'neutral',
-    }));
   });
 
   protected readonly selectedFallback = computed<StudentKeysFallback>(
@@ -359,6 +341,9 @@ export class StudentKeysPanelComponent {
     effect(() => {
       const role = this.role();
       this.mode.set(readPersistedViewMode(`tpi.view.student-keys.${role}`, 'list'));
+      this.providerMode.set(
+        readPersistedViewMode(`tpi.view.student-keys.providers.${role}`, 'cards'),
+      );
     });
     // The add drawer closes once the facade accepted the model; a server error keeps it open.
     effect(() => {
@@ -408,6 +393,42 @@ export class StudentKeysPanelComponent {
     if (this.view().busy) return;
     this.setSearch('');
   }
+
+  protected setProviderMode(mode: ViewMode): void {
+    if (this.view().busy) return;
+    this.providerMode.set(mode);
+    persistViewMode(`tpi.view.student-keys.providers.${this.view().role}`, mode);
+  }
+
+  protected providerTag(provider: StudentKeysProviderView): string {
+    return `${this.i18n.t(`studentKeys.providers.state.${provider.enabled ? 'on' : 'off'}`)} · ${this.i18n.t('studentKeys.providers.count', { enabled: provider.modelsEnabled, total: provider.modelsTotal })}`;
+  }
+
+  protected authLabel(provider: StudentKeysProviderView): string {
+    return this.i18n.t(`studentKeys.providers.auth.${provider.auth}`);
+  }
+
+  protected providerOf(row: GenericTableRow): StudentKeysProviderView | undefined {
+    return this.view().providers.find(provider => provider.id === row['id']);
+  }
+
+  protected readonly providerColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'label', header: this.i18n.t('studentKeys.providers.columns.provider') },
+      { key: 'auth', header: this.i18n.t('studentKeys.providers.columns.auth') },
+      { key: 'state', header: this.i18n.t('studentKeys.providers.columns.state') },
+      {
+        key: 'actions',
+        header: this.i18n.t('studentKeys.models.columns.actions'),
+        align: 'right' as const,
+      },
+    ];
+  });
+
+  protected readonly providerRows = computed<GenericTableRow[]>(() =>
+    this.visibleProviders().map(provider => ({ id: provider.id, label: provider.label })),
+  );
 
   protected setMode(mode: ViewMode): void {
     if (this.view().busy) return;

@@ -45615,7 +45615,14 @@
           "admin": "Choose \"All\" to turn one on.",
           "teacher": "Choose \"All\" to turn on one of those the organization enabled."
         }
-      }
+      },
+      "columns": {
+        "provider": "Provider",
+        "auth": "Authentication",
+        "state": "Status"
+      },
+      "select": "View models",
+      "selected": "Selected"
     },
     "models": {
       "title": "{{ provider }} models",

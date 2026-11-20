@@ -3,7 +3,6 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import {
-  GenericOptionCards,
   GenericPagination,
   GenericRadioGroup,
   GenericTooltip,
@@ -127,14 +126,14 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.textContent).toContain('OpenAI');
     expect(host.textContent).toContain('Modelos de OpenAI');
     expect(host.textContent).toContain('gpt-4.1');
-    expect(fixture.debugElement.query(By.directive(GenericOptionCards))).not.toBeNull();
+    expect(host.querySelector('.provider-cards')).not.toBeNull();
   });
 
   it('P2: off hides the configuration and shows the off notice', () => {
     render(panelView({ main: 'off', notice: 'off' }));
 
     expect(host.textContent).toContain('Las keys de alumnos están apagadas para la organización');
-    expect(fixture.debugElement.query(By.directive(GenericOptionCards))).toBeNull();
+    expect(host.querySelector('.provider-cards')).toBeNull();
     expect(host.querySelector('generic-table')).toBeNull();
   });
 
@@ -193,9 +192,8 @@ describe('StudentKeysPanelComponent', () => {
     render(panelView({ providers: [provider(), provider({ id: 'gemini', label: 'Gemini' })] }));
     fixture.componentInstance.providerSelected.subscribe(value => emitted.push(value));
 
-    const cards = fixture.debugElement.query(By.directive(GenericOptionCards))
-      .componentInstance as GenericOptionCards;
-    cards.value.set('gemini');
+    const buttons = host.querySelectorAll<HTMLElement>('.provider-cards generic-button');
+    buttons[1].click();
     fixture.detectChanges();
 
     expect(emitted).toEqual(['gemini']);
@@ -220,18 +218,18 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.querySelector('generic-table')).not.toBeNull();
     expect(host.textContent).toContain('Detalles');
 
-    const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+    const toggle = fixture.debugElement.queryAll(By.directive(GenericViewToggle)).at(-1)!
       .componentInstance as GenericViewToggle;
     toggle.mode.set('cards');
     fixture.detectChanges();
 
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(1);
     expect(host.textContent).toContain('gpt-4.1');
     expect(localStorage.getItem('tpi.view.student-keys.admin')).toBe('cards');
 
     fixture.destroy();
     render(panelView({ providers: [provider()], models: [model()] }));
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(1);
   });
 
   it('P11: search filters the models and "clear search" brings them back', () => {
@@ -543,9 +541,9 @@ describe('StudentKeysPanelComponent', () => {
       );
     const view = (busy: boolean): StudentKeysPanelView => panelView({ models: many(), busy });
     const cardsToggle = (): HTMLButtonElement =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-view-toggle button')).find(
-        candidate => (candidate.textContent ?? '').includes('Tarjetas'),
-      )!;
+      Array.from(
+        host.querySelectorAll<HTMLButtonElement>('.view-mode generic-view-toggle button'),
+      ).find(candidate => (candidate.textContent ?? '').includes('Tarjetas'))!;
     const nextPage = (): HTMLButtonElement =>
       host.querySelector<HTMLButtonElement>(
         'generic-pagination button[aria-label="Página siguiente"]',
@@ -577,7 +575,7 @@ describe('StudentKeysPanelComponent', () => {
     cardsToggle().click();
     fixture.detectChanges();
     expect(host.querySelector('generic-table')).not.toBeNull();
-    expect(host.querySelector('ul.cards')).toBeNull();
+    expect(host.querySelector('ul.cards:not(.provider-cards)')).toBeNull();
 
     const pagination = host.querySelector('.pagination')!;
     expect(pagination.hasAttribute('inert')).toBe(true);
@@ -595,11 +593,11 @@ describe('StudentKeysPanelComponent', () => {
     render(view(false));
     cardsToggle().click();
     fixture.detectChanges();
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(10);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(10);
 
     nextPage().click();
     fixture.detectChanges();
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(1);
 
     button('Detalles').click();
     fixture.detectChanges();
@@ -638,17 +636,17 @@ describe('StudentKeysPanelComponent', () => {
     fixture.detectChanges();
     expect(host.querySelectorAll('generic-table tbody tr').length).toBe(10);
 
-    const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+    const toggle = fixture.debugElement.queryAll(By.directive(GenericViewToggle)).at(-1)!
       .componentInstance as GenericViewToggle;
     update(codexView(eleven()));
     toggle.mode.set('cards');
     fixture.detectChanges();
     nextPage();
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(1);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(1);
 
     update(codexView(eleven().slice(0, 10)));
     fixture.detectChanges();
-    expect(host.querySelectorAll('ul.cards > li').length).toBe(10);
+    expect(host.querySelectorAll('ul.cards:not(.provider-cards) > li').length).toBe(10);
   });
 
   it('P21: the pager takes every label from the dictionary', () => {

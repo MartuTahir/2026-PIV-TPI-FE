@@ -45615,7 +45615,14 @@
           "admin": "Escolha \"Todos\" para ligar algum.",
           "teacher": "Escolha \"Todos\" para ligar algum dos que a organização habilitou."
         }
-      }
+      },
+      "columns": {
+        "provider": "Provedor",
+        "auth": "Autenticação",
+        "state": "Status"
+      },
+      "select": "Ver modelos",
+      "selected": "Selecionado"
     },
     "models": {
       "title": "Modelos de {{ provider }}",

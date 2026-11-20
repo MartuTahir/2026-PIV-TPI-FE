@@ -45615,7 +45615,14 @@
           "admin": "Elegí «Todos» para prender alguno.",
           "teacher": "Elegí «Todos» para prender alguno de los que habilitó la organización."
         }
-      }
+      },
+      "columns": {
+        "provider": "Proveedor",
+        "auth": "Autenticación",
+        "state": "Estado"
+      },
+      "select": "Ver modelos",
+      "selected": "Seleccionado"
     },
     "models": {
       "title": "Modelos de {{ provider }}",
