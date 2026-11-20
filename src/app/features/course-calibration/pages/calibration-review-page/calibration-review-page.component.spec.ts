@@ -474,6 +474,20 @@ describe('CalibrationReviewPageComponent', () => {
       expect(element.querySelectorAll('app-review-case-editor')).toHaveLength(2);
     });
 
+    it('says when the revision of the draft cannot be read, and reads it again on retry', () => {
+      render();
+      api.readDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      page.refreshRevision();
+      fixture.detectChanges();
+      expect(page.revisionReadFailed()).toBe(true);
+      expect(element.textContent).toContain('calibrationFlow.review.revisionUnreadable');
+      api.readDraft.mockReturnValue(of({ revision: 4 }));
+      page.refreshRevision();
+      fixture.detectChanges();
+      expect(page.revisionReadFailed()).toBe(false);
+      expect(page.revision()).toBe(4);
+    });
+
     it('is read-only for a teacher without permission, and for a platform draft', () => {
       render(false);
       expect(element.querySelector('app-review-criteria-editor')).toBeNull();

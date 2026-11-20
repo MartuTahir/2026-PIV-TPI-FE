@@ -316,6 +316,8 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
   private leaveApproved = false;
   readonly calibrating = signal(false);
   readonly runProblem = signal<RunProblem>(null);
+  /** The current revision of the draft could not be read: editing would risk a conflict. */
+  readonly revisionReadFailed = signal(false);
   readonly uploading = signal(false);
   readonly skillProblem = signal<SkillProblem>(null);
   readonly savingSkills = signal(false);
@@ -359,7 +361,13 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
     this.bundleApi
       .readDraft(courseId, this.draftId())
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: draft => this.revision.set(draft.revision) });
+      .subscribe({
+        next: draft => {
+          this.revisionReadFailed.set(false);
+          this.revision.set(draft.revision);
+        },
+        error: () => this.revisionReadFailed.set(true),
+      });
   }
 
   /** @param id the section @param pending whether it has changes not saved */

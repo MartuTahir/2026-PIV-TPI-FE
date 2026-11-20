@@ -45,6 +45,7 @@ import { AutoGrowDirective } from './auto-grow.directive';
 import { SaveProblem } from './criteria-editor.component';
 import { ReviewSaveBarComponent } from './save-bar.component';
 import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** One row of the scores: the criterion, the typed score and what it is compared with. */
 interface ScoreRow {
@@ -73,6 +74,7 @@ interface ScoreRow {
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    OverlayFocusDirective,
     GenericInput,
     GenericTextarea,
     ReviewSaveBarComponent,

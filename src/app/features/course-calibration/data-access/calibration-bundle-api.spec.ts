@@ -76,7 +76,9 @@ describe('calibration bundle (wire contract)', () => {
     expect(request.request.params.get('challenge_title')).toBe('Recursión');
     request.flush(new Blob(['zip']));
 
-    service.downloadPackage('c1', undefined, { courseName: 'Programación I', challengeTitle: 'x' }).subscribe();
+    service
+      .downloadPackage('c1', undefined, { courseName: 'Programación I', challengeTitle: 'x' })
+      .subscribe();
     const course = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-package');
     expect(course.request.params.get('course_name')).toBe('Programación I');
     expect(course.request.params.has('challenge_title')).toBe(false);
@@ -85,7 +87,9 @@ describe('calibration bundle (wire contract)', () => {
 
   it('sends the chosen challenge when validating and when creating', () => {
     service.validate('c1', { schema_version: 2 }, { challengeId: 'ch-2' }).subscribe();
-    const check = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    const check = http.expectOne(
+      req => req.url === '/api/llm/courses/c1/calibration-bundles:validate',
+    );
     expect(check.request.params.get('challenge_id')).toBe('ch-2');
     expect(check.request.params.has('kind')).toBe(false);
     check.flush({ valid: true, errors: [], warnings: [] });
@@ -98,13 +102,17 @@ describe('calibration bundle (wire contract)', () => {
 
   it('says the whole course was chosen with kind COURSE and sends nothing when nothing was chosen', () => {
     service.validate('c1', {}, 'COURSE').subscribe();
-    const whole = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    const whole = http.expectOne(
+      req => req.url === '/api/llm/courses/c1/calibration-bundles:validate',
+    );
     expect(whole.request.params.get('kind')).toBe('COURSE');
     expect(whole.request.params.has('challenge_id')).toBe(false);
     whole.flush({ valid: true, errors: [], warnings: [] });
 
     service.validate('c1', {}).subscribe();
-    const none = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-bundles:validate');
+    const none = http.expectOne(
+      req => req.url === '/api/llm/courses/c1/calibration-bundles:validate',
+    );
     expect(none.request.params.keys()).toEqual([]);
     none.flush({ valid: true, errors: [], warnings: [] });
   });

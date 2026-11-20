@@ -58,11 +58,7 @@ export class CourseCalibrationBundleService {
    * Checks the bundle against what the teacher chose to calibrate and returns its errors and
    * warnings with their paths. Saves nothing.
    */
-  validate(
-    courseId: string,
-    bundle: unknown,
-    target?: BundleTarget,
-  ): Observable<BundleValidation> {
+  validate(courseId: string, bundle: unknown, target?: BundleTarget): Observable<BundleValidation> {
     return this.http.post<BundleValidation>(
       `${coursePath(courseId)}/calibration-bundles:validate`,
       bundle,

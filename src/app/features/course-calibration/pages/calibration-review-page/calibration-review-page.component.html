@@ -4,6 +4,15 @@
     <p class="intro">{{ 'calibrationFlow.review.intro' | t }}</p>
   </header>
 
+  @if (revisionReadFailed()) {
+    <generic-callout tone="warning" [live]="true">
+      {{ 'calibrationFlow.review.revisionUnreadable' | t }}
+      <generic-button variant="ghost" size="sm" (click)="refreshRevision()">
+        {{ 'calibrationFlow.review.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   @if (editConflict(); as conflict) {
     <generic-callout tone="warning" [live]="true">
       {{ 'calibrationFlow.edit.conflict.' + conflict | t }}

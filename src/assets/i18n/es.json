@@ -43406,6 +43406,7 @@
       "loadError": "No pudimos cargar el borrador",
       "loadErrorBody": "Probá de nuevo en unos instantes.",
       "retry": "Reintentar",
+      "revisionUnreadable": "No pudimos leer la última versión del borrador. Volvé a intentarlo antes de editar, así no se pisan los cambios.",
       "dimensionsTitle": "Dimensiones",
       "noDimensions": "Esta rúbrica no trae dimensiones para mostrar. Revisá el archivo cargado o volvé a cargarlo antes de calibrar.",
       "weight": "Peso {{weight}} %",

@@ -43449,6 +43449,7 @@
       "loadError": "Não conseguimos carregar o rascunho",
       "loadErrorBody": "Tente novamente em instantes.",
       "retry": "Tentar de novo",
+      "revisionUnreadable": "Não conseguimos ler a versão mais recente do rascunho. Tente novamente antes de editar, para que as alterações não se sobreponham.",
       "dimensionsTitle": "Dimensões",
       "noDimensions": "Esta rubrica não traz dimensões para mostrar. Revise o arquivo carregado ou carregue-o novamente antes de calibrar.",
       "weight": "Peso {{weight}} %",

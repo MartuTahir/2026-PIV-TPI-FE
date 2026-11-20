@@ -39,6 +39,7 @@ import { EditSession } from '../../data-access/review-edit-session';
 import { AutoGrowDirective } from './auto-grow.directive';
 import { ReviewSaveBarComponent } from './save-bar.component';
 import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** What went wrong saving, in words by the save button. */
 export type SaveProblem = 'stale' | 'calibrated' | 'invalid' | 'forbidden' | 'failed';
@@ -60,6 +61,7 @@ export type SaveProblem = 'stale' | 'calibrated' | 'invalid' | 'forbidden' | 'fa
     GenericCallout,
     GenericCard,
     GenericDrawer,
+    OverlayFocusDirective,
     GenericInput,
     GenericTextarea,
     ReviewSaveBarComponent,
