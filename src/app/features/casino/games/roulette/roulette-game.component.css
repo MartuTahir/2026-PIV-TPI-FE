@@ -116,8 +116,8 @@
 }
 
 .wheel-viewport {
-  --casino-canvas-min-h: 10.5rem;
-  --casino-canvas-max-h: clamp(10.5rem, 20vh, 11.75rem);
+  --casino-canvas-min-h: 20rem;
+  --casino-canvas-max-h: min(44vh, 440px);
 
   width: 100%;
 }

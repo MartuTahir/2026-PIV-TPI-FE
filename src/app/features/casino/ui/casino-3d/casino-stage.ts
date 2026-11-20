@@ -131,6 +131,74 @@ export interface FeltTableOptions {
 /** Per-frame callback registered via {@link CasinoStage.addTickListener}. */
 export type StageTickListener = (dtSeconds: number, elapsedSeconds: number) => boolean | void;
 
+/**
+ * Bounding-box camera framing descriptor used by {@link CasinoStage.setCameraFit}.
+ * Computes the exact camera distance on every resize so the table fills ~85–92% of the canvas
+ * across desktop, ultrawide, and mobile viewports without clipping.
+ */
+export interface CameraFitBounds {
+  readonly center: THREE.Vector3Like;
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly height?: number;
+  /** Direction vector from `center` toward the camera (normalized automatically). */
+  readonly direction: THREE.Vector3Like;
+  /** Target fraction of the limiting viewport axis to fill (`0.5..0.98`, default `0.9`). */
+  readonly fill?: number;
+}
+
+/**
+ * Computes the camera position and look-at target that fits `bounds` inside a perspective
+ * camera frustum of vertical `fovDeg` and `aspect = width / height`.
+ */
+export function computeFittedCameraPose(
+  bounds: CameraFitBounds,
+  fovDeg: number,
+  aspect: number,
+): { readonly position: THREE.Vector3; readonly target: THREE.Vector3 } {
+  const dir = new THREE.Vector3(bounds.direction.x, bounds.direction.y, bounds.direction.z);
+  if (dir.lengthSq() < 1e-6) {
+    dir.set(0, 0.65, 0.76);
+  }
+  dir.normalize();
+
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(worldUp, dir);
+  if (right.lengthSq() < 1e-6) {
+    right.set(1, 0, 0);
+  } else {
+    right.normalize();
+  }
+  const camUp = new THREE.Vector3().crossVectors(dir, right).normalize();
+
+  const safeAspect = Math.max(0.45, aspect || 16 / 9);
+  const fill = Math.max(0.5, Math.min(0.98, bounds.fill ?? 0.9));
+  const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+  const tanH = tanV * safeAspect;
+
+  const h = Math.max(0, bounds.height ?? 0.4);
+  const corner = new THREE.Vector3();
+  let requiredDistance = 1.5;
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (const cy of [-0.08, h]) {
+        corner.set(sx * bounds.halfWidth, cy, sz * bounds.halfDepth);
+        const px = Math.abs(corner.dot(right));
+        const py = Math.abs(corner.dot(camUp));
+        const pz = corner.dot(dir);
+        const distForX = pz + px / (tanH * fill);
+        const distForY = pz + py / (tanV * fill);
+        requiredDistance = Math.max(requiredDistance, distForX, distForY);
+      }
+    }
+  }
+
+  const target = new THREE.Vector3(bounds.center.x, bounds.center.y, bounds.center.z);
+  const position = target.clone().addScaledVector(dir, requiredDistance);
+  return { position, target };
+}
+
 /** Options for constructing a {@link CasinoStage}. */
 export interface CasinoStageOptions {
   /** Element whose computed styles supply CSS tokens and whose box drives resizing. */
@@ -514,6 +582,7 @@ export class CasinoStage {
   private readonly baseFov: number;
   private readonly baseCameraPosition = new THREE.Vector3();
   private readonly baseCameraTarget = new THREE.Vector3();
+  private activeFit: CameraFitBounds | null = null;
   private readonly spotLight: THREE.SpotLight;
   private readonly baseSpotIntensity: number;
 
@@ -688,6 +757,18 @@ export class CasinoStage {
     });
   }
 
+  /**
+   * Frames a world-space bounding box to fill the canvas across all aspect ratios,
+   * automatically refitting whenever the canvas resizes.
+   */
+  async setCameraFit(bounds: CameraFitBounds, durationMs = 0): Promise<void> {
+    this.activeFit = bounds;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+    const { position, target } = computeFittedCameraPose(bounds, this.baseFov, this.camera.aspect);
+    await this.setCameraPose(position, target, durationMs);
+  }
+
   /** Marks the scene dirty and schedules a single render frame if the loop is idle. */
   requestRender(): void {
     if (this.disposed) return;
@@ -704,15 +785,23 @@ export class CasinoStage {
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     this.camera.aspect = aspect;
-    // Preserve horizontal table framing on narrow/mobile canvases so oval and semicircular rails
-    // never clip at the left or right viewport edges.
-    const minAspect = 1.65;
-    if (aspect < minAspect) {
-      const halfRad = THREE.MathUtils.degToRad(this.baseFov / 2);
-      const widenedRad = 2 * Math.atan(Math.tan(halfRad) * (minAspect / aspect));
-      this.camera.fov = Math.min(68, THREE.MathUtils.radToDeg(widenedRad));
-    } else {
+    if (this.activeFit) {
       this.camera.fov = this.baseFov;
+      const { position, target } = computeFittedCameraPose(this.activeFit, this.baseFov, aspect);
+      this.baseCameraPosition.copy(position);
+      this.baseCameraTarget.copy(target);
+      this.camera.position.copy(position);
+      this.camera.lookAt(target);
+    } else {
+      // Fallback Hor+ framing for callers that use a fixed camera pose instead of setCameraFit.
+      const minAspect = 1.65;
+      if (aspect < minAspect) {
+        const halfRad = THREE.MathUtils.degToRad(this.baseFov / 2);
+        const widenedRad = 2 * Math.atan(Math.tan(halfRad) * (minAspect / aspect));
+        this.camera.fov = Math.min(68, THREE.MathUtils.radToDeg(widenedRad));
+      } else {
+        this.camera.fov = this.baseFov;
+      }
     }
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);

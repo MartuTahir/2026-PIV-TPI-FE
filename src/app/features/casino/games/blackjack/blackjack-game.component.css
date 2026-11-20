@@ -53,11 +53,29 @@
 }
 
 .canvas-wrap {
-  --casino-canvas-min-h: 11.5rem;
-  --casino-canvas-max-h: clamp(11.5rem, 23vh, 13.5rem);
+  --casino-canvas-min-h: 20rem;
+  --casino-canvas-max-h: min(44vh, 430px);
 
   width: 100%;
   min-width: 0;
+}
+
+.controls-dock {
+  border-radius: var(--radius-card);
+}
+
+.controls-dock.is-turn-sticky {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 20;
+  box-shadow: var(--shadow-card);
+}
+
+@media (width <= 640px) {
+  .controls-dock.is-turn-sticky {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 .settlement-banner {

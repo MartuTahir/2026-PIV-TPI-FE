@@ -1,6 +1,7 @@
 export { CasinoCanvasComponent } from './casino-canvas.component';
 export {
   CasinoStage,
+  computeFittedCameraPose,
   createFeltMaterial,
   createFeltTable,
   createLeatherMaterial,
@@ -13,6 +14,7 @@ export {
 } from './casino-stage';
 export type {
   BlackjackFeltMarkings,
+  CameraFitBounds,
   CasinoMetalKind,
   CasinoPalette,
   CasinoStageOptions,

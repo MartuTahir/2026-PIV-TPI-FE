@@ -7,6 +7,7 @@ import {
   CARD_WIDTH,
   CHIP_DIAMETER,
   CHIP_THICKNESS,
+  CameraFitBounds,
   CardMesh,
   CasinoPalette,
   CasinoStage,
@@ -39,8 +40,21 @@ import { activeHandIndexOf } from './blackjack-table.state';
 export const BLACKJACK_TABLE_RADIUS = 3.2;
 
 /** Recommended elevated player-view camera for the semicircular European blackjack table. */
-export const BLACKJACK_CAMERA_POSITION: Vec3 = { x: 0, y: 5.45, z: 6.35 };
-export const BLACKJACK_CAMERA_TARGET: Vec3 = { x: 0, y: 0, z: 0.3 };
+export const BLACKJACK_CAMERA_POSITION: Vec3 = { x: 0, y: 4.5, z: 5.5 };
+export const BLACKJACK_CAMERA_TARGET: Vec3 = { x: 0, y: 0.08, z: 0.92 };
+
+/** Scale applied to French playing cards on the 3D blackjack table for crisp rank/suit readability. */
+const BLACKJACK_CARD_SCALE = 1.24;
+
+/** Bounding-box camera fit so the semicircular table fills ~90% of desktop and mobile canvases. */
+const BLACKJACK_TABLE_FIT: CameraFitBounds = {
+  center: { x: 0, y: 0.06, z: 1.18 },
+  halfWidth: 3.55,
+  halfDepth: 2.55,
+  height: 0.42,
+  direction: { x: 0, y: 0.58, z: 0.81 },
+  fill: 0.94,
+};
 
 /** Translated felt lines printed onto the European blackjack baize. */
 export interface BlackjackTableMarkingsCopy {
@@ -105,9 +119,9 @@ export function computeHandCardPoses(
 ): readonly BlackjackCardPose[] {
   const { cardAnchor } = handAnchorForSeat(seat, handIndex, handCount);
   const basePoses = layoutCardFan(cardAnchor, seat.rotationY, cardCount, {
-    spacing: handCount > 1 ? 0.19 : 0.23,
-    staggerZ: -0.075,
-    elevationStep: CARD_THICKNESS + 0.003,
+    spacing: handCount > 1 ? 0.22 : 0.28,
+    staggerZ: -0.09,
+    elevationStep: CARD_THICKNESS + 0.004,
   });
 
   return basePoses.map((pose, idx) => {
@@ -129,9 +143,9 @@ export function computeDealerCardPoses(
   cardCount: number,
 ): readonly BlackjackCardPose[] {
   const basePoses = layoutCardFan(layout.dealerCardAnchor, 0, cardCount, {
-    spacing: CARD_WIDTH * 0.92,
+    spacing: CARD_WIDTH * 1.14,
     staggerZ: 0,
-    elevationStep: CARD_THICKNESS + 0.002,
+    elevationStep: CARD_THICKNESS + 0.003,
   });
   return basePoses.map(pose => ({
     position: {
@@ -315,7 +329,7 @@ export class BlackjackTableScene {
     this.root.add(this.dynamicRoot);
     stage.scene.add(this.root);
 
-    void stage.setCameraPose(BLACKJACK_CAMERA_POSITION, BLACKJACK_CAMERA_TARGET, 0);
+    void stage.setCameraFit(BLACKJACK_TABLE_FIT, 0);
 
     // Subtle breathing glow on the active seat ring (stops automatically under reducedMotion)
     this.removeTickListener = stage.addTickListener((_dt, elapsed) => {
@@ -433,6 +447,7 @@ export class BlackjackTableScene {
             palette: this.stage.palette,
             faceUp: false,
           });
+          card.scale.setScalar(BLACKJACK_CARD_SCALE);
           card.position.set(
             this.layout.shoeAnchor.x,
             this.layout.shoeAnchor.y + CARD_THICKNESS,
@@ -484,6 +499,7 @@ export class BlackjackTableScene {
         palette: this.stage.palette,
         faceUp: true,
       });
+      upCard.scale.setScalar(BLACKJACK_CARD_SCALE);
       upCard.position.set(
         dealerPoses[0].position.x,
         dealerPoses[0].position.y,
@@ -510,6 +526,7 @@ export class BlackjackTableScene {
           palette: this.stage.palette,
           faceUp: false,
         });
+        holeCard.scale.setScalar(BLACKJACK_CARD_SCALE);
         holeCard.position.set(holePose.position.x, holePose.position.y, holePose.position.z);
         this.dynamicRoot.add(holeCard);
       } else {
@@ -544,6 +561,7 @@ export class BlackjackTableScene {
         palette: this.stage.palette,
         faceUp: false,
       });
+      card.scale.setScalar(BLACKJACK_CARD_SCALE);
       card.position.set(
         this.layout.shoeAnchor.x,
         this.layout.shoeAnchor.y + CARD_THICKNESS,
@@ -903,6 +921,7 @@ export class BlackjackTableScene {
       palette: this.stage.palette,
       faceUp: !flipFaceUp,
     });
+    card.scale.setScalar(BLACKJACK_CARD_SCALE);
     card.position.set(
       this.layout.shoeAnchor.x,
       this.layout.shoeAnchor.y + CARD_THICKNESS,
@@ -933,6 +952,7 @@ export class BlackjackTableScene {
       palette: this.stage.palette,
       faceUp: !flipFaceUp,
     });
+    card.scale.setScalar(BLACKJACK_CARD_SCALE);
     card.position.set(
       this.layout.shoeAnchor.x,
       this.layout.shoeAnchor.y + CARD_THICKNESS,
@@ -956,6 +976,7 @@ export class BlackjackTableScene {
       palette: this.stage.palette,
       faceUp: false,
     });
+    hole.scale.setScalar(BLACKJACK_CARD_SCALE);
     hole.position.set(
       this.layout.shoeAnchor.x,
       this.layout.shoeAnchor.y + CARD_THICKNESS,

@@ -333,78 +333,59 @@
                 }
               </div>
 
-              <generic-card padding="sm">
-                <section
-                  class="controls-panel"
-                  [attr.aria-label]="'casino.truco.controlsRegion' | t"
-                >
-                  @if (myCardViews().length > 0) {
-                    <div class="hand-strip">
-                      <div class="hand-strip-head">
-                        <span class="field-heading">{{ 'casino.truco.yourCards' | t }}</span>
-                        <span class="timeout-note">{{ 'casino.truco.turnTimeoutNote' | t }}</span>
+              <div class="controls-dock">
+                <generic-card padding="sm">
+                  <section
+                    class="controls-panel"
+                    [attr.aria-label]="'casino.truco.controlsRegion' | t"
+                  >
+                    @if (myCardViews().length > 0) {
+                      <div class="hand-strip">
+                        <div class="hand-strip-head">
+                          <span class="field-heading">{{ 'casino.truco.yourCards' | t }}</span>
+                          <span class="timeout-note">{{ 'casino.truco.turnTimeoutNote' | t }}</span>
+                        </div>
+                        <div class="hand-buttons">
+                          @for (card of myCardViews(); track card.code) {
+                            <button
+                              type="button"
+                              genericButton
+                              [variant]="
+                                groupedActions().canPlayCard && !actionLocked()
+                                  ? 'secondary'
+                                  : 'quiet'
+                              "
+                              class="hand-card-btn"
+                              [disabled]="!groupedActions().canPlayCard || actionLocked()"
+                              [attr.aria-label]="
+                                'casino.truco.playCardAria'
+                                  | t: { card: card.accessibleName, key: card.shortcut }
+                              "
+                              (mouseenter)="onCardButtonHover(card.code)"
+                              (mouseleave)="onCardButtonHover(null)"
+                              (focus)="onCardButtonHover(card.code)"
+                              (blur)="onCardButtonHover(null)"
+                              (click)="playCard(card.code)"
+                            >
+                              <span class="card-key-hint tpi-num">{{ card.shortcut }}</span>
+                              <span class="card-rank-inline tpi-num">{{ card.number }}</span>
+                              <span aria-hidden="true">{{ suitSymbol(card.suit) }}</span>
+                              <span class="card-suit-text">{{ card.suitName }}</span>
+                            </button>
+                          }
+                        </div>
                       </div>
-                      <div class="hand-buttons">
-                        @for (card of myCardViews(); track card.code) {
-                          <button
-                            type="button"
-                            genericButton
-                            [variant]="
-                              groupedActions().canPlayCard && !actionLocked()
-                                ? 'secondary'
-                                : 'quiet'
-                            "
-                            class="hand-card-btn"
-                            [disabled]="!groupedActions().canPlayCard || actionLocked()"
-                            [attr.aria-label]="
-                              'casino.truco.playCardAria'
-                                | t: { card: card.accessibleName, key: card.shortcut }
-                            "
-                            (mouseenter)="onCardButtonHover(card.code)"
-                            (mouseleave)="onCardButtonHover(null)"
-                            (focus)="onCardButtonHover(card.code)"
-                            (blur)="onCardButtonHover(null)"
-                            (click)="playCard(card.code)"
-                          >
-                            <span class="card-key-hint tpi-num">{{ card.shortcut }}</span>
-                            <span class="card-rank-inline tpi-num">{{ card.number }}</span>
-                            <span aria-hidden="true">{{ suitSymbol(card.suit) }}</span>
-                            <span class="card-suit-text">{{ card.suitName }}</span>
-                          </button>
-                        }
-                      </div>
-                    </div>
-                  }
+                    }
 
-                  @if (groupedActions().response.length > 0) {
-                    <div class="action-group response-group">
-                      <span class="group-label">{{ 'casino.truco.groups.response' | t }}</span>
-                      <div class="action-buttons">
-                        @for (act of groupedActions().response; track act) {
-                          <generic-button
-                            type="button"
-                            [variant]="actionVariant(act)"
-                            size="lg"
-                            [disabled]="actionLocked()"
-                            (click)="onActionClick(act)"
-                          >
-                            {{ actionLabelKey(act) | t }}
-                          </generic-button>
-                        }
-                      </div>
-                    </div>
-                  }
-
-                  <div class="secondary-action-groups">
-                    @if (groupedActions().envido.length > 0) {
-                      <div class="action-group">
-                        <span class="group-label">{{ 'casino.truco.groups.envido' | t }}</span>
+                    @if (groupedActions().response.length > 0) {
+                      <div class="action-group response-group">
+                        <span class="group-label">{{ 'casino.truco.groups.response' | t }}</span>
                         <div class="action-buttons">
-                          @for (act of groupedActions().envido; track act) {
+                          @for (act of groupedActions().response; track act) {
                             <generic-button
                               type="button"
                               [variant]="actionVariant(act)"
-                              size="md"
+                              size="lg"
                               [disabled]="actionLocked()"
                               (click)="onActionClick(act)"
                             >
@@ -415,87 +396,109 @@
                       </div>
                     }
 
-                    @if (groupedActions().truco.length > 0) {
-                      <div class="action-group">
-                        <span class="group-label">{{ 'casino.truco.groups.truco' | t }}</span>
-                        <div class="action-buttons">
-                          @for (act of groupedActions().truco; track act) {
-                            <generic-button
-                              type="button"
-                              [variant]="actionVariant(act)"
-                              size="md"
-                              [disabled]="actionLocked()"
-                              (click)="onActionClick(act)"
-                            >
-                              {{ actionLabelKey(act) | t }}
-                            </generic-button>
-                          }
-                        </div>
-                      </div>
-                    }
-
-                    @if (groupedActions().canMazo) {
-                      <div class="action-group">
-                        <span class="group-label">{{ 'casino.truco.groups.mazo' | t }}</span>
-                        <div class="action-buttons">
-                          <generic-button
-                            type="button"
-                            variant="ghost"
-                            size="md"
-                            [disabled]="actionLocked()"
-                            (click)="onActionClick('MAZO')"
-                          >
-                            {{ actionLabelKey('MAZO') | t }}
-                          </generic-button>
-                        </div>
-                      </div>
-                    }
-                  </div>
-
-                  @if (!groupedActions().hasAnyAction) {
-                    <p class="waiting-turn-copy">{{ turnDisplayText() }}</p>
-                  }
-
-                  @if (tricks().length > 0) {
-                    <div
-                      class="dom-tricks-summary"
-                      [attr.aria-label]="'casino.truco.tricksSummaryLabel' | t"
-                    >
-                      @for (trick of tricks(); track trick.trick) {
-                        <div class="dom-trick-line">
-                          <span class="dom-trick-tag">
-                            {{ 'casino.truco.trickShort' | t: { trick: trick.trick } }}
-                          </span>
-                          <span class="dom-trick-cards">
-                            @for (item of trick.cards; track item.seatNo + '-' + item.card) {
-                              <span class="dom-trick-chip" [class.is-winner]="item.isWinner">
-                                {{ seatShortName(item.seatNo) }}: {{ trickCardSummary(item.card) }}
-                              </span>
+                    <div class="secondary-action-groups">
+                      @if (groupedActions().envido.length > 0) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.envido' | t }}</span>
+                          <div class="action-buttons">
+                            @for (act of groupedActions().envido; track act) {
+                              <generic-button
+                                type="button"
+                                [variant]="actionVariant(act)"
+                                size="md"
+                                [disabled]="actionLocked()"
+                                (click)="onActionClick(act)"
+                              >
+                                {{ actionLabelKey(act) | t }}
+                              </generic-button>
                             }
-                          </span>
+                          </div>
+                        </div>
+                      }
+
+                      @if (groupedActions().truco.length > 0) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.truco' | t }}</span>
+                          <div class="action-buttons">
+                            @for (act of groupedActions().truco; track act) {
+                              <generic-button
+                                type="button"
+                                [variant]="actionVariant(act)"
+                                size="md"
+                                [disabled]="actionLocked()"
+                                (click)="onActionClick(act)"
+                              >
+                                {{ actionLabelKey(act) | t }}
+                              </generic-button>
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      @if (groupedActions().canMazo) {
+                        <div class="action-group">
+                          <span class="group-label">{{ 'casino.truco.groups.mazo' | t }}</span>
+                          <div class="action-buttons">
+                            <generic-button
+                              type="button"
+                              variant="ghost"
+                              size="md"
+                              [disabled]="actionLocked()"
+                              (click)="onActionClick('MAZO')"
+                            >
+                              {{ actionLabelKey('MAZO') | t }}
+                            </generic-button>
+                          </div>
                         </div>
                       }
                     </div>
-                  }
 
-                  <div class="match-footer-actions">
-                    <generic-button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="abandoning()"
-                      (click)="askAbandon()"
-                    >
-                      {{
-                        (abandoning()
-                          ? 'casino.truco.abandon.leaving'
-                          : 'casino.truco.abandon.button'
-                        ) | t
-                      }}
-                    </generic-button>
-                  </div>
-                </section>
-              </generic-card>
+                    @if (!groupedActions().hasAnyAction) {
+                      <p class="waiting-turn-copy">{{ turnDisplayText() }}</p>
+                    }
+
+                    @if (tricks().length > 0) {
+                      <div
+                        class="dom-tricks-summary"
+                        [attr.aria-label]="'casino.truco.tricksSummaryLabel' | t"
+                      >
+                        @for (trick of tricks(); track trick.trick) {
+                          <div class="dom-trick-line">
+                            <span class="dom-trick-tag">
+                              {{ 'casino.truco.trickShort' | t: { trick: trick.trick } }}
+                            </span>
+                            <span class="dom-trick-cards">
+                              @for (item of trick.cards; track item.seatNo + '-' + item.card) {
+                                <span class="dom-trick-chip" [class.is-winner]="item.isWinner">
+                                  {{ seatShortName(item.seatNo) }}:
+                                  {{ trickCardSummary(item.card) }}
+                                </span>
+                              }
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <div class="match-footer-actions">
+                      <generic-button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="abandoning()"
+                        (click)="askAbandon()"
+                      >
+                        {{
+                          (abandoning()
+                            ? 'casino.truco.abandon.leaving'
+                            : 'casino.truco.abandon.button'
+                          ) | t
+                        }}
+                      </generic-button>
+                    </div>
+                  </section>
+                </generic-card>
+              </div>
             </div>
 
             <aside class="side-column">

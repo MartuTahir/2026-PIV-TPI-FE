@@ -376,11 +376,19 @@
 }
 
 .action-row {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--tpi-border);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .spin-cluster {
