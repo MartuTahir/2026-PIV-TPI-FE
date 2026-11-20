@@ -17,8 +17,7 @@ describe('AccentPickerComponent', () => {
     if (!el) throw new Error(`Missing ${selector}`);
     return el;
   };
-  const hexInput = (): HTMLInputElement =>
-    query<HTMLInputElement>('generic-color-field input[type="text"]');
+  const hexInput = (): HTMLInputElement => query<HTMLInputElement>('.color-code input');
   const buttons = (): NodeListOf<HTMLButtonElement> =>
     host().querySelectorAll<HTMLButtonElement>('generic-button button');
   const resetButton = (): HTMLButtonElement => buttons()[0];
@@ -96,22 +95,18 @@ describe('AccentPickerComponent', () => {
   it('flags an incomplete HEX as invalid and does not save it', () => {
     type('12');
     expect(previews).toEqual([]);
-    expect(query('generic-color-field .tpi-err').textContent).toContain(
-      'profile.appearance.hexInvalid',
-    );
+    expect(query('.color-code').textContent).toContain('profile.appearance.hexInvalid');
     expect(hexInput().getAttribute('aria-invalid')).toBe('true');
     expect(saveButton().disabled).toBe(true);
     saveButton().click();
     expect(saves).toEqual([]);
   });
 
-  it('previews the colour chosen with the system picker', () => {
-    const swatch = query<HTMLInputElement>('generic-color-field input[type="color"]');
-    swatch.value = '#10b981';
-    swatch.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(previews).toEqual([moderateAccent('#10b981')]);
-    expect(hexInput().value).toBe('#10B981');
+  it('shows the typed colour in the swatch beside the code, hidden from assistive tech', () => {
+    type('#10b981');
+    const swatch = query('.color-swatch');
+    expect(swatch.style.backgroundColor).toBe('rgb(16, 185, 129)');
+    expect(swatch.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('moves the colour with the arrow keys of the spectrum', () => {

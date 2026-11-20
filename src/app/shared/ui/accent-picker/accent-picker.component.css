@@ -93,31 +93,37 @@
 
 /* The swatch and the code field together stay as narrow as drawn in the design. */
 .color-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   max-width: 13rem;
 }
 
-/*
- * The colour fills its whole box, the same height as the code field beside it: the browser draws
- * the native swatch inset by a few pixels, which left a small strip of colour inside a taller box.
- * ui-review: GenericColorField has no input to make its swatch fill the box.
- */
-.color-field ::ng-deep input[type='color'] {
-  block-size: auto;
-  align-self: stretch;
+.color-caption {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
-.color-field ::ng-deep input[type='color']::-webkit-color-swatch-wrapper {
-  padding: 0;
+/* The swatch sits at the top, so an error under the code never stretches it. */
+.color-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
-.color-field ::ng-deep input[type='color']::-webkit-color-swatch {
-  border: none;
-  border-radius: calc(var(--radius-control) - 1px);
+/* As tall as the code field (the kit's control height) and fully filled with the colour. */
+.color-swatch {
+  flex: none;
+  width: 2.75rem;
+  height: var(--control-height);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
 }
 
-.color-field ::ng-deep input[type='color']::-moz-color-swatch {
-  border: none;
-  border-radius: calc(var(--radius-control) - 1px);
+.color-code {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .spectrum-wrap {

@@ -6551,7 +6551,6 @@
       "hue": "Tono del espectro",
       "hex": "Código hexadecimal de color",
       "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
-      "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
       "saved": "Color guardado",
