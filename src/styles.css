@@ -67,6 +67,9 @@ h6 {
 :root,
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
+
+  /* Floating menus of the design are white on light; the kit has no token for an elevated surface. */
+  --menu-surface: #fff;
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
@@ -79,6 +82,7 @@ h6 {
 
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
+  --menu-surface: var(--bg-app);
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
 
   /* On dark they lean towards the surface instead, so they glow less. */
