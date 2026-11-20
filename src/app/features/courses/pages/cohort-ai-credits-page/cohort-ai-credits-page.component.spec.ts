@@ -816,6 +816,28 @@ describe('CohortAiCreditsPageComponent', () => {
       await settle();
     });
 
+    it('cancels quota replenishment when leaving before the response', async () => {
+      marketSales = true;
+      pools = [wirePool(0)];
+      canWrite.set(true);
+      await load();
+      const page = fixture.componentInstance;
+      const refresh = vi.spyOn(page, 'refreshAfterWrite');
+      page.replenishPool({
+        poolId: 'pool-00',
+        offerId: '100',
+        additionalPackages: 4,
+        expectedVersion: 2,
+        addedCredits: '20000',
+      });
+      const post = http.expectOne(req => req.method === 'POST');
+      fixture.destroy();
+      expect(post.cancelled).toBe(true);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+      http.expectNone(req => req.method === 'GET');
+    });
+
     it.each([
       [409, 'capacity_pool_version_conflict', 'El cupo cambió mientras lo editabas.'],
       [409, 'insufficient_cohort_capacity', 'El curso no tiene créditos disponibles suficientes.'],
