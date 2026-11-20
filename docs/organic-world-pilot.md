@@ -6,7 +6,42 @@ snow and lava; the normal course route keeps its current generator until visual 
 
 ## Local viewer
 
-Start the internal viewer from the frontend checkout:
+The configured local stack runs the viewer in `front-local-world-pilot`, sharing the mesh network
+with nginx. Restart that existing container with:
+
+```powershell
+docker start front-local-world-pilot
+```
+
+For a fresh development setup, first start the normal stack and install its frontend dependencies.
+From the frontend checkout, create the viewer using the same dependency volume:
+
+```powershell
+$pilotCheckout = (Get-Location).Path
+docker run -d --name front-local-world-pilot --restart unless-stopped `
+  --network container:front-local-mesh-1 --workdir /app `
+  --mount "type=bind,source=$pilotCheckout,target=/app" `
+  --mount "type=volume,source=front-local_fe-node_modules,target=/app/node_modules" `
+  -e WORLD_PILOT_HOST=0.0.0.0 node:22-alpine node scripts/3d/preview-organic.mjs
+```
+
+The active local nginx configuration needs this development-only location:
+
+```nginx
+location /world-pilot/ {
+    proxy_pass http://127.0.0.1:5191;
+    include /etc/nginx/conf.d/proxy-common.inc;
+    proxy_set_header Host $host;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+}
+```
+
+The current workspace mounts that file from `templates/nginx/default.conf`. Check the edge's
+actual mounts when using another local runner. Reload nginx after validating with `nginx -t`.
+
+Alternatively, run the viewer directly from the frontend checkout and route the local edge to its
+reachable host address:
 
 ```powershell
 node scripts/3d/preview-organic.mjs
