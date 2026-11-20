@@ -16960,7 +16960,10 @@
           },
           "actionWithResult": "{{ action }}: {{ result }}",
           "export": {
-            "changes": "Campos alterados"
+            "changes": "Campos alterados",
+            "pdfUnavailable": "O PDF do histórico de usuários ainda não está disponível. Exporte em JSON ou CSV.",
+            "pdfTruncated": "Somente os primeiros {{ max }} registros",
+            "searchTruncated": "A busca foi aplicada somente aos primeiros {{ max }} registros que correspondem aos filtros"
           }
         },
         "diff": {
