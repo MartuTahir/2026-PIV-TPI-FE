@@ -322,12 +322,16 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
 
       .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         .shell-body {
+        display: flex;
+        flex-direction: column;
         height: 100%;
         min-height: 0;
         overflow: hidden;
       }
 
       .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
+        flex: 1;
+        min-height: 0;
         max-width: none;
         margin: 0;
         padding: 0;
@@ -336,10 +340,15 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         overflow: hidden;
       }
 
-      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .shell-back-link {
-        flex-shrink: 0;
-        padding-inline: var(--shell-pad-inline);
-        padding-top: var(--shell-pad-top);
+      /* Keep the fullbleed scene below a solid header-height strip so topbar controls never float over the sky. */
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed])
+        .shell-body
+        > app-shell-crumbs {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        min-height: var(--shell-header-height);
+        border-bottom: var(--border-width) solid var(--border-subtle);
       }
 
       /* The worlds map is full-bleed, so the floating kit header would sit over the map.

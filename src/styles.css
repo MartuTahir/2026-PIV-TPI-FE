@@ -180,6 +180,56 @@ generic-disclosure.student-section-disclosure .title-text {
   overflow-wrap: anywhere;
 }
 
+/* TODO(ui-kit#551): Replicates PR #556 (GenericDisclosure appearance="section", Figma 587:3964)
+   until @2026-p4-fe/ui > 0.21.0 releases: right-aligned status meta, neutral closed card, and
+   tinted open header with accented border and 4px left accent bar. */
+.student-section > generic-disclosure.student-section-disclosure > .shell {
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell > .head > .slot-meta {
+  margin-left: auto;
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell
+  > .head
+  > .slot-meta
+  ~ .slot-actions:not(:empty) {
+  margin-left: var(--space-3);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open {
+  border-color: var(--accent-primary);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open > .head {
+  --text-muted: var(--text-primary);
+
+  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface));
+  box-shadow: inset 4px 0 0 var(--accent-primary);
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell.is-open
+  > .head:has(> .title .toggle:hover) {
+  background: color-mix(in srgb, var(--accent-primary) 20%, var(--bg-surface));
+}
+
+/* TODO(ui-kit#550): Abbreviate large coin balances inside GenericCoursePill until @2026-p4-fe/ui
+   ships [compactCoins]. GenericCoursePill keeps announcing the full exact count in aria-label. */
+generic-course-pill .stat.coins[data-compact-coins] > .tpi-num {
+  display: none;
+}
+
+generic-course-pill .stat.coins[data-compact-coins]::after {
+  content: attr(data-compact-coins);
+  font-variant-numeric: tabular-nums;
+}
+
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
    as the trigger, so a column filter changed size with its choice and cut the longer options
    ("Avanzada"). The component cannot reach the trigger (no ::ng-deep), so the filters of a list
@@ -868,6 +918,10 @@ generic-app-shell .shell-rail .shell-secondary {
 }
 
 /* Center student course header tabs (General, Mi progreso, Ranking, Comunidad) while keeping overflow reachable. */
+generic-app-shell:has([data-focus-task]) generic-course-header {
+  display: none;
+}
+
 generic-course-header .header.student .tabs .tpi-tabs {
   justify-content: safe center;
 }

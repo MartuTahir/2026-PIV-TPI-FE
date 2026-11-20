@@ -178,6 +178,11 @@
   background: var(--body-tint, transparent);
 }
 
+.student-section .section-body {
+  padding: var(--space-1) 0 0;
+  background: transparent;
+}
+
 .section-card.compact .section-body {
   padding-block: 0.3rem 0.4rem;
 }
@@ -268,10 +273,6 @@
 
 .subsection-list {
   display: grid;
-}
-
-.subsection-list > app-general-subsection-card + app-general-subsection-card {
-  border-top: 1px solid var(--tpi-border);
 }
 
 @media (prefers-reduced-motion: no-preference) {

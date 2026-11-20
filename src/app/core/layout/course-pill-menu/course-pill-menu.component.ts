@@ -21,6 +21,7 @@ import {
 import { RegionalFormatService } from '../../format';
 import { valueOr } from '../../http';
 import { I18nPort, TPipe } from '../../i18n';
+import { CompactPillCoinsDirective } from '../compact-pill-coins.directive';
 import { injectCurrentUrl } from '../navigation/navigation';
 import {
   scopeOrganizationPath,
@@ -41,6 +42,7 @@ import { AgentChatBubbleService } from '../../../features/courses/ui/course-agen
   standalone: true,
   imports: [
     RouterLink,
+    CompactPillCoinsDirective,
     GenericButtonStyle,
     GenericCoursePill,
     GenericIcon,

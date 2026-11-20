@@ -6,21 +6,21 @@
     [attr.data-section-title]="section().title"
     tabindex="-1"
   >
+    <!-- ui-kit#551: Add appearance="section" once @2026-p4-fe/ui releases PR #556. -->
     <generic-disclosure
       class="student-section-disclosure"
+      chevron="start"
       [title]="section().title"
       [open]="sectionExpanded()"
       (openChange)="setSectionExpanded($event)"
     >
-      @if (section().isCompleted) {
-        <generic-icon disclosureLead name="check" [size]="16" />
-      } @else if (isLocked(section())) {
-        <generic-icon disclosureLead name="lock" [size]="16" />
-      }
       @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
         <generic-badge disclosureBadges tone="gold" appearance="outline" size="sm">
           {{ 'courses.sectionCard.outOfIndex' | t }}
         </generic-badge>
+      }
+      @if (isLocked(section())) {
+        <generic-icon disclosureStats name="lock" [size]="16" />
       }
       @if (studentStatus(); as status) {
         <generic-status-label disclosureStats [label]="status.label" [tone]="status.tone" />

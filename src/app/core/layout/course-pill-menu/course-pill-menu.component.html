@@ -1,11 +1,13 @@
 @if (activeCohort(); as cohort) {
   @let stats = courseStats();
   <div class="course-pill-host" #pillHost>
+    <!-- ui-kit#550: Remove [appCompactPillCoins] and switch to [compactCoins]="true" once @2026-p4-fe/ui > 0.21.0 releases. -->
     <generic-course-pill
       [courseName]="fullCourseName()"
       [level]="stats?.level ?? 1"
       [lives]="stats?.lives ?? null"
       [coins]="stats?.coins ?? null"
+      [appCompactPillCoins]="stats?.coins ?? null"
       [locale]="lang()"
       [expanded]="menuOpen()"
       controls="student-course-pill-menu"

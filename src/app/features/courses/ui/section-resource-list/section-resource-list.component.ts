@@ -263,13 +263,12 @@ export interface ResourceEntry {
       padding: 0;
       list-style: none;
     }
-    li.dep-focus:not(.resource-blocked),
+    ul:has(.dep-prerequisite) li.dep-focus:not(.resource-blocked),
     li[data-jump='true'] {
       border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
     }
-    li.dep-prerequisite,
-    li:not(.resource-blocked):hover {
+    li.dep-prerequisite {
       border-radius: var(--radius-control);
       background: var(--bg-surface-alt);
     }

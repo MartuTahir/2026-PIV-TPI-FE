@@ -2,6 +2,7 @@
   class="subsection-card"
   [attr.id]="'section-' + subsection().id"
   [class.locked-node]="studentView() && isLocked(subsection())"
+  [class.has-accent]="!!accentColor()"
   [class.compact]="presentation().displayStyle === 'COMPACT'"
   [class.banner]="presentation().displayStyle === 'BANNER'"
   [class.painted]="presentation().displayStyle === 'PAINTED'"
@@ -12,7 +13,7 @@
     class="subsection-disclosure"
     flush
     density="compact"
-    icon="book"
+    chevron="start"
     [title]="subsection().title"
     [open]="expanded()"
     (openChange)="setExpanded($event)"
