@@ -44,6 +44,7 @@ import {
   NotebookNoteRequest,
   NotebookProfileInput,
   NotebookSource,
+  NotebookSourceText,
   isProcessing,
 } from '../../data-access/notebook.models';
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
@@ -72,6 +73,7 @@ import {
   NotebookSourceEdit,
   NotebookSourceEditModalComponent,
 } from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
+import { NotebookSourceTextModalComponent } from '../../ui/course-notebook/notebook-source-text-modal/notebook-source-text-modal.component';
 import {
   NotebookSourceRequest,
   NotebookSourcesPanelComponent,
@@ -129,6 +131,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookNoteModalComponent,
     NotebookProfileFormComponent,
     NotebookSourceEditModalComponent,
+    NotebookSourceTextModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
   ],
@@ -221,6 +224,12 @@ export class CourseNotebookPageComponent {
   protected readonly deleting = signal<NotebookSource | null>(null);
   protected readonly deleteOpen = signal(false);
   protected readonly sourceActionFailed = signal(false);
+
+  // Viewing an own file: the text read from it, read-only.
+  protected readonly textOpen = signal(false);
+  protected readonly textRead = signal<NotebookSourceText | null>(null);
+  protected readonly textLoading = signal(false);
+  protected readonly textFailed = signal(false);
 
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
@@ -410,10 +419,43 @@ export class CourseNotebookPageComponent {
    * student can read it and hands a short-lived link; its way back is this notebook.
    */
   private viewMaterial(source: NotebookSource): void {
+    if (source.origin === 'own') {
+      this.viewOwn(source);
+      return;
+    }
     if (!source.contentId) return;
     void this.router.navigate(['/courses', this.cohortId(), 'files', source.contentId], {
       queryParams: { returnUrl: this.router.url },
     });
+  }
+
+  /**
+   * An own link or video opens in a new tab; an own file shows the text read from it, since the
+   * backend does not keep the original.
+   */
+  private viewOwn(source: NotebookSource): void {
+    if (source.url) {
+      window.open(source.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    this.textRead.set(null);
+    this.textFailed.set(false);
+    this.textLoading.set(true);
+    this.textOpen.set(true);
+    this.drawerOpen.set(false);
+    this.service
+      .sourceText(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          this.textRead.set(read);
+          this.textLoading.set(false);
+        },
+        error: () => {
+          this.textLoading.set(false);
+          this.textFailed.set(true);
+        },
+      });
   }
 
   // ---- Adding, editing and deleting an own source ----------------------------------------

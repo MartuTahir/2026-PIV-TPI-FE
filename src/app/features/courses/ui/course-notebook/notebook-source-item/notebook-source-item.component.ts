@@ -13,8 +13,17 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { NotebookSource, isAskable, isProcessing } from '../../../data-access/notebook.models';
 
-/** What the student can do with a source from its menu: open a course one, change an own one. */
+/** What the student can do with a source from its menu: open a source, change an own one. */
 export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete';
+
+/**
+ * Whether an own source can be opened: a link or a video by its address, a file once its text
+ * was read. A note opens in its editor instead.
+ */
+export function canViewOwn(source: NotebookSource): boolean {
+  if (source.kind === 'link' || source.kind === 'video') return !!source.url;
+  return source.kind === 'file' && source.state === 'ready';
+}
 
 /**
  * One source of the notebook: its checkbox, its state said in words (never only by colour), its
@@ -57,6 +66,9 @@ export class NotebookSourceItemComponent {
         : [];
     }
     const items: GenericMenuItem[] = [];
+    if (canViewOwn(source)) {
+      items.push({ id: 'view', label: this.i18n.t('courses.notebook.sources.viewOwn') });
+    }
     if (source.kind === 'note') {
       items.push({ id: 'note', label: this.i18n.t('courses.notebook.sources.editNote') });
     }

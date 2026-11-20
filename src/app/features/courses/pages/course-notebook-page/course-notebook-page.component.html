@@ -177,6 +177,13 @@
     (saved)="saveNote($event)"
   />
 
+  <app-notebook-source-text-modal
+    [(open)]="textOpen"
+    [text]="textRead()"
+    [loading]="textLoading()"
+    [failed]="textFailed()"
+  />
+
   <generic-modal
     size="sm"
     [open]="renameOpen()"

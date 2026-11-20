@@ -102,4 +102,28 @@ describe('NotebookSourceItemComponent', () => {
     dropdown.triggerEventHandler('itemSelect', items[0]);
     expect(picked).toEqual(['view']);
   });
+
+  function menuLabels(): string[] {
+    const dropdown = fixture.debugElement.query(By.directive(GenericDropdown));
+    return (dropdown.componentInstance as GenericDropdown).items().map(item => item.label);
+  }
+
+  it('offers to view a ready own file, a link with its address and never a note', () => {
+    render(source());
+    expect(menuLabels()[0]).toBe('Ver');
+
+    render(source({ kind: 'link', url: 'https://example.com/a' }));
+    expect(menuLabels()[0]).toBe('Ver');
+
+    render(source({ kind: 'note' }));
+    expect(menuLabels()).not.toContain('Ver');
+  });
+
+  it('does not offer to view a file being read or a link without its address', () => {
+    render(source({ state: 'running' }), false);
+    expect(menuLabels()).not.toContain('Ver');
+
+    render(source({ kind: 'video' }));
+    expect(menuLabels()).not.toContain('Ver');
+  });
 });

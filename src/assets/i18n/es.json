@@ -27232,6 +27232,7 @@
         "noteAria": "Escribir una nota como fuente propia",
         "editNote": "Abrir nota",
         "view": "Ver material",
+        "viewOwn": "Ver",
         "tabs": {
           "course": "Del curso · {{ used }}/{{ total }}",
           "own": "Mías · {{ used }}/{{ total }}"
@@ -27442,6 +27443,16 @@
         "saveAsDefault": "Usarlo también como mi perfil predeterminado",
         "resetConversation": "Volver al predeterminado",
         "reset": "Volver al perfil del sistema"
+      },
+      "sourceText": {
+        "title": "Fuente propia",
+        "subtitle": "Texto leído del archivo, solo lectura",
+        "loading": "Cargando el texto…",
+        "notice": "Es el texto que se leyó del archivo y usa el agente: no es el archivo original, y no incluye los bloques de código ni los fragmentos muy cortos.",
+        "page": "Página {{ number }}",
+        "empty": "No hay texto leído de esta fuente todavía.",
+        "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
+        "close": "Cerrar"
       }
     }
   },

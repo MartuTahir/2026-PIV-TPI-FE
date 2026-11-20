@@ -14,6 +14,7 @@ import {
   NotebookProfile,
   NotebookProfileInput,
   NotebookSource,
+  NotebookSourceText,
   NotebookSources,
 } from './notebook.models';
 
@@ -170,6 +171,14 @@ export class NotebookService {
   note(cohortId: string, sourceId: string): Observable<NotebookNote> {
     return this.http.get<NotebookNote>(
       `${notebookPath(cohortId)}/sources/notes/${encodeURIComponent(sourceId)}`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Reads the text taken from an own source, page by page, to show it read-only. */
+  sourceText(cohortId: string, sourceId: string): Observable<NotebookSourceText> {
+    return this.http.get<NotebookSourceText>(
+      `${notebookPath(cohortId)}/sources/${encodeURIComponent(sourceId)}/text`,
       { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }

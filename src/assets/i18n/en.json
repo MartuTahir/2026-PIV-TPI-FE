@@ -27232,6 +27232,7 @@
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",
         "view": "View material",
+        "viewOwn": "View",
         "tabs": {
           "course": "Course · {{ used }}/{{ total }}",
           "own": "Mine · {{ used }}/{{ total }}"
@@ -27442,6 +27443,16 @@
         "saveAsDefault": "Also use it as my default profile",
         "resetConversation": "Back to default",
         "reset": "Back to the system profile"
+      },
+      "sourceText": {
+        "title": "Own source",
+        "subtitle": "Text read from the file, read-only",
+        "loading": "Loading the text…",
+        "notice": "This is the text read from the file, the one the agent uses: it is not the original file, and it leaves out code blocks and very short fragments.",
+        "page": "Page {{ number }}",
+        "empty": "There is no text read from this source yet.",
+        "failed": "We could not open the text of the source. Try again.",
+        "close": "Close"
       }
     }
   },
