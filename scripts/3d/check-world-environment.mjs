@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { createJapanPreviewServer } from './preview-japan.mjs';
+
+// Real engine and repository assets, independent of accounts and backend mutations.
+const output = resolve(process.env.WORLD_QA_OUTPUT ?? 'test-results/world-environment');
+const biomes = (
+  process.env.WORLD_QA_BIOMES ??
+  'japan,pirate,meadow,snow,desert,lava,cemetery,zombie,cyberpunk,space'
+).split(',');
+const server = await createJapanPreviewServer(0, 'node_modules/.cache/world-environment-browser');
+let browser;
+const reports = [];
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  await mkdir(output, { recursive: true });
+  for (const biome of biomes) {
+    const counts = (process.env.WORLD_QA_COUNTS ?? '1,10,100').split(',').map(Number);
+    for (const count of counts) {
+      const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      page.on('response', response => {
+        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+      });
+      await page.goto(`${server.resolvedUrls.local[0]}japan?biome=${biome}&nodes=${count}`);
+      await page.waitForFunction(() => window.japanPreview?.ready, {}, { timeout: 240_000 });
+      const navigation = await page.evaluate(() => {
+        const { world, layout } = window.japanPreview;
+        const ctl = world.charController;
+        const [sx, sz] = world.ax(layout.spawn.q, layout.spawn.r);
+        world.placeCharacter(sx, sz, 0);
+        const elevated = layout.modules.filter(
+          m => !m.moduleId.startsWith('__') && world.groundY(...world.ax(m.q, m.r)) > 0,
+        );
+        const goals = [
+          layout.modules.find(m => !m.moduleId.startsWith('__')),
+          elevated.at(-1),
+        ].filter(Boolean);
+        return goals.map(m => {
+          const [x, z] = world.ax(m.q, m.r - 1);
+          world.walkTo(x, z);
+          for (let frame = 0; frame < 6000; frame++)
+            ctl.update(0.05, frame * 0.05, 0, false, world.colliders, world.walk, 10000, null);
+          return {
+            distance: Math.hypot(ctl.char.position.x - x, ctl.char.position.z - z),
+            heightError: Math.abs(ctl.char.position.y - world.groundY(x, z)),
+          };
+        });
+      });
+      for (const goal of navigation) {
+        assert.ok(goal.distance < 0.3, `${biome} (${count}): walk to building (${goal.distance})`);
+        assert.ok(goal.heightError < 0.1, `${biome}: terrain height`);
+      }
+      const samples = [];
+      for (const [name, fraction] of [
+        ['start', 0],
+        ['middle', 0.5],
+        ['end', 1],
+      ]) {
+        for (const yaw of [-1.3, 1.8]) {
+          const sample = await page.evaluate(
+            ({ fraction, yaw }) => {
+              const { world, layout } = window.japanPreview;
+              const module = layout.modules.filter(m => !m.moduleId.startsWith('__'));
+              const target = module[Math.floor(fraction * (module.length - 1))] ?? layout.spawn;
+              const [x, z] = world.ax(target.q, target.r);
+              const nearby = (layout.roads.length ? layout.roads : layout.tiles).reduce(
+                (best, p) => {
+                  const [px, pz] = world.ax(p.q, p.r);
+                  const [bx, bz] = world.ax(best.q, best.r);
+                  return Math.hypot(px - x, pz - z) < Math.hypot(bx - x, bz - z) ? p : best;
+                },
+                layout.spawn,
+              );
+              const [px, pz] = world.ax(nearby.q, nearby.r);
+              world.placeCharacter(px, pz, 0);
+              world.camController.dist = 16;
+              world.camController.height = 8;
+              world.camController.yaw = yaw;
+              world.camController.snapTo(world.charController.char);
+              world.reducedMotion = true;
+              const ocean = world.ocean?.mesh;
+              // Geometry is a centered square; compare both axes without depending on a preview-only renderer.
+              const half = ocean ? ocean.geometry.parameters.width / 2 : null;
+              const minimumWaterMargin = ocean
+                ? Math.min(
+                    half - Math.abs(px - ocean.position.x),
+                    half - Math.abs(pz - ocean.position.z),
+                  )
+                : null;
+              return {
+                x: px,
+                z: pz,
+                minimumWaterMargin,
+                cameraFar: world.camController.camera.far,
+              };
+            },
+            { fraction, yaw },
+          );
+          if (sample.minimumWaterMargin !== null)
+            assert.ok(sample.minimumWaterMargin > 300, `${biome} water coverage`);
+          await page.waitForTimeout(150);
+          samples.push({ name, yaw, ...sample });
+          await page.screenshot({
+            path: resolve(output, `${biome}-${count}-${name}-${yaw < 0 ? 'east' : 'west'}.png`),
+          });
+        }
+      }
+      await page.evaluate(() => {
+        const { world } = window.japanPreview;
+        const { cx, cz, radius } = world.islandBounds();
+        world.charController.char.position.set(cx, world.groundY(cx, cz), cz);
+        world.camController.dist = Math.max(25, radius * 1.2);
+        world.camController.height = Math.max(20, radius * 1.3);
+        world.camController.snapTo(world.charController.char);
+      });
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: resolve(output, `${biome}-${count}-overview.png`) });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: resolve(output, `${biome}-${count}-mobile.png`) });
+      const renderer = await page.evaluate(() => {
+        const { world } = window.japanPreview;
+        const before = world.scene.children.length;
+        world.setEffectsEnabled(false);
+        world.setEffectsEnabled(true);
+        return {
+          calls: world.renderer.info.render.calls,
+          triangles: world.renderer.info.render.triangles,
+          before,
+          after: world.scene.children.length,
+          mobileAspect: world.camController.camera.aspect,
+        };
+      });
+      assert.ok(Math.abs(renderer.mobileAspect - 390 / 844) < 0.001);
+      assert.deepEqual(errors, [], `${biome} browser errors`);
+      reports.push({ biome, nodes: count, navigation, samples, renderer, errors });
+      await writeFile(
+        resolve(output, 'verification.json'),
+        JSON.stringify(reports, null, 2) + '\n',
+      );
+      process.stdout.write(`${biome} (${count} nodes): passed, ${renderer.calls} draw calls\n`);
+      await page.evaluate(() => window.japanPreview.world.destroy());
+      await page.close();
+    }
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -16,6 +16,15 @@ import {
 } from './ocean-3d';
 
 describe('Ocean (pirate seas)', () => {
+  it('keeps translated water in phase with world-space shoreline foam', () => {
+    const ocean = buildOcean();
+    ocean.mesh.position.set(310, OCEAN_Y, -175);
+    ocean.update(3);
+    const pos = ocean.mesh.geometry.getAttribute('position');
+    expect(pos.getY(0)).toBeCloseTo(oceanWaveHeight(pos.getX(0) + 310, pos.getZ(0) - 175, 3));
+    ocean.mesh.geometry.dispose();
+    (ocean.mesh.material as THREE.Material).dispose();
+  });
   it('surface sits between the sand and water hex levels', () => {
     expect(OCEAN_Y).toBeGreaterThan(-0.35);
     expect(OCEAN_Y).toBeLessThan(0);

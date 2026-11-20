@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { oceanWaveHeight, OCEAN_Y } from './ocean-3d';
+import { worldFootprint } from './world-footprint';
 import {
   buildJapanWaterRoute,
   japanSailingCircuit,
@@ -281,6 +282,10 @@ function buildScenery(
   const waterAnchors: { x: number; z: number }[] = [];
   const boats: { mesh: THREE.Mesh; offset: number }[] = [];
   const distance = Math.max(58, islandRadius + 42);
+  const footprint = worldFootprint(land.map(p => ({ ...p, x: p.x - cx, z: p.z - cz })));
+  const reserved: JapanLandObstacle[] = [{ x: distance + 26, z: -12, radius: 38 }];
+  const available = (x: number, z: number, radius: number): boolean =>
+    reserved.every(p => Math.hypot(x - p.x, z - p.z) > radius + p.radius + 2);
   const obstacles: JapanLandObstacle[] = [
     // Keep the board's entire playable envelope clear, including its decorative edge skirts.
     { x: 0, z: 0, radius: islandRadius + 4 },
@@ -381,10 +386,19 @@ function buildScenery(
   rock(coast, PALETTE.grass, distance + 26, -2.2, -12, 35, 3.1, 38);
 
   // A loose broken arc of bays gives every orbital view a believable coastline.
-  for (let bay = 0; bay < 9; bay++) {
-    const angle = (bay / 9) * Math.PI * 2;
-    const x = Math.cos(angle) * (distance + 10);
-    const z = Math.sin(angle) * (distance + 10);
+  const bays = land.length
+    ? footprint.anchors(18, 48, 20)
+    : Array.from({ length: 9 }, (_, bay) => {
+        const angle = (bay / 9) * Math.PI * 2;
+        return {
+          angle,
+          x: Math.cos(angle) * (distance + 10),
+          z: Math.sin(angle) * (distance + 10),
+        };
+      });
+  for (const [bay, { x, z, angle }] of bays.entries()) {
+    if (land.length && !available(x, z, 20)) continue;
+    reserved.push({ x, z, radius: 20 });
     obstacles.push({ x, z, radius: 19 });
     rock(coast, PALETTE.rock, x, -1.5, z, 18, 2.5, 13);
     coast.add(
@@ -401,14 +415,13 @@ function buildScenery(
     rock(coast, PALETTE.grass, x + Math.cos(angle) * 5, 0.15, z + Math.sin(angle) * 5, 14, 2, 10);
     // Low ridges behind the waterfront; no arbitrary skyscraper clumps.
     for (let ridge = 0; ridge < 3; ridge++) {
-      const a = angle + (ridge - 1) * 0.12;
-      const r = distance + 22;
+      const offset = (ridge - 1) * 8;
       rock(
         coast,
         ridge % 2 ? 0x739386 : 0x64867f,
-        Math.cos(a) * r,
+        x + Math.cos(angle) * 12 - Math.sin(angle) * offset,
         1.4,
-        Math.sin(a) * r,
+        z + Math.sin(angle) * 12 + Math.cos(angle) * offset,
         8,
         4 + ridge * 1.8,
         7,
@@ -430,11 +443,16 @@ function buildScenery(
   }
 
   // Small rocky islets leave a navigable visual gap around the playable board.
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.399 + 0.4;
-    const r = islandRadius + 12 + (i % 3) * 4;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
+  const islets = land.length
+    ? footprint.anchors(10, 24, 2.5)
+    : Array.from({ length: 7 }, (_, i) => {
+        const a = i * 2.399 + 0.4;
+        const r = islandRadius + 12 + (i % 3) * 4;
+        return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+      });
+  for (const { x, z } of islets) {
+    if (land.length && !available(x, z, 2.5)) continue;
+    reserved.push({ x, z, radius: 2.5 });
     obstacles.push({ x, z, radius: 2.5 });
     rock(details, PALETTE.rock, x, -0.2, z, 2.4, 1.7, 1.8);
     rock(details, PALETTE.grass, x, 0.9, z, 1.8, 0.45, 1.4);
@@ -443,8 +461,11 @@ function buildScenery(
   }
 
   // A shrine garden and arched footbridge on an independent scenery island.
-  const sx = islandRadius + 15;
-  const sz = -islandRadius * 0.6 - 8;
+  const shrine = land.length
+    ? footprint.anchors(10, 28, 13).find(p => available(p.x, p.z, 13))
+    : undefined;
+  const sx = shrine?.x ?? islandRadius + 15;
+  const sz = shrine?.z ?? -islandRadius * 0.6 - 8;
   obstacles.push({ x: sx, z: sz, radius: 5.3 });
   rock(details, PALETTE.rock, sx, -0.7, sz, 5, 2.5, 3.6);
   rock(details, PALETTE.grass, sx, 0.9, sz, 4.7, 0.8, 3.3);
@@ -489,10 +510,13 @@ function buildScenery(
   }
 
   // Wind streaks travel and fade using one instanced batch.
-  for (let i = 0; i < 55; i++) {
+  const streakAnchors = land.length ? footprint.anchors(5, 12) : null;
+  for (let i = 0; i < (streakAnchors?.length ?? 55); i++) {
     const angle = i * 2.399;
     const radius = islandRadius + 5 + (i % 11) * 3;
-    waterAnchors.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius });
+    waterAnchors.push(
+      streakAnchors?.[i] ?? { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius },
+    );
   }
   // Small sailing boats establish scale between the board and the far coast.
   // Arc lengths keep speed independent of waypoint spacing; stationary segments are discarded.

@@ -1,3 +1,4 @@
+import { genCitySectionWorld as genSectionWorld } from '../../domain/world-gen/city-world';
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
 import type { AnimationClip } from 'three';
@@ -107,7 +108,6 @@ import {
 } from '../../domain/unlock-celebration';
 import {
   ATTACHMENT_EMOJI,
-  genSectionWorld,
   isWorldBiome,
   type AttachmentMarker,
   type Avatar,

@@ -14,7 +14,11 @@ import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-sce
 import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scenery';
 import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
+import { buildCityTerrain, cityGroundHeight } from './city-terrain';
+import { cityCanStep } from '../domain/world-gen/city-world';
+import { batchCityDecor } from './city-decor';
 import { buildJapanScenery, JAPAN_ATMOSPHERE, type JapanScenery } from './japan-scenery';
+import { worldFootprint, type WorldFootprint } from './world-footprint';
 import {
   buildCemeteryScenery,
   CEMETERY_ATMOSPHERE,
@@ -818,6 +822,31 @@ export class World3dService {
   private cyberpunkTrafficBounds: CyberpunkTrafficBounds | null = null;
   private cyberpunkSkylineShell: THREE.InstancedMesh | null = null;
   private tileTop = 0.5;
+  private cityTerrain: THREE.Group | null = null;
+  private cityDecor: THREE.Group | null = null;
+
+  private groundY(x: number, z: number): number {
+    return cityGroundHeight(this.layout, x, z, this.sx, this.sz);
+  }
+
+  private disposeCityTerrain(): void {
+    this.cityDecor?.removeFromParent();
+    this.cityDecor?.traverse(object => {
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+    });
+    this.cityDecor = null;
+    this.cityTerrain?.removeFromParent();
+    this.cityTerrain?.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        const mesh = object as THREE.Mesh;
+        mesh.geometry.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach(material => material.dispose());
+        if (object instanceof THREE.InstancedMesh) object.dispose();
+      }
+    });
+    this.cityTerrain = null;
+  }
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
   private volcanoes: VolcanoState[] = [];
@@ -1020,7 +1049,7 @@ export class World3dService {
       }),
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.05, z);
+    ring.position.set(x, this.groundY(x, z) + 0.05, z);
     this.scene.add(ring);
     // Grouped with the tower: a fogged node hides its ring with the rest of the module.
     this.groupAdd(moduleId, ring);
@@ -1295,7 +1324,7 @@ export class World3dService {
         return;
       const spot = layout?.rewardChestArea?.chest;
       const [x, z] = spot ? this.ax(spot.q, spot.r) : this.ax(market.q, market.r + 1, 0.4);
-      model.position.set(x, this.tileTop + 0.02, z);
+      model.position.set(x, this.groundY(x, z) + (this.layout?.city ? 0 : this.tileTop) + 0.02, z);
       model.scale.setScalar(0.8);
       const entry = layout?.rewardChestArea?.entry;
       if (entry) {
@@ -1306,7 +1335,11 @@ export class World3dService {
       scene.add(model);
       this.rewardChest = new RewardChest(model, clips);
       this.rewardChestAura = new RewardChestAura();
-      this.rewardChestAura.root.position.set(x, this.tileTop + 0.04, z);
+      this.rewardChestAura.root.position.set(
+        x,
+        this.groundY(x, z) + (this.layout?.city ? 0 : this.tileTop) + 0.04,
+        z,
+      );
       scene.add(this.rewardChestAura.root);
       this.setRewardChestAvailable(this.rewardChestAvailable);
     } catch (error) {
@@ -1322,6 +1355,8 @@ export class World3dService {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
     if (isLavaBuilding(model) || isSnowBuilding(model))
+      return this.assets.loadStaticBuilding(model);
+    if (this.layout?.city && isJapanProp(model) && model !== JAPAN_KIT.panda)
       return this.assets.loadStaticBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
@@ -1623,6 +1658,12 @@ export class World3dService {
     );
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, cam);
+    if (this.layout.city) {
+      const surface = this.cityTerrain?.getObjectByName('city-walkable-surface');
+      const point = surface ? ray.intersectObject(surface)[0]?.point : null;
+      if (point) this.walkTo(point.x, point.z);
+      return;
+    }
     const dy = ray.ray.direction.y;
     if (Math.abs(dy) < 1e-6) return;
     const t = -ray.ray.origin.y / dy;
@@ -1783,6 +1824,20 @@ export class World3dService {
     const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
     const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
     return { cx, cz, radius: Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) };
+  }
+
+  /** Full hex footprints in world coordinates; decorative offsets are not axial coordinates. */
+  private environmentFootprint(includeWater = false): WorldFootprint {
+    const layout = this.layout;
+    const tiles = layout
+      ? [...layout.tiles, ...layout.roads, ...layout.islets, ...(includeWater ? layout.waters : [])]
+      : [];
+    return worldFootprint(
+      tiles.map(tile => {
+        const [x, z] = this.ax(tile.q, tile.r);
+        return { x, z, radius: this.sx * 0.8 };
+      }),
+    );
   }
 
   /** Match the skyline's center while reserving space for tile edges and tower footprints. */
@@ -2463,6 +2518,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.disposeRewardChest();
+    this.disposeCityTerrain();
     this.layout = layout;
     this.nodeBarriers.dispose();
     this.barrierTargets.clear();
@@ -2559,6 +2615,7 @@ export class World3dService {
     this.applyTheme(initialTheme);
 
     this.charController = this.createCharacterController();
+    this.charController.terrainHeight = (x, z) => this.groundY(x, z);
     this.charController.bindInput(canvas);
 
     // Click-to-move: right click or tap (dragging does not move)
@@ -2630,7 +2687,15 @@ export class World3dService {
       this.biome === 'japan';
     const style = BIOME_STYLE[this.biome];
 
+    if (layout.city) {
+      this.cityTerrain = buildCityTerrain(layout, this.sx, this.sz);
+      this.scene.add(this.cityTerrain);
+    }
     for (const t of layout.tiles) {
+      if (layout.city) {
+        tick();
+        continue;
+      }
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(TILE_GRASS);
       m.position.set(x, 0, z);
@@ -2642,6 +2707,10 @@ export class World3dService {
     }
 
     for (const t of layout.waters) {
+      if (layout.city) {
+        tick();
+        continue;
+      }
       const [x, z] = this.ax(t.q, t.r);
       // Zombie: a field of real grass tiles instead of water (same level as the island).
       const m = await this.assets.load(zombie ? TILE_GRASS : TILE_WATER);
@@ -2658,6 +2727,10 @@ export class World3dService {
     }
 
     for (const t of layout.islets) {
+      if (layout.city) {
+        tick();
+        continue;
+      }
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(TILE_GRASS);
       m.position.set(x, 0, z);
@@ -2725,6 +2798,10 @@ export class World3dService {
     }
 
     for (const t of layout.roads) {
+      if (layout.city) {
+        tick();
+        continue;
+      }
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
@@ -2794,6 +2871,7 @@ export class World3dService {
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
+      m.position.y += this.groundY(x, z);
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
@@ -2844,6 +2922,7 @@ export class World3dService {
       fitDesertBuilding(g, m.model);
       fitLavaBuilding(g, m.model, this.tileTop);
       fitSnowBuilding(g, m.model, this.tileTop);
+      g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
       if (m.moduleId.startsWith('__market')) chestMarket ??= m;
@@ -2928,6 +3007,7 @@ export class World3dService {
           nodeId: fogNodeOf(x, x.moduleId),
           model: prop,
         });
+        prop.position.y += this.groundY(px, pz);
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2946,6 +3026,7 @@ export class World3dService {
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
       }
+      g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
       if (snow) snowStructures.push(g);
@@ -2965,7 +3046,7 @@ export class World3dService {
       const iconY =
         isDesertBuilding(x.model) || isLavaBuilding(x.model) || isSnowBuilding(x.model)
           ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
-          : 1.6;
+          : this.groundY(px, pz) + 1.6;
       spr.position.set(px, iconY, pz);
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
@@ -2996,6 +3077,7 @@ export class World3dService {
     /** Japan plum trees (world position), to drop cherry petals around them. */
     const japanTrees: { x: number; z: number }[] = [];
     const loadCarModel = this.createSafeLoader();
+    const cityDecor: THREE.Group[] = [];
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g =
@@ -3027,7 +3109,8 @@ export class World3dService {
         g.scale.multiplyScalar(CEMETERY_SCALE[d.model] ?? CEMETERY_DEFAULT_SCALE);
         g.position.y += (CEMETERY_LIFT[d.model] ?? 0) * g.scale.x;
         const flame = CEMETERY_FLAME_HEIGHT[d.model];
-        if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
+        if (flame !== undefined)
+          flames.push(new THREE.Vector3(x, this.groundY(x, z) + flame * g.scale.x, z));
       } else if (isJapanProp(d.model)) {
         this.normalizeJapanProp(g, d.model);
         if (d.model === JAPAN_KIT.tree) japanTrees.push({ x, z });
@@ -3039,12 +3122,25 @@ export class World3dService {
       } else if (lava && d.model.includes('rock_single_')) {
         this.snowcap(g, 0x4a4440);
       }
+      g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
       if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
       if (snow) snowStructures.push(g);
+      if (
+        layout.city &&
+        !d.model.startsWith('proc:') &&
+        !isZombieCharacter(d.model) &&
+        d.model !== ZOMBIE_CAMPFIRE &&
+        d.model !== ZOMBIE_WRECK_FIRE
+      )
+        cityDecor.push(g);
+    }
+    if (layout.city) {
+      this.cityDecor = batchCityDecor(cityDecor);
+      this.scene.add(this.cityDecor);
     }
 
     // Portals to the unit's zones (HU-58), open until the page passes the student's progress
@@ -3100,8 +3196,8 @@ export class World3dService {
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
       const ctl = new NpcController(model, clips, [
-        new THREE.Vector3(ax, 0, az),
-        new THREE.Vector3(bx, 0, bz),
+        new THREE.Vector3(ax, this.groundY(ax, az), az),
+        new THREE.Vector3(bx, this.groundY(bx, bz), bz),
       ]);
       // Head height for the guide arrow. updateMatrixWorld(true) is REQUIRED, do not remove it: a
       // freshly cloned space kit rig has stale bone matrices and measures ~10 units tall instead
@@ -3244,7 +3340,7 @@ export class World3dService {
         }
       }
     }
-    this.charController.char?.position.set(sx0, 0, sz0);
+    this.charController.char?.position.set(sx0, this.groundY(sx0, sz0), sz0);
     this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
@@ -3294,8 +3390,9 @@ export class World3dService {
       this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      const { cx, cz, radius: islandR } = this.islandBounds();
-      const span = Math.max(380, islandR * 5);
+      const { cx, cz, span } = this.environmentFootprint(true).surface(
+        Math.max(330, (this.camController?.camera.far ?? 300) + 30),
+      );
       const ocean = buildOcean(span, MEADOW_LAKE_PALETTE);
       this.ocean = ocean;
       ocean.mesh.position.set(cx, OCEAN_Y, cz);
@@ -3339,7 +3436,12 @@ export class World3dService {
   /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
   private setupMaritimeEnvironment(islandRadius: number): void {
     if (this.biome !== 'japan' && this.biome !== 'pirate') return;
-    const ocean = this.biome === 'japan' ? buildOcean(420, JAPAN_ATMOSPHERE.sea) : buildOcean();
+    const footprint = this.environmentFootprint(true);
+    const { cx, cz, span } = footprint.surface(
+      Math.max(330, (this.camController?.camera.far ?? 300) + 30),
+    );
+    const ocean = buildOcean(span, this.biome === 'japan' ? JAPAN_ATMOSPHERE.sea : undefined);
+    ocean.mesh.position.set(cx, OCEAN_Y, cz);
     if (this.biome === 'japan') {
       const geometry = ocean.mesh.geometry;
       const positions = geometry.getAttribute('position');
@@ -3349,8 +3451,8 @@ export class World3dService {
       const color = new THREE.Color();
       for (let i = 0; i < positions.count; i++) {
         const distance = Math.hypot(
-          positions.getX(i) - this.islandCenterX,
-          positions.getZ(i) - this.islandCenterZ,
+          positions.getX(i) + cx - this.islandCenterX,
+          positions.getZ(i) + cz - this.islandCenterZ,
         );
         color.copy(near).lerp(far, THREE.MathUtils.smoothstep(distance, 8, 150));
         colors.setXYZ(i, color.r, color.g, color.b);
@@ -3431,11 +3533,11 @@ export class World3dService {
     if (!this.walk.has(ctl.hexAt(x, z))) return false;
 
     ctl.clearTarget();
-    char.position.set(x, 0, z);
+    char.position.set(x, this.groundY(x, z), z);
     char.rotation.y = rotY;
 
     if (this.guideIndicator?.group.visible) {
-      this.guideIndicator.group.position.set(x, 0.05, z);
+      this.guideIndicator.group.position.set(x, this.groundY(x, z) + 0.05, z);
     }
 
     if (this.camController) {
@@ -3602,7 +3704,7 @@ export class World3dService {
     const chest = layout.attachments.find(x => x.attachmentId === nodeId);
     if (chest) {
       const [x, z] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-      return new THREE.Vector3(x, 0, z);
+      return new THREE.Vector3(x, this.groundY(x, z), z);
     }
     const module = layout.modules.find(x => x.moduleId === nodeId);
     if (!module || nodeId.startsWith('__')) return null;
@@ -3612,7 +3714,7 @@ export class World3dService {
       return new THREE.Vector3(keeper.ctl.root.position.x, 0, keeper.ctl.root.position.z);
     }
     const [x, z] = this.ax(module.q, module.r, module.ox, module.oz);
-    return new THREE.Vector3(x, 0, z);
+    return new THREE.Vector3(x, this.groundY(x, z), z);
   }
 
   /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
@@ -3730,10 +3832,14 @@ export class World3dService {
     const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
       walkable: this.walk,
       road: this.roadKeys,
+      canStep: (a, b) => {
+        return !this.layout?.city || cityCanStep(a, b);
+      },
     });
     if (!path) {
       ctl.clearTarget();
-      if (this.walk.has(ctl.hexAt(x, z))) char.position.set(x, 0, z);
+      if (!this.layout?.city && this.walk.has(ctl.hexAt(x, z)))
+        char.position.set(x, this.groundY(x, z), z);
       return;
     }
     // Through the center of every hex on the way, and the exact spot at the end. A center inside a
@@ -4024,9 +4130,9 @@ export class World3dService {
         ...(this.layout.rewardChestArea?.connection ?? []),
       ].map(t => `${t.q},${t.r}`),
     );
-    const walkableTiles = [...this.layout.tiles, ...this.layout.roads].filter(
-      t => !reserved.has(`${t.q},${t.r}`),
-    );
+    const walkableTiles = (
+      this.layout.city ? this.layout.roads : [...this.layout.tiles, ...this.layout.roads]
+    ).filter(t => !reserved.has(`${t.q},${t.r}`));
     if (walkableTiles.length === 0) return;
 
     const roadMap = new Map<string, Placed>();
@@ -4128,7 +4234,7 @@ export class World3dService {
             ? build.baseHeight
             : new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y || 1;
         model.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-        model.position.set(startX, 0, startZ);
+        model.position.set(startX, this.groundY(startX, startZ), startZ);
 
         let lastTileQ = startTile.q;
         let lastTileR = startTile.r;
@@ -4174,13 +4280,13 @@ export class World3dService {
           lastTileR = closestTile.r;
 
           const [nx, nz] = this.ax(picked.q, picked.r);
-          return new THREE.Vector3(nx, 0, nz);
+          return new THREE.Vector3(nx, this.groundY(nx, nz), nz);
         };
 
         const ctl = new ProfessorNpcController(
           model,
           clips,
-          new THREE.Vector3(startX, 0, startZ),
+          new THREE.Vector3(startX, this.groundY(startX, startZ), startZ),
           pickNextTarget,
           obstacles,
         );
@@ -4773,6 +4879,11 @@ export class World3dService {
         let cd = NPC_TALK_RADIUS;
         for (const npc of this.npcs) {
           npc.ctl.update(dt, char.position);
+          if (this.layout?.city)
+            npc.ctl.root.position.y = this.groundY(
+              npc.ctl.root.position.x,
+              npc.ctl.root.position.z,
+            );
           if (!npc.ctl.root.visible || this.camController.mode !== 'follow') continue;
           const n = npc.ctl.root.position;
           const d = Math.hypot(char.position.x - n.x, char.position.z - n.z);
@@ -4788,6 +4899,11 @@ export class World3dService {
 
         for (const prof of this.professorNpcs) {
           prof.build?.tick(t, dt);
+          if (this.layout?.city)
+            prof.ctl.root.position.y = this.groundY(
+              prof.ctl.root.position.x,
+              prof.ctl.root.position.z,
+            );
         }
       }
       // Arrow over the character the student was told to talk to: follows it and bobs
@@ -5321,7 +5437,7 @@ export class World3dService {
       );
       const mark = createTowerMark(state, models, {
         unit,
-        signHeight: spot.signY / unit,
+        signHeight: (spot.signY - this.groundY(spot.x, spot.z)) / unit,
         animate: this.nodeMarksToAnimate.delete(id),
         reducedMotion: this.reducedMotion,
         halo: outline && {
@@ -5333,7 +5449,7 @@ export class World3dService {
         // The props stand clear of the building, whatever its size
         clearance: (outline?.radius ?? spot.half / unit) + 0.5,
       });
-      mark.group.position.set(spot.x, 0.05, spot.z);
+      mark.group.position.set(spot.x, this.groundY(spot.x, spot.z) + 0.05, spot.z);
       mark.group.rotation.y = spot.rotY;
       this.scene.add(mark.group);
       this.nodeMarks.set(id, mark);
@@ -5393,7 +5509,7 @@ export class World3dService {
     const portalTop = new THREE.Box3().setFromObject(group).max.y;
     group.name = `zone-portal:${spot.zoneId}`;
     const [x, z] = this.ax(spot.q, spot.r);
-    group.position.set(x, 0, z);
+    group.position.set(x, this.groundY(x, z), z);
     group.rotation.y = spot.rotY;
     // The portal's size is made for the archipelago; on the island it stands about a tile tall
     group.scale.setScalar(this.sx * 0.6);
@@ -5638,6 +5754,7 @@ export class World3dService {
     islandRadius: number,
   ): Promise<THREE.Group> {
     const group = new THREE.Group();
+    if (this.layout?.city) return group;
     group.position.set(cx, 0, cz);
 
     const sx = this.sx || 1.732;
@@ -5807,11 +5924,25 @@ export class World3dService {
       },
     ];
 
+    const footprint = this.environmentFootprint();
+    const anchors = footprint.land.length ? footprint.anchors(8, 28, 8) : null;
+    const islands = anchors
+      ? anchors.map((anchor, i) => ({
+          ...SATELLITE_ISLANDS[i % SATELLITE_ISLANDS.length],
+          anchor,
+          index: i,
+        }))
+      : SATELLITE_ISLANDS.map((isl, i) => ({ ...isl, anchor: null, index: i }));
     await Promise.all(
-      SATELLITE_ISLANDS.map(async isl => {
+      islands.map(async isl => {
         const islandGroup = new THREE.Group();
-        islandGroup.name = isl.name;
-        islandGroup.position.set(Math.cos(isl.angle) * isl.dist, 0, Math.sin(isl.angle) * isl.dist);
+        islandGroup.name =
+          isl.index < SATELLITE_ISLANDS.length ? isl.name : `${isl.name}-${isl.index}`;
+        islandGroup.position.set(
+          isl.anchor ? isl.anchor.x - cx : Math.cos(isl.angle) * isl.dist,
+          0,
+          isl.anchor ? isl.anchor.z - cz : Math.sin(isl.angle) * isl.dist,
+        );
 
         await Promise.all(
           isl.tiles.map(async t => {
@@ -5883,7 +6014,7 @@ export class World3dService {
     this.japanScenery?.dispose();
     this.japanScenery = null;
     this.japanCityGroup = null;
-    if (this.isDestroyed || this.biome !== 'japan') return Promise.resolve();
+    if (this.isDestroyed || this.biome !== 'japan' || this.layout?.city) return Promise.resolve();
     try {
       const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
       this.japanScenery = scenery;
@@ -7301,6 +7432,7 @@ export class World3dService {
     this.camController?.dispose();
     this.camController = null;
 
+    this.disposeCityTerrain();
     // Remove independently owned backdrop resources before traversing shared scene assets.
     this.disposePortals();
     this.nodeBarriers?.dispose();
@@ -7502,7 +7634,7 @@ export class World3dService {
       );
     }
     try {
-      this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
+      this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles, this.environmentFootprint());
       this.scene.add(this.snowScenery.group);
     } catch (error) {
       this.disposeSnowScenery();
@@ -7761,7 +7893,14 @@ export class World3dService {
   private initDesertScenery(cx: number, cz: number, islandR: number): void {
     this.disposeDesertScenery();
     const generation = this.desertSceneryGeneration;
-    this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, null);
+    this.desertScenery = buildDesertScenery(
+      this.textures,
+      cx,
+      cz,
+      islandR,
+      null,
+      this.environmentFootprint(),
+    );
     this.desertSceneryGroup = this.desertScenery.group;
     this.scene.add(this.desertSceneryGroup);
     this.desertSceneryGroup.visible = this.effectsOn;

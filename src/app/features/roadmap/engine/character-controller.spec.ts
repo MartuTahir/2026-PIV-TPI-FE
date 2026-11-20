@@ -18,6 +18,30 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it('stands and walks at terrain height rather than falling to the base plane', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.terrainHeight = (x, z) => 3 + x * 0.1 + z * 0.05;
+    step(c, 1);
+    expect(c.char.position.y).toBeCloseTo(3);
+    c.setTarget(5, 0);
+    step(c, 5);
+    expect(c.char.position.y).toBeGreaterThanOrEqual(
+      c.terrainHeight(c.char.position.x, c.char.position.z),
+    );
+  });
+  it('rejects climbing an unconnected cliff but allows a gradual ramp', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.terrainHeight = x => (x > 0.1 ? 3 : 0);
+    c.setTarget(5, 0);
+    step(c, 3);
+    expect(c.char.position.x).toBeLessThanOrEqual(0.1);
+    c.terrainHeight = x => x * 0.1;
+    c.setTarget(5, 0);
+    step(c, 10);
+    expect(c.char.position.x).toBeGreaterThan(1);
+  });
   it.each(['blur', 'hidden', 'outside', 'dispose'])(
     'stops a click route on %s and does not resume it on return',
     reason => {

@@ -302,6 +302,8 @@ export interface Cloud {
   model: string;
 }
 export interface WorldLayout {
+  /** Continuous compact city with traversable elevation corridors. */
+  city?: boolean;
   /** Dedicated reward clearing and its approach, always in the open starting stretch. */
   rewardChestArea?: RewardChestArea;
   tiles: TileRef[];

@@ -6,7 +6,7 @@ import { AssetCacheService } from '../../src/app/features/roadmap/engine/asset-c
 import { AvatarModularService } from '../../src/app/features/roadmap/engine/avatar-modular.service.ts';
 import { AudioService } from '../../src/app/features/roadmap/engine/audio.service.ts';
 import { LoggerService } from '../../src/app/core/logger/logger.service.ts';
-import { genSectionWorld } from '../../src/app/features/roadmap/domain/world-gen/world-gen.ts';
+import { genCitySectionWorld as genSectionWorld } from '../../src/app/features/roadmap/domain/world-gen/city-world.ts';
 
 const assets = new AssetCacheService();
 const avatars = {
@@ -28,29 +28,31 @@ const avatars = {
 const injector = createEnvironmentInjector([
   { provide: AssetCacheService, useValue: assets },
   { provide: AvatarModularService, useValue: avatars },
-  { provide: AudioService, useValue: {} },
+  { provide: AudioService, useValue: { playFootstep() {} } },
   { provide: LoggerService, useValue: console },
   { provide: NgZone, useValue: { runOutsideAngular: fn => fn(), run: fn => fn() } },
 ]);
 const world = runInInjectionContext(injector, () => new World3dService());
+// Optional parameters exercise the same engine and real assets on growing worlds in every biome.
+const parameters = new URLSearchParams(location.search);
+const biome = parameters.get('biome') ?? 'japan';
+const nodes = Math.max(1, Math.min(200, Number(parameters.get('nodes') ?? 1)));
 const layout = genSectionWorld(
   {
     id: 'japan-scenery-review',
     title: 'Japón',
     description: '',
     order: 1,
-    biome: 'japan',
-    modules: [
-      {
-        id: 'node',
-        title: 'Nodo',
-        description: '',
-        order: 1,
-        iconKey: 'generic_sword',
-        attachments: [],
-        challenge: 'theoretical',
-      },
-    ],
+    biome,
+    modules: Array.from({ length: nodes }, (_, i) => ({
+      id: i === 0 ? 'node' : `node-${i}`,
+      title: 'Nodo',
+      description: '',
+      order: i + 1,
+      iconKey: 'generic_sword',
+      attachments: [],
+      challenge: 'theoretical',
+    })),
   },
   'japan-scenery-review',
 );

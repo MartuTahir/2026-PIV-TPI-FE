@@ -94,7 +94,7 @@ export function buildOcean(
   mesh.receiveShadow = true;
   const update = (t: number): void => {
     for (let i = 0; i < pos.count; i++) {
-      pos.setY(i, oceanWaveHeight(pos.getX(i), pos.getZ(i), t));
+      pos.setY(i, oceanWaveHeight(pos.getX(i) + mesh.position.x, pos.getZ(i) + mesh.position.z, t));
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();

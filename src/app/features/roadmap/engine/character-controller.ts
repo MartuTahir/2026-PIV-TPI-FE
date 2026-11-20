@@ -27,6 +27,8 @@ const VEL_TURN = 2.6;
 const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 
 export class CharacterController {
+  /** Shared ground sampler; flat legacy layouts retain their previous behaviour. */
+  terrainHeight: (x: number, z: number) => number = () => 0;
   public char: THREE.Group | null = null;
   public mixer: THREE.AnimationMixer | null = null;
 
@@ -421,6 +423,15 @@ export class CharacterController {
       this.stuckFrames = 0;
     }
 
+    if (
+      Math.abs(
+        this.terrainHeight(char.position.x, char.position.z) - this.terrainHeight(px0, pz0),
+      ) >
+      this.sx * 0.3 + 1e-6
+    ) {
+      char.position.x = px0;
+      char.position.z = pz0;
+    }
     const advanced = Math.hypot(char.position.x - px0, char.position.z - pz0) > 0.0005;
     if (moving && advanced && !isLocked) {
       this.stepElapsed += dt;
@@ -433,6 +444,12 @@ export class CharacterController {
     }
     if (emoting && this.emote) this.emote.update(dt);
     else this.mixer?.update(dt);
+    if (!emoting)
+      char.position.y =
+        this.terrainHeight(char.position.x, char.position.z) +
+        (!this.mixer && moving && advanced
+          ? Math.abs(Math.sin(t * (running ? 14 : 10))) * 0.08
+          : 0);
   }
 
   /** Advances RGB and pets of the modular avatar (no-op with a legacy body). */
