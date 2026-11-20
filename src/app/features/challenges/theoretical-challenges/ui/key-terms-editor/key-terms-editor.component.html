@@ -1,0 +1,117 @@
+<div class="editor">
+  <p class="hint">
+    {{
+      (own() ? 'manualCorrection.keyTerms.ownHint' : 'manualCorrection.keyTerms.suggestedHint') | t
+    }}
+  </p>
+
+  @if (terms().length === 0) {
+    <p class="hint">{{ 'manualCorrection.keyTerms.empty' | t }}</p>
+  } @else {
+    <ul class="terms" [attr.aria-label]="'manualCorrection.keyTerms.listLabel' | t">
+      @for (term of terms(); track term.term; let index = $index) {
+        <li class="term">
+          <div class="term-head">
+            <generic-badge tone="primary" appearance="soft" size="md">
+              {{ term.term }}
+            </generic-badge>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="saving()"
+              [ariaLabel]="'manualCorrection.keyTerms.removeTermLabel' | t: { term: term.term }"
+              (click)="removeTerm(index)"
+            >
+              {{ 'manualCorrection.keyTerms.remove' | t }}
+            </generic-button>
+          </div>
+          @if (term.synonyms.length > 0) {
+            <ul
+              class="synonyms"
+              [attr.aria-label]="'manualCorrection.keyTerms.synonymsLabel' | t: { term: term.term }"
+            >
+              @for (synonym of term.synonyms; track synonym) {
+                <li class="synonym">
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ synonym }}
+                  </generic-badge>
+                  <generic-button
+                    variant="link"
+                    size="sm"
+                    [disabled]="saving()"
+                    [ariaLabel]="
+                      'manualCorrection.keyTerms.removeSynonymLabel'
+                        | t: { synonym, term: term.term }
+                    "
+                    (click)="removeSynonym(index, synonym)"
+                  >
+                    {{ 'manualCorrection.keyTerms.remove' | t }}
+                  </generic-button>
+                </li>
+              }
+            </ul>
+          }
+          <div class="add-row">
+            <generic-input
+              [label]="'manualCorrection.keyTerms.synonymLabel' | t: { term: term.term }"
+              [placeholder]="'manualCorrection.keyTerms.synonymPlaceholder' | t"
+              [maxlength]="maxLength"
+              [disabled]="saving()"
+              [value]="newSynonyms()[index] ?? ''"
+              (valueChange)="typeSynonym(index, $event)"
+              (keydown.enter)="addSynonym(index)"
+            />
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="saving() || !(newSynonyms()[index] ?? '').trim()"
+              (click)="addSynonym(index)"
+            >
+              {{ 'manualCorrection.keyTerms.addSynonym' | t }}
+            </generic-button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  <div class="add-row">
+    <generic-input
+      [label]="'manualCorrection.keyTerms.termLabel' | t"
+      [placeholder]="'manualCorrection.keyTerms.termPlaceholder' | t"
+      [maxlength]="maxLength"
+      [hint]="atTermLimit() ? ('manualCorrection.keyTerms.limit' | t) : ''"
+      [disabled]="saving() || atTermLimit()"
+      [value]="newTerm()"
+      (valueChange)="newTerm.set($event)"
+      (keydown.enter)="addTerm()"
+    />
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="saving() || atTermLimit() || !newTerm().trim()"
+      (click)="addTerm()"
+    >
+      {{ 'manualCorrection.keyTerms.addTerm' | t }}
+    </generic-button>
+  </div>
+
+  @if (error()) {
+    <generic-callout
+      tone="danger"
+      density="compact"
+      [title]="'manualCorrection.keyTerms.errorTitle' | t"
+    >
+      <p>{{ error() }}</p>
+    </generic-callout>
+  }
+
+  <div class="actions">
+    <generic-button variant="primary" [disabled]="saving()" (click)="save()">
+      {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.keyTerms.apply') | t }}
+    </generic-button>
+    <generic-button variant="secondary" [disabled]="saving()" (click)="cancelled.emit()">
+      {{ 'manualCorrection.keyTerms.cancel' | t }}
+    </generic-button>
+  </div>
+</div>

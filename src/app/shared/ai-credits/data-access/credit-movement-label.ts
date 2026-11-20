@@ -50,7 +50,7 @@ export function creditMovementLabel(
   audience: CreditMovementAudience,
 ): CreditMovementLabel {
   const source = movement.source;
-  if (source && source in SOURCE_ICONS) {
+  if (source && Object.hasOwn(SOURCE_ICONS, source)) {
     const group = source === 'PROFESSOR' && audience === 'teacher' ? 'teacherSource' : 'source';
     return { key: `${PREFIX}.${group}.${source}`, icon: SOURCE_ICONS[source] };
   }
@@ -66,7 +66,7 @@ export function creditMovementLabel(
  * @returns its translation key and icon; an unknown or missing domain is "Uso de IA".
  */
 export function creditUsageLabel(domain: string | null | undefined): CreditMovementLabel {
-  return domain && domain in USAGE_ICONS
+  return domain && Object.hasOwn(USAGE_ICONS, domain)
     ? { key: `${PREFIX}.usage.${domain}`, icon: USAGE_ICONS[domain] }
     : { key: `${PREFIX}.usage.other`, icon: 'bot' };
 }

@@ -84,6 +84,15 @@ describe('creditMovementLabel', () => {
     expect(creditMovementLabel(use(null), 'student').key).toBe('aiCredits.movements.usage.other');
   });
 
+  it.each(['constructor', 'toString'])('ignores inherited keys such as %s', key => {
+    expect(creditMovementLabel(use(key), 'student')).toEqual(creditUsageLabel(null));
+    expect(creditUsageLabel(key)).toEqual({ key: 'aiCredits.movements.usage.other', icon: 'bot' });
+    expect(es.aiCredits.movements.usage.other).toBe('Uso de IA');
+    expect(creditMovementLabel(entry(key as CreditMovementSource), 'student')).toEqual(
+      creditMovementLabel(entry(null), 'student'),
+    );
+  });
+
   it('falls back on the direction when an older service sends no source', () => {
     expect(creditMovementLabel(entry(undefined), 'student').key).toBe(
       'aiCredits.movements.received',

@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { timeout } from 'rxjs';
+import { catchError, of, switchMap, timeout } from 'rxjs';
 
 import {
   GenericBadge,
@@ -40,6 +40,7 @@ import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 import { marketCredits } from '../../../../../../shared/ai-credits/data-access/credit-distribution';
+import { isTeacherFunded } from '../../../../../../shared/ai-credits/data-access/credit-economy-presentation';
 import { CreditEconomyV2Service } from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.service';
 import { CreditFundingV2Service } from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
@@ -114,7 +115,7 @@ interface BudgetRead {
  * Curso → IA → Créditos, so both routes write the same way:
  *
  * - "Este curso tiene N créditos…" and four figures: credits of the course, given out, in Market
- *   (every open pool) and available, each as llm-service sends it.
+ *   (open and closing pools) and available, each as llm-service sends it.
  * - The total is typed in credits, with "≈ US$" beside it; llm-service still receives the exact
  *   USD total (1 USD = 100 000 credits). It replaces the current total, is checked live against
  *   what the course already committed, reviewed against a fresh read, confirmed, and checked again
@@ -152,8 +153,6 @@ export class CourseBudgetManagerComponent {
   readonly courseLabel = input('');
   /** Cohort whose total change the service refused because teachers fund it. */
   private readonly refusedCohort = signal<string | null>(null);
-  /** The total is managed by contributions here, as the service said. */
-  readonly lockedByContributions = computed(() => this.refusedCohort() === this.cohortId());
   /** A change was applied (saved or found applied after a lost answer). */
   readonly saved = output<void>();
 
@@ -174,6 +173,31 @@ export class CourseBudgetManagerComponent {
   private readonly allPools = this.economy.allMarketPoolsResource(() =>
     this.cohortId() ? { cohortId: this.cohortId() } : undefined,
   );
+  private readonly contributionScope = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.canManage() && this.permissions.can('readCourseCreditFunding')
+      ? { cohortId }
+      : undefined;
+  });
+  // These optional reads inform the editor; only a known approved contribution locks it.
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingEconomy = this.economy.fundingEconomyResource(this.contributionScope);
+  private readonly fundingMode = computed(() =>
+    this.fundingEconomy.hasValue() ? this.fundingEconomy.value()?.mode : undefined,
+  );
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingSources = this.economy.fundingSourcesResource(() =>
+    this.fundingMode() === 'MANAGED' ? this.contributionScope() : undefined,
+  );
+  readonly lockedByContributions = computed(
+    () =>
+      this.refusedCohort() === this.cohortId() ||
+      isTeacherFunded(
+        this.fundingMode(),
+        this.fundingSources.hasValue() ? this.fundingSources.value() : undefined,
+      ),
+  );
+
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
@@ -301,6 +325,11 @@ export class CourseBudgetManagerComponent {
     effect(() => {
       const read = this.budgetRead();
       if (read?.course !== this.cohortId() || this.budgetLoading()) return;
+      if (
+        read.purpose === 'opening' &&
+        (this.fundingEconomy.isLoading() || this.fundingSources.isLoading())
+      )
+        return;
       const budgetError = this.budget.error();
       const poolError = this.pool.error();
       const failed =
@@ -330,12 +359,15 @@ export class CourseBudgetManagerComponent {
       this.cohortId() &&
       this.budgetPhase() === 'idle' &&
       !this.budgetEditorOpen() &&
+      !this.salesBusy() &&
       !deniedRead(this.budget.error()) &&
       !deniedRead(this.pool.error())
     ) {
       this.budget.reload();
       this.pool.reload();
       this.allPools.reload();
+      this.fundingEconomy.reload();
+      this.fundingSources.reload();
     }
   }
 
@@ -520,8 +552,8 @@ export class CourseBudgetManagerComponent {
 
   /**
    * "Habilitar venta" in the confirmation: turns the course to MANAGED once. The confirmation stays
-   * open, with both buttons disabled, until it ends; the outcome is one toast and the pool is read
-   * again, so the card says the sale is enabled.
+   * open with both buttons disabled while the activation and fresh pool read are in flight.
+   * The server's pool flag decides whether sales are enabled.
    */
   enableSales(): void {
     const cohortId = this.cohortId();
@@ -529,14 +561,31 @@ export class CourseBudgetManagerComponent {
     this.salesBusy.set(true);
     this.funding
       .enableMarketSales(cohortId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        switchMap(() =>
+          // error-toast-exempt: an unreadable flag is reported by the verification warning below.
+          this.service.readPool(cohortId).pipe(
+            timeout(30_000),
+            catchError(() => of(null)),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: () => {
+        next: pool => {
           this.salesBusy.set(false);
           this.salesConfirmOpen.set(false);
           if (this.cohortId() !== cohortId) return;
-          this.toast.success(this.i18n.t('admin.aiConsumption.credits.sales.enabledToast'));
-          this.pool.reload();
+          const key = 'admin.aiConsumption.credits.sales.';
+          if (pool?.courseCohortId !== cohortId) {
+            this.toast.warning(this.i18n.t(key + 'verificationFailed'));
+            this.pool.reload();
+          } else {
+            this.pool.set(pool);
+            if (pool.marketSalesEnabled === false)
+              this.toast.warning(this.i18n.t(key + 'serverDisabled'));
+            else this.toast.success(this.i18n.t(key + 'enabledToast'));
+          }
           this.saved.emit();
         },
         error: (error: unknown) => {
@@ -627,6 +676,10 @@ export class CourseBudgetManagerComponent {
       this.budgetPhase.set('editing');
       this.budgetNotice.set('differentResult');
     } else if (read.purpose === 'opening') {
+      if (this.lockedByContributions()) {
+        this.resetBudgetEditor();
+        return;
+      }
       this.budgetBaseline.set(current);
       // A course without credits starts empty, so the admin types the first total.
       const credits = usdToCredits(current.totalUsd);

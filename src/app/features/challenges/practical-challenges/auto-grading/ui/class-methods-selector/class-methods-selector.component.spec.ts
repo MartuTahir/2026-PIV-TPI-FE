@@ -82,13 +82,35 @@ describe('ClassMethodsSelectorComponent', () => {
       expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de test y métodos');
       expect(triggers[0].closest('label, legend, h1, h2, h3, h4, h5, h6')).toBeNull();
       expect(triggers[0].closest('app-help-hint')?.classList).toContain('field-help-slot');
-      const label = triggers[0]
+      const labelElement = triggers[0]
         .closest('.field-with-help')
-        ?.querySelector('label, .class-combobox-label')
-        ?.textContent?.trim();
-      expect(label).toBe('Clase de test (obligatorio)');
+        ?.querySelector('label, .class-combobox-label');
+      expect(labelElement?.textContent?.trim()).toBe('Clase de test');
+      // The required mark is the kit's red asterisk, not the "(obligatorio)" suffix.
+      expect(labelElement?.classList).toContain('tpi-req');
     });
   }
+
+  it('says the full class name under the chosen class, with its component when it has one', () => {
+    render({ className: BASIC });
+
+    const helper = host.querySelector('.field-message-line')?.textContent?.trim();
+    expect(helper).toBe(BASIC);
+  });
+
+  it('says nothing under the class field while no class is chosen', () => {
+    fixture.componentRef.setInput('allTouched', false);
+    render({});
+
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
+  });
+
+  it('keeps the error under the class field instead of the full class name', () => {
+    render({ className: 'ar.edu.utn.Gone' });
+
+    const helper = host.querySelector('.field-message-line')?.textContent?.trim();
+    expect(helper).toBe('La clase ya no está en los tests del desafío. Elegí otra.');
+  });
 
   it('emits the chosen class and then shows its methods with the counter', () => {
     render({});
@@ -371,7 +393,9 @@ describe('ClassMethodsSelectorComponent with composition components', () => {
     fixture.componentRef.setInput('methods', ['sums two numbers']);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Componente: web');
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe(
+      'src/sum.spec.ts · componente web',
+    );
     expect(host.textContent).toContain('sums two numbers');
     expect(host.textContent).not.toContain('no es un nombre de método válido');
   });

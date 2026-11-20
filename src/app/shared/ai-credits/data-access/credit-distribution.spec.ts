@@ -53,13 +53,14 @@ describe('credit distribution', () => {
     expect(exceedsDistributable('100', 3, undefined)).toBe(false);
   });
 
-  it('adds up the credits committed by every open pool, all pages', () => {
+  it('counts open and closing pools and skips closed or unknown states', () => {
     const pools = [
       ...Array.from({ length: 14 }, () => ({ state: 'OPEN', allocatedCredits: 50000 })),
       { state: 'CLOSING', allocatedCredits: 70000 },
-      { state: 'CLOSED', allocatedCredits: 0 },
+      { state: 'CLOSED', allocatedCredits: 5000 },
+      { state: 'CANCELLED', allocatedCredits: 7500 },
     ];
-    expect(marketCredits(pools)).toBe('700000');
+    expect(marketCredits(pools)).toBe('770000');
     expect(marketCredits([])).toBe('0');
   });
 

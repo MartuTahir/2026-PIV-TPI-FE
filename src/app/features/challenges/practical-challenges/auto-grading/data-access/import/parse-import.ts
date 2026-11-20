@@ -1,4 +1,5 @@
 import { TestCard, TestCardScoring, TestCardVisibility } from '../cards/test-card.model';
+import { MAX_WEIGHT } from '../totals/grading-totals';
 
 export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
 export const MAX_TOTAL_TESTS = 100;
@@ -217,7 +218,12 @@ export function parseImportText(
     const rawPoints = raw['puntos'] ?? raw['points'];
     const pointsNum =
       rawPoints === '' || rawPoints === null || rawPoints === undefined ? NaN : Number(rawPoints);
-    if (!Number.isInteger(pointsNum) || pointsNum < 1) {
+    if (
+      !Number.isFinite(pointsNum) ||
+      Math.abs(pointsNum * 100 - Math.round(pointsNum * 100)) > 1e-6 ||
+      pointsNum < 1 ||
+      pointsNum > MAX_WEIGHT
+    ) {
       errors.push(message('badPoints'));
     }
 

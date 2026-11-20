@@ -1,16 +1,23 @@
 <div class="test-totals">
   <div class="test-totals-head">
-    <div class="test-totals-counters">
-      <p class="test-totals-counts" data-testid="totals-counts">
-        {{ countsText() }}
-      </p>
-      <generic-tooltip position="top" [text]="'autoGrading.totals.weightsHint' | t">
-        <p class="test-totals-points" data-testid="totals-summary">
-          {{ weightsText() }}
-        </p>
-      </generic-tooltip>
-      <p class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
-        {{ sandboxText() }}
+    <div class="test-totals-title">
+      <ng-content select="[heading]" />
+      <p class="test-totals-subtitle" data-testid="totals-subtitle">
+        <span class="test-totals-counts" data-testid="totals-counts">
+          {{ countsText() }}
+        </span>
+        <span aria-hidden="true">·</span>
+        <generic-tooltip position="top" [text]="'autoGrading.totals.weightsHint' | t">
+          <span class="test-totals-points" data-testid="totals-summary">
+            {{ weightsText() }}
+          </span>
+        </generic-tooltip>
+        @if (sandboxText()) {
+          <span aria-hidden="true">·</span>
+        }
+        <span class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
+          {{ sandboxText() }}
+        </span>
       </p>
     </div>
     <div class="test-totals-split">
@@ -42,6 +49,19 @@
         {{ 'autoGrading.validation.' + errorKind | t }}
       </generic-callout>
     </div>
+  }
+
+  @if (weightsErrorText(); as sumErrorText) {
+    <generic-callout tone="danger" data-testid="weights-sum-error">
+      {{ sumErrorText }}
+    </generic-callout>
+    @if (adjustedPoints() !== null) {
+      <div class="test-totals-adjust">
+        <generic-button data-testid="adjust-weights" variant="secondary" (click)="onAdjust()">
+          {{ 'autoGrading.totals.adjustWeights' | t }}
+        </generic-button>
+      </div>
+    }
   }
 
   @for (error of limitErrors(); track error) {
