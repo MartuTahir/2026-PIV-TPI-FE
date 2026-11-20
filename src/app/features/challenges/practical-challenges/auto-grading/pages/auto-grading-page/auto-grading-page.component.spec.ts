@@ -1800,18 +1800,26 @@ suites: []
     });
 
     it('follows the scroll of the container the page lives in, not the window', () => {
+      // The scroller is the body of the document, which every spec of the process shares: what
+      // this test puts on it is taken off at the end.
       const scroller = (fixture.nativeElement as HTMLElement).parentElement!;
-      scroller.style.overflowY = 'auto';
-      component.listenToScroller();
-      Object.defineProperty(scroller, 'scrollTop', { value: 700, configurable: true });
+      try {
+        scroller.style.overflowY = 'auto';
+        component.listenToScroller();
+        Object.defineProperty(scroller, 'scrollTop', { value: 700, configurable: true });
 
-      scroller.dispatchEvent(new Event('scroll'));
-      expect(component.showToTop()).toBe(true);
+        scroller.dispatchEvent(new Event('scroll'));
+        expect(component.showToTop()).toBe(true);
 
-      const scrollTo = vi.fn();
-      scroller.scrollTo = scrollTo;
-      component.scrollToTop();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+        const scrollTo = vi.fn();
+        scroller.scrollTo = scrollTo;
+        component.scrollToTop();
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+      } finally {
+        Reflect.deleteProperty(scroller, 'scrollTop');
+        Reflect.deleteProperty(scroller, 'scrollTo');
+        scroller.style.removeProperty('overflow-y');
+      }
     });
   });
 });
