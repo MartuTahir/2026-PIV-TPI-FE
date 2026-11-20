@@ -4,145 +4,84 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericDataList,
-  GenericPageHeader,
+  GenericIcon,
+  GenericItemIcon,
   GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTableSeparator,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { casinoErrorText } from '../../data-access/casino-errors';
-import { roomDetailGroups } from '../../data-access/casino-room-display';
-import { CasinoService } from '../../data-access/casino.service';
+import {
+  bankCoverage,
+  hasConfig,
+  isOverBudget,
+  roomFacts,
+  roomRuleGroups,
+  roomStats,
+  rouletteBetRows,
+} from '../../data-access/casino-room-detail';
+import { enumKey, plainNumber } from '../../data-access/casino-room-display';
+import { roomFormFrom } from '../../data-access/casino-room-form';
+import { roomReading } from '../../data-access/casino-room-reading';
+import { CasinoService, isBankNotConfigured } from '../../data-access/casino.service';
+import { CasinoRoomStatus } from '../../data-access/casino.models';
 import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load-error.component';
-import { CasinoRoomBadgesComponent } from '../../ui/casino-room-badges/casino-room-badges.component';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+
+type Action = 'publish' | 'pause' | 'delete';
+
+const STATUS_TONE: Record<CasinoRoomStatus, 'neutral' | 'success' | 'gold'> = {
+  DRAFT: 'neutral',
+  PUBLISHED: 'success',
+  PAUSED: 'gold',
+};
 
 /**
- * One room with every parameter of its configuration in plain language, grouped by what it governs
- * in its game. The staff reads it from the management route (any status) and edits, publishes,
- * pauses or deletes it from here; a student reads the published one and sees no action.
+ * One room laid out like the detail of a chest: the status and the staff actions in the header, a
+ * summary with the figures that matter and the facts of when it is played, then the rules of its
+ * game. The staff reads it from the management route (any status) and publishes, pauses or deletes
+ * it after a confirmation; a student reads the published one, with no action and no bank figure.
  */
 @Component({
   selector: 'app-casino-room-detail-page',
   imports: [
     CasinoLoadErrorComponent,
-    CasinoRoomBadgesComponent,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericDataList,
-    GenericPageHeader,
+    GenericIcon,
+    GenericItemIcon,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    GenericTableSeparator,
     GenericTitle,
+    PageComponent,
     RouterLink,
     TPipe,
   ],
-  template: `
-    <section class="casino-page">
-      @if (room(); as room) {
-        <generic-page-header
-          [title]="room.name"
-          [backLink]="backLink()"
-          [backLabel]="'casino.detail.back' | t"
-        >
-          <app-casino-room-badges meta [room]="room" />
-          @if (staff() && room.status; as status) {
-            <div actions class="actions">
-              <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
-                {{ 'casino.actions.edit' | t }}
-              </a>
-              @if (status === 'PUBLISHED') {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="!!busy()"
-                  (click)="pause()"
-                >
-                  {{ (busy() === 'pause' ? 'casino.actions.working' : 'casino.actions.pause') | t }}
-                </generic-button>
-              } @else {
-                <!-- Only a draft or a paused room can be published or deleted. -->
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  [disabled]="!!busy()"
-                  (click)="publish()"
-                >
-                  {{
-                    (busy() === 'publish' ? 'casino.actions.working' : 'casino.actions.publish') | t
-                  }}
-                </generic-button>
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="!!busy()"
-                  (click)="confirmingDelete.set(true)"
-                >
-                  {{ 'casino.actions.delete' | t }}
-                </generic-button>
-              }
-            </div>
-          }
-        </generic-page-header>
-
-        @if (actionError(); as message) {
-          <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
-        }
-
-        <generic-confirm-modal
-          destructive
-          [(open)]="confirmingDelete"
-          [title]="'casino.actions.deleteTitle' | t: { name: room.name }"
-          [message]="'casino.actions.deleteMessage' | t"
-          [confirmLabel]="'casino.actions.deleteConfirm' | t"
-          [cancelLabel]="'casino.actions.cancel' | t"
-          (confirmed)="remove()"
-        />
-
-        <div class="grid">
-          @for (group of groups(); track group.title) {
-            <generic-card [fill]="true">
-              <section class="panel" [attr.aria-label]="group.title">
-                <generic-title [level]="2">{{ group.title }}</generic-title>
-                <generic-data-list [items]="group.facts" />
-              </section>
-            </generic-card>
-          }
-        </div>
-      } @else {
-        <generic-page-header
-          [title]="'casino.title' | t"
-          [backLink]="backLink()"
-          [backLabel]="'casino.detail.back' | t"
-        />
-        @if (error(); as failure) {
-          <app-casino-load-error
-            [error]="failure"
-            [backLink]="backLink()"
-            [backLabel]="'casino.detail.back' | t"
-            (retry)="reload()"
-          />
-        } @else {
-          <div class="grid" role="status" [attr.aria-label]="'casino.detail.loading' | t">
-            @for (placeholder of [0, 1, 2]; track placeholder) {
-              <generic-skeleton variant="card" aria-hidden="true" />
-            }
-          </div>
-        }
-      }
-    </section>
-  `,
-  styleUrl: '../casino-pages.css',
+  templateUrl: './casino-room-detail-page.component.html',
+  styleUrl: './casino-room-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CasinoRoomDetailPageComponent {
@@ -164,52 +103,153 @@ export class CasinoRoomDetailPageComponent {
     () => this.roomId(),
     () => this.staff(),
   );
+  /** Staff only: what one round may pay is checked against its budget before publishing. */
+  private readonly bankResource = this.casino.bank(() =>
+    this.staff() ? this.courseId() : undefined,
+  );
+
+  /** The name of the course under the title, as the rooms list shows it. */
+  private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
+  protected readonly courseName = computed(() => {
+    const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
+    return cohort ? cohortDisplayName(cohort) : '';
+  });
 
   /** The staff action in flight: the others wait for it. */
-  protected readonly busy = signal<'publish' | 'pause' | 'delete' | null>(null);
+  protected readonly busy = signal<Action | null>(null);
   protected readonly actionError = signal('');
-  protected readonly confirmingDelete = signal(false);
+  /** The action whose confirmation is open. */
+  protected readonly confirming = signal<Action | null>(null);
+
+  protected readonly room = computed(() => valueOr(this.roomResource, undefined));
+  protected readonly error = computed(() => this.roomResource.error());
+  protected readonly backLink = computed(
+    () => `/game-rooms/${encodeURIComponent(this.courseId())}`,
+  );
   protected readonly editLink = computed(
     () => `${this.backLink()}/rooms/${encodeURIComponent(this.roomId())}/edit`,
   );
 
-  protected readonly room = computed(() => valueOr(this.roomResource, undefined));
-  protected readonly error = computed(() => this.roomResource.error());
-  protected readonly groups = computed(() => {
+  protected readonly status = computed(() => this.room()?.status);
+  protected readonly statusTone = computed(() => STATUS_TONE[this.status() ?? 'DRAFT']);
+  protected readonly statusKey = computed(() => enumKey(this.status() ?? 'DRAFT'));
+  protected readonly gameKey = computed(() => enumKey(this.room()?.game ?? 'ROULETTE'));
+  protected readonly banked = computed(() => this.room()?.game !== 'TRUCO');
+
+  /** What one round costs the bank against its budget; staff only, never for the truco. */
+  private readonly coverage = computed(() => {
+    const room = this.room();
+    if (!room || !this.staff()) return null;
+    return bankCoverage(room, valueOr(this.bankResource, undefined));
+  });
+  private readonly bankMissing = computed(() => {
+    const failure = this.bankResource.error();
+    return !!failure && isBankNotConfigured(failure);
+  });
+
+  /** Before publishing a draft or a paused room: what tpi-market would refuse. */
+  protected readonly publishWarning = computed((): string => {
     this.i18n.lang();
     const room = this.room();
-    return room ? roomDetailGroups(room, this.i18n) : [];
+    if (!room || !this.staff() || room.status === 'PUBLISHED' || room.game === 'TRUCO') return '';
+    if (this.bankMissing()) return this.i18n.t('casino.form.bank.notConfigured');
+    const coverage = this.coverage();
+    if (!coverage || !isOverBudget(coverage)) return '';
+    return this.i18n.t('casino.detail.bankShort', {
+      per: this.i18n.t(`casino.form.reading.${room.game === 'ROULETTE' ? 'perSpin' : 'perRound'}`),
+      need: plainNumber(this.i18n, coverage.need),
+      budget: plainNumber(this.i18n, coverage.budget),
+    });
   });
-  protected readonly backLink = computed(
-    () => `/game-rooms/${encodeURIComponent(this.courseId())}`,
-  );
+
+  protected readonly reading = computed(() => {
+    this.i18n.lang();
+    const room = this.room();
+    return room && hasConfig(room) ? roomReading(roomFormFrom(room), this.i18n).join(' ') : '';
+  });
+  protected readonly stats = computed(() => {
+    this.i18n.lang();
+    const room = this.room();
+    return room ? roomStats(room, this.i18n, this.coverage()) : [];
+  });
+  protected readonly facts = computed(() => {
+    this.i18n.lang();
+    const room = this.room();
+    return room ? roomFacts(room, this.i18n, this.staff()) : [];
+  });
+  protected readonly ruleGroups = computed(() => {
+    this.i18n.lang();
+    const room = this.room();
+    return room ? roomRuleGroups(room, this.i18n) : [];
+  });
+  protected readonly betRows = computed((): GenericTableRow[] => {
+    this.i18n.lang();
+    const room = this.room();
+    return room ? rouletteBetRows(room, this.i18n) : [];
+  });
+  protected readonly betColumns = computed((): GenericTableColumn[] => {
+    this.i18n.lang();
+    return [
+      { key: 'name', header: this.i18n.t('casino.detail.columnType') },
+      { key: 'payout', header: this.i18n.t('casino.detail.columnPayout'), align: 'right' },
+      { key: 'cap', header: this.i18n.t('casino.detail.columnCap'), align: 'right' },
+    ];
+  });
+  protected readonly isSeparatorRow = (row: GenericTableRow): boolean => row['group'] != null;
+  protected readonly sectionTitleKey = computed(() => `casino.detail.rulesTitle.${this.gameKey()}`);
+
+  /** Texts of the open confirmation. */
+  protected readonly confirmation = computed(() => {
+    this.i18n.lang();
+    const action = this.confirming();
+    const room = this.room();
+    if (!action || !room) return null;
+    const key = (part: string): string => this.i18n.t(`casino.actions.${action}${part}`);
+    return {
+      title:
+        action === 'delete'
+          ? this.i18n.t('casino.actions.deleteTitle', { name: room.name })
+          : key('Title'),
+      message: key('Message'),
+      confirm: key('Confirm'),
+      destructive: action !== 'publish',
+    };
+  });
 
   protected reload(): void {
     this.roomResource.reload();
   }
 
-  protected publish(): void {
-    this.run(
-      'publish',
-      this.casino.publishRoom(this.courseId(), Number(this.roomId())),
-      'published',
-    );
+  protected ask(action: Action): void {
+    if (this.busy()) return;
+    this.confirming.set(action);
   }
 
-  protected pause(): void {
-    this.run('pause', this.casino.pauseRoom(this.courseId(), Number(this.roomId())), 'paused');
+  protected closeConfirmation(): void {
+    this.confirming.set(null);
   }
 
-  protected remove(): void {
-    this.run('delete', this.casino.deleteRoom(this.courseId(), Number(this.roomId())), 'deleted');
+  /** Runs the confirmed action. */
+  protected confirm(): void {
+    const action = this.confirming();
+    this.confirming.set(null);
+    const course = this.courseId();
+    const room = Number(this.roomId());
+    switch (action) {
+      case 'publish':
+        this.run('publish', this.casino.publishRoom(course, room), 'published');
+        break;
+      case 'pause':
+        this.run('pause', this.casino.pauseRoom(course, room), 'paused');
+        break;
+      case 'delete':
+        this.run('delete', this.casino.deleteRoom(course, room), 'deleted');
+        break;
+    }
   }
 
-  /** Runs one staff action: its result is told by a toast, its failure next to the buttons. */
-  private run(
-    action: 'publish' | 'pause' | 'delete',
-    request: Observable<unknown>,
-    doneKey: string,
-  ): void {
+  /** Runs one staff action: its result is told by a toast, its failure above the summary. */
+  private run(action: Action, request: Observable<unknown>, doneKey: string): void {
     if (this.busy()) return;
     this.busy.set(action);
     this.actionError.set('');
