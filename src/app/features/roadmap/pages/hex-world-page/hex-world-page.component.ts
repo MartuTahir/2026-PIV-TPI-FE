@@ -433,6 +433,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly aid = signal('');
   protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
   readonly activeUnitId = signal('');
+  /** Whether the current island belongs to a nested zone rather than a course unit. */
+  protected readonly isZone = computed(
+    () => !!this.store.sectionById(this.activeUnitId())?.parentSectionId,
+  );
   readonly title = signal('');
   readonly missing = signal(false);
   /** Course of the route when its unit was not found: the way out goes to its archipelago. */
@@ -600,7 +604,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionTitle: this.title(),
       read: all.filter(a => a.read),
       held: all.filter(a => held.some(x => x.attachmentId === a.id)),
-      fromChests: !byNpc,
+      annexSource: all.length === 0 ? 'none' : byNpc ? 'guardians' : 'chests',
     };
   }
 
@@ -1239,7 +1243,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!this.isStudentSession()) return null;
     const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
     if (!lock) return null;
-    const message = unitLockMessage(lock);
+    const message = this.lockMessage(lock);
     return this.i18n.t(message.key, message.params);
   });
 
@@ -1261,7 +1265,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!state.locked) return null;
     const lock = unitLockOf(this.store.sections(), progress, section.id);
     if (lock) {
-      const message = unitLockMessage(lock);
+      const message = this.lockMessage(lock);
       return this.i18n.t(message.key, message.params);
     }
     return this.i18n.t(unitLockReasonKey(state.reason));
@@ -1292,7 +1296,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const reason = this.unitRulesLock();
     if (!reason) return '';
     const parts = [reason];
-    const entry = this.unitOrderEntry();
+    const entry = this.isZone() ? null : this.unitOrderEntry();
     if (entry) {
       parts.push(
         this.i18n.t('worldsPage.unitOrder.positionOf', {
@@ -1302,13 +1306,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       );
       if (entry.nextStep) parts.push(this.i18n.t(entry.nextStep.key, entry.nextStep.params));
     }
-    parts.push(this.i18n.t('worldsPage.unitOrder.whereEdited'));
+    if (!this.isZone()) parts.push(this.i18n.t('worldsPage.unitOrder.whereEdited'));
     return parts.join(' ');
   });
+
+  /** Uses zone-specific prerequisite wording on a zone island. */
+  private lockMessage(lock: NonNullable<ReturnType<typeof unitLockOf>>): {
+    key: string;
+    params: Record<string, string>;
+  } {
+    const message = unitLockMessage(lock);
+    return this.isZone()
+      ? { ...message, key: message.key.replace('unitLocked', 'zoneLocked') }
+      : message;
+  }
 
   /** What to do next when the unit's own contents are all locked, or null when there is nothing. */
   protected readonly unitLockedNextStep = computed((): string | null => {
     this.i18n.lang();
+    if (this.isZone()) return null;
     const next = this.unitOrderEntry()?.nextStep;
     return next ? this.i18n.t(next.key, next.params) : null;
   });
@@ -3160,7 +3176,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (this.celebrated || !this.allComplete()) return;
     this.celebrated = true;
     this.audio.playFanfare();
-    this.showToast(this.i18n.t('hexWorld.toast.unitDone'));
+    this.showToast(
+      this.i18n.t(this.isZone() ? 'hexWorld.toast.zoneDone' : 'hexWorld.toast.unitDone'),
+    );
     this.world3d.startCelebration();
   }
 
@@ -3302,7 +3320,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!this.isStudentSession()) return null;
     const lock = unitLockOf(this.store.sections(), this.store.progress(), zoneId);
     if (!lock) return null;
-    const message = unitLockMessage(lock);
+    const message = this.lockMessage(lock);
     return this.i18n.t(message.key, message.params);
   }
 

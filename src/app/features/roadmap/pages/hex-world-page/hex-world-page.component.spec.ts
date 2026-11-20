@@ -2732,6 +2732,68 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Introducción de la unidad');
     });
 
+    it('uses zone wording for an empty zone contents panel', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'zone-empty',
+          name: 'Rincón',
+          xpThreshold: 0,
+          order: 1,
+          parentSectionId: 'u1',
+          activities: [],
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+      const fixture = await openSection('zone-empty');
+
+      expect(panelOf(fixture)?.textContent).toContain('Esta zona todavía no tiene nodos.');
+      expect(panelOf(fixture)?.textContent).not.toContain('Esta unidad');
+    });
+
+    it('explains a locked zone without unit or teacher editing instructions', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'zone-a',
+          name: 'Bosque',
+          xpThreshold: 0,
+          order: 1,
+          parentSectionId: 'u1',
+          activities: [],
+        },
+        {
+          id: 'zone-b',
+          name: 'Cueva',
+          xpThreshold: 0,
+          order: 2,
+          parentSectionId: 'u1',
+          activities: [
+            {
+              id: 'zone-b-node',
+              name: 'Desafío',
+              type: 'theoretical-challenge',
+              isMandatory: true,
+              allowedRetries: 1,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+          prerequisiteSectionIds: ['zone-a'],
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+      const fixture = await openSection('zone-b');
+      const text = html(fixture).textContent ?? '';
+
+      expect(text).toContain('Esta zona todavía está bloqueada');
+      expect(text).toContain('Para entrar completá la zona: Bosque');
+      expect(text).not.toContain('Esta unidad todavía está bloqueada');
+      expect(text).not.toContain('se edita en la lista de unidades');
+    });
+
     it('lists every node of the unit, not only the content ones (HU-14)', async () => {
       const fixture = await openSection('u1');
 
