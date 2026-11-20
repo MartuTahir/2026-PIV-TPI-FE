@@ -5069,7 +5069,7 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   /** «Cómo se ejecuta» of the wizard (Figma 2.10b): one line per technology with its role. */
   const rows = (): readonly string[] =>
-    [...host().querySelectorAll('[data-testid="practical-runs"] p')].map(
+    [...host().querySelectorAll('[data-testid="practical-runs"] .cn-runs-row')].map(
       row => row.textContent?.trim() ?? '',
     );
 

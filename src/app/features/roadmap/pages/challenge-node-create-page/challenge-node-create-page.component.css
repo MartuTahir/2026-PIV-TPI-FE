@@ -618,6 +618,35 @@ app-challenge-node-create-page {
     gap: var(--space-1);
   }
 
+  /* What the stack decides, not something to pick: a card that stands apart from the controls. */
+  .cn-runs-card {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--tpi-radius-md);
+    background: var(--tpi-surface);
+  }
+
+  .cn-runs-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+    align-items: center;
+  }
+
+  .cn-runs-role {
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--tpi-text);
+  }
+
+  .cn-runs-tech {
+    grid-column: 2;
+    font-size: var(--fs-micro);
+    color: var(--tpi-text-secondary);
+  }
+
   /*
    * The three titles of the row (Modalidad, Stack, Cómo se ejecuta) come from three different
    * components: they share one size, weight and line height, and the gap to what is under them,

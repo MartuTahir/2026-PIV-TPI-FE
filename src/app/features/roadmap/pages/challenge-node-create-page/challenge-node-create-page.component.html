@@ -1150,9 +1150,15 @@
                           <span class="cn-runs-label">
                             {{ 'challengeNodeCreate.content.practical.runs' | t }}
                           </span>
-                          @for (row of technologySummary(); track row.id) {
-                            <p class="cn-field-hint">{{ row.name }}: {{ row.role }}</p>
-                          }
+                          <div class="cn-runs-card">
+                            @for (row of technologySummary(); track row.id) {
+                              <div class="cn-runs-row">
+                                <generic-status-icon tone="info" appearance="solid" [size]="18" />
+                                <span class="cn-runs-role">{{ row.role }}</span>
+                                <span class="cn-runs-tech">{{ row.name }}</span>
+                              </div>
+                            }
+                          </div>
                         </div>
                       }
                     </div>
