@@ -43809,7 +43809,10 @@
       "livesMany": "{{ count }} lives",
       "livesToTake": "Lives it takes",
       "livesToRecover": "Lives it gives back",
-      "livesWarning": "Some students may not have the lives it needs."
+      "livesWarning": "Some students may not have the lives it needs.",
+      "kindContent": "Content",
+      "kindSubsection": "Subsection",
+      "kindMilestone": "Milestone"
     },
     "review": {
       "name": "Name",
@@ -43875,7 +43878,8 @@
           "label": "Configured",
           "detail": "{{ count }} questions · {{ total }} pts",
           "detailOne": "1 question · {{ total }} pts",
-          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts"
+          "detailDraw": "Each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
+          "detailDrawOne": "Each student receives {{ draw }} of {{ count }} question · {{ total }} pts"
         },
         "invalid": {
           "label": "Unfinished",
@@ -43923,7 +43927,9 @@
         "navigationForward": "Sequential navigation",
         "correctionShown": "Shows the correction at the end",
         "correctionHidden": "Shows only the grade"
-      }
+      },
+      "alreadyLinkedTitle": "This challenge is already in the roadmap",
+      "alreadyLinked": "This challenge is already linked to node “{{ name }}” in this roadmap."
     },
     "actions": {
       "addToCourse": "Add to the course",

@@ -110,7 +110,8 @@ export function reviewContentStatus(
   const key = `${CONTENT_KEY}.${state}`;
   let detail: string;
   if (state !== 'configured') detail = t(`${key}.detail`);
-  else if (draw !== null) detail = t(`${key}.detailDraw`, { draw, count, total });
+  else if (draw !== null)
+    detail = t(`${key}.${count === 1 ? 'detailDrawOne' : 'detailDraw'}`, { draw, count, total });
   else if (count === 1) detail = t(`${key}.detailOne`, { total });
   else detail = t(`${key}.detail`, { count, total });
   return { label: t(`${key}.label`), detail, tone: CONTENT_TONE[state] };
@@ -168,4 +169,39 @@ export function reviewRuleRows(
     });
   }
   return rows;
+}
+
+/** Read-only settings of a linked challenge, using the same translations and threshold rule as Rules. */
+export function reviewInheritedRuleRows(
+  settings: ChallengeSettings,
+  approvalThreshold: string,
+  t: ReviewTranslate,
+): GenericDataItem[] {
+  return [
+    {
+      label: t('challengeNodeCreate.scope.approval'),
+      value: t(
+        settings.thresholdInclusive
+          ? 'challengeCreate.rules.thresholdAtLeast'
+          : 'challengeCreate.rules.thresholdOver',
+        { value: approvalThreshold },
+      ),
+    },
+    {
+      label: t('challengeNodeCreate.scope.rounding'),
+      value: t('challengeSettings.options.scoreRounding.' + settings.scoreRounding),
+    },
+    {
+      label: t('challengeNodeCreate.scope.grading'),
+      value: t('challengeSettings.options.gradingMode.' + settings.gradingMode),
+    },
+    {
+      label: t('challengeNodeCreate.scope.timeout'),
+      value: settings.onTimeLimit
+        ? t('challengeSettings.options.onTimeLimit.' + settings.onTimeLimit)
+        : t('challengeNodeCreate.review.none'),
+    },
+    { label: t('challengeNodeCreate.scope.maxItems'), value: settings.maxItemsPerAttempt ?? '—' },
+    { label: t('challengeNodeCreate.scope.coins'), value: settings.coins ?? '—' },
+  ];
 }

@@ -1,6 +1,11 @@
 <!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
      the way up, so the step keeps that height for its work. -->
 <app-page [title]="pageTitle()" backHidden>
+  @if (existingLinkedNode(); as linked) {
+    <generic-callout tone="info" [title]="'challengeNodeCreate.review.alreadyLinkedTitle' | t">
+      {{ 'challengeNodeCreate.review.alreadyLinked' | t: { name: linked.name } }}
+    </generic-callout>
+  }
   <!--
     The steps beside the title: each number is a button that goes to its step; the name is only its
     caption. GenericStepper makes the whole step one button, number and name together.
@@ -1273,35 +1278,7 @@
                       </generic-data-list>
                     } @else {
                       <generic-data-list [items]="reviewChallenge()" [columns]="2" />
-                      <generic-data-list
-                        [items]="[
-                          {
-                            label: ('challengeNodeCreate.scope.approval' | t),
-                            value: form.approvalThreshold(),
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.rounding' | t),
-                            value: form.settings().scoreRounding,
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.grading' | t),
-                            value: form.settings().gradingMode,
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.timeout' | t),
-                            value: form.settings().onTimeLimit ?? '—',
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.maxItems' | t),
-                            value: form.settings().maxItemsPerAttempt ?? '—',
-                          },
-                          {
-                            label: ('challengeNodeCreate.scope.coins' | t),
-                            value: form.settings().coins ?? '—',
-                          },
-                        ]"
-                        [columns]="2"
-                      />
+                      <generic-data-list [items]="reviewInheritedRules()" [columns]="2" />
                     }
                   </div>
                 </generic-section-card>

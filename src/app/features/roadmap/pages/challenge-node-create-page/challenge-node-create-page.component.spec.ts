@@ -4927,3 +4927,103 @@ describe('ChallengeNodeCreatePageComponent recovery actions', () => {
     expect(footerText()).not.toContain('Cambiar');
   });
 });
+
+describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
+  function editNode(ownChallenge: string, otherChallenge: string): void {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'own-node',
+            name: 'Own node',
+            type: 'theoretical-challenge',
+            challengeId: ownChallenge,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+          {
+            id: 'other-node',
+            name: 'Other linked node',
+            type: 'theoretical-challenge',
+            challengeId: otherChallenge,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'own-node');
+    fixture.detectChanges();
+    page.source.set('existing');
+  }
+
+  it('warns about another node while editing a node with unlocked identity', () => {
+    editNode('own-challenge', 'other-challenge');
+    expect(page.identityLocked()).toBe(false);
+    page.existingId.set('other-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('other-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Other linked node');
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+  });
+
+  it('does not warn when the edited node keeps its own unique challenge link', () => {
+    editNode('own-challenge', 'other-challenge');
+    page.existingId.set('own-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Este desafío ya está vinculado al nodo',
+    );
+  });
+
+  it('keeps looking after the edited node when another node shares its challenge', () => {
+    editNode('shared-challenge', 'shared-challenge');
+    page.existingId.set('shared-challenge');
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('other-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Other linked node');
+  });
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('discloses the node already linked to the selected challenge without creating anything', () => {
+    page.source.set('existing');
+    page.existingId.set('linked-challenge');
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'linked-node',
+            name: 'Lectura existente',
+            challengeId: 'linked-challenge',
+          } as Activity,
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(page.existingLinkedNode()?.id).toBe('linked-node');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este desafío ya está vinculado al nodo',
+    );
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    page.existingId.set('another-challenge');
+    expect(page.existingLinkedNode()).toBeUndefined();
+  });
+});
