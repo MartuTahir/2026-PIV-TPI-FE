@@ -1,9 +1,9 @@
 <section class="chat" [attr.aria-label]="'courses.notebook.chat.region' | t">
   <header class="chat-head">
-    <div class="heading">
-      <h2 class="chat-title">{{ heading() }}</h2>
-      <p class="chat-course">{{ 'courses.notebook.title' | t: { course: courseName() } }}</p>
-    </div>
+    <!-- One row: the course is already in the course header, so it only stays as a tooltip. -->
+    <h2 class="chat-title" [attr.title]="'courses.notebook.title' | t: { course: courseName() }">
+      {{ heading() }}
+    </h2>
     <div class="head-controls">
       <generic-button
         variant="secondary"
@@ -28,10 +28,11 @@
         variant="secondary"
         size="sm"
         icon="sliders"
+        [ariaExpanded]="settingsOpen()"
         [disabled]="conversationBusy()"
-        (click)="openProfile.emit()"
+        (click)="openSettings.emit()"
       >
-        {{ 'courses.notebook.chat.profile' | t }}
+        {{ 'courses.notebook.chat.settings' | t }}
       </generic-button>
       <generic-button
         variant="ghost"
@@ -64,16 +65,63 @@
           <generic-icon name="trash" aria-hidden="true" />
         </button>
       }
-      <span class="credits" [attr.title]="'courses.notebook.chat.creditsHelp' | t">
-        <generic-coin-counter
-          size="sm"
-          [count]="remaining()"
-          [coinsLabel]="'courses.notebook.chat.creditsHelp' | t"
-        />
-        <span>/ {{ dailyQuota() }}</span>
-      </span>
     </div>
+    <!-- Interactions are not credits: they get no coin. Credits go apart, only when they apply. -->
+    @let count = counter();
+    @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
+      <div class="usage">
+        @if (
+          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
+        ) {
+          <generic-badge tone="success" size="sm">
+            <generic-icon name="key" aria-hidden="true" />
+            {{ 'courses.notebook.usage.ownKey' | t }}
+          </generic-badge>
+        }
+        @if (count.kind === 'interactions') {
+          <span class="interactions">
+            {{
+              (count.lane === 'STUDENT_KEY'
+                ? 'courses.notebook.usage.dailyCap'
+                : 'courses.notebook.usage.interactions'
+              ) | t: { remaining: count.remaining, limit: count.limit }
+            }}
+          </span>
+          @if (resetsLabel()) {
+            <span class="resets">
+              {{ 'courses.notebook.usage.resets' | t: { when: resetsLabel() } }}
+            </span>
+          }
+        }
+        @if (credits(); as amount) {
+          <generic-badge
+            tone="gold"
+            size="sm"
+            [explanation]="'courses.notebook.credits.help' | t"
+            [ariaLabel]="'courses.notebook.credits.amount' | t: { amount: amount }"
+          >
+            <generic-icon name="coin" aria-hidden="true" />
+            {{ 'courses.notebook.credits.amount' | t: { amount: amount } }}
+          </generic-badge>
+        }
+        @if (keyNotice() === 'noKey' && keysLink()) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+            {{ 'courses.notebook.key.addOwn' | t }}
+          </a>
+        }
+      </div>
+    }
   </header>
+
+  @if (keyNotice() === 'providerMismatch') {
+    <generic-callout tone="warning" density="compact">
+      {{ 'courses.notebook.key.providerMismatch' | t: { providers: courseProviders() } }}
+    </generic-callout>
+  } @else if (keyNotice() === 'noCourseModel') {
+    <generic-callout tone="info" density="compact">
+      {{ 'courses.notebook.key.noCourseModel' | t }}
+    </generic-callout>
+  }
 
   @if (conversationFailed()) {
     <generic-callout tone="danger" density="compact" [live]="true">
@@ -180,9 +228,28 @@
       @case ('balanceExhausted') {
         <generic-callout tone="warning" density="compact">
           {{ 'courses.notebook.chat.balanceExhausted' | t }}
-          <a action genericButton variant="link" size="sm" [routerLink]="creditsLink()">
+          <a action genericButton variant="secondary" size="sm" [routerLink]="creditsLink()">
             {{ 'courses.notebook.chat.balanceLink' | t }}
           </a>
+        </generic-callout>
+      }
+      @case ('interactionLimit') {
+        <generic-callout tone="warning" density="compact" [live]="true">
+          @if (blockedLabel()) {
+            {{ limitKey() | t: { when: blockedLabel() } }}
+          } @else {
+            {{ limitKey() + 'NoTime' | t }}
+          }
+        </generic-callout>
+      }
+      @case ('studentKeyFailed') {
+        <generic-callout tone="danger" density="compact" [live]="true">
+          {{ keyFailureText() }}
+          @if (keysLink()) {
+            <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+              {{ 'courses.notebook.key.manage' | t }}
+            </a>
+          }
         </generic-callout>
       }
       @case ('unavailable') {
@@ -229,9 +296,18 @@
         </generic-callout>
       }
       @default {
-        @if (outOfQuestions()) {
+        @if (blockedLabel()) {
           <generic-callout tone="warning" density="compact">
-            {{ 'courses.notebook.chat.quotaExceeded' | t }}
+            {{ limitKey() | t: { when: blockedLabel() } }}
+          </generic-callout>
+        } @else if (outOfQuestions()) {
+          <generic-callout tone="warning" density="compact">
+            {{
+              (lane() === 'STUDENT_KEY'
+                ? 'courses.notebook.chat.dailyCapLimitNoTime'
+                : 'courses.notebook.chat.quotaExceeded'
+              ) | t
+            }}
           </generic-callout>
         } @else if (noSourceSelected()) {
           <generic-callout tone="warning" density="compact">
@@ -246,14 +322,18 @@
     }
   </div>
 
+  <!-- Compact: one line that grows with the text; the label is read, not shown; the counter only
+       shows near the limit, and the questions left are already in the header. -->
   <div class="composer">
     <generic-textarea
+      appAutoGrow
       class="composer-input"
       [label]="'courses.notebook.chat.question' | t"
-      [rows]="2"
+      [hint]="'courses.notebook.chat.keys' | t"
+      [rows]="1"
       resize="none"
       [maxLength]="maxLength"
-      [showCount]="true"
+      [showCount]="nearLimit()"
       [placeholder]="'courses.notebook.chat.placeholder' | t: { count: selectedCount() }"
       [disabled]="composerDisabled()"
       [value]="draft()"
@@ -271,8 +351,4 @@
       {{ 'courses.notebook.chat.send' | t }}
     </generic-button>
   </div>
-  <p class="usage">
-    <span>{{ 'courses.notebook.chat.hint' | t: { count: remaining() } }}</span>
-    <span>{{ 'courses.notebook.chat.keys' | t }}</span>
-  </p>
 </section>

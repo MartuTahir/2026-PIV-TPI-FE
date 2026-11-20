@@ -27334,6 +27334,7 @@
         },
         "notReady": "You can tick it once it is ready.",
         "opError": "We could not complete the action on the source. Try again.",
+        "findingMaterial": "Looking for the material…",
         "note": "Note",
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",
@@ -27344,7 +27345,9 @@
         },
         "inUse": "Asking about {{ used }} of {{ total }} sources",
         "unitInUse": "{{ used }} of {{ total }} in use",
-        "wholeUnit": "The whole unit"
+        "wholeUnit": "The whole unit",
+        "filesCount": "Files {{ used }}/{{ max }} · up to {{ mb }} MB per file",
+        "linksAndNotesCount": "Links and notes {{ used }}/{{ max }}"
       },
       "drawer": {
         "open": "Sources ({{ selected }}/{{ total }})",
@@ -27363,7 +27366,7 @@
         "answering": "Answering with {{ count }} sources",
         "log": "Messages",
         "you": "You",
-        "agent": "Agent",
+        "agent": "Notebook",
         "placeholder": "Ask about {{ count }} sources…",
         "question": "Your question",
         "send": "Send",
@@ -27375,7 +27378,7 @@
         "noSources": "Tick at least one ready source to ask.",
         "tooMany": "You can ask about up to {{ max }} own sources at a time.",
         "quotaExceeded": "You reached today's question limit. Come back tomorrow.",
-        "balanceExhausted": "Your course ran out of AI credits. Ask your teacher for more.",
+        "balanceExhausted": "You have no credits left; ask your teacher to top you up.",
         "balanceLink": "See my credits",
         "unavailable": "The notebook is not available right now.",
         "blocked": "We cannot answer that question. Try rewording it.",
@@ -27386,12 +27389,22 @@
         "rename": "Rename conversation",
         "queued": "Sending in a few seconds.",
         "undo": "Undo",
-        "profile": "Tutor",
         "clear": "Clear chat",
         "saveSummary": "Save as a note",
         "summarySaved": "Saved in your sources",
         "cancel": "Cancel question",
-        "cancelled": "You cancelled the question. It was not taken from your quota."
+        "cancelled": "You cancelled the question. It was not taken from your quota.",
+        "interactionLimit": "You reached the interaction limit. It resets {{ when }}.",
+        "interactionLimitNoTime": "You reached the interaction limit. Try again once it resets.",
+        "keyFailed": "Your {{ provider }} key failed ({{ reason }}). Check it or remove it to keep going with the course's.",
+        "settings": "Settings",
+        "dailyCapLimit": "You reached the daily cap with your key. It resets {{ when }}.",
+        "dailyCapLimitNoTime": "You reached the daily cap with your key. Try again once it resets.",
+        "keyFailedReason": {
+          "invalid_key": "Your {{ provider }} key was rejected. Check it or remove it.",
+          "rate_limited": "Your {{ provider }} key is rate limited by the provider. Try again in a while.",
+          "quota_exhausted": "Your {{ provider }} key ran out of balance."
+        }
       },
       "add": {
         "title": "Add source",
@@ -27414,15 +27427,20 @@
           "empty": "The file is empty.",
           "tooLarge": "The file is over {{ mb }} MB. Try splitting or compressing it.",
           "notAccepted": "This kind of file cannot be used as a source.",
-          "limitReached": "You reached the maximum of own sources."
+          "limitReached": "You reached the maximum of own sources.",
+          "fileLimitReached": "You reached the course file limit ({{ max }}). Delete one to upload another; links are still allowed.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes ({{ max }}). Delete one to add another; files are still allowed."
         },
         "failure": {
           "limitReached": "You reached the maximum of own sources. Delete one to add another.",
-          "tooLarge": "The file is too large.",
+          "tooLarge": "The file is larger than {{ mb }} MB. Try splitting or compressing it.",
           "notAccepted": "This kind of source cannot be read.",
           "unavailable": "The notebook is not available right now.",
-          "failed": "We could not upload the source. Check your connection and try again."
-        }
+          "failed": "We could not upload the source. Check your connection and try again.",
+          "fileLimitReached": "You already have every file the course allows. Delete one to upload another.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes. Delete one to add another."
+        },
+        "filesCount": "{{ used }}/{{ max }} files · up to {{ mb }} MB per file"
       },
       "edit": {
         "title": "Edit source",
@@ -27444,7 +27462,7 @@
         "cancel": "Cancel",
         "clearTitle": "Clear the chat?",
         "clearMessage": "The messages of this conversation are deleted. Questions used today are not given back.",
-        "clearDefaultMessage": "Its messages are deleted, also those of the agent bubble. Questions used today are not given back.",
+        "clearDefaultMessage": "Its messages are deleted. Interactions already used are not given back.",
         "clearConfirm": "Clear"
       },
       "history": {
@@ -27491,7 +27509,8 @@
           "tooLarge": "The note is too long.",
           "notAccepted": "We could not use this note: check it has enough text and does not repeat another source.",
           "unavailable": "The notebook is not available now.",
-          "failed": "We could not save the note. Check your connection and try again."
+          "failed": "We could not save the note. Check your connection and try again.",
+          "linksAndNotesLimitReached": "You reached the maximum of links and notes. Delete one to add another."
         },
         "subtitle": "Private {{ format }} file: only your notebook uses it.",
         "placeholder": "# Title\n\nWrite your summary. You can use **bold**, lists and `code`.",
@@ -27504,19 +27523,8 @@
         "tooLong": "The note is longer than {{ max }} characters."
       },
       "profile": {
-        "title": "How the agent explains",
-        "close": "Close",
         "loading": "Loading the profile…",
         "loadError": "We could not load the profile.",
-        "save": "Save",
-        "saving": "Saving…",
-        "source": {
-          "conversation": "This profile belongs to this conversation.",
-          "default": "This is your default profile in the course.",
-          "system": "You are using the system profile."
-        },
-        "displayName": "Tutor name",
-        "displayNameHint": "Optional. Letters, numbers, spaces and . ' -",
         "displayNameInvalid": "Use only letters, numbers, spaces and . ' -",
         "tone": {
           "label": "Tone",
@@ -27544,10 +27552,111 @@
           "normal": "Normal"
         },
         "instructions": "Instructions",
-        "instructionsHint": "Optional. How you prefer it to explain; they do not change the agent's rules.",
-        "saveAsDefault": "Also use it as my default profile",
-        "resetConversation": "Back to default",
-        "reset": "Back to the system profile"
+        "instructionsHint": "Optional. How you prefer it to explain; they do not change the notebook's rules."
+      },
+      "usage": {
+        "interactions": "Interactions {{ remaining }}/{{ limit }}",
+        "resets": "Resets {{ when }}",
+        "ownKey": "Your key",
+        "reset": {
+          "today": "today {{ time }}",
+          "tomorrow": "tomorrow {{ time }}",
+          "weekday": "on {{ day }} {{ time }}",
+          "date": "on {{ day }}"
+        },
+        "dailyCap": "Daily cap {{ remaining }}/{{ limit }}"
+      },
+      "credits": {
+        "amount": "{{ amount }} credits",
+        "help": "Credits do not renew on their own: your teacher tops them up."
+      },
+      "key": {
+        "addOwn": "Add my key to have no limit",
+        "providerMismatch": "Your key does not work with this course's model. You need a key from: {{ providers }}.",
+        "manage": "Check my keys",
+        "someProvider": "your provider",
+        "reason": {
+          "invalid_key": "the key is not valid",
+          "rate_limited": "the provider limited the requests",
+          "timeout": "the provider took too long",
+          "quota_exhausted": "your key ran out of quota",
+          "other": "provider error"
+        },
+        "noCourseModel": "The course has no model for the notebook yet."
+      },
+      "labels": {
+        "manage": "Labels",
+        "title": "Labels",
+        "intro": "Organize your own sources with labels. Deleting a label does not delete the sources: it only takes the label off.",
+        "newLabel": "New label",
+        "create": "Create",
+        "list": "Your labels",
+        "usage": "Sources with this label: {{ count }}",
+        "rename": "Rename",
+        "renameAria": "Rename the label {{ name }}",
+        "renameLabel": "New name for {{ name }}",
+        "delete": "Delete",
+        "deleteAria": "Delete the label {{ name }}",
+        "confirmTitle": "Delete “{{ name }}”?",
+        "confirmDelete": "It is taken off your sources (in use: {{ count }}); the sources are not deleted.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "We could not save the change. Check your connection and try again.",
+        "emptyTitle": "You have no labels yet",
+        "emptyBody": "Create one to group your sources, for example “midterm” or “Assignment 2”.",
+        "problem": {
+          "empty": "Type a name.",
+          "tooLong": "Use up to {{ max }} characters.",
+          "duplicate": "You already have a label with that name."
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "close": "Close settings",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "tabs": {
+          "assistant": "Assistant",
+          "key": "Key and model"
+        },
+        "assistant": {
+          "name": "Name",
+          "nameHint": "Optional. How the assistant introduces itself. Letters, numbers, spaces and . ' -",
+          "everywhere": "Use in all my conversations",
+          "everywhereHint": "When off, it only applies to this conversation.",
+          "everywhereDefault": "The default conversation always applies it to all of them.",
+          "reset": "Reset from scratch",
+          "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
+        },
+        "resetConfirm": {
+          "title": "Reset from scratch?",
+          "message": "The name, your instructions and what you chose for tone, way of explaining, depth and length are cleared. Once you save, the assistant goes back to its base settings.",
+          "messageConversation": "What is set only for this conversation is cleared. Once you save, it follows the settings of all your conversations again.",
+          "messageInherited": "This conversation already uses the settings of all your conversations. To go back to the base, turn on “Use in all my conversations” before saving.",
+          "confirm": "Reset from scratch"
+        },
+        "leaveConfirm": {
+          "title": "Leave the settings?",
+          "message": "To manage your keys you will go to your profile. Whatever you did not save here is lost.",
+          "confirm": "Go to my keys"
+        },
+        "key": {
+          "label": "Which key answers",
+          "course": "Course key",
+          "courseCredits": "credits {{ amount }}",
+          "own": "My key",
+          "ownSummary": "No course interactions or credits · daily cap {{ cap }}",
+          "ownMissing": "You have not added a key in your profile yet.",
+          "periodHint": "Switching keys does not reset your interactions of the period.",
+          "soon": "Soon you will be able to choose which key answers.",
+          "model": "Model with your key",
+          "modelHint": "Only the models your teacher enabled for student keys.",
+          "keysTitle": "Your keys",
+          "keysHint": "Add, change or remove your keys from your profile.",
+          "manage": "Manage my keys"
+        }
       }
     }
   },

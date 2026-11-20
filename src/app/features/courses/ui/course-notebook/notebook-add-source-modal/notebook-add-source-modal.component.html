@@ -17,17 +17,34 @@
         <generic-import-button
           variant="secondary"
           [accept]="accept"
+          [disabled]="filesFull()"
           [label]="'courses.notebook.add.pick' | t"
           (filesSelected)="pickFile($event)"
         />
         <p class="file-name">
           {{ file()?.name ?? ('courses.notebook.add.none' | t) }}
         </p>
-        <p class="hint">{{ 'courses.notebook.add.hint' | t: { mb: maxMb() } }}</p>
+        @if (limits().maxFiles !== undefined) {
+          <p class="hint">
+            {{
+              'courses.notebook.add.filesCount'
+                | t: { used: counts().files, max: limits().maxFiles ?? 0, mb: maxMb() }
+            }}
+          </p>
+        } @else {
+          <p class="hint">{{ 'courses.notebook.add.hint' | t: { mb: maxMb() } }}</p>
+        }
       </div>
-      @if (fileProblem(); as problem) {
+      @if (filesFull() && !limitReached()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'courses.notebook.add.problem.fileLimitReached' | t: { max: maxFiles() } }}
+        </generic-callout>
+      } @else if (fileProblem(); as problem) {
         <generic-callout tone="danger" density="compact" [live]="true">
-          {{ 'courses.notebook.add.problem.' + problem | t: { mb: maxMb() } }}
+          {{
+            'courses.notebook.add.problem.' + problem
+              | t: { mb: maxMb(), max: limits().maxFiles ?? 0 }
+          }}
         </generic-callout>
       }
     } @else {
@@ -42,6 +59,11 @@
         (valueChange)="url.set($event)"
         (focusout)="touched.set(true)"
       />
+      @if (linksFull() && !limitReached()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'courses.notebook.add.problem.linksAndNotesLimitReached' | t: { max: maxLinks() } }}
+        </generic-callout>
+      }
     }
 
     <generic-input
@@ -70,7 +92,7 @@
     }
     @if (failure(); as failure) {
       <generic-callout tone="danger" density="compact" [live]="true">
-        {{ 'courses.notebook.add.failure.' + failure | t }}
+        {{ 'courses.notebook.add.failure.' + failure | t: { mb: failureMbShown() } }}
       </generic-callout>
     }
 
