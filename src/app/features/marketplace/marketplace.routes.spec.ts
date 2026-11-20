@@ -354,12 +354,12 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     ).trim();
   }
 
-  it('keeps the "Vitrinas" heading at /marketplace/manage', async () => {
-    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Vitrinas');
+  it('keeps the "Tienda" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Tienda');
   });
 
-  it('shows the "Vitrinas" heading at /marketplace for a PROFESSOR', async () => {
-    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
+  it('shows the "Tienda" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Tienda');
   });
 
   it('shows the "Tienda" heading at /marketplace for a STUDENT', async () => {
@@ -436,7 +436,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   }
 
   it('shows the breadcrumb trail for /marketplace/manage', async () => {
-    expect(await trailAt('/marketplace/manage')).toEqual(['Gestión']);
+    expect(await trailAt('/marketplace/manage')).toEqual(['Tienda', 'Gestión']);
   });
 
   it.each([

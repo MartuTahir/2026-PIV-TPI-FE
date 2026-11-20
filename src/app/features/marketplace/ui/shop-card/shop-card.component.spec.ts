@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { ShopCardComponent } from './shop-card.component';
 
 const OFFER: MarketplaceOffer = {
@@ -52,6 +54,23 @@ describe('ShopCardComponent', () => {
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents(),
   );
+
+  describe('item art', () => {
+    function art(): ItemIcon3dComponent {
+      return fixture.debugElement.query(By.directive(ItemIcon3dComponent))
+        .componentInstance as ItemIcon3dComponent;
+    }
+
+    it('turns the item on the student shop card', () => {
+      render();
+      expect(art().animated()).toBe(true);
+    });
+
+    it('shows the staff catalog the still, face-on item, never a dark mid-turn frame', () => {
+      render({ manage: true });
+      expect(art().animated()).toBe(false);
+    });
+  });
 
   describe('detail link', () => {
     const LINK = ['/courses', 'c1', 'market', 'offers', '1'];

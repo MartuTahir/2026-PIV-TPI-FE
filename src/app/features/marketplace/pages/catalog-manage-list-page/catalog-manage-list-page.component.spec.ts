@@ -470,7 +470,7 @@ describe('CatalogManageListPageComponent', () => {
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
 
     fixture.componentRef.setInput('heading', 'Tienda');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');

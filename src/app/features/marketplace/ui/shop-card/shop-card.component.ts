@@ -50,6 +50,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
               [tier]="shop().view.tier"
               [variant]="shop().view.variant"
               [size]="40"
+              [animated]="!manage()"
             />
           } @else {
             <app-item-art

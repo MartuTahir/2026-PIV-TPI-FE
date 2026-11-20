@@ -32,7 +32,7 @@ describe('ManageMarketHeaderComponent', () => {
     return Array.from(elementOf(fixture).querySelectorAll<HTMLAnchorElement>('nav a'));
   }
 
-  it('links the sections of the professor market, in order, with the movements last', async () => {
+  it('links the sections of the professor market, in order, then the game rooms of the course', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Catálogo',
@@ -40,6 +40,7 @@ describe('ManageMarketHeaderComponent', () => {
       'Metas colectivas',
       'Cofres',
       'Movimientos',
+      'Sala de juegos',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
       '/courses/C1/market',
@@ -47,6 +48,7 @@ describe('ManageMarketHeaderComponent', () => {
       '/courses/C1/market/goals',
       '/courses/C1/market/chests',
       '/courses/C1/market/movements',
+      '/game-rooms/C1',
     ]);
   });
 

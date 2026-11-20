@@ -305,7 +305,12 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
   MANUAL_GRANT_CREDIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_CREDIT',
   MANUAL_GRANT_DEBIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_DEBIT',
+  CASINO_BUY_IN_DEBIT: 'accounting.movements.kinds.coins.CASINO_BUY_IN_DEBIT',
+  CASINO_PAYOUT_CREDIT: 'accounting.movements.kinds.coins.CASINO_PAYOUT_CREDIT',
 };
+
+/** Name of one game room session whose buy-in and payout read as a single row. */
+export const CASINO_SESSION_KEY = 'accounting.movements.kinds.coins.CASINO_SESSION';
 
 /** i18n key of the name of each lives movement; exhaustive like {@link COIN_KIND_KEYS}. */
 export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'], string>> = {

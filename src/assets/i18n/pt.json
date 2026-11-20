@@ -9228,7 +9228,7 @@
     },
     "misc": {
       "list": {
-        "defaultHeading": "Vitrines",
+        "defaultHeading": "Loja",
         "defaultSubtitle": "O que cada curso pode comprar com suas moedas. Escolha um para publicar ou editar ofertas.",
         "studentHeading": "Loja",
         "studentSubtitle": "Cada curso tem sua própria vitrine e suas próprias moedas. Escolha onde você deseja gastar.",
@@ -10307,7 +10307,8 @@
         "filtersActive": "Filtros ({{ count }} ativos)",
         "filtersDone": "Pronto",
         "results": "Resultados",
-        "chests": "Baús"
+        "chests": "Baús",
+        "gameRooms": "Sala de jogos"
       },
       "store": {
         "typeLabel": "Tipo",
@@ -10688,7 +10689,8 @@
           "warning": "Encerra em breve",
           "urgent": "Reta final",
           "ended": "Encerrada"
-        }
+        },
+        "closedEarly": "Encerrado antes do prazo"
       },
       "time": {
         "dayUnit": "d",
@@ -20785,7 +20787,10 @@
           "CHEST_REWARD_CREDIT": "Recompensa do baú no mapa",
           "CHEST_COIN_PRIZE_CREDIT": "Prêmio em moedas de um baú",
           "MANUAL_GRANT_CREDIT": "Crédito manual",
-          "MANUAL_GRANT_DEBIT": "Débito manual"
+          "MANUAL_GRANT_DEBIT": "Débito manual",
+          "CASINO_BUY_IN_DEBIT": "Sala de jogos · Entrada",
+          "CASINO_PAYOUT_CREDIT": "Sala de jogos · Retirada",
+          "CASINO_SESSION": "Sala de jogos · Entrada e retirada"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciais",
@@ -20882,7 +20887,7 @@
       "seeMore": "Ver todas as movimentações de itens"
     },
     "staffEconomy": {
-      "title": "Coins e movimentos",
+      "title": "Moedas e movimentos",
       "subtitle": "Consulte cada movimento registrado de coins, vidas e itens do curso.",
       "period": {
         "month": "Este mês",
@@ -20964,7 +20969,8 @@
         "life": "Vida",
         "item": "Item",
         "coins": "Moedas",
-        "manual": "Ajuste manual"
+        "manual": "Ajuste manual",
+        "casino": "Sala de jogos"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recebido",
@@ -46059,7 +46065,7 @@
   "casino": {
     "title": "Sala de Jogos",
     "picker": {
-      "subtitle": "Escolha um curso para ver as suas salas de jogo.",
+      "subtitle": "Escolha um curso para ver as suas salas de jogo. Só aparecem os cursos com a sala de jogos habilitada nas configurações.",
       "loading": "Carregando os seus cursos",
       "region": "Os seus cursos",
       "emptyTitle": "Você não tem cursos ativos",

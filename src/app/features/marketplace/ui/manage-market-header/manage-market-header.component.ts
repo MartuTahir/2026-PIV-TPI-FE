@@ -30,6 +30,9 @@ const SECTIONS: readonly ManageMarketSection[] = [
   'movements',
 ];
 
+/** The game rooms of the course live in the casino routes; the tab only links there. */
+const GAME_ROOMS_TAB = 'gameRooms';
+
 /**
  * Header of the professor's course market, on one row: the title (left) and one tab per section
  * (centered). The page heading is read only by assistive technology, as in the student market.
@@ -82,7 +85,7 @@ export class ManageMarketHeaderComponent {
     this.i18n.lang();
     // RouterLink encodes the URL itself; encoding the id here too would double it.
     const base = this.link(this.courseId()).join('/');
-    return SECTIONS.map(section => {
+    const sections = SECTIONS.map(section => {
       const path = MANAGE_MARKET_SECTION_PATHS[section];
       return {
         id: section,
@@ -90,5 +93,13 @@ export class ManageMarketHeaderComponent {
         href: path ? `${base}/${path}` : base,
       };
     });
+    return [
+      ...sections,
+      {
+        id: GAME_ROOMS_TAB,
+        label: this.i18n.t('marketplace.professor.nav.gameRooms'),
+        href: `/game-rooms/${this.courseId()}`,
+      },
+    ];
   });
 }
