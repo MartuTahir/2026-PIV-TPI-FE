@@ -515,6 +515,7 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "El mínimo de XP no puede ser negativo. Corregilo y guardá de nuevo.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Los reintentos superan el límite permitido. Revisá el valor en Editar y guardá de nuevo.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Ese nodo todavía es prerrequisito de otro nodo: quitá esa dependencia antes de pasarlo a recuperación.",
+      "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "El nodo de recuperación de vida lo crea la plataforma automáticamente: no se puede crear ni pasar un nodo a recuperación desde el editor.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
       "ROADMAP_COURSE_NOT_OWNER": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "Para ordenar por notas, creá un roadmap principal o elegí XP.",
@@ -21306,6 +21307,7 @@
         "INVALID_COLOR": "El color debe tener el formato #RRGGBB, por ejemplo #1E88E5.",
         "INVALID_EMAIL": "Escribe un email válido, por ejemplo nombre@dominio.edu.",
         "INVALID_ENUM": "El valor \"{{ value }}\" no es una opción válida.",
+        "RECOVERY_SYSTEM_MANAGED": "Los desafíos de recuperación de vida los genera la plataforma. Quitá este desafío del JSON o usá otra política de vidas.",
         "INVALID_DATE": "La fecha debe tener formato AAAA-MM-DD y existir en el calendario.",
         "INVALID_TIME": "La hora debe tener formato HH:mm en 24 horas.",
         "DATE_ORDER": "La fecha u hora está en un orden incorrecto respecto de {{ field }}.",
@@ -21409,7 +21411,8 @@
         },
         "links": {
           "courseGit": "Vincular GitHub del curso",
-          "professorGit": "Vincular mi cuenta de GitHub"
+          "professorGit": "Vincular mi cuenta de GitHub",
+          "practicalEditor": "Abrir el editor del práctico"
         },
         "goToCourse": "Ir al curso",
         "leaveTitle": "¿Cerrar la importación?",
@@ -22236,8 +22239,7 @@
         "cloneBasics": "Origen, nombre y herencia",
         "cloneSchedule": "Fechas y confirmación",
         "basics": "Materia y Docentes",
-        "schedule": "Período y Modalidad",
-        "enrollment": "Cupos y Confirmación",
+        "scheduleCapacity": "Cursada y cupos",
         "content": "Contenido"
       },
       "errorTitle": "Error al procesar el curso",
@@ -22337,15 +22339,26 @@
       "startDateHint": "Formato dd/mm/aaaa.",
       "endDateHint": "Se completa con 4 meses desde el inicio; podés cambiarla.",
       "modalityLabel": "Modalidad de cursada",
-      "modalityPills": {
-        "PRESENTIAL": "Presencial (Física)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Híbrida (Combinada)"
-      },
       "startTime": "Hora de inicio de clase (opcional)",
-      "startTimeHint": "A qué hora empieza cada clase.",
       "endTime": "Hora de fin de clase (opcional)",
-      "endTimeHint": "A qué hora termina cada clase.",
+      "classDays": "Días de clase (opcional)",
+      "days": {
+        "MONDAY": "Lu",
+        "TUESDAY": "Ma",
+        "WEDNESDAY": "Mi",
+        "THURSDAY": "Ju",
+        "FRIDAY": "Vi",
+        "SATURDAY": "Sá",
+        "SUNDAY": "Do"
+      },
+      "advanced": {
+        "title": "Opcional",
+        "summary": "Podés configurarlo más tarde"
+      },
+      "enrollmentTitle": "Inscripción",
+      "enrollmentNone": "Sin fechas límite",
+      "maxStudentsCompact": "Cupo máximo (opcional)",
+      "maxStudentsCompactPlaceholder": "Sin límite",
       "classroom": "Aula / Espacio o enlace de reunión (opcional)",
       "classroomPlaceholder": "Ej. Aula 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumen del curso clonado",

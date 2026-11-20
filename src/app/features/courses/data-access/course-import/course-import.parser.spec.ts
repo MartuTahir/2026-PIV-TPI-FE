@@ -378,21 +378,32 @@ describe('parseCourseImport', () => {
       result.document?.units[0].challenges[0].livesPolicy;
 
     it('keeps the canonical values', () => {
-      for (const value of ['STANDARD', 'RECOVERY', 'LLM']) {
+      for (const value of ['STANDARD', 'LLM']) {
         const result = parseObject(withPolicy(value));
         expect(result.errors).toEqual([]);
         expect(policyOf(result)).toBe(value);
       }
     });
 
-    it('reads the Spanish key and the Spanish names of the values', () => {
+    it('refuses a life recovery challenge: the roadmap generates those itself', () => {
+      expect(parseObject(withPolicy('RECOVERY')).errors).toEqual([
+        { path: 'units[0].challenges[0].livesPolicy', code: 'RECOVERY_SYSTEM_MANAGED' },
+      ]);
+    });
+
+    it('reads the Spanish key and the Spanish names of the values, and still refuses recovery', () => {
       const doc = JSON.parse(JSON.stringify(withPolicy('x'))) as Dict;
       const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
       delete challenge[0]['livesPolicy'];
       challenge[0]['politicaVidas'] = 'Recuperación de vida';
+      // The path names the key as the teacher wrote it.
+      expect(parseObject(doc).errors).toEqual([
+        { path: 'units[0].challenges[0].politicaVidas', code: 'RECOVERY_SYSTEM_MANAGED' },
+      ]);
+      challenge[0]['politicaVidas'] = 'Estándar';
       const result = parseObject(doc);
       expect(result.errors).toEqual([]);
-      expect(policyOf(result)).toBe('RECOVERY');
+      expect(policyOf(result)).toBe('STANDARD');
     });
 
     it('is optional, and a value outside the enum is INVALID_ENUM at its path', () => {

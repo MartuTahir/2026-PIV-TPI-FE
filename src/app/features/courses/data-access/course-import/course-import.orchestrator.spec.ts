@@ -20,6 +20,8 @@ import {
 } from './course-import.mapper';
 import {
   CourseImportOrchestrator,
+  RECOVERY_ARCHIVE_FAILED_CODE,
+  RECOVERY_SYSTEM_MANAGED_CODE,
   reduceCourseImportState,
   type CourseImportElementState,
   type CourseImportRunState,
@@ -137,6 +139,32 @@ const EMPTY_DOC: CourseImportDocument = {
           materials: [],
           quizzes: [],
           pendingFiles: [],
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * A document stored by an import started before the roadmap took over life recovery nodes: it
+ * still carries a recovery challenge, which the validator refuses in new documents.
+ */
+const RECOVERY_DOC: CourseImportDocument = {
+  ...FULL_DOC,
+  units: [
+    {
+      ...FULL_DOC.units[0],
+      challenges: [
+        ...FULL_DOC.units[0].challenges,
+        {
+          ref: 'dr1',
+          type: 'THEORETICAL',
+          title: 'Recuperacion',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          livesPolicy: 'RECOVERY',
+          questions: [{ ref: 'rq1', type: 'TRUE_FALSE', statement: 'Recupera', answer: true }],
         },
       ],
     },
@@ -1647,6 +1675,185 @@ describe('CourseImportOrchestrator', () => {
       expect(log.some(entry => entry.line.includes('node-ch-d1'))).toBe(false);
       expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(true);
       expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+  });
+
+  describe('a life recovery challenge of a document stored before system-managed recovery', () => {
+    /** Resource each done step of RECOVERY_DOC records. */
+    const STUCK_RESOURCES: Readonly<Record<string, string>> = {
+      'github:g1': 'content-g1',
+      'challenge:d1': 'ch-d1',
+      'theory-item:q1': '101',
+      'theory-item:q2': '102',
+      'theory-content:d1': 'tc-1',
+      'roadmap-node:d1': 'node-ch-d1',
+      'challenge:p1': 'ch-p1',
+      'practical:p1': 'ch-p1',
+      'roadmap-node:p1': 'node-ch-p1',
+      'challenge:dr1': 'ch-dr1',
+      'theory-item:rq1': '103',
+      'theory-content:dr1': 'tc-2',
+    };
+
+    const recoveryKeys = (): string[] =>
+      buildExpectedSteps(RECOVERY_DOC).filter(key => /:(dr1|rq1)$/.test(key));
+
+    /** Every step done except the recovery node and publication, which Roadmap kept refusing. */
+    const stuckRoute =
+      (override: Route = happyRoute): Route =>
+      request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          const steps: CourseImportStepRecord[] = buildExpectedSteps(RECOVERY_DOC).map(stepKey => {
+            if (stepKey === 'roadmap-node:dr1') {
+              return { stepKey, service: 'roadmap', status: 'FAILED' };
+            }
+            if (stepKey === 'publish:dr1') return { stepKey, service: 'engine', status: 'PENDING' };
+            const resourceId = STUCK_RESOURCES[stepKey];
+            return {
+              stepKey,
+              service: 'engine',
+              status: 'COMPLETED',
+              ...(resourceId ? { resourceId } : {}),
+            };
+          });
+          return ok(importResponse(steps, { payload: createRequestFor(RECOVERY_DOC).payload }));
+        }
+        return override(request);
+      };
+
+    it('archives the orphan challenge, skips its open steps and completes a stuck import', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(stuckRoute());
+
+      const archive = log.find(
+        entry => entry.line === 'PATCH /engine-challenge/challenges/ch-dr1/estado',
+      );
+      expect(archive?.body).toEqual({ status: 'ARCHIVED' });
+      expect(
+        log.some(
+          entry => (entry.body as { challengeId?: string } | null)?.challengeId === 'ch-dr1',
+        ),
+      ).toBe(false);
+      for (const key of ['roadmap-node:dr1', 'publish:dr1']) {
+        expect(bodyOf(stepPath(key))).toMatchObject({
+          status: 'SKIPPED',
+          errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+        });
+      }
+      expect(log.some(entry => entry.line === `PUT ${stepPath('challenge:dr1')}`)).toBe(false);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('creates nothing for a recovery challenge that never reached the Motor', () => {
+      const states = collect(orchestrator.start(createRequestFor(RECOVERY_DOC)));
+      serve();
+
+      expect(
+        log.some(
+          entry => bodyTitle({ body: entry.body } as HttpRequest<unknown>) === 'Recuperacion',
+        ),
+      ).toBe(false);
+      expect(log.some(entry => entry.line.includes('ch-dr1'))).toBe(false);
+      for (const key of recoveryKeys()) {
+        expect(bodyOf(stepPath(key))).toMatchObject({
+          status: 'SKIPPED',
+          errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+        });
+        expect(statusOf(lastOf(states), key)?.status).toBe('done');
+      }
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('still completes when the orphan cannot be archived, and records why', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(409, { code: 'ENGINE_INVALID_STATE_TRANSITION' });
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return ok({ id: 'ch-dr1', status: 'PUBLISHED', type: 'THEORETICAL' });
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('roadmap-node:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_ARCHIVE_FAILED_CODE,
+      });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('still completes when the Motor fails with a server error on the archive', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(503, {});
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return refused(503, {});
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('publish:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_ARCHIVE_FAILED_CODE,
+      });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not ask the Motor again once every step of the recovery challenge is settled', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          const steps: CourseImportStepRecord[] = buildExpectedSteps(RECOVERY_DOC).map(stepKey => ({
+            stepKey,
+            service: 'engine',
+            status:
+              /:(dr1|rq1)$/.test(stepKey) && stepKey !== 'challenge:dr1' ? 'SKIPPED' : 'COMPLETED',
+            ...(STUCK_RESOURCES[stepKey] ? { resourceId: STUCK_RESOURCES[stepKey] } : {}),
+          }));
+          return ok(importResponse(steps, { payload: createRequestFor(RECOVERY_DOC).payload }));
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('ch-dr1'))).toBe(false);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('counts a recovery challenge a previous run already archived as archived', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(409, { code: 'ENGINE_INVALID_STATE_TRANSITION' });
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return ok({ id: 'ch-dr1', status: 'ARCHIVED', type: 'THEORETICAL' });
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('publish:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+      });
       expect(lastOf(states).phase).toBe('completed');
     });
   });
