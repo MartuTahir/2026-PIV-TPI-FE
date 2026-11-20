@@ -7444,6 +7444,98 @@
         "saved": "Changes saved."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Agent access (MCP)",
+        "lead": "Create personal tokens so an AI agent (Claude Code, Codex, etc.) can read your courses and quizzes and prepare drafts.",
+        "action": "Manage access"
+      },
+      "back": "Security",
+      "title": "Agent access (MCP)",
+      "lead": "A token gives an AI agent limited access to your professor account: it can read and prepare drafts, never publish. You can revoke it at any time.",
+      "create": "Create token",
+      "loading": "Loading tokens…",
+      "loadError": "Your tokens could not be loaded.",
+      "retry": "Retry",
+      "emptyTitle": "You have not created any tokens yet",
+      "emptyText": "Create one to connect an AI agent to your courses.",
+      "listLabel": "Agent access tokens",
+      "neverUsed": "Never used",
+      "columns": {
+        "name": "Name",
+        "client": "Client",
+        "scopes": "Permissions",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "expires": "Expires",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "EXPIRED": "Expired",
+        "REVOKED": "Revoked"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Read",
+          "description": "Look up your courses, quizzes and rubrics."
+        },
+        "agent.draft": {
+          "label": "Prepare drafts",
+          "description": "Create and edit drafts. Nothing is published without your review."
+        }
+      },
+      "dialog": {
+        "title": "Create agent token",
+        "lead": "For security, confirm your password. The token is shown only once.",
+        "name": "Name",
+        "nameHint": "For example, the laptop where you use the agent.",
+        "client": "Client",
+        "clientHint": "Agent identifier: lowercase letters, digits, dot, hyphen.",
+        "clientInvalid": "Use lowercase letters, digits, dot, hyphen or underscore (up to 64).",
+        "scopes": "Permissions",
+        "scopesRequired": "Choose at least one scope.",
+        "days": "Expires in (days)",
+        "daysHint": "Between {{ min }} and {{ max }} days.",
+        "daysInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+        "password": "Current password",
+        "passwordHint": "Confirms it is you creating the token.",
+        "code": "Verification code",
+        "codeHint": "Code from your authenticator app or a recovery code.",
+        "cancel": "Cancel",
+        "create": "Create token",
+        "creating": "Creating…",
+        "close": "Close",
+        "errorTitle": "The token could not be created"
+      },
+      "created": {
+        "title": "Token created",
+        "warningTitle": "Copy the token now",
+        "warning": "It will not be shown again. If you lose it, revoke it and create another.",
+        "lead": "Token for \"{{ name }}\". Paste it into your agent's configuration.",
+        "saved": "I saved it in a safe place",
+        "copied": "Token copied to the clipboard.",
+        "done": "Done"
+      },
+      "revoke": {
+        "action": "Revoke",
+        "title": "Revoke token",
+        "message": "The agent using \"{{ name }}\" loses access immediately.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Token revoked.",
+        "errorTitle": "Could not revoke",
+        "errorText": "Try again in a moment."
+      },
+      "errors": {
+        "invalidPassword": "The password is not correct.",
+        "invalidCode": "The code is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "ineligible": "Your account cannot create agent tokens.",
+        "limit": "You reached the maximum of active tokens. Revoke one to create another.",
+        "unknown": "The token could not be created. Check the data and try again."
+      }
+    },
     "assistantKey": {
       "title": "My AI key",
       "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
