@@ -1,13 +1,5 @@
 import { HttpContext } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
@@ -21,13 +13,11 @@ import {
   type Tone,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../../../core/format';
 import { HttpGenericService } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import {
   AI_POLICIES,
-  AiTurnSummary,
   AiUsage,
   CodeOriginKey,
   codeOriginShares,
@@ -35,9 +25,7 @@ import {
   hasAiActivity,
   ratioPercent,
 } from '../../data-access/evidence-ai-usage';
-import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { EvidenceAiProfileComponent } from '../evidence-ai-profile/evidence-ai-profile.component';
-import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
 import {
   EvidenceStackedBarComponent,
   EvidenceSwatchComponent,
@@ -63,7 +51,6 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
   selector: 'app-evidence-ai-usage',
   imports: [
     EvidenceAiProfileComponent,
-    EvidenceAiTurnComponent,
     EvidenceStackedBarComponent,
     EvidenceSwatchComponent,
     GenericBadge,
@@ -172,35 +159,6 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
             <p class="usage__note">{{ 'evidencePanel.aiUsage.origin.note' | t }}</p>
           </section>
         }
-        @if (turns().length > 0) {
-          <section class="usage__turns" [attr.aria-label]="'evidencePanel.aiUsage.turns.title' | t">
-            <h4>{{ 'evidencePanel.aiUsage.turns.title' | t }}</h4>
-            <ul>
-              @for (turn of turns(); track turn.turnId) {
-                <li>
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [attr.aria-pressed]="openTurn() === turn.turnId"
-                    (click)="toggleTurn(turn.turnId)"
-                  >
-                    {{ turnLabel(turn) }}
-                    @if (turn.reason) {
-                      · {{ reasonText(turn.reason) }}
-                    }
-                  </generic-button>
-                  @if (openTurn() === turn.turnId) {
-                    <app-evidence-ai-turn
-                      [attemptId]="attemptId()"
-                      [turnId]="turn.turnId"
-                      (eventSelected)="eventSelected.emit($event)"
-                    />
-                  }
-                </li>
-              }
-            </ul>
-          </section>
-        }
         @if ((value.policyDenials ?? 0) > 0) {
           <generic-callout tone="warning">
             {{ 'evidencePanel.aiUsage.denials' | t: { count: value.policyDenials ?? 0 } }}
@@ -216,8 +174,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
       min-width: 0;
     }
     .usage__head h3,
-    .usage__origin h4,
-    .usage__turns h4 {
+    .usage__origin h4 {
       margin: 0;
     }
     .usage__policy {
@@ -230,13 +187,11 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
       grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
       gap: var(--space-3);
     }
-    .usage__origin,
-    .usage__turns {
+    .usage__origin {
       display: grid;
       gap: var(--space-2);
     }
-    .usage__legend,
-    .usage__turns ul {
+    .usage__legend {
       display: grid;
       gap: var(--space-1);
       margin: 0;
@@ -259,7 +214,6 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
 export class EvidenceAiUsageComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The attempt whose AI activity is read. */
   readonly attemptId = input.required<string>();
@@ -269,10 +223,7 @@ export class EvidenceAiUsageComponent {
     context: new HttpContext().set(SKIP_ERROR_TOAST, true),
   }));
 
-  /** The turn whose reconstruction is open, or none. */
-  readonly openTurn = signal<string | null>(null);
-
-  /** Emitted with the event a tool row of an open turn points at. */
+  /** Emitted with the event a pattern of the profile points at. */
   readonly eventSelected = output<string>();
 
   readonly data = computed(() =>
@@ -356,23 +307,6 @@ export class EvidenceAiUsageComponent {
     return ORIGIN_TONES[key];
   }
 
-  /** A turn by what the student asked when the read says it, else by its start and steps. */
-  turnLabel(turn: AiTurnSummary): string {
-    this.i18n.lang();
-    const params = { time: this.turnTime(turn.startedAt), steps: turn.steps ?? 0 };
-    return turn.questionPreview
-      ? this.i18n.t('evidencePanel.aiUsage.turns.itemQuestion', {
-          ...params,
-          question: turn.questionPreview,
-        })
-      : this.i18n.t('evidencePanel.aiUsage.turns.item', params);
-  }
-
-  /** The start of a turn in the regional format; a dash when the backend sent none. */
-  turnTime(startedAt: string | null | undefined): string {
-    return startedAt ? formatEvidenceTimestamp(startedAt, this.regionalFormat) : '—';
-  }
-
   originLabel(key: CodeOriginKey): string {
     return this.i18n.t(`evidencePanel.aiUsage.origin.keys.${key}`);
   }
@@ -398,15 +332,5 @@ export class EvidenceAiUsageComponent {
     return mode === 'PRACTICE' || mode === 'ASSESSMENT'
       ? this.i18n.t(`evidencePanel.aiUsage.mode.${mode}`)
       : mode;
-  }
-
-  reasonText(reason: string): string {
-    this.i18n.lang();
-    const key = `evidencePanel.aiUsage.turns.reasons.${reason}`;
-    return this.i18n.has(key) ? this.i18n.t(key) : reason;
-  }
-
-  toggleTurn(turnId: string): void {
-    this.openTurn.update(current => (current === turnId ? null : turnId));
   }
 }

@@ -2696,7 +2696,9 @@
         "description": "Compare esta tentativa com as entregas de outros alunos do mesmo desafio e turma."
       },
       "origin": {
-        "tab": "Origem e processo"
+        "tab": "Origem e processo",
+        "title": "Origem e processo",
+        "description": "A tentativa inteira em números: de onde veio o código, como a IA foi usada e quanto gastou. Cada passo está em Explorar processo."
       }
     },
     "help": {
@@ -4468,6 +4470,13 @@
           "noneHint": "Não há pontos marcados automaticamente.",
           "goToEvent": "Ir para o evento na sequência",
           "goToGap": "Ir para o intervalo na sequência"
+        },
+        "aiSpend": {
+          "label": "Gasto de IA",
+          "value": "{{ tokens }} tokens",
+          "steps": "{{ steps }} passos",
+          "turns": "{{ steps }} passos · {{ used }} turnos",
+          "turnsOf": "{{ steps }} passos · {{ used }} de {{ max }} turnos"
         }
       },
       "trail": {

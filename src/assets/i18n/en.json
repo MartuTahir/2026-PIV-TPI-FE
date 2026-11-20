@@ -2696,7 +2696,9 @@
         "description": "Compare this attempt with the submissions of other students of the same challenge and course."
       },
       "origin": {
-        "tab": "Origin and process"
+        "tab": "Origin and process",
+        "title": "Origin and process",
+        "description": "The whole attempt in figures: where the code came from, how the AI was used and what it spent. Each step is in Explore process."
       }
     },
     "help": {
@@ -4468,6 +4470,13 @@
           "noneHint": "Nothing was flagged automatically.",
           "goToEvent": "Go to the event in the sequence",
           "goToGap": "Go to the interval in the sequence"
+        },
+        "aiSpend": {
+          "label": "AI spend",
+          "value": "{{ tokens }} tokens",
+          "steps": "{{ steps }} steps",
+          "turns": "{{ steps }} steps · {{ used }} turns",
+          "turnsOf": "{{ steps }} steps · {{ used }} of {{ max }} turns"
         }
       },
       "trail": {

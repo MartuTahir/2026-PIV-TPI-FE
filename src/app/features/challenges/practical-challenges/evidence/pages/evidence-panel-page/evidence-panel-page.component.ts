@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpContext } from '@angular/common/http';
 
 import {
   GenericButton,
@@ -28,6 +29,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HttpGenericService } from '../../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { AiUsage, evidenceAiUsageEndpoint } from '../../data-access/evidence-ai-usage';
+import { aiSpend, turnQuestions } from '../../data-access/evidence-ai-spend';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ReviewMarksService } from '../../data-access/review-marks.service';
 import { formatEvidenceTime } from '../../evidence-timestamps';
@@ -54,13 +59,14 @@ import {
 import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-review-marks.component';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
-import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
 import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
 import { EvidenceAiUsageComponent } from '../../ui/evidence-ai-usage/evidence-ai-usage.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
-import { evidenceDefaultRange } from '../../data-access/evidence-default-range';
-import { EVIDENCE_UUID } from '../../data-access/evidence-telemetry-query';
+import {
+  EVIDENCE_TELEMETRY_CONFIG,
+  EVIDENCE_UUID,
+} from '../../data-access/evidence-telemetry-query';
 import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
@@ -122,7 +128,6 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceSummaryHeaderComponent,
     EvidenceReviewMarksComponent,
     EvidenceTimelineComponent,
-    EvidenceTelemetryComponent,
     EvidenceSimilarityComponent,
     EvidenceProvenanceComponent,
     EvidenceAiUsageComponent,
@@ -235,16 +240,29 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   [value]="durationValue()"
                   [hint]="durationHint()"
                 />
-                <generic-stat
-                  class="stat stat--lime"
-                  icon="eye"
-                  [label]="'evidencePanel.process.stats.captures.label' | t"
-                  [value]="captureCount()"
-                  [of]="'evidencePanel.process.stats.captures.of' | t"
-                  [hint]="
-                    'evidencePanel.process.stats.captures.hint' | t: { count: signals().eventCount }
-                  "
-                />
+                @if (spend(); as used) {
+                  <generic-stat
+                    class="stat stat--lime"
+                    icon="bot"
+                    data-testid="ai-spend"
+                    [label]="'evidencePanel.process.stats.aiSpend.label' | t"
+                    [value]="spendValue()"
+                    [hint]="spendHint()"
+                    [bar]="used.turnsPercent"
+                  />
+                } @else {
+                  <generic-stat
+                    class="stat stat--lime"
+                    icon="eye"
+                    [label]="'evidencePanel.process.stats.captures.label' | t"
+                    [value]="captureCount()"
+                    [of]="'evidencePanel.process.stats.captures.of' | t"
+                    [hint]="
+                      'evidencePanel.process.stats.captures.hint'
+                        | t: { count: signals().eventCount }
+                    "
+                  />
+                }
                 <generic-stat
                   class="stat stat--sky"
                   icon="folder"
@@ -276,19 +294,6 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   />
                 }
               </section>
-              <app-evidence-telemetry
-                [showReviewSignals]="false"
-                [showRangeControls]="false"
-                [attemptId]="data.attemptId"
-                [eventMetadata]="eventMetadata()"
-                [fromTs]="telemetryRange().from"
-                [toTs]="telemetryRange().to"
-                [selectedRange]="selectedRange()"
-                (rangeChanged)="onRangeChanged($event)"
-                (recordedTypesChanged)="onRecordedTypesChanged($event)"
-                (referenceSelected)="onTelemetryReference($event)"
-                (recordsSelected)="onChartSelection($event)"
-              />
               <section class="trail" aria-labelledby="evidence-timeline-title">
                 <header class="trail__intro">
                   <div>
@@ -329,6 +334,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   [typeSelections]="typeSelections()"
                   [groupSelections]="groupSelections()"
                   [availableTypes]="recordedTypes()"
+                  [turnQuestions]="questions()"
                   [timeRange]="chartSelection()?.eventId ? null : selectedRange()"
                   [confidenceFilter]="confidenceFilter()"
                   [loading]="loading()"
@@ -416,12 +422,18 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               [hidden]="activeTab() !== 'origin'"
               tabindex="0"
             >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.origin.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
+              </header>
               @if (activeTab() === 'origin') {
-                <app-evidence-provenance [attemptId]="data.attemptId" />
-                <app-evidence-ai-usage
-                  [attemptId]="data.attemptId"
-                  (eventSelected)="onTelemetryReference($event)"
-                />
+                <div class="origin-grid">
+                  <app-evidence-provenance [attemptId]="data.attemptId" />
+                  <app-evidence-ai-usage
+                    [attemptId]="data.attemptId"
+                    (eventSelected)="onTelemetryReference($event)"
+                  />
+                </div>
                 <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"
@@ -485,6 +497,13 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       display: grid;
       gap: var(--page-gap);
       min-width: 0;
+    }
+    /* Origen y proceso: the two attempt-wide readings side by side when they fit, the build-up below. */
+    .origin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+      gap: var(--space-4);
+      align-items: start;
     }
     .evidence-tab[hidden] {
       display: none;
@@ -618,6 +637,55 @@ export class EvidencePanelPageComponent {
   });
   /** Only the signals worth a review: integrity and technical notes explain the evidence, they do not set priority. */
   readonly signals = computed(() => evidenceSignalSections(this.summary()?.flags ?? []).review);
+  /**
+   * The AI usage read of the attempt: what the band spends and how the timeline names each turn. It
+   * follows the telemetry switch, like the other analytical reads of the panel.
+   */
+  private readonly aiUsage = inject(EVIDENCE_TELEMETRY_CONFIG).enabled
+    ? inject(HttpGenericService).resource<AiUsage>(() => {
+        const id = this.intentoId();
+        return id
+          ? {
+              url: evidenceAiUsageEndpoint(id),
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
+          : undefined;
+      })
+    : null;
+  private readonly aiUsageValue = computed(() =>
+    this.aiUsage?.hasValue() ? (this.aiUsage.value() ?? null) : null,
+  );
+  /** The AI spend of the attempt; null without AI activity or when the read failed. */
+  readonly spend = computed(() => aiSpend(this.aiUsageValue()));
+  /** The question of each AI turn, by turn id, to name its row in the timeline. */
+  readonly questions = computed(() => turnQuestions(this.aiUsageValue()));
+  readonly spendValue = computed(() => {
+    this.i18n.lang();
+    const used = this.spend();
+    return used
+      ? this.i18n.t('evidencePanel.process.stats.aiSpend.value', {
+          tokens: this.regionalFormat.number(used.tokens),
+        })
+      : '';
+  });
+  readonly spendHint = computed(() => {
+    this.i18n.lang();
+    const used = this.spend();
+    if (!used) return '';
+    if (used.turnsUsed === null) {
+      return this.i18n.t('evidencePanel.process.stats.aiSpend.steps', { steps: used.steps });
+    }
+    return used.turnsMax === null
+      ? this.i18n.t('evidencePanel.process.stats.aiSpend.turns', {
+          steps: used.steps,
+          used: used.turnsUsed,
+        })
+      : this.i18n.t('evidencePanel.process.stats.aiSpend.turnsOf', {
+          steps: used.steps,
+          used: used.turnsUsed,
+          max: used.turnsMax,
+        });
+  });
   readonly captureCount = computed(() => {
     const counts = this.summary()?.confidenceCounts;
     return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
@@ -876,7 +944,14 @@ export class EvidencePanelPageComponent {
   readonly typeFilter = signal<string | null>(null);
   readonly typeSelections = signal<readonly string[]>([]);
   readonly groupSelections = signal<readonly EvidenceGroup[]>([]);
-  readonly recordedTypes = signal<readonly string[] | null>(null);
+  /**
+   * Every type the attempt recorded, from its full snapshot, so the filters do not shrink with a filtered
+   * page. A range-wide projection may still replace it (`onRecordedTypesChanged`).
+   */
+  readonly recordedTypes = linkedSignal<readonly string[] | null>(() => {
+    const items = this.snapshot.items();
+    return items.length ? [...new Set(items.map(item => item.type))] : null;
+  });
   readonly confidenceFilter = signal<ConfidenceLabel | null>(null);
 
   /** Whether a timeline page is in flight; drives the "Cargando más" affordance. */
@@ -1060,10 +1135,6 @@ export class EvidencePanelPageComponent {
           attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
       };
     });
-  });
-  /** Historical windows end at closure, not at an empty current-time window. */
-  readonly telemetryRange = computed(() => {
-    return evidenceDefaultRange(this.summary()?.sessions ?? [], Date.now());
   });
   readonly selectedRange = linkedSignal<EvidenceTelemetryRange | null>(() => {
     this.intentoId();
