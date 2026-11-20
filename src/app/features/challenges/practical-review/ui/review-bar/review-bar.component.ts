@@ -143,49 +143,59 @@ export class ReviewBarComponent {
     afterNextRender(
       () => {
         this.updateAssistantClearance();
-        const update = (): void => this.updateAssistantClearance();
-        // The bubble can be dragged to either edge or raised: measure again after every move.
-        const afterMove = (): void => {
-          requestAnimationFrame(update);
+        let frame = 0;
+        const schedule = (): void => {
+          if (frame !== 0) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            this.updateAssistantClearance();
+          });
         };
-        window.addEventListener('resize', update);
-        this.document.addEventListener('pointerup', afterMove, true);
-        this.document.addEventListener('keyup', afterMove, true);
+        // The bubble can mount after the page data and can be dragged to either edge or raised:
+        // measure again when the DOM around it changes and after every move.
+        const observer = new MutationObserver(schedule);
+        observer.observe(this.document.body, { childList: true, subtree: true });
+        window.addEventListener('resize', schedule);
+        this.document.addEventListener('pointerup', schedule, true);
+        this.document.addEventListener('keyup', schedule, true);
         this.destroyRef.onDestroy(() => {
-          window.removeEventListener('resize', update);
-          this.document.removeEventListener('pointerup', afterMove, true);
-          this.document.removeEventListener('keyup', afterMove, true);
+          observer.disconnect();
+          window.removeEventListener('resize', schedule);
+          this.document.removeEventListener('pointerup', schedule, true);
+          this.document.removeEventListener('keyup', schedule, true);
+          if (frame !== 0) cancelAnimationFrame(frame);
         });
       },
       { injector: this.injector },
     );
   }
 
-  /** Steps the tray aside only when the assistant bubble would cover its pill. */
+  /**
+   * Steps the tray aside only when an assistant bubble would cover its pill. The global assistant
+   * and the course agent share the corner, but either can be dragged elsewhere.
+   */
   private updateAssistantClearance(): void {
     const pill = this.pill()?.nativeElement;
     if (pill === undefined) {
       this.clearAssistant.set(false);
       return;
     }
-    const bubble = this.document.querySelector<HTMLElement>('.assistant-chat-launcher');
-    if (bubble === null) {
-      this.clearAssistant.set(false);
-      return;
-    }
     const pillRect = pill.getBoundingClientRect();
-    const bubbleRect = bubble.getBoundingClientRect();
-    if (bubbleRect.width === 0 && bubbleRect.height === 0) {
-      this.clearAssistant.set(false);
-      return;
-    }
+    const bubbles = this.document.querySelectorAll<HTMLElement>(
+      '.assistant-chat-launcher, .agent-chat-launcher',
+    );
     const gap = 8;
-    const apart =
-      bubbleRect.right + gap <= pillRect.left ||
-      bubbleRect.left >= pillRect.right + gap ||
-      bubbleRect.bottom + gap <= pillRect.top ||
-      bubbleRect.top >= pillRect.bottom + gap;
-    this.clearAssistant.set(!apart);
+    const overlaps = Array.from(bubbles).some(bubble => {
+      const bubbleRect = bubble.getBoundingClientRect();
+      if (bubbleRect.width === 0 && bubbleRect.height === 0) return false;
+      return !(
+        bubbleRect.right + gap <= pillRect.left ||
+        bubbleRect.left >= pillRect.right + gap ||
+        bubbleRect.bottom + gap <= pillRect.top ||
+        bubbleRect.top >= pillRect.bottom + gap
+      );
+    });
+    this.clearAssistant.set(overlaps);
   }
 
   toggle(): void {
