@@ -7,9 +7,9 @@
   @if (summary.error(); as error) {
     @if (data()) {
       <!-- The last balance stays below: a failed refresh is not an empty account. -->
-      <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+      <generic-callout tone="danger" density="compact" [title]="'aiCredits.errors.title' | t">
         <p>{{ 'courseAiCredits.balance.refreshFailed' | t }}</p>
-        <generic-button action variant="ghost" (click)="summary.reload()">
+        <generic-button action variant="ghost" size="sm" (click)="summary.reload()">
           {{ 'aiCredits.retry' | t }}
         </generic-button>
       </generic-callout>
@@ -23,92 +23,45 @@
     }
   }
   @if (data(); as mine) {
-    @if (showBalance()) {
-      <section class="balance" aria-labelledby="my-credits-balance">
-        <div class="title-help">
-          <h2 id="my-credits-balance">{{ 'myAiCredits.balanceTitle' | t }}</h2>
-          <app-help-hint [topic]="help.myAiCredits" />
-        </div>
-        <div class="main">
-          @if (managedBalance(); as managed) {
-            <!-- MANAGED: what can be spent now leads; the accounting balance may hold frozen rights. -->
-            <generic-stat
-              [label]="'aiCredits.economy.student.spendable' | t"
-              [value]="managed.spendable"
-              [hint]="'myAiCredits.spendableHint' | t"
-            />
-          } @else {
-            <!-- Until the course mode is known, the V1 figure is not presented as spendable. -->
-            <generic-stat
-              [label]="'myAiCredits.available' | t"
-              [value]="
-                availableState() === 'checking'
-                  ? ('myAiCredits.checking' | t)
-                  : credits(mine.balance.available)
-              "
-              [hint]="
-                (availableState() === 'unverified'
-                  ? 'myAiCredits.availableUnverifiedHint'
-                  : 'myAiCredits.availableHint'
-                ) | t
-              "
-            />
-          }
-        </div>
-        <div class="secondary">
-          @if (managedBalance(); as managed) {
-            <generic-stat
-              [label]="'aiCredits.economy.student.accounting' | t"
-              [value]="managed.accounting"
-              [hint]="'myAiCredits.accountingHint' | t"
-            />
-          }
+    <generic-section-card [title]="'myAiCredits.balanceTitle' | t" [headingLevel]="2">
+      <div class="figures">
+        @for (figure of figures(); track figure.key) {
           <generic-stat
-            [label]="'myAiCredits.allocated' | t"
-            [value]="credits(mine.balance.allocated)"
+            appearance="plain"
+            [size]="figure.key === 'available' ? 'display' : 'md'"
+            [label]="figure.label"
+            [value]="figure.value"
           />
-          <generic-stat
-            [label]="'myAiCredits.consumed' | t"
-            [value]="credits(mine.balance.consumed)"
+        }
+      </div>
+      <p class="meta">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
+    </generic-section-card>
+
+    @if (usage(); as points) {
+      <generic-section-card [title]="'myAiCredits.usage.title' | t" [headingLevel]="2">
+        @if (usageEmpty()) {
+          <generic-empty-state
+            [title]="'myAiCredits.usage.emptyTitle' | t"
+            [description]="'myAiCredits.usage.emptyDescription' | t"
           />
-        </div>
-      </section>
+        } @else {
+          <generic-chart
+            type="bar"
+            [height]="220"
+            [data]="points"
+            [caption]="'myAiCredits.usage.caption' | t"
+            [valueFormat]="creditFormat"
+            [showValues]="true"
+          />
+        }
+      </generic-section-card>
     }
-    @if (debt(); as amount) {
-      <p class="debt" role="status">{{ 'myAiCredits.debt' | t: { amount: amount } }}</p>
-    }
-    @if (showAvailability()) {
-      <app-credit-availability [availability]="mine.availability" [showInitialization]="false" />
-      @if (blockedHelp(); as key) {
-        <p class="blocked">{{ key | t }}</p>
-      }
-    }
-    @if (settling()) {
-      <p class="settling" role="status">{{ 'myAiCredits.settling' | t }}</p>
-    }
-    <p class="updated">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
-    <!-- Only in MANAGED: where the credits come from and own purchases, below the V1 balance. -->
-    <app-student-credit-economy
-      [position]="position.hasValue() ? position.value() : undefined"
-      [error]="position.error()"
-      [marketLink]="marketLink()"
-      [description]="'aiCredits.economy.student.studentDescription' | t"
-      (retry)="position.reload()"
-    />
-    <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
-    <section class="ledger" aria-labelledby="my-credits-history">
-      <header class="head">
-        <h2 id="my-credits-history" class="title" tabindex="-1">
-          <generic-icon name="star" [size]="18" />
-          {{ 'myAiCredits.history.title' | t }}
-        </h2>
-      </header>
-      <!-- Reservations are not listed: the student only hears of them while some credits are held. -->
-      @if (reserved(); as amount) {
-        <p class="notice">{{ 'myAiCredits.history.reserved' | t: { amount: amount } }}</p>
-      }
-      <!-- One filter bar above the list, as the UI standard and the Accounting movements use. -->
-      @if (history.items().length > 0 || filtered()) {
+
+    <section class="history" aria-labelledby="my-credits-history">
+      <h2 id="my-credits-history" class="title" tabindex="-1">
+        {{ 'myAiCredits.history.title' | t }}
+      </h2>
+      @if (movements().length > 0 || filtered()) {
         <div class="filters">
           <app-list-filter-bar
             [label]="'myAiCredits.history.filters' | t"
@@ -134,113 +87,79 @@
           </app-list-filter-bar>
         </div>
       }
-      <div class="body" [attr.aria-busy]="!historyCurrent() || history.page.isLoading()">
-        @if (!historyCurrent() || (history.page.isLoading() && history.asOf() === null)) {
-          <div class="state">
-            <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
-            <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
-          </div>
-        } @else {
-          @if (history.page.error(); as error) {
-            @if (history.items().length > 0) {
-              <!-- What was already loaded stays; only the next page failed. -->
-              <div class="state">
-                <generic-callout
-                  tone="danger"
-                  density="compact"
-                  [title]="'aiCredits.errors.title' | t"
-                >
-                  <p>{{ errorMessage(error) }}</p>
-                  @if (canRetry(error)) {
-                    <generic-button action variant="ghost" size="sm" (click)="history.retry()">
-                      {{ 'aiCredits.retry' | t }}
-                    </generic-button>
-                  }
-                </generic-callout>
-              </div>
-            } @else {
-              <div class="state">
-                <app-error-state
-                  [title]="'aiCredits.errors.title' | t"
-                  [description]="errorMessage(error)"
-                  [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-                  (retry)="history.retry()"
-                />
-              </div>
-            }
-          } @else if (history.items().length === 0) {
-            <div class="state">
-              <generic-empty-state
-                [title]="'aiCredits.history.emptyTitle' | t"
-                [description]="
-                  (history.nextCursor()
-                    ? 'aiCredits.history.emptyPage'
-                    : filtered()
-                      ? 'myAiCredits.history.emptyRange'
-                      : 'myAiCredits.history.empty'
-                  ) | t
-                "
-              />
-            </div>
-          }
-          <!-- One day label, then its movements; each keeps the amount the service sent. -->
-          @for (day of visibleDays(); track day.key) {
-            <div class="day">
-              <h3 class="day-label">{{ day.label }}</h3>
-            </div>
-            <ul class="list">
-              @for (item of day.items; track item.id) {
-                <!-- Focusable only by code: the first row "Ver más" brings receives the focus. -->
-                <li class="row" tabindex="-1" [attr.data-movement]="item.id">
-                  <span class="ico" aria-hidden="true">
-                    <generic-icon [name]="kindIcon(item.kind, item.direction)" [size]="20" />
-                  </span>
-                  <div class="row-main">
-                    <p class="name">
-                      {{ kindKey(item.kind, item.direction) | t }}
-                      <!-- What the use was for, when the service recorded it. -->
-                      @if (domainKey(item.domain); as domain) {
-                        · {{ domain | t }}
-                      }
-                    </p>
-                    <p class="meta">
-                      <time [attr.datetime]="item.occurredAt">{{ item.occurredAt | appTime }}</time>
-                      <!-- The reason of a correction, on the same line so the row stays short. -->
-                      @if (kindNote(item.kind, item.direction); as note) {
-                        · {{ note | t }}
-                      }
-                    </p>
-                  </div>
-                  @if (item.direction !== 'NOT_POSTED') {
-                    <p
-                      class="amount"
-                      [class.up]="item.direction === 'CREDIT' && !!item.postedDelta"
-                    >
-                      <!-- The sign already tells it; the words are for screen readers. -->
-                      <span class="tpi-sr-only">
-                        {{ 'aiCredits.direction.' + item.direction | t }}:
-                      </span>
-                      {{ movementAmount(item) }}
-                      <small>{{ 'myAiCredits.history.unit' | t }}</small>
-                    </p>
-                  }
-                </li>
+      <span class="tpi-sr-only" role="status">
+        @if (history.isLoading()) {
+          {{ 'aiCredits.loading' | t }}
+        }
+      </span>
+      <div class="body" [attr.aria-busy]="history.isLoading()">
+        @if (history.error(); as error) {
+          @if (movements().length > 0) {
+            <generic-callout tone="danger" density="compact" [title]="'aiCredits.errors.title' | t">
+              <p>{{ errorMessage(error) }}</p>
+              @if (canRetry(error)) {
+                <generic-button action variant="ghost" size="sm" (click)="history.reload()">
+                  {{ 'aiCredits.retry' | t }}
+                </generic-button>
               }
-            </ul>
+            </generic-callout>
+          } @else {
+            <app-error-state
+              [title]="'aiCredits.errors.title' | t"
+              [description]="errorMessage(error)"
+              [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+              (retry)="history.reload()"
+            />
           }
-          @if (canLoadMore()) {
-            <div class="foot">
-              <generic-button
-                #moreButton
-                variant="secondary"
-                size="sm"
-                [disabled]="history.page.isLoading()"
-                (click)="loadMore()"
-              >
-                {{
-                  (history.page.isLoading() ? 'aiCredits.loading' : 'aiCredits.history.more') | t
-                }}
+        }
+        @if (history.isLoading() && !historyWindow()) {
+          <div class="skeleton" aria-hidden="true">
+            @for (item of skeletonRows; track item) {
+              <generic-skeleton variant="text" [lines]="1" />
+            }
+          </div>
+        } @else if (historyWindow() && movements().length === 0) {
+          @if (filtered()) {
+            <generic-empty-state
+              [title]="'common.states.filtered.title' | t"
+              [description]="'myAiCredits.history.emptyRange' | t"
+            >
+              <generic-button action variant="ghost" size="sm" (click)="clearRange()">
+                {{ 'common.actions.clearFilters' | t }}
               </generic-button>
+            </generic-empty-state>
+          } @else {
+            <generic-empty-state
+              [title]="'aiCredits.history.emptyTitle' | t"
+              [description]="'myAiCredits.history.empty' | t"
+            />
+          }
+        } @else if (movements().length > 0) {
+          @if (capped()) {
+            <generic-callout tone="info" density="compact">
+              {{ 'aiCredits.movements.capped' | t: { count: cappedCount } }}
+            </generic-callout>
+          }
+          <app-credit-movement-list [movements]="pageItems()" audience="student" />
+          @if (movements().length > pageSizeOptions[0]) {
+            <div class="pagination">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeOptions]="pageSizeOptions"
+                [total]="movements().length"
+                [noun]="'aiCredits.movements.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
             </div>
           }
         }
@@ -248,6 +167,6 @@
     </section>
   } @else if (!summary.error()) {
     <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
-    <generic-skeleton variant="card" aria-hidden="true" />
+    <generic-skeleton variant="card" />
   }
 </section>

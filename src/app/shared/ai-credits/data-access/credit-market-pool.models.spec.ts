@@ -85,6 +85,11 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
       }),
     ).toBe(false);
     expect(isMarketPoolPage([POOL])).toBe(false);
+    // A replenishment needs the version and the cards need the committed capacity.
+    const { version: _version, ...withoutVersion } = POOL;
+    const { allocatedCredits: _allocated, ...withoutAllocated } = POOL;
+    for (const pool of [withoutVersion, withoutAllocated])
+      expect(isMarketPoolPage({ items: [pool], total: 1, limit: 10, offset: 0 })).toBe(false);
   });
 
   it('turns each figure into text as sent, without adding or deriving any balance', () => {
@@ -99,6 +104,8 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
       reserved: '5000',
       restricted: '0',
       delivered: '15000',
+      allocated: '25000',
+      version: 3,
       replenishable: true,
     });
     expect(toCreditMarketPoolRow({ ...POOL, packageCredits: null }).packageCredits).toBeNull();
