@@ -1754,9 +1754,6 @@
         "clear": "Clear the filter",
         "none": "No file matches the filter."
       },
-      "tree": {
-        "label": "Files of the submission"
-      },
       "noChanges": "The submission has no changes from the starting template.",
       "truncated": "Not every changed file is shown: the submission is too large.",
       "diffUnavailable": "The diff of this file cannot be shown.",
@@ -2443,12 +2440,6 @@
       "region": "AI grading",
       "done": "Request sent: the AI is grading now and the grade updates by itself.",
       "error": "The AI retry could not be requested. Try again in a moment."
-    },
-    "gradedWith": {
-      "personal": "Graded with: your key ({{ model }})",
-      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
-      "organization": "Graded with: organization key ({{ model }})",
-      "unknownModel": "model not reported"
     },
     "aiNotes": "AI notes for the teacher"
   },

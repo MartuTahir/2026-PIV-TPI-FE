@@ -1754,9 +1754,6 @@
         "clear": "Limpar filtro",
         "none": "Nenhum arquivo corresponde ao filtro."
       },
-      "tree": {
-        "label": "Arquivos de entrega"
-      },
       "noChanges": "A entrega não tem alterações em relação ao template inicial.",
       "truncated": "Nem todos os arquivos alterados são mostrados: a entrega é grande demais.",
       "diffUnavailable": "O diff deste arquivo não pode ser exibido.",
@@ -2443,12 +2440,6 @@
       "region": "Correção com IA",
       "done": "Pedido enviado: a IA corrige agora e a nota é atualizada automaticamente.",
       "error": "Não foi possível pedir a nova tentativa da IA. Tente novamente em instantes."
-    },
-    "gradedWith": {
-      "personal": "Corrigiu: sua key ({{ model }})",
-      "fallback": "Corrigiu: key da organização ({{ model }}) · sua key não respondeu",
-      "organization": "Corrigiu: key da organização ({{ model }})",
-      "unknownModel": "modelo não informado"
     },
     "aiNotes": "Notas da IA para o docente"
   },
