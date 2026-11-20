@@ -143,6 +143,25 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
+  it('with nothing to equip, leads to the store and shows the slots as a glance', () => {
+    show({ ...course, equippedItems: [], unlockedItems: [] });
+
+    const store = host.querySelector<HTMLAnchorElement>('.empty a[genericButton]');
+    expect(store?.textContent?.trim()).toBe('Ir a la tienda');
+    expect(store?.getAttribute('href')).toBe(`/courses/${course.courseId}/market`);
+    expect(host.querySelectorAll('generic-item-slot button').length).toBe(0);
+    expect(host.querySelector('.suitcase .target')?.textContent).toContain(
+      'Todavía no tenés ítems para equipar',
+    );
+  });
+
+  it('keeps the slots usable when there are items to equip', () => {
+    expect(host.querySelectorAll('generic-item-slot button').length).toBeGreaterThan(0);
+    expect(host.querySelector('.suitcase .target')?.textContent).not.toContain(
+      'Todavía no tenés ítems para equipar',
+    );
+  });
+
   it('explains how to equip by the backpack and the border colours by the list title', () => {
     const help = (selector: string): string | null =>
       host

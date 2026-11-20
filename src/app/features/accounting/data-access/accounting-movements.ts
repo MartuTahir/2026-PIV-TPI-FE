@@ -93,6 +93,14 @@ export function movementParts(movement: WalletMovement): readonly WalletMovement
 }
 
 /**
+ * True when no part of the transaction moved anything, like a grade correction worth 0. An item
+ * part never counts as unchanged: its 0 means a movement of unknown type, not "nothing moved".
+ */
+export function isUnchanged(movement: WalletMovement): boolean {
+  return movementParts(movement).every(part => part.resource !== 'items' && part.amount === 0);
+}
+
+/**
  * Total coins balance after a transaction: the one of its last coins part, because a chest writes
  * its debit and then the coins it gave. On a tie the later part wins, as parts go in writing order.
  * Null when the transaction moved no coins.

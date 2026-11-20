@@ -20570,6 +20570,8 @@
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
+      "goToMarket": "Ir a la tienda",
+      "nothingToEquip": "Todavía no tenés ítems para equipar: conseguilos en la tienda del curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "inUseBadge": "En uso",
       "inUseNotice": "Este ítem está en uso en un desafío: vuelve a su fila cuando termine.",
@@ -20730,6 +20732,7 @@
         "nowHint": "hoy"
       },
       "balanceAfter": "Saldo total {{ balance }}",
+      "unchanged": "Sin cambios",
       "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",

@@ -98,6 +98,8 @@ export class InventorySuitcaseComponent {
   readonly capacity = input(0);
   readonly rows = input.required<SuitcaseRow[]>();
   readonly saving = input(false);
+  /** Nothing to equip: the free slots are drawn as a non-interactive glance, without their "+". */
+  readonly idle = input(false);
   /** What the screen says under the slots: why nothing was equipped, or the chosen slot. */
   readonly status = input<string | null>(null);
   /** Which drags a slot takes. */

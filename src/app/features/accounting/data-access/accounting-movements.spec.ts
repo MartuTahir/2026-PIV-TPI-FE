@@ -21,6 +21,7 @@ import {
   hasChallengeMovements,
   isMovementPeriod,
   isMovementResourceFilter,
+  isUnchanged,
   joinWalletTransactions,
   itemsToWalletMovements,
   mergeMovements,
@@ -1268,5 +1269,22 @@ describe('one row per transaction', () => {
     expect(filterMovements(rows, 'lives', '')).toHaveLength(0);
     expect(filterMovements(rows, 'all', 'escudo')).toHaveLength(1);
     expect(summarizeMovements(rows).coinsSpent).toBe(-50);
+  });
+});
+
+describe('isUnchanged', () => {
+  const part = (resource: WalletMovement['resource'], amount: number): WalletMovement =>
+    ({ id: `${resource}-${amount}`, resource, amount }) as WalletMovement;
+
+  it('is true for a grade correction worth 0 in every resource', () => {
+    expect(isUnchanged({ ...part('xp', 0), legs: [part('coins', 0)] })).toBe(true);
+  });
+
+  it('is false when any part moved something', () => {
+    expect(isUnchanged({ ...part('xp', 0), legs: [part('coins', 5)] })).toBe(false);
+  });
+
+  it('never counts an item of unknown type (amount 0) as unchanged', () => {
+    expect(isUnchanged(part('items', 0))).toBe(false);
   });
 });
