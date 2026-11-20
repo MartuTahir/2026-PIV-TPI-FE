@@ -1156,9 +1156,11 @@
                         <div class="cn-runs-card">
                           @for (row of technologySummary(); track row.id) {
                             <div class="cn-runs-row">
-                              <generic-status-icon tone="info" appearance="solid" [size]="18" />
-                              <span class="cn-runs-role">{{ row.role }}</span>
+                              <app-technology-icon [technologyId]="row.iconId" />
                               <span class="cn-runs-tech">{{ row.name }}</span>
+                              <generic-badge tone="primary" appearance="soft" size="sm">
+                                {{ row.role }}
+                              </generic-badge>
                             </div>
                           }
                         </div>
