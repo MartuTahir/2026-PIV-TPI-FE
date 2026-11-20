@@ -104,6 +104,10 @@ export class AssistantKeyPageComponent implements OnDestroy {
   private readonly keyInput = viewChild(GenericInput);
 
   protected readonly codexProvider = CHATGPT_CODEX_PROVIDER;
+  /** The organization turned student keys off: the page says so and keeps everything else. */
+  protected readonly studentKeysOff = computed(
+    () => this.facade.overview()?.studentKeysEnabled === false,
+  );
   protected readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
   protected readonly filter = signal<ProviderFilter>('all');
 

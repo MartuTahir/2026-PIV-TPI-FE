@@ -515,6 +515,7 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "That node is still a prerequisite of another node: remove that dependency before turning it into a recovery node.",
+      "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "The platform creates the life recovery node automatically: a node cannot be created as or turned into a recovery node from the editor.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "To rank by grades, create a primary roadmap or select XP.",
       "ROADMAP_COURSE_NOT_OWNER": "Only the professor in charge of the course can manage its roadmaps.",
@@ -916,6 +917,8 @@
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
       "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
+      "BYOK_TUTOR_NOT_ALLOWED": "The Socratic tutor does not use student keys.",
       "capacity_pool_not_found": "We could not find that Market quota in this course. Refresh the page to see the current quotas.",
       "capacity_pool_closed": "That Market quota is already closed and cannot be extended. To sell more credits, create a new package in Market.",
       "capacity_pool_version_conflict": "The quota changed while you were editing it. Review the updated data and try again.",
@@ -1751,9 +1754,6 @@
         "clear": "Clear the filter",
         "none": "No file matches the filter."
       },
-      "tree": {
-        "label": "Files of the submission"
-      },
       "noChanges": "The submission has no changes from the starting template.",
       "truncated": "Not every changed file is shown: the submission is too large.",
       "diffUnavailable": "The diff of this file cannot be shown.",
@@ -2440,12 +2440,6 @@
       "region": "AI grading",
       "done": "Request sent: the AI is grading now and the grade updates by itself.",
       "error": "The AI retry could not be requested. Try again in a moment."
-    },
-    "gradedWith": {
-      "personal": "Graded with: your key ({{ model }})",
-      "fallback": "Graded with: organization key ({{ model }}) · your key did not respond",
-      "organization": "Graded with: organization key ({{ model }})",
-      "unknownModel": "model not reported"
     },
     "aiNotes": "AI notes for the teacher"
   },
@@ -7441,6 +7435,98 @@
         "saved": "Changes saved."
       }
     },
+    "agentAccess": {
+      "card": {
+        "title": "Agent access (MCP)",
+        "lead": "Create personal tokens so an AI agent (Claude Code, Codex, etc.) can read your courses and quizzes and prepare drafts.",
+        "action": "Manage access"
+      },
+      "back": "Security",
+      "title": "Agent access (MCP)",
+      "lead": "A token gives an AI agent limited access to your professor account: it can read and prepare drafts, never publish. You can revoke it at any time.",
+      "create": "Create token",
+      "loading": "Loading tokens…",
+      "loadError": "Your tokens could not be loaded.",
+      "retry": "Retry",
+      "emptyTitle": "You have not created any tokens yet",
+      "emptyText": "Create one to connect an AI agent to your courses.",
+      "listLabel": "Agent access tokens",
+      "neverUsed": "Never used",
+      "columns": {
+        "name": "Name",
+        "client": "Client",
+        "scopes": "Permissions",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "expires": "Expires",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "EXPIRED": "Expired",
+        "REVOKED": "Revoked"
+      },
+      "scopes": {
+        "agent.read": {
+          "label": "Read",
+          "description": "Look up your courses, quizzes and rubrics."
+        },
+        "agent.draft": {
+          "label": "Prepare drafts",
+          "description": "Create and edit drafts. Nothing is published without your review."
+        }
+      },
+      "dialog": {
+        "title": "Create agent token",
+        "lead": "For security, confirm your password. The token is shown only once.",
+        "name": "Name",
+        "nameHint": "For example, the laptop where you use the agent.",
+        "client": "Client",
+        "clientHint": "Agent identifier: lowercase letters, digits, dot, hyphen.",
+        "clientInvalid": "Use lowercase letters, digits, dot, hyphen or underscore (up to 64).",
+        "scopes": "Permissions",
+        "scopesRequired": "Choose at least one scope.",
+        "days": "Expires in (days)",
+        "daysHint": "Between {{ min }} and {{ max }} days.",
+        "daysInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+        "password": "Current password",
+        "passwordHint": "Confirms it is you creating the token.",
+        "code": "Verification code",
+        "codeHint": "Code from your authenticator app or a recovery code.",
+        "cancel": "Cancel",
+        "create": "Create token",
+        "creating": "Creating…",
+        "close": "Close",
+        "errorTitle": "The token could not be created"
+      },
+      "created": {
+        "title": "Token created",
+        "warningTitle": "Copy the token now",
+        "warning": "It will not be shown again. If you lose it, revoke it and create another.",
+        "lead": "Token for \"{{ name }}\". Paste it into your agent's configuration.",
+        "saved": "I saved it in a safe place",
+        "copied": "Token copied to the clipboard.",
+        "done": "Done"
+      },
+      "revoke": {
+        "action": "Revoke",
+        "title": "Revoke token",
+        "message": "The agent using \"{{ name }}\" loses access immediately.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Token revoked.",
+        "errorTitle": "Could not revoke",
+        "errorText": "Try again in a moment."
+      },
+      "errors": {
+        "invalidPassword": "The password is not correct.",
+        "invalidCode": "The code is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "ineligible": "Your account cannot create agent tokens.",
+        "limit": "You reached the maximum of active tokens. Revoke one to create another.",
+        "unknown": "The token could not be created. Check the data and try again."
+      }
+    },
     "assistantKey": {
       "title": "My AI key",
       "intro": "Connect the provider you want to use in the IDE assistant. Your access details are stored encrypted and are never shown again.",
@@ -7706,6 +7792,10 @@
       "drawer": {
         "close": "Close",
         "stored": "Saved key: {{ mask }}"
+      },
+      "studentKeysOff": {
+        "title": "Your organization has student keys turned off",
+        "body": "For now the assistant answers with your teacher's or the organization's models. Your keys are not deleted: they are used again if they turn them on."
       }
     }
   },
@@ -15437,6 +15527,8 @@
           "confirm": "Enable sales",
           "enabling": "Enabling…",
           "enabledToast": "Done: credit sales in Market are enabled.",
+          "serverDisabled": "The course is ready to sell, but Market sales are turned off on the server. Let the LLM team know.",
+          "verificationFailed": "The course is ready to sell, but we could not confirm whether Market sales are enabled. Try again.",
           "errors": {
             "denied": "You do not have permission to enable credit sales in this course.",
             "unavailable": "Credit sales in Market are not available yet. Let the LLM team know.",
@@ -15995,7 +16087,8 @@
         "organization": "Organization",
         "permissions": "Roles and permissions",
         "aiCredits": "Credits",
-        "academicSummary": "Academic summary"
+        "academicSummary": "Academic summary",
+        "studentKeys": "Student keys"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -16869,7 +16962,10 @@
           },
           "actionWithResult": "{{ action }}: {{ result }}",
           "export": {
-            "changes": "Changed fields"
+            "changes": "Changed fields",
+            "pdfUnavailable": "The PDF of the users history is not available yet. Export it as JSON or CSV.",
+            "pdfTruncated": "Only the first {{ max }} records",
+            "searchTruncated": "The search ran only over the first {{ max }} records that match the filters"
           }
         },
         "diff": {
@@ -21306,6 +21402,7 @@
         "INVALID_COLOR": "The color must use the #RRGGBB format, for example #1E88E5.",
         "INVALID_EMAIL": "Enter a valid email address, for example name@domain.edu.",
         "INVALID_ENUM": "The value \"{{ value }}\" is not a valid option.",
+        "RECOVERY_SYSTEM_MANAGED": "Life recovery challenges are generated by the platform. Remove this challenge from the JSON or use another lives policy.",
         "INVALID_DATE": "The date must use the YYYY-MM-DD format and exist in the calendar.",
         "INVALID_TIME": "The time must use the HH:mm format on a 24-hour clock.",
         "DATE_ORDER": "The date or time is out of order with respect to {{ field }}.",
@@ -21409,7 +21506,8 @@
         },
         "links": {
           "courseGit": "Link the course's GitHub",
-          "professorGit": "Link my GitHub account"
+          "professorGit": "Link my GitHub account",
+          "practicalEditor": "Open the practical challenge editor"
         },
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",
@@ -22236,8 +22334,7 @@
         "cloneBasics": "Source, name and inheritance",
         "cloneSchedule": "Dates and confirmation",
         "basics": "Subject and Professors",
-        "schedule": "Period and Modality",
-        "enrollment": "Capacity and Confirmation",
+        "scheduleCapacity": "Schedule and capacity",
         "content": "Content"
       },
       "errorTitle": "Couldn't process the course",
@@ -22337,15 +22434,26 @@
       "startDateHint": "Format dd/mm/yyyy.",
       "endDateHint": "Filled in 4 months after the start; you can change it.",
       "modalityLabel": "Course modality",
-      "modalityPills": {
-        "PRESENTIAL": "In person (On site)",
-        "VIRTUAL": "Virtual (Online)",
-        "HYBRID": "Hybrid (Mixed)"
-      },
       "startTime": "Class start time (optional)",
-      "startTimeHint": "When each class starts.",
       "endTime": "Class end time (optional)",
-      "endTimeHint": "When each class ends.",
+      "classDays": "Class days (optional)",
+      "days": {
+        "MONDAY": "Mon",
+        "TUESDAY": "Tue",
+        "WEDNESDAY": "Wed",
+        "THURSDAY": "Thu",
+        "FRIDAY": "Fri",
+        "SATURDAY": "Sat",
+        "SUNDAY": "Sun"
+      },
+      "advanced": {
+        "title": "Optional",
+        "summary": "You can set this up later"
+      },
+      "enrollmentTitle": "Enrollment",
+      "enrollmentNone": "No date limits",
+      "maxStudentsCompact": "Max students (optional)",
+      "maxStudentsCompactPlaceholder": "No limit",
       "classroom": "Classroom / Space or meeting link (optional)",
       "classroomPlaceholder": "E.g. Room 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Cloned course summary",
@@ -22710,6 +22818,10 @@
       "teacherPanel": {
         "title": "Teacher panel",
         "description": "The students of the course with their risk level, to know who to support first."
+      },
+      "studentKeys": {
+        "title": "Student keys",
+        "description": "Which providers and models your students can use with their own key."
       }
     },
     "archiveErrors": {
@@ -26551,7 +26663,8 @@
       "calibration": "Calibration",
       "label": "Course AI sections",
       "consumption": "Consumption",
-      "credits": "Credits"
+      "credits": "Credits",
+      "studentKeys": "Student keys"
     },
     "repository": {
       "routeTitle": "Repository",
@@ -27182,138 +27295,6 @@
       "loadError": "The course AI status could not be loaded.",
       "pendingNotice": "The administration scheduled a change for {{ date }}: {{ mode }}."
     },
-    "studentKeys": {
-      "title": "Students’ own keys",
-      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
-      "loading": "Loading the students’ key policy",
-      "loadError": "We could not load the students’ key policy.",
-      "retry": "Retry",
-      "enable": {
-        "text": "The course currently uses only the platform key.",
-        "action": "Enable student keys"
-      },
-      "effective": {
-        "title": "Function status",
-        "empty": "There is no function status information yet.",
-        "levels": {
-          "SOCRATIC_TUTOR": "Socratic tutor",
-          "ASSISTED": "Ask",
-          "AGENT": "Agent"
-        },
-        "available": "Responding",
-        "unavailable": "Not responding",
-        "reasons": {
-          "FUNCTION_DISABLED": "The function is turned off for the organization.",
-          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
-          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
-          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
-        },
-        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled.",
-        "byokNotApplicable": "The student key is not used at this level."
-      },
-      "mode": {
-        "label": "Practice",
-        "SYSTEM_ONLY": {
-          "label": "Platform key only",
-          "description": "Students cannot use their own key."
-        },
-        "STUDENT_THEN_SYSTEM": {
-          "label": "Student key and, if it fails or is missing, the platform key",
-          "description": "Recommended: the student never ends up without an assistant."
-        },
-        "STUDENT_ONLY": {
-          "label": "Student key only",
-          "description": "Without a valid own key, the student has no assistant in practice."
-        }
-      },
-      "assessment": {
-        "label": "Exams",
-        "value": "The platform key is always used."
-      },
-      "models": {
-        "title": "Model per provider",
-        "tutor": "Socratic tutor model",
-        "codeAgent": "Ask and Agent model",
-        "placeholder": "No model",
-        "empty": "The admin has not enabled models for this function yet.",
-        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
-        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save.",
-        "assistedBlocked": "This model is only used with the student key in the Socratic tutor until the admin accepts it for Ask and Agent. At those levels the platform key is used, or there is no assistant if the course is student-key only."
-      },
-      "actions": {
-        "save": "Save policy",
-        "reset": "Back to the platform key"
-      },
-      "resetConfirm": {
-        "title": "Back to the platform key",
-        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
-        "confirm": "Back to the platform",
-        "cancel": "Cancel"
-      },
-      "removeConfirm": {
-        "title": "Remove provider from the policy",
-        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
-        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
-        "confirm": "Remove and save",
-        "cancel": "Cancel"
-      },
-      "feedback": {
-        "saved": "The students’ key policy was saved.",
-        "reset": "The course went back to the platform key.",
-        "error": "We could not save the changes. Check the data and try again.",
-        "notFound": {
-          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
-          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
-        },
-        "invalid": {
-          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
-          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
-          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
-        },
-        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
-      },
-      "status": {
-        "title": "Status of the students’ keys",
-        "loading": "Loading the keys status",
-        "error": "We could not load the status of the students’ keys.",
-        "empty": "The course has no students yet.",
-        "caption": "Status of each student’s own key",
-        "columns": {
-          "student": "Student",
-          "key": "Own key"
-        },
-        "values": {
-          "CONFIGURED": "Configured",
-          "FAILING": "Failing",
-          "MISSING": "No key"
-        },
-        "summary": {
-          "total": "Students",
-          "withoutKey": "No key",
-          "failing": "Failing"
-        },
-        "unknownStudent": "Unnamed student"
-      },
-      "unavailable": {
-        "title": "The student keys policy is not available for this course",
-        "body": "The AI service did not find this course, for example because it is not enabled in your organization yet. Students use the platform key. Try again later or ask an administrator."
-      },
-      "noModels": {
-        "title": "No models are enabled for student keys yet",
-        "body": "The organization administrator has not enabled models for student keys yet. Ask them to do it in Admin → AI → LLM models → BYOK models. Until then you can only use the platform key.",
-        "action": "Open LLM models"
-      },
-      "saveBlock": {
-        "noModels": "This policy cannot be saved because the administrator has not enabled models for student keys. Pick \"Platform key only\" or ask them to enable some.",
-        "pickModel": "Pick at least one model to save this policy, or switch to \"Platform key only\"."
-      },
-      "retention": {
-        "FORCED_NO_STORE": "We ask the provider not to store what it receives.",
-        "NOT_VISIBLE_TO_OWNER": "The provider may store what it receives, but does not show it to the key owner.",
-        "OWNER_VISIBLE_POSSIBLE": "The provider may store what it receives and show it to whoever manages the key account.",
-        "UNKNOWN": "It is not known how the provider retains what it receives."
-      }
-    },
     "notebook": {
       "pageTitle": "My notebook",
       "title": "Notebook of {{ course }}",
@@ -27361,6 +27342,7 @@
         "noteAria": "Write a note as an own source",
         "editNote": "Open note",
         "view": "View material",
+        "viewOwn": "View",
         "tabs": {
           "course": "Course · {{ used }}/{{ total }}",
           "own": "Mine · {{ used }}/{{ total }}"
@@ -27378,7 +27360,6 @@
       },
       "chat": {
         "region": "Notebook chat",
-        "default": "Default conversation",
         "new": "New",
         "newTitle": "New conversation",
         "delete": "Delete conversation",
@@ -27492,7 +27473,6 @@
         "close": "Close history",
         "search": "Search conversation",
         "searchHint": "Search by title…",
-        "defaultMeta": "Pinned · the usual one",
         "period": {
           "today": "Today",
           "week": "Last 7 days",
@@ -27501,7 +27481,10 @@
         "options": "Options for {{ name }}",
         "rename": "Rename",
         "delete": "Delete",
-        "empty": "You have no other conversations yet. Start one with \"New\".",
+        "pinned": "Pinned",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "pinFailed": "We could not change the pinned ones. Try again.",
         "noMatchTitle": "No results",
         "noMatchBody": "No conversation has that title."
       },
@@ -27648,7 +27631,6 @@
           "nameHint": "Optional. How the assistant introduces itself. Letters, numbers, spaces and . ' -",
           "everywhere": "Use in all my conversations",
           "everywhereHint": "When off, it only applies to this conversation.",
-          "everywhereDefault": "The default conversation always applies it to all of them.",
           "reset": "Reset from scratch",
           "inheritedNotice": "This conversation already uses the settings of all your conversations, so there is nothing of its own to clear. To go back to the base, turn on “Use in all my conversations” and save."
         },
@@ -27679,6 +27661,16 @@
           "keysHint": "Add, change or remove your keys from your profile.",
           "manage": "Manage my keys"
         }
+      },
+      "sourceText": {
+        "title": "Own source",
+        "subtitle": "Text read from the file, read-only",
+        "loading": "Loading the text…",
+        "notice": "This is the text read from the file, the one the agent uses: it is not the original file, and it leaves out code blocks and very short fragments.",
+        "page": "Page {{ number }}",
+        "empty": "There is no text read from this source yet.",
+        "failed": "We could not open the text of the source. Try again.",
+        "close": "Close"
       }
     }
   },
@@ -29431,8 +29423,9 @@
       "afterReading": "Done! I saved «{{ annex }}» in the Library: you can see it again whenever you want with {{ librarian }}, at the Library, at the start of the road. 📚 {{ next }}",
       "departure": "That is what I like to hear! I am taking you to the challenge «{{ title }}»... 🚀",
       "libraryIntro": "{{ greeting }} I am {{ name }} and this is the Library 📚. I keep every annex of «{{ section }}» that you read.",
-      "libraryEmptyChests": "You have not read any annex yet. Open the chests along the road: whatever you read, I will keep here for you.",
+      "libraryEmptyChests": "You have not read any annex yet. When you find chests along the road, open them: I will keep whatever you read here.",
       "libraryEmptyGuards": "You have not read any annex yet. Talk to the guardians of each challenge: whatever they give you, I will keep here for you.",
+      "libraryEmptyNone": "There are no annexes to read in this zone yet. When one becomes available, I will keep it here.",
       "libraryPending": "I have {{ count }} of the unit for you.",
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
       "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
@@ -29529,12 +29522,17 @@
     "hintThird": "W/S move · A/D turn · Shift run · 1-3/V camera · X effects · enter the 🏠",
     "hintOther": "WASD/arrows move · Shift run · 1-3/V camera · X effects · enter the 🏠",
     "contents": "Nodes of the unit",
+    "zoneContentsTitle": "Nodes of the zone",
     "contentsLoading": "Loading the contents of the unit",
+    "zoneContentsLoading": "Loading the contents of the zone",
     "contentsErrorTitle": "The contents could not be loaded",
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
+    "zoneLockedTitle": "This zone is still locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
-    "noNodes": "This unit has no nodes yet.",
+    "zoneLockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
+    "noNodesUnit": "This unit has no nodes yet.",
+    "noNodesZone": "This zone has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
     "finalWaits": "The end of the path awaits…",
@@ -29610,6 +29608,7 @@
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
       "unitDone": "🏆 Unit completed!",
+      "zoneDone": "🏆 Zone completed!",
       "deleted": "⚠️ This unit was deleted by the teacher",
       "unitUpdated": "📝 Unit updated: {{ name }}",
       "milestone": "📍 «{{ name }}» is the milestone of the unit: it has no place on the map.",
@@ -31078,6 +31077,16 @@
         "generic": "Open the previous units and complete their mandatory nodes, then come back.",
         "livesAvailable": "You still have lives: the recovery challenge opens when you run out of them."
       }
+    },
+    "zoneLocked": {
+      "one": "To enter, complete: {{ name }}",
+      "all": "Complete all these requirements: {{ names }}",
+      "any": "Complete any of these requirements: {{ names }}",
+      "xp": "To enter you need {{ xp }} more XP",
+      "oneXp": "To enter, complete {{ name }} and earn {{ xp }} more XP",
+      "allXp": "Complete all these requirements: {{ names }}; also earn {{ xp }} more XP",
+      "anyXp": "Complete any of these requirements: {{ names }}; also earn {{ xp }} more XP",
+      "generic": "This zone is still locked: complete its access requirements first."
     },
     "unitOrder": {
       "title": "Unit order",
@@ -38279,7 +38288,7 @@
     "goal": "Goal",
     "auction": "Auction",
     "courseBuilder": "Course builder",
-    "badge": "Badge",
+    "badge": "Badges",
     "survey": "Answer survey",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
@@ -46481,6 +46490,527 @@
         "title": "Review",
         "step1": "The room is saved as a draft: students do not see it until you publish it from its detail."
       }
+    },
+    "play": {
+      "actions": {
+        "play": "Play"
+      },
+      "backToRoom": "Back to room",
+      "backToRooms": "Back to rooms",
+      "roomDetailLabel": "Room details",
+      "roomsListLabel": "Course rooms",
+      "loadingSession": "Loading your session",
+      "lobby": {
+        "title": "Buy your chips to start",
+        "chipsExplain": "1 chip equals 1 coin. When you cash out, your remaining chips go back to your wallet.",
+        "sessionsWarning": "We could not check whether you already have an open session. You can start a new one or reload the page.",
+        "closedTitle": "This room is closed right now",
+        "closedSchedule": "This room is open from {{ schedule }} (Argentina time). Come back during that window to play.",
+        "closedGeneric": "This room is not accepting entries right now. Please come back later.",
+        "fixedStakeLabel": "Fixed match buy-in",
+        "fixedStakeHint": "In truco every player enters with the table fixed stake.",
+        "buyInLabel": "Choose how many coins to bring",
+        "buyInExactLabel": "Exact amount",
+        "buyInRangeHint": "Allowed: {{ range }} coins.",
+        "buyButton": "Buy chips",
+        "buying": "Buying chips…"
+      },
+      "waiting": {
+        "title": "Preparing your chips…",
+        "description": "We are confirming your entry with your wallet. This only takes a few seconds.",
+        "spinnerLabel": "Confirming chip purchase",
+        "announced": "Confirming your entry to prepare your chips.",
+        "timeoutError": "We have not received confirmation from your wallet yet. Try checking again.",
+        "retry": "Check again"
+      },
+      "rejected": {
+        "title": "Could not complete your entry",
+        "description": "Your wallet rejected the chip purchase, likely due to insufficient balance. Try a smaller amount or check your coins.",
+        "announced": "The chip purchase was rejected.",
+        "tryAgain": "Try another amount"
+      },
+      "active": {
+        "readyAnnounced": "Session ready with {{ chips }}."
+      },
+      "hud": {
+        "region": "Game bar",
+        "chipsLabel": "Your chips",
+        "chipsUnit": "chips",
+        "rules": "Rules",
+        "rulesTitle": "Room rules",
+        "closeRules": "Close rules",
+        "cashOut": "Cash out",
+        "cashingOut": "Cashing out…",
+        "cashOutTitle": "Cash out from this room?",
+        "cashOutMessage": "Your {{ chips }} will be credited as {{ coins }} to your wallet.",
+        "cashOutEmptyMessage": "You have no chips left to credit. The session will close.",
+        "cashOutConfirm": "Yes, cash out",
+        "cancel": "Keep playing"
+      },
+      "summary": {
+        "title": "Session summary",
+        "buyIn": "Buy-in",
+        "cashedOut": "Cashed out",
+        "net": "Net result",
+        "reasonLabel": "Close reason",
+        "statusPending": "Crediting coins…",
+        "statusCredited": "Coins credited",
+        "statusNoPayout": "Session closed",
+        "statusFailed": "Payout pending review",
+        "pendingHint": "Your coins are on their way to your wallet. You can wait here or go back to the rooms.",
+        "failedHint": "We could not credit your coins yet. Staff can review it and it retries automatically.",
+        "pendingAnnounced": "Cash-out requested. Crediting your coins.",
+        "closedAnnounced": "Session closed.",
+        "playAgain": "Play again"
+      },
+      "closeReason": {
+        "cashOut": "Voluntary cash-out",
+        "busted": "Out of chips",
+        "idle": "Closed due to inactivity",
+        "roomPaused": "Room paused by instructor",
+        "unenrolled": "Unenrolled from course",
+        "courseArchived": "Course archived"
+      },
+      "comingSoon": {
+        "rouletteTitle": "Roulette table coming soon",
+        "blackjackTitle": "Blackjack table coming soon",
+        "trucoTitle": "Truco table coming soon",
+        "description": "Your session is active and your chips are ready. The game table will be available shortly."
+      },
+      "savedPlays": {
+        "title": "My plays",
+        "nameLabel": "Save current play",
+        "namePlaceholder": "e.g. Safe dozens",
+        "saveAction": "Save",
+        "saving": "Saving…",
+        "loading": "Loading your saved plays",
+        "emptyTitle": "No saved plays yet",
+        "emptyDescription": "Set up your play and save it with a name to apply it in one tap in any room for this game.",
+        "apply": "Apply",
+        "renameLabel": "New play name",
+        "renameAria": "Rename {{ name }}",
+        "deleteAria": "Delete {{ name }}",
+        "saveRename": "Save name",
+        "cancel": "Cancel",
+        "deleteTitle": "Delete \"{{ name }}\"?",
+        "deleteMessage": "This saved play will be removed from all your devices.",
+        "deleteConfirm": "Delete",
+        "rouletteSummary": "{{ count }} bets · {{ chips }}",
+        "errors": {
+          "nameRequired": "Enter a name to save this play.",
+          "nameTooLong": "Name can be at most {{ max }} characters long.",
+          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another.",
+          "busy": "We are still saving your previous change. Wait a moment and try again."
+        }
+      },
+      "errors": {
+        "roomClosed": "This room is closed or paused right now.",
+        "sessionNotFound": "We could not find that session. Return to the room to start again.",
+        "sessionNotActive": "Your session is no longer active for playing.",
+        "limitReached": "You reached the allowed limit for this room or game.",
+        "betOutOfLimits": "The amount is outside the limits of this room.",
+        "tableNotFound": "We could not find that table. Try sitting down again.",
+        "notYourTurn": "It is not your turn at the table yet.",
+        "tableStateConflict": "You cannot do that while a hand or match is in progress.",
+        "savedPlayNameTaken": "You already have a saved play with that name. Choose another.",
+        "savedPlayNotFound": "That saved play no longer exists. Your list has been refreshed.",
+        "savedPlayVersionConflict": "That play changed on another device. Your list has been refreshed so you can try again."
+      }
+    },
+    "3d": {
+      "blackjackPayoutThreeToTwo": "BLACKJACK PAYS 3 TO 2",
+      "blackjackPayoutSixToFive": "BLACKJACK PAYS 6 TO 5",
+      "blackjackDealerRuleStand17": "Dealer draws to 16 and stands on all 17s",
+      "blackjackDealerRuleHitSoft17": "Dealer draws to 16 and hits soft 17",
+      "blackjackInsurance": "INSURANCE PAYS 2 TO 1",
+      "roulettePlaceBets": "Place your bets",
+      "rouletteNoMoreBets": "No more bets",
+      "fallbackNotice": "2D view active because WebGL is not available in this browser."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Green",
+        "red": "Red",
+        "black": "Black"
+      },
+      "wheel": {
+        "spinning": "Spinning the wheel…"
+      },
+      "croupier": {
+        "resultReady": "Winning number",
+        "sessionEnded": "Session ended"
+      },
+      "window": {
+        "timerLabel": "Time left to place bets",
+        "restartedNoBets": "30 seconds passed with no bets. Starting a new betting window: place your bets."
+      },
+      "history": {
+        "label": "Recent winning numbers",
+        "title": "Last 10:",
+        "empty": "No spins yet in this session.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Roulette betting board",
+        "gridLabel": "European roulette betting spots",
+        "totalBet": "Total wagered",
+        "availableChips": "Available chips",
+        "limitsLine": "Bet: {{ min }} to {{ max }} chips",
+        "twoToOne": "2:1",
+        "dozen1": "1st 12 (1–12)",
+        "dozen2": "2nd 12 (13–24)",
+        "dozen3": "3rd 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "EVEN",
+        "oddShort": "ODD",
+        "redShort": "RED",
+        "blackShort": "BLACK",
+        "straightName": "Straight {{ n }}",
+        "dozenName": "Dozen {{ n }}",
+        "columnName": "Column {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, no chips",
+        "cellAriaDisabled": "{{ name }}, disabled in this room",
+        "payoutTooltip": "Pays {{ payout }} to 1",
+        "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
+        "disabledTooltip": "This bet type is not enabled in this room.",
+        "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
+      },
+      "controls": {
+        "chipRack": "Chip denomination selector",
+        "chipAria": "{{ chips }} chip",
+        "modeLabel": "Board click mode",
+        "modePlace": "Place",
+        "modeRemove": "Remove"
+      },
+      "actions": {
+        "spin": "Spin",
+        "spinning": "Spinning…",
+        "clear": "Clear",
+        "repeat": "Repeat last",
+        "double": "Double"
+      },
+      "validation": {
+        "empty": "Place at least one chip on the board to spin.",
+        "typeDisabled": "That bet type is not enabled in this room.",
+        "invalidSelection": "The selected spot is not valid for that bet type.",
+        "belowMinBet": "Each bet must be at least {{ min }}.",
+        "aboveTypeCap": "That bet exceeds the maximum cap for its bet type.",
+        "aboveSpinCap": "Total wager exceeds the maximum of {{ max }} per spin.",
+        "insufficientChips": "Your {{ chips }} cannot cover that bet.",
+        "maxBetsReached": "You can place up to {{ max }} distinct bets per spin."
+      },
+      "notices": {
+        "lockedDuringSpin": "Wait for the current spin to finish before changing your bets.",
+        "savedPlayCannotApply": "Could not apply \"{{ name }}\": {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "No more bets! Spinning the wheel.",
+        "boardCleared": "Board cleared.",
+        "lastRepeated": "Repeated your last bet layout.",
+        "boardDoubled": "Doubled all bets on the board.",
+        "savedPlayApplied": "Saved play \"{{ name }}\" applied and ready to spin.",
+        "resultWon": "Landed on {{ number }} {{ color }}. You won {{ chips }}.",
+        "resultLost": "Landed on {{ number }} {{ color }}. You lost {{ chips }}.",
+        "resultPush": "Landed on {{ number }} {{ color }}. You broke even."
+      },
+      "errors": {
+        "bankInsufficient": "The room bank cannot cover the maximum payout of this play. Try lowering your wager."
+      }
+    },
+    "truco": {
+      "checkingSeat": "Checking if you are already seated at a table…",
+      "streamReconnecting": "Reconnecting to the live table…",
+      "tableRegion": "Truco table",
+      "tableEmpty": "No cards have been played in this hand yet.",
+      "controlsRegion": "Hand cards and turn actions",
+      "yourCards": "Your cards",
+      "turnTimeoutNote": "If your turn expires, the server plays automatically for you.",
+      "cardLabel": "{{ number }} of {{ suit }}",
+      "playCardAria": "Play {{ card }} (key {{ key }})",
+      "teamNumber": "Team {{ team }}",
+      "manoBadge": "First",
+      "turnBadge": "Turn",
+      "yourTurnBadge": "Your turn",
+      "trickRow": "Trick {{ trick }}",
+      "trickShort": "Trick {{ trick }}",
+      "tricksSummaryLabel": "Cards played per trick",
+      "parda": "Tie",
+      "envidoWonByYou": "Envido: you won with {{ points }}",
+      "envidoWonByPlayer": "Envido: Player {{ seat }} won with {{ points }}",
+      "badges": {
+        "points": "To {{ points }} pts",
+        "withFlor": "With flor",
+        "withoutFlor": "No flor",
+        "stake": "Stake: {{ stake }}"
+      },
+      "suits": {
+        "espadas": "Swords",
+        "bastos": "Clubs",
+        "oros": "Coins",
+        "copas": "Cups"
+      },
+      "seats": {
+        "you": "You",
+        "player": "Player {{ seat }}",
+        "empty": "Open seat",
+        "rosterTitle": "Players at the table",
+        "rosterLabel": "Table seats and teams",
+        "cardsLeft": "{{ count }} cards"
+      },
+      "join": {
+        "title": "Take a seat at a Truco table",
+        "teamLabel": "Team preference (optional)",
+        "teamAny": "Any team",
+        "teamOne": "Team 1 (odd seats)",
+        "teamTwo": "Team 2 (even seats)",
+        "teamHint": "Team 1 takes odd seats and Team 2 takes even seats.",
+        "quickTitle": "Quick match",
+        "quickDescription": "Sit at the first open table or start a new one for your group.",
+        "findTable": "Find a table",
+        "joining": "Joining table…",
+        "codeTitle": "Join with a code",
+        "codeDescription": "If a classmate already opened a table, enter their invite code.",
+        "codeLabel": "Invite code",
+        "codePlaceholder": "E.g. AB12CD34",
+        "codeHint": "{{ length }} uppercase letters or digits (A–Z, 0–9).",
+        "codeInvalidChars": "Use only letters (A–Z) and digits (0–9).",
+        "codeTooShort": "The code must be {{ length }} characters long.",
+        "joinByCode": "Join with code"
+      },
+      "waiting": {
+        "title": "Waiting room",
+        "subtitle": "Share the code or QR with your classmates. The match starts as soon as every seat is filled.",
+        "tableNote": "Waiting for players to fill all seats…",
+        "deadlineLabel": "Wait time remaining",
+        "deadlineExpired": "Wait time expired",
+        "codeLabel": "Invite code",
+        "copyCode": "Copy code",
+        "copyLink": "Copy invite link",
+        "copied": "Copied",
+        "qrLabel": "Link to join Truco table {{ code }}",
+        "seatsLabel": "Waiting seats",
+        "seatsCount": "Seats ({{ current }} / {{ total }})",
+        "seatReady": "Ready",
+        "seatOpen": "Open",
+        "leave": "Leave table",
+        "leaving": "Leaving…",
+        "leftAnnounced": "You left the waiting table.",
+        "seatsAnnounced": "{{ current }} of {{ total }} players seated."
+      },
+      "status": {
+        "handNumber": "Hand {{ hand }}",
+        "handValue": "Hand worth {{ value }}",
+        "manoIs": "First: {{ player }}",
+        "yourTurn": "It is your turn!",
+        "otherTurn": "Player {{ seat }}'s turn",
+        "turnTimerLabel": "Turn timer",
+        "turnTimerExpired": "Turn time expired"
+      },
+      "groups": {
+        "response": "Respond to call",
+        "envido": "Envido & Flor",
+        "truco": "Truco",
+        "mazo": "Fold hand"
+      },
+      "actions": {
+        "playCard": "Play card",
+        "envido": "Envido",
+        "realEnvido": "Real envido",
+        "faltaEnvido": "Falta envido",
+        "flor": "Flor",
+        "truco": "Truco",
+        "retruco": "Retruco",
+        "valeCuatro": "Vale cuatro",
+        "quiero": "Accept (Quiero)",
+        "noQuiero": "Decline (No quiero)",
+        "mazo": "Fold hand (Mazo)"
+      },
+      "calls": {
+        "envido": "Envido!",
+        "realEnvido": "Real envido!",
+        "faltaEnvido": "Falta envido!",
+        "flor": "Flor!",
+        "truco": "Truco!",
+        "retruco": "Retruco!",
+        "valeCuatro": "Vale cuatro!",
+        "quiero": "Accepted!",
+        "noQuiero": "Declined",
+        "mazo": "Folded"
+      },
+      "scoreboard": {
+        "title": "Scoreboard",
+        "region": "Truco match scoreboard",
+        "us": "Us",
+        "them": "Them",
+        "target": "To {{ points }}",
+        "malas": "Malas (1–15)",
+        "buenas": "Buenas (16–30)",
+        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (to {{ target }} points)"
+      },
+      "mazoConfirm": {
+        "title": "Fold this hand?",
+        "message": "Your team concedes this hand for {{ value }} point(s) and the next hand is dealt.",
+        "confirm": "Yes, fold hand",
+        "cancel": "Keep playing"
+      },
+      "abandon": {
+        "button": "Abandon match",
+        "leaving": "Abandoning…",
+        "title": "Abandon the match?",
+        "message": "If you abandon now, your team immediately loses the match and forfeits your stake.",
+        "confirm": "Yes, abandon match",
+        "cancel": "Keep playing"
+      },
+      "end": {
+        "wonBadge": "Victory",
+        "lostBadge": "Defeat",
+        "wonTitle": "You won!",
+        "lostTitle": "You lost",
+        "wonSubtitle": "Great match! The pot has been split across your team and will be credited to your wallet.",
+        "lostSubtitle": "They took this one. You can review your session summary or play another match.",
+        "finalScore": "Final score",
+        "potLabel": "Net pot won",
+        "perWinnerLabel": "Net gain per player",
+        "commissionLabel": "Room commission",
+        "viewSummary": "View session summary",
+        "loadingSummary": "Updating session…",
+        "wonAnnounced": "Your team won the Truco match!",
+        "lostAnnounced": "Your team lost the Truco match."
+      },
+      "announcements": {
+        "call": "{{ player }} called {{ call }}",
+        "newHand": "New hand {{ hand }} dealt."
+      }
+    },
+    "blackjack": {
+      "joining": "Taking a seat at the Blackjack table…",
+      "retrySit": "Try again",
+      "tableHeader": "Table · {{ occupied }}/{{ total }} seats",
+      "streamDisconnected": "Live table connection was lost. Reconnect to see the latest moves.",
+      "reconnect": "Reconnect",
+      "tableRegion": "Blackjack table",
+      "seatsRegion": "Table seats",
+      "controlsRegion": "Blackjack controls",
+      "total": "Total {{ total }}",
+      "cardLabel": "{{ rank }} of {{ suit }}",
+      "handNumber": "Hand {{ number }}",
+      "insuranceBadge": "Insurance: {{ chips }}",
+      "suits": {
+        "spades": "spades",
+        "hearts": "hearts",
+        "diamonds": "diamonds",
+        "clubs": "clubs"
+      },
+      "dealer": {
+        "title": "Dealer",
+        "waiting": "Waiting for bets",
+        "cardsAria": "Dealer cards",
+        "holeCard": "Face-down hole card"
+      },
+      "seat": {
+        "you": "You",
+        "player": "Player {{ number }}",
+        "empty": "Seat {{ number }} open",
+        "numberShort": "Seat {{ number }}",
+        "mySeatLabel": "Your seat: {{ number }}",
+        "leaving": "Leaving after round",
+        "sittingOut": "Sitting out this round",
+        "noBetYet": "No bet yet"
+      },
+      "hand": {
+        "doubled": "Doubled"
+      },
+      "phase": {
+        "waiting": "Waiting for bets",
+        "betting": "Betting open",
+        "playing": "Playing"
+      },
+      "timer": {
+        "bettingLabel": "Betting countdown",
+        "turnLabel": "Turn countdown",
+        "expired": "Time expired"
+      },
+      "turn": {
+        "activeBadge": "Current turn",
+        "yours": "Your turn",
+        "other": "Player {{ number }}'s turn",
+        "dealerPlaying": "Dealer playing",
+        "waitNote": "Wait for the current turn to finish.",
+        "yourTurnAnnounced": "It is your turn at the Blackjack table."
+      },
+      "bet": {
+        "windowOpen": "Choose your chips before betting closes",
+        "waitingHint": "Place a bet to open the next round",
+        "bettorsAria": "Players who already placed a bet",
+        "alreadyBet": "Already bet:",
+        "placedBadge": "Bet {{ chips }}",
+        "confirmed": "Your bet of {{ chips }} is on the table. Waiting for other seats…",
+        "chipsAria": "Chip selector",
+        "addChipAria": "Add {{ amount }} chip",
+        "min": "Min",
+        "max": "Max",
+        "clear": "Clear",
+        "amountLabel": "Your bet",
+        "rangeHint": "Between {{ min }} and {{ max }} chips.",
+        "repeat": "Repeat bet ({{ chips }})",
+        "submit": "Place bet",
+        "betting": "Placing bet…",
+        "notEnoughChips": "You do not have enough chips for the minimum bet. You can cash out from the top bar.",
+        "validation": {
+          "invalidAmount": "Enter a valid bet greater than zero.",
+          "belowMinBet": "The minimum bet for this room is {{ min }} chips.",
+          "aboveMaxBet": "The maximum bet for this room is {{ max }} chips.",
+          "insufficientChips": "You do not have enough chips for that bet."
+        }
+      },
+      "actions": {
+        "barAria": "Available actions on your turn",
+        "buttonAria": "{{ action }} (shortcut {{ key }})",
+        "shortcutHint": "Keyboard shortcuts: H Hit · S Stand · D Double · P Split · I Insurance",
+        "hit": "Hit",
+        "stand": "Stand",
+        "double": "Double",
+        "split": "Split",
+        "insurance": "Insurance"
+      },
+      "outcome": {
+        "win": "Win",
+        "lose": "Lose",
+        "push": "Push",
+        "blackjack": "Blackjack",
+        "bust": "Bust"
+      },
+      "settlement": {
+        "region": "Round result",
+        "title": "Round settled",
+        "dealerSummary": "Dealer finished on {{ total }}",
+        "announced": "Round settled. Dealer finished on {{ dealerTotal }}. Your outcome: {{ outcomes }}. Net: {{ net }}.",
+        "tableAnnounced": "Round settled. Dealer finished on {{ dealerTotal }}."
+      },
+      "savedPlays": {
+        "cannotApplyNow": "You can only apply a saved bet while the table is accepting bets."
+      },
+      "leave": {
+        "button": "Leave table",
+        "leavingButton": "Leaving table…",
+        "confirmTitle": "Leave the table with a hand in play?",
+        "confirmMessage": "Your active hand will stand automatically and your seat will be released once the round ends.",
+        "confirmAction": "Yes, leave table",
+        "cancel": "Keep playing",
+        "leftTitle": "You left the table",
+        "leftDescription": "Your chips are still in your session. You can take a seat again or cash out from the top bar.",
+        "rejoin": "Sit back down",
+        "leftAnnounced": "You left the Blackjack table.",
+        "leavingAnnounced": "Your hand stood automatically and you will leave once the round finishes."
+      },
+      "errors": {
+        "bankInsufficient": "The course bank cannot cover that bet right now. Try a smaller amount.",
+        "betOutOfLimits": "That amount is outside this table's allowed limits.",
+        "limitReached": "You reached the room limit or the table hit its live connection limit.",
+        "tableStateConflict": "The table state changed and does not allow that action right now."
+      }
     }
   },
   "studentTour": {
@@ -46581,6 +47111,233 @@
         "title": "Any questions left?",
         "body": "Click this icon to ask the assistant how to use the platform. You also have the Help center in the menu. You know the basics now!"
       }
+    }
+  },
+  "studentKeys": {
+    "title": "Student keys",
+    "intro": {
+      "admin": "Lets each student use their own key or plan in challenges with the Assisted mode.",
+      "teacher": "Lets your students use their own key or plan in challenges with the Assisted mode."
+    },
+    "tutorNote": {
+      "admin": "The Socratic tutor never uses student keys: it always answers with the organization's or the teacher's models.",
+      "teacher": "The Socratic tutor never uses student keys: it answers with your key or the organization's."
+    },
+    "main": {
+      "on": "On",
+      "off": "Off",
+      "lockedByAgent": "Off: code agent turned off",
+      "lockedByOrg": "Turned off by the organization"
+    },
+    "fallback": {
+      "legend": "If the student's key does not work",
+      "system": {
+        "label": "Answer with my key or the organization's",
+        "hint": "The student always gets an answer. First your key (if you turned it on in this course), then the organization's."
+      },
+      "student": {
+        "label": "Do not answer: the student has to fix their key",
+        "hint": "Nothing of yours or the organization's is spent."
+      },
+      "warning": {
+        "title": "In this mode, if the student's key fails, there is no AI.",
+        "body": "The assistant does not answer with your key or the organization's: the student continues the challenge without help until they fix their key."
+      }
+    },
+    "notice": {
+      "agentOff": {
+        "title": "The code agent is turned off in the organization",
+        "body": {
+          "admin": "Without it there is no Assisted mode: student keys were turned off and cannot be turned on or changed until you turn the code agent on. The configured providers and models are kept.",
+          "teacher": "Without it there is no Assisted mode, so there are no student keys. The organization's administrator turns it on."
+        },
+        "link": "Go to LLM models"
+      },
+      "orgOff": {
+        "title": "The organization has student keys turned off",
+        "body": "While they stay off, no course can use them. If you need them, ask the organization's administrator."
+      },
+      "off": {
+        "title": {
+          "admin": "Student keys are turned off for the organization",
+          "teacher": "Student keys are turned off in this course"
+        },
+        "body": {
+          "admin": "No student can use their key in the IDE: every turn uses the organization's models. Keys already stored are not deleted and work again if you turn them on.",
+          "teacher": "Your students use your key (if you turned it on) or the organization's. Keys they already stored are not deleted."
+        }
+      }
+    },
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "providers": {
+      "title": "Providers",
+      "hint": {
+        "admin": "Pick one to see and enable its models.",
+        "teacher": "The ones the organization enabled. Pick one to see and enable its models in your course."
+      },
+      "filter": {
+        "enabled": "Enabled only",
+        "all": "All"
+      },
+      "auth": {
+        "apiKey": "API key",
+        "chatgptAccount": "ChatGPT Plus/Pro account"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "count": "{{ enabled }} of {{ total }} models enabled",
+      "empty": {
+        "title": {
+          "admin": "No providers enabled for student keys",
+          "teacher": "No providers enabled in this course"
+        },
+        "body": {
+          "admin": "Choose \"All\" to turn one on.",
+          "teacher": "Choose \"All\" to turn on one of those the organization enabled."
+        }
+      },
+      "columns": {
+        "provider": "Provider",
+        "auth": "Authentication",
+        "state": "Status"
+      },
+      "select": "View models",
+      "selected": "Selected"
+    },
+    "models": {
+      "title": "{{ provider }} models",
+      "hint": {
+        "admin": "Models from the organization's {{ provider }} credentials.",
+        "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
+        "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
+      },
+      "providerState": {
+        "admin": {
+          "on": "Enabled for student keys",
+          "off": "Disabled for student keys"
+        },
+        "teacher": {
+          "on": "Enabled in this course",
+          "off": "Disabled in this course"
+        }
+      },
+      "providerOff": {
+        "admin": "{{ provider }} is disabled for student keys. Its models are not offered to any student even if they are enabled.",
+        "teacher": "{{ provider }} is disabled in this course. Its models are not offered to any student."
+      },
+      "search": {
+        "label": "Search model",
+        "placeholder": "Search in {{ provider }}"
+      },
+      "addFromProviders": "Add models in LLM providers",
+      "add": "Add model",
+      "count": "{{ count }} models",
+      "columns": {
+        "order": "Order",
+        "model": "Model",
+        "retention": "Retention",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "state": {
+        "on": "Enabled",
+        "off": "Disabled"
+      },
+      "toggle": {
+        "on": "Disable {{ model }}",
+        "off": "Enable {{ model }}"
+      },
+      "needsAcceptance": "Accept the retention in Details to enable it.",
+      "lastEnabled": "Keep at least one model enabled or turn off student keys for the course.",
+      "details": "Details",
+      "moveUp": "Move {{ model }} up",
+      "moveDown": "Move {{ model }} down",
+      "noResults": "No model matches \"{{ query }}\"",
+      "clearSearch": "Clear search"
+    },
+    "view": {
+      "group": "View",
+      "list": "List",
+      "listTitle": "Show as list",
+      "cards": "Cards",
+      "cardsTitle": "Show as cards"
+    },
+    "retention": {
+      "title": "Provider retention",
+      "badge": {
+        "none": "No retention",
+        "accepted": "Accepted",
+        "pending": "Not accepted yet"
+      },
+      "text": {
+        "FORCED_NO_STORE": "It does not store or train on what it receives, according to its data policy.",
+        "NOT_VISIBLE_TO_OWNER": "It may store what it receives, but the key's owner cannot see it.",
+        "OWNER_VISIBLE_POSSIBLE": "What it receives may stay visible to the account owner, for example in their history.",
+        "UNKNOWN": "We do not know how it retains it."
+      },
+      "accept": "I accept that this model receives the students' code and questions.",
+      "acceptedByAdmin": "The organization's administrator accepted it."
+    },
+    "probe": {
+      "legend": "How we check that the student's key works",
+      "models": {
+        "label": "Ask for the model list (free)",
+        "hint": "With the student's key we ask the provider which models it can use. It costs nothing."
+      },
+      "chat": {
+        "label": "Send a test message (minimal cost)",
+        "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
+      }
+    },
+    "drawer": {
+      "subtitle": "Model details",
+      "provider": "Provider",
+      "state": "Status",
+      "order": "Order",
+      "orderValue": "{{ position }} of {{ total }}",
+      "close": "Close"
+    },
+    "catalog": {
+      "addTitle": "Add a Codex model",
+      "addSubtitle": "Organization catalog",
+      "idLabel": "Codex model id",
+      "idHint": "Letters, numbers and . _ : - (up to 160). It starts disabled.",
+      "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
+      "duplicate": "{{ model }} is already in the organization's catalog.",
+      "addSubmit": "Add to catalog",
+      "remove": "Remove from catalog",
+      "removeConfirm": {
+        "title": "Remove {{ model }} from the catalog?",
+        "message": "Courses that use it will see it as not valid and their students move to the next model on the list. It cannot be undone.",
+        "confirm": "Remove"
+      }
+    },
+    "toast": {
+      "mainOn": "Student keys turned on.",
+      "mainOff": "Student keys turned off.",
+      "saved": "Changes saved.",
+      "added": "{{ model }} added to the catalog. Accept the retention in Details to enable it.",
+      "removed": "{{ model }} removed from the catalog."
+    },
+    "introMore": {
+      "admin": "Each teacher then decides which providers and models their course uses.",
+      "teacher": "You can only choose among the providers and models the organization enabled."
+    },
+    "info": {
+      "label": "More information"
+    },
+    "providerOff": {
+      "title": "Remove {{ provider }} from the course?",
+      "message": "{{ primary }} students use it as their main key and {{ backup }} as a backup. They will stop using this provider.",
+      "confirm": "Remove"
+    },
+    "errors": {
+      "needOneModel": "The course needs at least one enabled model. Keep another one on or turn student keys off.",
+      "noModels": "The organization has no models enabled for this course.",
+      "modelGone": "That model is no longer available. Refresh the screen."
     }
   }
 }

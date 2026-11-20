@@ -47,6 +47,8 @@ export interface AssistantKeyOverview {
   readonly admittedProviders: readonly AssistantKeyProvider[];
   readonly consentVersion: string;
   readonly keys: readonly AssistantKeyItem[];
+  /** Whether the organization still offers student keys; a missing value is read as `true`. */
+  readonly studentKeysEnabled?: boolean;
 }
 
 /** `POST .../connection-test` answer when the provider accepts the key. */

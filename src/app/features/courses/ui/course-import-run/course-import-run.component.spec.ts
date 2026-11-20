@@ -525,6 +525,54 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
   });
 
+  it('links a pending practical the teacher has to finish to its editor', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(
+      stateOf('incomplete', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'challenge:p1',
+          ref: 'p1',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p1',
+        },
+        {
+          stepKey: 'publish:p1',
+          ref: 'p1',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+        },
+        {
+          stepKey: 'challenge:p2',
+          ref: 'p2',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p2',
+        },
+        {
+          stepKey: 'publish:p2',
+          ref: 'p2',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_STEP_FAILED',
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
+      link => link.getAttribute('href') ?? '',
+    );
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p1'))).toBe(true);
+    expect(textOf()).toContain('courses.import.run.links.practicalEditor');
+    // A code the editor cannot fix gets no editor link.
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p2'))).toBe(false);
+  });
+
   it('lists a practical waiting for its course GitHub in its own group, with a link to the course settings', () => {
     render({ submission: SUBMISSION });
 
@@ -556,6 +604,8 @@ describe('CourseImportRunComponent', () => {
     );
     // The link opens the settings with the integrations section expanded.
     expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings#integrations'))).toBe(true);
+    // The course link asks the course to review the recoveries the roadmap queued for it.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1?recoveryReview=1'))).toBe(true);
     // Its practical waits for GitHub too: it is not reported as a repository that failed.
     expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
     expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');

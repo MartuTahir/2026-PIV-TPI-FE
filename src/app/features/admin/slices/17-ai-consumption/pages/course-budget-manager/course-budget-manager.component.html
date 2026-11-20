@@ -30,7 +30,7 @@
             <p class="meta" role="status">
               {{ 'admin.aiConsumption.credits.budget.notConfiguredNote' | t }}
             </p>
-          } @else {
+          } @else if (!lockedByContributions()) {
             <generic-empty-state
               [title]="'admin.aiConsumption.credits.budget.notConfigured' | t"
               [description]="'admin.aiConsumption.credits.budget.notConfiguredDescription' | t"

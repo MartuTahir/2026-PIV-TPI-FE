@@ -33,6 +33,9 @@ describe('course budget in credits', () => {
     expect(parseCreditsTotal('0050')).toBe('50');
     expect(parseCreditsTotal('12.5x')).toBeNull();
     expect(parseCreditsTotal('200,5')).toBeNull();
+    for (const value of ['1.000.500', '1,000,500', '1 000 500', '1000500'])
+      expect(parseCreditsTotal(value)).toBe('1000500');
+    for (const value of ['1.000,500', '1,000.500']) expect(parseCreditsTotal(value)).toBeNull();
     expect(parseCreditsTotal('99999999999990')).toBeNull();
   });
 

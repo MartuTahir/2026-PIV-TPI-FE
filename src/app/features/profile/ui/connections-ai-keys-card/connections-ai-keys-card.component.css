@@ -2,6 +2,11 @@
   display: grid;
 }
 
+/* The card fills its host, so it matches the height of the card beside it. */
+generic-card {
+  display: grid;
+}
+
 .card {
   display: flex;
   flex-direction: column;

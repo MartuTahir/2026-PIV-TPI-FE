@@ -79,6 +79,8 @@
         [sending]="state.sending()"
         [queued]="state.queued()"
         [failure]="chatFailure()"
+        [failureDetail]="state.failureDetail()"
+        [policyMessageKey]="state.policyMessageKey()"
         [canRetry]="state.canRetry()"
         [canSend]="state.canSend()"
         [counter]="counter()"
@@ -98,7 +100,7 @@
         [creditsLink]="creditsLink()"
         [conversationId]="conversationId()"
         [conversationTitle]="currentConversation()?.title ?? ''"
-        [historyCount]="conversations().length + 1"
+        [historyCount]="conversations().length"
         [historyOpen]="historyOpen()"
         [conversationBusy]="conversationBusy()"
         [conversationFailed]="conversationFailed()"
@@ -108,7 +110,7 @@
         (send)="send()"
         (retry)="retry()"
         (undo)="undoSend()"
-        (openHistory)="historyOpen.set(true)"
+        (openHistory)="openHistory()"
         (newConversation)="newConversation()"
         (renameConversation)="openRename()"
         (deleteConversation)="askDeleteConversation()"
@@ -132,7 +134,8 @@
     <app-notebook-history
       [conversations]="conversations()"
       [activeId]="conversationId()"
-      [disabled]="conversationBusy() || state.sending()"
+      [disabled]="conversationBusy() || state.sending() || pinBusy()"
+      [pinFailed]="pinFailed()"
       (pick)="pickFromHistory($event)"
       (request)="onHistoryRequest($event)"
     />
@@ -140,7 +143,7 @@
 
   <app-notebook-settings-drawer
     [(open)]="settingsOpen"
-    [profile]="profileRef.value()"
+    [profile]="profile()"
     [profileFailed]="profileRef.error() !== undefined"
     [inConversation]="conversationId() !== ''"
     [saving]="settingsBusy()"
@@ -175,6 +178,13 @@
     [busy]="noteBusy()"
     [failure]="noteFailure()"
     (saved)="saveNote($event)"
+  />
+
+  <app-notebook-source-text-modal
+    [(open)]="textOpen"
+    [text]="textRead()"
+    [loading]="textLoading()"
+    [failed]="textFailed()"
   />
 
   <generic-modal
