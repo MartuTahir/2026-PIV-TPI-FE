@@ -46613,6 +46613,98 @@
       "roulettePlaceBets": "Façam suas apostas",
       "rouletteNoMoreBets": "Não vai mais",
       "fallbackNotice": "Visualização 2D ativa porque WebGL não está disponível neste navegador."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Verde",
+        "red": "Vermelho",
+        "black": "Preto"
+      },
+      "wheel": {
+        "spinning": "Girando a roleta…"
+      },
+      "croupier": {
+        "resultReady": "Número sorteado",
+        "sessionEnded": "Sessão encerrada"
+      },
+      "window": {
+        "timerLabel": "Tempo restante para apostar",
+        "restartedNoBets": "Passaram 30 segundos sem apostas. Abrindo nova janela: façam suas apostas."
+      },
+      "history": {
+        "label": "Últimos números sorteados",
+        "title": "Últimos 10:",
+        "empty": "Você ainda não girou nesta sessão.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Mesa de apostas da roleta",
+        "gridLabel": "Casas da roleta europeia",
+        "totalBet": "Total apostado",
+        "availableChips": "Fichas disponíveis",
+        "limitsLine": "Aposta: {{ min }} a {{ max }} fichas",
+        "twoToOne": "2:1",
+        "dozen1": "1ª 12 (1–12)",
+        "dozen2": "2ª 12 (13–24)",
+        "dozen3": "3ª 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "PAR",
+        "oddShort": "ÍMPAR",
+        "redShort": "VERMELHO",
+        "blackShort": "PRETO",
+        "straightName": "Pleno {{ n }}",
+        "dozenName": "Dúzia {{ n }}",
+        "columnName": "Coluna {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, sem fichas",
+        "cellAriaDisabled": "{{ name }}, desabilitado nesta sala",
+        "payoutTooltip": "Paga {{ payout }} para 1",
+        "payoutWithCapTooltip": "Paga {{ payout }} para 1 · Limite {{ cap }}",
+        "disabledTooltip": "Esse tipo de aposta não está habilitado nesta sala.",
+        "removeHint": "Clique esquerdo adiciona uma ficha; clique direito ou modo «Remover» retira uma ficha."
+      },
+      "controls": {
+        "chipRack": "Seletor de valor de ficha",
+        "chipAria": "Ficha de {{ chips }}",
+        "modeLabel": "Modo de clique na mesa",
+        "modePlace": "Apostar",
+        "modeRemove": "Remover"
+      },
+      "actions": {
+        "spin": "Girar",
+        "spinning": "Girando…",
+        "clear": "Limpar",
+        "repeat": "Repetir última",
+        "double": "Dobrar"
+      },
+      "validation": {
+        "empty": "Coloque pelo menos uma ficha na mesa para girar.",
+        "typeDisabled": "Esse tipo de aposta não está habilitado nesta sala.",
+        "invalidSelection": "A casa escolhida não é válida para esse tipo de aposta.",
+        "belowMinBet": "Cada aposta deve ser de pelo menos {{ min }}.",
+        "aboveTypeCap": "Essa aposta ultrapassa o limite máximo para o tipo.",
+        "aboveSpinCap": "O total ultrapassa o máximo de {{ max }} por giro.",
+        "insufficientChips": "Suas {{ chips }} não cobrem essa aposta.",
+        "maxBetsReached": "Você pode colocar até {{ max }} apostas diferentes por giro."
+      },
+      "notices": {
+        "lockedDuringSpin": "Aguarde o giro atual terminar antes de alterar suas apostas.",
+        "savedPlayCannotApply": "Não foi possível aplicar «{{ name }}»: {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "Não vai mais! Girando a roleta.",
+        "boardCleared": "Mesa limpa.",
+        "lastRepeated": "Sua última jogada foi repetida.",
+        "boardDoubled": "Todas as apostas foram dobradas.",
+        "savedPlayApplied": "Jogada «{{ name }}» aplicada e pronta para girar.",
+        "resultWon": "Saiu {{ number }} {{ color }}. Você ganhou {{ chips }}.",
+        "resultLost": "Saiu {{ number }} {{ color }}. Você perdeu {{ chips }}.",
+        "resultPush": "Saiu {{ number }} {{ color }}. Você recuperou sua aposta."
+      },
+      "errors": {
+        "bankInsufficient": "A banca da sala não cobre o pagamento máximo desta jogada. Tente diminuir o valor apostado."
+      }
     }
   },
   "studentTour": {

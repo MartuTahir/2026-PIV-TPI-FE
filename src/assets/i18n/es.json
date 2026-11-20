@@ -46614,6 +46614,98 @@
       "roulettePlaceBets": "Hagan sus apuestas",
       "rouletteNoMoreBets": "No va más",
       "fallbackNotice": "Vista 2D activa porque WebGL no está disponible en este navegador."
+    },
+    "roulette": {
+      "colors": {
+        "green": "Verde",
+        "red": "Rojo",
+        "black": "Negro"
+      },
+      "wheel": {
+        "spinning": "Girando la ruleta…"
+      },
+      "croupier": {
+        "resultReady": "Número premiado",
+        "sessionEnded": "Sesión finalizada"
+      },
+      "window": {
+        "timerLabel": "Tiempo restante para apostar",
+        "restartedNoBets": "Pasaron 30 segundos sin apuestas. Abrimos una nueva ventana: hagan sus apuestas."
+      },
+      "history": {
+        "label": "Últimos números salidos",
+        "title": "Últimos 10:",
+        "empty": "Todavía no giraste en esta sesión.",
+        "itemAria": "{{ number }} {{ color }}"
+      },
+      "board": {
+        "region": "Paño de apuestas de ruleta",
+        "gridLabel": "Casilleros de la ruleta europea",
+        "totalBet": "Total apostado",
+        "availableChips": "Fichas disponibles",
+        "limitsLine": "Apuesta: {{ min }} a {{ max }} fichas",
+        "twoToOne": "2:1",
+        "dozen1": "1ª 12 (1–12)",
+        "dozen2": "2ª 12 (13–24)",
+        "dozen3": "3ª 12 (25–36)",
+        "lowShort": "1–18",
+        "highShort": "19–36",
+        "evenShort": "PAR",
+        "oddShort": "IMPAR",
+        "redShort": "ROJO",
+        "blackShort": "NEGRO",
+        "straightName": "Pleno {{ n }}",
+        "dozenName": "Docena {{ n }}",
+        "columnName": "Columna {{ n }}",
+        "cellAriaWithBet": "{{ name }}, {{ chips }}",
+        "cellAriaEmpty": "{{ name }}, sin fichas",
+        "cellAriaDisabled": "{{ name }}, no habilitado en esta sala",
+        "payoutTooltip": "Paga {{ payout }} a 1",
+        "payoutWithCapTooltip": "Paga {{ payout }} a 1 · Tope {{ cap }}",
+        "disabledTooltip": "Este tipo de apuesta no está habilitado en la sala.",
+        "removeHint": "Clic izquierdo agrega una ficha; clic derecho o modo «Quitar» saca una ficha."
+      },
+      "controls": {
+        "chipRack": "Selector de valor de ficha",
+        "chipAria": "Ficha de {{ chips }}",
+        "modeLabel": "Modo de interacción del paño",
+        "modePlace": "Apostar",
+        "modeRemove": "Quitar"
+      },
+      "actions": {
+        "spin": "Girar",
+        "spinning": "Girando…",
+        "clear": "Limpiar",
+        "repeat": "Repetir última",
+        "double": "Doblar"
+      },
+      "validation": {
+        "empty": "Colocá al menos una ficha en el paño para girar.",
+        "typeDisabled": "Ese tipo de apuesta no está habilitado en esta sala.",
+        "invalidSelection": "La casilla elegida no es válida para ese tipo de apuesta.",
+        "belowMinBet": "Cada apuesta debe ser de al menos {{ min }}.",
+        "aboveTypeCap": "Superaste el tope máximo permitido para ese tipo de apuesta.",
+        "aboveSpinCap": "El total supera el máximo de {{ max }} por giro.",
+        "insufficientChips": "No te alcanzan tus {{ chips }} para sumar esa apuesta.",
+        "maxBetsReached": "Podés colocar hasta {{ max }} apuestas distintas por giro."
+      },
+      "notices": {
+        "lockedDuringSpin": "Esperá a que termine el giro actual antes de cambiar tus apuestas.",
+        "savedPlayCannotApply": "No se pudo aplicar «{{ name }}»: {{ reason }}"
+      },
+      "announcements": {
+        "noMoreBets": "¡No va más! Girando la ruleta.",
+        "boardCleared": "Paño limpiado.",
+        "lastRepeated": "Se repitió tu última jugada.",
+        "boardDoubled": "Se doblaron todas tus apuestas.",
+        "savedPlayApplied": "Jugada «{{ name }}» aplicada y lista para girar.",
+        "resultWon": "Salió {{ number }} {{ color }}. Ganaste {{ chips }}.",
+        "resultLost": "Salió {{ number }} {{ color }}. Perdiste {{ chips }}.",
+        "resultPush": "Salió {{ number }} {{ color }}. Recuperaste tu apuesta."
+      },
+      "errors": {
+        "bankInsufficient": "La banca de la sala no alcanza para cubrir el pago máximo de esta jugada. Probá bajar el monto apostado."
+      }
     }
   },
   "studentTour": {
