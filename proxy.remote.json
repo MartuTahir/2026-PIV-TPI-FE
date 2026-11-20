@@ -3,6 +3,6 @@
     "target": "https://aulaquest.marketplace-utn.tech",
     "secure": true,
     "changeOrigin": true,
-    "cookieDomainRewrite": { "*": "" }
+    "cookieDomainRewrite": {"*": ""}
   }
 }
