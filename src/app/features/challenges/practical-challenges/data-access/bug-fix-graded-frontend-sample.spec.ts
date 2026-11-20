@@ -102,6 +102,16 @@ describe('fitSampleToComposition', () => {
       expect(grading).toContain('- tests/hidden/bug-fix.test.ts');
       expect(grading).not.toContain('helpers.ts');
     });
+
+    // Issue 2026-P4-BE/tpi-practical-challenge#656: without the map the Sandbox reads the Vitest file
+    // of the frontend suite with the Java syntax of java21-junit and refuses the draft.
+    it('maps every suite to the component whose folder holds its tests', () => {
+      const grading = gradingOf(fitSampleToComposition(DRAFT, sample));
+
+      expect(grading).toMatch(
+        /\nsuite_to_component:\n {2}boundary: api\n {2}rules: api\n {2}frontend: web\n$/,
+      );
+    });
   });
 
   describe('when the evaluation leaves out a frontend that has a stack', () => {
@@ -129,7 +139,10 @@ describe('fitSampleToComposition', () => {
     it('adds no frontend suite, so the grading file agrees with the evaluation', () => {
       const grading = gradingOf(fitSampleToComposition(backendOnly, sample));
 
-      expect(grading).toBe(gradingOf(sample));
+      // The suites are the sample's; only the map of their component is added, as the backend writes it.
+      expect(grading).toBe(
+        `${gradingOf(sample)}suite_to_component:\n  boundary: api\n  rules: api\n`,
+      );
       expect(grading).not.toContain('- id: frontend');
     });
   });

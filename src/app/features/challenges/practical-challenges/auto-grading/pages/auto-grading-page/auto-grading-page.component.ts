@@ -48,6 +48,7 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { syncSuiteToComponent } from '../../data-access/suite-to-component';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -513,7 +514,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         previousYaml = yaml;
         // The text the tab opens with is validated too, so the Sandbox line is there from the start.
         if (yaml !== null) {
-          untracked(() => this.store.gradingYamlChanged(yaml));
+          untracked(() => this.store.gradingYamlChanged(this.validatedText(yaml)));
         }
         return;
       }
@@ -529,7 +530,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
           });
         }
         // Read-only: the Sandbox validation of the current text never rewrites it (HU-8.3-T9).
-        untracked(() => this.store.gradingYamlChanged(yaml));
+        untracked(() => this.store.gradingYamlChanged(this.validatedText(yaml)));
       }
     });
 
@@ -858,6 +859,17 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }
   }
 
+  /**
+   * The text the Sandbox validates: the file with the suite map the backend derives when it saves,
+   * so a composed challenge is judged as it will be stored (a Vitest suite of a frontend under a
+   * Java profile is read with its own syntax only when the map names it). Never rewrites the draft.
+   * @param yaml the current `grading.yml` text
+   * @returns the text to validate
+   */
+  private validatedText(yaml: string | null): string | null {
+    return yaml === null ? null : syncSuiteToComponent(yaml, untracked(this.testFiles));
+  }
+
   private applyGradingYaml(yaml: string | null): void {
     this.store.applyGradingYaml(yaml);
     this.writtenSuites = suitesOf(this.store.cards(), this.store.retiredIds());
@@ -880,7 +892,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const current = this.gradingYaml();
     let compiled: string;
     if (current !== null && current.trim() !== '') {
-      compiled = patchCardsAndRetiredIds(current, cards, retiredIds);
+      // A composed challenge keeps its suite map in step with the cards: the Sandbox refuses a map
+      // that misses a new suite or names a removed one.
+      compiled = syncSuiteToComponent(
+        patchCardsAndRetiredIds(current, cards, retiredIds),
+        this.testFiles(),
+      );
     } else if (profileId) {
       compiled = compileGradingYaml({
         profileId,

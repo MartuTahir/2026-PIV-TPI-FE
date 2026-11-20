@@ -1,3 +1,5 @@
+import { syncSuiteToComponent } from '../auto-grading/data-access/suite-to-component';
+
 import {
   componentRootPrefix,
   draftComponents,
@@ -46,6 +48,8 @@ const isJavaProjectFile = (path: string): boolean =>
  * - The grading file gets a frontend suite next to the sample's own suites only when the frontend is graded: it has a
  *   stack of its own and the evaluation selects it. A frontend the evaluation leaves out keeps its files and gets no
  *   suite, because a suite for a component the evaluation does not select would grade nothing.
+ * - The grading file gets the `suite_to_component` map its folders give, as the backend writes it on save: the Sandbox
+ *   only reads the Vitest file of the frontend suite with its own syntax when the map names that suite.
  *
  * A draft without a composition gets the sample unchanged.
  *
@@ -87,10 +91,17 @@ export function fitSampleToComposition(
     return { ...file };
   });
   const fittedPaths = new Set(fitted.map(file => file.path));
-  return [
+  const result = [
     ...fitted,
     ...kept.filter(file => !fittedPaths.has(file.path)).map(file => ({ ...file })),
   ];
+  // The grading file of the sample knows nothing of components: without the map the Sandbox reads
+  // the frontend suite with the Java syntax of the profile and refuses its Vitest file.
+  return result.map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: syncSuiteToComponent(file.content, result) }
+      : file,
+  );
 }
 
 /**
