@@ -625,6 +625,18 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
   });
 
+  it('shows the five-step form skeleton while the roadmap loads', () => {
+    store.roadmapStatus.set('loading');
+    fixture.detectChanges();
+
+    // The shipped child is an unknown element here, so its bound inputs are plain properties.
+    const skeleton = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { steps?: number }
+    >('app-form-skeleton');
+    expect(skeleton).not.toBeNull();
+    expect(skeleton?.steps).toBe(5);
+  });
+
   it('names the node in the review banner, since the page title only says it is an edit', () => {
     expect(page.pageTitle()).not.toBe(page.nodeName());
     expect(page.reviewShowsName()).toBe(true);

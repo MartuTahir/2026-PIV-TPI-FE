@@ -43,7 +43,9 @@
 
   <!-- While it loads, the placeholder draws the strip and the card of the form. -->
   @if (loading()) {
-    <app-form-steps-skeleton actions />
+    <app-form-steps-skeleton actions [count]="2" />
+  }
+  @if (loading()) {
     <app-form-skeleton layout="form" showActions [label]="'challengeNodeCreate.loading' | t" />
   } @else {
     @if (!canWrite()) {
