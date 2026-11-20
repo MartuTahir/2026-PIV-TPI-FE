@@ -5,7 +5,8 @@
 }
 
 /* Figma 2.11a: the three ways to add are equal buttons across the panel, the open one filled.
-   The kit draws its tab strip as underlined tabs; this restyles its buttons. */
+   The kit draws its tab strip as underlined tabs; this restyles its buttons.
+   ui-review: UI-004; pending ui-kit#570. */
 .add-panel generic-tabs ::ng-deep .tpi-tabs {
   display: grid;
   grid-auto-columns: 1fr;

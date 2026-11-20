@@ -159,6 +159,7 @@
   width: 100%;
 }
 
+/* ui-review: UI-004; the options share the width and the chosen one is primary, pending ui-kit#571. */
 :host-context(.add-write) .mode-group ::ng-deep .tpi-seg {
   display: grid;
   grid-auto-columns: 1fr;
