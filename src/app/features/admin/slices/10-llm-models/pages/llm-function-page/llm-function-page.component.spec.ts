@@ -206,6 +206,15 @@ describe('LlmFunctionPageComponent', () => {
     expect(harness.routeNativeElement?.querySelector('app-notebook-settings-panel')).toBeTruthy();
   });
 
+  it('fallsBackToSettingsWhenTheNotebookTabIsAskedOnAnotherFunction', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=notebook');
+    harness.detectChanges();
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
+    expect(page.activeTab()).toBe('settings');
+    expect(harness.routeNativeElement?.querySelector('app-notebook-settings-panel')).toBeNull();
+  });
+
   it('asksBeforeLeavingWithUnsavedNotebookEdits', async () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/agent?tab=notebook');
     harness.detectChanges();

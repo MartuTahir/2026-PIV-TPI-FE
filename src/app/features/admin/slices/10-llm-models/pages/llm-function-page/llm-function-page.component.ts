@@ -515,7 +515,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       // `models` and `policy` were two tabs before, and `courses` is now a section of the first
       // one: their old links land on Configuración (the courses one scrolls to its section).
       const tab = params.get('tab') ?? 'settings';
-      this.activeTab.set(tab === 'history' || tab === 'notebook' ? tab : 'settings');
+      // `notebook` exists only on the course agent; a link to it on another function would
+      // leave the page blank, so it lands on Configuración like the other unknown tabs.
+      const notebook = tab === 'notebook' && this.hasNotebookTab();
+      this.activeTab.set(tab === 'history' || notebook ? tab : 'settings');
       if (tab === 'courses') this.pendingScroll.set(true);
       if (this.hasCourseSection()) this.catalog.ensureLoaded();
     });
