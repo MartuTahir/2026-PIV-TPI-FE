@@ -39856,7 +39856,11 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Code agent",
+        "agent": "My notebook",
         "other": "AI use"
+      },
+      "teacherUsage": {
+        "agent": "Notebook"
       },
       "received": "Credits received",
       "other": "Movement",

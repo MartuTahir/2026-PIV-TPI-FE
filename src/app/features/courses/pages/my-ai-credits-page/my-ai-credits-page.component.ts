@@ -58,7 +58,7 @@ export const RANGE_APPLY_DELAY_MS = 400;
 
 /**
  * "Mis créditos de IA" (G03 LF5): what the student has, used and received, a chart of what they
- * used them on (Tutor and Agente de código, from `usage_by_category`, never added up from the
+ * used them on (from `usage_by_category`, never added up from the
  * history) and their movements, simple. Credits are cosmetic: with 0 the screen says "0" and
  * nothing more, no warning nor blocked state. Reservations, debt, quality, tokens and USD stay out.
  *
