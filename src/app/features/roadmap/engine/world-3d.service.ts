@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
 import { ClickDestinationMarker } from './click-destination-marker';
+import { InteractionMarker } from './interaction-marker';
+import type { WorldInteractionTarget } from '../domain/world-interaction';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -955,6 +957,9 @@ export class World3dService {
   } | null = null;
   private talkingNpc: NpcController | ProfessorNpcController | null = null;
   private clickMarker: ClickDestinationMarker | null = null;
+  private interactionMarker: InteractionMarker | null = null;
+  private interactionTarget: WorldInteractionTarget | null = null;
+  private readonly interactionBuildings = new Map<string, THREE.Object3D>();
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -2980,6 +2985,7 @@ export class World3dService {
       this.sx * 1.1 * castleScale,
       castleScale,
     );
+    this.interactionBuildings.set('castle', castleObject);
     if (cyber) architecturePlacements.push({ model: layout.castle.model, object: castleObject });
     const [ccx, ccz] = this.ax(layout.castle.q, layout.castle.r);
     this.castleXZ = { x: ccx, z: ccz };
@@ -3015,7 +3021,10 @@ export class World3dService {
       g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
-      if (m.moduleId.startsWith('__market')) chestMarket ??= m;
+      if (m.moduleId.startsWith('__market')) {
+        chestMarket ??= m;
+        this.interactionBuildings.set(m.moduleId, g);
+      }
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
@@ -4031,6 +4040,44 @@ export class World3dService {
     this.npcArrow.until = this.clock.elapsedTime + NPC_HIGHLIGHT_SECONDS;
     this.npcArrow.mesh.visible = true;
     return true;
+  }
+
+  /** Select the same nearby destination that the page offers in its interaction prompt. */
+  setInteractionTarget(target: WorldInteractionTarget | null): void {
+    this.interactionTarget = target;
+    this.updateInteractionMarker(0);
+  }
+
+  private updateInteractionMarker(t: number): void {
+    const target = this.interactionTarget;
+    let object: THREE.Object3D | null = null;
+    if (target) {
+      switch (target.kind) {
+        case 'npc':
+          object = this.npcs.find(n => n.spot.moduleId === target.id)?.ctl.root ?? null;
+          break;
+        case 'tower':
+        case 'attachment':
+          object = this.nodeSpots.get(target.id)?.model ?? null;
+          break;
+        case 'market':
+          object = this.interactionBuildings.get(target.id) ?? null;
+          break;
+        case 'castle':
+          object = this.interactionBuildings.get('castle') ?? null;
+          break;
+        case 'portal':
+          object = this.portals.get(target.id)?.group ?? null;
+          break;
+        case 'chest':
+          object = this.rewardChest?.model ?? null;
+          break;
+      }
+    }
+    if (!object && !this.interactionMarker) return;
+    this.interactionMarker ??= new InteractionMarker(this.scene);
+    this.interactionMarker.setTarget(object);
+    this.interactionMarker.update(t, this.effectsOn && !this.reducedMotion);
   }
 
   /**
@@ -5110,6 +5157,8 @@ export class World3dService {
 
       // Unlock celebration ring (magenta pulse over a just-unlocked node)
       this.updateUnlockCelebration(dt);
+
+      this.updateInteractionMarker(t);
 
       this.renderer?.render(this.scene, cam);
     };
@@ -7709,6 +7758,10 @@ export class World3dService {
     this.talkingNpc = null;
     this.clickMarker?.dispose();
     this.clickMarker = null;
+    this.interactionMarker?.dispose();
+    this.interactionMarker = null;
+    this.interactionTarget = null;
+    this.interactionBuildings.clear();
 
     this.scene.clear();
     this.tabletopBg?.dispose();

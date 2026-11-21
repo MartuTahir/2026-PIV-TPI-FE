@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const LIFETIME = 0.7;
+const LIFETIME = 1.5;
 
 /** Cross-sections keep the arrowhead sharp while giving the long face enough segments to bend. */
 function arrowRibbon(): THREE.BufferGeometry {
@@ -163,10 +163,10 @@ export class ClickDestinationMarker {
       return;
     }
     if (animate) {
-      const inward = 1 - Math.pow(1 - progress, 3);
+      const inward = progress * progress;
       this.paint(inward);
       this.mesh.material.forEach(m => {
-        m.opacity = 1 - Math.max(0, progress - 0.5) * 2;
+        m.opacity = 1 - Math.max(0, progress - 0.7) / 0.3;
       });
     }
   }
@@ -175,7 +175,7 @@ export class ClickDestinationMarker {
     const radius = 0.95 - 0.57 * inward,
       height = 0.72 - 0.32 * inward;
     const bend = 1.1 + 0.4 * inward,
-      tip = 0.18 - 0.165 * inward;
+      tip = 0.45 - 0.43 * inward;
     for (let i = 0; i < this.positions.count; i++) {
       const dx = this.directions[i * 2],
         dz = this.directions[i * 2 + 1];

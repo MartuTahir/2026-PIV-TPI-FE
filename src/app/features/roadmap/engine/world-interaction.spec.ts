@@ -6,6 +6,7 @@ import { World3dService } from './world-3d.service';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { LoggerService } from '../../../core/logger/logger.service';
+import type { WorldInteractionTarget } from '../domain/world-interaction';
 
 interface InteractionState {
   scene: THREE.Scene;
@@ -13,6 +14,14 @@ interface InteractionState {
   controlsBlocked: boolean;
   walk: Set<string>;
   colliders: [];
+  npcs: { spot: { moduleId: string }; ctl: { root: THREE.Group } }[];
+  nodeSpots: Map<string, { model: THREE.Object3D }>;
+  setInteractionTarget?: (target: WorldInteractionTarget | null) => void;
+  interactionMarker?: {
+    group: THREE.Group;
+    update(t: number, animate: boolean): void;
+    dispose(): void;
+  };
   nearNpc: { spot: { moduleId: string }; ctl: { root: THREE.Group; startTalk(): void } };
   callbacks: { onNearNpc: ReturnType<typeof vi.fn> };
   charController: {
@@ -66,6 +75,52 @@ function setup(): { world: World3dService; state: InteractionState } {
 describe('world click feedback and NPC priority', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('shows the selected interaction above the NPC independently of the red movement marker', () => {
+    const { state } = setup();
+    const canvas = document.createElement('canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 800,
+      height: 600,
+    } as DOMRect);
+    state.moveToScreenPoint(400, 300, canvas);
+    const click = state.clickMarker!;
+    const npc = new THREE.Group();
+    const model = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 1.5, 0.5),
+      new THREE.MeshBasicMaterial(),
+    );
+    npc.add(model);
+    npc.position.set(2, 3, 4);
+    state.scene.add(npc);
+    state.npcs = [{ spot: { moduleId: 'teacher' }, ctl: { root: npc } }];
+    state.nodeSpots.set('building', { model });
+    expect(typeof state.setInteractionTarget).toBe('function');
+    state.setInteractionTarget!({ kind: 'npc', id: 'teacher' });
+    const marker = state.interactionMarker!;
+    marker.update(0, false);
+    expect(marker.group.visible).toBe(true);
+    expect(marker.group.position.x).toBe(2);
+    expect(marker.group.position.y).toBeGreaterThan(3.75);
+    const y = marker.group.position.y;
+    npc.position.set(3, 4, 5);
+    marker.update(1, false);
+    expect(marker.group.position.x).toBe(3);
+    expect(marker.group.position.y).toBeCloseTo(y + 1);
+    marker.update(2, false);
+    expect(marker.group.position.y).toBeCloseTo(y + 1);
+    expect(state.clickMarker).toBe(click);
+    expect(click.mesh.visible).toBe(true);
+    state.setInteractionTarget!(null);
+    expect(marker.group.visible).toBe(false);
+    expect(click.mesh.visible).toBe(true);
+    marker.dispose();
+    click.dispose();
+    model.geometry.dispose();
+    model.material.dispose();
+  });
+
   it('marks the clicked ground point briefly, reuses the marker and stays still with reduced motion', () => {
     const { state } = setup();
     const canvas = document.createElement('canvas');
@@ -85,7 +140,7 @@ describe('world click feedback and NPC priority', () => {
     const positions = marker!.mesh.geometry.getAttribute('position').array.slice();
     marker!.update(0.2, false);
     expect(marker!.mesh.geometry.getAttribute('position').array).toEqual(positions);
-    marker!.update(1, false);
+    marker!.update(1.6, false);
     expect(marker!.mesh.visible).toBe(false);
     state.moveToScreenPoint(500, 300, canvas);
     expect(state.clickMarker).toBe(marker);

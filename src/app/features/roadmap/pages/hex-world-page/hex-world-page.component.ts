@@ -1583,6 +1583,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => {
+      const target = this.interactionTarget();
+      const hidden =
+        this.loading() ||
+        this.controlsLocked() ||
+        this.talk() !== null ||
+        this.reading() !== null ||
+        this.challenge() !== null ||
+        this.feedback() !== null ||
+        this.inShop() ||
+        this.celebrationBanner() !== null;
+      this.world3d.setInteractionTarget?.(hidden ? null : target);
+    });
     effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,

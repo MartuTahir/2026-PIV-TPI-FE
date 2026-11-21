@@ -3,6 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { ClickDestinationMarker } from './click-destination-marker';
 
 describe('volumetric movement click marker', () => {
+  it('leaves room between the arrows and keeps the effect visible for one and a half seconds', () => {
+    const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
+    marker.show(0, 0, 0);
+    const position = marker.mesh.geometry.getAttribute('position');
+    const count = marker.mesh.geometry.groups[0].count / 4;
+    const innerRadius = (): number =>
+      Math.min(...Array.from({ length: count }, (_, i) => position.getZ(i)));
+    expect(innerRadius()).toBeGreaterThan(0.35);
+    marker.update(0.8, true);
+    expect(marker.mesh.visible).toBe(true);
+    expect(innerRadius()).toBeGreaterThan(0.25);
+    marker.update(1.1, true);
+    expect(marker.mesh.material[0].opacity).toBeGreaterThan(0.7);
+    marker.update(1.49, true);
+    expect(marker.mesh.visible).toBe(true);
+    marker.update(1.5, true);
+    expect(marker.mesh.visible).toBe(false);
+    marker.dispose();
+  });
+
   it('has a continuous curved face and bends further as it is pulled into the click', () => {
     const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
     marker.show(0, 0, 0);
@@ -12,7 +32,7 @@ describe('volumetric movement click marker', () => {
     const slopes = new Set(Array.from({ length: count }, (_, i) => normal.getY(i).toFixed(2)));
     expect(slopes.size).toBeGreaterThan(6);
     const before = normal.array.slice();
-    marker.update(0.3, true);
+    marker.update(0.8, true);
     expect(Array.from(normal.array).some((n, i) => Math.abs(n - before[i]) > 0.03)).toBe(true);
     marker.dispose();
   });
@@ -70,7 +90,7 @@ describe('volumetric movement click marker', () => {
       };
     };
     const before = extent();
-    marker.update(0.35, true);
+    marker.update(0.8, true);
     const after = extent();
     expect(after.distance).toBeLessThan(before.distance - 0.1);
     expect(after.width).toBeCloseTo(before.width);
@@ -88,7 +108,7 @@ describe('volumetric movement click marker', () => {
     const initial = position.array.slice();
     marker.update(10.3, false);
     expect(position.array).toEqual(initial);
-    marker.update(11, false);
+    marker.update(11.6, false);
     expect(marker.mesh.visible).toBe(false);
     marker.show(4, 6, 12);
     expect(scene.children).toEqual([marker.mesh]);

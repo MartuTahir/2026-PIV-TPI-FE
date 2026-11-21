@@ -1418,6 +1418,7 @@ describe('PlayComponent', () => {
 
   it('interacts with a wandering professor NPC and displays a random dialogue line', async () => {
     const mockWorld3d = {
+      setInteractionTarget: vi.fn(),
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
       setRewardChestAvailable: vi.fn(),
@@ -1521,6 +1522,11 @@ describe('PlayComponent', () => {
 
     expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
 
+    expect(mockWorld3d.setInteractionTarget).toHaveBeenLastCalledWith({
+      kind: 'npc',
+      id: profSpot.moduleId,
+    });
+
     callbacks.onNearNpc(null);
     fixture.detectChanges();
     expect(el.querySelector('.npc-prompt')).toBeNull();
@@ -1531,6 +1537,7 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Carlos Gómez');
+    expect(mockWorld3d.setInteractionTarget).toHaveBeenLastCalledWith(null);
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain(
