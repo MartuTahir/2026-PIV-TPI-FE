@@ -7524,7 +7524,8 @@
         "agent.draft": {
           "label": "Escritura",
           "description": "Crear borradores ocultos. Nada se publica ni se edita sin que lo revises."
-        }
+        },
+        "hint": "«Escritura» solo crea borradores ocultos: nunca publica, edita ni borra nada."
       },
       "dialog": {
         "title": "Crear token para agente",
@@ -7575,6 +7576,181 @@
         "ineligible": "Tu cuenta no puede crear tokens de agente.",
         "limit": "Llegaste al máximo de tokens activos. Revocá alguno para crear otro.",
         "unknown": "No se pudo crear el token. Revisá los datos e intentá de nuevo."
+      },
+      "tabs": {
+        "label": "Secciones de acceso para agentes",
+        "tokens": "Tokens",
+        "connect": "Conectar agente",
+        "tools": "Herramientas"
+      },
+      "install": {
+        "intro": {
+          "title": "Cómo funciona",
+          "short": {
+            "reads": "Lee tus cursos, preguntas y rúbricas",
+            "drafts": "Crea borradores ocultos",
+            "never": "Nunca publica ni ve a tus alumnos"
+          },
+          "server": "Dirección del servidor"
+        },
+        "security": {
+          "title": "Tu token es como tu contraseña",
+          "short": "Se ve una sola vez: no lo pegues en chats ni repositorios."
+        },
+        "pick": {
+          "title": "Tu equipo",
+          "os": "Sistema operativo",
+          "client": "Herramienta"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "No probado",
+        "untested": "No probado por el equipo",
+        "untestedNote": "Todavía no probamos esta herramienta con AulaQuest. Los pasos siguen su documentación oficial: si algo no coincide, avisanos.",
+        "showing": "Mostrando los pasos para {{ client }} en {{ os }}.",
+        "steps": {
+          "title": "Pasos para {{ client }} en {{ os }}",
+          "requirements": {
+            "title": "Revisá los requisitos",
+            "http": "Tené {{ client }} instalado y actualizado. No hace falta instalar nada más: {{ client }} se conecta directo al servidor de AulaQuest.",
+            "powershell": "Los comandos son para PowerShell, no para el Símbolo del sistema."
+          },
+          "token": {
+            "title": "Creá un token",
+            "text": "Marcá Lectura y, si querés que el agente prepare borradores, también Escritura: las herramientas de borrador necesitan los dos permisos. Copiá el token apenas aparece."
+          },
+          "save": {
+            "title": "Cargá el token sin dejarlo en el historial",
+            "prompt": "Pegá tu token",
+            "unix": "Pegá el token y apretá Enter: no se ve en pantalla y no queda en el historial. Vale para esta terminal; si abrís otra, repetilo.",
+            "fish": "Si usás fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Pegá el token y apretá Enter: no se ve en pantalla y el historial guarda solo el nombre de la variable. Vale para esta ventana de PowerShell.",
+            "persistTitle": "Para no repetirlo en cada terminal",
+            "persistUnix": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo en un archivo que solo vos podés leer y cargalo desde {{ file }}:",
+            "persistWindows": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo como variable de tu usuario de Windows (queda en texto plano, como cualquier variable de entorno) y volvé a abrir {{ client }}:"
+          },
+          "register": {
+            "title": "Registrá el servidor",
+            "claudeCode": "Claude Code guarda el token en {{ file }}, en texto plano: no compartas ese archivo.",
+            "codex": "Codex guarda solo el nombre de la variable, nunca el token. Por eso TPI_MCP_TOKEN tiene que existir en la terminal donde abrís codex: si falta, se conecta sin token y el servidor lo rechaza.",
+            "gemini": "Gemini CLI guarda el token en {{ file }}, en texto plano. Google lo reemplazó por Antigravity CLI: si ya te pasaste, el comando puede ser distinto.",
+            "opencodeEdit": "Después abrí {{ file }} y agregá \"oauth\": false (sin eso, opencode intenta iniciar sesión por su cuenta) y \"timeout\": 30000 (algunas acciones tardan más que los 5 segundos que espera por defecto). La entrada queda así:"
+          },
+          "verify": {
+            "title": "Comprobá que conectó",
+            "claudeCode": "Tiene que decir Connected. Dentro de Claude Code, /mcp muestra aulaquest con sus herramientas.",
+            "codex": "aulaquest tiene que aparecer en la lista. Dentro de Codex, /mcp muestra sus herramientas.",
+            "gemini": "aulaquest tiene que aparecer como conectado.",
+            "opencode": "aulaquest tiene que aparecer como conectado."
+          }
+        },
+        "try": {
+          "title": "Probalo",
+          "lead": "Pedile algo en lenguaje natural; el agente elige solo qué herramienta usar. Por ejemplo:",
+          "cohorts": "Listá mis cohortes y decime cuáles están en borrador.",
+          "sections": "¿Qué unidades y secciones tiene mi cohorte de Programación IV?",
+          "question": "Creá en el banco de preguntas de esa cohorte una pregunta de opción múltiple sobre herencia en Java, con 4 opciones.",
+          "unit": "Armá una unidad oculta con tres enlaces de lectura sobre testing en mi cohorte en borrador.",
+          "copy": "Copiar ejemplo",
+          "copied": "Ejemplo copiado",
+          "copyFailed": "No se pudo copiar",
+          "note": "Lo que el agente crea queda oculto o en borrador. Revisalo y publicalo vos desde AulaQuest."
+        },
+        "manage": {
+          "title": "Cambiar o revocar el token",
+          "revoke": "Para revocarlo, tocá Revocar en su fila de la pestaña Tokens. El agente pierde el acceso en su próxima acción.",
+          "rotate": "Para cambiarlo (por ejemplo, cuando vence), creá un token nuevo, cargalo como en el paso 3 y después:",
+          "rotateClaudeCode": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateGemini": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateEnv": "Nada más: {{ client }} lee el token nuevo del entorno. Si lo guardaste en un archivo o en una variable de usuario, reemplazalo ahí."
+        },
+        "trouble": {
+          "title": "Si algo falla",
+          "rejected": {
+            "label": "Token inválido (401)",
+            "text": "Revisá que copiaste el token completo y que no venció ni lo revocaste. Si la herramienta lo lee del entorno, fijate que TPI_MCP_TOKEN exista donde la abriste."
+          },
+          "login": {
+            "label": "Te pide iniciar sesión",
+            "text": "La herramienta no está enviando el token. Revisá la variable de entorno; en opencode, que la entrada tenga \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "No tiene permiso para crear",
+            "text": "Tu token tiene solo Lectura. Creá otro con Lectura y Escritura."
+          },
+          "rateLimited": {
+            "label": "Demasiadas solicitudes (429)",
+            "text": "Esperá los segundos que indica el mensaje y probá de nuevo."
+          },
+          "unavailable": {
+            "label": "Una página de error en lugar de una respuesta",
+            "text": "El servidor no está disponible o la red lo bloquea. Probá más tarde; si sigue, avisá a quien administra AulaQuest en tu institución."
+          }
+        },
+        "tools": {
+          "title": "Herramientas del agente",
+          "lead": "Las {{ total }} acciones que el agente puede usar. Las elige solo según lo que le pidas: no hace falta nombrarlas.",
+          "search": "Buscar herramienta",
+          "clearSearch": "Limpiar búsqueda",
+          "scope": "Permiso",
+          "all": "Todas",
+          "results": "{{ count }} de {{ total }} herramientas",
+          "emptyTitle": "Ninguna herramienta coincide.",
+          "emptyText": "Probá con otra palabra o mostralas todas.",
+          "clear": "Limpiar filtros",
+          "groups": {
+            "course": "Cursos y estructura",
+            "courseDrafts": "Borradores de curso",
+            "courseImport": "Curso completo en un paso",
+            "questionBank": "Banco de preguntas",
+            "challenges": "Desafíos",
+            "rubrics": "Rúbricas y catálogos"
+          },
+          "items": {
+            "listCourseBases": "Lista las materias (bases de curso) de una institución o las de tus cohortes.",
+            "listMyCohorts": "Lista las cohortes que dictás, con su estado.",
+            "getCohort": "Muestra una de tus cohortes.",
+            "listSections": "Lista las unidades y secciones de una cohorte.",
+            "listContents": "Lista los materiales de una cohorte o de una sección.",
+            "createCohortDraft": "Crea una cohorte en borrador para una materia existente.",
+            "createHiddenSection": "Crea una unidad o sección oculta en una cohorte en borrador.",
+            "createLinkContent": "Agrega un enlace o un video externo (https) a una sección oculta.",
+            "validateCourseImport": "Revisa un curso completo antes de crearlo, sin crear nada.",
+            "importCourse": "Crea un curso completo en borrador: cohorte, unidades, secciones, materiales y cuestionarios ocultos.",
+            "getCourseImport": "Muestra cómo va la creación de un curso completo.",
+            "listCourseImports": "Lista las creaciones de cursos completos de una cohorte.",
+            "searchItems": "Busca en tu banco de preguntas, sin mostrar las respuestas correctas.",
+            "getItem": "Muestra una pregunta del banco, con su clave de corrección.",
+            "createItem": "Crea una pregunta en el banco de una cohorte que dictás.",
+            "createItems": "Crea de 1 a 20 preguntas de una vez en ese banco.",
+            "listChallenges": "Lista tus desafíos, de todas tus cohortes o de una.",
+            "getChallenge": "Muestra un desafío y su estado.",
+            "getTheoreticalContent": "Muestra el cuestionario de un desafío teórico, con sus claves de corrección.",
+            "createTheoreticalChallenge": "Crea un desafío teórico en borrador, sin preguntas y sin publicar.",
+            "getRubric": "Muestra la rúbrica de evaluación de un desafío práctico.",
+            "listEvaluationProfiles": "Lista los perfiles de evaluación publicados o los tuyos.",
+            "getCriteriaCatalog": "Muestra el catálogo de criterios de rúbrica.",
+            "getCriteriaPresets": "Muestra criterios sugeridos para un lenguaje de programación.",
+            "getTechnologyCatalog": "Muestra el catálogo de tecnologías de los desafíos prácticos.",
+            "validateRubric": "Revisa una rúbrica en JSON o YAML sin guardarla."
+          }
+        },
+        "cannot": {
+          "title": "Lo que el agente no puede hacer",
+          "lead": "Aunque se lo pidas, AulaQuest lo rechaza:",
+          "publish": "Publicar, activar ni archivar cursos, secciones o desafíos.",
+          "edit": "Editar ni borrar nada que ya exista.",
+          "visible": "Mostrar algo a tus alumnos: todo lo que crea queda oculto o en borrador.",
+          "grade": "Calificar o corregir, ni ver inscripciones, entregas, intentos o notas de alumnos.",
+          "files": "Subir archivos, crear repositorios ni crear desafíos prácticos.",
+          "settings": "Guardar rúbricas, asignar profesores ni activar el asistente de IA de un curso.",
+          "accounts": "Ver códigos de invitación, otros usuarios ni otros tokens.",
+          "keysTitle": "Ve lo mismo que vos",
+          "keys": "Puede leer las claves de corrección de tus preguntas y desafíos, como vos. Tenelo en cuenta antes de compartir lo que responde."
+        }
       }
     },
     "assistantKey": {
