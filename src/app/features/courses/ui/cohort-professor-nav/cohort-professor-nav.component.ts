@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -14,7 +16,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 
-import { GenericButtonStyle, GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -107,7 +109,7 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
 @Component({
   selector: 'app-cohort-professor-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, GenericButtonStyle, GenericIcon, TPipe],
+  imports: [RouterLink, RouterLinkActive, GenericButton, GenericIcon, TPipe],
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container" #scrollBox (scroll)="updateScrollState()">
@@ -158,35 +160,32 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
         </ul>
       </div>
     </nav>
-    <!-- Outside the bar, under its bottom line, so the arrows never take room from the tabs. -->
-    @if (canScrollStart() || canScrollEnd()) {
-      <div class="scroll-controls">
-        <button
-          genericButton
-          variant="quiet"
-          iconOnly
-          type="button"
-          size="sm"
-          [disabled]="!canScrollStart()"
-          [attr.aria-label]="'courses.nav.scrollStart' | t"
-          (click)="scrollTabs(-1)"
-        >
-          <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
-        </button>
-        <button
-          genericButton
-          variant="quiet"
-          iconOnly
-          type="button"
-          size="sm"
-          [disabled]="!canScrollEnd()"
-          [attr.aria-label]="'courses.nav.scrollEnd' | t"
-          (click)="scrollTabs(1)"
-        >
-          <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
-        </button>
-      </div>
-    }
+    <!-- Outside the bar, under its bottom line, so the arrows never take room from the tabs. The row
+         is always laid out (only hidden) so the course content does not jump when it shows up. -->
+    <div class="scroll-controls" [class.scroll-controls-hidden]="!overflowing()">
+      <generic-button
+        #startArrow
+        variant="quiet"
+        size="sm"
+        iconOnly
+        [disabled]="!canScrollStart()"
+        [ariaLabel]="'courses.nav.scrollStart' | t"
+        (click)="scrollTabs(-1)"
+      >
+        <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
+      </generic-button>
+      <generic-button
+        #endArrow
+        variant="quiet"
+        size="sm"
+        iconOnly
+        [disabled]="!canScrollEnd()"
+        [ariaLabel]="'courses.nav.scrollEnd' | t"
+        (click)="scrollTabs(1)"
+      >
+        <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
+      </generic-button>
+    </div>
   `,
   styles: `
     :host {
@@ -208,7 +207,11 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
       justify-content: flex-end;
       gap: 0;
       padding: 0.125rem 2rem 0;
-      color: var(--tpi-text-secondary);
+    }
+
+    /* Hidden, not removed: it keeps its height and leaves the tab order and the a11y tree. */
+    .scroll-controls-hidden {
+      visibility: hidden;
     }
 
     /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
@@ -307,10 +310,23 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
 })
 export class CohortProfessorNavComponent {
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly scrollBox = viewChild.required<ElementRef<HTMLElement>>('scrollBox');
+  private readonly startArrow = viewChild.required('startArrow', { read: GenericButton });
+  private readonly endArrow = viewChild.required('endArrow', { read: GenericButton });
+  private readonly startArrowHost = viewChild.required<string, ElementRef<HTMLElement>>(
+    'startArrow',
+    {
+      read: ElementRef,
+    },
+  );
+  private readonly endArrowHost = viewChild.required<string, ElementRef<HTMLElement>>('endArrow', {
+    read: ElementRef,
+  });
   /** Whether tabs are hidden before / after the visible part of the bar (narrow screens). */
   protected readonly canScrollStart = signal(false);
   protected readonly canScrollEnd = signal(false);
+  protected readonly overflowing = computed(() => this.canScrollStart() || this.canScrollEnd());
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
@@ -328,7 +344,16 @@ export class CohortProfessorNavComponent {
     });
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => this.updateScrollState());
-      afterRenderEffect({ read: () => observer.observe(this.scrollBox().nativeElement) });
+      // The box changes with the window; the list changes when the labels do (language, fonts
+      // loading late, the AI status) while the box keeps its width.
+      afterNextRender(() => {
+        const box = this.scrollBox().nativeElement;
+        observer.observe(box);
+        const list = box.firstElementChild;
+        if (list) {
+          observer.observe(list);
+        }
+      });
       inject(DestroyRef).onDestroy(() => observer.disconnect());
     }
   }
@@ -337,8 +362,22 @@ export class CohortProfessorNavComponent {
   protected updateScrollState(): void {
     const box = this.scrollBox().nativeElement;
     // 1px of tolerance: browsers report fractional widths when the page is zoomed.
-    this.canScrollStart.set(box.scrollLeft > 1);
-    this.canScrollEnd.set(box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+    const canStart = box.scrollLeft > 1;
+    const canEnd = box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
+    // A disabled button drops its focus to <body>: hand it to the other arrow once the render has
+    // enabled that one (a disabled button cannot take the focus).
+    const focused = box.ownerDocument.activeElement;
+    const next =
+      !canEnd && canStart && this.endArrowHost().nativeElement.contains(focused)
+        ? this.startArrow()
+        : !canStart && canEnd && this.startArrowHost().nativeElement.contains(focused)
+          ? this.endArrow()
+          : null;
+    this.canScrollStart.set(canStart);
+    this.canScrollEnd.set(canEnd);
+    if (next) {
+      afterNextRender(() => next.focus(), { injector: this.injector });
+    }
   }
 
   /** Moves the bar most of its visible width towards the start (-1) or the end (1). */
