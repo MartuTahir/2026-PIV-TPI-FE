@@ -1,6 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CasinoRoom } from '../../data-access/casino.models';
@@ -66,13 +66,21 @@ const STAFF_TRUCO: CasinoRoom = {
 };
 
 describe('CasinoRoomCardComponent', () => {
-  function mount(inputs: {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    // 20:00 in Argentina.
+    vi.setSystemTime(new Date('2026-11-20T23:00:00Z'));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function mountFixture(inputs: {
     room: CasinoRoom;
     link?: string;
     playLink?: string | null;
     editLink?: string | null;
     staff?: boolean;
-  }): HTMLElement {
+  }): ComponentFixture<CasinoRoomCardComponent> {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideSpanishI18n()],
     });
@@ -83,8 +91,28 @@ describe('CasinoRoomCardComponent', () => {
     if (inputs.editLink !== undefined) fixture.componentRef.setInput('editLink', inputs.editLink);
     if (inputs.staff !== undefined) fixture.componentRef.setInput('staff', inputs.staff);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
   }
+
+  function mount(inputs: Parameters<typeof mountFixture>[0]): HTMLElement {
+    return mountFixture(inputs).nativeElement as HTMLElement;
+  }
+
+  it('enables Play and flips the badge once the room opening time passes on screen', () => {
+    const fixture = mountFixture({
+      room: { ...CLOSED_BLACKJACK, opensAt: '20:01:00', closesAt: '23:55:00' },
+      playLink: '/game-rooms/c1/rooms/8/play',
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Cerrada · abre a las 20:01');
+    expect(host.querySelector('a[href="/game-rooms/c1/rooms/8/play"]')).toBeNull();
+
+    vi.advanceTimersByTime(60_000);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Abierta');
+    expect(host.querySelector('a[href="/game-rooms/c1/rooms/8/play"]')).not.toBeNull();
+  });
 
   it('shows game artwork, 2 key facts, Abierta status, Play primary and Rules secondary for an open student room', () => {
     const host = mount({

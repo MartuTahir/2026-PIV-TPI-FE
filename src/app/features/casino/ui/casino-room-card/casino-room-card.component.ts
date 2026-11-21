@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { casinoNow } from '../../data-access/casino-clock';
 import {
   formatClockTime,
   isRoomOpenNow,
@@ -133,7 +134,9 @@ export class CasinoRoomCardComponent {
     return roomHighlights(this.room(), this.i18n);
   });
 
-  protected readonly canPlay = computed(() => isRoomOpenNow(this.room()));
+  private readonly now = casinoNow();
+
+  protected readonly canPlay = computed(() => isRoomOpenNow(this.room(), this.now()));
 
   protected readonly closedActionLabel = computed(() => {
     this.i18n.lang();

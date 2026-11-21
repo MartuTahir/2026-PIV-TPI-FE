@@ -1,8 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-
-import { catchError, distinctUntilChanged, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -16,13 +13,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SpringPagedModel } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { isRoomOpenNow, plainNumber } from '../../data-access/casino-room-display';
-import { CasinoRoom } from '../../data-access/casino.models';
-import { CasinoService } from '../../data-access/casino.service';
+import { plainNumber } from '../../data-access/casino-room-display';
+import { courseRoomSummaries } from '../../data-access/casino-room-summaries';
 import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load-error.component';
 
 /**
@@ -30,18 +25,6 @@ import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load
  * until a batched casino summary endpoint exists in `tpi-market`.
  */
 export const MAX_PICKER_SUMMARY_COURSES = 8;
-
-export interface CourseRoomSummary {
-  readonly total: number;
-  readonly open: number;
-}
-
-function summarizeCourseRooms(page: SpringPagedModel<CasinoRoom>): CourseRoomSummary {
-  const rooms = page.content ?? [];
-  const total = page.page?.totalElements ?? rooms.length;
-  const open = rooms.filter(room => isRoomOpenNow(room)).length;
-  return { total, open };
-}
 
 /**
  * Entry of the Game Room for every role: the active courses of the person (the same
@@ -107,12 +90,14 @@ function summarizeCourseRooms(page: SpringPagedModel<CasinoRoom>): CourseRoomSum
                               <span class="course-room-count tpi-num">
                                 {{ roomCountLabel(summary.total) }}
                               </span>
-                              <generic-badge
-                                size="sm"
-                                [tone]="summary.open > 0 ? 'success' : 'neutral'"
-                              >
-                                {{ openCountLabel(summary.open) }}
-                              </generic-badge>
+                              @if (summary.open !== null) {
+                                <generic-badge
+                                  size="sm"
+                                  [tone]="summary.open > 0 ? 'success' : 'neutral'"
+                                >
+                                  {{ openCountLabel(summary.open) }}
+                                </generic-badge>
+                              }
                             </div>
                           }
                         }
@@ -151,7 +136,6 @@ function summarizeCourseRooms(page: SpringPagedModel<CasinoRoom>): CourseRoomSum
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CasinoCoursePickerPageComponent {
-  private readonly casino = inject(CasinoService);
   private readonly permissions = inject(PermissionsService);
   private readonly i18n = inject(I18nPort);
 
@@ -173,37 +157,24 @@ export class CasinoCoursePickerPageComponent {
   );
   protected readonly error = computed(() => this.cohorts.error());
 
-  private readonly summaryQuery = computed(() => {
-    const list = this.courses();
-    if (!list || list.length === 0) return null;
-    const ids = list.slice(0, MAX_PICKER_SUMMARY_COURSES).map(course => course.id);
-    return { staff: this.staff(), ids, key: `${this.staff()}:${ids.join(',')}` };
+  private readonly summaryIds = computed(
+    () =>
+      this.courses()
+        ?.slice(0, MAX_PICKER_SUMMARY_COURSES)
+        .map(course => course.id) ?? [],
+    { equal: (a, b) => a.join(',') === b.join(',') },
+  );
+
+  private readonly summariesResource = courseRoomSummaries(() => {
+    const ids = this.summaryIds();
+    return ids.length > 0 ? { ids, staff: this.staff() } : undefined;
   });
 
   /**
-   * Progressive per-course room counts for up to {@link MAX_PICKER_SUMMARY_COURSES} courses.
-   * `undefined` while loading; a failed course maps to `null` so the card still navigates cleanly.
+   * Per-course room counts for up to {@link MAX_PICKER_SUMMARY_COURSES} courses, `undefined` while
+   * loading; a failed course maps to `null` so the card still navigates cleanly.
    */
-  protected readonly summaries = toSignal<Record<string, CourseRoomSummary | null> | undefined>(
-    toObservable(this.summaryQuery).pipe(
-      distinctUntilChanged((prev, curr) => prev?.key === curr?.key),
-      switchMap(query => {
-        if (!query) return of({});
-        const requests = Object.fromEntries(
-          query.ids.map(id => [
-            id,
-            // error-toast-exempt: progressive room counts on the picker; a failure leaves the card without counts
-            this.casino.listRooms(id, query.staff).pipe(
-              map(page => summarizeCourseRooms(page)),
-              catchError(() => of(null)),
-            ),
-          ]),
-        );
-        return forkJoin(requests).pipe(startWith(undefined));
-      }),
-    ),
-    { initialValue: undefined },
-  );
+  protected readonly summaries = this.summariesResource.value;
 
   protected roomCountLabel(total: number): string {
     this.i18n.lang();

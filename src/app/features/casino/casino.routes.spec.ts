@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of } from 'rxjs';
+import { EMPTY, Observable, of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { Role } from '../../core/models/auth.model';
@@ -23,7 +23,11 @@ function blankRoutes(routes: Routes): Routes {
   }));
 }
 
-function setup(roles: Role[], capabilityState: 'ready' | 'loading' = 'ready'): Router {
+function setup(
+  roles: Role[],
+  capabilityState: 'ready' | 'loading' = 'ready',
+  loadResult: Observable<'ready' | 'error'> = of('ready' as const),
+): Router {
   const state = signal<'ready' | 'loading' | 'error'>(capabilityState);
   const canManage = roles.includes('PROFESSOR');
   TestBed.configureTestingModule({
@@ -47,9 +51,9 @@ function setup(roles: Role[], capabilityState: 'ready' | 'loading' = 'ready'): R
         useValue: {
           state: state.asReadonly(),
           has: (code: string): boolean => canManage && code === 'market.catalog-management.read',
-          ensureLoaded: (): Observable<'ready'> => {
+          ensureLoaded: (): Observable<'ready' | 'error'> => {
             state.set('ready');
-            return of('ready' as const);
+            return loadResult;
           },
         },
       },
@@ -78,6 +82,17 @@ describe('CASINO_ROUTES · staff room authoring guard', () => {
     await harness.navigateByUrl('/game-rooms/c-1/rooms/new');
 
     expect(router.url).toBe('/game-rooms/c-1');
+  });
+
+  it.each([
+    ['failed', of('error' as const)],
+    ['empty', EMPTY],
+  ] as const)('lets the route through when the capabilities load is %s', async (_label, result) => {
+    const router = setup(['STUDENT'], 'loading', result);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/game-rooms/c-1/rooms/new');
+
+    expect(router.url).toBe('/game-rooms/c-1/rooms/new');
   });
 
   it.each(['/game-rooms/c-1/rooms/new', '/game-rooms/c-1/rooms/9/edit'])(

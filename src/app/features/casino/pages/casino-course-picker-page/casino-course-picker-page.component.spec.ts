@@ -140,6 +140,29 @@ describe('CasinoCoursePickerPageComponent', () => {
     expect(cards[MAX_PICKER_SUMMARY_COURSES].textContent).not.toContain('Ninguna abierta');
   });
 
+  it('counts open rooms over every room, and leaves the open badge out when one read cannot bring them all', () => {
+    error.set(undefined);
+    value.set({
+      content: [
+        { id: 'ALL', courseBaseName: 'Todas', casinoEnabled: true },
+        { id: 'MANY', courseBaseName: 'Muchas', casinoEnabled: true },
+      ],
+    });
+    const listRooms = vi.fn((courseId: string) =>
+      courseId === 'ALL'
+        ? of(roomsPage([{ roomId: 1, game: 'ROULETTE', name: 'R', openNow: true }]))
+        : of(roomsPage([{ roomId: 2, game: 'ROULETTE', name: 'R', openNow: true }], 150)),
+    );
+
+    const host = mount(listRooms);
+
+    expect(listRooms).toHaveBeenCalledWith('ALL', false, 100);
+    const cards = Array.from(host.querySelectorAll('ul li'));
+    expect(cards[0].textContent).toContain('1 abierta ahora');
+    expect(cards[1].textContent).toContain('150 salas');
+    expect(cards[1].querySelector('generic-badge')).toBeNull();
+  });
+
   it('keeps the card usable when its room count request fails', () => {
     error.set(undefined);
     value.set({

@@ -120,9 +120,9 @@ export const ROULETTE_OUTSIDE_SPOTS: readonly RouletteSpot[] = [
 const CHIP_CANDIDATE_LADDER = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000] as const;
 
 /**
- * Derives up to 5 chip denominations from the standard casino ladder, keeping only values
- * between the room's `minBet` and `maxBetPerSpin` (never off-ladder values such as 3 or 4).
- * Falls back to a single `minBet` chip when no standard value fits the range.
+ * Derives up to 5 chip denominations: always a chip worth the room's `minBet` first (so a
+ * student with only a few chips left can still bet), then standard ladder values up to
+ * `maxBetPerSpin`.
  */
 export function deriveChipDenominations(minBet: number, maxBetPerSpin: number): readonly number[] {
   const safeMin = Math.max(1, Math.floor(Number.isFinite(minBet) ? minBet : 1));
@@ -131,16 +131,15 @@ export function deriveChipDenominations(minBet: number, maxBetPerSpin: number): 
     Math.floor(Number.isFinite(maxBetPerSpin) ? maxBetPerSpin : safeMin),
   );
 
-  const inRange = CHIP_CANDIDATE_LADDER.filter(d => d >= safeMin && d <= safeMax);
-  if (inRange.length === 0) return [safeMin];
-  if (inRange.length <= 5) return inRange;
+  const above = CHIP_CANDIDATE_LADDER.filter(d => d > safeMin && d <= safeMax);
+  if (above.length <= 4) return [safeMin, ...above];
 
-  // Keep the smallest and largest plus 3 evenly spaced values in between.
+  // Keep the largest plus 3 evenly spaced values below it.
   const picked = new Set<number>();
-  for (let i = 0; i < 5; i++) {
-    picked.add(inRange[Math.round((i * (inRange.length - 1)) / 4)]);
+  for (let i = 0; i < 4; i++) {
+    picked.add(above[Math.round((i * (above.length - 1)) / 3)]);
   }
-  return [...picked].sort((x, y) => x - y);
+  return [safeMin, ...[...picked].sort((x, y) => x - y)];
 }
 
 /** Maps a chip denomination to its standard European clay-chip color tier. */

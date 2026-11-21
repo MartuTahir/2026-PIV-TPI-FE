@@ -123,7 +123,8 @@ export class CasinoPlayPageComponent {
   );
   private readonly sessionsResource = this.sessions.mine(() => this.courseId());
   private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
-  private readonly accounting = inject(AccountingService).userAccounting;
+  private readonly accountingService = inject(AccountingService);
+  private readonly accounting = this.accountingService.userAccounting;
 
   protected readonly room = computed(() => valueOr(this.roomResource, undefined));
   protected readonly roomError = computed(() => this.roomResource.error());
@@ -155,6 +156,8 @@ export class CasinoPlayPageComponent {
   /** Prevents re-adopting a session after the student starts a fresh buy-in flow. */
   private readonly resumedForRoom = signal<string | null>(null);
   private pollSub: Subscription | null = null;
+
+  private readonly sessionStatus = computed(() => this.currentSession()?.status);
 
   protected readonly isTruco = computed(() => this.room()?.game === 'TRUCO');
   protected readonly gameKey = computed(() => enumKey(this.room()?.game ?? 'ROULETTE'));
@@ -353,6 +356,14 @@ export class CasinoPlayPageComponent {
     // Playing counts as opening the course: Billetera and the sidebar shortcuts open it next time.
     effect(() => recordCourseAccess(this.courseId()));
 
+    // The wallet moves when a buy-in settles (debit) and when the chips are cashed out (credit):
+    // read it again so the topbar, `maxBuyIn` and `insufficientBalance` use the fresh balance.
+    effect(() => {
+      const status = this.sessionStatus();
+      if (status === 'ACTIVE' || status === 'CLOSED')
+        untracked(() => this.accountingService.refresh());
+    });
+
     // Resumes the latest open session of this room once room + sessions have loaded.
     effect(() => {
       const room = this.room();
@@ -447,6 +458,7 @@ export class CasinoPlayPageComponent {
     this.lastDelta.set(null);
     this.actionError.set('');
     this.pollError.set('');
+    this.accountingService.refresh();
   }
 
   protected onChipsChange(nextChips: number): void {

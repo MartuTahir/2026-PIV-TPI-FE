@@ -26,6 +26,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
@@ -81,29 +82,10 @@ function lotNameOf(auction: StudentAuctionItem): string {
 }
 
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
-const RESERVED_NOTICE_PREFIX = 'tpi.market.auctions.reservedNoticeSeen.';
-const seenReservedNoticeInMemory = new Set<string>();
+const RESERVED_NOTICE_FEATURE = 'marketplace';
 
-function reservedNoticeStorageKey(userId: string | undefined): string {
-  return `${RESERVED_NOTICE_PREFIX}${userId ?? 'anon'}`;
-}
-
-function hasSeenReservedNotice(userId: string | undefined): boolean {
-  const key = reservedNoticeStorageKey(userId);
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return seenReservedNoticeInMemory.has(key);
-  }
-}
-
-function markReservedNoticeSeen(userId: string | undefined): void {
-  const key = reservedNoticeStorageKey(userId);
-  try {
-    localStorage.setItem(key, '1');
-  } catch {
-    seenReservedNoticeInMemory.add(key);
-  }
+function reservedNoticeKey(userId: string): string {
+  return `auctions.reservedNoticeSeen.${userId}`;
 }
 
 function readViewPref(): ViewMode {
@@ -358,6 +340,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
 export class CourseAuctionsStudentPageComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly auth = inject(AuthService, { optional: true });
+  private readonly scopedStorage = inject(OrganizationScopedStorageService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
@@ -585,9 +568,12 @@ export class CourseAuctionsStudentPageComponent {
     // to browse (never on an empty course, and never repeated on every visit).
     effect(() => {
       if (this.auctions().length === 0) return;
+      // Until the profile loads the student is unknown: wait instead of sharing one flag.
       const userId = this.auth?.currentUser()?.id;
-      if (hasSeenReservedNotice(userId)) return;
-      markReservedNoticeSeen(userId);
+      if (!userId) return;
+      const key = reservedNoticeKey(userId);
+      if (this.scopedStorage.getItem(RESERVED_NOTICE_FEATURE, key) === '1') return;
+      this.scopedStorage.setItem(RESERVED_NOTICE_FEATURE, key, '1');
       untracked(() => {
         this.toast.show(
           'info',

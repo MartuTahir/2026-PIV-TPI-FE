@@ -22,8 +22,9 @@ export const casinoStaffRoomGuard: CanMatchFn = (_route, segments) => {
   // Anonymous visitors fall through so the parent authGuard redirects to login with returnUrl.
   if (!tokenStore.isAuthenticated()) return true;
 
-  const evaluate = (): boolean | UrlTree => {
-    if (!tokenStore.isAuthenticated()) return true;
+  // Unknown capabilities (failed or empty load) let the route through: the backend still enforces access.
+  const evaluate = (state: string): boolean | UrlTree => {
+    if (!tokenStore.isAuthenticated() || state === 'error') return true;
     if (permissions.can('manageCourseCatalog')) return true;
     const courseId = segments[0]?.path;
     const attempted = attemptedNavigationUrl(router);
@@ -35,7 +36,8 @@ export const casinoStaffRoomGuard: CanMatchFn = (_route, segments) => {
     return router.createUrlTree(courseId ? [...base, courseId] : base);
   };
 
-  if (capabilities.state() !== 'loading') return evaluate();
+  const state = capabilities.state();
+  if (state !== 'loading') return evaluate(state);
   return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(evaluate));
 };
 

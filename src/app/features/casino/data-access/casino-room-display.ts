@@ -67,14 +67,20 @@ export function isWithinSchedule(
 }
 
 /**
- * Whether a room can be played right now:
+ * Whether a room can be played at `now`:
  * - Draft or paused rooms are never open.
- * - Uses the backend `openNow` flag when supplied (student endpoints), and falls back to evaluating
- *   `opensAt`/`closesAt` in Argentina time when `openNow` is absent (e.g. staff views or previews).
+ * - A room with a schedule is evaluated against `opensAt`/`closesAt` in Argentina time, the same
+ *   rule the backend uses for `openNow`, so the answer follows the clock instead of the moment the
+ *   room was read.
+ * - Without a schedule, the backend `openNow` flag (student endpoints) decides; staff views without
+ *   it count the room as open all day.
  */
 export function isRoomOpenNow(room: CasinoRoom, now: Date = new Date()): boolean {
   if (room.status && room.status !== 'PUBLISHED') return false;
-  if (room.openNow !== undefined) return room.openNow;
+  const start = parseClockMinutes(room.opensAt);
+  const end = parseClockMinutes(room.closesAt);
+  const scheduled = start !== null && end !== null && start !== end;
+  if (!scheduled && room.openNow !== undefined) return room.openNow;
   return isWithinSchedule(room.opensAt, room.closesAt, now);
 }
 

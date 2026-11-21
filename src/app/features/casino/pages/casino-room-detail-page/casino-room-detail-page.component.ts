@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { casinoNow } from '../../data-access/casino-clock';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
   bankCoverage,
@@ -144,14 +145,15 @@ export class CasinoRoomDetailPageComponent {
   protected readonly statusKey = computed(() => enumKey(this.status() ?? 'DRAFT'));
   protected readonly gameKey = computed(() => enumKey(this.room()?.game ?? 'ROULETTE'));
   protected readonly banked = computed(() => this.room()?.game !== 'TRUCO');
+  private readonly now = casinoNow();
   protected readonly studentStatus = computed(() => {
     this.i18n.lang();
     const room = this.room();
-    return room ? roomOpenStatus(room, this.i18n) : null;
+    return room ? roomOpenStatus(room, this.i18n, this.now()) : null;
   });
   protected readonly canPlay = computed(() => {
     const room = this.room();
-    return room ? isRoomOpenNow(room) : false;
+    return room ? isRoomOpenNow(room, this.now()) : false;
   });
   protected readonly closedPlayLabel = computed(() => {
     this.i18n.lang();
