@@ -1,0 +1,88 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericIcon,
+  GenericIconName,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
+
+import { AppDateTimePipe } from '../../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { FunctionMode, FunctionPolicy, modesOf } from '../../data-access/function-models.models';
+
+const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
+  ORGANIZATION: 'users',
+  TEACHER_KEY_ONLY: 'key',
+  OFF: 'lock',
+};
+
+/**
+ * Read-only summary of the general credential policy of a function: who pays, the organization
+ * fallback of the teacher key and a scheduled change. Editing happens elsewhere; this only asks for it.
+ */
+@Component({
+  selector: 'app-general-policy-summary',
+  imports: [AppDateTimePipe, GenericButton, GenericCallout, GenericIcon, GenericSkeleton, TPipe],
+  templateUrl: './general-policy-summary.component.html',
+  styleUrl: './general-policy-summary.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GeneralPolicySummaryComponent {
+  private readonly i18n = inject(I18nPort);
+
+  readonly policy = input<FunctionPolicy | null>(null);
+  readonly loading = input(false);
+  readonly editDisabled = input(false);
+  /** Id of the element that says why "Editar" is disabled; `null` leaves `aria-describedby` out. */
+  readonly editDescribedBy = input<string | null>(null);
+  readonly edit = output<void>();
+
+  readonly mode = computed<FunctionMode>(() => this.policy()?.mode ?? 'ORGANIZATION');
+  readonly icon = computed(() => MODE_ICONS[this.mode()]);
+  readonly modeTitle = computed(() => this.i18n.t(`admin.llm.policy.segment.${this.mode()}`));
+
+  /** The same texts the option cards show; without a teacher key the organization one omits it. */
+  readonly modeDescription = computed(() => {
+    const mode = this.mode();
+    const fn = this.policy()?.function;
+    const orgOnly = mode === 'ORGANIZATION' && !!fn && !modesOf(fn).includes('TEACHER_KEY_ONLY');
+    return this.i18n.t(
+      orgOnly
+        ? 'admin.llm.policy.who.ORGANIZATION.descriptionOrgOnly'
+        : `admin.llm.policy.who.${mode}.description`,
+    );
+  });
+
+  /** The organization fallback line; only the teacher-key mode has one. */
+  readonly fallbackLine = computed<string | null>(() => {
+    const policy = this.policy();
+    if (this.mode() !== 'TEACHER_KEY_ONLY') {
+      return null;
+    }
+    const base = 'admin.llm.functionPage.generalSummary.fallback';
+    if (!policy?.fallbackToOrganization) {
+      return this.i18n.t(`${base}.no`);
+    }
+    const cap = policy.fallbackCapUsd;
+    if (cap === null || cap === undefined) {
+      return this.i18n.t(`${base}.yesNoCap`);
+    }
+    const period = policy.fallbackCapPeriod ?? 'MONTH';
+    return this.i18n.t(`${base}.yesCap`, {
+      cap,
+      period: this.i18n.t(`admin.llm.policy.periodShort.${period}`),
+    });
+  });
+
+  readonly pending = computed(() => {
+    const policy = this.policy();
+    return policy?.pendingMode && policy.pendingEffectiveAt
+      ? { mode: policy.pendingMode, at: policy.pendingEffectiveAt }
+      : null;
+  });
+  readonly pendingModeTitle = computed(() => {
+    const pending = this.pending();
+    return pending ? this.i18n.t(`admin.llm.policy.segment.${pending.mode}`) : '';
+  });
+}

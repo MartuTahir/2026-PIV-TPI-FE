@@ -2001,7 +2001,8 @@
           "none": "The criterion is not met ({{ score }} out of 100).",
           "full": "The criterion is fully met ({{ score }} out of 100).",
           "partial": "The criterion is partially met ({{ score }} out of 100)."
-        }
+        },
+        "scoreEstimate": "Estimated achievement"
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -2107,7 +2108,8 @@
         "criteria": "Correction result"
       },
       "originalScoreBefore": "Original score {{ original }}, rectified to {{ current }}",
-      "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}"
+      "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}",
+      "addCodeComment": "Add a code comment"
     },
     "rectification": {
       "criteriaDisabled": {
@@ -18323,6 +18325,14 @@
             "title": "While it is turned off",
             "description": "While the function is off there is no AI to grade: the job waits this long and then moves to manual grading."
           }
+        },
+        "fallbackDialog": {
+          "title": "Organization fallback",
+          "subtitle": "If the teacher has not added their key, the agent uses the organization's.",
+          "switch": "Use the organization's key as a fallback",
+          "capLabel": "Limit per course",
+          "capPlaceholder": "No limit",
+          "capHelp": "Only counts what is spent with the organization's key."
         }
       },
       "functionPage": {
@@ -18391,7 +18401,8 @@
         "removeConfirm": "Back to general",
         "sections": {
           "model": "Model",
-          "credential": "API credential"
+          "credential": "API credential",
+          "general": "General settings"
         },
         "modelIdle": "Unused while turned off",
         "summary": {
@@ -18443,7 +18454,120 @@
           "count": "{{ count }} selected",
           "clear": "Clear selection"
         },
-        "customizeOne": "Customize"
+        "customizeOne": "Customize",
+        "generalSummary": {
+          "editBlocked": "Save or discard the model changes to edit the credential.",
+          "edit": "Edit",
+          "editLabel": "Edit API credential",
+          "fallback": {
+            "no": "Organization fallback: No",
+            "yesNoCap": "Organization fallback: Yes · no limit",
+            "yesCap": "Organization fallback: Yes · limit {{ cap }} USD {{ period }}"
+          },
+          "pending": "Changes to {{ mode }} on {{ date }}"
+        },
+        "subtitle": {
+          "many": "{{ general }} courses with general settings · {{ custom }} customized",
+          "oneCustom": "{{ general }} courses with general settings · 1 customized"
+        },
+        "coursesCard": {
+          "description": "Each course uses the general settings unless you customize it.",
+          "searchPlaceholder": "Search course"
+        },
+        "columns": {
+          "subject": "Subject",
+          "period": "Period",
+          "credential": "Credential settings"
+        },
+        "credentialCell": {
+          "general": "general",
+          "customized": "Customized"
+        },
+        "filterMenu": {
+          "trigger": "Settings: {{ label }} ({{ count }})",
+          "all": "All",
+          "own": "Customized",
+          "option": "{{ label }} ({{ count }})"
+        },
+        "bulkActions": {
+          "remove": "Remove customization ({{ count }})",
+          "customize": "Customize ({{ count }})"
+        },
+        "rowMenu": {
+          "label": "Actions: {{ course }}",
+          "edit": "Edit customization",
+          "remove": "Remove customization"
+        },
+        "perPage": "Per page:",
+        "showing": "Showing {{ from }}–{{ to }} of {{ total }} courses",
+        "modelCard": {
+          "edit": "Edit models"
+        },
+        "modelsDrawer": {
+          "subtitle": "The primary model is used first; if it fails or runs out of quota, the next one is tried.",
+          "backups": "Backups",
+          "backupsHelp": "They are used in this order if the previous one fails or runs out of quota.",
+          "firstBackup": "First backup",
+          "secondBackup": "Second backup"
+        },
+        "customizeDrawer": {
+          "effectiveTitle": "Effective date",
+          "schedule": "Schedule date and time",
+          "dateTime": "Date and time",
+          "reason": "Reason for the change",
+          "reasonPlaceholder": "Write the reason for the change…",
+          "effectiveNow": "Takes effect when applied. Only teachers who activated their key for the course and function receive a notice.",
+          "effectiveAt": "Takes effect {{ when }}. Only teachers who activated their key for the course and function receive a notice."
+        },
+        "impact": {
+          "oneCourseOff": "{{ course }} is left without {{ function }}",
+          "manyCoursesOff": "{{ count }} courses are left without {{ function }}",
+          "coursesAffected": "Courses affected: {{ count }}",
+          "teacherKeysAffected": "Teacher API keys affected: {{ count }}",
+          "noticesNone": "Notices: no teachers",
+          "noticesMany": "Notices: the {{ count }} teachers with an activated key",
+          "noticesOne": "Notices: 1 teacher with an activated key",
+          "acknowledge": "I understand that {{ function }} will stop responding in {{ count }} courses."
+        },
+        "removeDialog": {
+          "title": "Remove the customization?",
+          "one": "{{ course }} will use the general settings ({{ mode }}). Its own configuration will be lost.",
+          "many": "{{ count }} courses will use the general settings ({{ mode }}). Their own configuration will be lost.",
+          "confirm": "Remove customization"
+        },
+        "historyTable": {
+          "title": "Changes",
+          "description": "Who changed the credential and when.",
+          "columns": {
+            "date": "Date",
+            "change": "Change",
+            "detail": "Detail",
+            "scope": "Scope",
+            "author": "Author"
+          },
+          "system": "System",
+          "noun": "changes",
+          "emptyTitle": "No changes yet",
+          "emptyDescription": "Here you will see every credential change, along with who made it and when.",
+          "action": {
+            "general": {
+              "CHANGED": "Changed the credential",
+              "SCHEDULED": "Scheduled a credential change",
+              "APPLIED": "Scheduled change was applied",
+              "CANCELLED": "Cancelled the scheduled change"
+            },
+            "course": {
+              "CHANGED": "Customized the credential",
+              "SCHEDULED": "Scheduled a customization",
+              "APPLIED": "Scheduled customization was applied",
+              "CANCELLED": "Cancelled the scheduled customization",
+              "REMOVED": "Removed the customization"
+            }
+          },
+          "transition": "{{ before }} → {{ after }}",
+          "fallback": "organization fallback (limit {{ cap }} USD per {{ period }})",
+          "fallbackNoCap": "organization fallback (no limit)"
+        }
       },
       "notebookSettings": {
         "loadError": "We could not load the notebook settings.",

@@ -1,0 +1,203 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericPagination } from '@2026-p4-fe/ui';
+import { describe, expect, it } from 'vitest';
+
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import type { FunctionHistoryRow } from '../../data-access/function-history-rows';
+import { FunctionHistoryTableComponent } from './function-history-table.component';
+
+const row = (index: number, overrides: Partial<FunctionHistoryRow> = {}): FunctionHistoryRow => {
+  const padded = String(index).padStart(2, '0');
+  return {
+    id: `general:2026-11-10T10:00:00Z:CHANGED:${padded}`,
+    changedAt: '2026-11-10T13:30:00Z',
+    effectiveAt: null,
+    change: `Change ${padded}`,
+    detail: `Detail ${padded}`,
+    reason: `Reason ${padded}`,
+    scope: 'general',
+    author: `Author ${padded}`,
+    ...overrides,
+  };
+};
+
+describe('FunctionHistoryTableComponent', () => {
+  let fixture: ComponentFixture<FunctionHistoryTableComponent>;
+  let component: FunctionHistoryTableComponent;
+  let host: HTMLElement;
+
+  const courseOptions = [
+    { value: '', label: 'Organization history' },
+    { value: 'c1', label: 'Algebra' },
+  ];
+
+  function setup(inputs: Record<string, unknown> = {}): void {
+    TestBed.configureTestingModule({
+      imports: [FunctionHistoryTableComponent],
+      providers: [
+        provideFakeI18n({
+          'admin.llm.policy.history.effective': 'Effective from {{ date }}',
+        }),
+        provideSystemSettingsTesting(),
+      ],
+    });
+    fixture = TestBed.createComponent(FunctionHistoryTableComponent);
+    component = fixture.componentInstance;
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('courseOptions', courseOptions);
+    for (const [key, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(key, value);
+    }
+    fixture.detectChanges();
+  }
+
+  const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('renders rows with formatted date, effective date, reason, scope labels, and author', () => {
+    setup({
+      rows: [
+        row(1, {
+          scope: 'general',
+          effectiveAt: '2026-11-20T15:45:00Z',
+          reason: 'Schedule off',
+        }),
+        row(2, {
+          id: 'course:2026-11-09T10:00:00Z:CHANGED:0',
+          scope: 'course',
+          reason: '',
+        }),
+      ],
+    });
+
+    expect(host.querySelector('generic-table')).not.toBeNull();
+    expect(host.querySelectorAll('tbody tr').length).toBe(2);
+    expect(text()).toContain('10/11/2026 10:30');
+    expect(text()).toContain('Change 01');
+    expect(text()).toContain('Detail 01 · Effective from 20/11/2026 12:45');
+    expect(text()).toContain('Schedule off');
+    expect(text()).toContain('admin.llm.functionPage.sourceGeneral');
+    expect(text()).toContain('admin.llm.functionPage.course');
+    expect(text()).toContain('Author 01');
+    expect(host.querySelectorAll('.detail-reason').length).toBe(1);
+    expect(host.querySelectorAll('generic-pagination').length).toBe(1);
+    expect(host.querySelector('generic-select label')?.textContent?.trim()).toBe(
+      'admin.llm.functionPage.historyCourseLabel',
+    );
+  });
+
+  it('renders the empty state when there are no rows and neither loading nor error', () => {
+    setup({ rows: [] });
+
+    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+    expect(text()).toContain('admin.llm.functionPage.historyTable.emptyTitle');
+    expect(text()).toContain('admin.llm.functionPage.historyTable.emptyDescription');
+    expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('renders a skeleton while loading', () => {
+    setup({ loading: true, rows: [row(1)] });
+
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('.history-body')?.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('renders app-error-state with retry when error is true and there are no rows', () => {
+    setup({ error: true, rows: [] });
+    let retried = 0;
+    component.retry.subscribe(() => retried++);
+
+    const errorState = host.querySelector('app-error-state');
+    expect(errorState).not.toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
+    errorState?.querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(retried).toBe(1);
+  });
+
+  it('renders a danger callout with retry above the table when error is true and rows exist', () => {
+    setup({ error: true, rows: [row(1)] });
+    let retried = 0;
+    component.retry.subscribe(() => retried++);
+
+    const callout = host.querySelector('generic-callout');
+    expect(callout).not.toBeNull();
+    expect(host.querySelector('app-error-state')).toBeNull();
+    expect(host.querySelector('generic-table')).not.toBeNull();
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(retried).toBe(1);
+  });
+
+  it('emits courseIdChange when the course select changes', () => {
+    setup({ rows: [row(1)] });
+    const emitted: string[] = [];
+    component.courseIdChange.subscribe(id => emitted.push(id));
+
+    const select = host.querySelector<HTMLSelectElement>('generic-select select');
+    expect(select).not.toBeNull();
+    if (!select) return;
+    select.value = 'c1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitted).toEqual(['c1']);
+  });
+
+  it('paginates rows and resets page to 0 when courseId or rows change', () => {
+    const many = Array.from({ length: 12 }, (_, idx) => row(idx + 1));
+    setup({ rows: many, pageSize: 5 });
+
+    expect(host.querySelectorAll('tbody tr').length).toBe(5);
+    expect(text()).toContain('Change 01');
+    expect(text()).not.toContain('Change 06');
+
+    host
+      .querySelector<HTMLButtonElement>(
+        'generic-pagination button[aria-label="common.pagination.next"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+    expect(text()).toContain('Change 06');
+    expect(text()).not.toContain('Change 01');
+
+    fixture.componentRef.setInput('courseId', 'c1');
+    fixture.detectChanges();
+    expect(component.page()).toBe(0);
+    expect(text()).toContain('Change 01');
+
+    fixture.debugElement.query(By.css('generic-pagination')).triggerEventHandler('pageChange', 2);
+    fixture.detectChanges();
+    expect(component.page()).toBe(2);
+    expect(text()).toContain('Change 11');
+
+    fixture.componentRef.setInput(
+      'rows',
+      Array.from({ length: 7 }, (_, idx) => row(idx + 20)),
+    );
+    fixture.detectChanges();
+    expect(component.page()).toBe(0);
+    expect(text()).toContain('Change 20');
+  });
+
+  it('offers 10/20/50 page sizes and resets the page to 0 when the size changes', () => {
+    setup({ rows: Array.from({ length: 60 }, (_, idx) => row(idx + 1)) });
+    const pagination = fixture.debugElement.query(By.css('generic-pagination'));
+    expect((pagination.componentInstance as GenericPagination).pageSizeOptions()).toEqual([
+      10, 20, 50,
+    ]);
+
+    pagination.triggerEventHandler('pageChange', 2);
+    fixture.detectChanges();
+    expect(component.page()).toBe(2);
+
+    pagination.triggerEventHandler('pageSizeChange', 20);
+    fixture.detectChanges();
+    expect(component.page()).toBe(0);
+    expect(host.querySelectorAll('tbody tr').length).toBe(20);
+  });
+});

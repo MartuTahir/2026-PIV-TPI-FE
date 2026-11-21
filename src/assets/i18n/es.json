@@ -2001,7 +2001,8 @@
           "none": "El criterio no se cumple ({{ score }} de 100).",
           "full": "El criterio se cumple plenamente ({{ score }} de 100).",
           "partial": "El criterio se cumple parcialmente ({{ score }} de 100)."
-        }
+        },
+        "scoreEstimate": "Logro estimado"
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
@@ -2107,7 +2108,8 @@
         "criteria": "Resultado de la corrección"
       },
       "originalScoreBefore": "Logro original {{ original }}, rectificado a {{ current }}",
-      "originalContributionBefore": "Aporte original {{ original }}, rectificado a {{ current }}"
+      "originalContributionBefore": "Aporte original {{ original }}, rectificado a {{ current }}",
+      "addCodeComment": "Agregar comentario en el código"
     },
     "rectification": {
       "criteriaDisabled": {
@@ -18323,6 +18325,14 @@
             "title": "Mientras está desactivada",
             "description": "Con la función desactivada no hay IA para corregir: el trabajo espera este tiempo y después pasa a corrección manual."
           }
+        },
+        "fallbackDialog": {
+          "title": "Respaldo de la organización",
+          "subtitle": "Si el docente no cargó su key, el agente usa la de la organización.",
+          "switch": "Usar la key de la organización como respaldo",
+          "capLabel": "Límite por curso",
+          "capPlaceholder": "Sin límite",
+          "capHelp": "Solo cuenta lo que se gasta con la key de la organización."
         }
       },
       "functionPage": {
@@ -18391,7 +18401,8 @@
         "removeConfirm": "Volver a la general",
         "sections": {
           "model": "Modelo",
-          "credential": "Credencial de API"
+          "credential": "Credencial de API",
+          "general": "Configuración general"
         },
         "modelIdle": "Sin uso mientras esté desactivada",
         "summary": {
@@ -18443,7 +18454,120 @@
           "count": "{{ count }} seleccionados",
           "clear": "Quitar selección"
         },
-        "customizeOne": "Personalizar"
+        "customizeOne": "Personalizar",
+        "generalSummary": {
+          "editBlocked": "Guardá o descartá los cambios del modelo para editar la credencial.",
+          "edit": "Editar",
+          "editLabel": "Editar credencial de API",
+          "fallback": {
+            "no": "Respaldo de la organización: No",
+            "yesNoCap": "Respaldo de la organización: Sí · sin límite",
+            "yesCap": "Respaldo de la organización: Sí · límite {{ cap }} USD {{ period }}"
+          },
+          "pending": "Pasa a {{ mode }} el {{ date }}"
+        },
+        "subtitle": {
+          "many": "{{ general }} cursos con la configuración general · {{ custom }} personalizados",
+          "oneCustom": "{{ general }} cursos con la configuración general · 1 personalizado"
+        },
+        "coursesCard": {
+          "description": "Cada curso usa la configuración general salvo que la personalices.",
+          "searchPlaceholder": "Buscar curso"
+        },
+        "columns": {
+          "subject": "Materia",
+          "period": "Período",
+          "credential": "Configuración de credencial"
+        },
+        "credentialCell": {
+          "general": "general",
+          "customized": "Personalizada"
+        },
+        "filterMenu": {
+          "trigger": "Configuración: {{ label }} ({{ count }})",
+          "all": "Todas",
+          "own": "Personalizadas",
+          "option": "{{ label }} ({{ count }})"
+        },
+        "bulkActions": {
+          "remove": "Quitar personalización ({{ count }})",
+          "customize": "Personalizar ({{ count }})"
+        },
+        "rowMenu": {
+          "label": "Acciones: {{ course }}",
+          "edit": "Editar personalización",
+          "remove": "Quitar personalización"
+        },
+        "perPage": "Por página:",
+        "showing": "Mostrando {{ from }}–{{ to }} de {{ total }} cursos",
+        "modelCard": {
+          "edit": "Editar modelos"
+        },
+        "modelsDrawer": {
+          "subtitle": "El principal se usa primero; si falla o agota cuota, se prueba el siguiente.",
+          "backups": "Respaldos",
+          "backupsHelp": "Se usan en este orden si el anterior falla o agota cuota.",
+          "firstBackup": "Primer respaldo",
+          "secondBackup": "Segundo respaldo"
+        },
+        "customizeDrawer": {
+          "effectiveTitle": "Fecha de aplicación",
+          "schedule": "Programar fecha y hora",
+          "dateTime": "Fecha y hora",
+          "reason": "Motivo del cambio",
+          "reasonPlaceholder": "Escribí el motivo del cambio…",
+          "effectiveNow": "Rige al aplicar. Solo reciben un aviso los docentes que activaron su key en el curso y la función.",
+          "effectiveAt": "Rige {{ when }}. Solo reciben un aviso los docentes que activaron su key en el curso y la función."
+        },
+        "impact": {
+          "oneCourseOff": "{{ course }} se queda sin {{ function }}",
+          "manyCoursesOff": "{{ count }} cursos se quedan sin {{ function }}",
+          "coursesAffected": "Cursos afectados: {{ count }}",
+          "teacherKeysAffected": "API keys de docentes afectadas: {{ count }}",
+          "noticesNone": "Avisos: ningún docente",
+          "noticesMany": "Avisos: los {{ count }} docentes con key activada",
+          "noticesOne": "Avisos: 1 docente con key activada",
+          "acknowledge": "Entiendo que {{ function }} deja de responder en {{ count }} cursos."
+        },
+        "removeDialog": {
+          "title": "¿Quitar la personalización?",
+          "one": "{{ course }} va a usar la configuración general ({{ mode }}). Se pierde su configuración propia.",
+          "many": "{{ count }} cursos van a usar la configuración general ({{ mode }}). Se pierde su configuración propia.",
+          "confirm": "Quitar personalización"
+        },
+        "historyTable": {
+          "title": "Cambios",
+          "description": "Quién cambió la credencial y cuándo.",
+          "columns": {
+            "date": "Fecha",
+            "change": "Cambio",
+            "detail": "Detalle",
+            "scope": "Alcance",
+            "author": "Autor"
+          },
+          "system": "Sistema",
+          "noun": "cambios",
+          "emptyTitle": "Todavía no hay cambios",
+          "emptyDescription": "Acá vas a ver cada cambio de credencial, con quién lo hizo y cuándo.",
+          "action": {
+            "general": {
+              "CHANGED": "Cambió la credencial",
+              "SCHEDULED": "Programó un cambio de credencial",
+              "APPLIED": "Se aplicó el cambio programado",
+              "CANCELLED": "Canceló el cambio programado"
+            },
+            "course": {
+              "CHANGED": "Personalizó la credencial",
+              "SCHEDULED": "Programó una personalización",
+              "APPLIED": "Se aplicó la personalización programada",
+              "CANCELLED": "Canceló la personalización programada",
+              "REMOVED": "Quitó la personalización"
+            }
+          },
+          "transition": "{{ before }} → {{ after }}",
+          "fallback": "respaldo de la organización (límite {{ cap }} USD por {{ period }})",
+          "fallbackNoCap": "respaldo de la organización (sin límite)"
+        }
       },
       "notebookSettings": {
         "loadError": "No pudimos cargar la configuración del cuaderno.",
