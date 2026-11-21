@@ -99,6 +99,7 @@ export interface PrerequisiteRow {
             [class.subsection-row]="row.depth > 0"
             [class.nested]="row.depth > 0"
             [class.picked]="isPicked(row.id)"
+            [class.blocked]="row.blocked || row.self"
             [style.--row-depth]="row.depth"
             [attr.data-prerequisite-id]="row.id"
             [attr.id]="rowId(row.id)"
@@ -167,6 +168,7 @@ export interface PrerequisiteRow {
               class="row node-row"
               [class.nested]="row.depth > 0"
               [class.picked]="isPicked(row.id)"
+              [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
               data-prerequisite-row
               [attr.data-prerequisite-id]="row.id"
@@ -184,6 +186,7 @@ export interface PrerequisiteRow {
               class="row static"
               [class.nested]="row.depth > 0"
               [class.picked]="isPicked(row.id)"
+              [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
               [attr.id]="rowId(row.id)"
             >
@@ -230,33 +233,43 @@ export interface PrerequisiteRow {
           }
         </span>
       } @else {
-        @if (isPicked(row.id)) {
-          <!-- The place in the rule and a tick: the pick is never colour only. -->
-          <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
-          <generic-icon name="check" [size]="14" />
-        }
-        <span class="row-name">{{ row.name }}</span>
-        @if (row.kind === 'section') {
-          <span class="row-tag">
-            {{
-              (row.depth === 0
-                ? 'requirementsPicker.tree.unitTag'
-                : 'requirementsPicker.tree.subsectionTag'
-              ) | t
-            }}
+        <span class="row-text">
+          <span class="row-head">
+            @if (isPicked(row.id)) {
+              <!-- The place in the rule and a tick: the pick is never colour only. -->
+              <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
+              <generic-icon name="check" [size]="14" />
+            }
+            <span class="row-name">{{ row.name }}</span>
+            @if (row.kind === 'section') {
+              <generic-badge size="sm" tone="neutral" class="row-tag">
+                {{
+                  (row.depth === 0
+                    ? 'requirementsPicker.tree.unitTag'
+                    : 'requirementsPicker.tree.subsectionTag'
+                  ) | t
+                }}
+              </generic-badge>
+              @if (row.inside > 0) {
+                <generic-badge size="sm" tone="gold">
+                  {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
+                </generic-badge>
+              }
+            }
           </span>
-          @if (row.path) {
-            <span class="row-note">{{ row.path }}</span>
+          @if (row.kind === 'section' && row.path) {
+            <span class="row-note row-path">
+              <generic-icon name="folder" [size]="12" />
+              <span>{{ row.path }}</span>
+            </span>
           }
-          @if (row.inside > 0) {
-            <generic-badge size="sm" tone="gold">
-              {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
-            </generic-badge>
+          @if (row.blocked) {
+            <span class="row-note row-reason">
+              <generic-icon name="lock" [size]="12" />
+              <span>{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
+            </span>
           }
-        }
-        @if (row.blocked) {
-          <span class="row-note">{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
-        }
+        </span>
       }
     </ng-template>
   `,
@@ -269,7 +282,7 @@ export interface PrerequisiteRow {
     }
     .tree {
       display: grid;
-      gap: var(--space-1);
+      gap: var(--space-2);
       min-width: 0;
       padding: var(--space-2);
       border: 1px solid var(--tpi-border);
@@ -286,7 +299,7 @@ export interface PrerequisiteRow {
       --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
       position: relative;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: flex-start;
       gap: var(--space-1);
       width: 100%;
@@ -300,7 +313,7 @@ export interface PrerequisiteRow {
     .row.nested::before {
       content: '';
       position: absolute;
-      inset-block: calc(-1 * var(--space-1));
+      inset-block: calc(-1 * var(--space-2));
       inset-inline-start: calc(
         var(--space-2) + var(--space-4) * (var(--row-depth, 1) - 1) + var(--space-1)
       );
@@ -311,7 +324,7 @@ export interface PrerequisiteRow {
        closes it, so it never looks like one more node. */
     .section-row {
       /* A little air above a header, so the group it opens reads as its own block. */
-      margin-block-start: var(--space-2);
+      margin-block-start: var(--space-1);
       border-block-end: 1px solid var(--tpi-border);
       border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
@@ -325,6 +338,7 @@ export interface PrerequisiteRow {
        that picks. */
     .fold {
       flex: 0 0 auto;
+      margin-block-start: var(--space-1);
       border-color: transparent;
       color: var(--tpi-text-secondary);
     }
@@ -336,12 +350,13 @@ export interface PrerequisiteRow {
        drawn with the border so the kit keeps the outline it uses for focus. */
     .row-body {
       flex: 1 1 auto;
+      align-items: flex-start;
       justify-content: flex-start;
       gap: var(--space-2);
       min-width: 0;
       height: auto;
       min-height: var(--picker-row-height);
-      padding: var(--space-1) var(--space-2);
+      padding: var(--space-2);
       border: 2px solid transparent;
       border-radius: var(--radius-control);
       font-weight: inherit;
@@ -359,6 +374,7 @@ export interface PrerequisiteRow {
       place-items: center;
       flex: 0 0 auto;
       width: var(--picker-row-height);
+      height: var(--space-5);
       color: var(--tpi-text-secondary);
     }
     /* A node picks on the whole row, and reading it is plain text. */
@@ -367,11 +383,10 @@ export interface PrerequisiteRow {
       min-height: var(--picker-row-height);
       padding-inline-start: calc(var(--row-indent) + var(--space-2));
       padding-inline-end: var(--space-2);
-      padding-block: var(--space-1);
+      padding-block: var(--space-2);
       font-weight: 500;
     }
     .node-row {
-      margin-block-start: var(--space-1);
       border: 2px solid transparent;
       border-radius: var(--radius-control);
       height: auto;
@@ -379,6 +394,25 @@ export interface PrerequisiteRow {
     .row-body:hover,
     .node-row:hover {
       background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+    }
+    /* Blocked and self rows look visibly muted without losing AA contrast from button opacity. */
+    .tree:not(.cards) .row-body:disabled,
+    .tree:not(.cards) .node-row:disabled {
+      opacity: 1;
+    }
+    .tree:not(.cards) .row-body:disabled:hover,
+    .tree:not(.cards) .node-row:disabled:hover {
+      background: transparent;
+    }
+    .tree:not(.cards) .row.blocked {
+      color: var(--tpi-text-secondary);
+    }
+    .tree:not(.cards) .section-row.blocked {
+      background: var(--tpi-surface-subtle);
+    }
+    .tree:not(.cards) .row.blocked .row-name {
+      color: var(--tpi-text-secondary);
+      font-weight: 500;
     }
     /* The pick reads like the graph's: the accent ring, the number and the tick, never colour
        only. */
@@ -404,27 +438,46 @@ export interface PrerequisiteRow {
       font-size: var(--fs-micro);
       font-weight: 700;
     }
+    .tree:not(.cards) .row-text {
+      flex: 1 1 auto;
+      gap: var(--space-1);
+    }
+    .row-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-2);
+      min-height: var(--space-5);
+      min-width: 0;
+    }
     .row-name {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    /* The tag and the note say what a row is and why it cannot be picked: smaller, still at the
-       contrast of the secondary text. */
+    /* The tag and the notes say what a row is, where it lives and why it cannot be picked. */
     .row-tag {
       flex: 0 0 auto;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-      font-weight: 500;
-      white-space: nowrap;
     }
     .row-note {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: var(--space-1);
+      min-width: 0;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
       font-weight: 400;
       overflow-wrap: anywhere;
     }
+    .row-note generic-icon {
+      flex: 0 0 auto;
+      margin-block-start: calc(var(--space-1) / 2);
+    }
+    .row-reason {
+      color: var(--tpi-danger);
+    }
     .row-count {
       flex: 0 0 auto;
+      margin-block-start: var(--space-2);
       margin-inline-end: var(--space-2);
     }
     /* Figma 2.7b–d: every element is a card of its own, nested ones indented under their section,
@@ -440,6 +493,7 @@ export interface PrerequisiteRow {
       font-size: var(--fs-small);
     }
     .tree.cards .row {
+      align-items: center;
       width: auto;
       margin: 0 0 0 calc(var(--space-6) * var(--row-depth, 0));
       padding: 0;
@@ -458,11 +512,16 @@ export interface PrerequisiteRow {
     }
     .tree.cards .row-body,
     .tree.cards .node-row {
+      align-items: center;
       gap: var(--space-3);
       padding: var(--space-2) var(--space-3);
     }
     .tree.cards .fold {
+      margin-block-start: 0;
       margin-inline-end: var(--space-2);
+    }
+    .tree.cards .fold-icon {
+      height: auto;
     }
     .check {
       display: inline-grid;
