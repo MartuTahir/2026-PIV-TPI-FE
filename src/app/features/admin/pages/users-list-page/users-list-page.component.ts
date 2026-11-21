@@ -17,6 +17,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
   GenericButton,
   GenericCallout,
   GenericDropdown,
@@ -167,6 +168,7 @@ function statusValues(raw: string | undefined): string[] {
     LocalDayPipe,
     RoleLabelPipe,
     RouterLink,
+    GenericAvatar,
     GenericButton,
     GenericCallout,
     GenericDropdown,

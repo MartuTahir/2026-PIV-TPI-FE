@@ -10,15 +10,15 @@
 
 .toolbar-right {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: var(--space-2);
   margin-inline-start: auto;
 }
 
 .toolbar-search {
-  flex: 1 1 16rem;
-  min-width: 14rem;
+  flex: 0 1 16rem;
+  min-width: 11rem;
 }
 
 /* "Crear usuario" hugs the glow to the button. */

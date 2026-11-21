@@ -277,9 +277,9 @@ describe('UsersListPageComponent', () => {
     expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
   });
 
-  it('renders user identity without avatar and status with generic-status-label', async () => {
+  it('renders user avatar and status with generic-status-label', async () => {
     await load(buildUsers(3));
-    expect(rows()[0].querySelector('generic-avatar')).toBeNull();
+    expect(rows()[0].querySelector('generic-avatar')).not.toBeNull();
     expect(rows()[0].querySelector('generic-status-label')).not.toBeNull();
   });
 
