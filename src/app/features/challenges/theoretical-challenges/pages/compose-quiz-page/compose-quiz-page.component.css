@@ -70,6 +70,10 @@
   min-height: 0;
 }
 
+.workspace[hidden] {
+  display: none;
+}
+
 .quiz-panel {
   display: flex;
   flex-direction: column;

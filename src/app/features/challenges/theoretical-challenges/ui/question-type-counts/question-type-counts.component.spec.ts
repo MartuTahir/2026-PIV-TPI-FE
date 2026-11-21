@@ -56,6 +56,25 @@ describe('QuestionTypeCountsComponent (HU120)', () => {
     ]);
   });
 
+  it('puts the hint and the actions in one header row when it is given a hint', () => {
+    fixture.componentRef.setInput('hint', 'Podés pedir hasta 30 preguntas por solicitud.');
+    fixture.componentRef.setInput('hintId', 'type-hint');
+    render();
+
+    const head = host().querySelector('.head')!;
+    expect(head.querySelector('#type-hint')?.textContent?.trim()).toBe(
+      'Podés pedir hasta 30 preguntas por solicitud.',
+    );
+    expect(head.querySelector('.actions')).not.toBeNull();
+  });
+
+  it('shows only the actions when it has no hint', () => {
+    render();
+
+    expect(host().querySelector('.head .hint')).toBeNull();
+    expect(host().querySelector('.head .actions')).not.toBeNull();
+  });
+
   it('offers the other types in "Agregar tipo"', () => {
     render();
 
@@ -199,6 +218,27 @@ describe('QuestionTypeCountsComponent (HU120)', () => {
     choose('Fácil');
     choose('Aleatorio');
     expect(split()).not.toBe(second);
+  });
+
+  it('offers Aleatorio, Fácil, Media, Difícil and Personalizado, in that order', () => {
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 4 });
+
+    const row = host().querySelector('[data-type="MULTIPLE_CHOICE"]')!;
+    expect(
+      [...row.querySelectorAll('generic-segmented button')].map(b => b.textContent?.trim()),
+    ).toEqual(['Aleatorio', 'Fácil', 'Media', 'Difícil', 'Personalizado']);
+  });
+
+  it('puts every question of the type in medium when «Media» is chosen', () => {
+    fixture.componentRef.setInput('plans', {});
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 4 });
+    const row = host().querySelector('[data-type="MULTIPLE_CHOICE"]')!;
+
+    [...row.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Media')!.click();
+    fixture.detectChanges();
+
+    expect(row.querySelector('.breakdown')?.textContent).toBe('Media 4');
+    expect(fixture.componentInstance.plans().MULTIPLE_CHOICE?.mode).toBe('MEDIUM');
   });
 
   it('HU92 - draws the split of a type the professor adds', () => {

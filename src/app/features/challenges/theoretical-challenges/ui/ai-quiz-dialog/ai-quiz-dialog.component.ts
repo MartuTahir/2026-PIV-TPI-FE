@@ -16,13 +16,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { Subscription } from 'rxjs';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericDrawer,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -52,7 +46,6 @@ import {
   validateGenerationForm,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
-import { generatorUrl } from '../../data-access/course-bank';
 
 /** Where the dialog is: asking, following the flow, or telling it failed. */
 type DialogPhase = 'form' | 'running' | 'failed';
@@ -76,7 +69,6 @@ interface StepLine {
   selector: 'app-ai-quiz-dialog',
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericSkeleton,
@@ -175,19 +167,6 @@ interface StepLine {
               (submitted)="submit()"
             />
           }
-          <!-- Another tab: leaving this page would lose the quiz being composed. -->
-          <a
-            class="history-link"
-            genericButton
-            variant="link"
-            size="sm"
-            [href]="historyUrl()"
-            target="_blank"
-            rel="noopener"
-          >
-            {{ 'theoretical.aiQuiz.historyLink' | t }}
-            <span class="tpi-sr-only">{{ 'theoretical.aiQuiz.historyLinkNewTab' | t }}</span>
-          </a>
         }
       }
     </ng-template>
@@ -264,9 +243,6 @@ export class AiQuizDialogComponent {
 
   /** The professor wants to review the draft by hand, from the failure message. */
   readonly reviewDraft = output<string>();
-
-  /** The "Tus pedidos" tab of the generator of this course, where every request can be followed. */
-  protected readonly historyUrl = computed(() => generatorUrl(this.cohortId(), 'history'));
 
   /** The material is read only while the dialog is open. */
   protected readonly material = this.generator.materialResource(() =>

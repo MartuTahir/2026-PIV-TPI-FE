@@ -7902,7 +7902,7 @@
       "panel": {
         "title": "Agregar preguntas",
         "subtitle": "Sumá las que quieras y añadilas juntas al desafío.",
-        "close": "Cerrar el panel de preguntas",
+        "back": "Volver a preguntas",
         "tabsLabel": "Cómo agregar preguntas",
         "picked": "Elegidas ({{ count }})",
         "pickedNone": "Ninguna todavía",
@@ -7921,7 +7921,7 @@
         "type": "Tipo de pregunta",
         "typesHint": "{{ count }} tipos: {{ some }} y más.",
         "writeHint": "Se suma a la lista y el formulario queda vacío.",
-        "written": "Se sumó a las elegidas. El formulario quedó vacío para la próxima.",
+        "written": "Se agregó al desafío. El formulario quedó vacío para la próxima.",
         "addQuestion": "Agregar esta pregunta",
         "selectAll": "Seleccionar todas",
         "bankTotal": "{{ count }} preguntas en el banco",
@@ -12480,8 +12480,6 @@
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
-      "historyLink": "Ver tus pedidos en el generador",
-      "historyLinkNewTab": "(se abre en otra pestaña)",
       "errors": {
         "nothing": "El generador no pudo escribir ninguna pregunta con ese material. Probá con otro material o revisá el pedido en el generador.",
         "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
@@ -12703,6 +12701,7 @@
         "edit": "Editar",
         "RANDOM": "Aleatorio",
         "EASY": "Fácil",
+        "MEDIUM": "Media",
         "HARD": "Difícil",
         "CUSTOM": "Personalizado"
       },
@@ -28274,29 +28273,21 @@
       "SINGLE": {
         "label": "Una correcta",
         "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Descontar puntos si responde mal",
         "rule": "El alumno elige una opción. Si acierta, suma el puntaje de la pregunta."
       },
       "WEIGHTED": {
-        "label": "Pesos por opción",
+        "label": "Varias correctas",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto; «Repartir» los vuelve a repartir parejo.",
-        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)",
-        "penaltyShort": "Descontar puntos si responde mal",
         "rule": "Cada opción vale un porcentaje. Las correctas tienen que sumar 100 %; las incorrectas pueden descontar."
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
         "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Descontar puntos si responde mal",
         "rule": "Suma solo si marca exactamente todas las correctas. Una incorrecta anula la pregunta."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
         "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Descontar puntos si responde mal",
         "rule": "Cada correcta que marque suma su parte. Una incorrecta anula la pregunta."
       }
     },
@@ -28386,8 +28377,8 @@
     "markCorrectShort": "Marcar correcta",
     "kind": {
       "SINGLE": "Una sola correcta",
-      "MULTIPLE": "Varias correctas",
-      "WEIGHTED": "Puntaje por opción"
+      "MULTIPLE": "Varias correctas (modo anterior)",
+      "WEIGHTED": "Varias correctas"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
@@ -32019,6 +32010,51 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "countFilteredOne": "{{ n }} pregunta con estos filtros",
     "countFilteredMany": "{{ n }} preguntas con estos filtros",
+    "bulk": {
+      "region": "Acciones sobre las preguntas seleccionadas",
+      "countOne": "1 seleccionada",
+      "countMany": "{{ n }} seleccionadas",
+      "clear": "Limpiar selección",
+      "selectMatching": "Seleccionar las {{ n }} que coinciden con el filtro",
+      "selectWhole": "Seleccionar las {{ n }} del banco",
+      "capNotice": "Se seleccionaron las primeras {{ max }} de {{ total }}. Hacé el resto en otra tanda.",
+      "actions": "Acciones",
+      "addToCategory": "Agregar a categoría",
+      "removeFromCategory": "Quitar de categoría",
+      "delete": "Borrar",
+      "progress": "{{ done }} de {{ total }}",
+      "selectAllRows": "Seleccionar todas las preguntas de esta página",
+      "selectRow": "Seleccionar: {{ statement }}",
+      "drawer": {
+        "label": "Categoría",
+        "search": "Buscá una categoría",
+        "listLabel": "Categorías",
+        "empty": "Ninguna categoría coincide",
+        "have": "La tienen {{ n }}",
+        "add": "Agregar",
+        "remove": "Quitar",
+        "cancel": "Cancelar",
+        "close": "Cerrar"
+      },
+      "deleteTitle": "Borrar las preguntas seleccionadas",
+      "deleteMessage": "Se van a borrar del banco las preguntas seleccionadas ({{ n }}).",
+      "deleteUsedNote": "{{ used }} de ellas están en uso: los cuestionarios que ya las usan conservan su copia.",
+      "deleteConfirm": "Borrar",
+      "doneAdd": "Agregadas a «{{ category }}»: {{ ok }}.",
+      "doneRemove": "Quitadas de «{{ category }}»: {{ ok }}.",
+      "doneDelete": "Borradas: {{ ok }}.",
+      "failedTitle": "{{ ok }} listas, {{ failed }} fallaron",
+      "failedHint": "Siguen seleccionadas para que puedas reintentar.",
+      "failedReason": "{{ n }} · {{ reason }}",
+      "dismiss": "Cerrar aviso",
+      "matchingFailed": "No se pudo traer la lista completa. Probá de nuevo.",
+      "reason": {
+        "gone": "ya no existen o no son tuyas",
+        "copy": "son copias de un cuestionario",
+        "limit": "superan el máximo de {{ max }} categorías por pregunta",
+        "generic": "ocurrió un error inesperado"
+      }
+    },
     "createdNotice": {
       "message": "Creaste la pregunta en {{ where }}, pero los filtros actuales no la muestran.",
       "show": "Ver",
