@@ -1828,6 +1828,7 @@
           "forbidden": "Você não tem permissão para revisar esta entrega.",
           "notFound": "Não conseguimos encontrar a entrega ou o comentário. Recarregue a página.",
           "conflictSave": "A entrega não está disponível para comentários.",
+          "conflictPublished": "O comentário mudou ou já não pode ser editado. Recarregue e tente de novo.",
           "conflictPublish": "A revisão não pode mais ser publicada. Recarregue a página.",
           "serviceDown": "O serviço de membros não está respondendo. Tente novamente em alguns instantes.",
           "failed": "Ocorreu um problema ao processar a revisão. Tente novamente.",
@@ -1850,6 +1851,13 @@
         "readOnlyTeacher": "Código salvo com a entrega. Passe o cursor sobre uma linha e use + para comentá-la (Shift+clique em outra linha para um intervalo).",
         "deleteTitle": "Excluir comentário",
         "deleteConfirm": "O comentário é excluído da revisão. Não pode ser desfeito.",
+        "retractTitle": "Retirar comentário",
+        "retractConfirm": "O aluno deixará de ver este comentário. Esta ação não pode ser desfeita.",
+        "edited": "Editado",
+        "retracted": "Retirado",
+        "editPublishedLabel": "Editar o comentário da linha {{ line }}",
+        "retract": "Retirar",
+        "retractLabel": "Retirar o comentário da linha {{ line }}",
         "grade": {
           "current": "Nota atual",
           "minimums": {
@@ -1932,7 +1940,6 @@
         "cardHint": "Abrir comentário de avaliação"
       },
       "commentCode": "Comentar no código",
-      "addCodeComment": "Adicionar comentário no código",
       "selectedCriterion": "Selecionado",
       "editor": {
         "save": "Salvar alterações",
@@ -1949,7 +1956,11 @@
         "passHint": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho de pelo menos {{ value }} neste critério.",
         "passHintAbove": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho acima de {{ value }} neste critério.",
         "contributionOf": "de",
-        "scoreEstimate": "Desempenho estimado",
+        "exactShort": "Exato",
+        "contributionShort": "Contribui",
+        "context": "Contexto",
+        "showStudentView": "Ver como o aluno vê",
+        "hideStudentView": "Ocultar a visão do aluno",
         "belowMinimum": "Com este desempenho a tentativa ficaria reprovada",
         "studentTitle": "Como o aluno vai ver",
         "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
@@ -32860,6 +32871,8 @@
         "leftCount": "Restam {{ count }}",
         "unitMinutes": "min",
         "unitHours": "h",
+        "unitSeconds": "s",
+        "seconds": "{{ seconds }} s",
         "clock": "{{ time }} h"
       },
       "earned": {

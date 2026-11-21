@@ -1828,6 +1828,7 @@
           "forbidden": "You are not allowed to review this submission.",
           "notFound": "We could not find the submission or the comment. Reload the page.",
           "conflictSave": "The submission is not available for comments.",
+          "conflictPublished": "The comment changed or can no longer be edited. Reload and try again.",
           "conflictPublish": "The review can no longer be published. Reload the page.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
           "failed": "A problem occurred while processing the review. Try again.",
@@ -1850,6 +1851,13 @@
         "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
         "deleteTitle": "Delete comment",
         "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
+        "retractTitle": "Withdraw comment",
+        "retractConfirm": "The student will stop seeing this comment. This cannot be undone.",
+        "edited": "Edited",
+        "retracted": "Withdrawn",
+        "editPublishedLabel": "Edit the comment on line {{ line }}",
+        "retract": "Withdraw",
+        "retractLabel": "Withdraw the comment on line {{ line }}",
         "grade": {
           "current": "Grade in force",
           "minimums": {
@@ -1932,7 +1940,6 @@
         "cardHint": "Open the review comment"
       },
       "commentCode": "Comment in the code",
-      "addCodeComment": "Add a code comment",
       "selectedCriterion": "Selected",
       "editor": {
         "save": "Save changes",
@@ -1949,7 +1956,11 @@
         "passHint": "With the other criteria as they are, the attempt passes with an achievement of at least {{ value }} here.",
         "passHintAbove": "With the other criteria as they are, the attempt passes with an achievement above {{ value }} here.",
         "contributionOf": "of",
-        "scoreEstimate": "Estimated achievement",
+        "exactShort": "Exact",
+        "contributionShort": "Adds",
+        "context": "Context",
+        "showStudentView": "See it as the student",
+        "hideStudentView": "Hide the student view",
         "belowMinimum": "With this achievement the attempt would fail",
         "studentTitle": "How the student will see it",
         "studentHint": "Updates as you edit: the achievement, the points it adds and the \"What we found\" text.",
@@ -32860,6 +32871,8 @@
         "leftCount": "{{ count }} left",
         "unitMinutes": "min",
         "unitHours": "h",
+        "unitSeconds": "s",
+        "seconds": "{{ seconds }} s",
         "clock": "{{ time }}"
       },
       "earned": {
