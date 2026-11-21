@@ -29,13 +29,6 @@
         [value]="statusFilterSelection()"
         (valueChange)="onStatusFilterChange($event)"
       />
-      <div class="toolbar-clear">
-        @if (hasFilters()) {
-          <generic-button variant="ghost" size="md" (click)="clearFilters()">
-            {{ 'common.actions.clearFilters' | t }}
-          </generic-button>
-        }
-      </div>
       @if (perms.can('manageWhitelist')) {
         <generic-button
           class="toolbar-new"

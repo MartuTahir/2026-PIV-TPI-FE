@@ -532,8 +532,6 @@ describe('UsersListPageComponent', () => {
   describe('search field', () => {
     const searchInput = (): HTMLInputElement =>
       host().querySelector<HTMLInputElement>('generic-search-field input')!;
-    const clearButton = (): HTMLButtonElement =>
-      host().querySelector<HTMLButtonElement>('.toolbar-clear button')!;
     const pageRows = (): number => rows().length;
 
     /** Types a value into the search box as the ADMIN would, field event included. */
@@ -631,7 +629,7 @@ describe('UsersListPageComponent', () => {
 
       // WHEN: the ADMIN types and clears the filters before the 350 ms pass
       type('abc');
-      clearButton().click();
+      (fixture.componentInstance as unknown as { clearFilters(): void }).clearFilters();
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
 

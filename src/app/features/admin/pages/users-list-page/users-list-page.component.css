@@ -22,7 +22,8 @@
 }
 
 .toolbar-status-filter {
-  --control-padding-x: 1.25rem;
+  --control-height: 44px;
+  --control-padding-x: 1.5rem;
 }
 
 /* "Crear usuario" hugs the glow to the button. */
