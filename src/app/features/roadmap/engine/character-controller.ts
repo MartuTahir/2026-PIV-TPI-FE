@@ -163,6 +163,11 @@ export class CharacterController {
     return this.target !== null;
   }
 
+  /** Read-only navigation preview; the minimap never changes movement state. */
+  remainingRoute(): readonly { x: number; z: number }[] {
+    return this.target ? [this.target, ...this.route] : [];
+  }
+
   async loadAnimations(): Promise<void> {
     try {
       const [mclips, gclips] = await Promise.all([

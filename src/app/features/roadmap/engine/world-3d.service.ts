@@ -6,6 +6,7 @@ import { RewardChestAura } from './reward-chest-aura';
 import { ClickDestinationMarker } from './click-destination-marker';
 import { InteractionMarker } from './interaction-marker';
 import type { WorldInteractionTarget } from '../domain/world-interaction';
+import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -960,6 +961,7 @@ export class World3dService {
   private interactionMarker: InteractionMarker | null = null;
   private interactionTarget: WorldInteractionTarget | null = null;
   private readonly interactionBuildings = new Map<string, THREE.Object3D>();
+  private minimapRouteCache: { key: string; from: string; route: GroundPoint[] } | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -3952,9 +3954,22 @@ export class World3dService {
    * reverted and the character would stay stuck there.
    */
   private walkTo(x: number, z: number): void {
+    const ctl = this.charController,
+      char = ctl?.char;
+    if (!ctl || !char) return;
+    const route = this.movementPath(x, z);
+    if (route) ctl.setRoute(route);
+    else {
+      ctl.clearTarget();
+      if (!this.layout?.city && this.walk.has(ctl.hexAt(x, z)))
+        char.position.set(x, this.groundY(x, z), z);
+    }
+  }
+
+  private movementPath(x: number, z: number): GroundPoint[] | null {
     const ctl = this.charController;
     const char = ctl?.char;
-    if (!ctl || !char) return;
+    if (!ctl || !char) return null;
     const tileAt = (px: number, pz: number): TileRef => {
       const [q, r] = ctl.hexAt(px, pz).split(',').map(Number);
       return { q, r };
@@ -3986,12 +4001,7 @@ export class World3dService {
         return !this.layout?.city || cityCanStep(a, b);
       },
     });
-    if (!path) {
-      ctl.clearTarget();
-      if (!this.layout?.city && this.walk.has(ctl.hexAt(x, z)))
-        char.position.set(x, this.groundY(x, z), z);
-      return;
-    }
+    if (!path) return null;
     // Through the center of every hex on the way, and the exact spot at the end. A center inside a
     // collider (a tower set off its hex center) is skipped: the character could never reach it.
     const waypoints = path
@@ -4001,7 +4011,123 @@ export class World3dService {
         return { x: px, z: pz };
       })
       .filter(p => !insideAny(p, this.colliders, this.charPad()));
-    ctl.setRoute([...waypoints, { x, z }]);
+    return [...waypoints, { x, z }];
+  }
+
+  /** Lightweight state for the 2D radar: no second 3D render or backend request. */
+  minimapSnapshot(): WorldMinimapSnapshot | null {
+    const layout = this.layout,
+      ctl = this.charController,
+      char = ctl?.char;
+    if (!layout || !ctl || !char || this.isDestroyed) return null;
+    const player = { x: char.position.x, z: char.position.z, heading: char.rotation.y };
+    const points: MinimapPoint[] = [];
+    const add = (
+      id: string,
+      kind: MinimapPoint['kind'],
+      p: { q: number; r: number; ox?: number; oz?: number },
+      title: string,
+      locked = false,
+      nodeId?: string,
+    ): void => {
+      const [x, z] = this.ax(p.q, p.r, p.ox, p.oz);
+      points.push({
+        id,
+        kind,
+        x,
+        z,
+        title: locked ? '' : title,
+        locked,
+        completed: nodeId ? this.nodeMarkStates.get(nodeId) === 'passed' : false,
+      });
+    };
+    for (const m of layout.modules) {
+      if (m.moduleId.startsWith('__market'))
+        add(`market:${m.moduleId}`, 'market', m, 'worldMinimap.market');
+      else if (!m.moduleId.startsWith('__'))
+        add(
+          `tower:${m.moduleId}`,
+          'challenge',
+          m,
+          m.title,
+          !this.callbacks?.isOpenNode(m.moduleId),
+          m.moduleId,
+        );
+    }
+    for (const a of layout.attachments)
+      add(
+        `content:${a.attachmentId}`,
+        'content',
+        a,
+        a.title,
+        !this.callbacks?.isOpenNode(fogNodeOf(a, a.moduleId)),
+        a.attachmentId,
+      );
+    for (const npc of this.npcs) {
+      if (!npc.ctl.root.visible) continue;
+      const p = npc.ctl.root.position;
+      points.push({
+        id: `npc:${npc.spot.moduleId}`,
+        kind: 'npc',
+        x: p.x,
+        z: p.z,
+        title: npc.spot.character.displayName ?? npc.spot.character.name,
+        locked: false,
+      });
+    }
+    add('castle', 'castle', layout.castle, 'worldMinimap.castle');
+    for (const portal of layout.portals ?? [])
+      add(
+        `portal:${portal.zoneId}`,
+        'portal',
+        portal,
+        portal.title,
+        this.portals.get(portal.zoneId)?.state === 'locked',
+      );
+    if (this.rewardChest)
+      points.push({
+        id: 'reward',
+        kind: 'reward',
+        x: this.rewardChest.model.position.x,
+        z: this.rewardChest.model.position.z,
+        title: 'chestGame.title',
+        locked: false,
+      });
+    const target = this.guideTarget;
+    const targetId = target
+      ? `${layout.attachments.some(a => a.attachmentId === target.nodeId) ? 'content' : 'tower'}:${target.nodeId}`
+      : null;
+    const active = ctl.remainingRoute();
+    let route: GroundPoint[] = active.length ? [player, ...active] : [];
+    if (!active.length && target?.status === 'ready' && this.callbacks?.isOpenNode(target.nodeId)) {
+      const goal = this.nodeSpot(target.nodeId);
+      if (goal) {
+        const cacheKey = `${target.nodeId}:${ctl.hexAt(goal.x, goal.z)}`;
+        const from = ctl.hexAt(player.x, player.z);
+        const cached = this.minimapRouteCache;
+        let nearest = 0,
+          distance = Infinity;
+        if (cached?.key === cacheKey)
+          cached.route.forEach((p, i) => {
+            const d = Math.hypot(player.x - p.x, player.z - p.z);
+            if (d < distance) {
+              distance = d;
+              nearest = i;
+            }
+          });
+        if (
+          cached?.key !== cacheKey ||
+          (cached.route.length ? distance > this.sx * 2 : cached.from !== from)
+        ) {
+          const path = this.movementPath(goal.x, goal.z);
+          this.minimapRouteCache = { key: cacheKey, from, route: path ? [player, ...path] : [] };
+          nearest = 0;
+        }
+        const path = this.minimapRouteCache?.route ?? [];
+        if (path.length) route = [player, ...path.slice(nearest)];
+      }
+    }
+    return { player, sx: this.sx, sz: this.sz, points, route, targetId };
   }
 
   /** Space: theoretical challenges are characters, not towers. */
@@ -7762,6 +7888,7 @@ export class World3dService {
     this.interactionMarker = null;
     this.interactionTarget = null;
     this.interactionBuildings.clear();
+    this.minimapRouteCache = null;
 
     this.scene.clear();
     this.tabletopBg?.dispose();

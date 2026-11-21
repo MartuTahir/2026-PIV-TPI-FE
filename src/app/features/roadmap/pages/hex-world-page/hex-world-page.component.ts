@@ -1,4 +1,5 @@
 import { genOrganicSectionWorld } from '../../domain/world-gen/organic-world';
+import { WorldMinimapComponent } from '../../ui/world-minimap/world-minimap.component';
 import type { WorldInteractionTarget } from '../../domain/world-interaction';
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
@@ -323,6 +324,7 @@ function isLookupFailure(err: unknown): boolean {
     OutOfLivesModalComponent,
     AvatarEmotesComponent,
     AvatarRunLoaderComponent,
+    WorldMinimapComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -1536,6 +1538,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
   readonly currentLayout = signal<WorldLayout | null>(null);
+  protected readonly readMinimap = ():
+    import('../../domain/world-minimap').WorldMinimapSnapshot | null =>
+    this.world3d.minimapSnapshot?.() ?? null;
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   /** The reading text is the node's own description; a node with none shows only its material. */
   textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';

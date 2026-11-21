@@ -172,6 +172,18 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
 }
 
 describe('PlayComponent', () => {
+  it('mounts the world radar with accessible zoom and recenter controls', async () => {
+    const fixture = await mountWorldForFeedback();
+    await settle();
+    fixture.detectChanges();
+    const radar = html(fixture).querySelector('app-world-minimap');
+    expect(radar).not.toBeNull();
+    expect(radar!.querySelector('canvas[role="img"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Acercar minimapa"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Alejar minimapa"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Centrar en mi personaje"]')).not.toBeNull();
+  });
+
   // The world only needs the avatar lookup to resolve; the global avatar itself is covered by
   // `avatar-modular-save.spec.ts` and the harbor specs.
   const avatarStub = {

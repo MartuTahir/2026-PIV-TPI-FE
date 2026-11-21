@@ -56,6 +56,20 @@
       <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
     </div>
     <canvas #cv class="hex-canvas"></canvas>
+    @if (
+      !loading() &&
+      !settingsOpen() &&
+      !inShop() &&
+      !reading() &&
+      !challenge() &&
+      !dialogue() &&
+      !feedback() &&
+      !chestCourseId()
+    ) {
+      @if (currentLayout(); as minimapLayout) {
+        <app-world-minimap [layout]="minimapLayout" [readFrame]="readMinimap" />
+      }
+    }
     <app-avatar-emotes
       [suspended]="inShop() || !!reading() || !!challenge() || !!dialogue()"
       [anchor]="headPoint"
