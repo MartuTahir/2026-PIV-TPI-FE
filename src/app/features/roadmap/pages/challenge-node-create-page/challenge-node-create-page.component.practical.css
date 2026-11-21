@@ -1,4 +1,14 @@
 app-challenge-node-create-page {
+  .cn-tech-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--tpi-text-secondary);
+  }
+
   /* One row per technology in a framed list: the pick, what it runs as, and the web stacks of the
      technology once it is picked, in three columns of the same width on every row so the
      checkboxes and badges line up. A row without stacks leaves its last column empty on purpose:
@@ -495,9 +505,5 @@ app-challenge-node-create-page {
     }
   }
 
-  .cn-quiz.is-hidden {
-    display: none;
-  }
-
-  /* Some air under the card's description, so the figures and the first values do not touch it. */
+  
 }

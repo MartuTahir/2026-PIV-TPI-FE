@@ -1,4 +1,19 @@
 app-challenge-node-create-page {
+  .cn-rv-name {
+    margin: var(--space-2) 0 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-title-3, var(--fs-body));
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .cn-rv-meta {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* Two blocks per row, split by a rule, as the steps go: Desafío and Curso, then Reglas and Contenido. */
   .cn-rv-blocks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

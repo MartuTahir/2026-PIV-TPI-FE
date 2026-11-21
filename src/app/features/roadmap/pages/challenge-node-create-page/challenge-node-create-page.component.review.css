@@ -1,4 +1,9 @@
 app-challenge-node-create-page {
+  .cn-quiz.is-hidden {
+    display: none;
+  }
+
+  /* Some air under the card's description, so the figures and the first values do not touch it. */
   .cn-review-body {
     display: flex;
     flex: 1;
@@ -482,19 +487,5 @@ app-challenge-node-create-page {
     background: var(--tpi-surface);
   }
 
-  .cn-rv-name {
-    margin: var(--space-2) 0 0;
-    color: var(--tpi-text);
-    font-size: var(--fs-title-3, var(--fs-body));
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .cn-rv-meta {
-    margin: 0;
-    color: var(--tpi-text-secondary);
-    font-size: var(--fs-small);
-  }
-
-  /* Two blocks per row, split by a rule, as the steps go: Desafío and Curso, then Reglas and Contenido. */
+  
 }
