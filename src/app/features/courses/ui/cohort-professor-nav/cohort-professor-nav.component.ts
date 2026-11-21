@@ -214,6 +214,14 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
       visibility: hidden;
     }
 
+    /* Touch screens (phones, tablets) swipe the bar, so the arrows and their room go away there.
+       A laptop with a touchscreen keeps them: its primary pointer is still the mouse/trackpad. */
+    @media (hover: none) and (pointer: coarse) {
+      .scroll-controls {
+        display: none;
+      }
+    }
+
     /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
        underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
