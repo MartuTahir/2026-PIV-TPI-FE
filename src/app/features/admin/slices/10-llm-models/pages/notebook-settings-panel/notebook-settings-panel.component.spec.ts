@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, type ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import type {
   NotebookSettings,
   NotebookSettingsValues,
@@ -58,10 +59,15 @@ type Panel = NotebookSettingsPanelComponent & {
 describe('NotebookSettingsPanelComponent', () => {
   let service: { settings: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
 
-  async function render(): Promise<{ panel: Panel; element: HTMLElement }> {
+  async function render(
+    dictionary: Record<string, string> = {},
+  ): Promise<{ panel: Panel; element: HTMLElement }> {
     TestBed.configureTestingModule({
       imports: [NotebookSettingsPanelComponent],
-      providers: [provideFakeI18n(), { provide: NotebookSettingsService, useValue: service }],
+      providers: [
+        provideFakeI18n(dictionary),
+        { provide: NotebookSettingsService, useValue: service },
+      ],
     });
     const fixture = TestBed.createComponent(NotebookSettingsPanelComponent);
     fixture.componentRef.setInput('courses', [{ id: 'course-1', label: 'Programación IV' }]);
@@ -182,6 +188,36 @@ describe('NotebookSettingsPanelComponent', () => {
     expect(panel.saveError()).not.toBe('');
     expect(panel.saved()).toBe(false);
     expect(panel.draft()?.priceCredits).toBe(10);
+  });
+
+  describe('a rejected save', () => {
+    for (const status of [400, 422]) {
+      it(`${status} shows the server field message, not the generic one`, async () => {
+        const problem: ProblemDetails = {
+          type: 'https://api.tpi.utn.edu.ar/errors/validation',
+          title: 'Validation error',
+          status,
+          detail: 'Invalid payload',
+          instance: '/api/v1/notebook-settings',
+          requestId: 'req-1',
+          errors: [{ field: 'teacher_limits.questions.weekly', code: 'OUT_OF_RANGE', params: {} }],
+        };
+        service.save.mockReturnValue(throwError(() => new ApiError(problem, 'validation')));
+        const { panel } = await render({
+          'errors.validation.byCode.OUT_OF_RANGE': 'El límite semanal está fuera de rango.',
+          'errors.validation.retry': 'Corregilo e intentá de nuevo.',
+        });
+
+        panel.setPrice('10');
+        panel.save();
+
+        expect(panel.saveError()).toBe(
+          'El límite semanal está fuera de rango. Corregilo e intentá de nuevo.',
+        );
+        expect(panel.saveError()).not.toBe('admin.llm.notebookSettings.saveError');
+        expect(panel.draft()?.priceCredits).toBe(10);
+      });
+    }
   });
 
   it('discards the edits', async () => {

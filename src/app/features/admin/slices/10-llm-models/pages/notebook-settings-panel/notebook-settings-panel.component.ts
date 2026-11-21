@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
+import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   LAST_MONTH_DAY,
@@ -262,7 +263,17 @@ export class NotebookSettingsPanelComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(userErrorMessage(error, this.i18n, this.i18n.t(`${PREFIX}.saveError`)));
+        // A 400/422 names the offending field (e.g. teacher_limits.questions.weekly): show it.
+        // Network and 5xx failures keep the generic text.
+        const status = httpStatusOf(error);
+        const rejected = status === 400 || status === 422;
+        this.saveError.set(
+          userErrorMessage(
+            error,
+            this.i18n,
+            rejected ? undefined : this.i18n.t(`${PREFIX}.saveError`),
+          ),
+        );
       },
     });
   }
