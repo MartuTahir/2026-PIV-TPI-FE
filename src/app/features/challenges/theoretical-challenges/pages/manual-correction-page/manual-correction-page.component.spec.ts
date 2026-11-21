@@ -2324,9 +2324,9 @@ describe('ManualCorrectionPageComponent', () => {
       expect(correctorInputs.saveKeyTerms).not.toHaveBeenCalled();
     });
 
-    it('offers no key terms for a suggestion of the AI or a graded answer', () => {
+    it('offers the key terms whatever the suggestion, also one of the AI', () => {
       pendingValue.set([answer({ suggestion: suggestion() })]);
-      expect(text(render('content-1'))).not.toContain('Ajustar términos clave');
+      expect(text(render('content-1'))).toContain('Ajustar términos clave');
     });
 
     it('offers no key terms to whom cannot correct', () => {
@@ -2355,6 +2355,93 @@ describe('ManualCorrectionPageComponent', () => {
 
       expect(keyTermsFor).toContain('corr-1');
       expect(editor(fixture)?.initial()).toEqual([]);
+    });
+
+    describe('while a suggestion is on its way', () => {
+      const onItsWay = (): PendingCorrection =>
+        answer({ suggestion: suggestion({ status: 'REQUESTED' }) });
+      const keyTermsButton = (
+        fixture: ComponentFixture<ManualCorrectionPageComponent>,
+      ): HTMLButtonElement | null =>
+        host(fixture).querySelector<HTMLButtonElement>('[data-key-terms-open] button');
+
+      it('shows the button waiting, reads the queue every 5 s and stops once it arrives', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+          expect(
+            host(fixture).querySelector('[data-key-terms-open] ~ generic-spinner'),
+          ).not.toBeNull();
+
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(1);
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(2);
+
+          pendingValue.set([byTerms()]);
+          fixture.detectChanges();
+          vi.advanceTimersByTime(20_000);
+
+          expect(service.reload).toHaveBeenCalledTimes(2);
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('waits again, from zero, when new terms are saved after the limit', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          correctorInputs.saveKeyTerms.mockReturnValue(
+            of({ contentItemId: 7, keyTerms: [], revision: 2, requested: 1 }),
+          );
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          vi.advanceTimersByTime(180_000);
+          fixture.detectChanges();
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+
+          click(fixture, 'Ajustar términos clave');
+          editor(fixture)?.saved.emit([{ term: 'herencia', synonyms: [] }]);
+          fixture.detectChanges();
+          service.reload.mockClear();
+
+          // Still "on its way" as before, but a new save waits for its own result.
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stops reading after 3 minutes and lets the professor adjust the terms again', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+
+          vi.advanceTimersByTime(175_000);
+          fixture.detectChanges();
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+
+          vi.advanceTimersByTime(5_000);
+          fixture.detectChanges();
+          const calls = service.reload.mock.calls.length;
+          vi.advanceTimersByTime(60_000);
+
+          // The minute clock may read it once, never every 5 s.
+          expect(service.reload.mock.calls.length - calls).toBeLessThanOrEqual(1);
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+          expect(host(fixture).querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
+          // The wait of a suggestion is not the wait of a new analysis: its card says nothing.
+          expect(text(fixture)).not.toContain('Está tardando más de lo esperado');
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
   });
 });

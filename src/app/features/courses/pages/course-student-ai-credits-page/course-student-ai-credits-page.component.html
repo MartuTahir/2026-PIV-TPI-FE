@@ -53,7 +53,9 @@
         [title]="'courseAiCredits.period.title' | t"
         [description]="
           context.range().from
-            ? context.range().from + ' / ' + context.range().to
+            ? (context.range().from | appDate: 'UTC') +
+              ' – ' +
+              (context.range().to | appDate: 'UTC')
             : ('courseAiCredits.layout.filterHint' | t)
         "
       >
@@ -168,8 +170,13 @@
             </div>
           } @else if (historyWindow() && movements().length === 0) {
             <generic-empty-state
-              [title]="'aiCredits.history.emptyTitle' | t"
-              [description]="'aiCredits.history.empty' | t"
+              [title]="
+                (context.range().from
+                  ? 'courseAiCredits.activity.emptyPeriod'
+                  : 'aiCredits.history.emptyTitle'
+                ) | t
+              "
+              [description]="context.range().from ? '' : ('aiCredits.history.empty' | t)"
             />
           } @else if (movements().length > 0) {
             @if (capped()) {

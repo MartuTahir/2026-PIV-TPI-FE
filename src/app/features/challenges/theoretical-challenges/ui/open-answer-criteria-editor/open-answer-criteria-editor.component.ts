@@ -240,7 +240,12 @@ export class OpenAnswerCriteriaEditorComponent {
       return fromBack;
     }
     const criterion = this.criteria()[index];
-    const problem = criterion ? criterionProblem(criterion, field, this.kind()) : null;
+    // A row with neither name nor rule is dropped on save, so its empty weight is not a mistake yet.
+    const blank = criterion?.name.trim() === '' && criterion.description.trim() === '';
+    const problem =
+      criterion && !(field === 'weight' && blank)
+        ? criterionProblem(criterion, field, this.kind())
+        : null;
     return problem ? this.i18n.t(`${ERRORS_KEY}.${problem}`) : '';
   }
 
