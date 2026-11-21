@@ -315,7 +315,14 @@ export class CalibrationCopilotPageComponent {
   readonly progress = computed(() => progressText(this.store.pendingTurn(), this.translate));
   readonly quickOptions = computed(() => (this.canSend() ? quickOptionsOf(this.session()) : []));
   readonly failure = computed(() => failureOf(this.store.notice(), this.translate));
-  readonly target = computed(() => chatTarget(this.translate, this.canSend(), MAX_MESSAGE_LENGTH));
+  readonly target = computed(() =>
+    chatTarget(
+      this.translate,
+      this.canSend(),
+      MAX_MESSAGE_LENGTH,
+      this.store.pendingTurn() !== null,
+    ),
+  );
   readonly counter = computed(() => {
     const session = this.session();
     if (!session) return '';

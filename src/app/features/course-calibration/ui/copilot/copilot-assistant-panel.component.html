@@ -29,17 +29,19 @@
     <section class="mode-card" aria-labelledby="copilot-guide-mode-title">
       <h2 id="copilot-guide-mode-title">{{ 'calibrationCopilot.guideMode.title' | t }}</h2>
       <div class="choices">
-        <button
-          genericButton
-          variant="primary"
-          size="sm"
-          type="button"
-          [disabled]="!canChooseMode()"
-          (click)="chooseMode.emit('FIRST_TIME')"
-        >
-          {{ 'calibrationCopilot.guideMode.firstTime' | t }}
-        </button>
-        <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
+        <div class="choice-primary">
+          <button
+            genericButton
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="!canChooseMode()"
+            (click)="chooseMode.emit('FIRST_TIME')"
+          >
+            {{ 'calibrationCopilot.guideMode.firstTime' | t }}
+          </button>
+          <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
+        </div>
         <button
           genericButton
           variant="secondary"

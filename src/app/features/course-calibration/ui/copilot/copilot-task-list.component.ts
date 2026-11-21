@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ChecklistCode, CopilotStage } from '../../data-access/copilot/copilot.models';
@@ -16,7 +16,7 @@ import { CopilotTaskView, STAGE_KEY } from './copilot-journey';
 @Component({
   selector: 'app-copilot-task-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CopilotDraftItemsComponent, GenericButtonStyle, TPipe],
+  imports: [CopilotDraftItemsComponent, GenericButtonStyle, GenericIcon, TPipe],
   templateUrl: './copilot-task-list.component.html',
   styleUrl: './copilot-task-list.component.scss',
 })

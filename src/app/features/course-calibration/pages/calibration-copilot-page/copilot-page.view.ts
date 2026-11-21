@@ -557,11 +557,16 @@ export function summaryDimensions(
   return rows.map(row => ({ name: row.name, weight: row.weight }));
 }
 
-/** The copilot's target as the shared chat draws it (texts already translated). */
+/**
+ * The copilot's target as the shared chat draws it (texts already translated). With no message yet,
+ * the empty state shows whether the opening turn is on its way (`preparing`) or invites the teacher
+ * to write.
+ */
 export function chatTarget(
   translate: Translate,
   available: boolean,
   maxLength: number,
+  preparing: boolean,
 ): AssistantChatTarget {
   return {
     id: 'calibration-copilot',
@@ -570,8 +575,12 @@ export function chatTarget(
     legend: translate('calibrationCopilot.chat.legend'),
     author: translate('calibrationCopilot.chat.author'),
     icon: 'book',
-    emptyTitle: translate('calibrationCopilot.chat.emptyTitle'),
-    emptyBody: translate('calibrationCopilot.chat.emptyBody'),
+    emptyTitle: translate(
+      preparing ? 'calibrationCopilot.chat.preparingTitle' : 'calibrationCopilot.chat.emptyTitle',
+    ),
+    emptyBody: translate(
+      preparing ? 'calibrationCopilot.chat.preparingBody' : 'calibrationCopilot.chat.emptyBody',
+    ),
     placeholder: translate('calibrationCopilot.chat.placeholder'),
     maxLength,
     available,

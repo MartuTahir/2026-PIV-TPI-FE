@@ -1,29 +1,55 @@
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
 }
 
-/* Narrow screens: the phases scroll sideways inside their own box, never the page. */
 .phase-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(12rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
 }
 
 .phase-item {
   min-width: 0;
 }
 
+/*
+ * Narrow box (judged by the room the bar has, not the screen): the three phases become a row that
+ * scrolls sideways inside its own box, never the page. Each card is under half the row, so the next
+ * one shows its edge: the reader sees there is more, and the current phase keeps its place.
+ */
+@container (max-width: 36rem) {
+  .phase-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(11rem, 68%);
+    align-items: stretch;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-block-end: var(--space-1);
+  }
+
+  .phase-item {
+    display: flex;
+    scroll-snap-align: start;
+  }
+}
+
 .phase {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
+  height: auto;
+  min-height: 100%;
   padding: var(--space-2) var(--space-3);
+  white-space: normal;
   text-align: start;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md);

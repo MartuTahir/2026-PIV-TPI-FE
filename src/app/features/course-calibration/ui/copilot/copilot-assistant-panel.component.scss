@@ -35,8 +35,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
+  border: 1px solid var(--tpi-primary);
   border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface-alt);
 
   h2 {
     margin: 0;
@@ -46,9 +47,24 @@
 
 .choices {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+
+  button {
+    white-space: normal;
+    height: auto;
+    min-height: 2rem;
+    padding: var(--space-1) var(--space-3);
+    line-height: 1.35;
+  }
+}
+
+.choice-primary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
 }
 
 .recommended {
@@ -115,10 +131,29 @@
 
 .advance {
   order: 2;
+  position: sticky;
+  bottom: 0;
 }
 
 .chips {
   order: 3;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* The chat is the narrow column now: one full-width, wrapping option per row. */
+.chip {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  height: auto;
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-3);
+  line-height: 1.35;
+}
+
+.advance button {
+  width: 100%;
 }
 
 .composer-meta {

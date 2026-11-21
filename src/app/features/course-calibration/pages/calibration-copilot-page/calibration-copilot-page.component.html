@@ -57,18 +57,20 @@
   </generic-modal>
 
   @if (showIntro()) {
-    <section aria-labelledby="copilot-intro-title">
+    <section class="intro" aria-labelledby="copilot-intro-title">
       <h2 id="copilot-intro-title">{{ 'calibrationCopilot.intro.title' | t }}</h2>
       <p>{{ 'calibrationCopilot.intro.team' | t }}</p>
       <p>{{ 'calibrationCopilot.intro.confirm' | t }}</p>
       <p>{{ 'calibrationCopilot.intro.frozen' | t }}</p>
       <p>{{ 'calibrationCopilot.intro.doubt' | t }}</p>
-      <button genericButton variant="primary" type="button" (click)="dismissIntro()">
-        {{ 'calibrationCopilot.intro.continue' | t }}
-      </button>
-      <button genericButton variant="ghost" type="button" (click)="dismissIntro()">
-        {{ 'calibrationCopilot.intro.skip' | t }}
-      </button>
+      <div class="intro-actions">
+        <button genericButton variant="primary" type="button" (click)="dismissIntro()">
+          {{ 'calibrationCopilot.intro.continue' | t }}
+        </button>
+        <button genericButton variant="ghost" type="button" (click)="dismissIntro()">
+          {{ 'calibrationCopilot.intro.skip' | t }}
+        </button>
+      </div>
     </section>
   }
 
@@ -116,145 +118,153 @@
         />
       } @else {
         @if (coverageMessages().length) {
-          <ul aria-live="polite">
+          <ul class="coverage" aria-live="polite">
             @for (message of coverageMessages(); track $index) {
               <li>{{ message }}</li>
             }
           </ul>
         }
         @if (pendingProposal(); as proposal) {
-          <section aria-labelledby="proposal-title">
+          <section class="proposal" aria-labelledby="proposal-title">
             <h2 id="proposal-title">{{ 'calibrationCopilot.proposal.title' | t }}</h2>
-            <p>{{ 'calibrationCopilot.proposal.pendingHint' | t }}</p>
-            @for (op of editing() ?? proposal.ops; track $index; let i = $index) {
-              @switch (op.op) {
-                @case ('upsert_dimension') {
-                  @if (editing()) {
-                    <generic-input
-                      [label]="'calibrationCopilot.edit.name' | t"
-                      [value]="op.name"
-                      (valueChange)="editProposalField(i, 'name', $event)"
-                    />
-                    <generic-input
-                      type="number"
-                      [label]="'calibrationCopilot.edit.weight' | t"
-                      [value]="'' + op.weight"
-                      (valueChange)="editProposalField(i, 'weight', $event)"
-                    />
-                    <generic-textarea
-                      [label]="'calibrationCopilot.proposal.criterion' | t"
-                      [value]="op.description"
-                      (valueChange)="editProposalField(i, 'description', $event)"
-                    />
-                  } @else {
-                    <p>
-                      <strong>{{ op.name }}</strong>
-                      · {{ op.weight }} %
-                    </p>
-                    <p>{{ op.description }}</p>
+            <p class="hint">{{ 'calibrationCopilot.proposal.pendingHint' | t }}</p>
+            <div class="proposal-body">
+              @for (op of editing() ?? proposal.ops; track $index; let i = $index) {
+                @switch (op.op) {
+                  @case ('upsert_dimension') {
+                    @if (editing()) {
+                      <generic-input
+                        [label]="'calibrationCopilot.edit.name' | t"
+                        [value]="op.name"
+                        (valueChange)="editProposalField(i, 'name', $event)"
+                      />
+                      <generic-input
+                        type="number"
+                        [label]="'calibrationCopilot.edit.weight' | t"
+                        [value]="'' + op.weight"
+                        (valueChange)="editProposalField(i, 'weight', $event)"
+                      />
+                      <generic-textarea
+                        [label]="'calibrationCopilot.proposal.criterion' | t"
+                        [value]="op.description"
+                        (valueChange)="editProposalField(i, 'description', $event)"
+                      />
+                    } @else {
+                      <p>
+                        <strong>{{ op.name }}</strong>
+                        · {{ op.weight }} %
+                      </p>
+                      <p>{{ op.description }}</p>
+                    }
                   }
-                }
-                @case ('set_levels') {
-                  <p>
-                    <strong>{{ dimensionName(op.key) }}</strong>
-                  </p>
-                  @for (level of proposalLevels; track level) {
-                    @if (proposalLevel(op, level); as text) {
-                      @if (editing()) {
-                        <generic-textarea
-                          [label]="
-                            ('calibrationCopilot.levels.' + level | t) +
-                            ' · ' +
-                            ('calibrationCopilot.proposal.behavior' | t)
-                          "
-                          [value]="text.behavior"
-                          (valueChange)="editProposalLevel(i, level, 'behavior', $event)"
-                        />
-                        <generic-textarea
-                          [label]="
-                            ('calibrationCopilot.levels.' + level | t) +
-                            ' · ' +
-                            ('calibrationCopilot.proposal.example' | t)
-                          "
-                          [value]="text.example"
-                          (valueChange)="editProposalLevel(i, level, 'example', $event)"
-                        />
-                      } @else {
-                        <p>
-                          <strong>{{ 'calibrationCopilot.levels.' + level | t }}</strong>
-                          : {{ text.behavior }} · {{ text.example }}
-                        </p>
+                  @case ('set_levels') {
+                    <p>
+                      <strong>{{ dimensionName(op.key) }}</strong>
+                    </p>
+                    @for (level of proposalLevels; track level) {
+                      @if (proposalLevel(op, level); as text) {
+                        @if (editing()) {
+                          <generic-textarea
+                            [label]="
+                              ('calibrationCopilot.levels.' + level | t) +
+                              ' · ' +
+                              ('calibrationCopilot.proposal.behavior' | t)
+                            "
+                            [value]="text.behavior"
+                            (valueChange)="editProposalLevel(i, level, 'behavior', $event)"
+                          />
+                          <generic-textarea
+                            [label]="
+                              ('calibrationCopilot.levels.' + level | t) +
+                              ' · ' +
+                              ('calibrationCopilot.proposal.example' | t)
+                            "
+                            [value]="text.example"
+                            (valueChange)="editProposalLevel(i, level, 'example', $event)"
+                          />
+                        } @else {
+                          <p class="level">
+                            <strong>{{ 'calibrationCopilot.levels.' + level | t }}</strong>
+                            <span>{{ text.behavior }}</span>
+                            <em>{{ text.example }}</em>
+                          </p>
+                        }
                       }
                     }
                   }
-                }
-                @case ('attach_skill_markdown') {
-                  @if (editing()) {
-                    <generic-input
-                      [label]="'calibrationCopilot.edit.name' | t"
-                      [value]="op.name"
-                      (valueChange)="editProposalField(i, 'name', $event)"
-                    />
-                    <generic-textarea
-                      [label]="'calibrationCopilot.proposal.guidance' | t"
-                      [value]="op.markdown"
-                      (valueChange)="editProposalField(i, 'markdown', $event)"
-                    />
-                  } @else {
+                  @case ('attach_skill_markdown') {
+                    @if (editing()) {
+                      <generic-input
+                        [label]="'calibrationCopilot.edit.name' | t"
+                        [value]="op.name"
+                        (valueChange)="editProposalField(i, 'name', $event)"
+                      />
+                      <generic-textarea
+                        [label]="'calibrationCopilot.proposal.guidance' | t"
+                        [value]="op.markdown"
+                        (valueChange)="editProposalField(i, 'markdown', $event)"
+                      />
+                    } @else {
+                      <p>
+                        <strong>{{ op.name }}</strong>
+                      </p>
+                      <p>{{ op.markdown }}</p>
+                    }
+                  }
+                  @case ('select_skill') {
                     <p>
-                      <strong>{{ op.name }}</strong>
+                      {{ 'calibrationCopilot.proposal.useSkill' | t: { name: skillName(op.key) } }}
                     </p>
-                    <p>{{ op.markdown }}</p>
+                  }
+                  @case ('remove_skill') {
+                    <p>
+                      {{
+                        'calibrationCopilot.proposal.removeSkill'
+                          | t: { name: removedSkillName(op) }
+                      }}
+                    </p>
+                  }
+                  @case ('remove_dimension') {
+                    <p>
+                      {{
+                        'calibrationCopilot.proposal.removeCriterion'
+                          | t: { name: dimensionName(op.key) }
+                      }}
+                    </p>
+                  }
+                  @case ('set_skills_decision') {
+                    <p>{{ skillsDecisionKey(op) | t }}</p>
                   }
                 }
-                @case ('select_skill') {
-                  <p>
-                    {{ 'calibrationCopilot.proposal.useSkill' | t: { name: skillName(op.key) } }}
-                  </p>
-                }
-                @case ('remove_skill') {
-                  <p>
-                    {{
-                      'calibrationCopilot.proposal.removeSkill' | t: { name: removedSkillName(op) }
-                    }}
-                  </p>
-                }
-                @case ('remove_dimension') {
-                  <p>
-                    {{
-                      'calibrationCopilot.proposal.removeCriterion'
-                        | t: { name: dimensionName(op.key) }
-                    }}
-                  </p>
-                }
-                @case ('set_skills_decision') {
-                  <p>{{ skillsDecisionKey(op) | t }}</p>
-                }
               }
-            }
-            <button genericButton variant="primary" type="button" (click)="acceptProposal()">
-              {{
-                (editing() ? 'calibrationCopilot.edit.save' : 'calibrationCopilot.proposal.accept')
-                  | t
-              }}
-            </button>
-            @if (!editing()) {
-              <button genericButton variant="secondary" type="button" (click)="editProposal()">
-                {{ 'calibrationCopilot.edit.edit' | t }}
+            </div>
+            <div class="proposal-actions">
+              <button genericButton variant="primary" type="button" (click)="acceptProposal()">
+                {{
+                  (editing()
+                    ? 'calibrationCopilot.edit.save'
+                    : 'calibrationCopilot.proposal.accept'
+                  ) | t
+                }}
               </button>
-            } @else {
-              <button
-                genericButton
-                variant="secondary"
-                type="button"
-                (click)="proposalEdits.set(null); proposalEditId.set(null)"
-              >
-                {{ 'calibrationCopilot.edit.cancel' | t }}
+              @if (!editing()) {
+                <button genericButton variant="secondary" type="button" (click)="editProposal()">
+                  {{ 'calibrationCopilot.edit.edit' | t }}
+                </button>
+              } @else {
+                <button
+                  genericButton
+                  variant="secondary"
+                  type="button"
+                  (click)="proposalEdits.set(null); proposalEditId.set(null)"
+                >
+                  {{ 'calibrationCopilot.edit.cancel' | t }}
+                </button>
+              }
+              <button genericButton variant="secondary" type="button" (click)="askProposal()">
+                {{ 'calibrationCopilot.edit.askChange' | t }}
               </button>
-            }
-            <button genericButton variant="secondary" type="button" (click)="askProposal()">
-              {{ 'calibrationCopilot.edit.askChange' | t }}
-            </button>
+            </div>
           </section>
         }
         <app-copilot-task-list

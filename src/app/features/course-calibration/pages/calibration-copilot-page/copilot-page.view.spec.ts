@@ -14,6 +14,7 @@ import {
   caseRows,
   caseTargets,
   chatMessages,
+  chatTarget,
   dimensionRows,
   failureOf,
   itemsFor,
@@ -529,6 +530,16 @@ describe('copilot page view builders', () => {
 
     it('builds the tasks of a session with no pending turn', () => {
       expect(buildTasks(sessionView({ stage: 'SCOPE' }))[0]?.state).toBe('current');
+    });
+
+    it('uses preparing texts while an opening turn is in progress and invites writing otherwise', () => {
+      const preparing = chatTarget(translate, false, 2000, true);
+      expect(preparing.emptyTitle).toBe('calibrationCopilot.chat.preparingTitle');
+      expect(preparing.emptyBody).toBe('calibrationCopilot.chat.preparingBody');
+
+      const ready = chatTarget(translate, true, 2000, false);
+      expect(ready.emptyTitle).toBe('calibrationCopilot.chat.emptyTitle');
+      expect(ready.emptyBody).toBe('calibrationCopilot.chat.emptyBody');
     });
   });
 

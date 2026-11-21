@@ -34,7 +34,7 @@
               <app-copilot-draft-items [view]="view" (itemEvent)="itemEvent.emit($event)" />
             }
             <p class="tip">
-              <span aria-hidden="true">💡</span>
+              <generic-icon class="tip-icon" name="info" [size]="16" aria-hidden="true" />
               <span>{{ 'calibrationCopilot.taskTip.' + stageKey[task.stage] | t }}</span>
             </p>
           </div>
