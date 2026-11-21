@@ -18505,11 +18505,13 @@
           "title": "Files",
           "count": "Files per student",
           "size": "Maximum size of each file",
-          "unit": "files"
+          "unit": "files",
+          "links": "Links and notes per student",
+          "linksHint": "Links, YouTube videos and notes. Files count apart."
         },
         "teacher": {
           "title": "Limits for teachers",
-          "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
+          "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB · {{ links }} links and notes",
           "help": "Each teacher may change the values above in their course, but not raise them beyond these.",
           "questions": {
             "daily": "Questions per day",
@@ -18518,7 +18520,8 @@
           },
           "files": "Files per student, at most",
           "size": "Size of each file, at most",
-          "technical": "Up to {{ mb }} MB: the server does not accept larger files."
+          "technical": "Up to {{ mb }} MB: the server does not accept larger files.",
+          "links": "Links and notes per student, at most"
         },
         "preview": {
           "title": "What the student sees",
@@ -18529,7 +18532,8 @@
           },
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
-          "renews": "Renews"
+          "renews": "Renews",
+          "links": "Links and notes"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -47807,7 +47811,9 @@
       "count": "Files per student",
       "unit": "files",
       "size": "Maximum size of each file",
-      "uploadLimit": "upload limit: {{ max }} MB"
+      "uploadLimit": "upload limit: {{ max }} MB",
+      "links": "Links and notes per student",
+      "linksHint": "Links, YouTube videos and notes. Files count apart."
     },
     "actions": {
       "reset": "Go back to the institution values",
@@ -47830,7 +47836,8 @@
       "limit": "A number above 0.",
       "files": "A number above 0.",
       "mb": "A number above 0.",
-      "range": "Between 1 and {{ max }}."
+      "range": "Between 1 and {{ max }}.",
+      "links": "A number greater than 0."
     },
     "preview": {
       "title": "What the student sees",
@@ -47844,7 +47851,8 @@
       "renews": "Renew",
       "daily": "every day at {{ time }}",
       "onDay": "{{ day }} at {{ time }}",
-      "foot": "What you do not change follows the institution values."
+      "foot": "What you do not change follows the institution values.",
+      "links": "Links and notes"
     }
   }
 }

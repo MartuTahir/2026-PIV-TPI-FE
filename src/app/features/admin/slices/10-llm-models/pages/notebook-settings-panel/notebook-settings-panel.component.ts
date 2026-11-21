@@ -37,6 +37,7 @@ import {
   validateNotebookSettings,
   valuesOf,
   type NotebookField,
+  type NotebookFiles,
   type NotebookPeriod,
   type NotebookSettings,
   type NotebookSettingsValues,
@@ -164,6 +165,7 @@ export class NotebookSettingsPanelComponent {
       unit: this.unit(),
       files: draft.teacherLimits.maxFiles,
       mb: draft.teacherLimits.maxFileMb,
+      links: draft.teacherLimits.maxLinksAndNotes,
     });
   });
 
@@ -217,7 +219,7 @@ export class NotebookSettingsPanelComponent {
     }));
   }
 
-  protected setFiles(field: 'maxFiles' | 'maxFileMb', value: string): void {
+  protected setFiles(field: keyof NotebookFiles, value: string): void {
     this.update(draft => ({ ...draft, files: { ...draft.files, [field]: toNumber(value) } }));
   }
 
@@ -231,7 +233,7 @@ export class NotebookSettingsPanelComponent {
     }));
   }
 
-  protected setTeacherFiles(field: 'maxFiles' | 'maxFileMb', value: string): void {
+  protected setTeacherFiles(field: keyof NotebookFiles, value: string): void {
     this.update(draft => ({
       ...draft,
       teacherLimits: { ...draft.teacherLimits, [field]: toNumber(value) },

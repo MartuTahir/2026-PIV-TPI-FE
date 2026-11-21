@@ -311,23 +311,19 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** "Referencia de la institución: 10 · máximo 50" with the teacher key; nothing otherwise. */
-  protected hint(field: 'limit' | 'files' | 'mb'): string {
+  protected hint(field: 'limit' | 'files' | 'mb' | 'links'): string {
     const settings = this.settings();
     const draft = this.draft();
     if (!settings || !draft || !settings.editable) return '';
     const inst = settings.defaults;
-    const value =
-      field === 'limit'
-        ? inst.interactionLimits[draft.period]
-        : field === 'files'
-          ? (inst.maxFiles ?? 0)
-          : (inst.maxFileMb ?? 0);
-    const max =
-      field === 'limit'
-        ? settings.ceilings.interactionLimits[draft.period]
-        : field === 'files'
-          ? settings.ceilings.maxFiles
-          : settings.ceilings.maxFileMb;
+    const ceilings = settings.ceilings;
+    const reference: Record<typeof field, readonly [number, number]> = {
+      limit: [inst.interactionLimits[draft.period], ceilings.interactionLimits[draft.period]],
+      files: [inst.maxFiles ?? 0, ceilings.maxFiles],
+      mb: [inst.maxFileMb ?? 0, ceilings.maxFileMb],
+      links: [inst.maxLinksAndNotes ?? 0, ceilings.maxLinksAndNotes],
+    };
+    const [value, max] = reference[field];
     return this.i18n.t('courseNotebookSettings.hintReference', { value, max });
   }
 

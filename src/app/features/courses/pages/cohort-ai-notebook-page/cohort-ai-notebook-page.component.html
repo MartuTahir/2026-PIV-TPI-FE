@@ -243,6 +243,28 @@
                   (valueChange)="update('mb', $event)"
                 />
               </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.files.links' | t }}</p>
+                  <p class="desc">
+                    {{ 'courseNotebookSettings.files.linksHint' | t }}
+                    @if (hint('links')) {
+                      · {{ hint('links') }}
+                    }
+                  </p>
+                </div>
+                <generic-input
+                  class="num"
+                  type="number"
+                  [stepper]="false"
+                  labelHidden
+                  [label]="'courseNotebookSettings.files.links' | t"
+                  [value]="d.links"
+                  [disabled]="!ownKey()"
+                  [error]="fieldError('links')"
+                  (valueChange)="update('links', $event)"
+                />
+              </div>
             </generic-section-card>
 
             @if (ownKey()) {
@@ -295,6 +317,10 @@
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.files' | t }}</dt>
                   <dd>{{ d.files }}</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.links' | t }}</dt>
+                  <dd>{{ d.links }}</dd>
                 </div>
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.size' | t }}</dt>

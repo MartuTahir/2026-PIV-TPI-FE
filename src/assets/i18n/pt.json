@@ -18505,11 +18505,13 @@
           "title": "Arquivos",
           "count": "Arquivos por aluno",
           "size": "Tamanho máximo de cada arquivo",
-          "unit": "arquivos"
+          "unit": "arquivos",
+          "links": "Links e notas por aluno",
+          "linksHint": "Links, vídeos do YouTube e notas. Os arquivos contam à parte."
         },
         "teacher": {
           "title": "Limites para os professores",
-          "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB",
+          "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB · {{ links }} links e notas",
           "help": "Cada professor pode mudar os valores acima no seu curso, mas não aumentá-los além destes.",
           "questions": {
             "daily": "Perguntas por dia",
@@ -18518,7 +18520,8 @@
           },
           "files": "Arquivos por aluno, no máximo",
           "size": "Tamanho de cada arquivo, no máximo",
-          "technical": "Até {{ mb }} MB: o servidor não aceita arquivos maiores."
+          "technical": "Até {{ mb }} MB: o servidor não aceita arquivos maiores.",
+          "links": "Links e notas por aluno, no máximo"
         },
         "preview": {
           "title": "Assim o aluno vê",
@@ -18529,7 +18532,8 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamanho máximo",
-          "renews": "Renova"
+          "renews": "Renova",
+          "links": "Links e notas"
         },
         "errors": {
           "min": "Digite um número inteiro válido.",
@@ -47807,7 +47811,9 @@
       "count": "Arquivos por aluno",
       "unit": "arquivos",
       "size": "Tamanho máximo de cada arquivo",
-      "uploadLimit": "limite de envio: {{ max }} MB"
+      "uploadLimit": "limite de envio: {{ max }} MB",
+      "links": "Links e notas por aluno",
+      "linksHint": "Links, vídeos do YouTube e notas. Os arquivos contam à parte."
     },
     "actions": {
       "reset": "Voltar aos valores da instituição",
@@ -47830,7 +47836,8 @@
       "limit": "Um número maior que 0.",
       "files": "Um número maior que 0.",
       "mb": "Um número maior que 0.",
-      "range": "Entre 1 e {{ max }}."
+      "range": "Entre 1 e {{ max }}.",
+      "links": "Um número maior que 0."
     },
     "preview": {
       "title": "Assim o aluno vê",
@@ -47844,7 +47851,8 @@
       "renews": "Renovam",
       "daily": "todos os dias às {{ time }}",
       "onDay": "{{ day }} às {{ time }}",
-      "foot": "O que você não mudar segue os valores da instituição."
+      "foot": "O que você não mudar segue os valores da instituição.",
+      "links": "Links e notas"
     }
   }
 }

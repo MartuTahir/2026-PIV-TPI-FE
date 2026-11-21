@@ -152,6 +152,21 @@
             (valueChange)="setFiles('maxFileMb', $event)"
           />
         </div>
+        <div class="row">
+          <div class="text">
+            <p class="name">{{ 'admin.llm.notebookSettings.files.links' | t }}</p>
+            <p class="hint">{{ 'admin.llm.notebookSettings.files.linksHint' | t }}</p>
+          </div>
+          <generic-input
+            class="number"
+            type="number"
+            [stepper]="false"
+            [ariaLabel]="'admin.llm.notebookSettings.files.links' | t"
+            [value]="text(values.files.maxLinksAndNotes)"
+            [error]="errorOf('files.maxLinksAndNotes')"
+            (valueChange)="setFiles('maxLinksAndNotes', $event)"
+          />
+        </div>
       </generic-section-card>
 
       <generic-disclosure
@@ -213,6 +228,20 @@
             (valueChange)="setTeacherFiles('maxFileMb', $event)"
           />
         </div>
+        <div class="row">
+          <div class="text">
+            <p class="name">{{ 'admin.llm.notebookSettings.files.links' | t }}</p>
+          </div>
+          <generic-input
+            class="number"
+            type="number"
+            [stepper]="false"
+            [ariaLabel]="'admin.llm.notebookSettings.teacher.links' | t"
+            [value]="text(values.teacherLimits.maxLinksAndNotes)"
+            [error]="errorOf('teacherLimits.maxLinksAndNotes')"
+            (valueChange)="setTeacherFiles('maxLinksAndNotes', $event)"
+          />
+        </div>
       </generic-disclosure>
 
       @if (saveError()) {
@@ -261,6 +290,15 @@
               {{
                 'admin.llm.notebookSettings.preview.of'
                   | t: { used: 0, total: text(values.files.maxFiles) }
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.llm.notebookSettings.preview.links' | t }}</dt>
+            <dd>
+              {{
+                'admin.llm.notebookSettings.preview.of'
+                  | t: { used: 0, total: text(values.files.maxLinksAndNotes) }
               }}
             </dd>
           </div>

@@ -16,18 +16,19 @@ const values: NotebookSettingsValues = {
   notebookEnabled: true,
   studentKeyEnabled: false,
   questions: { period: 'WEEKLY', limit: 200, resetDay: 1, resetHour: 8, resetMinute: 30 },
-  files: { maxFiles: 10, maxFileMb: 20 },
+  files: { maxFiles: 10, maxFileMb: 20, maxLinksAndNotes: 8 },
   teacherLimits: {
     questions: { daily: 200, weekly: 1000, monthly: 3000 },
     maxFiles: 50,
     maxFileMb: 24,
+    maxLinksAndNotes: 30,
   },
 };
 
 const stored: NotebookSettings = {
   ...values,
   serviceDefaults: values,
-  technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000 },
+  technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxLinksAndNotes: 500 },
   customizedCourses: ['course-1', 'course-2'],
   updatedAt: null,
   updatedBy: null,
@@ -47,9 +48,9 @@ type Panel = NotebookSettingsPanelComponent & {
   setPeriod: (value: string) => void;
   setDay: (value: string) => void;
   setQuestion: (field: 'limit' | 'resetHour' | 'resetMinute', value: string) => void;
-  setFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
+  setFiles: (field: 'maxFiles' | 'maxFileMb' | 'maxLinksAndNotes', value: string) => void;
   setTeacherQuestions: (period: 'DAILY' | 'WEEKLY' | 'MONTHLY', value: string) => void;
-  setTeacherFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
+  setTeacherFiles: (field: 'maxFiles' | 'maxFileMb' | 'maxLinksAndNotes', value: string) => void;
   discard: () => void;
   save: () => void;
 };
@@ -157,7 +158,7 @@ describe('NotebookSettingsPanelComponent', () => {
   it('saves the edits, then starts over from what the server stored', async () => {
     const savedSettings = {
       ...stored,
-      files: { maxFiles: 12, maxFileMb: 20 },
+      files: { maxFiles: 12, maxFileMb: 20, maxLinksAndNotes: 8 },
       studentKeyEnabled: true,
     };
     service.save.mockReturnValue(of(savedSettings));
@@ -170,7 +171,7 @@ describe('NotebookSettingsPanelComponent', () => {
 
     expect(service.save).toHaveBeenCalledWith({
       ...values,
-      files: { maxFiles: 12, maxFileMb: 20 },
+      files: { maxFiles: 12, maxFileMb: 20, maxLinksAndNotes: 8 },
       studentKeyEnabled: true,
     });
     expect(panel.saved()).toBe(true);
@@ -239,6 +240,22 @@ describe('NotebookSettingsPanelComponent', () => {
     expect(panel.draft()?.questions.resetMinute).toBe(5);
 
     panel.setQuestion('resetMinute', '');
+    expect(panel.invalid()).toBe(true);
+  });
+
+  it('caps the links and notes by the teacher ceiling and the technical top', async () => {
+    const { panel } = await render();
+
+    panel.setFiles('maxLinksAndNotes', '31');
+    expect(panel.errorOf('files.maxLinksAndNotes')).toBe('admin.llm.notebookSettings.errors.max');
+    panel.setFiles('maxLinksAndNotes', '12');
+    expect(panel.errorOf('files.maxLinksAndNotes')).toBe('');
+    expect(panel.draft()?.files.maxLinksAndNotes).toBe(12);
+
+    panel.setTeacherFiles('maxLinksAndNotes', '501');
+    expect(panel.errorOf('teacherLimits.maxLinksAndNotes')).toBe(
+      'admin.llm.notebookSettings.errors.max',
+    );
     expect(panel.invalid()).toBe(true);
   });
 

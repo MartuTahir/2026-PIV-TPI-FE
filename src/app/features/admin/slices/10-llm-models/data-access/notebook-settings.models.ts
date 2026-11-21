@@ -21,6 +21,8 @@ export interface NotebookQuestions {
 export interface NotebookFiles {
   readonly maxFiles: number;
   readonly maxFileMb: number;
+  /** Links, YouTube videos and notes; files count apart. */
+  readonly maxLinksAndNotes: number;
 }
 
 /** Highest values a teacher may set in a course. */
@@ -28,6 +30,7 @@ export interface NotebookTeacherLimits {
   readonly questions: Readonly<Record<Lowercase<NotebookPeriod>, number>>;
   readonly maxFiles: number;
   readonly maxFileMb: number;
+  readonly maxLinksAndNotes: number;
 }
 
 /** `PUT /llm/admin/notebook/settings`: every field is required. */
@@ -44,6 +47,7 @@ export interface NotebookTechnicalLimits {
   readonly maxFileMb: number;
   readonly maxFiles: number;
   readonly maxQuestions: number;
+  readonly maxLinksAndNotes: number;
 }
 
 /** `GET /llm/admin/notebook/settings`. */
@@ -80,8 +84,10 @@ export type NotebookField =
   | 'questions.resetMinute'
   | 'files.maxFiles'
   | 'files.maxFileMb'
+  | 'files.maxLinksAndNotes'
   | 'teacherLimits.questions'
   | 'teacherLimits.maxFiles'
+  | 'teacherLimits.maxLinksAndNotes'
   | 'teacherLimits.maxFileMb';
 
 /** Checks the form the same way the backend does, so the ADMIN learns it before saving. */
@@ -102,7 +108,9 @@ export function validateNotebookSettings(
   check('questions.resetMinute', values.questions.resetMinute, 0, 59);
   check('files.maxFiles', values.files.maxFiles, 1, teacher.maxFiles);
   check('files.maxFileMb', values.files.maxFileMb, 1, teacher.maxFileMb);
+  check('files.maxLinksAndNotes', values.files.maxLinksAndNotes, 1, teacher.maxLinksAndNotes);
   check('teacherLimits.maxFiles', teacher.maxFiles, 1, technical.maxFiles);
+  check('teacherLimits.maxLinksAndNotes', teacher.maxLinksAndNotes, 1, technical.maxLinksAndNotes);
   check('teacherLimits.maxFileMb', teacher.maxFileMb, 1, technical.maxFileMb);
   for (const period of NOTEBOOK_PERIODS) {
     const value = teacher.questions[periodKey(period)];
@@ -124,6 +132,7 @@ export function valuesOf(settings: NotebookSettingsValues): NotebookSettingsValu
       questions: { ...settings.teacherLimits.questions },
       maxFiles: settings.teacherLimits.maxFiles,
       maxFileMb: settings.teacherLimits.maxFileMb,
+      maxLinksAndNotes: settings.teacherLimits.maxLinksAndNotes,
     },
   };
 }
