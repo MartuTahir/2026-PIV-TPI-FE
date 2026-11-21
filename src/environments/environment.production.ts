@@ -2,6 +2,8 @@ export const environment = {
   production: true,
   godMode: false,
   apiUrl: '/api',
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
   // Off in production until the endpoints are deployed; `npm run dev:help-mock` turns it on locally.
   helpFromManual: false,
