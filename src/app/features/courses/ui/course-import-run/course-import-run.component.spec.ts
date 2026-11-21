@@ -559,6 +559,20 @@ describe('CourseImportRunComponent', () => {
           status: 'pending',
           errorCode: 'COURSE_IMPORT_STEP_FAILED',
         },
+        {
+          stepKey: 'challenge:p3',
+          ref: 'p3',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p3',
+        },
+        {
+          stepKey: 'publish:p3',
+          ref: 'p3',
+          kind: 'publish',
+          status: 'failed',
+          errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+        },
       ]),
     );
     orchestrator.current.complete();
@@ -568,6 +582,7 @@ describe('CourseImportRunComponent', () => {
       link => link.getAttribute('href') ?? '',
     );
     expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p1'))).toBe(true);
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p3'))).toBe(true);
     expect(textOf()).toContain('courses.import.run.links.practicalEditor');
     // A code the editor cannot fix gets no editor link.
     expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p2'))).toBe(false);

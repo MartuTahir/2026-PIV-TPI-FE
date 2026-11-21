@@ -880,7 +880,14 @@ export class CourseImportOrchestrator {
   ): Observable<CourseImportChange> {
     return concat(
       challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
-      defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
+      defer(() =>
+        this.roadmapNode(
+          ctx,
+          entry,
+          challengeId,
+          challenge.type !== 'PRACTICAL' || ctx.done.has(stepKeys.practical(challenge.ref)),
+        ),
+      ),
     );
   }
 

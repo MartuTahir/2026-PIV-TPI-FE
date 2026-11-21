@@ -39,7 +39,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
    - `RESPOSTA_ABERTA`: `rubrica` opcional, com os critérios de correção.
 8. **Desafios práticos** (`tipo`: `PRATICO`): `enunciado`, `linguagem` e `tecnologias` são obrigatórios. Valores permitidos pelo catálogo:
    - `linguagem`: `JAVA`, `JAVASCRIPT`, `TYPESCRIPT`, `SQL` ou `CSHARP`. Aliases aceitos: `JS`, `TS` e `C#`.
-   - `frontend`: `none`, `angular`, `typescript`, `javascript` ou `static`. Um frontend diferente de `none` só é aceito com `linguagem` `JAVA` ou `CSHARP`; nos demais casos use `none`.
+   - `frontend`: `none`, `angular`, `typescript` ou `javascript`. Um frontend diferente de `none` só é aceito com `linguagem` `JAVA` ou `CSHARP`; nos demais casos use `none`.
    - `persistencia`: `none` ou `h2`.
    - `stack`: `spring-boot`, `spring-boot-jpa-h2`, `aspnet-core` ou `aspnet-core-efcore-sqlite`. É opcional: se não souber qual usar, omita.
    - `tecnologias`: ids do catálogo em minúsculas: `java`, `javascript`, `typescript`, `sql-query`, `csharp`, `angular` e `h2`.
@@ -60,7 +60,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 15. **Nomes de unidades, seções e títulos de desafios**: pelo menos 3 caracteres.
 16. **Perguntas de questionário** (`opcoes`): entre 2 e 10 opções, e ao menos uma com `"correta": true`. O mesmo vale para `MULTIPLA_ESCOLHA` dos desafios teóricos.
 17. **Quantidades máximas**: 30 unidades, 100 seções, 500 materiais, 100 desafios e 1000 perguntas no total. O arquivo não passa de 512 KB.
-18. **Publicação**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON.
+18. **Publicação e recuperação de vidas**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON. Não gere desafios nem nós com `livesPolicy: "RECOVERY"`: a plataforma cria e gerencia as recuperações de vida automaticamente.
 19. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
 
 ## Descrição do curso

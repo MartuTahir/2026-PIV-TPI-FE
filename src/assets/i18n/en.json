@@ -516,6 +516,7 @@
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "That node is still a prerequisite of another node: remove that dependency before turning it into a recovery node.",
       "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "The platform creates the life recovery node automatically: a node cannot be created as or turned into a recovery node from the editor.",
+      "node.recovery-system-managed": "The platform creates life recovery challenges automatically. Remove this challenge from the JSON; a recovery node cannot be created or converted manually.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "To rank by grades, create a primary roadmap or select XP.",
       "ROADMAP_COURSE_NOT_OWNER": "Only the professor in charge of the course can manage its roadmaps.",
