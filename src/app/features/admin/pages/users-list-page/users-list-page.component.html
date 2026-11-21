@@ -23,8 +23,9 @@
       />
       <generic-filter
         class="toolbar-status-filter"
-        variant="button"
         [showLabel]="true"
+        [label]="'common.actions.filters' | t"
+        [clearLabel]="'common.actions.clearFilters' | t"
         [groups]="statusFilterGroups()"
         [value]="statusFilterSelection()"
         (valueChange)="onStatusFilterChange($event)"
@@ -87,6 +88,10 @@
             [columns]="columns()"
             [rows]="tableRows()"
             [searchable]="false"
+            [manualSort]="true"
+            [sortKey]="sortKey()"
+            [sortDir]="sortDir()"
+            (sortChange)="onTableSort($event)"
             [pageSize]="tableRows().length"
             [caption]="'admin.usersList.title' | t"
             [emptyMessage]="'admin.usersList.noMatch.title' | t"

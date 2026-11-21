@@ -338,12 +338,16 @@ export function formatCompactAmount(
   const digitsInfo = `1.0-${clampedDigits}`;
   const abs = Math.abs(amount);
 
-  if (abs < 1e3) {
-    return formatAmount(amount, locale, digitsInfo);
-  }
-
   const sign = amount < 0 ? '-' : '';
   const factor = 10 ** clampedDigits;
+
+  if (abs < 1e3) {
+    const rounded = Math.round(abs * factor) / factor;
+    if (rounded >= 1e3) {
+      return `${sign}${formatAmount(1, locale, digitsInfo)}K`;
+    }
+    return formatAmount(amount, locale, digitsInfo);
+  }
 
   for (let i = 0; i < COMPACT_UNITS.length; i++) {
     const unit = COMPACT_UNITS[i];

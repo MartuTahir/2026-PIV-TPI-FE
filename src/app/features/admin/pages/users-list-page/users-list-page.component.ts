@@ -516,6 +516,11 @@ export class UsersListPageComponent {
     });
   }
 
+  /** Connects GenericTable header clicks to the global URL-backed sort before pagination. */
+  protected onTableSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.setSort(sortOptionValue(event.key as SortKey, event.direction));
+  }
+
   protected setQuery(q: string): void {
     this.searchText.set(q);
     this.pageIndex.set(0);

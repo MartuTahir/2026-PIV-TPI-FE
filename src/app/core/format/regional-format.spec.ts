@@ -367,6 +367,7 @@ describe('regional-format', () => {
     });
 
     it('steps up to the next unit when rounding reaches 1000', () => {
+      expect(formatCompactAmount(999.999, 'es-AR')).toBe('1K');
       expect(formatCompactAmount(999_999, 'es-AR')).toBe('1M');
       expect(formatCompactAmount(999_999_999, 'es-AR')).toBe('1B');
     });

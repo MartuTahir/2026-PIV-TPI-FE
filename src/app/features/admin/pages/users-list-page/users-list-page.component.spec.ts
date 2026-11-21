@@ -493,6 +493,18 @@ describe('UsersListPageComponent', () => {
       expect(host().querySelectorAll('thead th button').length).toBeGreaterThan(0);
     });
 
+    it('triggers global URL-backed sort across pages when clicking a sortable table header', async () => {
+      await load(buildUsers(25));
+      const nameHeaderButton = host().querySelector<HTMLButtonElement>('thead th button')!;
+      nameHeaderButton.click();
+      await fixture.whenStable();
+
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      const [url, patch] = routerNavigateSpy.mock.calls[0];
+      expect(url).toEqual([]);
+      expect(patch?.queryParams).toEqual({ sort: 'name', dir: null, page: null });
+    });
+
     it('sorts by name when the route asks for it', async () => {
       await load(buildUsers(25));
       fixture.componentRef.setInput('sort', 'name');
