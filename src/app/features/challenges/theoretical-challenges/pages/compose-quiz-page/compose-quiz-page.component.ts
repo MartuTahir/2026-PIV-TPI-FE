@@ -38,6 +38,7 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { LoggerService } from '../../../../../core/logger/logger.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
@@ -446,6 +447,7 @@ export class ComposeQuizPageComponent {
   private readonly toast = inject(ToastService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly logger = inject(LoggerService);
 
   private readonly queryParamSignal = this.route?.queryParamMap
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
@@ -784,21 +786,17 @@ export class ComposeQuizPageComponent {
   readonly aiTabVisited = signal(false);
   /** Closing the panel with questions picked asks first; the panel hides meanwhile. */
   readonly addDiscardPending = signal(false);
-  /** Questions written in «Escribir», waiting in «Elegidas»: unique questions, as the editor's. */
-  readonly pickedDrafts = signal<DraftSelection[]>([]);
   /** The AI drafts ticked in the panel, by id. */
   readonly aiPicked = signal<ReadonlySet<string>>(new Set());
   private readonly aiPicker = viewChild(AiDraftReviewComponent);
   /** The AI drafts of the panel are being approved and brought into the bank. */
   readonly addingPicked = computed(() => this.aiPicker()?.adding() ?? false);
 
-  /** «Elegidas»: what «Añadir al desafío» adds, with the tab it came from. */
+  /**
+   * «Elegidas»: what «Añadir al desafío» adds, with the tab it came from. A question written in
+   * «Escribir» is not here: it joins the quiz as soon as it is added.
+   */
   readonly pickedLines = computed((): PickedLine[] => [
-    ...this.pickedDrafts().map(draft => ({
-      key: draft.key,
-      statement: statementText(draft.request.statement).trim(),
-      origin: 'write' as const,
-    })),
     ...[...this.bankChecked().values()].map(item => ({
       key: `bank-${item.itemVersionId}`,
       statement: statementText(item.statement).trim(),
@@ -812,6 +810,15 @@ export class ComposeQuizPageComponent {
         origin: 'ai' as const,
       })),
   ]);
+
+  /** The questions written in «Escribir» and added to the quiz during this opening of the panel. */
+  readonly writtenAdded = signal(0);
+
+  /** 1 while the form of «Escribir» holds a complete question that «Añadir al desafío» would take. */
+  readonly pendingWritten = computed(() => {
+    const form = this.editor()?.staged ? this.editorForm() : undefined;
+    return form?.dirty() && form.isComplete() && !this.editorCourseLoading() ? 1 : 0;
+  });
 
   /** «Tipo de pregunta» of the «Escribir» tab: the same types as the editor's panel. */
   readonly typeSelectOptions = computed<GenericSelectOption[]>(() =>
@@ -867,8 +874,6 @@ export class ComposeQuizPageComponent {
     } else if (key.startsWith('ai-')) {
       const id = key.slice('ai-'.length);
       this.aiPicked.update(values => new Set([...values].filter(value => value !== id)));
-    } else {
-      this.pickedDrafts.update(list => list.filter(draft => draft.key !== key));
     }
   }
 
@@ -886,9 +891,9 @@ export class ComposeQuizPageComponent {
   /** Closes the panel and drops what was picked; the AI request stays in the generator. */
   closeAdd(): void {
     this.addOpen.set(false);
+    this.writtenAdded.set(0);
     this.addDiscardPending.set(false);
     this.aiTabVisited.set(false);
-    this.pickedDrafts.set([]);
     this.bankChecked.set(new Map());
     this.aiPicked.set(new Set());
     this.aiDraft.set(null);
@@ -896,15 +901,24 @@ export class ComposeQuizPageComponent {
   }
 
   /**
-   * «Añadir al desafío»: the written and the bank questions join the quiz at once; the ticked AI
-   * drafts are approved and brought into the bank first, and the panel closes once they are in.
+   * «Añadir al desafío»: the question being written (if it is half written, the panel stays and
+   * says what is missing) and the ticked bank questions join the quiz at once; the ticked AI drafts
+   * are approved and brought into the bank first, and the panel closes once they are in.
    */
   confirmPicked(): void {
-    const drafts = this.pickedDrafts();
+    const state = this.editor();
+    const form = this.editorForm();
+    if (state?.staged && state.type && form?.dirty()) {
+      if (!form.isComplete()) {
+        this.editorProblems.set(form.problems());
+        // The problems are told under the form, in «Escribir».
+        this.addTab.set('write');
+        return;
+      }
+      this.addWritten(state.type, form.buildRequest());
+    }
     const bankItems = [...this.bankChecked().values()];
-    if (drafts.length) this.updateSelections(list => [...list, ...drafts]);
     if (bankItems.length) this.addItems(bankItems);
-    this.pickedDrafts.set([]);
     this.bankChecked.set(new Map());
     const picker = this.aiPicker();
     if (picker && this.pickedLines().length > 0) {
@@ -2257,6 +2271,28 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * A question written in the panel joins the quiz at once, with the category picked there, and
+   * the form is left blank on the same type so nothing written stays to be added twice.
+   * @param type the type of the form it was written in
+   * @param request what the form built
+   */
+  private addWritten(type: TheoryItemType, request: TheoryItemRequest): void {
+    const categoryIds = this.bankCategoryIds();
+    this.bankCategoryIds.set([]);
+    const draft: DraftSelection = {
+      kind: 'draft',
+      key: `draft-${++this.draftSequence}`,
+      type,
+      request: categoryIds.length > 0 ? { ...request, categoryIds } : request,
+      pointsInput: '',
+      locked: false,
+    };
+    this.updateSelections(list => [...list, draft]);
+    this.writtenAdded.update(count => count + 1);
+    this.openStagedEditor(type);
+  }
+
+  /**
    * Keeps the question in the quiz; it reaches the bank when the quiz is saved.
    * @param next with a new question, open the editor again blank, on the same type, for the next
    *   one ("Agregar y crear otra"), as the bank drawer already does
@@ -2307,22 +2343,9 @@ export class ComposeQuizPageComponent {
       return;
     }
     if (state.staged) {
-      // «Agregar esta pregunta»: it waits in «Elegidas», and the form is blank for the next one.
-      const categoryIds = this.bankCategoryIds();
-      this.bankCategoryIds.set([]);
-      this.pickedDrafts.update(list => [
-        ...list,
-        {
-          kind: 'draft',
-          key: `draft-${++this.draftSequence}`,
-          type: state.type!,
-          request: categoryIds.length > 0 ? { ...request, categoryIds } : request,
-          pointsInput: '',
-          locked: false,
-        },
-      ]);
-      this.openStagedEditor(state.type);
-      this.addedAndNext.set(this.pickedDrafts().length);
+      // «Agregar esta pregunta»: it joins the quiz at once, and the form is blank for the next one.
+      this.addWritten(state.type, request);
+      this.addedAndNext.set(this.selected().length);
       return;
     }
     if (state.key === null) {
@@ -2967,6 +2990,30 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * The category named after the course, where the written questions with no category of their own
+   * go: found, or created, once per save. It never fails the save: without it (no name, a read-only
+   * role, the category limit, a network error) the questions are saved with no category.
+   * @param writes every bank write of the save
+   * @returns its id, or null when there is no question to put in it or it could not be had
+   */
+  private resolveDefaultCategory(writes: readonly BankWrite[]): Observable<number | null> {
+    const bare = writes.find(
+      (write): write is Extract<BankWrite, { kind: 'create' }> =>
+        write.kind === 'create' && !write.request.categoryIds?.length,
+    );
+    if (!bare) return of(null);
+    return this.courses.getCohortById(bare.cohortId).pipe(
+      switchMap(course =>
+        this.categoryService.findOrCreateByName(bare.cohortId, cohortDisplayName(course)),
+      ),
+      catchError((error: unknown) => {
+        this.logger.warn('The category of the course could not be had; saving without it', error);
+        return of(null);
+      }),
+    );
+  }
+
+  /**
    * Writes the bank questions one after the other and composes the content with what they returned.
    * @param save what to write, and which edits the professor confirmed (HU51)
    * @param reason the optional reason of the confirmation
@@ -2992,8 +3039,11 @@ export class ComposeQuizPageComponent {
     // Editing a saved quiz replaces the version that was loaded, never whichever is current now: if
     // another save replaced it in the meantime, the backend answers 409 and nothing is overwritten.
     const edit = this.editSeed;
-    this.saveSubscription = of(edit?.contentId ?? null)
+    let defaultCategoryId: number | null = null;
+    this.saveSubscription = this.resolveDefaultCategory(writes)
       .pipe(
+        tap(id => (defaultCategoryId = id)),
+        switchMap(() => of(edit?.contentId ?? null)),
         switchMap(targetContentId => {
           // The saved questions of a quiz being replaced are its own copies, and a copy follows its latest
           // version: editing one through the bank would change the current quiz before the replace is
@@ -3004,9 +3054,16 @@ export class ComposeQuizPageComponent {
           return from(bankWrites).pipe(
             concatMap(write => {
               const request = withConfirmation(write);
+              // A written question goes to the bank (no `inBank: false`) and, without a category of its
+              // own, into the one named after the course.
               const api$ =
                 write.kind === 'create'
-                  ? this.bankService.createItem({ ...request, inBank: false }, write.cohortId)
+                  ? this.bankService.createItem(
+                      defaultCategoryId !== null && !request.categoryIds?.length
+                        ? { ...request, categoryIds: [defaultCategoryId] }
+                        : request,
+                      write.cohortId,
+                    )
                   : this.bankService.updateItem(write.itemId, request);
               return api$.pipe(
                 tap(item => this.replaceWithSaved(write.key, item)),
@@ -3456,7 +3513,7 @@ export class ComposeQuizPageComponent {
     this.openPreviews.set(new Set());
     this.bankChecked.set(new Map());
     this.addOpen.set(false);
-    this.pickedDrafts.set([]);
+    this.writtenAdded.set(0);
     this.aiPicked.set(new Set());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
