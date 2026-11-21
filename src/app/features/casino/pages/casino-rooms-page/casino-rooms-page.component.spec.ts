@@ -4,12 +4,17 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericTimeChart } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { StaffEconomyService } from '../../../accounting/data-access/staff-economy.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CasinoBankSummaryComponent } from '../../ui/casino-bank-summary/casino-bank-summary.component';
+import { CasinoTimeChartStub } from '../../ui/casino-bank-summary/casino-time-chart.testing';
 import { CasinoRoomCardComponent } from '../../ui/casino-room-card/casino-room-card.component';
 import { CasinoRoomsPageComponent } from './casino-rooms-page.component';
 
@@ -26,6 +31,28 @@ const BANK = {
   max_net_win_day: 200,
 };
 const NOBODY = { players_now: 0, rooms_with_players: 0, open_tables: 0 };
+// Friday 20 November 2026, 14:20 in Argentina: this week runs from Monday 16.
+const NOW = new Date('2026-11-20T17:20:00Z');
+const WEEK = `from=2026-11-16&to=2026-11-20`;
+const SUMMARY = `${BASE}/manage/summary?${WEEK}`;
+const HISTORY = `${BASE}/manage/bank/balance-history?${WEEK}&granularity=DAY`;
+const WEEK_SUMMARY = {
+  total_buy_ins: 6830,
+  total_payouts: 7210,
+  net_issuance: 380,
+  session_count: 96,
+  round_count: 1184,
+  top_winners: [
+    { student_id: 's1', net_chips: 420 },
+    { student_id: 's-gone', net_chips: 260 },
+  ],
+  top_losers: [{ student_id: 's2', net_chips: -380 }],
+};
+const WEEK_POINTS = [
+  { period_start: '2026-11-16T03:00:00Z', at: '2026-11-17T03:00:00Z', balance: 5000 },
+  { period_start: '2026-11-17T03:00:00Z', at: '2026-11-18T03:00:00Z', balance: 4810 },
+  { period_start: '2026-11-20T03:00:00Z', at: '2026-11-20T17:20:00Z', balance: 4835 },
+];
 
 const ROULETTE_CONFIG = {
   min_buy_in: 10,
@@ -47,8 +74,21 @@ function page(content: object[]): object {
 describe('CasinoRoomsPageComponent', () => {
   let fixture: ComponentFixture<CasinoRoomsPageComponent>;
   let http: HttpTestingController;
+  let openTab: string | undefined;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => vi.useRealTimers());
 
   function mount(staff: boolean, tab?: string): HTMLElement {
+    openTab = tab;
+    TestBed.overrideComponent(CasinoBankSummaryComponent, {
+      remove: { imports: [GenericTimeChart] },
+      add: { imports: [CasinoTimeChartStub] },
+    });
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -56,6 +96,21 @@ describe('CasinoRoomsPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => staff } },
+        {
+          provide: StaffEconomyService,
+          useValue: {
+            rosterResource: (): unknown => ({
+              value: signal([
+                { userId: 's1', name: 'Lucía Ferreyra' },
+                { userId: 's2', name: 'Bruno Paz' },
+              ]),
+              hasValue: (): boolean => true,
+              error: signal(undefined),
+              isLoading: signal(false),
+              reload: (): boolean => true,
+            }),
+          },
+        },
         {
           provide: CoursesService,
           useValue: {
@@ -82,18 +137,23 @@ describe('CasinoRoomsPageComponent', () => {
     fixture.detectChanges();
   }
 
-  /** The four reads of the staff page, in the order the page makes them. */
+  /** The reads of the staff page; the bank tab also reads the summary and the balance of the week. */
   function flushStaff(
     rooms: object[],
     bank: { body: object; status?: number } = { body: BANK },
     live: object = NOBODY,
+    summary: { body: object; status?: number } = { body: WEEK_SUMMARY },
   ): void {
     http.expectOne(MANAGE_ROOMS).flush(page(rooms));
     http
       .expectOne(`${BASE}/manage/bank`)
       .flush(bank.body, bank.status ? { status: bank.status, statusText: '' } : undefined);
-    http.expectOne(`${BASE}/manage/summary`).flush({});
     http.expectOne(LIVE).flush(live);
+    if (openTab !== 'bank') return;
+    http
+      .expectOne(SUMMARY)
+      .flush(summary.body, summary.status ? { status: summary.status, statusText: '' } : undefined);
+    http.expectOne(HISTORY).flush(WEEK_POINTS);
   }
 
   const button = (text: string): HTMLButtonElement | undefined =>
@@ -197,7 +257,7 @@ describe('CasinoRoomsPageComponent', () => {
     expect(newRoom?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/new');
   });
 
-  it('links each tab, and opens the bank and the summary with ?tab=bank', async () => {
+  it('links each tab, and opens the bank, its movement this week and the students with ?tab=bank', async () => {
     const host = mount(true, 'bank');
     flushStaff([]);
     await settle();
@@ -209,12 +269,42 @@ describe('CasinoRoomsPageComponent', () => {
 
     const text = host.textContent ?? '';
     expect(text).toContain('Banca del curso');
-    expect(text).toContain('4.835 monedas');
-    expect(text).toContain('Cada lunes, hasta el presupuesto');
-    // A cap the teacher left out reads as no cap, not as zero.
-    expect(text).toContain('Sin límite');
-    expect(text).toContain('Resumen del casino');
+    expect(text).toContain('Se recarga los lunes');
+    expect(text).toContain('4.835');
+    expect(text).toContain('Ganar hasta 200 por día');
+    expect(text).toContain('Saldo de la banca esta semana: de 5.000 a 4.835 monedas');
+    expect(text).toContain('7.210');
+    expect(text).toContain('+380');
+    expect(text).toContain('12 rondas por sesión');
+    expect(text).toContain('Esta semana, los alumnos se llevaron 380 monedas más');
+    expect(text).toContain('Lucía Ferreyra');
+    expect(text).toContain('Alumno sin nombre');
+    expect(text).toContain('Bruno Paz');
     expect(text).not.toContain('Buscar salas por nombre');
+  });
+
+  it('asks the summary and the balance of another period, hour by hour for today', async () => {
+    const host = mount(true, 'bank');
+    flushStaff([]);
+    await settle();
+
+    fixture.componentInstance.period.set('today');
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/summary?from=2026-11-20&to=2026-11-20`).flush(WEEK_SUMMARY);
+    http
+      .expectOne(
+        `${BASE}/manage/bank/balance-history?from=2026-11-20&to=2026-11-20&granularity=HOUR`,
+      )
+      .flush([]);
+    await settle();
+    expect(host.textContent).toContain('La banca no tuvo movimientos en este período.');
+
+    fixture.componentInstance.period.set('course');
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/summary`).flush(WEEK_SUMMARY);
+    http.expectOne(`${BASE}/manage/bank/balance-history?granularity=DAY`).flush(WEEK_POINTS);
+    await settle();
+    expect(host.textContent).toContain('En todo el curso, los alumnos se llevaron');
   });
 
   it('says nobody is playing, and warns when the bank no longer covers a published room', async () => {
@@ -264,12 +354,12 @@ describe('CasinoRoomsPageComponent', () => {
 
   it('tells the bank tab when the course has no bank and the summary fails', async () => {
     const host = mount(true, 'bank');
-    http.expectOne(MANAGE_ROOMS).flush(page([]));
-    http
-      .expectOne(`${BASE}/manage/bank`)
-      .flush({ type: 'casino-bank-not-configured', status: 409 }, { status: 409, statusText: '' });
-    http.expectOne(`${BASE}/manage/summary`).flush({}, { status: 500, statusText: 'Server Error' });
-    http.expectOne(LIVE).flush(NOBODY);
+    flushStaff(
+      [],
+      { body: { type: 'casino-bank-not-configured', status: 409 }, status: 409 },
+      NOBODY,
+      { body: {}, status: 500 },
+    );
     await settle();
 
     const text = host.textContent ?? '';
@@ -370,7 +460,6 @@ describe('CasinoRoomsPageComponent', () => {
 
     http.expectOne(MANAGE_ROOMS).flush({}, { status: 403, statusText: 'Forbidden' });
     http.expectOne(`${BASE}/manage/bank`).flush({}, { status: 403, statusText: 'Forbidden' });
-    http.expectOne(`${BASE}/manage/summary`).flush({}, { status: 403, statusText: 'Forbidden' });
     http.expectOne(LIVE).flush({}, { status: 403, statusText: 'Forbidden' });
     await settle();
 
@@ -454,11 +543,12 @@ describe('CasinoRoomsPageComponent', () => {
 
     http.expectOne(MANAGE_ROOMS).flush(page([]));
     http.expectOne(`${BASE}/manage/bank`).flush(bank);
-    http.expectOne(`${BASE}/manage/summary`).flush({});
     http.expectOne(LIVE).flush(NOBODY);
+    http.expectOne(SUMMARY).flush(WEEK_SUMMARY);
+    http.expectOne(HISTORY).flush(WEEK_POINTS);
     await settle();
 
-    press('Configurar banca');
+    press('Configurar');
     await settle();
     expect(field('Presupuesto').value).toBe('5000');
     field('Presupuesto').value = '8000';
@@ -475,6 +565,8 @@ describe('CasinoRoomsPageComponent', () => {
     config.flush({ ...bank, bank_budget: 8000 });
     TestBed.tick();
     http.expectOne(`${BASE}/manage/bank`).flush({ ...bank, bank_budget: 8000 });
+    // The chart reads the balance again with the new bank.
+    http.expectOne(HISTORY).flush(WEEK_POINTS);
     await settle();
 
     press('Recargar');

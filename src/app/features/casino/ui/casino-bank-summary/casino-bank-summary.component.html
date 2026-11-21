@@ -1,0 +1,218 @@
+<div class="top">
+  <generic-card [fill]="true">
+    <section class="block" aria-labelledby="casino-bank-title">
+      <header class="block-head">
+        <h2 id="casino-bank-title" class="block-title">{{ 'casino.bank.title' | t }}</h2>
+        @if (bank()) {
+          <generic-badge size="sm" tone="neutral">{{ refillBadge() }}</generic-badge>
+        } @else if (bankMissing()) {
+          <generic-badge size="sm" tone="gold">{{ 'casino.bankTab.notSetUp' | t }}</generic-badge>
+        }
+      </header>
+
+      @if (bank(); as bankNow) {
+        <p class="lead">
+          <generic-item-icon kind="coin" [size]="22" />
+          <span class="lead-value tpi-num">{{ available() }}</span>
+          <span class="lead-note">{{ 'casino.bankTab.availableNote' | t }}</span>
+        </p>
+        <generic-stacked-bar
+          [segments]="segments()"
+          [max]="scale()"
+          [ariaLabel]="
+            'casino.rooms.bankLine.meterLabel'
+              | t
+                : {
+                    available: bankNow.bankAvailable,
+                    reserved: bankNow.bankReserved,
+                    budget: bankNow.bankBudget,
+                  }
+          "
+        />
+        <dl class="figures">
+          @for (figure of figures(); track figure.label) {
+            <div class="figure">
+              <dt>{{ figure.label }}</dt>
+              <dd class="tpi-num">{{ figure.value }}</dd>
+            </div>
+          }
+        </dl>
+        <dl class="facts">
+          <div class="fact">
+            <dt>
+              <generic-icon name="clock" [size]="14" />
+              {{ 'casino.bank.refill' | t }}
+            </dt>
+            <dd>{{ refillText() }}</dd>
+          </div>
+          <div class="fact">
+            <dt>
+              <generic-icon name="user" [size]="14" />
+              {{ 'casino.bankTab.capsTitle' | t }}
+            </dt>
+            <dd>{{ capsText() }}</dd>
+          </div>
+        </dl>
+        <div class="block-actions">
+          <generic-button variant="secondary" size="sm" (click)="topUp.emit()">
+            <generic-icon name="plus" [size]="14" />
+            {{ 'casino.bank.topUp' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="configure.emit()">
+            <generic-icon name="sliders" [size]="14" />
+            {{ 'casino.bankTab.configure' | t }}
+          </generic-button>
+        </div>
+      } @else if (bankMissing()) {
+        <generic-empty-state
+          appearance="plain"
+          [title]="'casino.bank.missingTitle' | t"
+          [description]="'casino.bankTab.missingDescription' | t"
+        >
+          <generic-button action variant="primary" size="sm" (click)="configure.emit()">
+            {{ 'casino.bank.configure' | t }}
+          </generic-button>
+        </generic-empty-state>
+      } @else if (bankFailed()) {
+        <generic-callout tone="danger">
+          {{ 'casino.bank.loadFailed' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="retryBank.emit()">
+            {{ 'casino.error.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <div role="status" [attr.aria-label]="'casino.bank.loading' | t">
+          <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
+        </div>
+      }
+    </section>
+  </generic-card>
+
+  <generic-card [fill]="true">
+    <section class="block" aria-labelledby="casino-movement-title">
+      <header class="block-head">
+        <h2 id="casino-movement-title" class="block-title">
+          {{ 'casino.bankTab.movementTitle' | t }}
+        </h2>
+        <generic-segmented
+          class="push"
+          size="sm"
+          [label]="'casino.bankTab.periodLabel' | t"
+          [options]="periodOptions()"
+          [value]="period()"
+          (valueChange)="pick($event)"
+        />
+      </header>
+
+      @if (points(); as list) {
+        @if (list.length > 0) {
+          <div class="chart">
+            <generic-time-chart
+              [caption]="chartCaption()"
+              [description]="chartCaption()"
+              [options]="chartOptions()"
+            />
+            @if (bank()) {
+              <p class="chart-note">{{ 'casino.bankTab.budgetLine' | t }}</p>
+            }
+          </div>
+        } @else {
+          <p class="muted">{{ 'casino.bankTab.noMovements' | t }}</p>
+        }
+      } @else if (pointsFailed()) {
+        <generic-callout tone="danger">{{ 'casino.bankTab.chartFailed' | t }}</generic-callout>
+      } @else {
+        <div role="status" [attr.aria-label]="'casino.bankTab.chartLoading' | t">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
+      }
+
+      @if (summary()) {
+        <dl class="stats">
+          @for (stat of stats(); track stat.label) {
+            <div class="stat">
+              <dt>{{ stat.label }}</dt>
+              <dd class="stat-value tpi-num">
+                @if (stat.coin) {
+                  <generic-item-icon kind="coin" [size]="16" />
+                }
+                {{ stat.value }}
+              </dd>
+              @if (stat.hint) {
+                <dd class="stat-hint">{{ stat.hint }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      } @else if (summaryFailed()) {
+        <generic-callout tone="danger">
+          {{ 'casino.summary.loadFailed' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="retrySummary.emit()">
+            {{ 'casino.error.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <div role="status" [attr.aria-label]="'casino.summary.loading' | t">
+          <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+        </div>
+      }
+    </section>
+  </generic-card>
+</div>
+
+<generic-card>
+  <section class="block" aria-labelledby="casino-students-title">
+    <header class="block-head">
+      <h2 id="casino-students-title" class="block-title">
+        {{ 'casino.bankTab.studentsTitle' | t }}
+      </h2>
+    </header>
+    @if (summary()) {
+      <p class="sentence">{{ sentence() }}</p>
+      <div class="people">
+        <section aria-labelledby="casino-winners-title">
+          <h3 id="casino-winners-title" class="people-title">
+            {{ 'casino.bankTab.wonMost' | t }}
+          </h3>
+          @if (winners().length > 0) {
+            <ol class="people-list">
+              @for (student of winners(); track student.id) {
+                <li class="person">
+                  <generic-avatar size="sm" [name]="student.name" />
+                  <span class="person-name">{{ student.name }}</span>
+                  <generic-coin-delta [amount]="student.net" [unit]="'casino.bankTab.chips' | t" />
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">{{ 'casino.bankTab.nobodyWon' | t }}</p>
+          }
+        </section>
+        <section aria-labelledby="casino-losers-title">
+          <h3 id="casino-losers-title" class="people-title">
+            {{ 'casino.bankTab.lostMost' | t }}
+          </h3>
+          @if (losers().length > 0) {
+            <ol class="people-list">
+              @for (student of losers(); track student.id) {
+                <li class="person">
+                  <generic-avatar size="sm" [name]="student.name" />
+                  <span class="person-name">{{ student.name }}</span>
+                  <generic-coin-delta [amount]="student.net" [unit]="'casino.bankTab.chips' | t" />
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">{{ 'casino.bankTab.nobodyLost' | t }}</p>
+          }
+        </section>
+      </div>
+    } @else if (summaryFailed()) {
+      <generic-callout tone="danger">{{ 'casino.summary.loadFailed' | t }}</generic-callout>
+    } @else {
+      <div role="status" [attr.aria-label]="'casino.summary.loading' | t">
+        <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+      </div>
+    }
+  </section>
+</generic-card>

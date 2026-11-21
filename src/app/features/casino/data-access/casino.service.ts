@@ -10,8 +10,11 @@ import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { SpringPagedModel } from '../../../core/pagination';
 import { extractMarketSlug } from '../../marketplace/data-access/market-api-error';
 import {
+  CasinoBalanceGranularity,
+  CasinoBalancePoint,
   CasinoBank,
   CasinoBankConfig,
+  CasinoDateRange,
   CasinoGame,
   CasinoLive,
   CasinoRoom,
@@ -109,10 +112,31 @@ export class CasinoService {
   }
 
   /** Staff only: idle while `courseId` answers undefined. */
-  summary(courseId: () => string | undefined): HttpResourceRef<CasinoSummary | undefined> {
+  /** Totals of a period; without days, since the casino of the course opened. */
+  summary(
+    courseId: () => string | undefined,
+    range: () => CasinoDateRange = () => ({}),
+  ): HttpResourceRef<CasinoSummary | undefined> {
     return this.read(() => {
       const id = courseId();
-      return id && `${API.marketCasino(id)}/manage/summary`;
+      return id && `${API.marketCasino(id)}/manage/summary${dateQuery(range())}`;
+    });
+  }
+
+  /**
+   * The balance of the bank at the close of each hour (`HOUR`, a single day) or day (`DAY`) of a
+   * period; without days, every day since the first movement.
+   */
+  balanceHistory(
+    courseId: () => string | undefined,
+    range: () => CasinoDateRange,
+    granularity: () => CasinoBalanceGranularity,
+  ): HttpResourceRef<CasinoBalancePoint[] | undefined> {
+    return this.read(() => {
+      const id = courseId();
+      if (!id) return undefined;
+      const query = dateQuery(range(), { granularity: granularity() });
+      return `${API.marketCasino(id)}/manage/bank/balance-history${query}`;
     });
   }
 
@@ -167,6 +191,16 @@ export class CasinoService {
       return target ? { url: target, ...QUIET() } : undefined;
     });
   }
+}
+
+/** `?from=…&to=…` plus any other parameter, or nothing when there is none. */
+function dateQuery(range: CasinoDateRange, extra: Record<string, string> = {}): string {
+  const query = new URLSearchParams();
+  if (range.from) query.set('from', range.from);
+  if (range.to) query.set('to', range.to);
+  for (const [key, value] of Object.entries(extra)) query.set(key, value);
+  const text = query.toString();
+  return text ? `?${text}` : '';
 }
 
 function roomsUrl(courseId: string, staff: boolean): string {

@@ -92,6 +92,56 @@ describe('CasinoService', () => {
       .flush({ content: [], page: { size: 12, number: 0, total_elements: 0, total_pages: 0 } });
   });
 
+  it('reads the summary of some days and the balance at the close of each hour, quietly', async () => {
+    const range = { from: '2026-11-20', to: '2026-11-20' };
+    const history = inContext(() => {
+      service.summary(
+        () => 'COURSE_1',
+        () => range,
+      );
+      return service.balanceHistory(
+        () => 'COURSE_1',
+        () => range,
+        () => 'HOUR',
+      );
+    });
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/summary?from=2026-11-20&to=2026-11-20`).flush({
+      total_buy_ins: 1,
+      total_payouts: 2,
+      net_issuance: 1,
+      session_count: 1,
+      round_count: 1,
+      top_winners: [{ student_id: 's1', net_chips: 20 }],
+      top_losers: [],
+    });
+    const req = http.expectOne(
+      `${BASE}/manage/bank/balance-history?from=2026-11-20&to=2026-11-20&granularity=HOUR`,
+    );
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush([
+      { period_start: '2026-11-20T03:00:00Z', at: '2026-11-20T04:00:00Z', balance: 4800 },
+    ]);
+    await settle();
+    expect(history.value()).toEqual([
+      { periodStart: '2026-11-20T03:00:00Z', at: '2026-11-20T04:00:00Z', balance: 4800 },
+    ]);
+  });
+
+  it('reads the whole course without days', () => {
+    inContext(() => {
+      service.summary(() => 'COURSE_1');
+      service.balanceHistory(
+        () => 'COURSE_1',
+        () => ({}),
+        () => 'DAY',
+      );
+    });
+    TestBed.tick();
+    http.expectOne(`${BASE}/manage/summary`).flush({});
+    http.expectOne(`${BASE}/manage/bank/balance-history?granularity=DAY`).flush([]);
+  });
+
   it('reads who is playing in the course from /manage/live, quietly, as camelCase', async () => {
     const live = inContext(() => service.live(() => 'COURSE_1'));
     TestBed.tick();

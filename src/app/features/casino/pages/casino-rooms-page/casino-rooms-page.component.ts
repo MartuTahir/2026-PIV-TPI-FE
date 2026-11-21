@@ -23,9 +23,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericConfirmModal,
-  GenericDataList,
   GenericEmptyState,
   GenericIcon,
   GenericNavTabItem,
@@ -35,26 +33,26 @@ import {
   GenericSearchField,
   GenericSkeleton,
   GenericStackedBar,
-  GenericText,
   GenericTitle,
   StackedBarSegment,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { formatPlatformNumber } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, SpringPagedModel } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { pollEvery } from '../../../../core/utils/poll-every';
+import { StaffEconomyService } from '../../../accounting/data-access/staff-economy.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { SEARCH_DEBOUNCE_MS } from '../../../marketplace/data-access/catalog-paging';
 import { ManageMarketFilterComponent } from '../../../marketplace/ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../../marketplace/ui/manage-market-frame/manage-market-frame.component';
 import { casinoErrorText } from '../../data-access/casino-errors';
-import { RoomFact, coinAmount, plainNumber } from '../../data-access/casino-room-display';
+import { CasinoPeriod, periodQuery } from '../../data-access/casino-bank-period';
+import { coinAmount, plainNumber } from '../../data-access/casino-room-display';
 import {
   RoomBankState,
   RoomCommand,
@@ -66,7 +64,6 @@ import {
   CasinoBank,
   CasinoBankConfig,
   CasinoGame,
-  CasinoRefillPeriod,
   CasinoRoom,
   CasinoRoomFilter,
   CasinoRoomStatus,
@@ -80,6 +77,7 @@ import {
   CasinoBankDrawerComponent,
   CasinoBankDrawerMode,
 } from '../../ui/casino-bank-drawer/casino-bank-drawer.component';
+import { CasinoBankSummaryComponent } from '../../ui/casino-bank-summary/casino-bank-summary.component';
 import {
   CasinoLoadErrorComponent,
   CasinoLoadErrorKind,
@@ -90,11 +88,6 @@ type RoomsPage = SpringPagedModel<CasinoRoom>;
 
 /** The two sections of the staff page; the bank one is `?tab=bank` in the URL. */
 export type CasinoRoomsTab = 'rooms' | 'bank';
-
-const REFILL_TEXT: Record<CasinoRefillPeriod, string> = {
-  WEEK: 'bank.refillWeek',
-  COHORT: 'bank.refillCohort',
-};
 
 const GAMES: readonly CasinoGame[] = ['ROULETTE', 'BLACKJACK', 'TRUCO'];
 const STATUSES: readonly CasinoRoomStatus[] = ['PUBLISHED', 'DRAFT', 'PAUSED'];
@@ -129,15 +122,14 @@ interface PendingCommand {
   imports: [
     AnnouncePaginationDirective,
     CasinoBankDrawerComponent,
+    CasinoBankSummaryComponent,
     CasinoLoadErrorComponent,
     CasinoRoomCardComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericConfirmModal,
-    GenericDataList,
     GenericEmptyState,
     GenericIcon,
     GenericNavTabs,
@@ -146,7 +138,6 @@ interface PendingCommand {
     GenericSearchField,
     GenericSkeleton,
     GenericStackedBar,
-    GenericText,
     GenericTitle,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -220,8 +211,36 @@ export class CasinoRoomsPageComponent {
     () => this.filter(),
   );
   private readonly bankResource = this.casino.bank(() => this.staffCourse());
-  private readonly summaryResource = this.casino.summary(() => this.staffCourse());
   private readonly liveResource = this.casino.live(() => this.staffCourse());
+
+  // The bank tab: its reads wait until the tab is open.
+  /** The period of the summary and the balance chart; this week, as the mockup opens. */
+  readonly period = signal<CasinoPeriod>('week');
+  /** Days and granularity of the period, in Argentina, taken when the period is picked. */
+  private readonly periodQuery = computed(() => periodQuery(this.period(), new Date()));
+  private readonly summaryResource = this.casino.summary(
+    () => this.bankTabCourse(),
+    () => this.periodQuery().range,
+  );
+  private readonly balanceResource = this.casino.balanceHistory(
+    () => this.bankTabCourse(),
+    () => this.periodQuery().range,
+    () => this.periodQuery().granularity,
+  );
+  /** The students of the course, to name who won and lost the most; quiet, a name is optional. */
+  private readonly rosterResource = inject(StaffEconomyService).rosterResource(() =>
+    this.bankTabCourse(),
+  );
+  /** Only the students with a name: one without it reads as an unnamed student. */
+  protected readonly studentNames = computed((): ReadonlyMap<string, string> => {
+    const names = new Map<string, string>();
+    for (const student of valueOr(this.rosterResource, undefined) ?? []) {
+      if (student.name) names.set(student.userId, student.name);
+    }
+    return names;
+  });
+  protected readonly balancePoints = computed(() => valueOr(this.balanceResource, undefined));
+  protected readonly balanceFailed = computed(() => !!this.balanceResource.error());
   // Only names the course in the header: the page works the same if it fails.
   private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
 
@@ -340,39 +359,8 @@ export class CasinoRoomsPageComponent {
     return bank ? Math.max(1, bank.bankBudget, bank.bankBalance) : 1;
   });
 
-  protected readonly bankFacts = computed((): RoomFact[] => {
-    this.i18n.lang();
-    const bank = this.bank();
-    if (!bank) return [];
-    const cap = (value: number | null | undefined): string =>
-      value === null || value === undefined ? this.text('value.noLimit') : this.coins(value);
-    return [
-      this.fact('bank.budget', this.coins(bank.bankBudget)),
-      this.fact('bank.balance', this.coins(bank.bankBalance)),
-      this.fact('bank.reserved', this.coins(bank.bankReserved)),
-      this.fact('bank.available', this.coins(bank.bankAvailable)),
-      this.fact('bank.refill', this.text(REFILL_TEXT[bank.refillPeriod])),
-      this.fact('bank.maxNetWinDay', cap(bank.maxNetWinDay)),
-      this.fact('bank.maxNetWinWeek', cap(bank.maxNetWinWeek)),
-    ];
-  });
-
   protected readonly summary = computed(() => valueOr(this.summaryResource, undefined));
-  protected readonly summaryError = computed(() => this.summaryResource.error());
-  protected readonly summaryFacts = computed((): RoomFact[] => {
-    this.i18n.lang();
-    const summary = this.summary();
-    if (!summary) return [];
-    const count = (value: number): string =>
-      formatPlatformNumber(value, undefined, this.i18n.locale());
-    return [
-      this.fact('summary.buyIns', this.coins(summary.totalBuyIns)),
-      this.fact('summary.payouts', this.coins(summary.totalPayouts)),
-      this.fact('summary.netIssuance', this.coins(summary.netIssuance)),
-      this.fact('summary.sessions', count(summary.sessionCount)),
-      this.fact('summary.rounds', count(summary.roundCount)),
-    ];
-  });
+  protected readonly summaryFailed = computed(() => !!this.summaryResource.error());
 
   // Toolbar
   protected readonly activeFilters = computed(
@@ -545,6 +533,7 @@ export class CasinoRoomsPageComponent {
 
   protected reloadSummary(): void {
     this.summaryResource.reload();
+    this.balanceResource.reload();
   }
 
   protected ask(pending: PendingCommand): void {
@@ -610,6 +599,8 @@ export class CasinoRoomsPageComponent {
         this.bankOpen.set(false);
         this.toast.success(this.i18n.t(doneKey));
         this.bankResource.reload();
+        // A top-up moves the balance: the chart of the open tab shows it.
+        this.balanceResource.reload();
       },
       error: (failure: unknown) => {
         this.bankSaving.set(false);
@@ -631,15 +622,12 @@ export class CasinoRoomsPageComponent {
     return this.staff() ? this.courseId() : undefined;
   }
 
-  private text(key: string): string {
-    return this.i18n.t(`casino.${key}`);
+  /** The course for the reads of the bank tab, only while it is open. */
+  private bankTabCourse(): string | undefined {
+    return this.activeTab() === 'bank' ? this.staffCourse() : undefined;
   }
 
   private coins(value: number): string {
     return coinAmount(this.i18n, value);
-  }
-
-  private fact(label: string, value: string): RoomFact {
-    return { label: this.text(label), value };
   }
 }

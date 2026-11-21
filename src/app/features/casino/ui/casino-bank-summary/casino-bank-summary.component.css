@@ -1,0 +1,201 @@
+:host {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The bank and the movement side by side; one column on narrow screens. */
+.top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+}
+
+.block {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.push {
+  margin-inline-start: auto;
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lead-value {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.lead-note,
+.muted,
+.chart-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure,
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.figure dt,
+.stat dt {
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.figure dd,
+.stat dd {
+  margin: 0;
+}
+
+.figure dd {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.fact dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--tpi-text);
+}
+
+.block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chart {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--tpi-border);
+}
+
+.stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.stat-hint {
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.sentence {
+  margin: 0;
+  color: var(--tpi-text);
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+
+.people-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.people-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.person-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width <= 30rem) {
+  .fact {
+    grid-template-columns: 1fr;
+  }
+}

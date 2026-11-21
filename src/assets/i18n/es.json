@@ -46566,7 +46566,19 @@
       "netIssuance": "Emisión neta (retiros menos entradas)",
       "sessions": "Sesiones de juego",
       "rounds": "Rondas jugadas",
-      "loadFailed": "No pudimos cargar el resumen. Intentá de nuevo."
+      "loadFailed": "No pudimos cargar el resumen. Intentá de nuevo.",
+      "period": {
+        "today": "Hoy",
+        "week": "Esta semana",
+        "course": "En todo el curso"
+      },
+      "sentence": {
+        "created": "{{ when }}, los alumnos se llevaron {{ coins }} más de las que pusieron: el casino creó esas monedas.",
+        "removed": "{{ when }}, los alumnos pusieron {{ coins }} más de las que se llevaron: el casino sacó esas monedas de circulación.",
+        "even": "{{ when }}, los alumnos se llevaron lo mismo que pusieron."
+      },
+      "coinOne": "1 moneda",
+      "coinMany": "{{ count }} monedas"
     },
     "groups": {
       "general": "Datos generales",
@@ -47450,6 +47462,61 @@
         "betOutOfLimits": "Ese monto está fuera de los límites permitidos en esta mesa.",
         "limitReached": "Alcanzaste el límite de esta sala o la mesa llegó al máximo de conexiones en vivo.",
         "tableStateConflict": "La mesa cambió de estado y no admite esa acción ahora."
+      }
+    },
+    "bankTab": {
+      "notSetUp": "Sin configurar",
+      "refillsMondays": "Se recarga los lunes",
+      "noRefill": "Sin recarga automática",
+      "availableNote": "disponibles para pagar apuestas",
+      "available": "Disponible",
+      "reserved": "Reservado en juego",
+      "budget": "Presupuesto",
+      "balance": "Saldo de la banca",
+      "lastRefill": "{{ weekly }} · última: {{ last }}",
+      "capsTitle": "Tope por alumno",
+      "caps": {
+        "both": "Ganar hasta {{ day }} por día y {{ week }} por semana",
+        "day": "Ganar hasta {{ day }} por día",
+        "week": "Ganar hasta {{ week }} por semana",
+        "none": "Sin tope de ganancia"
+      },
+      "configure": "Configurar",
+      "missingDescription": "Sin banca no se puede publicar ninguna sala de ruleta ni de blackjack. Las de truco no la necesitan.",
+      "movementTitle": "Movimiento",
+      "periodLabel": "Período del resumen",
+      "periods": {
+        "today": "Hoy",
+        "week": "Esta semana",
+        "course": "Todo el curso"
+      },
+      "chartCaption": "Saldo de la banca {{ when }}: de {{ first }} a {{ last }}",
+      "budgetLine": "La línea punteada es el presupuesto.",
+      "noMovements": "La banca no tuvo movimientos en este período.",
+      "chartFailed": "No pudimos cargar el saldo de la banca en el tiempo.",
+      "chartLoading": "Cargando el saldo de la banca",
+      "stats": {
+        "in": "Entraron",
+        "inHint": "monedas pasadas a fichas",
+        "out": "Se retiraron",
+        "outHint": "fichas vueltas a monedas",
+        "result": "Resultado de los alumnos",
+        "resultWon": "ganaron en total",
+        "resultLost": "perdieron en total",
+        "sessions": "Sesiones",
+        "roundsPerSession": "{{ count }} rondas por sesión"
+      },
+      "studentsTitle": "Alumnos",
+      "wonMost": "Ganaron más",
+      "lostMost": "Perdieron más",
+      "nobodyWon": "Nadie ganó en este período.",
+      "nobodyLost": "Nadie perdió en este período.",
+      "unnamedStudent": "Alumno sin nombre",
+      "chips": "fichas",
+      "when": {
+        "today": "hoy",
+        "week": "esta semana",
+        "course": "en todo el curso"
       }
     }
   },

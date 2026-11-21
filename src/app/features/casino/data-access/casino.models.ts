@@ -122,6 +122,34 @@ export interface CasinoSummary {
   readonly netIssuance: number;
   readonly sessionCount: number;
   readonly roundCount: number;
+  /** Up to five students with the biggest net gain in the period, the biggest first. */
+  readonly topWinners?: readonly CasinoStudentNet[];
+  /** Up to five students with the biggest net loss in the period, the biggest first. */
+  readonly topLosers?: readonly CasinoStudentNet[];
+}
+
+/** What one student won (positive) or lost (negative) in chips in a period. */
+export interface CasinoStudentNet {
+  readonly studentId: string;
+  readonly netChips: number;
+}
+
+/** Days of a period, in Argentina (`YYYY-MM-DD`); without them the summary covers the whole course. */
+export interface CasinoDateRange {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/** Points of the balance chart: one per hour (a single day) or one per day. */
+export type CasinoBalanceGranularity = 'HOUR' | 'DAY';
+
+/** The balance of the bank when one hour or day closed (`/casino/manage/bank/balance-history`). */
+export interface CasinoBalancePoint {
+  /** Start of the hour or day, for the axis label (`Instant` with `Z`). */
+  readonly periodStart: string;
+  /** Its close; the open one closes now. */
+  readonly at: string;
+  readonly balance: number;
 }
 
 export type CasinoGameConfig = RouletteConfig | BlackjackConfig | TrucoConfig;

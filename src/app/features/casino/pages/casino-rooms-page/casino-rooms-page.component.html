@@ -33,6 +33,12 @@
       [navLabel]="'casino.rooms.tabs.label' | t"
     />
 
+    @if (shortWarning(); as warning) {
+      <generic-callout tone="warning" [title]="'casino.rooms.shortWarning.title' | t">
+        {{ warning }}
+      </generic-callout>
+    }
+
     @if (activeTab() === 'rooms') {
       <div class="bank-line">
         @if (bank(); as bankNow) {
@@ -83,12 +89,6 @@
           </div>
         }
       </div>
-
-      @if (shortWarning(); as warning) {
-        <generic-callout tone="warning" [title]="'casino.rooms.shortWarning.title' | t">
-          {{ warning }}
-        </generic-callout>
-      }
 
       <app-manage-market-frame
         [filtersLabel]="'casino.rooms.filters.label' | t"
@@ -222,70 +222,23 @@
         </div>
       </app-manage-market-frame>
     } @else {
-      <div class="grid">
-        <generic-card [fill]="true">
-          <section class="panel" aria-labelledby="casino-bank-title">
-            <generic-title id="casino-bank-title" [level]="2">
-              {{ 'casino.bank.title' | t }}
-            </generic-title>
-            @if (bank()) {
-              <generic-data-list [items]="bankFacts()" />
-              <div class="actions">
-                <generic-button variant="secondary" size="sm" (click)="openBank('config')">
-                  {{ 'casino.bank.configure' | t }}
-                </generic-button>
-                <generic-button variant="secondary" size="sm" (click)="openBank('topUp')">
-                  {{ 'casino.bank.topUp' | t }}
-                </generic-button>
-              </div>
-            } @else if (bankMissing()) {
-              <generic-empty-state
-                appearance="plain"
-                [title]="'casino.bank.missingTitle' | t"
-                [description]="'casino.bank.missingDescription' | t"
-              >
-                <generic-button action variant="primary" size="sm" (click)="openBank('config')">
-                  {{ 'casino.bank.configure' | t }}
-                </generic-button>
-              </generic-empty-state>
-            } @else if (bankError()) {
-              <generic-callout tone="danger">
-                {{ 'casino.bank.loadFailed' | t }}
-                <generic-button action variant="ghost" size="sm" (click)="reloadBank()">
-                  {{ 'casino.error.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            } @else {
-              <div role="status" [attr.aria-label]="'casino.bank.loading' | t">
-                <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
-              </div>
-            }
-          </section>
-        </generic-card>
-
-        <generic-card [fill]="true">
-          <section class="panel" aria-labelledby="casino-summary-title">
-            <generic-title id="casino-summary-title" [level]="2">
-              {{ 'casino.summary.title' | t }}
-            </generic-title>
-            @if (summary()) {
-              <generic-text [muted]="true">{{ 'casino.summary.hint' | t }}</generic-text>
-              <generic-data-list [items]="summaryFacts()" />
-            } @else if (summaryError()) {
-              <generic-callout tone="danger">
-                {{ 'casino.summary.loadFailed' | t }}
-                <generic-button action variant="ghost" size="sm" (click)="reloadSummary()">
-                  {{ 'casino.error.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            } @else {
-              <div role="status" [attr.aria-label]="'casino.summary.loading' | t">
-                <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
-              </div>
-            }
-          </section>
-        </generic-card>
-      </div>
+      <app-casino-bank-summary
+        [bank]="bank()"
+        [bankMissing]="bankMissing()"
+        [bankFailed]="!!bankError()"
+        [bankShort]="shortRooms().length > 0"
+        [period]="period()"
+        [summary]="summary()"
+        [summaryFailed]="summaryFailed()"
+        [points]="balancePoints()"
+        [pointsFailed]="balanceFailed()"
+        [names]="studentNames()"
+        (periodChange)="period.set($event)"
+        (configure)="openBank('config')"
+        (topUp)="openBank('topUp')"
+        (retryBank)="reloadBank()"
+        (retrySummary)="reloadSummary()"
+      />
     }
   } @else {
     <section class="section" aria-labelledby="casino-rooms-title">

@@ -46566,7 +46566,19 @@
       "netIssuance": "Net issuance (cash-outs minus buy-ins)",
       "sessions": "Game sessions",
       "rounds": "Rounds played",
-      "loadFailed": "We could not load the summary. Try again."
+      "loadFailed": "We could not load the summary. Try again.",
+      "period": {
+        "today": "Today",
+        "week": "This week",
+        "course": "Over the whole course"
+      },
+      "sentence": {
+        "created": "{{ when }}, students took away {{ coins }} more than they put in: the casino created those coins.",
+        "removed": "{{ when }}, students put in {{ coins }} more than they took away: the casino took those coins out of circulation.",
+        "even": "{{ when }}, students took away as much as they put in."
+      },
+      "coinOne": "1 coin",
+      "coinMany": "{{ count }} coins"
     },
     "groups": {
       "general": "General",
@@ -47450,6 +47462,61 @@
         "betOutOfLimits": "That amount is outside this table's allowed limits.",
         "limitReached": "You reached the room limit or the table hit its live connection limit.",
         "tableStateConflict": "The table state changed and does not allow that action right now."
+      }
+    },
+    "bankTab": {
+      "notSetUp": "Not set up",
+      "refillsMondays": "Refills on Mondays",
+      "noRefill": "No automatic refill",
+      "availableNote": "available to pay bets",
+      "available": "Available",
+      "reserved": "Reserved in play",
+      "budget": "Budget",
+      "balance": "Bank balance",
+      "lastRefill": "{{ weekly }} · last: {{ last }}",
+      "capsTitle": "Cap per student",
+      "caps": {
+        "both": "Win up to {{ day }} per day and {{ week }} per week",
+        "day": "Win up to {{ day }} per day",
+        "week": "Win up to {{ week }} per week",
+        "none": "No winnings cap"
+      },
+      "configure": "Configure",
+      "missingDescription": "Without a bank no roulette or blackjack room can be published. Truco rooms do not need it.",
+      "movementTitle": "Movement",
+      "periodLabel": "Summary period",
+      "periods": {
+        "today": "Today",
+        "week": "This week",
+        "course": "Whole course"
+      },
+      "chartCaption": "Bank balance {{ when }}: from {{ first }} to {{ last }}",
+      "budgetLine": "The dashed line is the budget.",
+      "noMovements": "The bank had no movements in this period.",
+      "chartFailed": "We could not load the bank balance over time.",
+      "chartLoading": "Loading the bank balance",
+      "stats": {
+        "in": "Came in",
+        "inHint": "coins turned into chips",
+        "out": "Cashed out",
+        "outHint": "chips turned into coins",
+        "result": "Students result",
+        "resultWon": "won in total",
+        "resultLost": "lost in total",
+        "sessions": "Sessions",
+        "roundsPerSession": "{{ count }} rounds per session"
+      },
+      "studentsTitle": "Students",
+      "wonMost": "Won the most",
+      "lostMost": "Lost the most",
+      "nobodyWon": "Nobody won in this period.",
+      "nobodyLost": "Nobody lost in this period.",
+      "unnamedStudent": "Unnamed student",
+      "chips": "chips",
+      "when": {
+        "today": "today",
+        "week": "this week",
+        "course": "over the whole course"
       }
     }
   },
