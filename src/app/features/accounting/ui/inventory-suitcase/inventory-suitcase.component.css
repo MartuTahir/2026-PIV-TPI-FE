@@ -201,18 +201,18 @@
   }
 
   .pack-art {
-    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
+    width: clamp(11rem, calc(100dvh - 35rem), 14rem);
   }
 
   .compartment {
     padding: var(--space-2) var(--space-3);
   }
 
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size; here the slots are drawn a fifth
+  /* TODO(ui-kit): generic-item-slot has a fixed 72px size; here the slots are drawn a tenth
      smaller, as a whole like the list tiles, so the three rows and a larger backpack fit the
      screen without a scroll. */
   .drop {
-    zoom: 0.8;
+    zoom: 0.9;
   }
 }
 
@@ -240,8 +240,8 @@
   }
 
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 10rem;
-    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
+    min-width: 11rem;
+    width: clamp(11rem, calc(100dvh - 35rem), 14rem);
   }
 
   /* Beside the backpack, the count needs no room under it. */
@@ -253,9 +253,18 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a fifth smaller as above. */
+  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a tenth smaller as above. */
   .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.8;
+    zoom: 0.9;
+  }
+}
+
+/* Very short windows (a 1360x768 screen leaves about 640px to the page): the backpack goes below
+   its usual floor, so the title of the item movements under the equipment shows without a scroll. */
+@media (width >= 900px) and (height < 700px) {
+  .suitcase-body:not(.horizontal) .pack-art {
+    min-width: 7rem;
+    width: 7rem;
   }
 }
 

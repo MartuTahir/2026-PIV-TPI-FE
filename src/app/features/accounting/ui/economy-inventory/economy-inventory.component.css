@@ -2,13 +2,15 @@
   display: block;
 }
 
-/* Backpack, available items and the item ledger side by side; the ledger drops under them and
-   then everything stacks on smaller screens. The picked item opens in a popup beside its tile. */
+/* Backpack and available items side by side, with the item ledger folded under both across the
+   width; everything stacks on smaller screens. The picked item opens in a popup beside its tile. */
 .inventory {
   position: relative;
   display: grid;
-  grid-template-areas: 'bag items ledger';
-  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr) minmax(0, 24rem);
+  grid-template:
+    'bag items'
+    'ledger ledger'
+    / minmax(0, 28.7rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -214,7 +216,7 @@
    which the full inventory keeps up to 900px of height. */
 @media (width >= 900px) and (height < 900px) {
   .pool app-accounting-item-slot {
-    zoom: 1.05;
+    zoom: 1.15;
   }
 }
 
@@ -222,17 +224,7 @@
    row hints to wrap in two lines and its slots in use to sit beside the backpack. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr) minmax(0, 22rem);
-  }
-}
-
-/* Below 1200px the ledger drops under the backpack and the list, across both columns. */
-@media (width < 1200px) {
-  .inventory {
-    grid-template:
-      'bag items'
-      'ledger ledger'
-      / minmax(0, 25.2rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
   }
 }
 

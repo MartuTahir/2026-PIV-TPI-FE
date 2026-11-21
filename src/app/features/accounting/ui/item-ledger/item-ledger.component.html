@@ -1,5 +1,8 @@
+<!-- Under the equipment, across the width: the same card as the latest movements of the wallet. -->
 <generic-section-card
   class="ledger"
+  fill
+  stack
   icon="scroll"
   [headingLevel]="2"
   [title]="'accounting.itemLedger.title' | t"
@@ -23,45 +26,51 @@
         {{ 'accounting.errors.retry' | t }}
       </generic-button>
     </generic-empty-state>
-  } @else if (entries().length === 0) {
+  } @else if (movements().length === 0) {
     <p class="empty">{{ 'accounting.itemLedger.empty' | t }}</p>
   } @else {
-    <!-- The latest few only: the card never scrolls nor grows; "Ver más" opens the full list. -->
+    <!-- The latest ten only; "Ver más" opens the full list. -->
     <ul class="list" [attr.aria-label]="'accounting.itemLedger.title' | t">
-      @for (entry of latest(); track entry.id) {
+      @for (movement of latest(); track movement.id) {
         <li class="row">
-          <span class="ico" [class.purchase]="entry.purchase" aria-hidden="true">
-            <generic-item-icon [kind]="entry.art.kind" [tier]="entry.art.tier" [size]="22" />
+          <span class="ico" [class.purchase]="isPurchase(movement)" aria-hidden="true">
+            <generic-item-icon
+              [kind]="itemArt(movement).kind"
+              [tier]="itemArt(movement).tier"
+              [size]="22"
+            />
           </span>
           <div class="main">
-            <p class="name">{{ entry.itemName }}</p>
-            <p class="meta">{{ meta(entry) }}</p>
+            <p class="name">{{ movement.title }}</p>
+            <p class="meta">{{ meta(movement) }}</p>
           </div>
-          @if (entry.amount !== null) {
-            <app-resource-amount
-              class="amount"
-              resource="items"
-              [amount]="entry.amount"
-              [art]="entry.art"
-              [unit]="unitLabel(entry)"
-            />
-          }
+          <span class="amounts">
+            @for (part of parts(movement); track part.id) {
+              <app-resource-amount
+                class="amount"
+                [resource]="part.resource"
+                [amount]="part.amount"
+                [art]="part.item?.art"
+                [unit]="unitLabel(part)"
+              />
+            }
+            @if (balanceLabel(movement); as balance) {
+              <span class="balance">{{ balance }}</span>
+            }
+          </span>
         </li>
       }
     </ul>
   }
-  <!-- An empty ledger has no more to see. -->
-  @if (entries().length > 0) {
-    <a
-      genericButton
-      variant="ghost"
-      size="sm"
-      class="see-more"
-      routerLink="/accounting/movements"
-      [queryParams]="moreParams()"
-      [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
-    >
-      {{ 'accounting.recent.seeMore' | t }}
-    </a>
-  }
+  <a
+    genericButton
+    variant="ghost"
+    size="sm"
+    class="see-more"
+    routerLink="/accounting/movements"
+    [queryParams]="moreParams()"
+    [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
+  >
+    {{ 'accounting.recent.seeMore' | t }}
+  </a>
 </generic-section-card>

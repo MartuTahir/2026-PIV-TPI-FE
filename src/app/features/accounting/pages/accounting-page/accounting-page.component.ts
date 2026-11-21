@@ -36,6 +36,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  filterMovements,
   hasChallengeMovements,
   isMovementResourceFilter,
   isUnchanged,
@@ -735,6 +736,26 @@ export class AccountingPageComponent {
       this.chestOrders(),
     ),
   );
+  /**
+   * Item transactions shown under the backpack. This is the same projection as the full
+   * movements screen filtered by items: purchases keep their coins debit beside the item they
+   * gave, and challenge transactions keep every resource they moved in one row.
+   */
+  protected readonly inventoryItemMovements = computed(() =>
+    filterMovements(
+      joinWalletTransactions(
+        mergeMovements(
+          this.movements(),
+          itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+        ),
+        (key, params) => this.label(key, params),
+        this.chestOrders(),
+      ),
+      'items',
+      '',
+    ),
+  );
+
   /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
   protected readonly recentMovements = computed(() =>
     joinWalletTransactions(
