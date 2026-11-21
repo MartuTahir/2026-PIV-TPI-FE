@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-const LIFETIME = 0.8;
+const LIFETIME = 0.55;
 
-/** Four raised arrows converge on a movement click; one reusable mesh and two draw calls. */
+/** Thin luminous arrows lean into a movement click; one reusable mesh and two draw calls. */
 export class ClickDestinationMarker {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
   private readonly positions: THREE.Float32BufferAttribute;
@@ -17,28 +17,38 @@ export class ClickDestinationMarker {
     private readonly ground: (x: number, z: number) => number,
   ) {
     const shape = new THREE.Shape();
-    shape.moveTo(0, -0.18);
+    shape.moveTo(0, -0.1);
     for (const [x, z] of [
-      [-0.23, 0.42],
-      [-0.1, 0.42],
-      [-0.1, 0.7],
-      [0.1, 0.7],
-      [0.1, 0.42],
-      [0.23, 0.42],
+      [-0.18, 0.4],
+      [-0.065, 0.36],
+      [-0.065, 0.68],
+      [0.065, 0.68],
+      [0.065, 0.36],
+      [0.18, 0.4],
     ])
       shape.lineTo(x, -z);
     shape.closePath();
     const arrowGeometry = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.14,
+      depth: 0.018,
       steps: 1,
       bevelEnabled: true,
       bevelSegments: 1,
-      bevelSize: 0.025,
-      bevelThickness: 0.025,
+      bevelSize: 0.006,
+      bevelThickness: 0.006,
     });
     arrowGeometry.rotateX(-Math.PI / 2);
     const source = arrowGeometry.getAttribute('position'),
       normal = arrowGeometry.getAttribute('normal');
+    // Raised tails and low tips read as an effect aimed at the ground, clear of the path.
+    const tilt = 0.7;
+    for (let i = 0; i < source.count; i++) {
+      source.setY(i, source.getY(i) + (source.getZ(i) - 0.1) * tilt);
+      const nx = normal.getX(i),
+        ny = normal.getY(i),
+        nz = normal.getZ(i) - normal.getY(i) * tilt;
+      const length = Math.hypot(nx, ny, nz);
+      normal.setXYZ(i, nx / length, ny / length, nz / length);
+    }
     const vertices: number[] = [],
       normals: number[] = [],
       directions: number[] = [];
@@ -74,13 +84,14 @@ export class ClickDestinationMarker {
     this.positions = new THREE.Float32BufferAttribute(this.base.slice(), 3);
     geometry.setAttribute('position', this.positions);
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    const materials = [0xff3030, 0x650d19].map(
+    const materials = [0xff3030, 0x8e101e].map(
       (color, i) =>
         new THREE.MeshStandardMaterial({
           color,
           emissive: color,
-          emissiveIntensity: i ? 0.12 : 0.45,
-          roughness: 0.4,
+          emissiveIntensity: i ? 0.25 : 0.9,
+          roughness: 0.65,
+          toneMapped: false,
           transparent: true,
           depthWrite: false,
           polygonOffset: true,
@@ -103,7 +114,7 @@ export class ClickDestinationMarker {
     this.mesh.material.forEach(m => {
       m.opacity = 1;
     });
-    this.paint(0.22, 0.12);
+    this.paint(0.18, 0.075);
   }
 
   update(t: number, animate: boolean): void {
@@ -116,7 +127,7 @@ export class ClickDestinationMarker {
     }
     if (animate) {
       const inward = 1 - Math.pow(1 - progress, 3);
-      this.paint(0.22 - 0.28 * inward, 0.12 - 0.075 * inward);
+      this.paint(0.18 - 0.23 * inward, 0.075 - 0.04 * inward);
       this.mesh.material.forEach(m => {
         m.opacity = 1 - Math.max(0, progress - 0.5) * 2;
       });

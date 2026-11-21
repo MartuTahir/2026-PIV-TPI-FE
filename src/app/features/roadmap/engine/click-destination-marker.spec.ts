@@ -3,6 +3,36 @@ import { describe, expect, it } from 'vitest';
 import { ClickDestinationMarker } from './click-destination-marker';
 
 describe('volumetric movement click marker', () => {
+  it('uses thin tilted arrows whose raised tails point down into the clicked ground', () => {
+    const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
+    marker.show(0, 0, 0);
+    const position = marker.mesh.geometry.getAttribute('position');
+    const count = marker.mesh.geometry.groups[0].count / 4;
+    const zs = Array.from({ length: count }, (_, i) => position.getZ(i));
+    const front: number[] = [],
+      back: number[] = [];
+    const columns = new Map<string, number[]>();
+    for (let i = 0; i < count; i++) {
+      const x = position.getX(i),
+        y = position.getY(i),
+        z = position.getZ(i);
+      if (z < Math.min(...zs) + 0.08) front.push(y);
+      if (z > Math.max(...zs) - 0.08) back.push(y);
+      const key = `${x.toFixed(4)},${z.toFixed(4)}`;
+      const heights = columns.get(key) ?? [];
+      heights.push(y);
+      columns.set(key, heights);
+    }
+    const mean = (values: number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
+    expect(mean(back) - mean(front)).toBeGreaterThan(0.2);
+    const thickness = Math.max(
+      ...[...columns.values()].map(ys => Math.max(...ys) - Math.min(...ys)),
+    );
+    expect(thickness).toBeLessThan(0.05);
+    expect(thickness).toBeGreaterThan(0.01);
+    marker.dispose();
+  });
+
   it('has raised faces and red shading while its arrows move inward without shrinking', () => {
     const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
     marker.show(3, 5, 0);
