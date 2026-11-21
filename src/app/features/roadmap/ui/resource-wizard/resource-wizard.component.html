@@ -757,6 +757,41 @@
                   }
                 </div>
               </div>
+              @if (entry.id === batch.active().id && entry.state.requirement().kind === 'pick') {
+                <div #requirementPicker class="picker" [class.bad]="!!requirementError()">
+                  <generic-search-field
+                    class="search"
+                    [label]="'resourceWizard.requirements.searchLabel' | t"
+                    [placeholder]="'resourceWizard.requirements.searchPlaceholder' | t"
+                    [value]="requirementSearch()"
+                    (valueChange)="onRequirementSearch($event)"
+                  />
+                  <div class="picklist">
+                    @for (group of visibleGroups(); track group.id) {
+                      <div class="pgroup">{{ group.unit }}</div>
+                      @for (option of group.options; track option.id) {
+                        <generic-checkbox
+                          [label]="option.title"
+                          [description]="option.disabledReason ?? ''"
+                          [disabled]="!!option.disabledReason"
+                          [checked]="isPicked(option.id)"
+                          (checkedChange)="togglePicked(option.id, $event)"
+                        />
+                      } @empty {
+                        <p class="small">{{ 'resourceWizard.requirements.noneHere' | t }}</p>
+                      }
+                    } @empty {
+                      <p class="small">{{ 'resourceWizard.requirements.noResults' | t }}</p>
+                    }
+                  </div>
+                  <p class="small">
+                    {{ pickedText() }} · {{ 'resourceWizard.requirements.laterNote' | t }}
+                  </p>
+                </div>
+                @if (requirementError(); as error) {
+                  <p class="err" role="alert">{{ error }}</p>
+                }
+              }
             }
           </div>
 
@@ -769,42 +804,6 @@
           >
             {{ 'resourceWizard.bulk.applySelected' | t }}
           </generic-button>
-
-          @if (state.requirement().kind === 'pick') {
-            <div class="picker" [class.bad]="!!requirementError()">
-              <generic-search-field
-                class="search"
-                [label]="'resourceWizard.requirements.searchLabel' | t"
-                [placeholder]="'resourceWizard.requirements.searchPlaceholder' | t"
-                [value]="requirementSearch()"
-                (valueChange)="onRequirementSearch($event)"
-              />
-              <div class="picklist">
-                @for (group of visibleGroups(); track group.id) {
-                  <div class="pgroup">{{ group.unit }}</div>
-                  @for (option of group.options; track option.id) {
-                    <generic-checkbox
-                      [label]="option.title"
-                      [description]="option.disabledReason ?? ''"
-                      [disabled]="!!option.disabledReason"
-                      [checked]="isPicked(option.id)"
-                      (checkedChange)="togglePicked(option.id, $event)"
-                    />
-                  } @empty {
-                    <p class="small">{{ 'resourceWizard.requirements.noneHere' | t }}</p>
-                  }
-                } @empty {
-                  <p class="small">{{ 'resourceWizard.requirements.noResults' | t }}</p>
-                }
-              </div>
-              <p class="small">
-                {{ pickedText() }} · {{ 'resourceWizard.requirements.laterNote' | t }}
-              </p>
-            </div>
-            @if (requirementError(); as error) {
-              <p class="err" role="alert">{{ error }}</p>
-            }
-          }
         </div>
 
         <ng-container *ngTemplateOutlet="resultPanel" />

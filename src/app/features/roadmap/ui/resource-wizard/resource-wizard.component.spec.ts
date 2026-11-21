@@ -343,4 +343,70 @@ describe('ResourceWizardComponent', () => {
       'La dirección no es aceptada por el roadmap.',
     );
   });
+
+  it('renders the prerequisite picker under the chosen row on step 3, lets the teacher pick an earlier resource, and supports bulk apply', async () => {
+    const fixture = await create();
+    const wizard = fixture.componentInstance;
+    wizard.batch.add();
+    const [first, second] = wizard.batch.items();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Primero', linkUrl: 'https://example.com/1' });
+    second.state.pickKind('link');
+    second.state.patch({ title: 'Segundo', linkUrl: 'https://example.com/2' });
+    fixture.componentRef.setInput('requirementGroups', [
+      {
+        id: 'u1',
+        unit: 'Unidad 1',
+        options: [{ id: 'n1', title: 'Lectura previa', disabledReason: null }],
+      },
+      {
+        id: 'u3',
+        unit: 'Unidad 3',
+        options: [{ id: 'n3', title: 'Desafío futuro', disabledReason: 'Más adelante' }],
+      },
+    ]);
+    wizard.batch.goTo(2);
+    wizard.batch.goTo(3);
+    fixture.detectChanges();
+
+    const rows = fixture.debugElement.queryAll(By.css('.resource-settings-row'));
+    expect(rows).toHaveLength(2);
+    const pickButton = rows[0]
+      .queryAll(By.css('.inline-options generic-button button'))
+      .find(btn => el(btn).textContent.trim() === 'resourceWizard.requirements.pick');
+    expect(pickButton).toBeDefined();
+    el(pickButton!).click();
+    fixture.detectChanges();
+
+    const settingsList = el(fixture.debugElement.query(By.css('.resource-settings-list')));
+    const picker = fixture.debugElement.query(By.css('.picker'));
+    expect(picker).not.toBeNull();
+    expect(el(rows[0]).nextElementSibling).toBe(el(picker));
+    expect(settingsList.contains(el(picker))).toBe(true);
+
+    const checkboxes = picker.queryAll(By.css('.picklist generic-checkbox input[type="checkbox"]'));
+    expect(checkboxes).toHaveLength(2);
+    expect((el(checkboxes[0]) as HTMLInputElement).disabled).toBe(false);
+    expect((el(checkboxes[1]) as HTMLInputElement).disabled).toBe(true);
+
+    el(checkboxes[0]).click();
+    fixture.detectChanges();
+
+    expect(first.state.requirement()).toEqual({ kind: 'pick', picked: ['n1'] });
+    expect(second.state.requirement()).toEqual({ kind: 'order', picked: [] });
+
+    const allButton = fixture.debugElement
+      .queryAll(By.css('.bulk-toolbar generic-button button'))
+      .find(btn => el(btn).textContent.trim() === 'resourceWizard.bulk.all');
+    el(allButton!).click();
+    fixture.detectChanges();
+
+    const applyButton = fixture.debugElement
+      .queryAll(By.css('.question-col > generic-button button'))
+      .find(btn => el(btn).textContent.trim() === 'resourceWizard.bulk.applySelected');
+    el(applyButton!).click();
+    fixture.detectChanges();
+
+    expect(second.state.requirement()).toEqual({ kind: 'pick', picked: ['n1'] });
+  });
 });
