@@ -40416,6 +40416,7 @@
       "filesRequired": "Agregá al menos un archivo.",
       "filesLimit": "Podés agregar hasta 10 archivos.",
       "invalidPath": "La ruta debe ser relativa, segura y terminar con una extensión compatible con el lenguaje seleccionado.",
+      "invalidFileExtension": "Sin soporte para el formato indicado en el archivo. Solo se admite {code language seleccionado}.",
       "duplicatePath": "No puede haber dos archivos con la misma ruta.",
       "fileContentRequired": "El archivo necesita contenido original o modificado.",
       "fileBytes": "Un archivo supera el tamaño máximo de 128 KiB.",

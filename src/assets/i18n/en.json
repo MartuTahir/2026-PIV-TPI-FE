@@ -40416,6 +40416,7 @@
       "filesRequired": "Add at least one file.",
       "filesLimit": "You can add up to 10 files.",
       "invalidPath": "The path must be relative, safe and end in an extension supported by the selected language.",
+      "invalidFileExtension": "Format not supported for the file's extension. Only {code language selected} is accepted.",
       "duplicatePath": "Two files cannot share the same path.",
       "fileContentRequired": "The file needs original or modified content.",
       "fileBytes": "A file exceeds the 128 KiB limit.",

@@ -17,7 +17,6 @@ export type VpcrBranchRole = 'SOURCE' | 'TARGET';
 export type VpcrFileStatus = 'ADDED' | 'DELETED' | 'MODIFIED' | 'UNCHANGED';
 export type VpcrDiffLineKind = 'ADD' | 'DEL' | 'CTX';
 export type VpcrPrState = 'OPEN' | 'DRAFT' | 'MERGED' | 'CLOSED';
-export type VpcrContentLanguage = 'es' | 'en';
 export type VpcrLanguage = (typeof VPCR_LANGUAGES)[number];
 
 export const DEFAULT_VPCR_LANGUAGE: VpcrLanguage = 'JAVA';
@@ -33,7 +32,6 @@ export const VPCR_TARGET_TYPES: readonly VpcrTargetType[] = ['FILE', 'PR_MESSAGE
 export const VPCR_PR_PARTS: readonly VpcrPrPart[] = ['TITLE', 'DESCRIPTION', 'BRANCH', 'GENERAL'];
 export const VPCR_BRANCH_ROLES: readonly VpcrBranchRole[] = ['SOURCE', 'TARGET'];
 export const VPCR_PR_STATES: readonly VpcrPrState[] = ['OPEN', 'DRAFT', 'MERGED', 'CLOSED'];
-export const VPCR_CONTENT_LANGUAGES: readonly VpcrContentLanguage[] = ['es', 'en'];
 export const VPCR_LANGUAGE_EXTENSIONS: Readonly<Record<VpcrLanguage, readonly string[]>> = {
   JAVA: ['.java'],
   JAVASCRIPT: ['.js', '.mjs', '.cjs', '.jsx'],
@@ -91,8 +89,6 @@ export interface VpcrReviewChallengeRequest {
   readonly pullRequest: VpcrPullRequest | null;
   readonly conventions: readonly string[];
   readonly language: VpcrLanguage;
-  readonly contentLanguage: VpcrContentLanguage | null;
-  readonly evaluationConfigRef: string | null;
   readonly lockVersion: number | null;
   readonly files: readonly VpcrFileInput[];
   readonly expectedFindings: readonly VpcrExpectedFindingInput[] | null;
@@ -163,11 +159,9 @@ export interface VpcrReviewChallengeAuthoringResponse {
   readonly title: string | null;
   readonly statement: string | null;
   readonly language: string | null;
-  readonly contentLanguage: VpcrContentLanguage | null;
   readonly pullRequest: VpcrPullRequest | null;
   readonly conventions: readonly string[];
   readonly files: readonly VpcrFileInput[];
-  readonly evaluationConfigRef: string | null;
   readonly contentVersionId: string | null;
   readonly versionNumber: number | null;
   readonly lockVersion: number | null;
@@ -229,8 +223,6 @@ export interface VpcrReviewContentStudentResponse {
   readonly contentVersionId: string | null;
   readonly title: string | null;
   readonly statement: string | null;
-  readonly language: string | null;
-  readonly contentLanguage: VpcrContentLanguage | null;
   readonly pullRequest: VpcrPullRequest | null;
   readonly conventions: readonly string[];
   readonly severityScale: readonly VpcrSeverity[];
@@ -275,10 +267,8 @@ export interface VpcrAuthoringForm {
   readonly title: string;
   readonly statement: string;
   readonly language: VpcrLanguage;
-  readonly contentLanguage: VpcrContentLanguage;
   readonly pullRequest: VpcrPullRequest;
   readonly conventions: readonly string[];
-  readonly evaluationConfigRef: string;
   readonly files: readonly VpcrFileInput[];
 }
 
@@ -382,7 +372,7 @@ export const vpcrFileProblems = (
   const paths = new Set<string>();
   for (const file of files) {
     if (!isSafeVpcrPath(file.path, language)) {
-      problems.push({ path: file.path, message: 'vpcr.validation.invalidPath' });
+      problems.push({ path: file.path, message: 'vpcr.validation.invalidFileExtension' });
     } else if (paths.has(file.path)) {
       problems.push({ path: file.path, message: 'vpcr.validation.duplicatePath' });
     }

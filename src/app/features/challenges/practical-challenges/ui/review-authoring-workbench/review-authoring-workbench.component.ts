@@ -38,12 +38,10 @@ import {
 } from '../../data-access/review-challenge-drafts.store';
 import {
   DEFAULT_VPCR_LANGUAGE,
-  VPCR_CONTENT_LANGUAGES,
   VPCR_LANGUAGES,
   VPCR_MAX_FILES,
   VPCR_PR_STATES,
   VPCR_SEVERITIES,
-  VpcrContentLanguage,
   VpcrContentStatusResponse,
   VpcrDiffFile,
   VpcrExpectedFindingDraft,
@@ -365,36 +363,13 @@ public sealed class DiscountServiceTests
             <generic-button variant="ghost" size="sm" (click)="back.emit()">
               {{ 'common.actions.back' | t }}
             </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              (click)="loadExample()"
-              [disabled]="!canWrite()"
-            >
+            <generic-button variant="ghost" size="sm" (click)="loadExample()" [disabled]="">
               {{ 'vpcr.authoring.loadExample' | t }}
             </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              (click)="preview()"
-              [disabled]="!canWrite() || previewing()"
-            >
-              {{ 'vpcr.authoring.preview' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              size="sm"
-              (click)="saveDraft()"
-              [disabled]="!canWrite() || saving()"
-            >
+            <generic-button variant="primary" size="sm" (click)="saveDraft()" [disabled]="">
               {{ 'common.actions.save' | t }}
             </generic-button>
-            <generic-button
-              variant="success"
-              size="sm"
-              (click)="markReady()"
-              [disabled]="!canWrite() || markingReady()"
-            >
+            <generic-button variant="success" size="sm" (click)="markReady()" [disabled]="">
               {{ 'vpcr.markReady' | t }}
             </generic-button>
           </div>
@@ -472,19 +447,6 @@ public sealed class DiscountServiceTests
               (valueChange)="setLanguage($event)"
               [disabled]="!canSelectLanguage()"
             />
-            <generic-select
-              [label]="'vpcr.authoring.contentLanguageLabel' | t"
-              [options]="contentLanguageOptions"
-              [value]="contentLanguage()"
-              (valueChange)="setContentLanguage($event)"
-              [disabled]="!canWrite()"
-            />
-            <generic-input
-              [label]="'vpcr.authoring.evaluationConfigRef' | t"
-              [value]="evaluationConfigRef()"
-              (valueChange)="setEvaluationConfigRef($event)"
-              [disabled]="!canWrite()"
-            />
           </div>
           <generic-textarea
             [label]="'vpcr.authoring.statementLabel' | t"
@@ -507,22 +469,9 @@ public sealed class DiscountServiceTests
           <h2>{{ 'vpcr.pullRequest' | t }}</h2>
           <div class="grid three">
             <generic-input
-              [label]="'vpcr.prNumber' | t"
-              type="number"
-              [value]="prNumber()"
-              (valueChange)="setPrNumber($event)"
-              [disabled]="!canWrite()"
-            />
-            <generic-input
               [label]="'vpcr.prTitle' | t"
               [value]="prTitle()"
               (valueChange)="setPrTitle($event)"
-              [disabled]="!canWrite()"
-            />
-            <generic-input
-              [label]="'vpcr.prAuthor' | t"
-              [value]="prAuthor()"
-              (valueChange)="setPrAuthor($event)"
               [disabled]="!canWrite()"
             />
             <generic-select
@@ -538,20 +487,39 @@ public sealed class DiscountServiceTests
               (valueChange)="setHeadBranch($event)"
               [disabled]="!canWrite()"
             />
+          </div>
+          <div class="grid two">
             <generic-input
               [label]="'vpcr.baseBranch' | t"
               [value]="baseBranch()"
               (valueChange)="setBaseBranch($event)"
               [disabled]="!canWrite()"
             />
+            <generic-textarea
+              [label]="'vpcr.prDescription' | t"
+              [value]="prDescription()"
+              (valueChange)="setPrDescription($event)"
+              [rows]="3"
+              [disabled]="!canWrite()"
+            />
           </div>
-          <generic-textarea
-            [label]="'vpcr.prDescription' | t"
-            [value]="prDescription()"
-            (valueChange)="setPrDescription($event)"
-            [rows]="3"
-            [disabled]="!canWrite()"
-          />
+          <div class="grid two">
+            <generic-input
+              [label]="'vpcr.prNumber' | t"
+              type="number"
+              [value]="prNumber()"
+              (valueChange)="setPrNumber($event)"
+              [disabled]="!canWrite()"
+              class="short-field"
+            />
+            <generic-input
+              [label]="'vpcr.prAuthor' | t"
+              [value]="prAuthor()"
+              (valueChange)="setPrAuthor($event)"
+              [disabled]="!canWrite()"
+              class="short-field"
+            />
+          </div>
         </section>
 
         <section class="section">
@@ -609,6 +577,74 @@ public sealed class DiscountServiceTests
           } @empty {
             <generic-callout tone="info" [title]="'vpcr.authoring.noFiles' | t">
               {{ 'vpcr.authoring.noFilesHint' | t }}
+            </generic-callout>
+          }
+        </section>
+
+        <section class="section">
+          <div class="section-heading">
+            <h2>{{ 'vpcr.authoring.preview' | t }}</h2>
+          </div>
+          @if (previewStale()) {
+            <generic-callout tone="warning" [title]="'vpcr.authoring.previewStale' | t">
+              {{ 'vpcr.authoring.previewStaleHint' | t }}
+            </generic-callout>
+          }
+          @if (previewWarnings().length) {
+            <generic-callout tone="warning" [title]="'vpcr.authoring.warnings' | t">
+              <ul>
+                @for (warning of previewWarnings(); track warning) {
+                  <li>{{ warning }}</li>
+                }
+              </ul>
+            </generic-callout>
+          }
+          @if (previewFiles().length) {
+            <app-vpcr-diff-viewer
+              [files]="previewFiles()"
+              [interactive]="canWrite()"
+              [selection]="anchorSelection()"
+              (linePicked)="pickLine($event)"
+            />
+            @if (findings().length) {
+              <div class="anchor-builder">
+                <h3>{{ 'vpcr.authoring.anchorTitle' | t }}</h3>
+                <div class="grid three">
+                  <generic-select
+                    [label]="'vpcr.expectedFindings' | t"
+                    [options]="findingOptions()"
+                    [value]="anchorFindingId()"
+                    (valueChange)="anchorFindingId.set($event)"
+                  />
+                  <generic-select
+                    [label]="'vpcr.side' | t"
+                    [options]="sideOptions"
+                    [value]="anchorSide()"
+                    (valueChange)="setAnchorSide($event)"
+                  />
+                  <div class="anchor-range">
+                    @if (anchorSelection(); as selection) {
+                      {{ selection.filePath }}:{{ selection.startLine }}-{{ selection.endLine }} [{{
+                        selection.side
+                      }}]
+                    } @else {
+                      {{ 'vpcr.authoring.anchorHint' | t }}
+                    }
+                  </div>
+                </div>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="attachAnchor()"
+                  [disabled]="!canWrite()"
+                >
+                  {{ 'vpcr.authoring.attachAnchor' | t }}
+                </generic-button>
+              </div>
+            }
+          } @else {
+            <generic-callout tone="info" [title]="'vpcr.authoring.noPreview' | t">
+              {{ 'vpcr.authoring.previewHint' | t }}
             </generic-callout>
           }
         </section>
@@ -687,71 +723,7 @@ public sealed class DiscountServiceTests
           }
         </section>
 
-        <section class="section">
-          <h2>{{ 'vpcr.authoring.preview' | t }}</h2>
-          @if (previewStale()) {
-            <generic-callout tone="warning" [title]="'vpcr.authoring.previewStale' | t">
-              {{ 'vpcr.authoring.previewStaleHint' | t }}
-            </generic-callout>
-          }
-          @if (previewWarnings().length) {
-            <generic-callout tone="warning" [title]="'vpcr.authoring.warnings' | t">
-              <ul>
-                @for (warning of previewWarnings(); track warning) {
-                  <li>{{ warning }}</li>
-                }
-              </ul>
-            </generic-callout>
-          }
-          @if (previewFiles().length) {
-            <app-vpcr-diff-viewer
-              [files]="previewFiles()"
-              [interactive]="canWrite()"
-              [selection]="anchorSelection()"
-              (linePicked)="pickLine($event)"
-            />
-            @if (findings().length) {
-              <div class="anchor-builder">
-                <h3>{{ 'vpcr.authoring.anchorTitle' | t }}</h3>
-                <div class="grid three">
-                  <generic-select
-                    [label]="'vpcr.expectedFindings' | t"
-                    [options]="findingOptions()"
-                    [value]="anchorFindingId()"
-                    (valueChange)="anchorFindingId.set($event)"
-                  />
-                  <generic-select
-                    [label]="'vpcr.side' | t"
-                    [options]="sideOptions"
-                    [value]="anchorSide()"
-                    (valueChange)="setAnchorSide($event)"
-                  />
-                  <div class="anchor-range">
-                    @if (anchorSelection(); as selection) {
-                      {{ selection.filePath }}:{{ selection.startLine }}-{{ selection.endLine }} [{{
-                        selection.side
-                      }}]
-                    } @else {
-                      {{ 'vpcr.authoring.anchorHint' | t }}
-                    }
-                  </div>
-                </div>
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  (click)="attachAnchor()"
-                  [disabled]="!canWrite()"
-                >
-                  {{ 'vpcr.authoring.attachAnchor' | t }}
-                </generic-button>
-              </div>
-            }
-          } @else {
-            <generic-callout tone="info" [title]="'vpcr.authoring.noPreview' | t">
-              {{ 'vpcr.authoring.previewHint' | t }}
-            </generic-callout>
-          }
-        </section>
+        <section class="section"></section>
       </main>
     }
   `,
@@ -873,8 +845,6 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly title = signal('');
   readonly statement = signal('');
   readonly language = signal<VpcrLanguage>(DEFAULT_VPCR_LANGUAGE);
-  readonly contentLanguage = signal<VpcrContentLanguage>('es');
-  readonly evaluationConfigRef = signal('');
   readonly conventionsText = signal('');
   readonly prNumber = signal('');
   readonly prTitle = signal('');
@@ -947,10 +917,6 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly languageOptions: GenericSelectOption[] = VPCR_LANGUAGES.map(lang => ({
     value: lang,
     label: this.i18n.t(`vpcr.programmingLanguage.${lang.toLowerCase()}`),
-  }));
-  readonly contentLanguageOptions: GenericSelectOption[] = VPCR_CONTENT_LANGUAGES.map(lang => ({
-    value: lang,
-    label: this.i18n.t(`vpcr.contentLanguage.${lang}`),
   }));
   readonly prStateOptions: GenericSelectOption[] = VPCR_PR_STATES.map(state => ({
     value: state,
@@ -1047,18 +1013,6 @@ export class ReviewAuthoringWorkbenchComponent {
     return this.canWrite() && this.unsupportedLanguage() === null;
   }
 
-  protected setContentLanguage(value: string): void {
-    if (value === 'es' || value === 'en') {
-      this.contentLanguage.set(value);
-      this.touch();
-    }
-  }
-
-  protected setEvaluationConfigRef(value: string): void {
-    this.evaluationConfigRef.set(value);
-    this.touch();
-  }
-
   protected setConventions(value: string): void {
     this.conventionsText.set(value);
     this.touch();
@@ -1108,6 +1062,13 @@ export class ReviewAuthoringWorkbenchComponent {
       return next;
     });
     this.touch();
+    // Validación en tiempo real del archivo (extensión vs lenguaje, etc.)
+    const problems = vpcrFileProblems(this.files(), this.language());
+    if (problems.length) {
+      this.showProblems(problems.map(problem => problem.message));
+    } else {
+      this.problemKeys.set([]);
+    }
   }
 
   protected updateFileOriginal(index: number, value: string): void {
@@ -1195,13 +1156,9 @@ export class ReviewAuthoringWorkbenchComponent {
     const sampleFiles = SAMPLE_FILES_BY_LANGUAGE[this.language()];
     this.title.set(this.i18n.t('vpcr.authoring.exampleTitle'));
     this.statement.set(this.i18n.t('vpcr.authoring.exampleStatement'));
-    this.contentLanguage.set('es');
-    this.evaluationConfigRef.set('');
     this.conventionsText.set(this.i18n.t('vpcr.authoring.exampleConventions'));
-    this.prNumber.set('42');
     this.prTitle.set(this.i18n.t('vpcr.authoring.examplePrTitle'));
     this.prDescription.set(this.i18n.t('vpcr.authoring.examplePrDescription'));
-    this.prAuthor.set('ana.dev');
     this.prState.set('OPEN');
     this.headBranch.set('feature/discount-policy');
     this.baseBranch.set('develop');
@@ -1460,8 +1417,6 @@ export class ReviewAuthoringWorkbenchComponent {
     this.statement.set(draft.statement);
     this.language.set(draft.language ?? DEFAULT_VPCR_LANGUAGE);
     this.unsupportedLanguage.set(null);
-    this.contentLanguage.set(draft.contentLanguage);
-    this.evaluationConfigRef.set(draft.evaluationConfigRef);
     this.conventionsText.set(draft.conventionsText);
     this.prNumber.set(draft.prNumber);
     this.prTitle.set(draft.prTitle);
@@ -1525,8 +1480,6 @@ export class ReviewAuthoringWorkbenchComponent {
         .map(line => line.trim())
         .filter(Boolean),
       language: this.language(),
-      contentLanguage: this.contentLanguage(),
-      evaluationConfigRef: this.evaluationConfigRef().trim() || null,
       lockVersion: this.lockVersion(),
       files: this.files(),
       expectedFindings: this.findings().map(finding => ({
@@ -1550,8 +1503,6 @@ export class ReviewAuthoringWorkbenchComponent {
       title: this.title(),
       statement: this.statement(),
       language: this.language(),
-      contentLanguage: this.contentLanguage(),
-      evaluationConfigRef: this.evaluationConfigRef(),
       conventionsText: this.conventionsText(),
       prNumber: this.prNumber(),
       prTitle: this.prTitle(),
@@ -1591,8 +1542,6 @@ export class ReviewAuthoringWorkbenchComponent {
     if (!overwrite) return;
     this.title.set(response.title ?? '');
     this.statement.set(response.statement ?? '');
-    this.contentLanguage.set(response.contentLanguage ?? 'es');
-    this.evaluationConfigRef.set(response.evaluationConfigRef ?? '');
     this.conventionsText.set(response.conventions.join('\n'));
     this.prNumber.set(
       response.pullRequest?.number === null || response.pullRequest?.number === undefined
