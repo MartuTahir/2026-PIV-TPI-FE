@@ -45,6 +45,7 @@ class GradingYamlPanelStubComponent {
   readonly publishedYaml = input<string | null>(null);
   readonly cardsCount = input<number>(0);
   readonly cardErrors = input<readonly unknown[]>([]);
+  readonly blockedReason = input<string | null>(null);
   readonly targetChange = input<unknown>(null);
   readonly retiredIds = input<readonly string[]>([]);
   readonly review = output<void>();
@@ -538,6 +539,34 @@ describe('AutoGradingPageComponent', () => {
         setTimeoutSecMock.mock.invocationCallOrder[0],
       );
       expect(selectProfileMock).toHaveBeenCalledWith('java21-junit');
+    });
+
+    describe('focus after closing the limits form', () => {
+      const configureButton = (): HTMLButtonElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+          '[data-testid="configure"] button',
+        );
+
+      it('returnsTheFocusToConfigureWhenCancelled', async () => {
+        fixture.componentInstance.openLimitsEditor();
+        fixture.detectChanges();
+        fixture.componentInstance.cancelLimitsEditing();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(configureButton()).not.toBeNull();
+        expect(document.activeElement).toBe(configureButton());
+      });
+
+      it('returnsTheFocusToConfigureWhenApplied', async () => {
+        fixture.componentInstance.openLimitsEditor();
+        fixture.detectChanges();
+        fixture.componentInstance.saveLimitsEditing();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(configureButton());
+      });
     });
 
     it('keepsTheAppliedValuesAndClosesWhenSaved', () => {
@@ -1583,6 +1612,20 @@ suites: []
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
+    const PANEL_CARD: TestCard = {
+      uid: 'card-1',
+      typeId: 'methods',
+      name: 'Suma',
+      id: 'suma',
+      idEdited: false,
+      points: 100,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'ej4.SumaTest',
+      methods: ['suma'],
+      collapsed: false,
+    };
+
     it('compares the text the Save writes, with the comments the patch keeps', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
@@ -1664,6 +1707,39 @@ suites: []
       expect((panel.componentInstance as GradingYamlPanelStubComponent).publishedYaml()).toBeNull();
     });
 
+    it('tells the panel why the page cannot save when no card carries a field error', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      cardsSignal.set([{ ...PANEL_CARD, className: '' }]);
+      canSaveSignal.set(false);
+      saveReasonSignal.set('Corregí los errores marcados en las pruebas.');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).blockedReason()).toBe(
+        'Corregí los errores marcados en las pruebas.',
+      );
+    });
+
+    it('passes no reason to the panel while the page can save', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      cardsSignal.set([PANEL_CARD]);
+      canSaveSignal.set(true);
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).blockedReason()).toBeNull();
+    });
+
     it('passes the published YAML down when the host provides one', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
@@ -1696,6 +1772,16 @@ suites: []
       expect(component.saveBarStatus()).toBe('none');
       expect(component.isDirty()).toBe(false);
       expect(component.canLeave()).toBe(true);
+    });
+
+    it('offers the to-top button even when the host hides the save bar', () => {
+      fixture.componentRef.setInput('showSaveBar', false);
+      component.showToTop.set(true);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('#editor-bar')).toBeNull();
+      expect(host.querySelector('#to-top')).not.toBeNull();
     });
 
     const validCard = (): TestCard => ({

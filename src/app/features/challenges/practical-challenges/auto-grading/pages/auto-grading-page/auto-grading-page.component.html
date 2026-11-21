@@ -176,6 +176,7 @@
             [publishedYaml]="publishedGradingYaml()"
             [cardsCount]="store.cards().length"
             [cardErrors]="cardErrorsSummary()"
+            [blockedReason]="yamlBlockedReason()"
             [targetChange]="targetChange()"
             (review)="reviewFirstError()"
           />
@@ -192,19 +193,18 @@
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
 
-        @if (showSaveBar()) {
-          <app-save-bar
-            [status]="saveBarStatus()"
-            [dirty]="isDirty()"
-            [blockerKey]="saveBlocker()?.key ?? null"
-            [blockerText]="saveBlocker()?.text ?? ''"
-            [showToTop]="showToTop()"
-            (save)="onSave()"
-            (blockedSave)="onBlockedSave()"
-            (review)="reviewFirstError()"
-            (toTop)="scrollToTop()"
-          />
-        }
+        <app-save-bar
+          [barVisible]="showSaveBar()"
+          [status]="saveBarStatus()"
+          [dirty]="isDirty()"
+          [blockerKey]="saveBlocker()?.key ?? null"
+          [blockerText]="saveBlocker()?.text ?? ''"
+          [showToTop]="showToTop()"
+          (save)="onSave()"
+          (blockedSave)="onBlockedSave()"
+          (review)="reviewFirstError()"
+          (toTop)="scrollToTop()"
+        />
       }
     }
   }

@@ -8,7 +8,9 @@
       @case ('danger') {
         <generic-callout tone="danger">
           <p class="grading-yaml-panel-state-text">
-            @if (cardErrors().length === 1) {
+            @if (cardErrors().length === 0) {
+              {{ blockedReason() }}
+            } @else if (cardErrors().length === 1) {
               {{ 'autoGrading.yamlPanel.blockedErrorsOne' | t }}
             } @else {
               {{ 'autoGrading.yamlPanel.blockedErrorsMany' | t: { count: cardErrors().length } }}
@@ -51,10 +53,7 @@
         <generic-callout tone="success">
           <p class="grading-yaml-panel-state-text">
             @if (lineSummary().addedLines > 0 || lineSummary().removedLines > 0) {
-              {{
-                'autoGrading.yamlPanel.validWithDiff'
-                  | t: { added: lineSummary().addedLines, removed: lineSummary().removedLines }
-              }}
+              {{ 'autoGrading.yamlPanel.validWithDiff' | t: lineTexts() }}
             } @else {
               {{ 'autoGrading.yamlPanel.valid' | t }}
             }
@@ -83,10 +82,7 @@
     } @else {
       @if (!lineSummary().identical) {
         <generic-text size="sm" [muted]="true">
-          {{
-            'autoGrading.yamlPanel.lineSummary'
-              | t: { added: lineSummary().addedLines, removed: lineSummary().removedLines }
-          }}
+          {{ 'autoGrading.yamlPanel.lineSummary' | t: lineTexts() }}
         </generic-text>
 
         <div class="grading-yaml-panel-diff">

@@ -107,8 +107,11 @@ export class ByClassDialogComponent {
         excess: this.excess(),
       });
     }
-    return count === 0
-      ? this.i18n.t('autoGrading.listTools.byClassDialog.summaryMustSelect')
+    if (count === 0) {
+      return this.i18n.t('autoGrading.listTools.byClassDialog.summaryMustSelect');
+    }
+    return count === 1
+      ? this.i18n.t('autoGrading.listTools.byClassDialog.summaryWillCreateOne')
       : this.i18n.t('autoGrading.listTools.byClassDialog.summaryWillCreate', {
           count,
           testLabel: this.testLabel(count),

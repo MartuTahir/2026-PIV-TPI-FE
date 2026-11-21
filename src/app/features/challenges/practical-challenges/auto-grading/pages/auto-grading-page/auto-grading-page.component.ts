@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  Injector,
   OnDestroy,
   afterNextRender,
   computed,
@@ -332,6 +333,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly justSaved = signal(false);
   readonly showToTop = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private scroller: HTMLElement | null = null;
   private stopListening: (() => void) | null = null;
   /**
@@ -423,6 +425,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
     }
     return result;
+  });
+
+  /**
+   * Why the page cannot save when the card summary lists nothing: the store (the same rules as
+   * the Save button) knows about an empty class or methods and about weights that do not add up.
+   */
+  readonly yamlBlockedReason = computed<string | null>(() => {
+    this.i18n.lang();
+    if (
+      this.store.cards().length === 0 ||
+      this.cardErrorsSummary().length > 0 ||
+      this.store.canSaveGradingConfig()
+    ) {
+      return null;
+    }
+    return this.store.saveDisabledReason();
   });
 
   /** Execution target diff notice for YAML panel. */
@@ -680,6 +698,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.draftTarget.set(snapshot.target);
     }
     this.limitsSnapshot.set(null);
+    this.focusConfigureButton();
   }
 
   /** Records the CI the teacher picked in the form. */
@@ -694,6 +713,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   saveLimitsEditing(): void {
     this.limitsSnapshot.set(null);
+    this.focusConfigureButton();
+  }
+
+  /** Puts the focus back on "Configurar" once it is enabled again, so closing the form loses no place. */
+  private focusConfigureButton(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-testid="configure"] button')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**
