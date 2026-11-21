@@ -14,6 +14,7 @@ import {
   GenericCarouselOption,
   GenericSegmented,
   GenericSelect,
+  GenericSwitch,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,6 +36,7 @@ import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-sta
     GenericCarousel,
     GenericSegmented,
     GenericSelect,
+    GenericSwitch,
     GenericTooltip,
     ChallengeRichTextFieldComponent,
     TPipe,
@@ -63,6 +65,9 @@ export class ChallengeDefinitionCardComponent {
   readonly programmingLanguage = model('');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
+  /** The challenge is the IDE tutorial: no experience or coins, informative. Only offered when the page says so. */
+  readonly ideTutorial = model(false);
+  readonly offersIdeTutorial = input(false);
   protected readonly languageCatalog = inject(LanguageCatalogService);
   /** The pick and the backend's answer; provided by the page so the page can read them too. */
   protected readonly selection = inject(TechnologySelectionStore);

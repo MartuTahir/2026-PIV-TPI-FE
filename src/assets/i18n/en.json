@@ -5706,6 +5706,7 @@
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
       "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
+      "IDE_TUTORIAL_COMPLETED": "Earned on completing the IDE tutorial.",
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
       "perNode": "Earned on completing the node «{{ node }}».",
       "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
@@ -5776,6 +5777,10 @@
       "badge_elite_zone": {
         "name": "Elite zone",
         "description": "You entered the top 10 % of the course ranking."
+      },
+      "badge_ide_tutorial": {
+        "name": "Welcome to the IDE",
+        "description": "You completed the IDE tutorial."
       }
     },
     "tier": {
@@ -5898,7 +5903,8 @@
       "OPTIONAL_NODE_COMPLETED": "Optional node completed",
       "SECTION_IN_ONE_DAY": "Section completed in one day",
       "FIRST_ON_NODE": "First to complete a node",
-      "MAX_STREAK": "Max streak reached"
+      "MAX_STREAK": "Max streak reached",
+      "IDE_TUTORIAL_COMPLETED": "IDE tutorial completed"
     }
   },
   "navbar": {
@@ -40752,7 +40758,9 @@
         "practical": "Practical",
         "theoretical": "Theoretical",
         "difficulty": "Difficulty",
-        "modalityLocked": "With {{ language }}, only {{ modality }} is available."
+        "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
+        "ideTutorial": "IDE tutorial challenge",
+        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student."
       },
       "dateTime": {
         "weekdays": {

@@ -5706,6 +5706,7 @@
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
+      "IDE_TUTORIAL_COMPLETED": "Ganha-se ao concluir o tutorial do IDE.",
       "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
       "perNode": "Ganha-se ao concluir o nó «{{ node }}».",
       "perNodeInUnit": "Ganha-se ao concluir o nó «{{ node }}» da unidade «{{ unit }}».",
@@ -5776,6 +5777,10 @@
       "badge_elite_zone": {
         "name": "Zona de elite",
         "description": "Você entrou nos 10 % melhores do ranking do curso."
+      },
+      "badge_ide_tutorial": {
+        "name": "Bem-vindo ao IDE",
+        "description": "Você concluiu o tutorial do IDE."
       }
     },
     "tier": {
@@ -5898,7 +5903,8 @@
       "OPTIONAL_NODE_COMPLETED": "Nó opcional concluído",
       "SECTION_IN_ONE_DAY": "Seção completa em um dia",
       "FIRST_ON_NODE": "Primeiro a completar um nó",
-      "MAX_STREAK": "Sequência máxima alcançada"
+      "MAX_STREAK": "Sequência máxima alcançada",
+      "IDE_TUTORIAL_COMPLETED": "Tutorial do IDE concluído"
     }
   },
   "navbar": {
@@ -40889,7 +40895,9 @@
         "practical": "Prático",
         "theoretical": "Teórico",
         "difficulty": "Dificuldade",
-        "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível."
+        "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível.",
+        "ideTutorial": "Desafio tutorial do IDE",
+        "ideTutorialHint": "Não dá experiência nem moedas. É informativo, como tutorial para o aluno."
       },
       "dateTime": {
         "weekdays": {
