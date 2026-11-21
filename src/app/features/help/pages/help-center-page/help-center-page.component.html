@@ -271,10 +271,14 @@
         />
       </div>
       @if (results().length) {
-        <app-help-guide-list [guides]="pagedGuides()" [layout]="layout()" />
+        <!-- Focus target when only the page changes, so keyboard users land at the top of the list. -->
+        <div #listTop class="list-top" tabindex="-1">
+          <app-help-guide-list [guides]="pagedGuides()" [layout]="layout()" />
+        </div>
         <div class="pager">
           <generic-pagination
-            [(page)]="page"
+            [page]="page()"
+            (pageChange)="goToPage($event)"
             [(pageSize)]="pageSize"
             [pageSizeOptions]="pageSizeOptions()"
             [total]="results().length"

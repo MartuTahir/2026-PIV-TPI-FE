@@ -112,6 +112,7 @@ export class HelpCenterPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
+  private readonly listTop = viewChild<ElementRef<HTMLElement>>('listTop');
   private previousArticle: string | null = null;
 
   /** Tint and icon of a guide, for the art of its hero. */
@@ -375,6 +376,12 @@ export class HelpCenterPageComponent {
   /** Route of the screen a guide explains, inside the organization of the URL when there is one. */
   screenPath(route: string): string {
     return scopeOrganizationPath(organizationPathPrefix(this.router.url), route);
+  }
+
+  /** Changing only the page puts the focus back at the top of the list. */
+  goToPage(page: number): void {
+    this.page.set(page);
+    this.listTop()?.nativeElement.focus();
   }
 
   toggleChapter(change: HelpChapterToggle): void {

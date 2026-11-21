@@ -213,6 +213,17 @@ describe('HelpCenterPageComponent', () => {
     expect(art.querySelector('generic-icon')).not.toBeNull();
   });
 
+  it('moves the focus to the top of the list when only the page changes', () => {
+    grants.set(new Set(['readCourseContent']));
+    render();
+    fixture.componentInstance.pageSize.set(2);
+    render();
+    fixture.componentInstance.goToPage(1);
+    render();
+    expect(fixture.componentInstance.page()).toBe(1);
+    expect(document.activeElement).toBe(host().querySelector('.list-top'));
+  });
+
   it('shows an unavailable state for an unknown or unauthorized article', () => {
     params.next(convertToParamMap({ article: 'unknown' }));
     render();
