@@ -20757,7 +20757,9 @@
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
-      "levelMax": "Nivel {{ level }} · nivel máximo"
+      "levelMax": "Nivel {{ level }} · nivel máximo",
+      "aiCredits": "Créditos de IA",
+      "aiCreditsDetail": "Ver mis créditos"
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponibles",
@@ -20965,6 +20967,7 @@
         }
       },
       "kinds": {
+        "aiCredits": "Compra de créditos de IA",
         "chest": "Cofre de la tienda",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",

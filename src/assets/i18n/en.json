@@ -20757,7 +20757,9 @@
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
-      "levelMax": "Level {{ level }} · top level"
+      "levelMax": "Level {{ level }} · top level",
+      "aiCredits": "AI credits",
+      "aiCreditsDetail": "See my credits"
     },
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses left",
@@ -20965,6 +20967,7 @@
         }
       },
       "kinds": {
+        "aiCredits": "AI credits purchase",
         "chest": "Shop chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",

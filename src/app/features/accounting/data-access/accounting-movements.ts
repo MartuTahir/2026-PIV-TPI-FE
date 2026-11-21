@@ -686,12 +686,14 @@ export function orderOrigins(
  * reversal everything it undid. The title of a purchase names what was bought, and several units
  * of the same item read as one "Escudo ×3". A movement whose partners are not in the list
  * (outside the period, or cut) stays a row of its own. Takes the list sorted, newest first, and
- * keeps that order.
+ * keeps that order. A purchase of AI credits (`aiCreditOrders`, from Mercado) is named after its
+ * pack: it is only the coins it cost, because the credits are LLM's and never reach the ledgers.
  */
 export function joinWalletTransactions(
   movements: readonly WalletMovement[],
   translate: Translate,
   chestOrders: ReadonlySet<string> = new Set(),
+  aiCreditOrders: ReadonlyMap<string, string | null> = new Map(),
 ): WalletMovement[] {
   return joinTransactions(movements, {
     ref: movement => movement.transactionRef ?? null,
@@ -706,7 +708,9 @@ export function joinWalletTransactions(
         [original, ...legs].map(movement => movement.kind ?? ''),
         chestOrders,
       ) === 'chest';
-    const head = chest ? { ...original, title: translate(CHEST_KIND_KEY) } : original;
+    const head = chest
+      ? { ...original, title: translate(CHEST_KIND_KEY) }
+      : withAiCreditsTitle(original, aiCreditOrders, translate);
     if (legs.length === 0) {
       return head;
     }
@@ -774,6 +778,36 @@ function transactionTitle(
 
 /** Name of a chest bought in Mercado: it is paid as a purchase, and it is not one. */
 const CHEST_KIND_KEY = 'accounting.movements.kinds.chest';
+
+/** Name of a purchase of AI credits: the coins of a pack whose credits LLM keeps. */
+const AI_CREDITS_KIND_KEY = 'accounting.movements.kinds.aiCredits';
+
+/**
+ * A store debit for an AI credits pack reads "Compra de créditos de IA - <pack>", or without the
+ * pack when Mercado has no name for it; any other movement stays as it is.
+ */
+function withAiCreditsTitle(
+  movement: WalletMovement,
+  aiCreditOrders: ReadonlyMap<string, string | null>,
+  translate: Translate,
+): WalletMovement {
+  const ref = movement.transactionRef;
+  if (
+    movement.resource !== 'coins' ||
+    movement.kind !== 'DIRECT_PURCHASE_DEBIT' ||
+    !isOrderRef(ref)
+  ) {
+    return movement;
+  }
+  const order = ref!.slice('order:'.length).toLowerCase();
+  if (!aiCreditOrders.has(order)) return movement;
+  const kind = translate(AI_CREDITS_KIND_KEY);
+  const pack = aiCreditOrders.get(order);
+  return {
+    ...movement,
+    title: pack ? translate('accounting.movements.withItem', { kind, item: pack }) : kind,
+  };
+}
 
 /** Several lists of movements as one, newest first. */
 export function mergeMovements(...lists: (readonly WalletMovement[])[]): WalletMovement[] {
