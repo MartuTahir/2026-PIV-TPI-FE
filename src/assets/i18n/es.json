@@ -22869,6 +22869,8 @@
     "nav": {
       "reviewQueue": "Entregas a revisar",
       "aria": "Navegación del curso",
+      "scrollStart": "Ver pestañas anteriores",
+      "scrollEnd": "Ver más pestañas",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
       "summary": "Resumen",
