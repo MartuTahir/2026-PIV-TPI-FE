@@ -48019,7 +48019,8 @@
       "noSkills": "Continuar sin pautas",
       "title": "Propuesta del asistente",
       "accept": "Aceptar",
-      "pendingHint": "Revisá y aceptá o editá la propuesta antes de continuar."
+      "pendingHint": "Revisá y aceptá o editá la propuesta antes de continuar.",
+      "criteriaCount": "{{ count }} criterios"
     },
     "title": "Asistente de calibración",
     "saving": "Guardando…",
@@ -48089,7 +48090,9 @@
       "advanceTo": "Pasar a {{ stage }}",
       "back": "Atrás",
       "abandon": "Empezar de nuevo",
-      "handoff": "Ir a la revisión final"
+      "handoff": "Ir a la revisión final",
+      "requestProposal": "Pedir la propuesta",
+      "continueWaitHint": "Esperá a que termine el asistente para continuar."
     },
     "stageIncompleteHint": "Falta completar el paso",
     "description": "Armá la calibración con el asistente, tarea por tarea",
@@ -48238,12 +48241,14 @@
       "author": "Asistente",
       "placeholder": "Escribí lo que quieras evaluar…",
       "emptyTitle": "Todavía no hay mensajes",
-      "emptyBody": "El asistente te hace la primera pregunta al abrir la calibración.",
+      "emptyBody": "Escribí tu primera consulta para empezar.",
+      "preparingTitle": "Preparando la propuesta…",
+      "preparingBody": "Aparece aquí en unos segundos.",
       "legend": "Propone en la guía; vos confirmás lo que queda.",
       "counter": "Mensaje {{ n }} de {{ max }}",
       "failure": "No pude responder ahora. Tu trabajo está guardado.",
       "retry": "Reintentar",
-      "otherMethod": "Seguir con el otro método",
+      "otherMethod": "Subir el archivo de calibración",
       "conflict": "Se actualizó en otra pestaña. Recargamos el estado; tu texto sigue en el cuadro.",
       "reload": "Recargar"
     },
@@ -48289,6 +48294,15 @@
       "body": "Se borran esta conversación y todo lo que armaste en ella. Las calibraciones que ya enviaste no cambian.",
       "confirm": "Borrar y empezar de nuevo",
       "cancel": "Seguir con esta"
+    },
+    "opening": {
+      "continueHint": "No pude preparar la apertura ahora. Podés continuar la conversación desde el cuadro de mensaje.",
+      "request": {
+        "scope": "Proponé el alcance para esta calibración",
+        "focus": "Proponé los criterios para esta etapa",
+        "criteria": "Proponé las descripciones y niveles para esta etapa",
+        "skills": "Proponé las pautas para esta etapa"
+      }
     }
   },
   "studentKeys": {

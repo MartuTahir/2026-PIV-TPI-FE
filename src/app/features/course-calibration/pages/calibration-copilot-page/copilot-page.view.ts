@@ -361,8 +361,11 @@ export function missingKeyOf(
   session: SessionView | null,
   stage: CopilotStage | null,
   dimensions: readonly CopilotDimensionRow[],
+  busy = false,
 ): string | null {
-  if (!session || !stage || stageComplete(session, stage)) return null;
+  if (!session || !stage) return null;
+  if (busy) return 'calibrationCopilot.actions.continueWaitHint';
+  if (stageComplete(session, stage)) return null;
   if (session.pending_proposals?.some(proposal => proposal.stage === stage)) {
     return 'calibrationCopilot.proposal.pendingHint';
   }
@@ -425,15 +428,48 @@ export function progressText(pending: TurnView | null, translate: Translate): st
     case 'REHEARSING_CASE':
       return translate('calibrationCopilot.phases.rehearsingCase', params);
     default:
-      return translate('calibrationCopilot.thinking');
+      return null;
   }
 }
+
+/** Context needed to adapt the failure banner when a stage opening turn failed. */
+export interface OpeningFailureContext {
+  readonly openingFailed: boolean;
+  readonly stage: CopilotStage | null;
+  readonly hasPendingProposal: boolean;
+  readonly hasPendingTurn: boolean;
+}
+
+const PROPOSAL_OPENING_STAGES: readonly CopilotStage[] = ['SCOPE', 'FOCUS', 'CRITERIA', 'SKILLS'];
+const CONVERSATION_OPENING_STAGES: readonly CopilotStage[] = ['CASES', 'REHEARSAL', 'SUMMARY'];
 
 /**
  * The failure to tell under the chat. Every copilot code shows its `errors.byCode` text (the backend
  * `detail` never does); the front's own notices use `calibrationCopilot.notices`.
  */
 export function failureOf(
+  notice: CopilotNotice | null,
+  translate: Translate,
+  opening?: OpeningFailureContext,
+): CopilotFailureView | null {
+  const base = baseFailureOf(notice, translate);
+  if (!base || !opening?.openingFailed) return base;
+  const stage = opening.stage;
+  const isConversation = stage !== null && CONVERSATION_OPENING_STAGES.includes(stage);
+  const canRequest =
+    stage !== null &&
+    PROPOSAL_OPENING_STAGES.includes(stage) &&
+    !opening.hasPendingProposal &&
+    !opening.hasPendingTurn;
+  return {
+    ...base,
+    text: isConversation ? translate('calibrationCopilot.opening.continueHint') : base.text,
+    retry: false,
+    requestProposal: canRequest,
+  };
+}
+
+function baseFailureOf(
   notice: CopilotNotice | null,
   translate: Translate,
 ): CopilotFailureView | null {
@@ -557,11 +593,16 @@ export function summaryDimensions(
   return rows.map(row => ({ name: row.name, weight: row.weight }));
 }
 
-/** The copilot's target as the shared chat draws it (texts already translated). */
+/**
+ * The copilot's target as the shared chat draws it (texts already translated). With no message yet,
+ * the empty state shows whether the opening turn is on its way (`preparing`) or invites the teacher
+ * to write.
+ */
 export function chatTarget(
   translate: Translate,
   available: boolean,
   maxLength: number,
+  preparing: boolean,
 ): AssistantChatTarget {
   return {
     id: 'calibration-copilot',
@@ -570,8 +611,12 @@ export function chatTarget(
     legend: translate('calibrationCopilot.chat.legend'),
     author: translate('calibrationCopilot.chat.author'),
     icon: 'book',
-    emptyTitle: translate('calibrationCopilot.chat.emptyTitle'),
-    emptyBody: translate('calibrationCopilot.chat.emptyBody'),
+    emptyTitle: translate(
+      preparing ? 'calibrationCopilot.chat.preparingTitle' : 'calibrationCopilot.chat.emptyTitle',
+    ),
+    emptyBody: translate(
+      preparing ? 'calibrationCopilot.chat.preparingBody' : 'calibrationCopilot.chat.emptyBody',
+    ),
     placeholder: translate('calibrationCopilot.chat.placeholder'),
     maxLength,
     available,

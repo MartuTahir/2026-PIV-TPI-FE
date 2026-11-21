@@ -1,4 +1,4 @@
-<div class="panel-body">
+<div class="panel-body" [class.is-preparing]="messages().length === 0 && sending()">
   @if (guideMode(); as mode) {
     <p class="mode-line">
       <span>
@@ -34,12 +34,13 @@
           variant="primary"
           size="sm"
           type="button"
+          class="choice-recommended"
           [disabled]="!canChooseMode()"
           (click)="chooseMode.emit('FIRST_TIME')"
         >
-          {{ 'calibrationCopilot.guideMode.firstTime' | t }}
+          <span>{{ 'calibrationCopilot.guideMode.firstTime' | t }}</span>
+          <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
         </button>
-        <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
         <button
           genericButton
           variant="secondary"
@@ -80,6 +81,17 @@
         @if (fail.retry) {
           <button genericButton variant="primary" size="sm" type="button" (click)="retry.emit()">
             {{ 'calibrationCopilot.actions.retry' | t }}
+          </button>
+        }
+        @if (fail.requestProposal) {
+          <button
+            genericButton
+            variant="primary"
+            size="sm"
+            type="button"
+            (click)="requestProposal.emit()"
+          >
+            {{ 'calibrationCopilot.actions.requestProposal' | t }}
           </button>
         }
         @if (fail.reload) {

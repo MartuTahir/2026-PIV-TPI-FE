@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
@@ -17,6 +27,9 @@ import { CopilotPhaseKey, CopilotPhaseView } from './copilot-journey';
   styleUrl: './copilot-phase-bar.component.scss',
 })
 export class CopilotPhaseBarComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   readonly phases = input.required<readonly CopilotPhaseView[]>();
   /** A phase is picked: the page shows its first open task. */
   readonly phaseSelect = output<CopilotPhaseKey>();
@@ -26,6 +39,20 @@ export class CopilotPhaseBarComponent {
     trials: 'calibrationCopilot.phaseGroups.trials',
     review: 'calibrationCopilot.phaseGroups.review',
   };
+
+  constructor() {
+    effect(() => {
+      const current = this.phases().find(phase => phase.current)?.key;
+      if (!current) return;
+      afterNextRender(
+        () => {
+          const active = this.host.nativeElement.querySelector<HTMLElement>('.phase.is-current');
+          active?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+        },
+        { injector: this.injector },
+      );
+    });
+  }
 
   /** Position of the phase in the bar: 1, 2 or 3. */
   position(index: number): number {

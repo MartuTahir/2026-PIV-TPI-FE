@@ -185,6 +185,15 @@ export class CalibrationCopilotPageComponent {
     () =>
       this.session()?.pending_proposals?.find(proposal => proposal.stage === this.stage()) ?? null,
   );
+  readonly proposalCriteriaCount = computed(() => {
+    const proposal = this.pendingProposal();
+    if (!proposal) return 0;
+    const keys = new Set<string>();
+    for (const op of proposal.ops) {
+      if (op.op === 'upsert_dimension' || op.op === 'set_levels') keys.add(op.key);
+    }
+    return keys.size;
+  });
   /** The ops the teacher is editing, and the proposal they belong to. */
   readonly proposalEdits = signal<readonly CopilotPatchOp[] | null>(null);
   readonly proposalEditId = signal<string | null>(null);
@@ -283,10 +292,10 @@ export class CalibrationCopilotPageComponent {
   });
   readonly complete = computed(() => {
     const stage = this.stage();
-    return stage !== null && stageComplete(this.session(), stage);
+    return stage !== null && stageComplete(this.session(), stage) && !this.store.hasPendingTurn();
   });
   readonly missingKey = computed(() =>
-    missingKeyOf(this.session(), this.stage(), this.dimensions()),
+    missingKeyOf(this.session(), this.stage(), this.dimensions(), this.store.hasPendingTurn()),
   );
   readonly canBack = computed(() => {
     const stage = this.stage();
@@ -314,8 +323,22 @@ export class CalibrationCopilotPageComponent {
   readonly messages = computed(() => chatMessages(this.session()));
   readonly progress = computed(() => progressText(this.store.pendingTurn(), this.translate));
   readonly quickOptions = computed(() => (this.canSend() ? quickOptionsOf(this.session()) : []));
-  readonly failure = computed(() => failureOf(this.store.notice(), this.translate));
-  readonly target = computed(() => chatTarget(this.translate, this.canSend(), MAX_MESSAGE_LENGTH));
+  readonly failure = computed(() =>
+    failureOf(this.store.notice(), this.translate, {
+      openingFailed: this.store.openingFailed(),
+      stage: this.stage(),
+      hasPendingProposal: this.pendingProposal() !== null,
+      hasPendingTurn: this.store.hasPendingTurn(),
+    }),
+  );
+  readonly target = computed(() =>
+    chatTarget(
+      this.translate,
+      this.canSend(),
+      MAX_MESSAGE_LENGTH,
+      this.store.pendingTurn() !== null,
+    ),
+  );
   readonly counter = computed(() => {
     const session = this.session();
     if (!session) return '';
@@ -607,6 +630,16 @@ export class CalibrationCopilotPageComponent {
 
   retry(): void {
     this.store.retry();
+  }
+
+  /** Requests the stage proposal via a normal turn after a failed opening turn. */
+  requestProposal(): void {
+    const stage = this.stage();
+    if (!stage || this.pendingProposal() !== null || this.store.hasPendingTurn()) return;
+    if (stage !== 'SCOPE' && stage !== 'FOCUS' && stage !== 'CRITERIA' && stage !== 'SKILLS') {
+      return;
+    }
+    this.store.send(this.translate(`calibrationCopilot.opening.request.${STAGE_KEY[stage]}`));
   }
 
   reload(): void {

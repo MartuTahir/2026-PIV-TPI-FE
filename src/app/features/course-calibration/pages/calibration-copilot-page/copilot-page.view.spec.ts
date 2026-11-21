@@ -14,6 +14,7 @@ import {
   caseRows,
   caseTargets,
   chatMessages,
+  chatTarget,
   dimensionRows,
   failureOf,
   itemsFor,
@@ -453,6 +454,9 @@ describe('copilot page view builders', () => {
         checklist: [{ stage: 'FOCUS', items: [], complete: true }],
       });
       expect(missingKeyOf(session, 'FOCUS', [])).toBeNull();
+      expect(missingKeyOf(session, 'FOCUS', [], true)).toBe(
+        'calibrationCopilot.actions.continueWaitHint',
+      );
     });
   });
 
@@ -524,11 +528,56 @@ describe('copilot page view builders', () => {
       expect(progressText(pending, (key, params) => `${key}:${JSON.stringify(params)}`)).toBe(
         'calibrationCopilot.phases.generatingCase:{"current":2,"total":4}',
       );
+      expect(
+        progressText(turnView({ status: 'PENDING', phase: null, text: '' }), translate),
+      ).toBeNull();
       expect(progressText(null, translate)).toBeNull();
+    });
+
+    it('adapts opening failures: offers requesting the proposal on proposal stages and hides retry', () => {
+      const view = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+        openingFailed: true,
+        stage: 'FOCUS',
+        hasPendingProposal: false,
+        hasPendingTurn: false,
+      });
+      expect(view).toMatchObject({ retry: false, requestProposal: true, otherMethod: true });
+
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+          openingFailed: true,
+          stage: 'FOCUS',
+          hasPendingProposal: true,
+          hasPendingTurn: false,
+        })?.requestProposal,
+      ).toBe(false);
+
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+          openingFailed: true,
+          stage: 'CASES',
+          hasPendingProposal: false,
+          hasPendingTurn: false,
+        }),
+      ).toMatchObject({
+        retry: false,
+        requestProposal: false,
+        text: 'calibrationCopilot.opening.continueHint',
+      });
     });
 
     it('builds the tasks of a session with no pending turn', () => {
       expect(buildTasks(sessionView({ stage: 'SCOPE' }))[0]?.state).toBe('current');
+    });
+
+    it('uses preparing texts while an opening turn is in progress and invites writing otherwise', () => {
+      const preparing = chatTarget(translate, false, 2000, true);
+      expect(preparing.emptyTitle).toBe('calibrationCopilot.chat.preparingTitle');
+      expect(preparing.emptyBody).toBe('calibrationCopilot.chat.preparingBody');
+
+      const ready = chatTarget(translate, true, 2000, false);
+      expect(ready.emptyTitle).toBe('calibrationCopilot.chat.emptyTitle');
+      expect(ready.emptyBody).toBe('calibrationCopilot.chat.emptyBody');
     });
   });
 

@@ -15,7 +15,7 @@ async function start() {
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api/llm/courses/c1/calibration-copilot`;
-  const call = async (method, path, { body, key, actor, course } = {}) => {
+  const call = async (method, path, { body, key, actor, course, headers } = {}) => {
     const url = course
       ? base.replace('/courses/c1/', `/courses/${course}/`) + path
       : `${base}${path}`;
@@ -25,6 +25,7 @@ async function start() {
         'content-type': 'application/json',
         'X-Actor': actor ?? 'teacher-1',
         ...(key ? { 'Idempotency-Key': key } : {}),
+        ...(headers ?? {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -35,9 +36,9 @@ async function start() {
 }
 
 /** Reads a turn until it ends (the mock advances one step per read). */
-async function finishTurn(call, sessionId, turnId) {
+async function finishTurn(call, sessionId, turnId, course) {
   for (let read = 0; read < 10; read += 1) {
-    const answer = await call('GET', `/sessions/${sessionId}/turns/${turnId}`);
+    const answer = await call('GET', `/sessions/${sessionId}/turns/${turnId}`, { course });
     assert.equal(answer.status, 200);
     if (answer.body.turn.status === 'SUCCEEDED' || answer.body.turn.status === 'FAILED') {
       return answer.body;
@@ -46,7 +47,16 @@ async function finishTurn(call, sessionId, turnId) {
   assert.fail('the turn did not end');
 }
 
-test('creates the session once per course and challenge, and reads it as the owner', async () => {
+/** Creates a session and settles its initial opening turn, returning the settled session. */
+async function createSettled(call, body = { challenge_id: null }, opts = {}) {
+  const created = await call('POST', '/sessions', { body, ...opts });
+  assert.equal(created.status, 201);
+  if (!created.body.pending_turn) return created.body;
+  const ended = await finishTurn(call, created.body.id, created.body.pending_turn.id, opts.course);
+  return ended.session;
+}
+
+test('creates the session once per course and challenge with a pending opening turn, and resumes without reopening', async () => {
   const { server, call } = await start();
   try {
     const created = await call('POST', '/sessions', { body: { challenge_id: null } });
@@ -54,12 +64,22 @@ test('creates the session once per course and challenge, and reads it as the own
     assert.equal(created.body.stage, 'SCOPE');
     assert.equal(created.body.revision, 1);
     assert.equal(created.body.turn_limit, 40);
-    assert.equal(created.body.turns[0].author, 'COPILOT');
     assert.equal(created.body.checklist.length, 7);
+    assert.ok(created.body.pending_turn, 'new session enqueues an opening turn');
+    assert.equal(created.body.pending_turn.author, 'COPILOT');
+    assert.equal(created.body.pending_turn.status, 'PENDING');
+    assert.equal('text' in created.body.pending_turn, false, 'opening turn omits null text');
+
+    const opened = await finishTurn(call, created.body.id, created.body.pending_turn.id);
+    assert.equal(opened.turn.status, 'SUCCEEDED');
+    assert.equal(opened.turn.stage_suggestion, 'FOCUS');
+    assert.equal(opened.session.bundle_draft.kind, 'COURSE');
+    assert.equal(opened.session.pending_turn, null);
 
     const again = await call('POST', '/sessions', { body: { challenge_id: null } });
     assert.equal(again.status, 200);
     assert.equal(again.body.id, created.body.id);
+    assert.equal(again.body.pending_turn, null, 'resuming does not enqueue a new opening turn');
 
     const active = await call('GET', '/sessions/active');
     assert.equal(active.status, 200);
@@ -88,16 +108,18 @@ test('another teacher gets 404 on a session that is not theirs', async () => {
 test('a message needs an Idempotency-Key, and the same key returns the same turn', async () => {
   const { server, call } = await start();
   try {
-    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const session = await createSettled(call);
     const path = `/sessions/${session.id}/turns`;
 
-    const noKey = await call('POST', path, { body: { text: 'Hola', revision: 1, focus: null } });
+    const noKey = await call('POST', path, {
+      body: { text: 'Hola', revision: session.revision, focus: null },
+    });
     assert.equal(noKey.status, 400);
     assert.equal(noKey.body.code, 'COPILOT_VALIDATION');
 
     const first = await call('POST', path, {
       key: 'k-1',
-      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+      body: { text: 'Quiero calibrar recursión', revision: session.revision, focus: null },
     });
     assert.equal(first.status, 202);
     assert.equal(first.body.status, 'PENDING');
@@ -105,7 +127,7 @@ test('a message needs an Idempotency-Key, and the same key returns the same turn
 
     const replay = await call('POST', path, {
       key: 'k-1',
-      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+      body: { text: 'Quiero calibrar recursión', revision: session.revision, focus: null },
     });
     assert.equal(replay.status, 202);
     assert.equal(replay.body.id, first.body.id);
@@ -117,7 +139,7 @@ test('a message needs an Idempotency-Key, and the same key returns the same turn
 test('a stale revision conflicts, and a second message waits for the turn in progress', async () => {
   const { server, call } = await start();
   try {
-    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const session = await createSettled(call);
     const path = `/sessions/${session.id}/turns`;
 
     const stale = await call('POST', path, {
@@ -126,12 +148,15 @@ test('a stale revision conflicts, and a second message waits for the turn in pro
     });
     assert.equal(stale.status, 409);
     assert.equal(stale.body.code, 'COPILOT_REVISION_CONFLICT');
-    assert.equal(stale.body.current_revision, 1);
+    assert.equal(stale.body.current_revision, session.revision);
 
-    await call('POST', path, { key: 'k-b', body: { text: 'Hola', revision: 1, focus: null } });
+    await call('POST', path, {
+      key: 'k-b',
+      body: { text: 'Hola', revision: session.revision, focus: null },
+    });
     const busy = await call('POST', path, {
       key: 'k-c',
-      body: { text: 'Otra', revision: 1, focus: null },
+      body: { text: 'Otra', revision: session.revision, focus: null },
     });
     assert.equal(busy.status, 409);
     assert.equal(busy.body.code, 'COPILOT_TURN_IN_PROGRESS');
@@ -143,10 +168,10 @@ test('a stale revision conflicts, and a second message waits for the turn in pro
 test('a turn goes PENDING, RUNNING (reading, drafting) and SUCCEEDED with the session and its patch', async () => {
   const { server, call } = await start();
   try {
-    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const session = await createSettled(call);
     const sent = await call('POST', `/sessions/${session.id}/turns`, {
       key: 'k-1',
-      body: { text: 'Quiero calibrar recursión', revision: 1, focus: null },
+      body: { text: 'Quiero calibrar recursión', revision: session.revision, focus: null },
     });
 
     const reading = await call('GET', `/sessions/${session.id}/turns/${sent.body.id}`);
@@ -161,9 +186,9 @@ test('a turn goes PENDING, RUNNING (reading, drafting) and SUCCEEDED with the se
     assert.equal(done.body.turn.status, 'SUCCEEDED');
     assert.equal(done.body.turn.patch[0].op, 'set_scope');
     assert.equal(done.body.turn.stage_suggestion, 'FOCUS');
-    assert.deepEqual(done.body.turn.quick_options, ['Usar la del curso', 'Hacer una propia']);
-    assert.equal(done.body.session.revision, 2);
-    assert.equal(done.body.session.turn_count, 1);
+    assert.deepEqual(done.body.turn.quick_options, []);
+    assert.equal(done.body.session.revision, session.revision + 1);
+    assert.equal(done.body.session.turn_count, 2);
     assert.equal(
       done.body.session.stage,
       'SCOPE',
@@ -178,15 +203,15 @@ test('a turn goes PENDING, RUNNING (reading, drafting) and SUCCEEDED with the se
 test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', async () => {
   const { server, call } = await start();
   try {
-    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const session = await createSettled(call);
     const sent = await call('POST', `/sessions/${session.id}/turns`, {
       key: 'k-f',
-      body: { text: 'Hola #fallar', revision: 1, focus: null },
+      body: { text: 'Hola #fallar', revision: session.revision, focus: null },
     });
     const ended = await finishTurn(call, session.id, sent.body.id);
     assert.equal(ended.turn.status, 'FAILED');
     assert.equal(ended.turn.error_code, 'COPILOT_PROVIDER_UNAVAILABLE');
-    assert.equal(ended.session.revision, 1, 'a failed turn changes nothing');
+    assert.equal(ended.session.revision, session.revision, 'a failed turn changes nothing');
   } finally {
     server.close();
   }
@@ -391,7 +416,7 @@ test('the guide mode is absent until the teacher chooses, and set_guide_mode reg
   }
 });
 
-test('goes to the next stage only when the current one is complete', async () => {
+test('goes to the next stage only when the current one is complete, opens forward stages, and does not open going back', async () => {
   const { server, call } = await start();
   try {
     const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
@@ -401,17 +426,31 @@ test('goes to the next stage only when the current one is complete', async () =>
     assert.equal(early.status, 409);
     assert.equal(early.body.code, 'COPILOT_STAGE_INCOMPLETE');
 
-    await call('PATCH', `/sessions/${session.id}/draft`, {
-      key: 'k-scope',
-      body: { revision: 1, patch: [{ op: 'set_scope', kind: 'COURSE' }] },
+    const settledScope = (await finishTurn(call, session.id, session.pending_turn.id)).session;
+    const moved = await call('POST', stagePath, {
+      body: { stage: 'FOCUS', revision: settledScope.revision },
     });
-    const moved = await call('POST', stagePath, { body: { stage: 'FOCUS', revision: 2 } });
     assert.equal(moved.status, 200);
     assert.equal(moved.body.stage, 'FOCUS');
+    assert.ok(moved.body.pending_turn, 'advancing forward enqueues a stage opening turn');
+    assert.equal('text' in moved.body.pending_turn, false);
 
-    const back = await call('POST', stagePath, { body: { stage: 'SCOPE', revision: 3 } });
+    const focusOpened = await finishTurn(call, session.id, moved.body.pending_turn.id);
+    assert.equal(focusOpened.turn.status, 'SUCCEEDED');
+    assert.ok(
+      focusOpened.session.pending_proposals.some(item => item.stage === 'FOCUS'),
+      'FOCUS opening brings a pending proposal',
+    );
+    for (const option of focusOpened.turn.quick_options) {
+      assert.equal(/^\s*(\d+[.)]|[a-z][.)]|[-•])/.test(option), false, 'quick options are unnumbered');
+    }
+
+    const back = await call('POST', stagePath, {
+      body: { stage: 'SCOPE', revision: focusOpened.session.revision },
+    });
     assert.equal(back.status, 200);
     assert.equal(back.body.stage, 'SCOPE');
+    assert.equal(back.body.pending_turn, null, 'going back does not enqueue an opening turn');
     assert.equal(back.body.bundle_draft.kind, 'COURSE', 'going back keeps the draft');
   } finally {
     server.close();
@@ -421,10 +460,10 @@ test('goes to the next stage only when the current one is complete', async () =>
 test('generates conversations with progress, and rehearses one of them', async () => {
   const { server, call } = await start();
   try {
-    const { body: session } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const session = await createSettled(call);
     const generate = await call('POST', `/sessions/${session.id}/cases:generate`, {
       body: {
-        revision: 1,
+        revision: session.revision,
         cases: [{ targets: { claridad: 80, autonomia: 30 } }, { targets: { claridad: 40 } }],
       },
     });
@@ -489,16 +528,16 @@ test('abandons the session with 204, and it is gone afterwards', async () => {
   }
 });
 
-test('the criteria stage proposes three grades per dimension, LEVELS_ALL waits for them, and a manual edit of one grade is kept', async () => {
+test('the criteria stage opening proposes three grades per dimension, LEVELS_ALL waits for them, and a manual edit of one grade is kept', async () => {
   const { server, call } = await start();
   try {
-    const { body: created } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const created = await createSettled(call);
     const sessionPath = `/sessions/${created.id}`;
     const criterion = 'Explica con sus palabras qué hace cada paso y por qué lo hace así.';
     const scope = await call('PATCH', `${sessionPath}/draft`, {
       key: 'k-levels-1',
       body: {
-        revision: 1,
+        revision: created.revision,
         patch: [
           { op: 'set_scope', kind: 'COURSE' },
           {
@@ -519,14 +558,16 @@ test('the criteria stage proposes three grades per dimension, LEVELS_ALL waits f
       },
     });
     assert.equal(scope.status, 200);
-    await call('POST', `${sessionPath}/stage`, {
+    const inFocus = await call('POST', `${sessionPath}/stage`, {
       body: { stage: 'FOCUS', revision: scope.body.revision },
     });
+    const focusDone = (await finishTurn(call, created.id, inFocus.body.pending_turn.id)).session;
     const inCriteria = await call('POST', `${sessionPath}/stage`, {
-      body: { stage: 'CRITERIA', revision: scope.body.revision + 1 },
+      body: { stage: 'CRITERIA', revision: focusDone.revision },
     });
     assert.equal(inCriteria.status, 200);
     assert.equal(inCriteria.body.stage, 'CRITERIA');
+    assert.ok(inCriteria.body.pending_turn);
 
     const levelsItem = session =>
       session.checklist
@@ -534,12 +575,7 @@ test('the criteria stage proposes three grades per dimension, LEVELS_ALL waits f
         .items.find(item => item.code === 'LEVELS_ALL');
     assert.equal(levelsItem(inCriteria.body).done, false, 'no grade is written yet');
 
-    const sent = await call('POST', `${sessionPath}/turns`, {
-      key: 'k-levels-2',
-      body: { text: 'Sigamos con los criterios', revision: inCriteria.body.revision, focus: null },
-    });
-    assert.equal(sent.status, 202);
-    const finished = await finishTurn(call, created.id, sent.body.id);
+    const finished = await finishTurn(call, created.id, inCriteria.body.pending_turn.id);
     const setLevels = finished.turn.patch.filter(op => op.op === 'set_levels');
     assert.deepEqual(
       setLevels.map(op => op.key),
@@ -746,6 +782,55 @@ test('skills: a rejected patch leaves the draft as it was, and "use" without ski
     });
     const item = used.body.checklist.find(stage => stage.stage === 'SKILLS');
     assert.equal(item.complete, false);
+  } finally {
+    server.close();
+  }
+});
+
+test('opening failure mode ends FAILED with COPILOT_PROVIDER_UNAVAILABLE, keeps stage change, and allows a teacher turn afterwards', async () => {
+  const { server, call } = await start();
+  try {
+    const course = 'curso-falla-apertura';
+    const created = await call('POST', '/sessions', { course, body: { challenge_id: null } });
+    assert.equal(created.status, 201);
+    assert.ok(created.body.pending_turn);
+
+    const failed = await finishTurn(call, created.body.id, created.body.pending_turn.id, course);
+    assert.equal(failed.turn.status, 'FAILED');
+    assert.equal(failed.turn.error_code, 'COPILOT_PROVIDER_UNAVAILABLE');
+    assert.equal('text' in failed.turn, false);
+    assert.equal(failed.session.stage, 'SCOPE');
+    assert.equal(failed.session.pending_turn, null);
+
+    // Asking via a normal teacher turn succeeds and completes SCOPE.
+    const asked = await call('POST', `/sessions/${created.body.id}/turns`, {
+      course,
+      key: 'k-ask-scope',
+      body: { text: 'Proponé el alcance', revision: failed.session.revision, focus: null },
+    });
+    assert.equal(asked.status, 202);
+    const scopeDone = await finishTurn(call, created.body.id, asked.body.id, course);
+    assert.equal(scopeDone.turn.status, 'SUCCEEDED');
+
+    // Advancing to FOCUS fails its opening too, while the stage already moved to FOCUS.
+    const moved = await call('POST', `/sessions/${created.body.id}/stage`, {
+      course,
+      body: { stage: 'FOCUS', revision: scopeDone.session.revision },
+    });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.body.stage, 'FOCUS');
+    const focusFailed = await finishTurn(call, created.body.id, moved.body.pending_turn.id, course);
+    assert.equal(focusFailed.turn.status, 'FAILED');
+    assert.equal(focusFailed.session.stage, 'FOCUS');
+
+    const requested = await call('POST', `/sessions/${created.body.id}/turns`, {
+      course,
+      key: 'k-ask-focus',
+      body: { text: 'Proponé los criterios', revision: focusFailed.session.revision, focus: null },
+    });
+    const focusDone = await finishTurn(call, created.body.id, requested.body.id, course);
+    assert.equal(focusDone.turn.status, 'SUCCEEDED');
+    assert.ok(focusDone.session.pending_proposals.some(item => item.stage === 'FOCUS'));
   } finally {
     server.close();
   }

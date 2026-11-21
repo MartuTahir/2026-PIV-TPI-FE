@@ -24,6 +24,8 @@ import { CATALOG_SKILL_KEYS } from './llm-calibration-catalog-api.mjs';
 export const FROZEN_CHALLENGE_IDS = new Set(['reto-congelado']);
 /** Courses with no active calibration: a challenge of theirs cannot inherit the rubric. */
 export const COURSES_WITHOUT_CALIBRATION = new Set(['curso-sin-calibracion']);
+/** Courses whose stage opening turns fail with COPILOT_PROVIDER_UNAVAILABLE (for e2e/spec). */
+export const COURSES_WITH_FAILED_OPENING = new Set(['curso-falla-apertura']);
 
 const courseHasCalibration = courseId => !COURSES_WITHOUT_CALIBRATION.has(courseId);
 
@@ -245,43 +247,63 @@ function validation(res, errors) {
   problem(res, 400, 'COPILOT_VALIDATION', 'La petición no es válida.', { errors });
 }
 
-/** @returns the answer of the copilot for a teacher message, by stage (the script of §3) */
-function scriptFor(session, text) {
+/** @returns the answer of the copilot for a teacher message or stage opening */
+function scriptFor(session, text, isOpening = false) {
   const stage = session.stage;
-  const lower = text.toLowerCase();
+  const lower = (text ?? '').toLowerCase();
   if (stage === 'SCOPE') {
     const kind = session.challenge_id ? 'CHALLENGE' : 'COURSE';
+    if (kind === 'COURSE') {
+      return {
+        message: 'Calibramos el curso completo. Cuando quieras, tocá «Pasar a Enfoque».',
+        patch: [{ op: 'set_scope', kind }],
+        quick_options: [],
+        stage_suggestion: 'FOCUS',
+      };
+    }
+    const canInherit = courseHasCalibration(session.course_id);
     return {
-      message: 'Vamos a calibrar. ¿Usás la rúbrica del curso o hacés una propia?',
+      message: canInherit
+        ? 'Propongo usar la rúbrica del curso para este desafío. Si preferís armar una propia, elegilo en la guía.'
+        : 'El curso no tiene calibración activa, así que armamos una rúbrica propia para este desafío. Cuando quieras, tocá «Pasar a Enfoque».',
       patch: [
-        kind === 'CHALLENGE'
-          ? {
-              op: 'set_scope',
-              kind,
-              challenge_id: session.challenge_id,
-              // Inherits the rubric of the course unless the course has none to inherit.
-              own_rubric: !courseHasCalibration(session.course_id),
-            }
-          : { op: 'set_scope', kind },
+        {
+          op: 'set_scope',
+          kind,
+          challenge_id: session.challenge_id,
+          own_rubric: !canInherit,
+        },
       ],
-      quick_options: ['Usar la del curso', 'Hacer una propia'],
+      quick_options: canInherit ? ['Quiero usar una rúbrica propia'] : [],
       stage_suggestion: 'FOCUS',
     };
   }
   if (stage === 'FOCUS') {
-    const removed = PROPOSED.find(
-      item => lower.includes('sac') && lower.includes(item.name.toLowerCase()),
-    );
-    if (removed) {
+    if (!isOpening) {
+      const removed = PROPOSED.find(
+        item => lower.includes('sac') && lower.includes(item.name.toLowerCase()),
+      );
+      if (removed) {
+        return {
+          message: `Saqué ${removed.name}. Revisá si querés ajustar los pesos.`,
+          patch: [{ op: 'remove_dimension', key: removed.key }],
+          quick_options: ['Dejar así'],
+          stage_suggestion: null,
+        };
+      }
+    }
+    const complete = checklistOf(session).find(item => item.stage === 'FOCUS')?.complete;
+    if (isOpening && complete) {
       return {
-        message: `Saqué ${removed.name}. Los pesos siguen sumando 100.`,
-        patch: [{ op: 'remove_dimension', key: removed.key }],
-        quick_options: ['Dejar así'],
-        stage_suggestion: null,
+        message: 'Ya tenés los criterios listos. Cuando quieras, tocá «Pasar a Criterios».',
+        patch: [],
+        quick_options: [],
+        stage_suggestion: 'CRITERIA',
       };
     }
     return {
-      message: 'Propongo Autonomía, Claridad y Corrección, con pesos que suman 100.',
+      message:
+        'Te dejé una propuesta de criterios (Autonomía, Claridad y Corrección). Claridad suele ser la más ambigua.',
       patch: PROPOSED.map(item => ({
         op: 'upsert_dimension',
         key: item.key,
@@ -289,7 +311,7 @@ function scriptFor(session, text) {
         weight: item.weight,
         description: CRITERION_TEXT[item.key],
       })),
-      quick_options: ['Proponé vos los criterios', 'Cambiar pesos'],
+      quick_options: ['Cambiar los pesos', 'Agregar un criterio'],
       stage_suggestion: 'CRITERIA',
     };
   }
@@ -317,45 +339,79 @@ function scriptFor(session, text) {
         };
       });
     const patch = [...criteria, ...levels];
+    if (patch.length === 0) {
+      return {
+        message: 'Los criterios y niveles ya están completos. Cuando quieras, tocá «Pasar a Skills».',
+        patch: [],
+        quick_options: [],
+        stage_suggestion: 'SKILLS',
+      };
+    }
     return {
-      message: 'Escribí un criterio por dimensión con conductas que se vean en la conversación.',
+      message: 'Te dejé la descripción y los niveles de cada criterio.',
       patch,
-      quick_options: ['Está bien así'],
+      quick_options: ['Simplificar los ejemplos', 'Ajustar un nivel'],
       stage_suggestion: 'SKILLS',
     };
   }
   if (stage === 'SKILLS') {
-    return {
-      message: 'Sin skills el evaluador usa solo la rúbrica. Pasemos a las conversaciones.',
-      patch: /\bsi\b/.test(lower)
-        ? [
+    if (session.challenge_id !== null && session.skills_decision === 'INHERIT') {
+      return {
+        message: 'El desafío hereda las pautas del curso. Cuando quieras, tocá «Pasar a Conversaciones».',
+        patch: [],
+        quick_options: ['Elegir pautas propias', 'Seguir sin pautas'],
+        stage_suggestion: 'CASES',
+      };
+    }
+    if (isOpening && session.skills_decision !== 'PENDING') {
+      return {
+        message: 'Ya definiste las pautas para esta calibración. Cuando quieras, tocá «Pasar a Conversaciones».',
+        patch: [],
+        quick_options: [],
+        stage_suggestion: 'CASES',
+      };
+    }
+    const skip = !isOpening && /\bsin\b/.test(lower);
+    return skip
+      ? {
+          message: 'Te dejé la propuesta para seguir sin pautas adicionales.',
+          patch: [{ op: 'set_skills_decision', use_skills: false }],
+          quick_options: ['Usar una pauta del catálogo'],
+          stage_suggestion: 'CASES',
+        }
+      : {
+          message:
+            'Te propongo usar Rigor pedagógico para exigir evidencia concreta en las respuestas.',
+          patch: [
             { op: 'set_skills_decision', use_skills: true },
             { op: 'select_skill', key: 'rigor-pedagogico' },
-          ]
-        : [{ op: 'set_skills_decision', use_skills: false }],
-      quick_options: ['Armá cuatro'],
-      stage_suggestion: 'CASES',
-    };
+          ],
+          quick_options: ['Seguir sin pautas', 'Probar otra pauta'],
+          stage_suggestion: 'CASES',
+        };
   }
   if (stage === 'CASES') {
     return {
-      message: 'Armá las conversaciones con el botón de generar; te aviso cuando estén.',
+      message:
+        'Propongo armar 6 conversaciones de prueba mezclando niveles bajos, medios y altos por criterio, o podés aportar una propia.',
       patch: [],
-      quick_options: [],
+      quick_options: ['Generar las 6 conversaciones', 'Aportar una conversación propia'],
       stage_suggestion: null,
     };
   }
   if (stage === 'REHEARSAL') {
     return {
-      message: 'Ensayé las conversaciones. ¿Ajustamos un criterio o una nota?',
+      message:
+        'Ensayá las conversaciones para revisar acá los criterios donde el equipo tenga diferencias.',
       patch: [],
-      quick_options: ['Todo bien'],
-      stage_suggestion: 'SUMMARY',
+      quick_options: ['Ajustar un criterio', 'Revisar una nota'],
+      stage_suggestion: null,
     };
   }
   if (stage === 'SUMMARY') {
     return {
-      message: 'Todo listo. Revisá el resumen y aprobalo para seguir.',
+      message:
+        'Resumen listo: revisá los criterios, los casos y las pautas antes de aprobar y pasar a la revisión final.',
       patch: [],
       quick_options: [],
       stage_suggestion: null,
@@ -579,13 +635,16 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       : null;
   };
 
+  const shouldFailOpening = (session, req) =>
+    COURSES_WITH_FAILED_OPENING.has(session.course_id) ||
+    req?.get?.('X-Mock-Fail-Opening') === 'true';
+
   const newTurn = (session, fields) => {
     session.turn_no = (session.turn_no ?? 0) + 1;
     const view = {
       id: randomUUID(),
       turn_no: session.turn_no,
       author: 'COPILOT',
-      text: '',
       focus: null,
       status: 'PENDING',
       phase: null,
@@ -603,6 +662,13 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
     session.pending = turn;
     return view;
   };
+
+  // Stage opening turn: PENDING without teacher text (JSON omits null text, like Jackson NON_NULL).
+  const openingTurn = (session, req) =>
+    newTurn(session, {
+      view: {},
+      work: { kind: 'opening', fail: shouldFailOpening(session, req) },
+    });
 
   // Like the real server: an edit by hand or a change of stage is a teacher's turn with no text,
   // and the JSON leaves the null text out.
@@ -624,7 +690,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
     });
   };
 
-  const newSession = (ctx, challengeId) => {
+  const newSession = (ctx, challengeId, req) => {
     const session = {
       id: randomUUID(),
       owner: ctx.user.id,
@@ -658,33 +724,15 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       pending: null,
     };
     sessions.set(session.id, session);
-    const opening = {
-      text: '¿Qué querés calibrar: este desafío o todo el curso?',
-      quick_options: ['Este desafío', 'Todo el curso'],
-    };
-    session.turns.push({
-      id: randomUUID(),
-      turn_no: 0,
-      author: 'COPILOT',
-      text: opening.text,
-      focus: null,
-      status: 'SUCCEEDED',
-      phase: null,
-      progress: null,
-      error_code: null,
-      quick_options: opening.quick_options,
-      stage_suggestion: null,
-      patch: [],
-      created_at: new Date().toISOString(),
-    });
+    openingTurn(session, req);
     return session;
   };
 
-  /** Advances the pending turn one step; the copilot's chat turn ends on its third read. */
+  /** Advances the pending turn one step; chat and opening turns end on their third read. */
   const advance = (session, turn) => {
     const view = turn.view;
     turn.reads = (turn.reads ?? 0) + 1;
-    if (turn.kind === 'chat') {
+    if (turn.kind === 'chat' || turn.kind === 'opening') {
       if (turn.reads === 1) {
         view.status = 'RUNNING';
         view.phase = 'READING_CONTEXT';
@@ -701,7 +749,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         view.error_code = 'COPILOT_PROVIDER_UNAVAILABLE';
         return;
       }
-      const script = scriptFor(session, turn.teacherText);
+      const script = scriptFor(session, turn.teacherText ?? '', turn.kind === 'opening');
       const proposed =
         ['FOCUS', 'CRITERIA', 'SKILLS'].includes(session.stage) && script.patch.length > 0;
       const problemFound = proposed
@@ -838,7 +886,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
           !CLOSED.includes(item.stage),
       );
       if (active) return res.status(200).json(sessionOut(active));
-      return res.status(201).json(sessionOut(newSession(ctx, challengeId)));
+      return res.status(201).json(sessionOut(newSession(ctx, challengeId, req)));
     }
 
     if (method === 'GET' && rest === '/sessions/active') {
@@ -987,8 +1035,13 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         if (!complete || session.pending_proposals.some(item => item.stage === session.stage))
           return problem(res, 409, 'COPILOT_STAGE_INCOMPLETE', 'Falta completar el paso.');
       }
+      const opens = next > current && !CLOSED.includes(target) && session.turn_count < TURN_LIMIT;
+      if (opens && session.pending) {
+        return problem(res, 409, 'COPILOT_TURN_IN_PROGRESS', 'Ya hay un turno en curso.');
+      }
       session.stage = target;
-      silentTurn(session);
+      if (opens) openingTurn(session, req);
+      else silentTurn(session);
       session.revision += 1;
       return res.json(sessionOut(session));
     }
