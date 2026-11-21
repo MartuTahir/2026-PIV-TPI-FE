@@ -4525,7 +4525,8 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(document.activeElement).toBe(rowToggle);
+      expect(rowToggle?.getAttribute('aria-expanded')).toBe('true');
 
       flushReviewReads();
     });
@@ -4588,7 +4589,8 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(document.activeElement).toBe(rowToggle);
+      expect(rowToggle?.getAttribute('aria-expanded')).toBe('true');
 
       flushReviewReads();
     });
