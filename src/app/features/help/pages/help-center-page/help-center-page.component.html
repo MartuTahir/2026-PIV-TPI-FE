@@ -49,42 +49,47 @@
   } @else if (article(); as guide) {
     <a
       genericButton
-      variant="link"
+      variant="secondary"
+      size="sm"
       [routerLink]="[]"
       [queryParams]="{ article: null }"
       queryParamsHandling="merge"
     >
-      <generic-icon name="arrow-left" [size]="18" />
       {{ 'helpCenter.back' | t }}
     </a>
     <article class="guide">
-      <header class="intro">
-        <p class="section-label">
-          {{ 'helpCenter.categories.' + guide.category + '.title' | t }}
-        </p>
+      <app-help-hero>
+        <span class="pill">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</span>
         <h1 #heading tabindex="-1">{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</h1>
-        <p class="lead">
+        <p>
           <strong>
             {{ (guide.screen ? 'helpCenter.screen.purpose' : 'helpCenter.goal') | t }}
           </strong>
           {{ 'helpCenter.guides.' + guide.id + '.goal' | t }}
         </p>
-        @if (guide.screen; as screen) {
-          <div class="screen-location">
-            <p>
-              <strong>{{ 'helpCenter.screen.location' | t }}</strong>
-              {{ 'helpCenter.guides.' + guide.id + '.location' | t }}
-            </p>
-            <a genericButton variant="secondary" size="sm" [routerLink]="screenPath(screen.route)">
-              {{
-                'helpCenter.screen.open'
-                  | t: { screen: ('helpCenter.guides.' + guide.id + '.title' | t) }
-              }}
-              <generic-icon name="chevron" [size]="18" />
-            </a>
-          </div>
-        }
-      </header>
+        <app-help-guide-art
+          art
+          class="guide-art"
+          [tone]="guideTone(guide)"
+          [icon]="guideIcon(guide)"
+          [scheme]="guide.scheme"
+        />
+      </app-help-hero>
+      @if (guide.screen; as screen) {
+        <div class="screen-location">
+          <p>
+            <strong>{{ 'helpCenter.screen.location' | t }}</strong>
+            {{ 'helpCenter.guides.' + guide.id + '.location' | t }}
+          </p>
+          <a genericButton variant="secondary" size="sm" [routerLink]="screenPath(screen.route)">
+            {{
+              'helpCenter.screen.open'
+                | t: { screen: ('helpCenter.guides.' + guide.id + '.title' | t) }
+            }}
+            <generic-icon name="chevron" [size]="18" />
+          </a>
+        </div>
+      }
       @if (guide.screen) {
         <section class="screen-areas" aria-labelledby="screen-areas-title">
           <h2 id="screen-areas-title">{{ 'helpCenter.screen.areas' | t }}</h2>

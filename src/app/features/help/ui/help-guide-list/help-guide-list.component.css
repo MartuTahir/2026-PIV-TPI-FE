@@ -99,81 +99,22 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * Tinted panel of a guide: the scheme (or the icon, when there is no art) on the tint of its tone.
- * The tint is the accent of the tone mixed into the surface, the way the wallet hero does it, so it
- * follows the theme instead of a fixed color.
- */
-.thumb {
-  --tone: var(--accent-primary-fill);
-
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--tone) 14%, var(--bg-surface));
-}
-
-.thumb[data-tone='success'] {
-  --tone: var(--accent-success-fill);
-}
-
-.thumb[data-tone='warning'] {
-  --tone: var(--accent-gold-fill);
-}
-
-.thumb[data-tone='danger'] {
-  --tone: var(--accent-danger-fill);
-}
-
-.scheme {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.art {
-  color: var(--tone);
-}
-
-/* Circle with the icon of the guide, on the corner of the scheme. */
-.badge {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-end: 0;
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-pill);
-  background: var(--tpi-surface);
-  color: var(--tone);
-}
-
-/* Row: a small thumbnail beside the text. */
+/* Thumbnail of a guide (app-help-guide-art): the row takes a small one, the card a wide header. */
 .rows .thumb {
+  --badge-size: 1.75rem;
+  --badge-gap: 0.25rem;
+
   flex: 0 0 auto;
   width: 9rem;
   height: 6rem;
   border-radius: var(--radius-control);
 }
 
-.rows .badge {
-  inset: auto 0.25rem 0.25rem auto;
-  width: 1.75rem;
-  height: 1.75rem;
-}
-
-/* Card: a wide header, then the text and the read button. */
 .cards .thumb {
+  --badge-gap: var(--space-3);
+
   aspect-ratio: 372 / 200;
   padding: var(--space-4);
-}
-
-.cards .badge {
-  inset: auto var(--space-3) var(--space-3) auto;
 }
 
 .body {

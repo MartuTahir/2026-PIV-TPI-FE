@@ -64,6 +64,7 @@ import {
   HelpGuideItemView,
   HelpGuideListComponent,
 } from '../../ui/help-guide-list/help-guide-list.component';
+import { HelpGuideArtComponent } from '../../ui/help-guide-art/help-guide-art.component';
 import { HelpHeroComponent } from '../../ui/help-hero/help-hero.component';
 import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.component';
 
@@ -87,6 +88,7 @@ const CATEGORY_FILTER = 'category';
     GenericSkeleton,
     GenericViewToggle,
     TPipe,
+    HelpGuideArtComponent,
     HelpGuideListComponent,
     HelpHeroComponent,
     HelpArticleComponent,
@@ -112,6 +114,9 @@ export class HelpCenterPageComponent {
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
   private previousArticle: string | null = null;
 
+  /** Tint and icon of a guide, for the art of its hero. */
+  readonly guideTone = guideTone;
+  readonly guideIcon = guideIcon;
   readonly query = signal('');
   /** What the filter of the bar has selected, by group: only categories for now. */
   readonly filters = signal<GenericFilterSelection>({});

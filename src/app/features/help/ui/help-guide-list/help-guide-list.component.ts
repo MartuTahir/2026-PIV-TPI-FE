@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -13,9 +12,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpTone } from '../../data-access/help-guides';
-
-/** Folder of the illustrations of the guides, relative to the base href. */
-const SCHEMES_PATH = 'assets/help/schemes/';
+import { HelpGuideArtComponent } from '../help-guide-art/help-guide-art.component';
 
 /**
  * One guide as the list shows it. `number` is the manual's own numbering, when there is one. `tone`,
@@ -54,12 +51,12 @@ export interface HelpChapterToggle {
 @Component({
   selector: 'app-help-guide-list',
   imports: [
-    NgTemplateOutlet,
     RouterLink,
     GenericButtonStyle,
     GenericCard,
     GenericDisclosure,
     GenericIcon,
+    HelpGuideArtComponent,
     TPipe,
   ],
   templateUrl: './help-guide-list.component.html',
@@ -74,8 +71,4 @@ export class HelpGuideListComponent {
   /** Keys of the chapters shown open. */
   readonly openKeys = input<ReadonlySet<string>>(new Set());
   readonly chapterToggled = output<HelpChapterToggle>();
-
-  schemeSrc(scheme: string): string {
-    return SCHEMES_PATH + scheme;
-  }
 }

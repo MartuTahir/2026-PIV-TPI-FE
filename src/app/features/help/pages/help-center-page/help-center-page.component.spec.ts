@@ -182,6 +182,37 @@ describe('HelpCenterPageComponent', () => {
     expect(page.page()).toBe(0);
   });
 
+  it('opens a guide with a back button, a hero with its category and art, and flat steps', () => {
+    // GIVEN: a guide that has its own scheme
+    grants.set(new Set(['readCourseContent']));
+    params.next(convertToParamMap({ article: 'community-search-feed' }));
+
+    // WHEN
+    render();
+
+    // THEN
+    const back = host().querySelector<HTMLAnchorElement>('.help-center > a');
+    expect(back?.textContent?.trim()).toBe('Volver al centro de ayuda');
+    expect(back?.getAttribute('href')).not.toContain('article');
+    const hero = host().querySelector('article.guide app-help-hero')!;
+    expect(hero.querySelector('h1')?.textContent).toContain('Cómo buscar y recorrer publicaciones');
+    expect(hero.querySelector('.pill')?.textContent?.trim()).toBe('Comunidad');
+    expect(hero.querySelector('p')?.textContent).toContain('Qué vas a lograr:');
+    expect(hero.querySelector('img')?.getAttribute('src')).toBe(
+      'assets/help/schemes/community-search-feed.svg',
+    );
+    expect(host().querySelectorAll('ol.steps > li')).toHaveLength(5);
+  });
+
+  it('shows the tinted icon panel in the hero of a guide without a scheme', () => {
+    grants.set(new Set(['authorChallenges']));
+    params.next(convertToParamMap({ article: 'create-challenge' }));
+    render();
+    const art = host().querySelector('article.guide app-help-hero app-help-guide-art')!;
+    expect(art.querySelector('img')).toBeNull();
+    expect(art.querySelector('generic-icon')).not.toBeNull();
+  });
+
   it('shows an unavailable state for an unknown or unauthorized article', () => {
     params.next(convertToParamMap({ article: 'unknown' }));
     render();

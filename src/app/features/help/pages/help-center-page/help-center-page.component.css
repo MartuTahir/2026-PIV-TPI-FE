@@ -47,18 +47,25 @@ generic-filter.categories {
   line-height: 1.6;
 }
 
-.lead {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-title-3);
+/* The hero of the help center and of a guide: the title is larger than the page's own headings. */
+.help-center app-help-hero h1 {
+  font-size: var(--fs-display);
 }
 
-.section-label {
-  color: var(--tpi-primary);
-  font-family: var(--font-display);
+/* Category of the guide, on the hero. */
+.pill {
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--on-accent-primary) 20%, transparent);
   font-size: var(--fs-small);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+}
+
+.guide-art {
+  flex: 0 0 auto;
+  width: min(23.25rem, 100%);
+  height: 12.5rem;
+  border-radius: var(--radius-card);
 }
 
 .muted {
@@ -161,26 +168,37 @@ generic-filter.categories {
   gap: var(--space-4);
 }
 
+/* Steps of the mock: a numbered circle and the text, each step split by a hairline. */
 .steps {
   display: grid;
-  gap: var(--space-6);
 }
 
 .steps > li {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.steps > li:last-child {
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .step-number {
   display: grid;
   place-items: center;
-  flex: 0 0 2.25rem;
-  min-height: 2.25rem;
+  flex: 0 0 2.5rem;
+  min-height: 2.5rem;
   border-radius: 50%;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  font-weight: 700;
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+  font-weight: 600;
+}
+
+.step-content h2,
+.step-content h3 {
+  font-size: var(--fs-title-3);
 }
 
 .step-content {
@@ -191,7 +209,7 @@ generic-filter.categories {
 }
 
 .step-content p {
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-text);
 }
 
 .guide-substeps {

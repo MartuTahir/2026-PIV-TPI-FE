@@ -1,25 +1,14 @@
-<ng-template #thumb let-guide>
-  <span class="thumb" [attr.data-tone]="guide.tone ?? 'info'" aria-hidden="true">
-    @if (guide.scheme) {
-      <img class="scheme" [src]="schemeSrc(guide.scheme)" alt="" />
-    } @else if (guide.icon) {
-      <generic-icon class="art" [name]="guide.icon" [size]="40" />
-    }
-    @if (guide.scheme && guide.icon) {
-      <span class="badge"><generic-icon [name]="guide.icon" [size]="20" /></span>
-    }
-  </span>
-</ng-template>
-
 @if (guides(); as flat) {
   @if (layout() === 'cards') {
     <ul class="cards">
       @for (guide of flat; track guide.id) {
         <li>
           <generic-card padding="none" fill stack>
-            <ng-container
-              [ngTemplateOutlet]="thumb"
-              [ngTemplateOutletContext]="{ $implicit: guide }"
+            <app-help-guide-art
+              class="thumb"
+              [tone]="guide.tone ?? 'info'"
+              [icon]="guide.icon"
+              [scheme]="guide.scheme"
             />
             <div class="body">
               <h3 class="title">{{ guide.title }}</h3>
@@ -52,9 +41,11 @@
             [queryParams]="{ article: guide.id }"
             queryParamsHandling="merge"
           >
-            <ng-container
-              [ngTemplateOutlet]="thumb"
-              [ngTemplateOutletContext]="{ $implicit: guide }"
+            <app-help-guide-art
+              class="thumb"
+              [tone]="guide.tone ?? 'info'"
+              [icon]="guide.icon"
+              [scheme]="guide.scheme"
             />
             <span class="text">
               <span class="title">{{ guide.title }}</span>
