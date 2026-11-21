@@ -13,3 +13,6 @@ templates/
 nginx/
 # Animation clips baked by the scripts next to them: data, kept compact on purpose.
 src/assets/ranking/animations/*.json
+
+# Nested CSS in Angular component styles is validated by Stylelint; Prettier flattens its nesting.
+src/app/features/roadmap/pages/challenge-node-create-page/challenge-node-create-page.component*.css
