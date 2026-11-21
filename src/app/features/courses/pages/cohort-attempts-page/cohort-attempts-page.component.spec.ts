@@ -511,6 +511,16 @@ describe('CohortAttemptsPageComponent', () => {
       expect(pageButtons?.length).toBeGreaterThanOrEqual(3);
     });
 
+    it('updates page size and resets page when setPageSize is called', () => {
+      const page = fixture.componentInstance;
+      page.page.set(2);
+      page.setPageSize(16);
+      fixture.detectChanges();
+
+      expect(page.pageSize()).toBe(16);
+      expect(page.page()).toBe(0);
+    });
+
     it('e) reads XP, coins and grade from response.summary and preserves them across page or filter changes', () => {
       const page = fixture.componentInstance;
       const customSummary: AttemptHistorySummary = {

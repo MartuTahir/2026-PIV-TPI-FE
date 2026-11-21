@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "We could not confirm whether the course was created. Retry to continue without duplicating it.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "The stored document of this import was not found, so it cannot be resumed. Create the course again from the JSON file.",
       "COURSE_IMPORT_UNEXPECTED": "Something unexpected happened while importing. Retry; if it happens again, tell the team.",
+      "node.recovery-system-managed": "The platform creates life recovery challenges automatically. Remove this challenge from the JSON; a recovery node cannot be created or converted manually.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",
@@ -5004,6 +5005,12 @@
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
+      "validating": "Validating the challenge against the original code before publishing it. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
+      "statementEmpty": "The challenge has no statement yet: write what the student has to solve and publish again.",
+      "baselineStale": "The content of the challenge changed while the publication was being prepared: reload the page and publish again.",
+      "baselineInvalid": "Not published: in the validation against the original code no private test detects the bug. Open the content, fix the private tests and save again.",
+      "refactoringBaselineInvalid": "Not published: the starter code does not pass every regression test or its metrics could not be computed. Open the content, check that it compiles and that every test passes without being skipped, and save again.",
+      "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
@@ -18500,12 +18507,6 @@
           "size": "Maximum size of each file",
           "unit": "files"
         },
-        "credits": {
-          "title": "Credits",
-          "price": "Price per question",
-          "priceHint": "It is taken from the student's balance when the answer arrives. A failed answer is not charged. It only applies in courses that use credits. 0 is free.",
-          "unit": "credits"
-        },
         "teacher": {
           "title": "Limits for teachers",
           "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
@@ -18528,10 +18529,7 @@
           },
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
-          "renews": "Renews",
-          "price": "Each question",
-          "credits": "{{ credits }} credits",
-          "free": "Free"
+          "renews": "Renews"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -22322,8 +22320,8 @@
       "searchPlaceholder": "Search course or subject...",
       "searchClear": "Clear search",
       "sortAria": "Sort courses",
-      "sortRecent": "Sort by last access",
-      "sortName": "Sort by name",
+      "sortRecent": "Last accessed",
+      "sortName": "Name (A-Z)",
       "view": {
         "group": "Display mode",
         "cards": "Cards",
@@ -29233,7 +29231,7 @@
       "matched": "Found:",
       "missing": "Missing:",
       "private": "Only you see it: the student does not see this suggestion.",
-      "requested": "The AI suggestion is still being prepared.",
+      "requested": "The suggestion is still being prepared.",
       "unavailable": "The AI could not grade this answer. Grade it by hand.",
       "aiFailedTerms": "The AI could not grade this answer. This suggestion is by key terms: check it before entering the grade.",
       "noMaterial": "No material to suggest from: grade it by hand.",
@@ -29343,20 +29341,26 @@
     "keyTerms": {
       "open": "Adjust key terms",
       "loading": "Loading the key terms…",
+      "recalculating": "Working out the suggestion…",
       "ownHint": "These are the terms you saved for this question. They apply to all its answers and stay in the bank.",
       "suggestedHint": "These are the terms the correction used. Remove the ones that do not matter, add the missing ones and their synonyms: they apply to every answer to this question.",
       "empty": "There are no terms. Add the ones the answer must name.",
       "listLabel": "Key terms",
-      "synonymsLabel": "Synonyms of {{ term }}",
-      "remove": "Remove",
       "removeTermLabel": "Remove the term {{ term }}",
       "removeSynonymLabel": "Remove the synonym {{ synonym }} of {{ term }}",
       "synonymLabel": "Synonym of {{ term }}",
       "synonymPlaceholder": "Another word that counts the same",
-      "addSynonym": "Add synonym",
+      "plusHint": "Use + to add a synonym to a term.",
+      "foundLabel": "Found",
+      "missingLabel": "Missing",
+      "uncheckedLabel": "Not checked",
+      "addSynonymLabel": "Add a synonym to {{ term }}",
       "termLabel": "New term",
       "termPlaceholder": "E.g.: interceptor",
-      "addTerm": "Add term",
+      "addTerm": "New term",
+      "addTermLabel": "Add the term",
+      "confirmAdd": "Add",
+      "stopAdding": "Stop adding",
       "limit": "You reached the maximum of 50 terms.",
       "errorTitle": "The terms could not be saved",
       "apply": "Apply to every answer",
@@ -37920,6 +37924,7 @@
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
       "joinConversation": "Join the conversation",
+      "revealMissing": "This content is no longer available.",
       "answerPlaceholder": "Write your answer here...",
       "submitAnswer": "Post answer",
       "submitting": "Posting...",
@@ -44474,6 +44479,8 @@
       "draftBody": "Students will not see it until you publish it.",
       "toPublish": "Publish on save",
       "errorTitle": "We could not create the challenge",
+      "baselineWaitTitle": "Validating the challenge",
+      "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
       "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Change {{ step }}",
       "icon": "Icon",
@@ -47603,6 +47610,7 @@
       "hint": {
         "admin": "Models from the organization's {{ provider }} credentials.",
         "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
+        "adminCatalog": "Own catalog: these models have no organization credential, they are added by hand and start enabled.",
         "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
       },
       "providerState": {
@@ -47700,11 +47708,47 @@
     "catalog": {
       "addTitle": "Add a Codex model",
       "addSubtitle": "Organization catalog",
+      "addSubtitleCourse": "Course catalog",
+      "modelCount": "Models: {{ count }}",
+      "error": {
+        "providerUrl": "The URL is not accepted: it must be a public https, OpenAI-compatible URL, with no private IP, credentials, query or reserved host.",
+        "providerHost": "That host is already loaded with another URL.",
+        "providerLabel": "The name is not valid: write up to 80 characters.",
+        "providerKnown": "That known provider is not valid.",
+        "limit": "The catalog limit of {{ max }} was reached.",
+        "modelDuplicate": "That model is already in that provider's catalog.",
+        "modelRetention": "You must accept the retention to add this model.",
+        "modelProvider": "The chosen provider is not valid."
+      },
       "idLabel": "Codex model id",
-      "idHint": "Letters, numbers and . _ : - (up to 160). It starts disabled.",
-      "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
+      "idHint": "Letters, numbers and . _ : - / (up to 160). Starts with a letter or number, no // or trailing /.",
+      "idHintCodex": "Letters, numbers and . _ : - / (up to 160). Starts with a letter or number, no // or trailing /. It starts disabled.",
+      "idInvalid": "The id is not valid: start with a letter or number, use letters, numbers and . _ : - / (up to 160), no // or trailing /.",
       "duplicate": "{{ model }} is already in the organization's catalog.",
       "addSubmit": "Add to catalog",
+      "addProvider": "Add provider",
+      "otherProvider": "Other provider (OpenAI-compatible)",
+      "openAiOnly": "Only OpenAI-compatible endpoints over https are accepted.",
+      "label": "Name",
+      "baseUrl": "Base URL",
+      "addModel": "Add model",
+      "modelId": "Model id",
+      "acceptRetention": "I accept the retention and enable the model",
+      "teachersCanAdd": "Teachers can add providers and models",
+      "teachersOff": "The organization does not allow teachers to add providers or models.",
+      "title": "Catalog providers and models",
+      "providerPick": "Provider",
+      "providerRequired": "Choose a provider.",
+      "labelInvalid": "Enter a name of up to 80 characters.",
+      "urlInvalid": "The URL must start with https://.",
+      "hint": {
+        "admin": "OpenAI-compatible providers that need no organization credential.",
+        "teacher": "Providers and models from the organization catalog and your course."
+      },
+      "removeProviderConfirm": {
+        "title": "Remove {{ provider }} from the catalog?",
+        "message": "Its models are removed too. Courses that use them will see them as invalid. Students' keys are not deleted."
+      },
       "remove": "Remove from catalog",
       "removeConfirm": {
         "title": "Remove {{ model }} from the catalog?",
@@ -47717,7 +47761,10 @@
       "mainOff": "Student keys turned off.",
       "saved": "Changes saved.",
       "added": "{{ model }} added to the catalog. Accept the retention in Details to enable it.",
-      "removed": "{{ model }} removed from the catalog."
+      "removed": "{{ model }} removed from the catalog.",
+      "providerAdded": "Provider added",
+      "providerRemoved": "Provider removed",
+      "modelAdded": "Model added"
     },
     "introMore": {
       "admin": "Each teacher then decides which providers and models their course uses.",
@@ -47812,13 +47859,6 @@
       "size": "Maximum size of each file",
       "uploadLimit": "upload limit: {{ max }} MB"
     },
-    "credits": {
-      "title": "Credits",
-      "price": "Price per question",
-      "unit": "credits",
-      "institutionDesc": "Set by the institution. It is charged when the student gets the answer; if it fails, nothing is charged.",
-      "ownDesc": "You choose it. With 0 the notebook charges no credits. If the answer fails, nothing is charged."
-    },
     "actions": {
       "reset": "Go back to the institution values",
       "resetTitle": "Go back to the institution values?",
@@ -47840,7 +47880,6 @@
       "limit": "A number above 0.",
       "files": "A number above 0.",
       "mb": "A number above 0.",
-      "price": "A number from 0.",
       "range": "Between 1 and {{ max }}."
     },
     "preview": {
@@ -47853,7 +47892,6 @@
       "files": "Files",
       "size": "Maximum size",
       "renews": "Renew",
-      "price": "Each question",
       "daily": "every day at {{ time }}",
       "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values."

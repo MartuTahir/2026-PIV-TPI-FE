@@ -242,4 +242,43 @@ describe('GeneralSubsectionCardComponent', () => {
     const stats = text('.subsection-stats');
     expect(stats).toContain('1 recurso');
   });
+
+  it('applies has-accent when subsection has a custom accent color', () => {
+    fixture.componentRef.setInput('subsection', {
+      ...SUBSECTION_L2,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: '#10b981',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const card = host().querySelector('article.subsection-card');
+    expect(card?.classList.contains('painted')).toBe(true);
+    expect(card?.classList.contains('has-accent')).toBe(true);
+    expect((card as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe('#10b981');
+  });
+
+  it('keeps subsection literally without color when accent color is default', () => {
+    fixture.componentRef.setInput('subsection', {
+      ...SUBSECTION_L2,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: DEFAULT_SECTION_SETTINGS_RESPONSE.presentation.accentColor,
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const card = host().querySelector('article.subsection-card');
+    expect(card?.classList.contains('has-accent')).toBe(false);
+    expect((card as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe('');
+  });
 });

@@ -64,6 +64,8 @@ class RoadmapPortStub implements CourseRoadmapClonePort {
     sectionId: string;
     activity: NewActivity;
     sortOrder?: number;
+    sourceCohortId?: string;
+    sourceNodeId?: string;
   }[] = [];
   readonly connections: { cohortId: string; originId: string; destinationId: string }[] = [];
 
@@ -85,6 +87,23 @@ class RoadmapPortStub implements CourseRoadmapClonePort {
       positionX: 0,
       positionY: 0,
     } as Activity);
+  }
+
+  cloneChallengeActivity(
+    cohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    activity: NewActivity,
+    sortOrder?: number,
+  ): ReturnType<CourseRoadmapClonePort['cloneChallengeActivity']> {
+    const created = this.addActivity(cohortId, sectionId, activity, sortOrder);
+    const entry = this.created.at(-1);
+    if (entry) {
+      entry.sourceCohortId = sourceCohortId;
+      entry.sourceNodeId = sourceNodeId;
+    }
+    return created;
   }
 
   addConnection(
@@ -186,6 +205,8 @@ describe('cloneCourseRoadmap', () => {
     );
 
     expect(port.created[1]?.activity.challengeId).toBe('challenge-kept');
+    expect(port.created[1]?.sourceCohortId).toBe('origin');
+    expect(port.created[1]?.sourceNodeId).toBe('challenge-origin');
     expect(port.connections).toEqual([
       { cohortId: 'destination', originId: 'created-1', destinationId: 'created-2' },
     ]);
@@ -380,6 +401,8 @@ describe('cloneCourseRoadmap', () => {
       cohortId: 'destination',
       sectionId: 'subsection-destination',
       sortOrder: 5,
+      sourceCohortId: 'origin',
+      sourceNodeId: 'activity-origin',
       activity: {
         name: 'Activity with settings',
         type: 'practical-challenge',

@@ -54,7 +54,7 @@ const PREFIX = 'admin.llm.notebookSettings';
 
 /**
  * "Cuaderno" tab of the course agent: what the student notebook allows in every course of the
- * organization, the price of each question and the highest values a teacher may set.
+ * organization and the highest values a teacher may set.
  */
 @Component({
   selector: 'app-notebook-settings-panel',
@@ -219,10 +219,6 @@ export class NotebookSettingsPanelComponent {
 
   protected setFiles(field: 'maxFiles' | 'maxFileMb', value: string): void {
     this.update(draft => ({ ...draft, files: { ...draft.files, [field]: toNumber(value) } }));
-  }
-
-  protected setPrice(value: string): void {
-    this.update(draft => ({ ...draft, priceCredits: toNumber(value) }));
   }
 
   protected setTeacherQuestions(period: NotebookPeriod, value: string): void {

@@ -1678,6 +1678,15 @@
                   stack
                 >
                   <div class="cn-rv">
+                    @if (validatingBaseline()) {
+                      <generic-callout
+                        tone="info"
+                        data-testid="review-baseline-wait"
+                        [title]="'challengeNodeCreate.reviewStep.baselineWaitTitle' | t"
+                      >
+                        <p>{{ 'challengeNodeCreate.reviewStep.baselineWaitBody' | t }}</p>
+                      </generic-callout>
+                    }
                     @if (errorMessage(); as message) {
                       <generic-callout
                         tone="danger"

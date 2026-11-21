@@ -5,6 +5,7 @@
   [class.compact]="presentation().displayStyle === 'COMPACT'"
   [class.banner]="presentation().displayStyle === 'BANNER'"
   [class.painted]="presentation().displayStyle === 'PAINTED'"
+  [class.has-accent]="!!accentColor()"
   [style.--depth]="depth()"
   [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
 >

@@ -100,8 +100,9 @@ describe('CohortAiNotebookPageComponent', () => {
     expect(api.get).toHaveBeenCalledWith('c-1');
     expect(text()).toContain('Key con la que responde');
     expect(text()).toContain('rige lo que fija el administrador');
-    expect(text()).toContain('Lo fija la institución');
-    expect(text()).toContain('50');
+    expect(text()).toContain('200');
+    expect(text()).not.toContain('Precio por pregunta');
+    expect(text()).not.toContain('Cada pregunta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.bar')).toBeNull();
   });
 

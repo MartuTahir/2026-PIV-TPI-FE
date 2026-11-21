@@ -1171,7 +1171,7 @@ describe('CohortGeneralPageComponent', () => {
     );
   });
 
-  it('keeps the section description visible while its details are collapsed', () => {
+  it('shows the section description only once the unit is open', () => {
     sectionsService.sectionItems.set([
       {
         ...sectionsService.section,
@@ -1190,15 +1190,16 @@ describe('CohortGeneralPageComponent', () => {
     const disclosure = compiled.querySelector<HTMLElement>(
       'app-general-section-card generic-disclosure',
     );
+    const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+      .componentInstance as GeneralSectionCardComponent;
 
     expect(disclosure).toBeTruthy();
-    expect(
-      (
-        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
-          .componentInstance as GeneralSectionCardComponent
-      ).sectionExpanded(),
-    ).toBe(false);
+    expect(card.sectionExpanded()).toBe(false);
     expect(disclosure?.textContent).toContain('Unidad 1');
+    expect(disclosure?.textContent).not.toContain('Fundamentos');
+
+    card.sectionExpanded.set(true);
+    fixture.detectChanges();
     expect(disclosure?.textContent).toContain('Fundamentos');
   });
 
@@ -1206,6 +1207,12 @@ describe('CohortGeneralPageComponent', () => {
     sectionsService.sectionItems.set([
       { ...sectionsService.section, description: '<p>Descripción enriquecida</p>' },
     ]);
+    fixture.detectChanges();
+    // The description opens the unit body, so the unit has to be open.
+    (
+      fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+        .componentInstance as GeneralSectionCardComponent
+    ).sectionExpanded.set(true);
     fixture.detectChanges();
 
     const description = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(

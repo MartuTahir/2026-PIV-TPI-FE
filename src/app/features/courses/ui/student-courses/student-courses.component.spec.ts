@@ -145,10 +145,17 @@ describe('StudentCoursesComponent', () => {
     expect(fixture.componentInstance.search()).toBe('program');
   });
 
-  it('always shows the courses as cards, with no layout picker', () => {
+  it('toggles between cards and list view', () => {
     expect(element().querySelector('.courses-grid')).not.toBeNull();
-    // The only segmented control left in the toolbar is the sort.
-    expect(element().querySelectorAll('.toolbar generic-segmented')).toHaveLength(1);
+    expect(element().querySelector('.toolbar generic-view-toggle')).not.toBeNull();
+    expect(element().querySelector('.toolbar generic-select')).not.toBeNull();
+
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    expect(element().querySelector('.courses-grid')).toBeNull();
+    expect(element().querySelector('.courses-rows')).not.toBeNull();
+    expect(element().querySelectorAll('.student-course-row')).toHaveLength(2);
   });
 
   afterEach(() => {
@@ -164,6 +171,33 @@ describe('StudentCoursesComponent', () => {
     expect(opened).toEqual(['c-1']);
   });
 
+  it('navigates once when clicking the link in list view and exposes accessible level', () => {
+    fixture.componentRef.setInput('courses', [
+      {
+        ...COURSES[0],
+        stats: { level: 3, lives: 3, maxLives: 5, coins: 10 },
+      },
+    ]);
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    const row = element().querySelector<HTMLElement>('.student-course-row');
+    expect(row).not.toBeNull();
+    expect(row?.getAttribute('tabindex')).toBeNull();
+    expect(row?.getAttribute('role')).toBeNull();
+
+    const level = element().querySelector<HTMLElement>('.row-level');
+    expect(level).not.toBeNull();
+    expect(level?.getAttribute('aria-hidden')).toBeNull();
+
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
+
+    const link = element().querySelector<HTMLAnchorElement>('.student-course-row .course-link')!;
+    link.click();
+
+    expect(opened).toEqual(['c-1']);
+  });
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
     fixture.detectChanges();

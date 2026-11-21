@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "No se pudo confirmar si el curso se creó. Reintentá para continuar sin duplicarlo.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "No se encontró el documento guardado de esta importación, así que no se puede retomar. Creá el curso de nuevo desde el archivo JSON.",
       "COURSE_IMPORT_UNEXPECTED": "Pasó algo inesperado al importar. Reintentá; si vuelve a pasar, avisá al equipo.",
+      "node.recovery-system-managed": "La plataforma crea las recuperaciones de vida automáticamente. Quitá este desafío del JSON; no se puede crear ni convertir manualmente en un nodo de recuperación.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "No se pudo registrar el avance de un paso. Reintentá para continuar desde ahí.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Este paso ya se envió con otros datos. Revisá el elemento en el curso antes de reintentar.",
       "COURSE_IMPORT_STEP_FAILED": "El paso no se pudo completar. Revisá los datos del documento y volvé a intentarlo.",
@@ -5004,6 +5005,12 @@
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
       "baselineNotReady": "La corrida base del contenido todavía está en curso: esperá unos segundos y volvé a intentar publicar.",
+      "validating": "Validando el desafío contra el código original antes de publicarlo. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
+      "statementEmpty": "El desafío todavía no tiene consigna: escribí qué tiene que resolver el alumno y volvé a publicar.",
+      "baselineStale": "El contenido del desafío cambió mientras se preparaba la publicación: recargá la página y volvé a publicar.",
+      "baselineInvalid": "No se publicó: en la validación contra el código original ningún test privado detecta el bug. Abrí el contenido, corregí los tests privados y volvé a guardar.",
+      "refactoringBaselineInvalid": "No se publicó: el código inicial no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Abrí el contenido, revisá que compile y que cada test pase sin omitirse, y volvé a guardar.",
+      "baselineFailed": "No se publicó: la validación contra el código original no pudo completarse (por ejemplo, el código o los tests no compilan). Abrí el contenido, revisá los errores y volvé a guardar.",
       "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
       "forbidden": "No tienes permisos para publicar este desafío.",
       "success": "«{{ title }}» se publicó correctamente.",
@@ -18500,12 +18507,6 @@
           "size": "Tamaño máximo de cada archivo",
           "unit": "archivos"
         },
-        "credits": {
-          "title": "Créditos",
-          "price": "Precio por pregunta",
-          "priceHint": "Se descuenta del saldo del alumno cuando recibe la respuesta. Si la respuesta falla, no se cobra. Solo rige en los cursos que usan créditos. 0 es gratis.",
-          "unit": "créditos"
-        },
         "teacher": {
           "title": "Límites para los docentes",
           "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB",
@@ -18528,10 +18529,7 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
-          "renews": "Se renuevan",
-          "price": "Cada pregunta",
-          "credits": "{{ credits }} créditos",
-          "free": "Gratis"
+          "renews": "Se renuevan"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -22322,8 +22320,8 @@
       "searchPlaceholder": "Buscar curso o materia...",
       "searchClear": "Limpiar búsqueda",
       "sortAria": "Ordenar cursos",
-      "sortRecent": "Ordenar por último acceso",
-      "sortName": "Ordenar por nombre",
+      "sortRecent": "Último acceso",
+      "sortName": "Nombre (A-Z)",
       "view": {
         "group": "Modo de visualización",
         "cards": "Tarjeta",
@@ -29233,7 +29231,7 @@
       "matched": "Encontrados:",
       "missing": "Faltan:",
       "private": "Solo la ves vos: el alumno no ve esta sugerencia.",
-      "requested": "La sugerencia de la IA todavía se está preparando.",
+      "requested": "La sugerencia todavía se está preparando.",
       "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
       "aiFailedTerms": "La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.",
       "noMaterial": "Sin material para sugerir: corregila a mano.",
@@ -29343,20 +29341,26 @@
     "keyTerms": {
       "open": "Ajustar términos clave",
       "loading": "Cargando los términos clave…",
+      "recalculating": "Calculando la sugerencia…",
       "ownHint": "Son los términos que guardaste para esta pregunta. Valen para todas sus entregas y quedan en el banco.",
       "suggestedHint": "Son los términos que usó la corrección. Quitá los que no importan, agregá los que faltan y sus sinónimos: valen para todas las entregas de esta pregunta.",
       "empty": "No hay términos. Agregá los que tiene que nombrar la respuesta.",
       "listLabel": "Términos clave",
-      "synonymsLabel": "Sinónimos de {{ term }}",
-      "remove": "Quitar",
       "removeTermLabel": "Quitar el término {{ term }}",
       "removeSynonymLabel": "Quitar el sinónimo {{ synonym }} de {{ term }}",
       "synonymLabel": "Sinónimo de {{ term }}",
       "synonymPlaceholder": "Otra palabra que cuenta igual",
-      "addSynonym": "Agregar sinónimo",
+      "plusHint": "Con + le sumás un sinónimo a un término.",
+      "foundLabel": "Encontrados",
+      "missingLabel": "Faltan",
+      "uncheckedLabel": "Sin revisar",
+      "addSynonymLabel": "Agregar un sinónimo a {{ term }}",
       "termLabel": "Nuevo término",
       "termPlaceholder": "Ej.: interceptor",
-      "addTerm": "Agregar término",
+      "addTerm": "Nuevo término",
+      "addTermLabel": "Agregar el término",
+      "confirmAdd": "Agregar",
+      "stopAdding": "Dejar de agregar",
       "limit": "Llegaste al máximo de 50 términos.",
       "errorTitle": "No se pudieron guardar los términos",
       "apply": "Aplicar a todas las entregas",
@@ -37920,6 +37924,7 @@
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "joinConversation": "Sumate a la conversación",
+      "revealMissing": "Este contenido ya no está disponible.",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
       "submitAnswer": "Publicar respuesta",
       "submitting": "Publicando...",
@@ -44474,6 +44479,8 @@
       "draftBody": "Los alumnos no lo van a ver hasta que lo publiques.",
       "toPublish": "Publicar al guardar",
       "errorTitle": "No pudimos crear el desafío",
+      "baselineWaitTitle": "Validando el desafío",
+      "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
       "mapLine": "Aprueba {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Cambiar {{ step }}",
       "icon": "Ícono",
@@ -47603,6 +47610,7 @@
       "hint": {
         "admin": "Modelos que salen de las credenciales de {{ provider }} de la organización.",
         "adminCodex": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano.",
+        "adminCatalog": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano y quedan habilitados.",
         "teacher": "Tus alumnos salen con el primer modelo habilitado; si su key no puede usarlo, prueban con el siguiente. Cambiá el orden con las flechas."
       },
       "providerState": {
@@ -47700,11 +47708,47 @@
     "catalog": {
       "addTitle": "Agregar modelo de Codex",
       "addSubtitle": "Catálogo de la organización",
+      "addSubtitleCourse": "Catálogo del curso",
+      "modelCount": "Modelos: {{ count }}",
+      "error": {
+        "providerUrl": "La URL no se acepta: tiene que ser https pública y compatible con OpenAI, sin IP privada, credenciales, parámetros ni hosts reservados.",
+        "providerHost": "Ese host ya está cargado con otra URL.",
+        "providerLabel": "El nombre no es válido: escribí hasta 80 caracteres.",
+        "providerKnown": "Ese proveedor conocido no es válido.",
+        "limit": "Se alcanzó el límite de {{ max }} del catálogo.",
+        "modelDuplicate": "Ese modelo ya está en el catálogo de ese proveedor.",
+        "modelRetention": "Tenés que aceptar la retención para agregar este modelo.",
+        "modelProvider": "El proveedor elegido no es válido."
+      },
       "idLabel": "Id del modelo de Codex",
-      "idHint": "Letras, números y . _ : - (hasta 160). Arranca deshabilitado.",
-      "idInvalid": "El id no es válido: usá letras, números y . _ : - (hasta 160).",
+      "idHint": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final.",
+      "idHintCodex": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final. Arranca deshabilitado.",
+      "idInvalid": "El id no es válido: empieza con letra o número, usá letras, números y . _ : - / (hasta 160), sin // ni / al final.",
       "duplicate": "{{ model }} ya está en el catálogo de la organización.",
       "addSubmit": "Agregar al catálogo",
+      "addProvider": "Agregar proveedor",
+      "otherProvider": "Otro proveedor (compatible con OpenAI)",
+      "openAiOnly": "Solo se aceptan endpoints compatibles con OpenAI, por https.",
+      "label": "Nombre",
+      "baseUrl": "URL base",
+      "addModel": "Agregar modelo",
+      "modelId": "Id del modelo",
+      "acceptRetention": "Acepto la retención y habilito el modelo",
+      "teachersCanAdd": "Los profesores pueden agregar proveedores y modelos",
+      "teachersOff": "La organización no permite que los profesores agreguen proveedores ni modelos.",
+      "title": "Proveedores y modelos del catálogo",
+      "providerPick": "Proveedor",
+      "providerRequired": "Elegí un proveedor.",
+      "labelInvalid": "Escribí un nombre de hasta 80 caracteres.",
+      "urlInvalid": "La URL debe empezar con https://.",
+      "hint": {
+        "admin": "Proveedores compatibles con OpenAI que no necesitan una credencial de la organización.",
+        "teacher": "Proveedores y modelos del catálogo de la organización y de tu curso."
+      },
+      "removeProviderConfirm": {
+        "title": "¿Quitar {{ provider }} del catálogo?",
+        "message": "Sus modelos también se quitan. Los cursos que los usan los van a ver como no válidos. Las keys de los alumnos no se borran."
+      },
       "remove": "Quitar del catálogo",
       "removeConfirm": {
         "title": "¿Quitar {{ model }} del catálogo?",
@@ -47717,7 +47761,10 @@
       "mainOff": "Keys de alumnos apagadas.",
       "saved": "Cambios guardados.",
       "added": "{{ model }} agregado al catálogo. Aceptá la retención en Detalles para habilitarlo.",
-      "removed": "{{ model }} quitado del catálogo."
+      "removed": "{{ model }} quitado del catálogo.",
+      "providerAdded": "Proveedor agregado",
+      "providerRemoved": "Proveedor quitado",
+      "modelAdded": "Modelo agregado"
     },
     "introMore": {
       "admin": "Cada profesor decide después qué proveedores y modelos usa su curso.",
@@ -47812,13 +47859,6 @@
       "size": "Tamaño máximo de cada archivo",
       "uploadLimit": "límite de subida: {{ max }} MB"
     },
-    "credits": {
-      "title": "Créditos",
-      "price": "Precio por pregunta",
-      "unit": "créditos",
-      "institutionDesc": "Lo fija la institución. Se descuenta cuando el alumno recibe la respuesta; si falla, no se cobra.",
-      "ownDesc": "Lo elegís vos. Con 0 el cuaderno no cobra créditos. Si la respuesta falla, no se cobra."
-    },
     "actions": {
       "reset": "Volver a los valores de la institución",
       "resetTitle": "¿Volver a los valores de la institución?",
@@ -47840,7 +47880,6 @@
       "limit": "Un número mayor que 0.",
       "files": "Un número mayor que 0.",
       "mb": "Un número mayor que 0.",
-      "price": "Un número desde 0.",
       "range": "Entre 1 y {{ max }}."
     },
     "preview": {
@@ -47853,7 +47892,6 @@
       "files": "Archivos",
       "size": "Tamaño máximo",
       "renews": "Se renuevan",
-      "price": "Cada pregunta",
       "daily": "todos los días a las {{ time }}",
       "onDay": "{{ day }} a las {{ time }}",
       "foot": "Lo que no cambies sigue los valores de la institución."

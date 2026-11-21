@@ -1,5 +1,7 @@
 :host {
   display: block;
+
+  --page-head-position: static;
 }
 
 .content {

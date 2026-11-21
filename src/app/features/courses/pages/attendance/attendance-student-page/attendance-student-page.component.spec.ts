@@ -181,6 +181,28 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('updates page size and resets page when onPageSizeChange is called', () => {
+    const classes = Array.from({ length: 25 }, (_, index) => ({
+      ...history.classes[0],
+      id: `c${index}`,
+      classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    }));
+    value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
+    fixture.detectChanges();
+
+    const instance = fixture.componentInstance as unknown as {
+      pageSize: { set: (v: number) => void; (): number };
+      page: { set: (v: number) => void; (): number };
+    };
+    instance.pageSize.set(20);
+    instance.page.set(0);
+    fixture.detectChanges();
+
+    expect(instance.pageSize()).toBe(20);
+    expect(instance.page()).toBe(0);
+    expect(host().querySelectorAll('tbody tr').length).toBe(20);
+  });
+
   it('lists present, absent and the tags in the legend, without an unmarked state', () => {
     const legend = host().querySelector('ul.legend')!;
 

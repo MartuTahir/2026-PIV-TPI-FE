@@ -141,7 +141,7 @@ export interface ImportPracticalChallenge extends ImportChallengeBase {
   readonly technologies: readonly string[];
   /** Stack id: spring-boot, spring-boot-jpa-h2, aspnet-core or aspnet-core-efcore-sqlite. Optional. */
   readonly stack?: string;
-  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT, JAVASCRIPT or STATIC. Null means none. */
+  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT or JAVASCRIPT. Null means none. */
   readonly frontend?: string | null;
   /** Upper case after parsing: NONE or H2. Null means none. */
   readonly persistence?: string | null;
