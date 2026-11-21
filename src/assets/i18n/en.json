@@ -8716,7 +8716,6 @@
         "CONSUME_ON_PASS_ONLY": "Only used up if you pass"
       },
       "stockUnlimited": "Unlimited units",
-      "stockQuotaUnknown": "Package quota unavailable",
       "remainingOne": "{{ n }} left",
       "remainingMany": "{{ n }} left",
       "remainingOf": "{{ remaining }} of {{ total }}",
@@ -8759,6 +8758,7 @@
       "aiCreditsSoldOut": "Sold out",
       "aiCreditsPackagesLeft": "{{ n }} packages left",
       "aiCreditsPackageLeftOne": "1 package left",
+      "stockQuotaUnknown": "Package quota unavailable",
       "finishPublish": "Finish publishing",
       "finishingPublish": "Finishing…",
       "finishPublishAria": "Finish publishing {{ name }}",

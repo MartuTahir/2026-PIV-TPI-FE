@@ -74,12 +74,12 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       expect(toShopOffer(i18n, last, 1000).view.stock.text).toBe('Queda 1 paquete');
     });
 
-    it('tells "Disponible", without a number, and allows buying when the pool is unknown', () => {
+    it('says the quota is unavailable, without a number, and allows buying when the pool is unknown', () => {
       const unknown = aiOffer({ configuration: { creditsQuantity: 50 } });
 
       const shop = toShopOffer(i18n, unknown, 1000);
 
-      expect(shop.view.stock).toEqual({ text: 'Disponible', urgent: false });
+      expect(shop.view.stock).toEqual({ text: 'Cupo de paquetes no disponible', urgent: false });
       expect(shop.soldOut).toBe(false);
       expect(shop.unavailable).toBe(false);
     });
@@ -153,11 +153,11 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       ).toBe('Quedan 40 paquetes');
     });
 
-    it('tells "Disponible" without a number while LLM did not answer', () => {
+    it('says the quota is unavailable without a number while LLM did not answer', () => {
       const offer: CourseCatalogManageOffer = mapOffer({ ...raw, packagesAvailable: null });
 
       expect(toCatalogOfferView(i18n, offer, 'ACTIVE').stock).toEqual({
-        text: 'Disponible',
+        text: 'Cupo de paquetes no disponible',
         urgent: false,
       });
     });

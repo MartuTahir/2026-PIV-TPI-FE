@@ -8716,7 +8716,6 @@
         "CONSUME_ON_PASS_ONLY": "Solo se gasta si aprobás"
       },
       "stockUnlimited": "Sin límite de unidades",
-      "stockQuotaUnknown": "Cupo de paquetes no disponible",
       "remainingOne": "Queda {{ n }}",
       "remainingMany": "Quedan {{ n }}",
       "remainingOf": "{{ remaining }} de {{ total }}",
@@ -8759,6 +8758,7 @@
       "aiCreditsSoldOut": "Agotado",
       "aiCreditsPackagesLeft": "Quedan {{ n }} paquetes",
       "aiCreditsPackageLeftOne": "Queda 1 paquete",
+      "stockQuotaUnknown": "Cupo de paquetes no disponible",
       "finishPublish": "Terminar de publicar",
       "finishingPublish": "Terminando…",
       "finishPublishAria": "Terminar de publicar {{ name }}",

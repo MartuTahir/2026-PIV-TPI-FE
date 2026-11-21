@@ -1,6 +1,7 @@
 import { ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { aiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import type { ItemIconColor } from '../../data-access/item-icon';
 import { describeItemType } from '../../data-access/offer-effect.text';
@@ -61,33 +62,6 @@ export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: s
   return {
     verb: i18n.t(`marketplace.shop.${one ? 'lackOne' : 'lackMany'}`),
     unit: i18n.t(`marketplace.shop.${one ? 'coinOne' : 'coinMany'}`),
-  };
-}
-
-/**
- * The stock line of an AI credits offer, from the packages its LLM quota still holds.
- * @param i18n translation port, read in the active language
- * @param packages packages left; `undefined` or `null` when LLM could not be asked
- * @returns "Quedan N paquetes", "Agotado" at zero, or "Disponible" when unknown
- */
-export function aiCreditsStock(
-  i18n: I18nPort,
-  packages: number | null | undefined,
-): { text: string; urgent: boolean } {
-  if (packages === undefined || packages === null) {
-    return { text: i18n.t('marketplace.shop.available'), urgent: false };
-  }
-  if (packages <= 0) {
-    return { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true };
-  }
-  return {
-    text: i18n.t(
-      packages === 1
-        ? 'marketplace.shop.aiCreditsPackageLeftOne'
-        : 'marketplace.shop.aiCreditsPackagesLeft',
-      { n: packages },
-    ),
-    urgent: false,
   };
 }
 

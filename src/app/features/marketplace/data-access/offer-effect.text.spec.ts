@@ -255,9 +255,9 @@ describe('offer effect texts', () => {
       const credits = (packagesAvailable: number | null | undefined) =>
         offer({
           itemType: 'AI_CREDITS',
-          limitedStock: false,
-          totalStock: null,
-          availableStock: null,
+          limitedStock: true,
+          totalStock: 1,
+          availableStock: 0,
           configuration: { creditsQuantity: 50, packagesAvailable },
         });
 

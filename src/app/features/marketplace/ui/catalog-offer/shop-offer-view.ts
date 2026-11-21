@@ -1,12 +1,13 @@
 import { I18nPort } from '../../../../core/i18n';
 import type { RegionalFormatService } from '../../../../core/format';
+import { aiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import {
   MarketplaceOffer,
   isAiCreditsPoolEmpty,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
-import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, aiCreditsStock } from './catalog-offer-view';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
