@@ -297,11 +297,10 @@ export class CourseCreditAdministrationComponent {
       .map(id => this.names().get(id))
       .filter(name => name !== undefined)
       .slice(0, MAX_CHIPS);
-    const listed = new Intl.ListFormat(this.i18n.locale()).format(names);
     const recipients =
       count === this.studentIds().length && command.studentIds.every(id => this.names().has(id))
         ? this.t('confirmAll', { count })
-        : this.confirmNames(listed, count, names.length);
+        : this.confirmNames(names, count);
     return this.t('confirmIncrement', {
       recipients,
       credits: formatCreditDecimal(command.credits, this.i18n.locale()),
@@ -313,11 +312,11 @@ export class CourseCreditAdministrationComponent {
       reason: command.reason,
     });
   });
-  private confirmNames(listed: string, total: number, named: number): string {
-    if (named === 0) return this.t('selectedCount', { count: total });
-    return named === total
-      ? listed
-      : this.t('confirmMore', { names: listed, count: total - named });
+  private confirmNames(names: string[], total: number): string {
+    if (names.length === 0) return this.t('selectedCount', { count: total });
+    return names.length === total
+      ? new Intl.ListFormat(this.i18n.locale()).format(names)
+      : this.t('confirmMore', { names: names.join(', '), count: total - names.length });
   }
 
   retry(): void {

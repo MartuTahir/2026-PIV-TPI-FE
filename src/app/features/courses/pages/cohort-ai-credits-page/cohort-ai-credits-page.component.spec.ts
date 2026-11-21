@@ -222,7 +222,10 @@ describe('CohortAiCreditsPageComponent', () => {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
+    const activeTab = host.querySelector('app-course-ai-section-nav a[aria-current="page"]');
+    expect(activeTab?.getAttribute('href')).toBe(
+      '/courses/' + cohort().id + '/ai-consumption/credits',
+    );
     expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);

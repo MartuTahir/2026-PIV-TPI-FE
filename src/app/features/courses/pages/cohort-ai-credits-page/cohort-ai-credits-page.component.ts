@@ -39,7 +39,6 @@ import {
   userErrorMessage,
 } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
-import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -79,6 +78,7 @@ import {
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
+  isTransientCourseCreditsFailure,
   searchableCreditName,
   maintainCourseCreditPage,
   compareCreditDecimal,
@@ -642,8 +642,8 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     });
   }
   /**
-   * Poll the summary for balance changes and retry a transient student table error. A failed
-   * background read keeps the last figures on screen.
+   * Poll the summary for balance changes. A successful table read is refreshed only when the
+   * balance changes (see refreshStudentsOnChange). Transient table failures retry on the next poll.
    */
   refreshSummary(): void {
     this.retryTransientStudents();
@@ -663,8 +663,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     )
       return;
     const failure = this.cursor.studentsRefresh.error() ?? this.cursor.studentsPage.error();
-    const status = httpStatusOf(failure);
-    if (status !== null && (status === 0 || status === 408 || status >= 500)) {
+    if (isTransientCourseCreditsFailure(failure)) {
       this.cursor.retryStudents();
     }
   }
