@@ -14596,7 +14596,7 @@
         "ACTIVE": "Active",
         "PENDING_EMAIL": "Pending email",
         "PENDING_COURSE": "Pending course",
-        "DEACTIVATED": "Deactivated"
+        "DEACTIVATED": "Inactive"
       },
       "menu": {
         "profile": "View profile",

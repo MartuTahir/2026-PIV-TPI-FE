@@ -14596,7 +14596,7 @@
         "ACTIVE": "Activo",
         "PENDING_EMAIL": "Pendiente de email",
         "PENDING_COURSE": "Pendiente de curso",
-        "DEACTIVATED": "Desactivado"
+        "DEACTIVATED": "Inactivo"
       },
       "menu": {
         "profile": "Ver perfil",
