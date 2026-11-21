@@ -47,6 +47,9 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
 /** The functions a course may override. */
 export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => !fn.platformOnly);
 
+/** Functions configured as a failover chain (principal + backups) rather than a single model. */
+export const CHAIN_FUNCTIONS: readonly LlmFunction[] = ['TUTOR', 'CODE_AGENT'];
+
 /**
  * A platform function without a model answers 409 on `GET /llm/model-assignments/{function}`: its
  * card shows it empty. Any other failure (403, 5xx, network) is a real load error.

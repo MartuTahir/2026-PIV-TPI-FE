@@ -216,6 +216,8 @@ export class LlmFunctionsPanelComponent {
   readonly scope = input.required<LlmScope>();
   readonly functionFilter = input<LlmFunction | null>(null);
   readonly inlineModelEditor = input(false);
+  /** Forwarded to chain cards on the function page to render the summary + drawer flow. */
+  readonly modelSummary = input(false);
   /**
    * The mode policies when the host screen already read them (the function screen does): the panel
    * then reads none. `undefined` means nobody hands them over and the panel reads its own.
