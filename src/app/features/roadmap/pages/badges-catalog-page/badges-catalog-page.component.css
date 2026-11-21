@@ -42,6 +42,13 @@
   min-width: 6.5rem;
 }
 
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
 .catalog-loading {
   display: flex;
   justify-content: center;
@@ -213,8 +220,16 @@
 
 /* Cards of the modal where the teacher picks which suggested badges to create. */
 .catalog-stats {
+  /* Anchor of the info button, laid over the header at the end of the title. */
+  position: relative;
   display: block;
   margin-top: var(--space-5);
+}
+
+.stats-hint {
+  position: absolute;
+  margin-left: var(--space-1);
+  visibility: hidden;
 }
 
 .suggested-tools {
@@ -407,10 +422,4 @@
 .detail-text {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-/* The kit stretches the title over the row, which sends the help to the far end: let the title
-   take only its own width so the help sits right beside it (the chevron keeps its own corner). */
-.catalog-stats ::ng-deep .title {
-  flex: 0 1 auto;
 }
