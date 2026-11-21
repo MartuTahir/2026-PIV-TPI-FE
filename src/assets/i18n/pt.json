@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviewSession": {
+      "label": "Sessão de revisão no aplicativo de desktop",
+      "expires": "Revisão aberta · vence em {{ time }}",
+      "warning": "A revisão vence em {{ minutes }} min. Abra o pacote de entrega para estendê-la.",
+      "extend": "Estender 1 h",
+      "extended": "Revisão estendida.",
+      "extendAction": "estender a revisão",
+      "extendErrorTitle": "Não foi possível estender a revisão",
+      "extendFailed": "A revisão continua com o tempo que restava. Tente novamente na barra da sessão.",
+      "max": "Máximo atingido",
+      "warningNoExtend": "A revisão vence em {{ minutes }} min e não pode mais ser estendida."
+    },
     "reviews": {
       "failed": "Não foi possível carregar a revisão publicada",
       "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
@@ -2386,11 +2398,7 @@
       "title": "Pacote de entrega",
       "commit": "Commit da entrega",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Testes",
       "testsSummary": "{{ passed }} de {{ total }} testes",
-      "failed": "Reprovados",
-      "skipped": "Ignorados",
-      "testsNote": "Mostramos só o resumo que a entrega informa: os testes não são executados daqui.",
       "summaryFallback": "Detalhes da entrega congelada",
       "desktopSummary": "Revisão no app de desktop",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Revisão no app de desktop",
         "action": "Ver no app de desktop",
         "actionHint": "Abre a entrega no app de desktop com um código de uso único. A revisão não abre no navegador.",
-        "entryHint": "Abra esta entrega no app de desktop com um código de revisão e o comando para iniciar o modo de revisão.",
         "actionInSentence": "Abrir a revisão",
         "preparing": "Preparando a revisão...",
         "preparingHint": "Estamos gerando o código para abrir a entrega no modo de revisão do app.",
-        "readyBody": "Tentamos abrir o app de desktop. Se não abriu, use “Abrir Desktop” com o código ou execute o comando abaixo.",
+        "readyBody": "Abrimos o app com o link. Se não abriu, execute o comando abaixo: ele vai pedir o código e o ticket.",
         "codeLabel": "Código de revisão",
         "copy": "Copiar o código",
         "copied": "Código copiado",
@@ -2417,14 +2424,15 @@
         "open": "Abrir Desktop",
         "download": "Baixar a entrega",
         "helpTitle": "Comando para iniciar o app",
-        "helpHint": "Execute o comando do seu sistema: ele baixa o app Desktop e abre esta revisão com o código já carregado.",
+        "helpHint": "Execute o comando do seu sistema: baixa o app Desktop e abre esta revisão. Ele pede o código acima e o ticket abaixo.",
         "helpUnavailable": "O iniciador do app ainda não foi publicado. Enquanto isso, você pode revisar a entrega neste painel.",
         "regenerate": "Gerar outro código",
         "expiredTitle": "O código expirou",
         "expiredBody": "Gere outro código para abrir a revisão de novo.",
         "errorTitle": "Não foi possível preparar a revisão",
         "announcementReady": "Código de revisão pronto.",
-        "announcementExpired": "O código de revisão expirou."
+        "announcementExpired": "O código de revisão expirou.",
+        "ticketLabel": "Ticket de revisão"
       },
       "errors": {
         "generic": "Tente de novo em alguns minutos."

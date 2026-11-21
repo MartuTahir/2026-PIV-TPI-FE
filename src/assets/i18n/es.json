@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver en la cola de revisión",
+    "reviewSession": {
+      "label": "Sesión de revisión en la app de escritorio",
+      "expires": "Revisión abierta · vence en {{ time }}",
+      "warning": "La revisión vence en {{ minutes }} min. Abrí el paquete de entrega para extenderla.",
+      "extend": "Extender 1 h",
+      "extended": "Revisión extendida.",
+      "extendAction": "extender la revisión",
+      "extendErrorTitle": "No pudimos extender la revisión",
+      "extendFailed": "La revisión sigue con el tiempo que le quedaba. Reintentá desde la barra de sesión.",
+      "max": "Máximo alcanzado",
+      "warningNoExtend": "La revisión vence en {{ minutes }} min y ya no se puede extender."
+    },
     "reviews": {
       "failed": "No pudimos cargar la revisión publicada",
       "failedBody": "La nota y el resultado siguen disponibles. Reintentá en unos instantes."
@@ -2386,11 +2398,7 @@
       "title": "Paquete de entrega",
       "commit": "Commit de la entrega",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Pruebas",
       "testsSummary": "{{ passed }} de {{ total }} pruebas",
-      "failed": "Fallidas",
-      "skipped": "Omitidas",
-      "testsNote": "Solo mostramos el resumen que informa la entrega: las pruebas no se ejecutan desde acá.",
       "summaryFallback": "Detalle de la entrega congelada",
       "desktopSummary": "Revisión en la app de escritorio",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Revisión en la app de escritorio",
         "action": "Ver en la app de escritorio",
         "actionHint": "Abre la entrega en la app de escritorio con un código de un solo uso. La revisión no se abre en el navegador.",
-        "entryHint": "Abre esta entrega en la app de escritorio con un código de revisión y el comando para iniciar el modo de revisión.",
         "actionInSentence": "Abrir la revisión",
         "preparing": "Preparando la revisión...",
         "preparingHint": "Estamos generando el código para abrir la entrega en el modo de revisión de la app.",
-        "readyBody": "Intentamos abrir la app de escritorio. Si no se abrió, usá «Abrir Desktop» con el código o ejecutá el comando de abajo.",
+        "readyBody": "Abrimos la app con el link. Si no se abrió, ejecutá el comando de abajo: te va a pedir el código y el ticket.",
         "codeLabel": "Código de revisión",
         "copy": "Copiar el código",
         "copied": "Código copiado",
@@ -2417,14 +2424,15 @@
         "open": "Abrir Desktop",
         "download": "Descargar la entrega",
         "helpTitle": "Comando para iniciar la app",
-        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión con el código ya cargado.",
+        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión. Te va a pedir el código de arriba y el ticket de acá abajo.",
         "helpUnavailable": "El lanzador de la app todavía no está publicado. Mientras tanto, podés revisar la entrega desde este panel.",
         "regenerate": "Generar otro código",
         "expiredTitle": "El código venció",
         "expiredBody": "Generá otro código para volver a abrir la revisión.",
         "errorTitle": "No pudimos preparar la revisión",
         "announcementReady": "Código de revisión listo.",
-        "announcementExpired": "El código de revisión venció."
+        "announcementExpired": "El código de revisión venció.",
+        "ticketLabel": "Ticket de revisión"
       },
       "errors": {
         "generic": "Volvé a intentarlo en unos minutos."

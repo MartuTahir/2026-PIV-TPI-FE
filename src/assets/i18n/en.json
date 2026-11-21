@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "See in the review queue",
+    "reviewSession": {
+      "label": "Desktop app review session",
+      "expires": "Review open · expires in {{ time }}",
+      "warning": "The review expires in {{ minutes }} min. Open the delivery package to extend it.",
+      "extend": "Extend 1 h",
+      "extended": "Review extended.",
+      "extendAction": "extend the review",
+      "extendErrorTitle": "We could not extend the review",
+      "extendFailed": "The review keeps the time it had left. Try again from the session bar.",
+      "max": "Maximum reached",
+      "warningNoExtend": "The review expires in {{ minutes }} min and can no longer be extended."
+    },
     "reviews": {
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."
@@ -2386,11 +2398,7 @@
       "title": "Delivery package",
       "commit": "Submission commit",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Tests",
       "testsSummary": "{{ passed }} of {{ total }} tests",
-      "failed": "Failed",
-      "skipped": "Skipped",
-      "testsNote": "Only the summary the submission reports is shown: the tests are not run from here.",
       "summaryFallback": "Frozen submission details",
       "desktopSummary": "Review in the desktop app",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Review in the desktop app",
         "action": "View in the desktop app",
         "actionHint": "Opens the submission in the desktop app with a one-time code. The review never opens in the browser.",
-        "entryHint": "Open this submission in the desktop app with a review code and the command to start reviewer mode.",
         "actionInSentence": "Open the review",
         "preparing": "Preparing the review...",
         "preparingHint": "We are generating the code that opens the submission in the app's reviewer mode.",
-        "readyBody": "We tried to open the desktop app. If it did not open, use “Open Desktop” with the code or run the command below.",
+        "readyBody": "We opened the app with the link. If it did not open, run the command below: it will ask for the code and the ticket.",
         "codeLabel": "Review code",
         "copy": "Copy the code",
         "copied": "Code copied",
@@ -2417,14 +2424,15 @@
         "open": "Open Desktop",
         "download": "Download the submission",
         "helpTitle": "Command to start the app",
-        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review with the code already loaded.",
+        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review. It asks for the code above and the ticket below.",
         "helpUnavailable": "The app launcher is not published yet. You can still review the submission from this panel.",
         "regenerate": "Generate another code",
         "expiredTitle": "The code expired",
         "expiredBody": "Generate another code to open the review again.",
         "errorTitle": "We couldn't prepare the review",
         "announcementReady": "Review code ready.",
-        "announcementExpired": "The review code expired."
+        "announcementExpired": "The review code expired.",
+        "ticketLabel": "Review ticket"
       },
       "errors": {
         "generic": "Try again in a few minutes."
