@@ -29447,6 +29447,8 @@
     "coinsBoostApplied": "El boost se aplicó a las monedas que ganaste."
   },
   "worldMinimap": {
+    "open": "Abrir minimapa",
+    "close": "Cerrar minimapa",
     "title": "Minimapa",
     "label": "Mapa de los alrededores y puntos de interés",
     "help": "La flecha blanca indica tu posición y orientación. La línea amarilla muestra la ruta al objetivo. Arrastrá para explorar, usá las flechas del teclado para desplazar la vista, + y - para cambiar el zoom e Inicio para volver a centrar. Podés ir a los puntos desde la lista de nodos.",

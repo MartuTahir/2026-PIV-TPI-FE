@@ -961,7 +961,6 @@ export class World3dService {
   private interactionMarker: InteractionMarker | null = null;
   private interactionTarget: WorldInteractionTarget | null = null;
   private readonly interactionBuildings = new Map<string, THREE.Object3D>();
-  private minimapRouteCache: { key: string; from: string; route: GroundPoint[] } | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -4098,35 +4097,8 @@ export class World3dService {
       ? `${layout.attachments.some(a => a.attachmentId === target.nodeId) ? 'content' : 'tower'}:${target.nodeId}`
       : null;
     const active = ctl.remainingRoute();
-    let route: GroundPoint[] = active.length ? [player, ...active] : [];
-    if (!active.length && target?.status === 'ready' && this.callbacks?.isOpenNode(target.nodeId)) {
-      const goal = this.nodeSpot(target.nodeId);
-      if (goal) {
-        const cacheKey = `${target.nodeId}:${ctl.hexAt(goal.x, goal.z)}`;
-        const from = ctl.hexAt(player.x, player.z);
-        const cached = this.minimapRouteCache;
-        let nearest = 0,
-          distance = Infinity;
-        if (cached?.key === cacheKey)
-          cached.route.forEach((p, i) => {
-            const d = Math.hypot(player.x - p.x, player.z - p.z);
-            if (d < distance) {
-              distance = d;
-              nearest = i;
-            }
-          });
-        if (
-          cached?.key !== cacheKey ||
-          (cached.route.length ? distance > this.sx * 2 : cached.from !== from)
-        ) {
-          const path = this.movementPath(goal.x, goal.z);
-          this.minimapRouteCache = { key: cacheKey, from, route: path ? [player, ...path] : [] };
-          nearest = 0;
-        }
-        const path = this.minimapRouteCache?.route ?? [];
-        if (path.length) route = [player, ...path.slice(nearest)];
-      }
-    }
+    // Observe the route already owned by the character. A radar refresh must never run A*.
+    const route: GroundPoint[] = active.length ? [player, ...active] : [];
     return { player, sx: this.sx, sz: this.sz, points, route, targetId };
   }
 
@@ -7888,7 +7860,6 @@ export class World3dService {
     this.interactionMarker = null;
     this.interactionTarget = null;
     this.interactionBuildings.clear();
-    this.minimapRouteCache = null;
 
     this.scene.clear();
     this.tabletopBg?.dispose();

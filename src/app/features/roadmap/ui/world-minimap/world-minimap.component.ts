@@ -4,7 +4,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   NgZone,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -28,6 +30,8 @@ export class WorldMinimapComponent implements AfterViewInit {
   readonly layout = input.required<WorldLayout>();
   readonly readFrame = input.required<() => WorldMinimapSnapshot | null>();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('map');
+  private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly zone = inject(NgZone);
   private readonly destroy = inject(DestroyRef);
@@ -37,6 +41,7 @@ export class WorldMinimapComponent implements AfterViewInit {
   private timer: ReturnType<typeof setInterval> | null = null;
   private pointsSignature = '';
   private dragging: { id: number; x: number; y: number } | null = null;
+  protected readonly expanded = signal(false);
   protected readonly points = signal<readonly MinimapPoint[]>([]);
   protected readonly labels = computed(() => this.points().map(p => this.pointLabel(p)));
   protected readonly colors = {
@@ -47,15 +52,47 @@ export class WorldMinimapComponent implements AfterViewInit {
   };
 
   ngAfterViewInit(): void {
-    this.zone.runOutsideAngular(() => {
-      this.paint();
-      this.timer = setInterval(() => this.paint(), 100);
-    });
+    const document = this.canvas().nativeElement.ownerDocument;
+    const visibility = (): void => {
+      if (document.hidden) this.stop();
+      else this.start();
+    };
+    document.addEventListener('visibilitychange', visibility);
     this.destroy.onDestroy(() => {
-      if (this.timer) clearInterval(this.timer);
+      document.removeEventListener('visibilitychange', visibility);
+      this.stop();
       this.renderer?.dispose();
       this.renderer = null;
     });
+  }
+
+  protected toggle(): void {
+    this.expanded.update(value => !value);
+    if (this.expanded()) afterNextRender(() => this.start(), { injector: this.injector });
+    else this.stop();
+  }
+
+  protected close(event: Event): void {
+    if (!this.expanded()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.expanded.set(false);
+    this.stop();
+    this.toggleButton().nativeElement.focus();
+  }
+
+  private start(): void {
+    if (!this.expanded() || this.timer || this.canvas().nativeElement.ownerDocument.hidden) return;
+    this.zone.runOutsideAngular(() => {
+      this.paint();
+      this.timer = setInterval(() => this.paint(), 200);
+    });
+  }
+
+  private stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.dragging = null;
   }
 
   private paint(): void {

@@ -29447,6 +29447,8 @@
     "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
   "worldMinimap": {
+    "open": "Open minimap",
+    "close": "Close minimap",
     "title": "Minimap",
     "label": "Nearby map and points of interest",
     "help": "The white arrow shows your position and heading. The yellow line shows the route to your objective. Drag or use the arrow keys to explore, + and - to zoom, and Home to recenter. Use the node list to travel to points of interest.",

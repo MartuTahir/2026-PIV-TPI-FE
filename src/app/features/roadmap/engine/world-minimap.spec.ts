@@ -28,6 +28,7 @@ interface Internals {
   callbacks: { isOpenNode(id: string): boolean };
   npcs: { spot: WorldLayout['npcs'][number]; ctl: { root: THREE.Group } }[];
   guideTarget: { nodeId: string; status: 'ready' | 'blocked' } | null;
+  movementPath(x: number, z: number): { x: number; z: number }[] | null;
   minimapSnapshot?: () => Snapshot | null;
 }
 
@@ -92,6 +93,7 @@ describe('world minimap snapshot', () => {
         { spot: { ...layout.npcs[0], moduleId: '__hidden' }, ctl: { root: hidden } },
       ];
       state.guideTarget = { nodeId: 'n0', status: 'ready' };
+      const pathfinding = vi.spyOn(state, 'movementPath');
       expect(typeof state.minimapSnapshot).toBe('function');
       const snapshot = state.minimapSnapshot!()!;
       expect(snapshot.player.heading).toBeCloseTo(Math.PI / 2);
@@ -103,11 +105,24 @@ describe('world minimap snapshot', () => {
         locked: true,
         title: '',
       });
-      expect(snapshot.route.length).toBeGreaterThan(1);
-      expect(snapshot.route.every(p => !insideAny(p, state.colliders, 0.49))).toBe(true);
+      expect(snapshot.route).toHaveLength(0);
+      // The radar observes navigation; it must never search paths on the rendering thread.
+      for (const road of layout.roads.slice(0, 12)) {
+        controller.char.position.set(2 * (road.q + road.r / 2), 0, Math.sqrt(3) * road.r);
+        state.minimapSnapshot!();
+      }
+      expect(pathfinding).not.toHaveBeenCalled();
+      const route = layout.roads
+        .slice(0, 3)
+        .map(p => ({ x: 2 * (p.q + p.r / 2), z: Math.sqrt(3) * p.r }))
+        .filter(p => !insideAny(p, state.colliders, 0.49));
+      controller.setRoute(route);
+      expect(state.minimapSnapshot!()!.route.slice(1)).toEqual(route);
+      expect(controller.remainingRoute()).toEqual(route);
       visible.position.x = 7;
       expect(state.minimapSnapshot!()!.points.find(p => p.id === 'npc:__guide')?.x).toBe(7);
       state.guideTarget = { nodeId: 'n1', status: 'blocked' };
+      controller.clearTarget();
       expect(state.minimapSnapshot!()!.route).toHaveLength(0);
       controller.clearTarget();
     },

@@ -1,4 +1,25 @@
-<section class="radar" [attr.aria-label]="'worldMinimap.title' | t">
+<button
+  #toggleButton
+  type="button"
+  genericIconButton
+  class="radar-toggle"
+  [attr.aria-label]="(expanded() ? 'worldMinimap.close' : 'worldMinimap.open') | t"
+  [attr.title]="(expanded() ? 'worldMinimap.close' : 'worldMinimap.open') | t"
+  [attr.aria-expanded]="expanded()"
+  aria-controls="world-minimap-panel"
+  (click)="toggle()"
+  (keydown.escape)="close($event)"
+>
+  <generic-icon [name]="expanded() ? 'close' : 'map'" [size]="22" />
+</button>
+<section
+  id="world-minimap-panel"
+  class="radar"
+  tabindex="-1"
+  [hidden]="!expanded()"
+  [attr.aria-label]="'worldMinimap.title' | t"
+  (keydown.escape)="close($event)"
+>
   <header class="radar-header">
     <strong>{{ 'worldMinimap.title' | t }}</strong>
     <span class="radar-north" aria-hidden="true">N</span>

@@ -1,21 +1,39 @@
 :host {
   position: absolute;
   right: var(--space-3);
-  bottom: calc(var(--assistant-chat-reserve) + var(--space-3));
+  top: var(--hex-panel-top);
   z-index: 10;
   width: clamp(19rem, 27vw, 26rem);
   max-width: calc(100% - var(--space-6));
+  max-height: calc(100% - var(--hex-panel-top) - var(--space-3));
   font-family: var(--font-ui);
   font-size: var(--fs-small);
   color: var(--tpi-text);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: end;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.radar-toggle {
+  width: calc(var(--space-6) * 2);
+  height: calc(var(--space-6) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
 }
 
 .radar {
-  overflow: hidden;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
   border: 2px solid var(--tpi-text-secondary);
   border-radius: clamp(var(--space-3), var(--radius-card), var(--space-4));
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
+  pointer-events: auto;
 }
 
 .radar-header {
