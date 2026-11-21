@@ -1,0 +1,356 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericInput,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
+
+import { userErrorMessage } from '../../../../core/http';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseAiUnsavedChangesRegistry } from '../../data-access/course-ai-unsaved-changes.guard';
+import {
+  NotebookAnswerKey,
+  NotebookCourseSettings,
+  NotebookResetPeriod,
+} from '../../data-access/notebook-course-settings.models';
+import { NotebookCourseSettingsService } from '../../data-access/notebook-course-settings.service';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
+import {
+  CourseAiSection,
+  CourseAiSectionNavComponent,
+} from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import {
+  NotebookCourseDraft,
+  NotebookDraftField,
+  ceilingOf,
+  changeOf,
+  draftOf,
+  firstDayOf,
+  invalidFields,
+} from './notebook-course-draft';
+
+type Status = 'loading' | 'ready' | 'error';
+const PERIODS: readonly NotebookResetPeriod[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
+const LAST_MONTH_DAY = 28;
+const WEEK_DAYS = 7;
+
+/**
+ * Course AI → Cuaderno: what the teacher sets of the student notebook in the course. With the
+ * institution key the values stay under its ceilings and the price is the institution's; with the
+ * teacher's own key there are no ceilings (only the upload limit) and the teacher sets the price.
+ */
+@Component({
+  selector: 'app-cohort-ai-notebook-page',
+  imports: [
+    CourseAiHeaderComponent,
+    CourseAiSectionNavComponent,
+    ErrorStateComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericInput,
+    GenericSegmented,
+    GenericSelect,
+    GenericSkeleton,
+    GenericSwitch,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './cohort-ai-notebook-page.component.html',
+  styleUrl: './cohort-ai-notebook-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-fit-viewport': '' },
+})
+export class CohortAiNotebookPageComponent {
+  private readonly cohort = inject(CohortContextFacade);
+  private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly api = inject(NotebookCourseSettingsService);
+  private readonly models = inject(FunctionModelsService);
+  private readonly leaveRegistry = inject(CourseAiUnsavedChangesRegistry);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly section = this.route.snapshot.data['section'] as CourseAiSection;
+  protected readonly cohortId = computed(() => this.cohort.cohort()?.id);
+
+  protected readonly status = signal<Status>('loading');
+  protected readonly settings = signal<NotebookCourseSettings | null>(null);
+  protected readonly draft = signal<NotebookCourseDraft | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  /** The teacher picked "Mi key" while the course answers with the institution key. */
+  protected readonly wantsOwnKey = signal(false);
+  protected readonly confirmInstitutionKey = signal(false);
+  protected readonly confirmReset = signal(false);
+  protected readonly confirmLeave = signal(false);
+  private leaveDecision: ((allow: boolean) => void) | null = null;
+
+  protected readonly keyOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'INSTITUTION', label: this.i18n.t('courseNotebookSettings.key.institution') },
+    { value: 'TEACHER', label: this.i18n.t('courseNotebookSettings.key.own') },
+  ]);
+  protected readonly periodOptions = computed<GenericSegmentedOption[]>(() =>
+    PERIODS.map(value => ({
+      value,
+      label: this.i18n.t('courseNotebookSettings.period.' + value),
+    })),
+  );
+  protected readonly dayOptions = computed<GenericSelectOption[]>(() => {
+    const period = this.draft()?.period;
+    if (period === 'WEEKLY') {
+      return Array.from({ length: WEEK_DAYS }, (_, i) => ({
+        value: String(i + 1),
+        label: this.i18n.t('courseNotebookSettings.weekDay.' + (i + 1)),
+      }));
+    }
+    const days = Array.from({ length: LAST_MONTH_DAY }, (_, i) => ({
+      value: String(i + 1),
+      label: this.i18n.t('courseNotebookSettings.monthDay', { day: i + 1 }),
+    }));
+    return [...days, { value: '0', label: this.i18n.t('courseNotebookSettings.lastDay') }];
+  });
+
+  /** What the key segmented shows: the real key, or "Mi key" while the teacher is choosing it. */
+  protected readonly shownKey = computed<NotebookAnswerKey>(() =>
+    this.wantsOwnKey() ? 'TEACHER' : (this.settings()?.answersWith ?? 'INSTITUTION'),
+  );
+  protected readonly ownKey = computed(() => this.settings()?.ceilingsApply === false);
+  protected readonly invalid = computed<readonly NotebookDraftField[]>(() => {
+    const settings = this.settings();
+    const draft = this.draft();
+    return settings && draft ? invalidFields(settings, draft) : [];
+  });
+  protected readonly dirty = computed(() => {
+    const settings = this.settings();
+    const draft = this.draft();
+    return !!settings && !!draft && JSON.stringify(draftOf(settings)) !== JSON.stringify(draft);
+  });
+  /** True when the course already set something of its own. */
+  protected readonly hasOwnValues = computed(() => !!this.settings()?.updatedAt);
+
+  constructor() {
+    effect(() => {
+      const id = this.cohortId();
+      if (id) untracked(() => this.load(id));
+    });
+    this.leaveRegistry.register(this);
+    this.destroyRef.onDestroy(() => {
+      this.leaveRegistry.unregister(this);
+      this.leaveDecision?.(false);
+    });
+  }
+
+  protected load(id: string): void {
+    this.status.set('loading');
+    this.api
+      .get(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => this.show(settings),
+        error: (err: unknown) => {
+          this.error.set(userErrorMessage(err, this.i18n));
+          this.status.set('error');
+        },
+      });
+  }
+
+  private show(settings: NotebookCourseSettings): void {
+    this.settings.set(settings);
+    this.draft.set(draftOf(settings));
+    this.wantsOwnKey.set(false);
+    this.error.set(null);
+    this.status.set('ready');
+  }
+
+  protected update<K extends keyof NotebookCourseDraft>(
+    key: K,
+    value: NotebookCourseDraft[K],
+  ): void {
+    this.draft.update(draft => (draft ? { ...draft, [key]: value } : draft));
+  }
+
+  protected pickPeriod(value: string): void {
+    const period = value as NotebookResetPeriod;
+    const settings = this.settings();
+    this.draft.update(draft => {
+      if (!draft || !settings || draft.period === period) return draft;
+      // A limit thought for another period does not carry over: it takes this period's default.
+      const limit = settings.defaults.interactionLimits[period];
+      return { ...draft, period, day: firstDayOf(period), limit: String(limit) };
+    });
+  }
+
+  protected pickKey(value: string): void {
+    const settings = this.settings();
+    if (!settings) return;
+    if (value === 'INSTITUTION' && settings.answersWith === 'TEACHER') {
+      this.confirmInstitutionKey.set(true);
+      return;
+    }
+    this.wantsOwnKey.set(value === 'TEACHER' && settings.answersWith === 'INSTITUTION');
+  }
+
+  /** Stops answering with the teacher key: the personal key of use agent is turned off. */
+  protected useInstitutionKey(): void {
+    const id = this.cohortId();
+    if (!id) return;
+    this.saving.set(true);
+    this.models
+      .deactivatePersonalKey(id, 'agent')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.load(id);
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.error.set(userErrorMessage(err, this.i18n));
+        },
+      });
+  }
+
+  protected save(): void {
+    const id = this.cohortId();
+    const settings = this.settings();
+    const draft = this.draft();
+    if (!id || !settings || !draft || this.invalid().length > 0) return;
+    this.saving.set(true);
+    this.error.set(null);
+    this.api
+      .save(id, changeOf(settings, draft))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.saving.set(false);
+          this.show(saved);
+          this.toast.success(this.i18n.t('courseNotebookSettings.saved'));
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.error.set(userErrorMessage(err, this.i18n));
+        },
+      });
+  }
+
+  protected discard(): void {
+    const settings = this.settings();
+    if (settings) this.draft.set(draftOf(settings));
+  }
+
+  protected resetToInstitution(): void {
+    const id = this.cohortId();
+    if (!id) return;
+    this.saving.set(true);
+    this.api
+      .reset(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.load(id);
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.error.set(userErrorMessage(err, this.i18n));
+        },
+      });
+  }
+
+  /** Ceiling shown next to a field, or null without one. */
+  protected ceiling(field: 'limit' | 'files' | 'mb'): number | null {
+    const settings = this.settings();
+    const draft = this.draft();
+    return settings && draft ? ceilingOf(settings, field, draft.period) : null;
+  }
+
+  /** Error text of a field, or '' when it is valid. */
+  protected fieldError(field: NotebookDraftField): string {
+    if (!this.invalid().includes(field)) return '';
+    const top =
+      field === 'limit' || field === 'files' || field === 'mb' ? this.ceiling(field) : null;
+    return top === null
+      ? this.i18n.t('courseNotebookSettings.errors.' + field)
+      : this.i18n.t('courseNotebookSettings.errors.range', { max: top });
+  }
+
+  /** "Propio del curso" when the course set a limit different from the institution's. */
+  protected ownLimit(): boolean {
+    const settings = this.settings();
+    return settings?.interactionLimit !== null && settings?.interactionLimit !== undefined;
+  }
+
+  /** "Institución: 10 · máximo 50", or "Referencia de la institución: …" with the teacher key. */
+  protected hint(field: 'limit' | 'files' | 'mb'): string {
+    const settings = this.settings();
+    const draft = this.draft();
+    if (!settings || !draft) return '';
+    const inst = settings.defaults;
+    const value =
+      field === 'limit'
+        ? inst.interactionLimits[draft.period]
+        : field === 'files'
+          ? (inst.maxFiles ?? 0)
+          : (inst.maxFileMb ?? 0);
+    const max =
+      field === 'limit'
+        ? settings.ceilings.interactionLimits[draft.period]
+        : field === 'files'
+          ? settings.ceilings.maxFiles
+          : settings.ceilings.maxFileMb;
+    const key = settings.ceilingsApply ? 'hintInstitution' : 'hintReference';
+    return this.i18n.t('courseNotebookSettings.' + key, { value, max });
+  }
+
+  /** "lunes 08:30", "mañana 08:30", "el día 15 a las 08:30". */
+  protected nextReset(): string {
+    const draft = this.draft();
+    if (!draft) return '';
+    const time = `${draft.hour.padStart(2, '0')}:${draft.minute.padStart(2, '0')}`;
+    if (draft.period === 'DAILY')
+      return this.i18n.t('courseNotebookSettings.preview.daily', { time });
+    const day = this.dayOptions().find(option => option.value === draft.day)?.label ?? '';
+    return this.i18n.t('courseNotebookSettings.preview.onDay', { day, time });
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty()) return true;
+    this.confirmLeave.set(true);
+    return new Promise<boolean>(resolve => (this.leaveDecision = resolve));
+  }
+
+  protected decideLeave(allow: boolean): void {
+    this.confirmLeave.set(false);
+    const resolve = this.leaveDecision;
+    this.leaveDecision = null;
+    resolve?.(allow);
+  }
+}
