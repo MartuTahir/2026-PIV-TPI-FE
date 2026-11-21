@@ -32,6 +32,10 @@
           }
         }
       </ul>
+    } @else if (principalModelInfo()) {
+      <p class="muted summary-no-backups">
+        {{ 'admin.llm.functionPage.modelsDrawer.noBackups' | t: { max: maxBackups } }}
+      </p>
     }
   </section>
 } @else if (!inlineModelEditor()) {

@@ -18471,7 +18471,6 @@
           "oneCustom": "{{ general }} cursos com a configuração geral · 1 personalizado"
         },
         "coursesCard": {
-          "description": "Cada curso usa a configuração geral, a menos que você a personalize.",
           "searchPlaceholder": "Buscar curso"
         },
         "columns": {
@@ -18508,7 +18507,8 @@
           "backups": "Reservas",
           "backupsHelp": "São usados nesta ordem se o anterior falhar ou esgotar a cota.",
           "firstBackup": "Primeira reserva",
-          "secondBackup": "Segunda reserva"
+          "secondBackup": "Segunda reserva",
+          "noBackups": "Sem modelos de reserva atribuídos (0 de {{ max }})"
         },
         "customizeDrawer": {
           "effectiveTitle": "Data de aplicação",
@@ -18537,7 +18537,6 @@
         },
         "historyTable": {
           "title": "Alterações",
-          "description": "Quem alterou a credencial e quando.",
           "columns": {
             "date": "Data",
             "change": "Alteração",

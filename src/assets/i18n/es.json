@@ -18471,7 +18471,6 @@
           "oneCustom": "{{ general }} cursos con la configuración general · 1 personalizado"
         },
         "coursesCard": {
-          "description": "Cada curso usa la configuración general salvo que la personalices.",
           "searchPlaceholder": "Buscar curso"
         },
         "columns": {
@@ -18508,7 +18507,8 @@
           "backups": "Respaldos",
           "backupsHelp": "Se usan en este orden si el anterior falla o agota cuota.",
           "firstBackup": "Primer respaldo",
-          "secondBackup": "Segundo respaldo"
+          "secondBackup": "Segundo respaldo",
+          "noBackups": "Sin respaldos asignados (0 de {{ max }})"
         },
         "customizeDrawer": {
           "effectiveTitle": "Fecha de aplicación",
@@ -18537,7 +18537,6 @@
         },
         "historyTable": {
           "title": "Cambios",
-          "description": "Quién cambió la credencial y cuándo.",
           "columns": {
             "date": "Fecha",
             "change": "Cambio",

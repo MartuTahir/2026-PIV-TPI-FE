@@ -18471,7 +18471,6 @@
           "oneCustom": "{{ general }} courses with general settings · 1 customized"
         },
         "coursesCard": {
-          "description": "Each course uses the general settings unless you customize it.",
           "searchPlaceholder": "Search course"
         },
         "columns": {
@@ -18508,7 +18507,8 @@
           "backups": "Backups",
           "backupsHelp": "They are used in this order if the previous one fails or runs out of quota.",
           "firstBackup": "First backup",
-          "secondBackup": "Second backup"
+          "secondBackup": "Second backup",
+          "noBackups": "No backups assigned (0 of {{ max }})"
         },
         "customizeDrawer": {
           "effectiveTitle": "Effective date",
@@ -18537,7 +18537,6 @@
         },
         "historyTable": {
           "title": "Changes",
-          "description": "Who changed the credential and when.",
           "columns": {
             "date": "Date",
             "change": "Change",

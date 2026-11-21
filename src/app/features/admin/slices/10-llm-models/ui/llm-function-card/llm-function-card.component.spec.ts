@@ -1605,6 +1605,18 @@ describe('LlmFunctionCardComponent', () => {
       expect(document.body.textContent).toContain(DRAWER_SUBTITLE);
     });
 
+    it('saysTheBackupsAreUnassignedWhenOnlyThePrincipalIsSet', () => {
+      const host = render('CODE_AGENT', {
+        modelSummary: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      });
+
+      expect(host.querySelectorAll('.summary-backup-line').length).toBe(0);
+      expect(host.querySelector('.summary-no-backups')?.textContent?.trim()).toBe(
+        'Sin respaldos asignados (0 de 2)',
+      );
+    });
+
     it('rendersCodeAgentSummaryAndOpensDrawerWithModelsSubtitle', () => {
       const host = render('CODE_AGENT', {
         modelSummary: true,
