@@ -10,7 +10,7 @@ import {
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { MAX_IMPORT_SIZE_BYTES, ImportRow } from '../../data-access/import/parse-import';
-import { ImportDrawerComponent } from './import-drawer.component';
+import { ImportModalComponent } from './import-modal.component';
 
 const CLASSES = {
   'ej4.SumaTest': ['suma', 'sumaCero', 'sumaNegativos'],
@@ -41,9 +41,9 @@ const row = (over: object = {}): object => ({
   ...over,
 });
 
-describe('ImportDrawerComponent', () => {
-  let fixture: ComponentFixture<ImportDrawerComponent>;
-  let component: ImportDrawerComponent;
+describe('ImportModalComponent', () => {
+  let fixture: ComponentFixture<ImportModalComponent>;
+  let component: ImportModalComponent;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent ?? '';
@@ -68,10 +68,10 @@ describe('ImportDrawerComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [ImportDrawerComponent],
+      imports: [ImportModalComponent],
       providers: [provideFakeI18n(spanishSubset('autoGrading'))],
     });
-    fixture = TestBed.createComponent(ImportDrawerComponent);
+    fixture = TestBed.createComponent(ImportModalComponent);
     component = fixture.componentInstance;
   });
 
@@ -447,13 +447,13 @@ describe('ImportDrawerComponent', () => {
   });
 });
 
-describe('ImportDrawerComponent in English', () => {
+describe('ImportModalComponent in English', () => {
   it('shows the preview and the row errors in English, not in Spanish', async () => {
     TestBed.configureTestingModule({
-      imports: [ImportDrawerComponent],
+      imports: [ImportModalComponent],
       providers: [provideEnglishI18n()],
     });
-    const fixture = TestBed.createComponent(ImportDrawerComponent);
+    const fixture = TestBed.createComponent(ImportModalComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', []);
@@ -474,16 +474,16 @@ describe('ImportDrawerComponent in English', () => {
   });
 });
 
-describe('ImportDrawerComponent in Portuguese', () => {
-  let fixture: ComponentFixture<ImportDrawerComponent>;
+describe('ImportModalComponent in Portuguese', () => {
+  let fixture: ComponentFixture<ImportModalComponent>;
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [ImportDrawerComponent],
+      imports: [ImportModalComponent],
       providers: [providePortugueseI18n()],
     });
-    fixture = TestBed.createComponent(ImportDrawerComponent);
+    fixture = TestBed.createComponent(ImportModalComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', [EXISTING]);

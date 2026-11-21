@@ -2,7 +2,7 @@
   [size]="hasPreview() ? 'lg' : 'md'"
   [open]="open()"
   (openChange)="open.set($event)"
-  [title]="'autoGrading.listTools.importDrawer.title' | t"
+  [title]="'autoGrading.listTools.importModal.title' | t"
   [closeLabel]="'common.actions.close' | t"
 >
   <div class="import-body">
@@ -13,16 +13,16 @@
 
     @if (noFreeMethods()) {
       <generic-callout tone="warning" data-testid="import-no-free-methods">
-        {{ 'autoGrading.listTools.importDrawer.noFreeMethods' | t }}
+        {{ 'autoGrading.listTools.importModal.noFreeMethods' | t }}
       </generic-callout>
     }
 
     <div class="import-links">
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('json')">
-        {{ 'autoGrading.listTools.importDrawer.downloadJson' | t }}
+        {{ 'autoGrading.listTools.importModal.downloadJson' | t }}
       </generic-button>
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('csv')">
-        {{ 'autoGrading.listTools.importDrawer.downloadCsv' | t }}
+        {{ 'autoGrading.listTools.importModal.downloadCsv' | t }}
       </generic-button>
     </div>
 
@@ -37,16 +37,16 @@
     >
       <generic-icon class="import-dropzone-icon" name="upload" [size]="28" aria-hidden="true" />
       <div class="import-dropzone-text">
-        <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
+        <span>{{ 'autoGrading.listTools.importModal.dropzonePrompt' | t }}</span>
         <span class="import-formats">
-          {{ 'autoGrading.listTools.importDrawer.acceptedFormats' | t }}
+          {{ 'autoGrading.listTools.importModal.acceptedFormats' | t }}
         </span>
       </div>
       <generic-import-button
         variant="secondary"
         size="sm"
         [accept]="acceptedTypes"
-        [label]="'autoGrading.listTools.importDrawer.chooseFile' | t"
+        [label]="'autoGrading.listTools.importModal.chooseFile' | t"
         (filesSelected)="onFilesSelected($event)"
       />
     </div>
@@ -71,7 +71,7 @@
           [columns]="columns()"
           [rows]="tableRows()"
           rowKey="number"
-          [caption]="'autoGrading.listTools.importDrawer.title' | t"
+          [caption]="'autoGrading.listTools.importModal.title' | t"
           [compact]="true"
         />
       </div>
@@ -80,7 +80,7 @@
 
   <div footer class="import-actions">
     <generic-button data-testid="import-cancel" variant="secondary" (click)="onCancel()">
-      {{ 'autoGrading.listTools.importDrawer.cancel' | t }}
+      {{ 'autoGrading.listTools.importModal.cancel' | t }}
     </generic-button>
     <generic-button
       data-testid="import-confirm"

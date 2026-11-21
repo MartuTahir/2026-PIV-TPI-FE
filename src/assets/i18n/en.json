@@ -36754,7 +36754,7 @@
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Import tests from file",
         "help": "Load several tests at once from a file.",
         "downloadJson": "Download JSON template",

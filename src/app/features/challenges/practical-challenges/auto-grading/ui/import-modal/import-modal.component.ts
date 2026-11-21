@@ -48,7 +48,7 @@ type TemplateKind = 'json' | 'csv';
  * preview reads in the language of the app. The page applies the rows as one undoable step.
  */
 @Component({
-  selector: 'app-import-drawer',
+  selector: 'app-import-modal',
   standalone: true,
   imports: [
     GenericButton,
@@ -62,10 +62,10 @@ type TemplateKind = 'json' | 'csv';
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './import-drawer.component.html',
-  styleUrl: './import-drawer.component.css',
+  templateUrl: './import-modal.component.html',
+  styleUrl: './import-modal.component.css',
 })
-export class ImportDrawerComponent {
+export class ImportModalComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly open = model<boolean>(false);
@@ -121,7 +121,7 @@ export class ImportDrawerComponent {
     if (result === null || this.errorText() !== '' || result.rows.length === 0) {
       return '';
     }
-    const ready = this.i18n.t('autoGrading.listTools.importDrawer.summaryReady', {
+    const ready = this.i18n.t('autoGrading.listTools.importModal.summaryReady', {
       count: result.validCount,
       testLabel: this.testLabel(result.validCount),
       added: result.newCount,
@@ -129,7 +129,7 @@ export class ImportDrawerComponent {
     });
     const omitted =
       result.errorCount > 0
-        ? this.i18n.t('autoGrading.listTools.importDrawer.summaryOmitted', {
+        ? this.i18n.t('autoGrading.listTools.importModal.summaryOmitted', {
             count: result.errorCount,
           })
         : '';
@@ -142,12 +142,12 @@ export class ImportDrawerComponent {
     if (this.errorText() !== '' || updates === 0) {
       return '';
     }
-    return this.i18n.t('autoGrading.listTools.importDrawer.replaceWarning', {
+    return this.i18n.t('autoGrading.listTools.importModal.replaceWarning', {
       count: updates,
       testLabel: this.i18n.t(
         updates === 1
-          ? 'autoGrading.listTools.importDrawer.existingSingular'
-          : 'autoGrading.listTools.importDrawer.existingPlural',
+          ? 'autoGrading.listTools.importModal.existingSingular'
+          : 'autoGrading.listTools.importModal.existingPlural',
       ),
     });
   });
@@ -156,8 +156,8 @@ export class ImportDrawerComponent {
     this.i18n.lang();
     const count = this.validRows().length;
     return count === 0 || !this.canImport()
-      ? this.i18n.t('autoGrading.listTools.importDrawer.okButtonEmpty')
-      : this.i18n.t('autoGrading.listTools.importDrawer.okButton', {
+      ? this.i18n.t('autoGrading.listTools.importModal.okButtonEmpty')
+      : this.i18n.t('autoGrading.listTools.importModal.okButton', {
           count,
           testLabel: this.testLabel(count),
         });
@@ -165,7 +165,7 @@ export class ImportDrawerComponent {
 
   protected readonly helpText = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('autoGrading.listTools.importDrawer.help');
+    return this.i18n.t('autoGrading.listTools.importModal.help');
   });
 
   /** The details of the file (fields per row, no ID needed, re-import) live in this help hint. */
@@ -181,8 +181,7 @@ export class ImportDrawerComponent {
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t('autoGrading.listTools.importDrawer.' + key);
+    const header = (key: string): string => this.i18n.t('autoGrading.listTools.importModal.' + key);
     return [
       { key: 'number', header: header('tableNumber'), width: '3rem' },
       { key: 'name', header: header('tableName') },
@@ -354,7 +353,7 @@ export class ImportDrawerComponent {
 
   /** What happens to a row, as words (never only a color): new, update, or its errors. */
   private statusText(item: ImportRow): string {
-    const prefix = 'autoGrading.listTools.importDrawer.';
+    const prefix = 'autoGrading.listTools.importModal.';
     if (item.errors.length > 0) {
       return `${this.i18n.t(prefix + 'badgeError')}: ${item.errors
         .map(error => this.translate(error))
