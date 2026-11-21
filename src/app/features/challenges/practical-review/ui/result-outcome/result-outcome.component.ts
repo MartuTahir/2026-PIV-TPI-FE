@@ -148,13 +148,13 @@ export class ResultOutcomeComponent {
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
   /** The teacher published the saved rubric edits. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
-  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
   /** A link in a feedback text asks to show its comment in the code. */
   readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  /** The teacher asks to comment the code at a finding's file and line. */
   readonly codeCommentRequest = output<{
     readonly path: string;
     readonly line: number | null;
-  } | null>();
+  }>();
   /** Motor is processing a rectification: the criteria say so while it lasts. */
   readonly rectificationPending = input(false);
   readonly editableChange = output<boolean>();
@@ -237,7 +237,7 @@ export class ResultOutcomeComponent {
   }
 
   /**
-   * Takes the focus to the first criterion when editing starts: its editable mini achievement bar
+   * Scrolls the criteria section to the top and takes the focus to the first criterion when editing starts: its editable mini achievement bar
    * in the table cell, or, when the bars are disabled, the first control of its opened editor, or
    * its row toggle. The final grade never takes it.
    */
@@ -260,7 +260,10 @@ export class ResultOutcomeComponent {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    this.criteriaSection()?.nativeElement.scrollIntoView?.({
+      block: 'start',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
     target.focus?.({ preventScroll: true });
   });
 
@@ -449,6 +452,7 @@ export class ResultOutcomeComponent {
       return;
     }
     this.pendingRowFocus = true;
+    this.criteriaOpen.set(true);
     if (!this.editingSessionOpen()) this.onStartGlobalEdit();
   }
 

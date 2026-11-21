@@ -33,6 +33,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -245,6 +249,11 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (showBackToHome()) {
+              <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
+                {{ 'admin.backoffice.nav.backToHome' | t }}
+              </a>
+            }
             @if (canManageSubjects()) {
               <a genericButton variant="secondary" routerLink="subjects">
                 {{ 'courses.list.manageSubjects' | t }}
@@ -705,6 +714,13 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
+  readonly showBackToHome = computed(() => {
+    const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
+    return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
+  });
+  backofficeHomeLink(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin');
+  }
 
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>

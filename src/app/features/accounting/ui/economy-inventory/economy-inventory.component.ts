@@ -25,8 +25,11 @@ import type {
   HorizontalConnectionPos,
 } from '@angular/cdk/overlay';
 
+import { RouterLink } from '@angular/router';
+
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -149,10 +152,12 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropList,
     CdkDropListGroup,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
     GenericSectionCard,
+    RouterLink,
     AccountingItemSlotComponent,
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
@@ -440,6 +445,7 @@ export class EconomyInventoryComponent {
   protected readonly suitcaseStatus = computed(() => {
     const notice = this.notice();
     if (notice) return notice;
+    if (this.nothingToEquip()) return this.i18n.t('accounting.inventory.nothingToEquip');
     const target = this.targetInfo();
     if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
     return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
@@ -448,6 +454,11 @@ export class EconomyInventoryComponent {
   /** Items with units outside the backpack, the ones the list can show. */
   private readonly available = computed(() =>
     [...this.stock().values()].filter(entry => entry.free.length > 0),
+  );
+
+  /** No item to equip nor equipped: the slots are only a glance and the list leads to the store. */
+  protected readonly nothingToEquip = computed(
+    () => this.available().length === 0 && this.placedCount() === 0,
   );
 
   /** Available items left by the filters, in the order the student picked. */

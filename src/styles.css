@@ -179,9 +179,23 @@ generic-disclosure.student-section-disclosure .title-text {
 /* TODO(ui-kit): the toasts sit at a fixed offset from the bottom of the window, so on a page whose
    action bar sticks to the bottom (a wizard's Next / Save) they covered its buttons, and hovering
    them there paused their countdown (#2735). They go up by the height that bar publishes
-   (StickyActionsDirective); 24px is the kit's own offset. */
+   (StickyActionsDirective); 24px is the kit's own offset. When the floating assistant button is on
+   screen, clear it too so toasts never cover it. */
 .tpi-toast-container {
   bottom: calc(24px + var(--page-sticky-actions-height, 0px));
+}
+
+body:has(.assistant-chat) .tpi-toast-container {
+  bottom: calc(var(--floating-help-clearance) + var(--page-sticky-actions-height, 0px));
+}
+
+@media (width <= 820px) {
+  body:has(.assistant-chat) .tpi-toast-container {
+    bottom: calc(
+      var(--shell-bottom-nav-height) + var(--floating-help-clearance) +
+        env(safe-area-inset-bottom, 0px) + var(--page-sticky-actions-height, 0px)
+    );
+  }
 }
 
 /* The full-screen chat is a modal owned by the dropdown. Hide that dropdown

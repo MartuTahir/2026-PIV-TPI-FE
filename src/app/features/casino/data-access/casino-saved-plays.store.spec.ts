@@ -201,4 +201,14 @@ describe('CasinoSavedPlaysStore', () => {
     http.expectOne(`${BASE}?game=ROULETTE`).flush(full.slice(1));
     await settle();
   });
+
+  it('reports the panel as unavailable (no generic error) when the endpoint answers 404 or 501', async () => {
+    store.bind('COURSE_1', 'ROULETTE');
+    TestBed.tick();
+    http.expectOne(`${BASE}?game=ROULETTE`).flush(null, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(store.unavailable()).toBe(true);
+    expect(store.error()).toBe('');
+  });
 });

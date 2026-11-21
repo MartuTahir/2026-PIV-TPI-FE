@@ -331,7 +331,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly sectionFormOpen = signal(false);
   /** Course name for the top bar subtitle. */
   readonly courseName = injectCourseName(() => this.courseCohortId());
-  readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
   /** Any save in flight: the top bar reads «Guardando…» until it settles. */
   readonly saving = computed(
     () => !!this.savingOwner() || this.creationSaving() || this.editingNodeSaving(),

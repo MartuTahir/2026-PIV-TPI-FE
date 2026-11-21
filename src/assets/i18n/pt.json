@@ -1828,6 +1828,7 @@
           "forbidden": "Você não tem permissão para revisar esta entrega.",
           "notFound": "Não conseguimos encontrar a entrega ou o comentário. Recarregue a página.",
           "conflictSave": "A entrega não está disponível para comentários.",
+          "conflictPublished": "O comentário mudou ou já não pode ser editado. Recarregue e tente de novo.",
           "conflictPublish": "A revisão não pode mais ser publicada. Recarregue a página.",
           "serviceDown": "O serviço de membros não está respondendo. Tente novamente em alguns instantes.",
           "failed": "Ocorreu um problema ao processar a revisão. Tente novamente.",
@@ -1850,6 +1851,13 @@
         "readOnlyTeacher": "Código salvo com a entrega. Passe o cursor sobre uma linha e use + para comentá-la (Shift+clique em outra linha para um intervalo).",
         "deleteTitle": "Excluir comentário",
         "deleteConfirm": "O comentário é excluído da revisão. Não pode ser desfeito.",
+        "retractTitle": "Retirar comentário",
+        "retractConfirm": "O aluno deixará de ver este comentário. Esta ação não pode ser desfeita.",
+        "edited": "Editado",
+        "retracted": "Retirado",
+        "editPublishedLabel": "Editar o comentário da linha {{ line }}",
+        "retract": "Retirar",
+        "retractLabel": "Retirar o comentário da linha {{ line }}",
         "grade": {
           "current": "Nota atual",
           "minimums": {
@@ -1932,7 +1940,6 @@
         "cardHint": "Abrir comentário de avaliação"
       },
       "commentCode": "Comentar no código",
-      "addCodeComment": "Adicionar comentário no código",
       "selectedCriterion": "Selecionado",
       "editor": {
         "save": "Salvar alterações",
@@ -1949,7 +1956,11 @@
         "passHint": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho de pelo menos {{ value }} neste critério.",
         "passHintAbove": "Com os demais critérios como estão, a tentativa é aprovada com um desempenho acima de {{ value }} neste critério.",
         "contributionOf": "de",
-        "scoreEstimate": "Desempenho estimado",
+        "exactShort": "Exato",
+        "contributionShort": "Contribui",
+        "context": "Contexto",
+        "showStudentView": "Ver como o aluno vê",
+        "hideStudentView": "Ocultar a visão do aluno",
         "belowMinimum": "Com este desempenho a tentativa ficaria reprovada",
         "studentTitle": "Como o aluno vai ver",
         "studentHint": "Atualiza enquanto você edita: o desempenho, a pontuação que soma e o texto de \"O que encontramos\".",
@@ -5572,6 +5583,8 @@
       "valueTopPercent": "Percentual superior do ranking, de 1 a 50 (por exemplo, 10).",
       "hide": "Ocultar",
       "hideAria": "Ocultar a insígnia {{ name }} neste curso",
+      "hideConfirmTitle": "Ocultar a insígnia «{{ name }}»?",
+      "hideConfirmMessage": "Ela é desativada neste curso: deixa de ser concedida e os alunos deixam de vê-la. Quem já a conquistou a mantém. Você pode voltar a mostrá-la quando quiser.",
       "show": "Mostrar novamente",
       "showAria": "Mostrar novamente a insígnia {{ name }} neste curso",
       "hiddenTag": "Oculta",
@@ -5600,6 +5613,15 @@
         "teacherBadge": {
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
+        },
+        "suggested": {
+          "title": "Insígnias sugeridas",
+          "step1": "São insígnias já prontas que você pode adicionar ao curso de uma vez.",
+          "step2": "Escolha quais criar e ajuste seus valores; depois você pode editá-las ou removê-las."
+        },
+        "stats": {
+          "title": "Estatísticas das insígnias",
+          "step1": "Mostra quantos alunos conquistaram cada insígnia, quais ninguém conquistou ainda e qual é a mais conquistada."
         },
         "purpose": {
           "title": "Para que servem as insígnias",
@@ -5680,7 +5702,7 @@
       "ZONE_P90": "Ganha-se ao entrar nos {{ value }} % melhores do ranking do curso (por XP).",
       "SPECIFIC_MANDATORY_NODE": "Ganha-se ao concluir o nó obrigatório «{{ node }}».",
       "OPTIONAL_NODE_COMPLETED": "Ganha-se ao concluir um nó opcional.",
-      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
+      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir todos os desafios de uma seção no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
@@ -5691,16 +5713,24 @@
     },
     "stats": {
       "title": "Estatísticas das insígnias",
-      "summary": "Quantos alunos ganharam cada uma, quais ninguém ganhou ainda e qual é a mais ganha.",
       "loading": "Carregando as estatísticas…",
       "errorTitle": "Não foi possível carregar as estatísticas",
       "errorDescription": "Tente novamente em alguns minutos.",
       "noStudentsTitle": "Ainda não há alunos ativos",
       "noStudentsDescription": "Quando houver alunos matriculados você verá quantos ganharam cada insígnia.",
-      "awarded": "Insígnias concedidas",
-      "neverEarned": "Que ninguém ganhou ainda",
-      "mostEarned": "A mais ganha",
-      "none": "Nenhuma ainda",
+      "ofPossible": "das insígnias possíveis",
+      "deliveredSummary": "Foram concedidas {{ delivered }} das {{ possible }} insígnias que os {{ students }} alunos poderiam ter. Em média, cada aluno conquistou {{ average }}.",
+      "groupsLabel": "Como as insígnias se distribuem",
+      "groupGood": "Indo bem: {{ n }}",
+      "groupFew": "Conquistada por poucos: {{ n }}",
+      "groupNone": "Ninguém conquistou: {{ n }}",
+      "reviewTitle": "Para revisar · {{ n }}",
+      "allGood": "Todas as insígnias estão sendo conquistadas.",
+      "viewDetail": "Ver detalhes",
+      "viewDetailAria": "Ver os detalhes da insígnia {{ name }}",
+      "allTitle": "Ver as {{ n }} insígnias",
+      "nobodyShort": "Ninguém",
+      "earnedOfShort": "{{ earned }} de {{ total }}",
       "earnedOf": "{{ earned }} de {{ total }} alunos",
       "nobody": "Ninguém ganhou ainda"
     },
@@ -5725,7 +5755,7 @@
       },
       "badge_marathon": {
         "name": "Maratona",
-        "description": "Você concluiu uma seção inteira em um único dia."
+        "description": "Você concluiu todos os desafios de uma seção em um único dia."
       },
       "badge_pioneer": {
         "name": "Pioneiro",
@@ -5767,7 +5797,6 @@
     "suggested": {
       "creating": "Criando…",
       "panelTitle": "Insígnias sugeridas",
-      "panelHelp": "Escolha quais criar neste curso. Depois você pode editá-las ou removê-las.",
       "allCreated": "Todas as insígnias sugeridas já estão no curso.",
       "selectAll": "Escolher todas",
       "selectNone": "Nenhuma",
@@ -9006,7 +9035,11 @@
         "unavailable": "Resta menos de um minuto de curso. Já não é possível configurar uma publicação.",
         "hint": "Opcional. Se deixar em branco, a publicação dura até o fim do curso.",
         "enable": "Definir vencimento",
-        "enableHint": "Sem vencimento, fica à venda até o fim do curso. Ao ativar, começa em uma semana e você pode mudar."
+        "enableHint": "Sem vencimento, fica à venda até o fim do curso. Ao ativar, começa em uma semana e você pode mudar.",
+        "untilDate": "Data",
+        "untilTime": "Hora",
+        "untilRequired": "Escolha a data e a hora do vencimento, ou desative o vencimento.",
+        "untilPast": "Escolha um horário pelo menos um minuto depois do atual."
       },
       "icon": {
         "label": "Ícone",
@@ -9256,9 +9289,9 @@
     },
     "misc": {
       "list": {
-        "defaultHeading": "Vitrines",
+        "defaultHeading": "Loja",
         "defaultSubtitle": "O que cada curso pode comprar com suas moedas. Escolha um para publicar ou editar ofertas.",
-        "studentHeading": "Economia",
+        "studentHeading": "Loja",
         "studentSubtitle": "Cada curso tem sua própria vitrine e suas próprias moedas. Escolha onde você deseja gastar.",
         "market": "Loja",
         "scopeActive": "Ativos",
@@ -9537,7 +9570,7 @@
       "loadFailedTitle": "Não foi possível carregar os leilões",
       "loadFailedDescription": "Ocorreu um erro ao consultar os leilões abertos do curso.",
       "loadBidsFailedTitle": "Não foi possível carregar seus lances",
-      "loadBidsFailedDescription": "Verifique sua conexão e atualize a página.",
+      "loadBidsFailedDescription": "Tente atualizar a página.",
       "loadBidsPartialTitle": "Não foi possível carregar alguns dos seus lances",
       "loadBidsPartialDescription": "É possível que alguns leilões não mostrem seu estado atual.",
       "retry": "Tentar novamente",
@@ -9613,7 +9646,8 @@
         "withdrawalFinal": "Você não pode ofertar novamente",
         "closes": "Encerramento",
         "coins": "{{ amount }} moedas",
-        "coinsOne": "{{ amount }} moeda"
+        "coinsOne": "{{ amount }} moeda",
+        "noBase": "Sem base"
       },
       "detail": {
         "back": "Voltar aos leilões",
@@ -9671,7 +9705,9 @@
         "sending": "Lance enviado",
         "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar.",
         "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta",
-        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente."
+        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente.",
+        "submitGeneric": "Dar lance",
+        "raiseGeneric": "Aumentar meu lance"
       },
       "withdrawConfirm": {
         "title": "Retirar sua oferta?",
@@ -9681,7 +9717,8 @@
       },
       "withdrawSuccessRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento e pode demorar alguns instantes.",
       "withdrawSuccessRebidDetail": "Sua oferta foi retirada e suas moedas já foram liberadas. Você já pode ofertar novamente.",
-      "withdrawSuccessRebidRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento; quando for liberado, você poderá ofertar novamente."
+      "withdrawSuccessRebidRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento; quando for liberado, você poderá ofertar novamente.",
+      "noBidsYet": "Sem lances ainda"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -9754,7 +9791,10 @@
           "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} tentativas",
           "multiplier": "{{ multiplier }}x",
-          "closingAt": "Fecha em {{ date }}"
+          "closingAt": "Fecha em {{ date }}",
+          "coinOne": "moeda",
+          "studentOne": "{{ count }} aluno",
+          "studentMany": "{{ count }} alunos"
         },
         "facts": {
           "contributors": "Contribuintes",
@@ -10029,7 +10069,15 @@
           "useItem": "Pronto, usar este item",
           "imageAuto": "É escolhida pelo item. Os alunos a veem na meta.",
           "onFailureRefundShort": "Reembolso total",
-          "onFailureForfeitShort": "Reter moedas"
+          "onFailureForfeitShort": "Reter moedas",
+          "closesDate": "Data",
+          "closesTime": "Hora",
+          "unreachableTitle": "O objetivo não pode ser alcançado com os alunos atuais",
+          "unreachableMessage": "Com {{ students }}, é possível juntar no máximo {{ maxCoins }}.",
+          "unreachableForfeitExtra": "Com «Reter moedas», os alunos perderão o que contribuírem se a meta não for atingida.",
+          "unreachableConfirmTitle": "Publicar esta meta mesmo sem poder ser alcançada?",
+          "unreachableConfirmAction": "Publicar mesmo assim",
+          "unreachableConfirmCancel": "Voltar a editar"
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -10332,7 +10380,8 @@
         "filtersActive": "Filtros ({{ count }} ativos)",
         "filtersDone": "Pronto",
         "results": "Resultados",
-        "chests": "Baús"
+        "chests": "Baús",
+        "gameRooms": "Sala de jogos"
       },
       "store": {
         "typeLabel": "Tipo",
@@ -10698,7 +10747,9 @@
           "tips": {
             "base": "O menor lance aceito: ninguém pode oferecer menos do que isso. Vazio: o leilão começa em 1 moeda. Não depende do preço do item na loja.",
             "increment": "Quanto cada lance precisa superar o melhor do momento. Por exemplo, com 10, se o melhor é 100 o próximo precisa ser 110 ou mais. Vazio: basta superar por 1 moeda. Só existe no lance visível."
-          }
+          },
+          "previewEmptyName": "Escolha um item para o leilão",
+          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
@@ -10725,7 +10776,8 @@
           "warning": "Encerra em breve",
           "urgent": "Reta final",
           "ended": "Encerrada"
-        }
+        },
+        "closedEarly": "Encerrado antes do prazo"
       },
       "time": {
         "dayUnit": "d",
@@ -10938,7 +10990,11 @@
             "discardTitle": "Descartar o rascunho?",
             "discardBody": "“{{ name }}” e seus prêmios são apagados e não podem ser recuperados.",
             "discardConfirm": "Descartar rascunho",
-            "keepDraft": "Manter rascunho"
+            "keepDraft": "Manter rascunho",
+            "deactivateTitle": "Desativar baú?",
+            "deactivateBody": "«{{ name }}» deixará de ficar disponível para os alunos comprarem. Você pode reativá-lo mais tarde.",
+            "deactivateConfirm": "Desativar",
+            "keepPublished": "Manter publicado"
           },
           "toasts": {
             "published": "Você publicou “{{ name }}”.",
@@ -11106,7 +11162,8 @@
             "title": "XP",
             "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
             "add": "Adicionar XP"
-          }
+          },
+          "pausedReason": "Oferta pausada: ative-a para adicioná-la como prêmio."
         },
         "rarities": {
           "intro": "Atribua raridades e pesos",
@@ -15088,7 +15145,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agente do curso",
+        "agent": "Assistente do caderno",
         "personalizedChallenge": "Desafios personalizados",
         "evaluator": "Avaliador",
         "rag": "RAG",
@@ -16106,6 +16163,7 @@
       "title": "Backoffice",
       "nav": {
         "home": "Início",
+        "backToHome": "Voltar ao início",
         "location": "Localização no Backoffice",
         "sections": "Seções de grupo",
         "courses": "Cursos"
@@ -17752,9 +17810,9 @@
           "description": "Gera rascunhos de perguntas teóricas com o material do curso. É configurado apenas para toda a organização."
         },
         "AGENT": {
-          "name": "Agente do curso",
-          "description": "Chat do aluno com o material do curso.",
-          "unassigned": "Sem modelo atribuído: o agente do curso está desligado"
+          "name": "Assistente do caderno",
+          "description": "Responde no caderno e no chat do aluno, com o material do curso.",
+          "unassigned": "Sem modelo atribuído: o assistente do caderno está desligado"
         },
         "CODE_AGENT": {
           "name": "Agente de código",
@@ -17783,7 +17841,7 @@
         "configure": "Configurar",
         "removeAgent": "Remover modelo",
         "removeAgentTitle": "Remover modelo do agente",
-        "removeAgentBody": "O agente do curso ficará desligado até receber um modelo.",
+        "removeAgentBody": "O assistente do caderno ficará desligado até receber um modelo.",
         "noModelAssigned": "Nenhum modelo atribuído",
         "noBackupAssigned": "Sem backup",
         "principal": "Principal",
@@ -17989,7 +18047,7 @@
           "candidateSaved": "Candidato salvo",
           "candidateBody": "Calibre-o para que comece a avaliar.",
           "coursePendingBody": "Fica pendente da calibração do curso.",
-          "agentRemoved": "O agente do curso ficou sem modelo e desligado.",
+          "agentRemoved": "O assistente do caderno ficou sem modelo e desligado.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} retorna às configurações da organização",
           "courseConfigurationFailed": "Não foi possível configurar o modelo neste curso. Verifique se as credenciais ainda são válidas.",
@@ -18260,7 +18318,8 @@
         "tabs": {
           "label": "Seções da função",
           "settings": "Configuração",
-          "history": "Histórico"
+          "history": "Histórico",
+          "notebook": "Caderno"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",
@@ -18372,6 +18431,106 @@
           "clear": "Limpar seleção"
         },
         "customizeOne": "Personalizar"
+      },
+      "notebookSettings": {
+        "loadError": "Não foi possível carregar a configuração do caderno.",
+        "saveError": "Não foi possível salvar a configuração do caderno.",
+        "saved": "Configuração do caderno salva.",
+        "discard": "Descartar",
+        "unknownCourse": "Curso sem nome",
+        "scope": "Estes valores valem em todos os cursos. Cursos com valores próprios: {{ count }}.",
+        "customizedTitle": "Cursos com valores próprios",
+        "lastDay": "Último dia",
+        "monthDay": "Dia {{ day }}",
+        "weekDays": {
+          "1": "Segunda-feira",
+          "2": "Terça-feira",
+          "3": "Quarta-feira",
+          "4": "Quinta-feira",
+          "5": "Sexta-feira",
+          "6": "Sábado",
+          "7": "Domingo"
+        },
+        "period": {
+          "daily": "Todo dia",
+          "weekly": "Toda semana",
+          "monthly": "Todo mês"
+        },
+        "perPeriod": {
+          "daily": "por dia",
+          "weekly": "por semana",
+          "monthly": "por mês"
+        },
+        "resetText": {
+          "daily": "Todos os dias às {{ time }}",
+          "weekly": "Toda {{ day }} às {{ time }}",
+          "monthly": "O dia {{ day }} de cada mês às {{ time }}",
+          "monthlyLast": "O último dia de cada mês às {{ time }}"
+        },
+        "general": {
+          "title": "Geral",
+          "enabled": "Caderno disponível",
+          "enabledHint": "Os alunos veem \"Meu caderno\" nos seus cursos.",
+          "studentKey": "Chave própria do aluno",
+          "studentKeyHint": "Pode usar a sua própria chave em vez da do curso."
+        },
+        "questions": {
+          "title": "Perguntas",
+          "period": "Reinicia",
+          "when": "Dia e hora",
+          "zone": "Horário de Córdoba (UTC−3).",
+          "weekDay": "Dia da semana",
+          "monthDay": "Dia do mês",
+          "hour": "Hora",
+          "minute": "Minutos",
+          "time": "Hora do reinício",
+          "limit": "Perguntas por aluno",
+          "at": "às",
+          "hs": "h"
+        },
+        "files": {
+          "title": "Arquivos",
+          "count": "Arquivos por aluno",
+          "size": "Tamanho máximo de cada arquivo",
+          "unit": "arquivos"
+        },
+        "credits": {
+          "title": "Créditos",
+          "price": "Preço por pergunta",
+          "priceHint": "É descontado do saldo do aluno quando ele recebe a resposta. Se a resposta falhar, não é cobrado. Só vale nos cursos que usam créditos. 0 é grátis.",
+          "unit": "créditos"
+        },
+        "teacher": {
+          "title": "Limites para os professores",
+          "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB",
+          "help": "Cada professor pode mudar os valores acima no seu curso, mas não aumentá-los além destes.",
+          "questions": {
+            "daily": "Perguntas por dia",
+            "weekly": "Perguntas por semana",
+            "monthly": "Perguntas por mês"
+          },
+          "files": "Arquivos por aluno, no máximo",
+          "size": "Tamanho de cada arquivo, no máximo",
+          "technical": "Até {{ mb }} MB: o servidor não aceita arquivos maiores."
+        },
+        "preview": {
+          "title": "Assim o aluno vê",
+          "questions": {
+            "daily": "Perguntas de hoje",
+            "weekly": "Perguntas da semana",
+            "monthly": "Perguntas do mês"
+          },
+          "of": "{{ used }} de {{ total }}",
+          "size": "Tamanho máximo",
+          "renews": "Renova",
+          "price": "Cada pergunta",
+          "credits": "{{ credits }} créditos",
+          "free": "Grátis"
+        },
+        "errors": {
+          "min": "Digite um número inteiro válido.",
+          "max": "Não pode passar de {{ max }}."
+        }
       }
     },
     "calibration": {
@@ -20602,6 +20761,8 @@
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Pesquise um item",
       "noAvailable": "Você não tem itens disponíveis neste curso.",
+      "goToMarket": "Ir para a loja",
+      "nothingToEquip": "Você ainda não tem itens para equipar: consiga-os na loja do curso.",
       "emptySlot": "Sem itens equipados em {{ scope }}",
       "inUseBadge": "Em uso",
       "inUseNotice": "Este item está em uso em um desafio: volta para a sua fileira quando terminar.",
@@ -20762,6 +20923,7 @@
         "nowHint": "hoje"
       },
       "balanceAfter": "Saldo total {{ balance }}",
+      "unchanged": "Sem alterações",
       "truncated": "Mostramos apenas os {{ count }} movimentos mais recentes de cada tipo, portanto os totais e a lista podem estar incompletos. Escolha um período mais curto para ver os detalhes.",
       "loading": "Carregando movimentos...",
       "loadErrorTitle": "Não foi possível carregar seus movimentos",
@@ -20814,7 +20976,10 @@
           "CHEST_REWARD_CREDIT": "Recompensa do baú no mapa",
           "CHEST_COIN_PRIZE_CREDIT": "Prêmio em moedas de um baú",
           "MANUAL_GRANT_CREDIT": "Crédito manual",
-          "MANUAL_GRANT_DEBIT": "Débito manual"
+          "MANUAL_GRANT_DEBIT": "Débito manual",
+          "CASINO_BUY_IN_DEBIT": "Sala de jogos · Entrada",
+          "CASINO_PAYOUT_CREDIT": "Sala de jogos · Retirada",
+          "CASINO_SESSION": "Sala de jogos · Entrada e retirada"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciais",
@@ -20911,7 +21076,7 @@
       "seeMore": "Ver todas as movimentações de itens"
     },
     "staffEconomy": {
-      "title": "Coins e movimentos",
+      "title": "Moedas e movimentos",
       "subtitle": "Consulte cada movimento registrado de coins, vidas e itens do curso.",
       "period": {
         "month": "Este mês",
@@ -20993,7 +21158,8 @@
         "life": "Vida",
         "item": "Item",
         "coins": "Moedas",
-        "manual": "Ajuste manual"
+        "manual": "Ajuste manual",
+        "casino": "Sala de jogos"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recebido",
@@ -21135,7 +21301,8 @@
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
         "selectedNotAllowed": "Escolher vários alunos não está habilitado: escolha apenas um.",
-        "tooMany": "Você pode escolher até {{ max }} alunos por movimento."
+        "tooMany": "Você pode escolher até {{ max }} alunos por movimento.",
+        "tooManyOne": "Você pode escolher até {{ max }} aluno por movimento."
       },
       "reason": {
         "label": "Motivo",
@@ -21144,7 +21311,8 @@
         "conceptInvalid": "Esse motivo não está mais disponível para esta operação: escolha outro.",
         "description": "Descrição",
         "descriptionHint": "O aluno a vê no histórico: não inclua dados pessoais.",
-        "descriptionRequired": "Escreva uma descrição de até 100 caracteres."
+        "descriptionRequired": "Escreva uma descrição de até 100 caracteres.",
+        "descriptionTooLong": "A descrição pode ter no máximo {{ max }} caracteres."
       },
       "amount": {
         "label": "Valor por aluno",
@@ -21162,11 +21330,13 @@
         "concept": "Escolher um motivo.",
         "description": "Escrever a descrição do motivo.",
         "amount": "Escrever um valor válido.",
-        "students": "Escolher pelo menos um aluno."
+        "students": "Escolher pelo menos um aluno.",
+        "descriptionTooLong": "Encurtar a descrição para no máximo 100 caracteres."
       },
       "summary": {
         "selected": "{{ count }} alunos selecionados",
-        "total": "Total {{ total }}"
+        "total": "Total {{ total }}",
+        "selectedOne": "{{ count }} aluno selecionado"
       },
       "submit": {
         "credit": "Creditar",
@@ -21179,14 +21349,16 @@
           "debit": "Descontar as moedas?"
         },
         "message": {
-          "credit": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
-          "debit": "Você vai descontar {{ amount }} moedas de {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
+          "credit": "Você vai creditar {{ coins }} para {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+          "debit": "Você vai descontar {{ coins }} de {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
         },
         "back": "Voltar"
       },
       "success": {
-        "credit": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
-        "debit": "{{ amount }} moedas foram descontadas de {{ count }} alunos."
+        "credit": "{{ coins }} foram creditadas para {{ students }}.",
+        "debit": "{{ coins }} foram descontadas de {{ students }}.",
+        "creditOne": "{{ coins }} foi creditada para {{ students }}.",
+        "debitOne": "{{ coins }} foi descontada de {{ students }}."
       },
       "skipped": {
         "title": "{{ count }} alunos não receberam o movimento",
@@ -21197,7 +21369,8 @@
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
           "INSUFFICIENT_AVAILABLE_BALANCE": "Não tem moedas disponíveis suficientes",
           "unknown": "Não foi possível aplicar"
-        }
+        },
+        "titleOne": "{{ count }} aluno não recebeu o movimento"
       },
       "errors": {
         "validation": "Revise os dados marcados e tente de novo.",
@@ -21213,6 +21386,12 @@
         "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
         "disabled": "O ajuste manual de moedas ainda não está habilitado neste curso.",
         "retry": "Não conseguimos concluir a operação. Tente de novo."
+      },
+      "units": {
+        "coinOne": "{{ count }} moeda",
+        "coinMany": "{{ count }} moedas",
+        "studentOne": "{{ count }} aluno",
+        "studentMany": "{{ count }} alunos"
       }
     }
   },
@@ -21979,7 +22158,7 @@
         "step1": "O aluno fica em alerta quando suas faltas atingem o limite do curso, medido em número de faltas ou em percentual de aulas.",
         "step2": "O limite começa em 3 faltas e é alterado na configuração de presença.",
         "step3": "A observação que você escreve em cada alerta é vista pelo aluno.",
-        "staff": "O alerta é ativado quando as faltas chegam ao limite do curso, por quantidade ou porcentagem. O limite começa em 3 e pode ser alterado nas configurações. O aluno vê sua observação."
+        "staff": "O aluno entra em alerta quando atinge o limite de faltas do curso, em número de faltas ou em percentual de aulas. O limite inicial é 3 e você o altera na configuração de presença. O aluno vê a observação que você escrever."
       },
       "studentAttendanceHistory": {
         "title": "Estados e alerta de faltas",
@@ -22080,6 +22259,11 @@
         "step2": "Depois de alcançar a quantidade de desafios de \"Desafios consecutivos mínimos para o bônus\", cada desafio aprovado depois dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os desafios da sequência.",
         "step3": "Por exemplo, se o aumento sobe a cada 5 desafios aprovados seguidos, 1% por vez e com teto de 20%, o aluno ganha +1% de XP no quinto desafio, +2% no décimo, e assim até +20% no centésimo, onde fica.",
         "staff": "Soma um por cada desafio diferente aprovado e volta a zero ao reprovar uma tentativa; não depende dos dias. Passado o mínimo, dá o bônus."
+      },
+      "streakTimezone": {
+        "title": "Fuso horário",
+        "step1": "Define quando cada dia começa e termina para as sequências.",
+        "step2": "É o fuso da plataforma e não pode ser alterado."
       }
     },
     "common": {
@@ -22163,6 +22347,7 @@
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
       },
       "loadingAria": "Carregando cursos",
+      "goToBackoffice": "Ir para o Backoffice",
       "manageSubjects": "Disciplinas",
       "courseCreatedBody": "Ficou no estado {{ status }}. Você já pode montar o conteúdo."
     },
@@ -22878,6 +23063,10 @@
       "studentKeys": {
         "title": "Chaves de alunos",
         "description": "Quais provedores e modelos seus alunos podem usar com a própria chave."
+      },
+      "notebookSettings": {
+        "title": "Caderno do curso",
+        "description": "Como funciona o caderno dos seus alunos neste curso."
       }
     },
     "archiveErrors": {
@@ -23280,8 +23469,6 @@
     "sectionCard": {
       "expandSubsection": "Expandir {{ title }}",
       "collapseSubsection": "Recolher {{ title }}",
-      "showMore": "Mostrar mais descrição",
-      "showLess": "Mostrar menos descrição",
       "outOfIndex": "Fora do índice",
       "noDescription": "Nenhuma descrição.",
       "restrictionsAria": "Restrições de {{ title }}",
@@ -23577,11 +23764,11 @@
       "accentColorReset": "Remover cor",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
-      "showDescription": "Mostrar resumo",
+      "showDescription": "Mostrar descrição",
       "showActivityCount": "Mostrar quantidade de atividades",
       "inheritPresentation": "Aplicar às subseções",
       "inheritPresentationHint": "Copia esta apresentação, como está agora no formulário, para todas as subseções que contém, incluídas as aninhadas.",
-      "inheritPresentationNoChildren": "Não há subseções às quais aplicar esta apresentação.",
+      "inheritPresentationNoChildren": "Não há subseções às quais aplicar esta configuração.",
       "inheritPresentationDone": "Estas mudanças visuais foram aplicadas às subseções aninhadas.",
       "tabs": {
         "settings": "Editar",
@@ -24430,7 +24617,7 @@
           "emptyBody": "Abra uma lista em «Registrar presença» para iniciar o histórico.",
           "saved": "Alteração salva.",
           "cellAria": "Situação de {{ student }} na aula de {{ date }}: {{ status }}",
-          "hint": "Selecione uma célula para editá-la com as teclas (letras dos estados, setas para se mover) e clique no ícone da observação para vê-la.",
+          "hint": "Clique em uma célula para escolher Presente ou Ausente e seus rótulos; cada mudança é salva na hora. Com a célula escolhida você também pode usar as letras dos estados e as setas para se mover. Clique no ícone da observação para vê-la.",
           "helpLabel": "Ajuda sobre a tabela de presença por aula",
           "search": {
             "label": "Pesquisar aluno",
@@ -24441,7 +24628,11 @@
           },
           "observationOf": "Observação de {{ student }} na aula de {{ date }}",
           "hasObservation": "Tem uma observação",
-          "hintReadOnly": "Seu papel só permite consultar as presenças. Clique no ícone da observação para vê-la."
+          "hintReadOnly": "Seu papel só permite consultar as presenças. Clique no ícone da observação para vê-la.",
+          "menu": {
+            "base": "Presença",
+            "tags": "Rótulos"
+          }
         }
       },
       "mine": {
@@ -25091,7 +25282,7 @@
         "hint": "Desativado: o chat privado com o agente não aparece no material do curso.",
         "turnedOn": "O agente ficou ativado no curso",
         "turnedOff": "O agente ficou desativado no curso",
-        "saveError": "Não foi possível alterar o agente do curso. Tente novamente.",
+        "saveError": "Não foi possível alterar o assistente do caderno. Tente novamente.",
         "loadError": "Não foi possível ler se o agente está ativado.",
         "retry": "Tentar novamente"
       },
@@ -25150,7 +25341,7 @@
             "body": "Corrige as respostas abertas dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a IA da organização; se demorar demais, essa correção fica sem IA."
           },
           "agent": {
-            "title": "Agente do curso",
+            "title": "Assistente do caderno",
             "body": "Permite ao aluno conversar com o material do curso. É independente da key do tutor e há uma só por curso. Se a sua key falhar sem chegar a responder, responde a IA da organização."
           },
           "code_agent": {
@@ -26720,7 +26911,8 @@
       "label": "Seções de IA do curso",
       "consumption": "Consumo",
       "credits": "Créditos",
-      "studentKeys": "Chaves de alunos"
+      "studentKeys": "Chaves de alunos",
+      "notebook": "Caderno"
     },
     "repository": {
       "routeTitle": "Repositório",
@@ -27206,20 +27398,18 @@
         "title": "Metas e sequências de desafios",
         "disclosureSummary": "Ajuste as metas, regras e recompensas das sequências.",
         "loading": "Carregando configurações de sequências",
-        "timezoneHint": "Define quando cada dia começa e termina para as sequências.",
-        "timezoneSearch": "Busque uma cidade ou fuso",
-        "timezoneEmpty": "Nenhum fuso corresponde à busca.",
         "enabled": "Ativada",
         "disabled": "Desativada",
         "enable": "Ativar {{ name }}",
         "errorTitle": "Não foi possível salvar ou carregar as configurações"
       },
       "validation": {
-        "timezone": "Informe um fuso horário IANA válido.",
         "dayRule": "Escolha como um dia é completado.",
         "positive": "Informe um número inteiro maior que zero.",
         "nonNegative": "Informe um número inteiro igual ou maior que zero.",
         "maximum": "O comprimento máximo de uma sequência é 100.",
+        "maximumReward": "O máximo permitido para um bônus é 10.000.000.",
+        "maximumPercent": "O máximo permitido para um aumento é 1.000 %.",
         "server": "Revise este campo e salve novamente."
       },
       "errors": {
@@ -28050,12 +28240,8 @@
         "linux": "Linux",
         "macos": "macOS"
       },
-      "linuxExperimental": "O Linux é experimental: precisa de um servidor X11 (DISPLAY) e do Docker em execução. Se a janela não aparecer, veja a ajuda.",
-      "macosExperimental": "O macOS é experimental e ainda não foi validado em um Mac real. O Docker Desktop deve permitir emulação linux/amd64, mesmo no Apple Silicon.",
-      "macosInstall": "Primeiro instale o Docker Desktop. Se você já possui o Homebrew, instale o XQuartz com este comando em um terminal macOS:",
-      "macosManualInstall": "Se você não tem o Homebrew, baixe o XQuartz em",
-      "macosManualInstallLink": "o site oficial do XQuartz.",
-      "macosSetup": "Em Preferências > Segurança do XQuartz, ative Permitir conexões de clientes de rede e depois feche e reabra o XQuartz. Execute este comando de preparação em um terminal do XQuartz e depois o comando do desafio que aparece abaixo. Ao terminar, revogue a permissão com /opt/X11/bin/xhost -localhost. Nunca use xhost +.",
+      "linuxExperimental": "O Linux precisa do Docker Engine (o Docker Desktop não consegue mostrar a janela) e de uma sessão gráfica. Se o comando mostrar um erro, siga os passos indicados.",
+      "macosUnavailable": "No macOS o modo revisor não está disponível pelo terminal: use um computador com Windows ou Linux.",
       "unavailable": "Não há comando curto disponível para este sistema."
     },
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
@@ -32791,6 +32977,8 @@
         "leftCount": "Restam {{ count }}",
         "unitMinutes": "min",
         "unitHours": "h",
+        "unitSeconds": "s",
+        "seconds": "{{ seconds }} s",
         "clock": "{{ time }} h"
       },
       "earned": {
@@ -45666,7 +45854,7 @@
           },
           "1": {
             "title": "Atribua o modelo",
-            "body": "Escolha um modelo dos provedores cadastrados. O agente do curso fica desligado quando não há modelo atribuído."
+            "body": "Escolha um modelo dos provedores cadastrados. O assistente do caderno fica desligado quando não há modelo atribuído."
           },
           "2": {
             "title": "Proponha um avaliador",
@@ -46141,7 +46329,7 @@
   "casino": {
     "title": "Sala de Jogos",
     "picker": {
-      "subtitle": "Escolha um curso para ver as suas salas de jogo.",
+      "subtitle": "Escolha um curso para ver as suas salas de jogo. Só aparecem os cursos com a sala de jogos habilitada nas configurações.",
       "loading": "Carregando os seus cursos",
       "region": "Os seus cursos",
       "emptyTitle": "Você não tem cursos ativos",
@@ -46150,12 +46338,19 @@
       "noneEnabledDescription": "A equipe docente pode habilitá-la nas configurações do curso.",
       "toCourses": "Ir para os meus cursos",
       "enter": "Ver salas",
-      "enterAria": "Ver as salas de {{ name }}"
+      "enterAria": "Ver as salas de {{ name }}",
+      "roomsNone": "Sem salas",
+      "roomsNonePublished": "Sem salas publicadas",
+      "roomCountOne": "{{ n }} sala",
+      "roomCountOther": "{{ n }} salas",
+      "openCountOne": "{{ n }} aberta agora",
+      "openCountOther": "{{ n }} abertas agora",
+      "openCountNone": "Nenhuma aberta agora"
     },
     "rooms": {
       "subtitleStaff": "As salas que você criou neste curso, a banca e o resumo do cassino.",
       "subtitleStudent": "As salas publicadas deste curso e o que você precisa para entrar.",
-      "back": "Escolher outro curso",
+      "back": "Todos os cursos",
       "listTitle": "Salas",
       "region": "Salas do curso",
       "loading": "Carregando as salas",
@@ -46168,7 +46363,15 @@
       "openNow": "Aberta agora",
       "closedNow": "Fechada agora",
       "noun": "salas",
-      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)"
+      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)",
+      "backPrefix": "Voltar para",
+      "open": "Aberta",
+      "closedOpensAt": "Fechada · abre às {{ time }}",
+      "opensAt": "Abre às {{ time }}",
+      "rules": "Regras",
+      "rulesAria": "Ver regras de {{ name }}",
+      "playAria": "Jogar em {{ name }}",
+      "editAria": "Editar {{ name }}"
     },
     "detail": {
       "back": "Salas do curso",
@@ -46219,7 +46422,19 @@
       "openSessions": "As sessões já abertas continuam com a configuração com que entraram: o que você mudar vale para as próximas.",
       "pausedNotice": "A sala está pausada: não aceita novas sessões nem apostas. Quem já estava jogando só pode sair com suas fichas.",
       "beforePublish": "Antes de publicar",
-      "bankShort": "A banca não cobre o pagamento máximo por {{ per }}: são necessárias {{ need }} moedas e o orçamento é de {{ budget }}. Aumente o orçamento da banca ou diminua a aposta máxima."
+      "bankShort": "A banca não cobre o pagamento máximo por {{ per }}: são necessárias {{ need }} moedas e o orçamento é de {{ budget }}. Aumente o orçamento da banca ou diminua a aposta máxima.",
+      "coinRange": "{{ min }} a {{ max }} moedas",
+      "sessionsStaffOne": "1 por aluno",
+      "sessionsStaffOther": "Até {{ n }} por aluno",
+      "sessionsStudentOne": "1 sessão",
+      "sessionsStudentOther": "Até {{ n }} sessões",
+      "playOpensAt": "Jogar · abre às {{ time }}",
+      "playClosed": "Jogar · fechada agora",
+      "seatsOne": "{{ n }} assento",
+      "seatsOther": "{{ n }} assentos",
+      "decksOne": "{{ n }} baralho",
+      "decksOther": "{{ n }} baralhos",
+      "trucoSummary": "{{ mode }} · {{ points }}"
     },
     "status": {
       "draft": "Rascunho",
@@ -46605,6 +46820,11 @@
         "noTypes": "Habilite pelo menos um tipo de aposta.",
         "typeCap": "Tem que estar entre a aposta mínima e a máxima por giro.",
         "server": "O servidor não aceitou este valor: revise-o."
+      },
+      "readingStudent": {
+        "banked": "Você entra com {{ buyIn }} e aposta {{ bet }} por {{ per }}.",
+        "cashOut": "Se juntar {{ chips }} já não pode apostar e sai com todas.",
+        "truco": "Você coloca {{ stake }}. Se sua equipe ganha, recupera o seu e soma {{ each }}; se perde, fica sem nada."
       }
     },
     "help": {
@@ -46651,7 +46871,7 @@
         "chipsExplain": "1 ficha vale 1 moeda. Quando você se retirar, as fichas restantes voltam para sua carteira.",
         "sessionsWarning": "Não foi possível verificar se você tinha uma sessão aberta. Você pode abrir uma nova ou recarregar a página.",
         "closedTitle": "A sala está fechada agora",
-        "closedSchedule": "Esta sala abre de {{ schedule }} (horário da Argentina). Volte nesse horário para entrar.",
+        "closedSchedule": "Horário de abertura: {{ schedule }} (horário da Argentina). Volte nesse horário para entrar.",
         "closedGeneric": "Esta sala não aceita entradas neste momento. Volte mais tarde.",
         "fixedStakeLabel": "Entrada fixa da partida",
         "fixedStakeHint": "No truco cada jogador entra com a aposta fixa da mesa.",
@@ -46659,7 +46879,14 @@
         "buyInExactLabel": "Quantidade exata",
         "buyInRangeHint": "Permitido: {{ range }} moedas.",
         "buyButton": "Comprar fichas",
-        "buying": "Comprando fichas…"
+        "buying": "Comprando fichas…",
+        "walletBalance": "Você tem {{ coins }} neste curso.",
+        "insufficientBalance": "Não é suficiente: você precisa de pelo menos {{ min }} para entrar nesta sala.",
+        "clamped": {
+          "min": "Ajustamos para {{ amount }}, o mínimo da sala.",
+          "max": "Ajustamos para {{ amount }}, o máximo da sala.",
+          "balance": "Ajustamos para {{ amount }}, o que você tem na carteira."
+        }
       },
       "waiting": {
         "title": "Preparando suas fichas…",
@@ -46724,6 +46951,8 @@
         "description": "Sua sessão está ativa e suas fichas estão prontas. A mesa de jogo será habilitada em breve."
       },
       "savedPlays": {
+        "soonTitle": "Disponível em breve",
+        "soonDescription": "Em breve você poderá salvar suas jogadas para repeti-las com um toque.",
         "title": "Minhas jogadas",
         "nameLabel": "Salvar jogada atual",
         "namePlaceholder": "Ex.: Dúzias seguras",
@@ -46822,6 +47051,10 @@
         "payoutWithCapTooltip": "Paga {{ payout }} para 1 · Limite {{ cap }}",
         "disabledTooltip": "Esse tipo de aposta não está habilitado nesta sala.",
         "removeHint": "Clique esquerdo adiciona uma ficha; clique direito ou modo «Remover» retira uma ficha."
+      },
+      "layout": {
+        "hideBoard": "Ocultar mesa",
+        "showBoard": "Mostrar mesa"
       },
       "controls": {
         "chipRack": "Seletor de valor de ficha",
@@ -47491,6 +47724,128 @@
       "needOneModel": "O curso precisa de pelo menos um modelo habilitado. Deixe outro ligado ou desligue as chaves de alunos.",
       "noModels": "A organização não tem modelos habilitados para este curso.",
       "modelGone": "Esse modelo não está mais disponível. Atualize a tela."
+    }
+  },
+  "courseNotebookSettings": {
+    "loading": "Carregando o caderno do curso...",
+    "loadError": "Não conseguimos carregar o caderno do curso",
+    "retry": "Tentar de novo",
+    "saved": "Salvamos o caderno do curso.",
+    "ownValue": "Próprio do curso",
+    "hintInstitution": "Instituição: {{ value }} · máximo {{ max }}",
+    "hintReference": "Referência da instituição: {{ value }} · máximo {{ max }}",
+    "key": {
+      "label": "Key com que responde",
+      "institution": "Da instituição",
+      "own": "Minha key",
+      "institutionDesc": "A instituição paga: vale o que o administrador define.",
+      "ownDesc": "Você paga os modelos: configure o caderno como quiser. Os valores da instituição ficam como referência.",
+      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Assistente do caderno em Modelos.",
+      "goToModels": "Ir para Modelos",
+      "confirmTitle": "Voltar para a key da instituição?",
+      "confirmMessage": "O assistente do caderno deixa de usar a sua key. Volta a valer tudo o que o administrador define.",
+      "confirm": "Usar a da instituição",
+      "readOnly": "Este curso responde com a key da instituição: vale o que o administrador define e não pode ser alterado. Para configurá-lo do seu jeito, use a sua própria key."
+    },
+    "general": {
+      "title": "Geral",
+      "enabled": "Caderno disponível neste curso",
+      "enabledDesc": "Os alunos veem \"Meu caderno\" no curso.",
+      "studentKey": "Key própria do aluno",
+      "studentKeyAllowed": "A instituição permite. Você pode desligar para este curso.",
+      "studentKeyNotAllowed": "A instituição não permite."
+    },
+    "period": {
+      "DAILY": "Todo dia",
+      "WEEKLY": "Toda semana",
+      "MONTHLY": "Todo mês"
+    },
+    "questions": {
+      "title": "Perguntas",
+      "resets": "Reinicia",
+      "summary": {
+        "DAILY": "As perguntas voltam a zero todos os dias.",
+        "WEEKLY": "As perguntas voltam a zero uma vez por semana.",
+        "MONTHLY": "As perguntas voltam a zero uma vez por mês."
+      },
+      "dayAndTime": "Dia e hora",
+      "timezone": "Horário de Córdoba (UTC−3).",
+      "weekDay": "Dia da semana",
+      "monthDay": "Dia do mês",
+      "at": "às",
+      "hour": "Hora (0 a 23)",
+      "minute": "Minutos (0 a 59)",
+      "hs": "h",
+      "perStudent": "Perguntas por aluno",
+      "unit": {
+        "DAILY": "por dia",
+        "WEEKLY": "por semana",
+        "MONTHLY": "por mês"
+      }
+    },
+    "weekDay": {
+      "1": "Segunda-feira",
+      "2": "Terça-feira",
+      "3": "Quarta-feira",
+      "4": "Quinta-feira",
+      "5": "Sexta-feira",
+      "6": "Sábado",
+      "7": "Domingo"
+    },
+    "monthDay": "Dia {{ day }}",
+    "lastDay": "Último dia",
+    "files": {
+      "title": "Arquivos",
+      "count": "Arquivos por aluno",
+      "unit": "arquivos",
+      "size": "Tamanho máximo de cada arquivo",
+      "uploadLimit": "limite de envio: {{ max }} MB"
+    },
+    "credits": {
+      "title": "Créditos",
+      "price": "Preço por pergunta",
+      "unit": "créditos",
+      "institutionDesc": "Definido pela instituição. É cobrado quando o aluno recebe a resposta; se falhar, não se cobra.",
+      "ownDesc": "Você escolhe. Com 0 o caderno não cobra créditos. Se a resposta falhar, não se cobra."
+    },
+    "actions": {
+      "reset": "Voltar aos valores da instituição",
+      "resetTitle": "Voltar aos valores da instituição?",
+      "resetMessage": "O que você definiu para este curso é apagado. As conversas e os arquivos dos alunos não mudam.",
+      "discard": "Descartar",
+      "save": "Salvar",
+      "saving": "Salvando...",
+      "cancel": "Cancelar"
+    },
+    "leave": {
+      "title": "Sair sem salvar?",
+      "message": "As mudanças do caderno que você não salvou se perdem.",
+      "confirm": "Sair sem salvar"
+    },
+    "errors": {
+      "day": "Escolha um dia.",
+      "hour": "Uma hora entre 0 e 23.",
+      "minute": "Minutos entre 0 e 59.",
+      "limit": "Um número maior que 0.",
+      "files": "Um número maior que 0.",
+      "mb": "Um número maior que 0.",
+      "price": "Um número a partir de 0.",
+      "range": "Entre 1 e {{ max }}."
+    },
+    "preview": {
+      "title": "Assim o aluno vê",
+      "questions": {
+        "DAILY": "Perguntas de hoje",
+        "WEEKLY": "Perguntas da semana",
+        "MONTHLY": "Perguntas do mês"
+      },
+      "files": "Arquivos",
+      "size": "Tamanho máximo",
+      "renews": "Renovam",
+      "price": "Cada pergunta",
+      "daily": "todos os dias às {{ time }}",
+      "onDay": "{{ day }} às {{ time }}",
+      "foot": "O que você não mudar segue os valores da instituição."
     }
   }
 }

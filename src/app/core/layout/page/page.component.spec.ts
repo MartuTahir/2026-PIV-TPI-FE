@@ -172,6 +172,17 @@ describe('PageComponent', () => {
     expect(link?.getAttribute('aria-label')).toBe('Volver a Panel anterior');
   });
 
+  it('does not double-prefix aria-label when backLabel already begins with "Volver"', () => {
+    host.backLink.set(['/courses', 'c-1', 'market', 'chests']);
+    host.backLabel.set('Volver a los cofres');
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('app-back-link a.back');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Volver a los cofres');
+    expect(link?.hasAttribute('aria-label')).toBe(false);
+  });
+
   it('renders subtitle when provided, and omits it when undefined', () => {
     fixture.detectChanges();
     expect(element.querySelector('generic-subtitle')).toBeNull();

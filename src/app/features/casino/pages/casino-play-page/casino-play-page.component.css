@@ -28,6 +28,7 @@
 }
 
 .lobby-copy,
+.lobby-wallet,
 .stake-hint,
 .waiting-copy {
   margin: 0;
@@ -132,17 +133,6 @@
   }
 }
 
-.play-stage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.game-host {
-  min-width: 0;
-}
-
 .summary-head {
   display: flex;
   flex-wrap: wrap;
@@ -172,6 +162,99 @@
 
 .summary-net-label {
   font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+/*
+ * Game mode (A3): the page takes the shell's content area in full-bleed mode (height = viewport
+ * minus the top bar, no page scroll). A band of the top bar's height carries back, title and HUD,
+ * leaving the floating kit header actions (chat, bell, avatar: about 12rem) their corner; the
+ * game below fills every remaining pixel and scrolls only inside its own panels.
+ */
+:host([data-shell-fullbleed]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.game-mode {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.game-band {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--shell-header-height, 3.5rem);
+  padding-right: 12rem;
+  min-width: 0;
+}
+
+.band-title {
+  min-width: 0;
+  max-width: 24rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game-hud {
+  margin-left: auto;
+}
+
+.game-host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.game-host > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Shell breakpoint (main-layout): the bottom navigation covers the last 60px of the panel. */
+@media (width <= 820px) {
+  .game-mode {
+    gap: var(--space-1);
+    padding: 0 var(--space-2) calc(var(--shell-bottom-nav-height, 60px) + var(--space-2));
+  }
+
+  .game-band {
+    padding-right: 0;
+  }
+
+  /* First row shares the top band with the kit header actions. */
+  .band-title {
+    max-width: calc(100vw - 12rem - 4rem);
+  }
+
+  .band-back-text,
+  .band-badge {
+    display: none;
+  }
+
+  /* Second row: the HUD gets the full width under the title. */
+  .game-hud {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+}
+
+.lobby-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 600;
   color: var(--tpi-text);
 }

@@ -38,7 +38,6 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ApplicableChallenges, ItemType } from '../../data-access/catalog-manage.models';
 import {
@@ -65,9 +64,6 @@ import {
 import {
   AI_CREDITS_STEP,
   aiCreditsPackageOf,
-  DECIMAL_CHAR,
-  DIGIT_CHAR,
-  MARKET_FIELD_LENGTH,
   MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
@@ -125,7 +121,6 @@ let nextLegendGroup = 0;
     HelpHintComponent,
     AuctionCardComponent,
     ItemIconPickerComponent,
-    CodeFieldDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -344,7 +339,7 @@ let nextLegendGroup = 0;
             [required]="true"
             [min]="minStart().slice(0, 10)"
             [hint]="t('startHint')"
-            [error]="startErrorOn() === 'date' ? error('start') : ''"
+            [error]="startDateError()"
             [placeholder]="'common.dateField.placeholder' | t"
             [pickerLabel]="'common.dateField.picker' | t"
             [previousMonthLabel]="'common.dateField.previousMonth' | t"
@@ -353,6 +348,8 @@ let nextLegendGroup = 0;
             [outOfRangeLabel]="'common.dateField.outOfRange' | t"
             [locale]="i18n.locale()"
             [value]="startDate()"
+            (input)="onStartDateInput($event)"
+            (focusout)="startDateTouched.set(true)"
             (valueChange)="setStart($event, startTime())"
           />
           <generic-time-field
@@ -393,14 +390,13 @@ let nextLegendGroup = 0;
           type="text"
           inputmode="numeric"
           class="tpi-num"
-          [appCodeField]="digitChar"
-          [maxlength]="fieldLength.auctionAmount"
           [label]="t('increment')"
           [labelHidden]="true"
           [hint]="t('incrementHint')"
           [error]="error('increment')"
           [value]="value().increment"
           (valueChange)="patch({ increment: $event })"
+          (focusout)="touch('increment')"
         />
       </div>
     </ng-template>
@@ -412,14 +408,13 @@ let nextLegendGroup = 0;
           type="text"
           inputmode="numeric"
           class="tpi-num"
-          [appCodeField]="digitChar"
-          [maxlength]="fieldLength.auctionAmount"
           [label]="t('base')"
           [labelHidden]="true"
           [hint]="single() ? '' : t('baseHint')"
           [error]="error('base')"
           [value]="value().base"
           (valueChange)="patch({ base: $event })"
+          (focusout)="touch('base')"
         />
       </div>
     </ng-template>
@@ -429,14 +424,13 @@ let nextLegendGroup = 0;
         type="text"
         inputmode="numeric"
         class="tpi-num"
-        [appCodeField]="digitChar"
-        [maxlength]="fieldLength.finalPhase"
         [label]="t('finalPhase')"
         [hint]="t('finalPhaseHint')"
         [required]="true"
         [error]="error('finalPhase')"
         [value]="value().finalPhase"
         (valueChange)="patch({ finalPhase: $event })"
+        (focusout)="touch('finalPhase')"
       />
     </ng-template>
 
@@ -448,7 +442,7 @@ let nextLegendGroup = 0;
             [label]="t('closesDate')"
             [required]="true"
             [min]="minStart().slice(0, 10)"
-            [error]="errors().duration && closesTime() ? error('duration') : ''"
+            [error]="closesDateError()"
             [placeholder]="'common.dateField.placeholder' | t"
             [pickerLabel]="'common.dateField.picker' | t"
             [previousMonthLabel]="'common.dateField.previousMonth' | t"
@@ -457,6 +451,8 @@ let nextLegendGroup = 0;
             [outOfRangeLabel]="'common.dateField.outOfRange' | t"
             [locale]="i18n.locale()"
             [value]="closesDate()"
+            (input)="onClosesDateInput($event)"
+            (focusout)="closesDateTouched.set(true)"
             (valueChange)="setCloses($event, closesTime())"
           />
           <generic-time-field
@@ -495,41 +491,38 @@ let nextLegendGroup = 0;
               type="text"
               inputmode="numeric"
               class="tpi-num"
-              [appCodeField]="digitChar"
-              [maxlength]="fieldLength.aiCredits"
               [label]="i18n.t('marketplace.offerForm.aiCreditsTerm')"
               [hint]="creditsHint()"
               [required]="true"
               [error]="error('credits')"
               [value]="value().credits"
               (valueChange)="patch({ credits: $event })"
+              (focusout)="touch('credits')"
             />
           } @else if (value().itemType === 'SHIELD') {
             <generic-input
               type="text"
               inputmode="numeric"
               class="tpi-num"
-              [appCodeField]="digitChar"
-              [maxlength]="fieldLength.charges"
               [label]="t('charges')"
               [hint]="t('chargesHint')"
               [required]="true"
               [error]="error('charges')"
               [value]="value().charges"
               (valueChange)="patch({ charges: $event })"
+              (focusout)="touch('charges')"
             />
           } @else {
             <generic-input
               inputmode="decimal"
               class="tpi-num"
-              [appCodeField]="decimalChar"
-              [maxlength]="fieldLength.multiplier"
               [label]="t('multiplier')"
               [hint]="t('multiplierHint')"
               [required]="true"
               [error]="error('multiplier')"
               [value]="value().multiplier"
               (valueChange)="patch({ multiplier: $event })"
+              (focusout)="touch('multiplier')"
             />
             <generic-radio-group
               name="auction-boost-mode"
@@ -543,28 +536,26 @@ let nextLegendGroup = 0;
                 type="text"
                 inputmode="numeric"
                 class="tpi-num"
-                [appCodeField]="digitChar"
-                [maxlength]="fieldLength.boostDuration"
                 [label]="t('boostDuration')"
                 [hint]="t('boostDurationHint')"
                 [required]="true"
                 [error]="error('boostDuration')"
                 [value]="value().boostDuration"
                 (valueChange)="patch({ boostDuration: $event })"
+                (focusout)="touch('boostDuration')"
               />
             } @else {
               <generic-input
                 type="text"
                 inputmode="numeric"
                 class="tpi-num"
-                [appCodeField]="digitChar"
-                [maxlength]="fieldLength.attempts"
                 [label]="t('attempts')"
                 [hint]="t('attemptsHint')"
                 [required]="true"
                 [error]="error('attempts')"
                 [value]="value().attempts"
                 (valueChange)="patch({ attempts: $event })"
+                (focusout)="touch('attempts')"
               />
               <generic-select
                 [label]="t('consumption')"
@@ -815,11 +806,15 @@ export class AuctionFormComponent {
   });
   /** Errors of the step the professor tried to leave; cleared when it passes. */
   readonly errors = signal<AuctionFormErrors>({});
+  /** Fields blurred by the professor: their inline error shows immediately without waiting for Next. */
+  private readonly touchedFields = signal<ReadonlySet<keyof AuctionFormErrors>>(new Set());
+  /** Raw typed text in the date fields, so an impossible date like 31/02 shows the invalid-date message. */
+  private readonly closesDateRaw = signal('');
+  protected readonly closesDateTouched = signal(false);
+  private readonly startDateRaw = signal('');
+  protected readonly startDateTouched = signal(false);
 
   protected readonly startMinuteStep = START_MINUTE_STEP;
-  protected readonly fieldLength = MARKET_FIELD_LENGTH;
-  protected readonly digitChar = DIGIT_CHAR;
-  protected readonly decimalChar = DECIMAL_CHAR;
 
   protected readonly last = computed(
     () => this.single() || this.step() === AUCTION_FORM_STEPS.length - 1,
@@ -830,14 +825,56 @@ export class AuctionFormComponent {
     return this.i18n.t(`marketplace.professor.auctions.form.${key}`, params);
   }
 
+  protected touch(field: keyof AuctionFormErrors): void {
+    this.touchedFields.update(current => new Set(current).add(field));
+  }
+
+  /** Live errors of every section on screen, shown for the fields already blurred. */
+  private readonly liveErrors = computed((): AuctionFormErrors => {
+    const value = this.value();
+    return this.shownSteps().reduce<AuctionFormErrors>(
+      (all, step) => ({ ...all, ...auctionFormErrors(value, step) }),
+      {},
+    );
+  });
+
   protected error(field: keyof AuctionFormErrors): string {
-    const key = this.errors()[field];
+    const key =
+      this.errors()[field] ?? (this.touchedFields().has(field) ? this.liveErrors()[field] : '');
     if (!key) return '';
     // The credits of a package share the offer form's texts.
     return field === 'credits'
       ? this.i18n.t(`marketplace.offerForm.error.${key}`, AI_CREDITS_LIMITS)
       : this.t(`errors.${key}`);
   }
+
+  protected onClosesDateInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target) this.closesDateRaw.set(target.value);
+  }
+
+  protected onStartDateInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target) this.startDateRaw.set(target.value);
+  }
+
+  protected readonly closesDateError = computed(() => {
+    this.i18n.lang();
+    const invalidTyped = this.closesDateRaw().trim() !== '' && !this.closesDate();
+    if (invalidTyped && (this.closesDateTouched() || !!this.errors().duration)) {
+      return this.i18n.t('common.dateField.invalid');
+    }
+    return this.errors().duration && this.closesTime() ? this.error('duration') : '';
+  });
+
+  protected readonly startDateError = computed(() => {
+    this.i18n.lang();
+    const invalidTyped = this.startDateRaw().trim() !== '' && !this.startDate();
+    if (invalidTyped && (this.startDateTouched() || !!this.errors().start)) {
+      return this.i18n.t('common.dateField.invalid');
+    }
+    return this.startErrorOn() === 'date' ? this.error('start') : '';
+  });
 
   /** What one purchase of the package gives the student, with the typed amount once valid. */
   protected readonly creditsHint = computed(() => {
@@ -956,6 +993,7 @@ export class AuctionFormComponent {
     this.i18n.lang();
     const value = this.value();
     const request = toLaunchRequest(value);
+    const hasItem = !!value.itemType;
     return toAuctionCardView(this.i18n, this.format, {
       id: 'preview',
       status: 'OPEN',
@@ -963,8 +1001,8 @@ export class AuctionFormComponent {
       lot: {
         templateId: value.templateId,
         itemType: value.itemType || undefined,
-        name: value.name.trim() || this.templateName(),
-        configuration: request.lot.configuration,
+        name: hasItem ? value.name.trim() || this.templateName() : this.t('previewEmptyName'),
+        configuration: hasItem ? request.lot.configuration : {},
         iconShape: value.iconShape,
         iconVariant: value.iconVariant,
       },
@@ -1067,6 +1105,7 @@ export class AuctionFormComponent {
   });
 
   protected setCloses(date: string, time: string): void {
+    if (date) this.closesDateRaw.set('');
     this.closesDate.set(date);
     this.closesTime.set(time);
     this.patch({ closes: date && time ? `${date}T${time}` : '' });
@@ -1080,6 +1119,7 @@ export class AuctionFormComponent {
 
   /** Keeps each half while the other one is incomplete; the opening exists once both are set. */
   protected setStart(date: string, time: string): void {
+    if (date) this.startDateRaw.set('');
     this.startDate.set(date);
     this.startTime.set(time);
     this.patch({ start: date && time ? `${date}T${time}` : '' });

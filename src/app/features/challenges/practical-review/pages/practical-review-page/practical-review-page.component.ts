@@ -137,6 +137,8 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   FeedbackAckSnapshot,
   GradeChange,
   GradeCorrection,
@@ -372,7 +374,7 @@ export class PracticalReviewPageComponent {
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
-  private readonly session = inject(TokenStoreService);
+  protected readonly session = inject(TokenStoreService);
   private readonly toast = inject(ToastService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
@@ -1983,6 +1985,29 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
+  /** Edits a published comment of the teacher; the list is read again afterwards. */
+  savePublishedComment(request: PublishedCommentSave): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.editPublishedComment(
+        attemptId,
+        request.commentId,
+        request.values,
+        request.expectedRevision,
+      ),
+    );
+  }
+
+  /** Retracts a published comment of the teacher: the student stops seeing it. */
+  retractPublishedComment(request: PublishedCommentRetract): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.retractPublishedComment(attemptId, request.commentId, request.expectedRevision),
+    );
+  }
+
   /** Publishes the comments of the draft with their optional summary. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
@@ -2942,17 +2967,27 @@ export class PracticalReviewPageComponent {
     }
 
     const parts = durationParts(result?.resolutionDurationSeconds);
-    const pad = (value: number): string => String(value).padStart(2, '0');
+    // Hours and minutes are the figure; the seconds go in the line under it.
     let time = { value: '—', unit: '' };
-    if (parts && parts.hours > 0) {
-      time = {
-        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
-        unit: t('unitHours'),
-      };
-    } else if (parts) {
-      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    if (parts) {
+      time =
+        parts.hours > 0
+          ? {
+              value: `${parts.hours}:${String(parts.minutes).padStart(2, '0')}`,
+              unit: t('unitHours'),
+            }
+          : parts.minutes > 0
+            ? { value: `${parts.minutes}`, unit: t('unitMinutes') }
+            : { value: `${parts.seconds}`, unit: t('unitSeconds') };
     }
     const limit = this.summaryLimit();
+    const limitHint = limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : null;
+    // Under a minute the seconds are already the figure, so they are not repeated under it.
+    const secondsHint =
+      parts && (parts.hours > 0 || parts.minutes > 0)
+        ? t('seconds', { seconds: parts.seconds })
+        : null;
+    const timeHint = [secondsHint, limitHint].filter(part => part !== null).join(' · ') || blank;
 
     const used = this.attemptsUsed();
     const left = this.attemptsLeft();
@@ -2980,7 +3015,7 @@ export class PracticalReviewPageComponent {
         label: t('time'),
         value: time.value,
         of: time.unit,
-        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        hint: timeHint,
         tone: 'neutral',
       },
       {
@@ -3340,10 +3375,9 @@ export class PracticalReviewPageComponent {
   } | null>(null);
 
   /** From the rubric: opens the code tab on the files view and, for a finding, its file and line with the composer. */
-  commentCodeFrom(request: { readonly path: string; readonly line: number | null } | null): void {
+  commentCodeFrom(request: { readonly path: string; readonly line: number | null }): void {
     this.selectTab('technical');
     this.codeView.set('files');
-    if (!request) return;
     this.filesNeeded.set(true);
     this.pendingCodeComment.set({ ...request, mode: 'compose' });
   }

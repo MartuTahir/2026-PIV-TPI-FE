@@ -756,6 +756,9 @@
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
+          [currentUserId]="session.userId()"
+          (publishedCommentSave)="savePublishedComment($event)"
+          (publishedCommentRetract)="retractPublishedComment($event)"
         />
       }
     </section>

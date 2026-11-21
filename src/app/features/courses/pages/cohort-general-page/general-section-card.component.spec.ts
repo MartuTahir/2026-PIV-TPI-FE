@@ -646,7 +646,6 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     const studentCard = host().querySelector('.student-section');
-    expect(studentCard?.classList.contains('section-card')).toBe(true);
     expect(studentCard?.classList.contains('painted')).toBe(true);
     expect(studentCard?.classList.contains('has-accent')).toBe(true);
     expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe(

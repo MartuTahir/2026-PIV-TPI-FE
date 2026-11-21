@@ -56,7 +56,7 @@ describe('CourseAgentPanelComponent', () => {
   it('shows the switch off and reads the setting of the course', () => {
     const host = render();
 
-    expect(host.textContent).toContain('Agente del curso');
+    expect(host.textContent).toContain('Asistente del cuaderno');
     expect(host.querySelector('generic-switch')).not.toBeNull();
     expect(host.textContent).toContain('chat privado');
     expect(host.textContent).not.toContain('@agente');

@@ -312,14 +312,24 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     });
   });
 
-  it('keeps paused, expired and sold-out offers pickable', () => {
+  it('disables paused offers with a reason while keeping expired and sold-out offers pickable (R11)', () => {
     render([
       pickerOffer(1, { state: 'INACTIVE' }),
       pickerOffer(2, { state: 'EXPIRED' }),
       pickerOffer(3, { soldOut: true }),
     ]);
 
-    expect(cards().map(card => cardButton(card).disabled)).toEqual([false, false, false]);
+    expect(cards().map(card => cardButton(card).disabled)).toEqual([true, false, false]);
+    expect(cards()[0].textContent).toContain(
+      'Oferta pausada: activala para agregarla como premio.',
+    );
+  });
+
+  it('still allows removing a paused offer that was already saved in the chest (R11)', () => {
+    render([pickerOffer(1, { state: 'INACTIVE' })], form({ prizes: [prize(1, 1)] }));
+
+    expect(cardButton(cards()[0]).disabled).toBe(false);
+    expect(cardButton(cards()[0]).textContent).toContain('Quitar');
   });
 
   it(`stops adding at ${MAX_CHEST_PRIZES} prizes but still takes them out`, () => {

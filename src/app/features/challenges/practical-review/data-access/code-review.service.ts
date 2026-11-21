@@ -270,6 +270,42 @@ export class CodeReviewService {
       .pipe(catchError(error => throwError(() => toReviewError('delete', error))));
   }
 
+  /**
+   * Edits a published comment of the caller. `expectedRevision` is the revision the caller saw:
+   * the back answers 409 when it changed, when the comment was retracted or the course is closed.
+   */
+  editPublishedComment(
+    attemptId: string,
+    commentId: string,
+    edit: CodeCommentEdit,
+    expectedRevision: number,
+  ): Observable<CodeComment> {
+    return this.http
+      .patch<CodeComment, CodeCommentEdit & { readonly expectedRevision: number }>(
+        this.publishedCommentUrl(attemptId, commentId),
+        { ...edit, expectedRevision },
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('editPublished', error))));
+  }
+
+  /**
+   * Retracts a published comment of the caller: a logical removal, the student stops seeing it.
+   * The back answers 204, or 409 on a stale revision or an already retracted comment.
+   */
+  retractPublishedComment(
+    attemptId: string,
+    commentId: string,
+    expectedRevision: number,
+  ): Observable<void> {
+    return this.http
+      .delete<void>(this.publishedCommentUrl(attemptId, commentId), {
+        params: { expected_revision: expectedRevision },
+        context: inlineErrors(),
+      })
+      .pipe(catchError(error => throwError(() => toReviewError('retractPublished', error))));
+  }
+
   /** Publishes the draft as a round; the backend refuses a draft without comments (409). */
   publish(attemptId: string, summary: string | null): Observable<CodeReview> {
     return this.http
@@ -367,6 +403,10 @@ export class CodeReviewService {
 
   private adjustmentsBase(attemptId: string): string {
     return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/grade-adjustments`;
+  }
+
+  private publishedCommentUrl(attemptId: string, commentId: string): string {
+    return `${this.base(attemptId)}/published/comments/${encode(commentId)}`;
   }
 
   private base(attemptId: string): string {

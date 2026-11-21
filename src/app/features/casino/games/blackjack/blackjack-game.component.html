@@ -193,6 +193,7 @@
         [busy]="savedPlaysStore.busy() || actionBusy()"
         [loading]="savedPlaysStore.loading()"
         [error]="savedPlaysStore.error()"
+        [unavailable]="savedPlaysStore.unavailable()"
         (save)="onSavePlay($event)"
         (apply)="onApplySavedPlay($event)"
         (rename)="onRenameSavedPlay($event)"

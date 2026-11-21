@@ -6,11 +6,11 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 import { I18nPort } from '../../../../core/i18n';
 
 /**
- * The six sections of a course's AI area. Rubrics and test cases live inside Calibration, so
+ * The seven sections of a course's AI area. Rubrics and test cases live inside Calibration, so
  * they have no section of their own.
  */
 export type CourseAiSection =
-  'providers' | 'models' | 'calibration' | 'student-keys' | 'credits' | 'consumption';
+  'providers' | 'models' | 'notebook' | 'calibration' | 'student-keys' | 'credits' | 'consumption';
 
 /** Translation key of a section: the hyphenated id of "student keys" is camelCase. */
 function sectionKey(id: CourseAiSection): string {
@@ -49,6 +49,7 @@ export class CourseAiSectionNavComponent {
     const sections: CourseAiSection[] = [
       'providers',
       'models',
+      'notebook',
       'calibration',
       'student-keys',
       'credits',

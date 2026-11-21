@@ -406,10 +406,15 @@ export class ChestStepPrizesComponent {
   private cardOf(offer: ChestPickerOffer): ChestPickerCard {
     const count = this.counts().get(offer.option.id) ?? 0;
     const facts: GenericOfferFact[] = [offer.view.stock];
+    const paused = offer.option.state === 'INACTIVE';
     const hint =
-      count > 1 ? this.i18n.t('marketplace.chests.editor.prizes.repeated', { count }) : '';
-    // An offer that is already a prize can always be taken out, even from a full chest.
-    const locked = count === 0 && this.full();
+      count > 1
+        ? this.i18n.t('marketplace.chests.editor.prizes.repeated', { count })
+        : count === 0 && paused
+          ? this.i18n.t('marketplace.chests.editor.prizes.pausedReason')
+          : '';
+    // An offer that is already a prize can always be taken out, even when paused or full.
+    const locked = count === 0 && (this.full() || paused);
     return { offer, count, hint, facts, locked };
   }
 }
