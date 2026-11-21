@@ -22874,6 +22874,8 @@
     "nav": {
       "reviewQueue": "Entregas a revisar",
       "aria": "Navegação do curso",
+      "scrollStart": "Ver abas anteriores",
+      "scrollEnd": "Ver mais abas",
       "ranking": "Ranking",
       "myProgress": "Meu progresso",
       "summary": "Resumo",
@@ -29233,7 +29235,7 @@
       "matched": "Encontrados:",
       "missing": "Faltam:",
       "private": "Só você vê: o aluno não vê esta sugestão.",
-      "requested": "A sugestão da IA ainda está sendo preparada.",
+      "requested": "A sugestão ainda está sendo preparada.",
       "unavailable": "A IA não conseguiu corrigir esta resposta. Corrija-a manualmente.",
       "aiFailedTerms": "A IA não conseguiu corrigir esta resposta. Esta sugestão é por termos-chave: revise-a antes de dar a nota.",
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
@@ -29343,20 +29345,26 @@
     "keyTerms": {
       "open": "Ajustar termos-chave",
       "loading": "Carregando os termos-chave…",
+      "recalculating": "Calculando a sugestão…",
       "ownHint": "São os termos que você salvou para esta pergunta. Valem para todas as respostas e ficam no banco.",
       "suggestedHint": "São os termos que a correção usou. Remova os que não importam, adicione os que faltam e seus sinônimos: valem para todas as respostas desta pergunta.",
       "empty": "Não há termos. Adicione os que a resposta precisa nomear.",
       "listLabel": "Termos-chave",
-      "synonymsLabel": "Sinônimos de {{ term }}",
-      "remove": "Remover",
       "removeTermLabel": "Remover o termo {{ term }}",
       "removeSynonymLabel": "Remover o sinônimo {{ synonym }} de {{ term }}",
       "synonymLabel": "Sinônimo de {{ term }}",
       "synonymPlaceholder": "Outra palavra que conta igual",
-      "addSynonym": "Adicionar sinônimo",
+      "plusHint": "Com + você soma um sinônimo a um termo.",
+      "foundLabel": "Encontrados",
+      "missingLabel": "Faltam",
+      "uncheckedLabel": "Não revisados",
+      "addSynonymLabel": "Adicionar um sinônimo a {{ term }}",
       "termLabel": "Novo termo",
       "termPlaceholder": "Ex.: interceptor",
-      "addTerm": "Adicionar termo",
+      "addTerm": "Novo termo",
+      "addTermLabel": "Adicionar o termo",
+      "confirmAdd": "Adicionar",
+      "stopAdding": "Parar de adicionar",
       "limit": "Você chegou ao máximo de 50 termos.",
       "errorTitle": "Não foi possível salvar os termos",
       "apply": "Aplicar a todas as respostas",
@@ -38057,6 +38065,7 @@
       "answersTitle": "Respostas",
       "yourAnswerTitle": "Sua resposta",
       "joinConversation": "Participe da conversa",
+      "revealMissing": "Este conteúdo não está mais disponível.",
       "answerPlaceholder": "Escreva sua resposta aqui...",
       "submitAnswer": "Publicar resposta",
       "submitting": "Publicando...",
@@ -40256,7 +40265,7 @@
     },
     "period": {
       "title": "Período de atividade",
-      "description": "Sem datas: todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "description": "As duas datas são inclusivas e usam UTC.",
       "granularity": "Agrupar evolução por",
       "day": "Dia",
       "week": "Semana",
@@ -40300,6 +40309,7 @@
       "available": "Disponíveis",
       "noRecords": "Sem conta de créditos",
       "noRecordsValue": "—",
+      "inactive": "Inativo",
       "noStudents": "Quando houver alunos ativos no curso, você verá aqui os créditos deles.",
       "status": {
         "overspent": "Gastou mais do que o atribuído"
@@ -40331,6 +40341,7 @@
       "movementsTab": "Movimentos"
     },
     "activity": {
+      "emptyPeriod": "Não há movimentações neste período",
       "show": "Ver",
       "movements": "Movimentos de créditos",
       "reservations": "Reservas de créditos",
@@ -40399,7 +40410,10 @@
       "moreSelected": "e mais {{ count }}",
       "remove": "Remover {{ name }}",
       "incrementHint": "A mesma quantidade é somada ao que cada aluno escolhido já tem. Escolher todos inclui o curso inteiro, independentemente da busca ou da página.",
-      "confirmIncrement": "{{ count }} aluno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
+      "searchAllSelected": "Todos os alunos ativos estão selecionados. Limpe a seleção para buscar.",
+      "confirmAll": "Todos os alunos ativos ({{ count }})",
+      "confirmMore": "{{ names }} e mais {{ count }}",
+      "confirmIncrement": "{{ recipients }}. {{ count }} × {{ credits }} créditos = {{ total }} créditos. O motivo «{{ reason }}» será registrado.",
       "uncertain": "Uma operação aguarda confirmação e pode já ter sido aplicada. Tente novamente a mesma operação para recuperar o resultado. Destinatários, quantidade e motivo ficam protegidos.",
       "retryOperation": "Revisar e tentar novamente a mesma recarga",
       "unit": "créditos",
@@ -40413,7 +40427,7 @@
     },
     "refresh": "Atualizar dados",
     "pool": {
-      "title": "Créditos do curso",
+      "title": "Distribuição de créditos",
       "total": "Total",
       "distributable": "Disponível",
       "unconfigured": "Peça a um administrador que atribua créditos ao curso para poder distribuí-los.",
@@ -40437,7 +40451,7 @@
   },
   "myAiCredits": {
     "title": "Meus créditos de IA",
-    "description": "Os créditos que você tem para usar o Tutor e o Agente de código neste curso.",
+    "description": "Os créditos do curso são usados no Tutor, no Agente de código e em Meu caderno. O assistente flutuante do curso não usa créditos.",
     "balanceTitle": "Seus créditos",
     "available": "Você tem",
     "allocated": "Você recebeu",
@@ -47605,6 +47619,7 @@
       "hint": {
         "admin": "Modelos que vêm das credenciais de {{ provider }} da organização.",
         "adminCodex": "Catálogo próprio: estes modelos não têm credencial da organização, são adicionados à mão.",
+        "adminCatalog": "Catálogo próprio: estes modelos não têm credencial da organização, são adicionados à mão e ficam habilitados.",
         "teacher": "Seus alunos começam pelo primeiro modelo habilitado; se a chave não puder usá-lo, tentam o próximo. Mude a ordem com as setas."
       },
       "providerState": {
@@ -47702,11 +47717,47 @@
     "catalog": {
       "addTitle": "Adicionar modelo do Codex",
       "addSubtitle": "Catálogo da organização",
+      "addSubtitleCourse": "Catálogo do curso",
+      "modelCount": "Modelos: {{ count }}",
+      "error": {
+        "providerUrl": "A URL não é aceita: deve ser https pública e compatível com OpenAI, sem IP privado, credenciais, parâmetros nem hosts reservados.",
+        "providerHost": "Esse host já está carregado com outra URL.",
+        "providerLabel": "O nome não é válido: escreva até 80 caracteres.",
+        "providerKnown": "Esse provedor conhecido não é válido.",
+        "limit": "O limite de {{ max }} do catálogo foi atingido.",
+        "modelDuplicate": "Esse modelo já está no catálogo desse provedor.",
+        "modelRetention": "Você precisa aceitar a retenção para adicionar este modelo.",
+        "modelProvider": "O provedor escolhido não é válido."
+      },
       "idLabel": "Id do modelo do Codex",
-      "idHint": "Letras, números e . _ : - (até 160). Começa desabilitado.",
-      "idInvalid": "O id não é válido: use letras, números e . _ : - (até 160).",
+      "idHint": "Letras, números e . _ : - / (até 160). Começa com letra ou número, sem // nem / no final.",
+      "idHintCodex": "Letras, números e . _ : - / (até 160). Começa com letra ou número, sem // nem / no final. Começa desabilitado.",
+      "idInvalid": "O id não é válido: comece com letra ou número, use letras, números e . _ : - / (até 160), sem // nem / no final.",
       "duplicate": "{{ model }} já está no catálogo da organização.",
       "addSubmit": "Adicionar ao catálogo",
+      "addProvider": "Adicionar provedor",
+      "otherProvider": "Outro provedor (compatível com OpenAI)",
+      "openAiOnly": "Só são aceitos endpoints compatíveis com OpenAI, por https.",
+      "label": "Nome",
+      "baseUrl": "URL base",
+      "addModel": "Adicionar modelo",
+      "modelId": "Id do modelo",
+      "acceptRetention": "Aceito a retenção e habilito o modelo",
+      "teachersCanAdd": "Os professores podem adicionar provedores e modelos",
+      "teachersOff": "A organização não permite que os professores adicionem provedores nem modelos.",
+      "title": "Provedores e modelos do catálogo",
+      "providerPick": "Provedor",
+      "providerRequired": "Escolha um provedor.",
+      "labelInvalid": "Digite um nome de até 80 caracteres.",
+      "urlInvalid": "A URL deve começar com https://.",
+      "hint": {
+        "admin": "Provedores compatíveis com OpenAI que não precisam de uma credencial da organização.",
+        "teacher": "Provedores e modelos do catálogo da organização e do seu curso."
+      },
+      "removeProviderConfirm": {
+        "title": "Remover {{ provider }} do catálogo?",
+        "message": "Os modelos dele também são removidos. Os cursos que os usam vão vê-los como inválidos. As keys dos alunos não são apagadas."
+      },
       "remove": "Remover do catálogo",
       "removeConfirm": {
         "title": "Remover {{ model }} do catálogo?",
@@ -47719,7 +47770,10 @@
       "mainOff": "Chaves de alunos desligadas.",
       "saved": "Alterações salvas.",
       "added": "{{ model }} adicionado ao catálogo. Aceite a retenção em Detalhes para habilitá-lo.",
-      "removed": "{{ model }} removido do catálogo."
+      "removed": "{{ model }} removido do catálogo.",
+      "providerAdded": "Provedor adicionado",
+      "providerRemoved": "Provedor removido",
+      "modelAdded": "Modelo adicionado"
     },
     "introMore": {
       "admin": "Depois, cada professor decide quais provedores e modelos o curso usa.",
