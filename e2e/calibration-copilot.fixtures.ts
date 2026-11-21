@@ -56,6 +56,7 @@ export async function closeOpenSession(page: Page, api: string = API_BASE): Prom
 interface SeededSession {
   id: string;
   revision: number;
+  pending_turn?: { id: string } | null;
 }
 
 /**
@@ -74,6 +75,26 @@ export async function seedSessionAtSummary(
   });
   expect(created.ok()).toBe(true);
   let session = (await created.json()) as SeededSession;
+  const settle = async (turn: { id: string }): Promise<void> => {
+    for (let i = 0; i < 40; i += 1) {
+      const read = await request.get(`${base}/sessions/${session.id}/turns/${turn.id}`);
+      const answer = (await read.json()) as {
+        turn?: { status: string };
+        session?: SeededSession | null;
+      };
+      if (answer.turn?.status === 'SUCCEEDED' || answer.turn?.status === 'FAILED') {
+        if (answer.session) {
+          session = answer.session;
+          return;
+        }
+        break;
+      }
+      await page.waitForTimeout(100);
+    }
+    const reread = await request.get(`${base}/sessions/${session.id}`);
+    session = (await reread.json()) as SeededSession;
+  };
+  if (session.pending_turn) await settle(session.pending_turn);
   const write = async (
     path: string,
     data: Record<string, unknown>,
@@ -85,17 +106,10 @@ export async function seedSessionAtSummary(
       data: { revision: session.revision, ...data },
     });
     expect(response.ok(), `${path}: ${response.status()}`).toBe(true);
-    return (await response.json()) as SeededSession & { id: string };
-  };
-  const settle = async (turn: { id: string }): Promise<void> => {
-    for (let i = 0; i < 40; i += 1) {
-      const read = await request.get(`${base}/sessions/${session.id}/turns/${turn.id}`);
-      const view = (await read.json()) as { status: string };
-      if (view.status === 'SUCCEEDED') break;
-      await page.waitForTimeout(250);
-    }
-    const reread = await request.get(`${base}/sessions/${session.id}`);
-    session = (await reread.json()) as SeededSession;
+    const next = (await response.json()) as SeededSession & { id: string };
+    session = next;
+    if (next.pending_turn) await settle(next.pending_turn);
+    return session as SeededSession & { id: string };
   };
   const dimensions = [
     ['autonomia', 'Autonomía', 30],

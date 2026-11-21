@@ -108,6 +108,7 @@ export class CopilotStore {
   private sessionId: string | null = null;
   private followSub: Subscription | null = null;
   private followingId: string | null = null;
+  private followingKind: 'message' | 'opening' | 'other' = 'opening';
   private intent: SendIntent | null = null;
   private inflight = 0;
 
@@ -129,6 +130,8 @@ export class CopilotStore {
   /** The text in the composer. Kept on every failure; cleared only when the turn is accepted. */
   readonly composer = signal('');
   readonly notice = signal<CopilotNotice | null>(null);
+  /** True when the last failure came from a stage opening turn (no teacher message to resend). */
+  readonly openingFailed = signal(false);
   /** The draft the handoff created: once set, the page navigates to the review by cards. */
   readonly handedOffDraftId = signal<string | null>(null);
   /** The handoff is being sent: the button cannot send it again. */
@@ -184,6 +187,7 @@ export class CopilotStore {
     this.intent = null;
     this.optimisticText.set(null);
     this.notice.set(null);
+    this.openingFailed.set(false);
     this.handedOffDraftId.set(null);
     this.skillProblems.set([]);
     this.loading.set(true);
@@ -240,6 +244,7 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || patch.length === 0) return;
     this.notice.set(null);
+    this.openingFailed.set(false);
     this.skillProblems.set([]);
     this.mutate(
       this.api.patchDraft(
@@ -272,6 +277,7 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || this.hasPendingTurn()) return;
     this.notice.set(null);
+    this.openingFailed.set(false);
     this.skillProblems.set([]);
     this.mutate(this.api.goToStage(this.course, session.id, stage, session.revision));
   }
@@ -285,6 +291,8 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || targets.length === 0 || this.hasPendingTurn()) return;
     this.notice.set(null);
+    this.openingFailed.set(false);
+    this.followingKind = 'other';
     this.startTurn(
       this.api.generateCases(this.course, session.id, {
         revision: session.revision,
@@ -303,6 +311,8 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || this.hasPendingTurn()) return;
     this.notice.set(null);
+    this.openingFailed.set(false);
+    this.followingKind = 'other';
     this.startTurn(this.api.rehearse(this.course, session.id, session.revision, index), failure =>
       this.onFailure(failure),
     );
@@ -386,6 +396,10 @@ export class CopilotStore {
     this.session.set(session);
     const pending = session.pending_turn;
     if (pending && pending.id !== this.followingId) {
+      this.followingKind =
+        pending.phase === 'GENERATING_CASE' || pending.phase === 'REHEARSING_CASE'
+          ? 'other'
+          : 'opening';
       this.pendingTurn.set(pending);
       this.follow(pending.id);
     } else if (!pending && this.followingId === null) {
@@ -399,8 +413,10 @@ export class CopilotStore {
     const session = this.session();
     if (!intent || !session || !this.course) return;
     this.notice.set(null);
+    this.openingFailed.set(false);
     this.optimisticText.set(intent.text);
     this.stopFollowing();
+    this.followingKind = 'message';
     this.startTurn(
       this.api.sendTurn(
         this.course,
@@ -467,6 +483,7 @@ export class CopilotStore {
   }
 
   private onFinished(turn: TurnView, session: SessionView | null): void {
+    const wasOpening = this.followingKind === 'opening';
     this.followingId = null;
     this.followSub = null;
     this.pendingTurn.set(null);
@@ -477,10 +494,13 @@ export class CopilotStore {
       this.reload();
     }
     if (turn.status === 'FAILED') {
+      // A failed opening has no intent to resend: the page offers requesting the proposal instead.
+      this.openingFailed.set(wasOpening);
       // The text stays in the composer and the intent stays, so a retry sends it again.
       this.notice.set(turn.error_code ?? 'COPILOT_PROVIDER_UNAVAILABLE');
       return;
     }
+    this.openingFailed.set(false);
     const sent = this.intent;
     this.intent = null;
     this.notice.set(null);

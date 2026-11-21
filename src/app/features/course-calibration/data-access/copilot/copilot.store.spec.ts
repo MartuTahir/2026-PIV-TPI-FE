@@ -549,4 +549,151 @@ describe('CopilotStore', () => {
     store.send('Hola');
     expect(store.canSend()).toBe(false);
   });
+
+  describe('stage opening flow', () => {
+    const openingTurn = (overrides: Partial<TurnView> = {}): TurnView => {
+      const turn = turnView({
+        id: 'open-1',
+        author: 'COPILOT',
+        status: 'PENDING',
+        phase: null,
+        ...overrides,
+      });
+      if (overrides.text === undefined) delete (turn as { text?: string | null }).text;
+      return turn;
+    };
+
+    it('follows the opening turn on session creation and adopts the result when it finishes', () => {
+      setUp();
+      const pending = openingTurn({ id: 'open-scope' });
+      const settled = sessionView({
+        stage: 'SCOPE',
+        revision: 2,
+        turn_count: 1,
+        pending_turn: null,
+        turns: [
+          turnView({ id: 'open-scope', text: 'Calibramos el curso.', stage_suggestion: 'FOCUS' }),
+        ],
+      });
+      api.activeSession.mockReturnValue(
+        throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+      );
+      api.createSession.mockReturnValue(
+        of(sessionView({ stage: 'SCOPE', revision: 1, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn
+        .mockReturnValueOnce(of(running('open-scope')))
+        .mockReturnValueOnce(of(finished(settled, { id: 'open-scope' })));
+
+      store.enter('c-1');
+      expect(store.hasPendingTurn()).toBe(true);
+      expect(store.canSend()).toBe(false);
+
+      vi.advanceTimersByTime(1_000);
+      expect(store.hasPendingTurn()).toBe(false);
+      expect(store.canSend()).toBe(true);
+      expect(store.session()?.revision).toBe(2);
+      expect(store.openingFailed()).toBe(false);
+    });
+
+    it('follows the opening turn when advancing forward and adopts its pending proposal', () => {
+      setUp();
+      const pending = openingTurn({ id: 'open-focus' });
+      const proposal = {
+        id: 'prop-1',
+        stage: 'FOCUS' as const,
+        turn_id: 'open-focus',
+        ops: [],
+        created_at: '2026-11-21T12:00:00Z',
+      };
+      const settled = sessionView({
+        stage: 'FOCUS',
+        revision: 4,
+        pending_proposals: [proposal],
+        pending_turn: null,
+      });
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      api.goToStage.mockReturnValue(
+        of(sessionView({ stage: 'FOCUS', revision: 3, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn
+        .mockReturnValueOnce(of(running('open-focus')))
+        .mockReturnValueOnce(of(finished(settled, { id: 'open-focus' })));
+
+      store.enter('c-1');
+      store.goToStage('FOCUS');
+      expect(store.stage()).toBe('FOCUS');
+      expect(store.hasPendingTurn()).toBe(true);
+
+      vi.advanceTimersByTime(1_000);
+      expect(store.hasPendingTurn()).toBe(false);
+      expect(store.session()?.pending_proposals).toEqual([proposal]);
+    });
+
+    it('resumes polling when reloading a session that has an opening turn in progress', () => {
+      setUp();
+      const pending = openingTurn({ id: 'open-reload', status: 'RUNNING', phase: 'DRAFTING' });
+      const settled = sessionView({ stage: 'FOCUS', revision: 5, pending_turn: null });
+      api.activeSession.mockReturnValue(
+        of(sessionView({ stage: 'FOCUS', revision: 4, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn.mockReturnValueOnce(of(finished(settled, { id: 'open-reload' })));
+
+      store.enter('c-1');
+      expect(api.turn).toHaveBeenCalledWith('c-1', 'session-1', 'open-reload');
+      expect(store.hasPendingTurn()).toBe(false);
+      expect(store.session()?.revision).toBe(5);
+    });
+
+    it('marks openingFailed when an opening turn fails, keeps the new stage, and clears it on send', () => {
+      setUp();
+      const pending = openingTurn({ id: 'open-fail' });
+      const afterFail = sessionView({ stage: 'FOCUS', revision: 3, pending_turn: null });
+      const failedTurn = openingTurn({
+        id: 'open-fail',
+        status: 'FAILED',
+        error_code: 'COPILOT_PROVIDER_UNAVAILABLE',
+      });
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      api.goToStage.mockReturnValue(
+        of(sessionView({ stage: 'FOCUS', revision: 3, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn.mockReturnValueOnce(of({ turn: failedTurn, session: afterFail }));
+
+      store.enter('c-1');
+      store.goToStage('FOCUS');
+
+      expect(store.stage()).toBe('FOCUS');
+      expect(store.hasPendingTurn()).toBe(false);
+      expect(store.canSend()).toBe(true);
+      expect(store.openingFailed()).toBe(true);
+      expect(store.notice()).toBe('COPILOT_PROVIDER_UNAVAILABLE');
+
+      // retry() does nothing because an opening turn has no teacher intent.
+      store.retry();
+      expect(api.sendTurn).not.toHaveBeenCalled();
+
+      // Requesting the proposal via send() clears openingFailed and starts a normal turn.
+      api.turn.mockReturnValueOnce(of(finished(sessionView({ stage: 'FOCUS', revision: 4 }))));
+      store.send('Proponé los criterios para esta etapa');
+      expect(api.sendTurn).toHaveBeenCalledTimes(1);
+      expect(store.openingFailed()).toBe(false);
+      expect(store.notice()).toBeNull();
+    });
+
+    it('does not poll when going back or resuming a settled session', () => {
+      setUp();
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'FOCUS', pending_turn: null })));
+      api.goToStage.mockReturnValue(of(sessionView({ stage: 'SCOPE', pending_turn: null })));
+
+      store.enter('c-1');
+      expect(api.turn).not.toHaveBeenCalled();
+      expect(store.hasPendingTurn()).toBe(false);
+
+      store.goToStage('SCOPE');
+      expect(api.turn).not.toHaveBeenCalled();
+      expect(store.stage()).toBe('SCOPE');
+      expect(store.hasPendingTurn()).toBe(false);
+    });
+  });
 });

@@ -48,14 +48,11 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   await page.getByRole('button', { name: 'Empezar', exact: true }).click();
 
   const composer = page.getByPlaceholder('Escribí lo que quieras evaluar');
-  await composer.fill('Quiero calibrar el curso completo');
-  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
 
-  // The answer comes in the chat, with its quick options above the composer.
-  await expect(page.locator('.assistant-chat-text', { hasText: 'Vamos a calibrar' })).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(page.getByRole('button', { name: 'Usar la del curso' })).toBeVisible();
+  // New session opens SCOPE automatically (propose-first flow) and suggests FOCUS.
+  await expect(
+    page.locator('.assistant-chat-text', { hasText: 'Calibramos el curso completo' }),
+  ).toBeVisible({ timeout: 60_000 });
 
   // Scope is done and the assistant suggested the next task: the answer carries a button that the
   // teacher touches (the copilot never moves alone, and "yes" in the chat does not move anything).
@@ -65,24 +62,23 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   await expect(advance).toBeVisible();
   await advance.click();
   await expect(advance).toHaveCount(0);
-  await composer.fill('Proponé las dimensiones');
-  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
-  await expect(page.getByText('Propongo Autonomía, Claridad y Corrección').first()).toBeVisible({
-    timeout: 60_000,
-  });
+
+  // Advancing to FOCUS opens automatically with its pending proposal (no teacher message needed).
+  await expect(
+    page.getByText('Te dejé una propuesta de criterios (Autonomía, Claridad y Corrección)').first(),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Cambiar los pesos' })).toBeVisible();
   await expect(next).toBeDisabled();
   // The checklist is not complete yet, so the suggestion shows no button either.
   await expect(page.getByRole('button', { name: /^Pasar a / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Aceptar', exact: true }).click();
 
-  // Criteria task: the assistant writes a criterion and its three grades for each dimension.
+  // Criteria task: advancing opens automatically with criteria and three grades per dimension.
   await expect(next).toBeEnabled();
   await next.click();
-  await composer.fill('Proponé vos los criterios');
-  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
-  await expect(page.getByText('Escribí un criterio por dimensión').first()).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(
+    page.getByText('Te dejé la descripción y los niveles de cada criterio').first(),
+  ).toBeVisible({ timeout: 60_000 });
   await expect(next).toBeDisabled();
   await page.getByRole('button', { name: 'Aceptar', exact: true }).click();
 
@@ -100,12 +96,15 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   await fold.click();
   await expect(page.locator('.levels')).toHaveCount(0);
 
-  // Skills task: pick from the catalog, write one of your own, see a rejection on its own, remove.
+  // Skills task: advancing opens automatically with a proposal; accept it, write an inline skill,
+  // see a rejection on its own, remove, and switch to none.
   await expect(next).toBeEnabled();
   await next.click();
+  await expect(
+    page.getByText('Te propongo usar Rigor pedagógico').first(),
+  ).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Aceptar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Skills elegidas' })).toBeVisible();
-  await expect(page.getByText('Todavía no elegiste ninguna.')).toBeVisible();
-  await page.locator('label', { hasText: 'Rigor pedagógico' }).click();
   const chosen = page.getByRole('list', { name: 'Skills elegidas' });
   await expect(chosen.getByText('Rigor pedagógico')).toBeVisible();
 
@@ -221,7 +220,27 @@ test('a challenge starts with the course skills, "Cambiar" replaces them, and it
   // Bring a challenge session to the skills task through the API (the walk to it is the other test).
   let keyNo = 0;
   const created = await request.post(`${API}/sessions`, { data: { challenge_id: challengeId } });
-  let session = (await created.json()) as { id: string; revision: number };
+  let session = (await created.json()) as {
+    id: string;
+    revision: number;
+    pending_turn?: { id: string } | null;
+  };
+  const settlePending = async (): Promise<void> => {
+    while (session.pending_turn) {
+      const read = await request.get(
+        `${API}/sessions/${session.id}/turns/${session.pending_turn.id}`,
+      );
+      const answer = (await read.json()) as {
+        turn?: { status: string };
+        session?: typeof session | null;
+      };
+      if (answer.session) {
+        session = answer.session;
+        return;
+      }
+    }
+  };
+  await settlePending();
   const patch = async (ops: unknown[]): Promise<void> => {
     keyNo += 1;
     const answer = await request.patch(`${API}/sessions/${session.id}/draft`, {
@@ -237,32 +256,31 @@ test('a challenge starts with the course skills, "Cambiar" replaces them, and it
     });
     expect(answer.ok(), stage).toBe(true);
     session = (await answer.json()) as typeof session;
+    await settlePending();
   };
   const level = (name: string): { behavior: string; example: string } => ({
     behavior: `Conducta de ${name} que se ve en la conversación.`,
     example: `Ejemplo de ${name} en una frase del alumno.`,
   });
-  await patch([{ op: 'set_scope', kind: 'CHALLENGE' }]);
-  await go('FOCUS');
-  await patch(
-    ['uno', 'dos'].map(key => ({
+  await patch([
+    { op: 'set_scope', kind: 'CHALLENGE', challenge_id: challengeId, own_rubric: true },
+    ...['uno', 'dos'].map(key => ({
       op: 'upsert_dimension',
       key,
       name: key,
       weight: 50,
       description: `Criterio de ${key} con más de cuarenta caracteres de texto.`,
     })),
-  );
-  await go('CRITERIA');
-  await patch(
-    ['uno', 'dos'].map(key => ({
+    ...['uno', 'dos'].map(key => ({
       op: 'set_levels',
       key,
       low: level('nota baja'),
       medium: level('nota media'),
       high: level('nota alta'),
     })),
-  );
+  ]);
+  await go('FOCUS');
+  await go('CRITERIA');
   await go('SKILLS');
 
   await page.goto(`${PAGE}?challengeId=${challengeId}`);
@@ -446,7 +464,9 @@ test('the copilot asks how to guide the teacher once, and then shows the chosen 
   const question = page.getByRole('heading', { name: '¿Cómo preferís que te acompañe?' });
   await expect(question).toBeVisible();
   await expect(page.getByText('Modo: primera vez')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Es mi primera vez: explicame todo' }).click();
+  const firstTimeBtn = page.getByRole('button', { name: 'Es mi primera vez: explicame todo' });
+  await expect(firstTimeBtn).toBeEnabled({ timeout: 60_000 });
+  await firstTimeBtn.click();
 
   await expect(question).toHaveCount(0);
   await expect(page.getByText('Modo: primera vez')).toBeVisible();
@@ -460,4 +480,48 @@ test('the copilot asks how to guide the teacher once, and then shows the chosen 
 
   await page.getByRole('button', { name: 'Cambiar a «al grano»' }).click();
   await expect(page.getByText('Modo: al grano')).toBeVisible();
+});
+
+test('opening shows preparing state, brings the proposal on stage advance, and recovers when opening fails', async ({
+  page,
+}) => {
+  const own = ownCourse('opening-flow');
+  await loginAsTeacher(page);
+  await closeOpenSession(page, own.api);
+
+  await page.goto(own.page);
+  await expect(page.getByText('Preparando la propuesta…').first()).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.locator('.assistant-chat-text', { hasText: 'Calibramos el curso completo' }),
+  ).toBeVisible({ timeout: 60_000 });
+  await closeOpenSession(page, own.api);
+
+  // Opening failure mode: the stage still changes, and "Pedir la propuesta" recovers via a normal turn.
+  const failCourse = 'curso-falla-apertura';
+  const failApi = `/api/llm/courses/${failCourse}/calibration-copilot`;
+  await closeOpenSession(page, failApi);
+  await page.goto(`/courses/${failCourse}/ai-consumption/calibration/assistant`);
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+
+  await expect(page.getByText('No pude responder ahora').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toHaveCount(0);
+  const requestBtn = page.getByRole('button', { name: 'Pedir la propuesta', exact: true });
+  await expect(requestBtn).toBeVisible();
+  await requestBtn.click();
+
+  await expect(
+    page.locator('.assistant-chat-text', { hasText: 'Calibramos el curso completo' }),
+  ).toBeVisible({ timeout: 60_000 });
+
+  // Advance to FOCUS: opening fails while the stage already moved to FOCUS; "Pedir la propuesta" brings it.
+  await page.getByRole('button', { name: 'Pasar a Enfoque', exact: true }).click();
+  await expect(page.getByText('No pude responder ahora').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Pedir la propuesta', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pedir la propuesta', exact: true }).click();
+
+  await expect(
+    page.getByText('Te dejé una propuesta de criterios (Autonomía, Claridad y Corrección)').first(),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Propuesta del asistente' })).toBeVisible();
+  await closeOpenSession(page, failApi);
 });

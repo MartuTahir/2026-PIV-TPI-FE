@@ -46015,7 +46015,8 @@
       "advanceTo": "Passar para {{ stage }}",
       "back": "Voltar",
       "abandon": "Começar de novo",
-      "handoff": "Ir para a revisão final"
+      "handoff": "Ir para a revisão final",
+      "requestProposal": "Pedir a proposta"
     },
     "stageIncompleteHint": "Falta concluir esta etapa",
     "description": "Monte a calibração com o assistente, tarefa por tarefa",
@@ -46165,7 +46166,7 @@
       "placeholder": "Escreva o que você quer avaliar…",
       "emptyTitle": "Ainda não há mensagens",
       "emptyBody": "Escreva sua primeira consulta para começar.",
-      "preparingTitle": "Preparando a primeira pergunta…",
+      "preparingTitle": "Preparando a proposta…",
       "preparingBody": "Ela aparece aqui em alguns segundos.",
       "legend": "Propõe no guia; você confirma o que fica.",
       "counter": "Mensagem {{ n }} de {{ max }}",
@@ -46217,6 +46218,15 @@
       "body": "Esta conversa e tudo o que você montou nela são apagados. As calibrações que você já enviou não mudam.",
       "confirm": "Apagar e começar de novo",
       "cancel": "Continuar com esta"
+    },
+    "opening": {
+      "continueHint": "Não consegui preparar a abertura agora. Você pode continuar a conversa pela caixa de mensagem.",
+      "request": {
+        "scope": "Proponha o escopo para esta calibração",
+        "focus": "Proponha os critérios para esta etapa",
+        "criteria": "Proponha as descrições e os níveis para esta etapa",
+        "skills": "Proponha as diretrizes para esta etapa"
+      }
     }
   }
 }

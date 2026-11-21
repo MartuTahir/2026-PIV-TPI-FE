@@ -25,6 +25,8 @@ export interface CopilotFailureView {
   readonly text: string;
   /** Re-send the same message with the same Idempotency-Key. */
   readonly retry: boolean;
+  /** Ask the copilot for the stage proposal after a failed opening turn. */
+  readonly requestProposal?: boolean;
   /** Continue with the other method (ai-consumption/calibration). */
   readonly otherMethod: boolean;
   /** Read the session again (a revision conflict). */
@@ -81,6 +83,7 @@ export class CopilotAssistantPanelComponent {
   readonly advance = output<void>();
   readonly unfocus = output<void>();
   readonly retry = output<void>();
+  readonly requestProposal = output<void>();
   readonly otherMethod = output<void>();
   readonly reload = output<void>();
 

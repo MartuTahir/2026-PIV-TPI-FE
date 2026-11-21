@@ -361,8 +361,11 @@ export function missingKeyOf(
   session: SessionView | null,
   stage: CopilotStage | null,
   dimensions: readonly CopilotDimensionRow[],
+  busy = false,
 ): string | null {
-  if (!session || !stage || stageComplete(session, stage)) return null;
+  if (!session || !stage) return null;
+  if (busy) return 'calibrationCopilot.chat.preparingTitle';
+  if (stageComplete(session, stage)) return null;
   if (session.pending_proposals?.some(proposal => proposal.stage === stage)) {
     return 'calibrationCopilot.proposal.pendingHint';
   }
@@ -425,15 +428,52 @@ export function progressText(pending: TurnView | null, translate: Translate): st
     case 'REHEARSING_CASE':
       return translate('calibrationCopilot.phases.rehearsingCase', params);
     default:
-      return translate('calibrationCopilot.thinking');
+      return translate(
+        (pending.text?.trim() ?? '') === ''
+          ? 'calibrationCopilot.chat.preparingTitle'
+          : 'calibrationCopilot.thinking',
+      );
   }
 }
+
+/** Context needed to adapt the failure banner when a stage opening turn failed. */
+export interface OpeningFailureContext {
+  readonly openingFailed: boolean;
+  readonly stage: CopilotStage | null;
+  readonly hasPendingProposal: boolean;
+  readonly hasPendingTurn: boolean;
+}
+
+const PROPOSAL_OPENING_STAGES: readonly CopilotStage[] = ['SCOPE', 'FOCUS', 'CRITERIA', 'SKILLS'];
+const CONVERSATION_OPENING_STAGES: readonly CopilotStage[] = ['CASES', 'REHEARSAL', 'SUMMARY'];
 
 /**
  * The failure to tell under the chat. Every copilot code shows its `errors.byCode` text (the backend
  * `detail` never does); the front's own notices use `calibrationCopilot.notices`.
  */
 export function failureOf(
+  notice: CopilotNotice | null,
+  translate: Translate,
+  opening?: OpeningFailureContext,
+): CopilotFailureView | null {
+  const base = baseFailureOf(notice, translate);
+  if (!base || !opening?.openingFailed) return base;
+  const stage = opening.stage;
+  const isConversation = stage !== null && CONVERSATION_OPENING_STAGES.includes(stage);
+  const canRequest =
+    stage !== null &&
+    PROPOSAL_OPENING_STAGES.includes(stage) &&
+    !opening.hasPendingProposal &&
+    !opening.hasPendingTurn;
+  return {
+    ...base,
+    text: isConversation ? translate('calibrationCopilot.opening.continueHint') : base.text,
+    retry: false,
+    requestProposal: canRequest,
+  };
+}
+
+function baseFailureOf(
   notice: CopilotNotice | null,
   translate: Translate,
 ): CopilotFailureView | null {

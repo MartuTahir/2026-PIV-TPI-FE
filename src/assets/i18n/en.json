@@ -46015,7 +46015,8 @@
       "advanceTo": "Go to {{ stage }}",
       "back": "Back",
       "abandon": "Start over",
-      "handoff": "Go to final review"
+      "handoff": "Go to final review",
+      "requestProposal": "Request the proposal"
     },
     "stageIncompleteHint": "This step is not complete yet",
     "description": "Build the calibration with the assistant, task by task",
@@ -46165,7 +46166,7 @@
       "placeholder": "Write what you want to evaluate…",
       "emptyTitle": "No messages yet",
       "emptyBody": "Write your first question to get started.",
-      "preparingTitle": "Preparing the first question…",
+      "preparingTitle": "Preparing the proposal…",
       "preparingBody": "It will appear here in a few seconds.",
       "legend": "It proposes in the guide; you confirm what stays.",
       "counter": "Message {{ n }} of {{ max }}",
@@ -46217,6 +46218,15 @@
       "body": "This conversation and everything you built in it are deleted. The calibrations you already sent do not change.",
       "confirm": "Delete and start over",
       "cancel": "Keep this one"
+    },
+    "opening": {
+      "continueHint": "I could not prepare the opening right now. You can continue the conversation from the message box.",
+      "request": {
+        "scope": "Propose the scope for this calibration",
+        "focus": "Propose the criteria for this stage",
+        "criteria": "Propose the descriptions and levels for this stage",
+        "skills": "Propose the guidelines for this stage"
+      }
     }
   }
 }

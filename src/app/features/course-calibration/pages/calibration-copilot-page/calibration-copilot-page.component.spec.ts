@@ -50,6 +50,7 @@ interface FakeStoreOptions {
   readonly showIntro?: boolean;
   readonly session?: SessionView | null;
   readonly notice?: CopilotNotice | null;
+  readonly openingFailed?: boolean;
   readonly pendingTurn?: TurnView | null;
   readonly loading?: boolean;
   readonly composer?: string;
@@ -75,6 +76,7 @@ const WITH_DIMENSION = sessionView({
 interface FakeStore {
   session: WritableSignal<SessionView | null>;
   notice: WritableSignal<CopilotNotice | null>;
+  openingFailed: WritableSignal<boolean>;
   skillProblems: WritableSignal<readonly SkillProblem[]>;
   pendingTurn: WritableSignal<TurnView | null>;
   optimisticText: WritableSignal<string | null>;
@@ -120,6 +122,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
   return {
     session,
     notice,
+    openingFailed: signal(options.openingFailed ?? false),
     skillProblems: signal<readonly SkillProblem[]>([]),
     pendingTurn,
     optimisticText,
@@ -884,6 +887,55 @@ describe('CalibrationCopilotPageComponent', () => {
       setUp({ session: inStage('USE') });
       const view = fixture.componentInstance.items();
       expect(view?.kind === 'skills' ? view.challenge : null).toBe(false);
+    });
+  });
+
+  describe('stage opening flow', () => {
+    it('shows preparing text and disables Continue while a stage opening turn is running', () => {
+      const opening = turnView({ id: 'open-1', status: 'PENDING', phase: null });
+      delete (opening as { text?: string | null }).text;
+      setUp({
+        session: sessionView({
+          stage: 'SCOPE',
+          checklist: [{ stage: 'SCOPE', items: [], complete: true }],
+          turns: [opening],
+        }),
+        pendingTurn: opening,
+      });
+
+      expect(text()).toContain('calibrationCopilot.chat.preparingTitle');
+      expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+      expect(buttonWith('calibrationCopilot.actions.advanceTo')).toBeUndefined();
+    });
+
+    it('offers requesting the proposal via send() when a FOCUS opening fails, and hides it once a proposal exists', () => {
+      setUp({
+        session: sessionView({ stage: 'FOCUS', turns: [] }),
+        notice: 'COPILOT_PROVIDER_UNAVAILABLE',
+        openingFailed: true,
+      });
+
+      expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
+      const requestBtn = buttonWith('calibrationCopilot.actions.requestProposal');
+      expect(requestBtn).toBeDefined();
+      requestBtn?.click();
+      expect(store.send).toHaveBeenCalledWith('calibrationCopilot.opening.request.focus');
+
+      store.session.set(sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }));
+      fixture.detectChanges();
+      expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
+    });
+
+    it('shows the continue hint without a retry or request button when a CASES opening fails', () => {
+      setUp({
+        session: sessionView({ stage: 'CASES', turns: [] }),
+        notice: 'COPILOT_PROVIDER_UNAVAILABLE',
+        openingFailed: true,
+      });
+
+      expect(text()).toContain('calibrationCopilot.opening.continueHint');
+      expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
+      expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
     });
   });
 });

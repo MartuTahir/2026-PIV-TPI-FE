@@ -84,6 +84,17 @@
             {{ 'calibrationCopilot.actions.retry' | t }}
           </button>
         }
+        @if (fail.requestProposal) {
+          <button
+            genericButton
+            variant="primary"
+            size="sm"
+            type="button"
+            (click)="requestProposal.emit()"
+          >
+            {{ 'calibrationCopilot.actions.requestProposal' | t }}
+          </button>
+        }
         @if (fail.reload) {
           <button genericButton variant="secondary" size="sm" type="button" (click)="reload.emit()">
             {{ 'calibrationCopilot.chat.reload' | t }}

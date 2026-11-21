@@ -454,6 +454,9 @@ describe('copilot page view builders', () => {
         checklist: [{ stage: 'FOCUS', items: [], complete: true }],
       });
       expect(missingKeyOf(session, 'FOCUS', [])).toBeNull();
+      expect(missingKeyOf(session, 'FOCUS', [], true)).toBe(
+        'calibrationCopilot.chat.preparingTitle',
+      );
     });
   });
 
@@ -525,7 +528,42 @@ describe('copilot page view builders', () => {
       expect(progressText(pending, (key, params) => `${key}:${JSON.stringify(params)}`)).toBe(
         'calibrationCopilot.phases.generatingCase:{"current":2,"total":4}',
       );
+      expect(progressText(turnView({ status: 'PENDING', phase: null, text: '' }), translate)).toBe(
+        'calibrationCopilot.chat.preparingTitle',
+      );
       expect(progressText(null, translate)).toBeNull();
+    });
+
+    it('adapts opening failures: offers requesting the proposal on proposal stages and hides retry', () => {
+      const view = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+        openingFailed: true,
+        stage: 'FOCUS',
+        hasPendingProposal: false,
+        hasPendingTurn: false,
+      });
+      expect(view).toMatchObject({ retry: false, requestProposal: true, otherMethod: true });
+
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+          openingFailed: true,
+          stage: 'FOCUS',
+          hasPendingProposal: true,
+          hasPendingTurn: false,
+        })?.requestProposal,
+      ).toBe(false);
+
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+          openingFailed: true,
+          stage: 'CASES',
+          hasPendingProposal: false,
+          hasPendingTurn: false,
+        }),
+      ).toMatchObject({
+        retry: false,
+        requestProposal: false,
+        text: 'calibrationCopilot.opening.continueHint',
+      });
     });
 
     it('builds the tasks of a session with no pending turn', () => {
