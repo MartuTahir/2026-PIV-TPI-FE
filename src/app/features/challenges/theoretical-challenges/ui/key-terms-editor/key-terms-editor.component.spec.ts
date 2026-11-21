@@ -83,9 +83,25 @@ describe('KeyTermsEditorComponent', () => {
     expect(host().querySelectorAll('[data-state="missing"]')).toHaveLength(1);
     expect(host().querySelector('[data-state="synonym"]')?.textContent).toContain('aumenta');
 
+    // A term added now, or one the result does not name, is not checked: its own section.
+    expect(host().textContent).not.toContain('Sin revisar');
     typeTerm('nuevo');
     click('Agregar el término');
     expect(host().querySelectorAll('[data-state="new"]')).toHaveLength(1);
+    expect(host().textContent).toContain('Sin revisar');
+    expect(host().querySelector('section:last-of-type')?.textContent).toContain('nuevo');
+  });
+
+  it('closes the open field with Escape without letting it reach the screen around', () => {
+    start([{ term: 'signal', synonyms: [] }]);
+    const outer: string[] = [];
+    host().addEventListener('keydown', event => outer.push(event.key));
+
+    click('Agregar un sinónimo a signal');
+    press(inputs()[0], 'Escape');
+
+    expect(inputs()).toHaveLength(0);
+    expect(outer).toEqual([]);
   });
 
   it('shows one section when the answer has no result to tell the terms apart', () => {

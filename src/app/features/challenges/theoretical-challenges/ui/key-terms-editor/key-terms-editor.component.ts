@@ -91,9 +91,9 @@ export class KeyTermsEditorComponent {
   protected readonly addingTerm = signal(false);
 
   /**
-   * The terms in the sections of the sketch: the ones the answer has, then the ones it lacks. A
-   * term added while editing is not checked yet, so it goes with the missing ones, unpainted. With
-   * no result to tell them apart, they are all one section.
+   * The terms in sections: the ones the answer has, the ones it lacks, and the ones not checked
+   * yet (added while editing, or not in the result of the suggestion). With no result to tell them
+   * apart, they are all one section.
    */
   protected readonly groups = computed<TermGroup[]>(() => {
     const matched = new Set(this.matched().map(word => word.toLocaleLowerCase()));
@@ -109,11 +109,15 @@ export class KeyTermsEditorComponent {
         ? [{ key: 'all', labelKey: 'manualCorrection.keyTerms.listLabel', items }]
         : [];
     }
-    const found = items.filter(item => item.state === 'found');
-    const lacking = items.filter(item => item.state !== 'found');
+    const stateOf = (state: TermState): TermItem[] => items.filter(item => item.state === state);
     return [
-      { key: 'found', labelKey: 'manualCorrection.keyTerms.foundLabel', items: found },
-      { key: 'missing', labelKey: 'manualCorrection.keyTerms.missingLabel', items: lacking },
+      { key: 'found', labelKey: 'manualCorrection.keyTerms.foundLabel', items: stateOf('found') },
+      {
+        key: 'missing',
+        labelKey: 'manualCorrection.keyTerms.missingLabel',
+        items: stateOf('missing'),
+      },
+      { key: 'new', labelKey: 'manualCorrection.keyTerms.uncheckedLabel', items: stateOf('new') },
     ].filter(group => group.items.length > 0);
   });
 

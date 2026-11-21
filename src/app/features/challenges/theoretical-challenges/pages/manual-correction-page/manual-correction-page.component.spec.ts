@@ -2391,6 +2391,32 @@ describe('ManualCorrectionPageComponent', () => {
         }
       });
 
+      it('waits again, from zero, when new terms are saved after the limit', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          correctorInputs.saveKeyTerms.mockReturnValue(
+            of({ contentItemId: 7, keyTerms: [], revision: 2, requested: 1 }),
+          );
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          vi.advanceTimersByTime(180_000);
+          fixture.detectChanges();
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+
+          click(fixture, 'Ajustar términos clave');
+          editor(fixture)?.saved.emit([{ term: 'herencia', synonyms: [] }]);
+          fixture.detectChanges();
+          service.reload.mockClear();
+
+          // Still "on its way" as before, but a new save waits for its own result.
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
       it('stops reading after 3 minutes and lets the professor adjust the terms again', () => {
         vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
         try {

@@ -27,7 +27,7 @@
   text-transform: uppercase;
 }
 
-/* Every term, synonym and "+" flows in one wrapping line, as in the sketch. */
+/* The terms flow in one wrapping line. */
 .flow {
   display: flex;
   flex-wrap: wrap;
@@ -38,8 +38,12 @@
   list-style: none;
 }
 
+/* One term with its synonyms and its "+": they wrap together, so the list keeps its meaning. */
 .item {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tpi-space-1, 0.25rem);
 }
 
 /* A term or synonym and its remove button stay together when the line wraps. */

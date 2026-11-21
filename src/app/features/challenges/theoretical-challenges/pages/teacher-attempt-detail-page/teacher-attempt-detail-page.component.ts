@@ -1205,7 +1205,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
   /** The key terms of the question being adjusted (llm 4.109.0); a save reads that queue again. */
-  protected readonly keyTerms = new KeyTermsAdjustment(() => this.courseQueue.reload());
+  protected readonly keyTerms = new KeyTermsAdjustment(() => {
+    // A new save starts the wait again, also after the limit of a previous one.
+    this.suggestionPollRound.update(round => round + 1);
+    this.courseQueue.reload();
+  });
 
   private readonly injector = inject(Injector);
 
@@ -1218,12 +1222,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   );
 
   /** The wait for a suggestion on its way reached its limit: the key terms button opens again. */
-  private readonly suggestionPollEnded = signal(false);
+  protected readonly suggestionWaitEnded = signal(false);
 
-  /** The key terms buttons stop waiting: the limit was reached or the queue cannot be read. */
-  protected readonly suggestionWaitEnded = computed(
-    () => this.suggestionPollEnded() || !!this.courseQueue.error(),
-  );
+  /** Bumped when key terms are saved, to wait for the new suggestion from zero. */
+  private readonly suggestionPollRound = signal(0);
 
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
@@ -1465,14 +1467,15 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     // A suggestion on its way arrives later: read the queue until it does, up to a limit. A failed
     // read stops it, and the professor can still reload the page.
     effect(onCleanup => {
-      this.suggestionPollEnded.set(false);
+      this.suggestionPollRound();
+      this.suggestionWaitEnded.set(false);
       if (!this.suggestionRunning() || this.courseQueue.error()) return;
       const startedAt = Date.now();
       const stop = pollEvery(
         () => {
           if (Date.now() - startedAt >= SUGGESTION_POLL_LIMIT_MS) {
             stop();
-            this.suggestionPollEnded.set(true);
+            this.suggestionWaitEnded.set(true);
             return;
           }
           this.courseQueue.reload();

@@ -11,7 +11,7 @@
   }
 
   @for (group of groups(); track group.key) {
-    <section class="group" [attr.aria-label]="group.labelKey | t">
+    <section class="group">
       <h4 class="group-label">{{ group.labelKey | t }}</h4>
       <ul class="flow">
         @for (item of group.items; track item.index) {
@@ -66,7 +66,7 @@
                   [value]="newSynonyms()[item.index] ?? ''"
                   (valueChange)="typeSynonym(item.index, $event)"
                   (keydown.enter)="addSynonym(item.index)"
-                  (keydown.escape)="closeAdding()"
+                  (keydown.escape)="closeAdding(); $event.stopPropagation()"
                 />
                 <generic-button
                   variant="secondary"
@@ -120,7 +120,7 @@
           [value]="newTerm()"
           (valueChange)="newTerm.set($event)"
           (keydown.enter)="addTerm()"
-          (keydown.escape)="closeAdding()"
+          (keydown.escape)="closeAdding(); $event.stopPropagation()"
         />
         <generic-button
           variant="secondary"
