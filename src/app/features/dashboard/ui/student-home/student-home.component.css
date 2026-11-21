@@ -1,10 +1,14 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-6);
 }
 
 .block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
 }
@@ -29,7 +33,11 @@
 
 /* With arrows, the row leaves them a gutter inside the content area, away from the page edges. */
 .courses:has(.arrow) {
-  max-width: calc(4 * 20rem + 4 * var(--space-5) + 4.5rem + 2 * (var(--space-6) + var(--space-5)));
+  box-sizing: border-box;
+  max-width: min(
+    100%,
+    calc(4 * 20rem + 4 * var(--space-5) + 4.5rem + 2 * (var(--space-6) + var(--space-5)))
+  );
   padding-inline: calc(var(--space-6) + var(--space-5));
 }
 
