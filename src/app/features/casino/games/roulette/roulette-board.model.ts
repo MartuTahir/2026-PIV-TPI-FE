@@ -116,13 +116,13 @@ export const ROULETTE_OUTSIDE_SPOTS: readonly RouletteSpot[] = [
   createSpot('HIGH'),
 ];
 
-/** Standard denomination pool prioritizing European clay-chip colors (1, 5, 25, 100, 500, 1000). */
+/** Standard casino chip values; the room's limits clip this ladder. */
 const CHIP_CANDIDATE_LADDER = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000] as const;
 
 /**
- * Derives 4–5 practical chip denominations from the room's `minBet` and `maxBetPerSpin`.
- * Always includes a chip usable at `minBet` and favors standard casino denominations
- * (`1, 5, 25, 100, 500, 1000`) when they fall within the room's range.
+ * Derives up to 5 chip denominations: always a chip worth the room's `minBet` first (so a
+ * student with only a few chips left can still bet), then standard ladder values up to
+ * `maxBetPerSpin`.
  */
 export function deriveChipDenominations(minBet: number, maxBetPerSpin: number): readonly number[] {
   const safeMin = Math.max(1, Math.floor(Number.isFinite(minBet) ? minBet : 1));
@@ -131,49 +131,15 @@ export function deriveChipDenominations(minBet: number, maxBetPerSpin: number): 
     Math.floor(Number.isFinite(maxBetPerSpin) ? maxBetPerSpin : safeMin),
   );
 
-  if (safeMin === safeMax) {
-    return [safeMin];
-  }
+  const above = CHIP_CANDIDATE_LADDER.filter(d => d > safeMin && d <= safeMax);
+  if (above.length <= 4) return [safeMin, ...above];
 
-  const preferred = [1, 5, 25, 100, 500, 1000].filter(d => d >= safeMin && d <= safeMax);
-  const candidates = new Set<number>([safeMin, ...preferred]);
-
-  // Fill from the broader ladder when preferred standards yield fewer than 4 choices.
-  if (candidates.size < 4) {
-    for (const step of CHIP_CANDIDATE_LADDER) {
-      if (step >= safeMin && step <= safeMax) {
-        candidates.add(step);
-      }
-    }
+  // Keep the largest plus 3 evenly spaced values below it.
+  const picked = new Set<number>();
+  for (let i = 0; i < 4; i++) {
+    picked.add(above[Math.round((i * (above.length - 1)) / 3)]);
   }
-
-  // For tight ranges (e.g. minBet=1, maxBet=8), add clean intermediate multiples of minBet.
-  if (candidates.size < 4) {
-    for (const mult of [2, 3, 4, 5, 10]) {
-      const value = safeMin * mult;
-      if (value > safeMin && value <= safeMax) {
-        candidates.add(value);
-      }
-    }
-  }
-
-  const sorted = [...candidates].sort((a, b) => a - b);
-  if (sorted.length <= 5) {
-    return sorted;
-  }
-
-  // Keep safeMin + 4 well-spaced denominations up to safeMax (preferring standard clay chips).
-  const picked: number[] = [sorted[0]];
-  const rest = sorted.slice(1);
-  const targetExtras = 4;
-  for (let i = 0; i < targetExtras; i++) {
-    const pos = Math.round(((i + 1) * (rest.length - 1)) / targetExtras);
-    const val = rest[pos];
-    if (!picked.includes(val)) {
-      picked.push(val);
-    }
-  }
-  return picked.sort((a, b) => a - b);
+  return [safeMin, ...[...picked].sort((x, y) => x - y)];
 }
 
 /** Maps a chip denomination to its standard European clay-chip color tier. */

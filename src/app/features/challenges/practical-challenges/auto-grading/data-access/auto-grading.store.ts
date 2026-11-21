@@ -27,7 +27,7 @@ import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { compileGradingYaml } from './compile/compile-grading-yaml';
 import { GradingYamlParseError, readGradingExecution } from './grading-yaml.util';
-import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
+import { computeTotals, totalsLimitErrors, weightsSumError } from './totals/grading-totals';
 import { withGradingValidation } from './validation/grading-validation.store-slice';
 
 /** Why the grading configuration cannot be saved. */
@@ -393,7 +393,8 @@ export const AutoGradingStore = signalStore(
         () =>
           store.yamlInvalid() ||
           Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
-          totalsLimitErrors(computeTotals(store.cards())).length > 0,
+          totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+          weightsSumError(store.cards()) !== null,
       ),
     }),
   ),
@@ -410,6 +411,7 @@ export const AutoGradingStore = signalStore(
           return countCardErrors(profilesKnown() && typeId ? errors : rest) > 0;
         }) ||
         totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        weightsSumError(store.cards()) !== null ||
         store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0)),
     );
 

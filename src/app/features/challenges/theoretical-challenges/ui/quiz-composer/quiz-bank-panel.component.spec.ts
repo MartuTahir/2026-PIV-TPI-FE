@@ -362,6 +362,12 @@ describe('QuizBankPanelComponent', () => {
       expect(element.querySelector('.add-checked-button')).toBeNull();
     });
 
+    it('leaves «Crear pregunta» and «Crear categoría» out, the panel only picks', () => {
+      expect(buttonByText('Crear pregunta')).toBeUndefined();
+      expect(buttonByText('Crear categoría')).toBeUndefined();
+      expect(element.querySelector('.panel-actions')).toBeNull();
+    });
+
     it('ticks every row of the page that is not in the quiz yet', () => {
       const checked = vi.fn();
       panel.checkChange.subscribe(checked);

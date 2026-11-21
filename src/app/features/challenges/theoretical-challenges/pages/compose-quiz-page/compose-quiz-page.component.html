@@ -268,7 +268,8 @@
         </app-quiz-score-footer>
       </ng-template>
 
-      <div class="workspace">
+      <!-- The panel of «Agregar preguntas» takes its place while it is open. -->
+      <div class="workspace" [hidden]="wizard() && addOpen()">
         <section class="quiz-panel" aria-labelledby="quiz-questions-title">
           <header class="quiz-head">
             <div class="quiz-head-title">
@@ -560,13 +561,13 @@
   </generic-button>
 </ng-template>
 
-@if (wizard()) {
+@if (wizard() && addOpen()) {
   <app-quiz-add-panel
-    [open]="addOpen() && !addDiscardPending()"
     [tab]="addTab()"
     (tabChange)="onAddTab($event)"
     [aiAvailable]="canCreateAiQuiz()"
     [picked]="pickedLines()"
+    [written]="writtenAdded() + pendingWritten()"
     [adding]="addingPicked()"
     (closed)="requestCloseAdd()"
     (confirm)="confirmPicked()"
@@ -576,18 +577,6 @@
     <div addWrite class="add-write">
       @if (editor(); as state) {
         @if (state.staged) {
-          <generic-select
-            [required]="true"
-            [label]="'myQuiz.wizard.panel.type' | t"
-            [hint]="typesHint()"
-            [options]="typeSelectOptions()"
-            [value]="state.type ?? ''"
-            (valueChange)="chooseNewType($event)"
-          />
-          <ng-container
-            [ngTemplateOutlet]="editorForms"
-            [ngTemplateOutletContext]="{ $implicit: state }"
-          />
           <!-- Figma 2.11a: the category is optional; with none in the course it says how to make one. -->
           <div class="add-category">
             <div class="add-category-row">
@@ -606,6 +595,18 @@
               <p class="add-write-hint">{{ 'myQuiz.wizard.panel.noCategoriesHint' | t }}</p>
             }
           </div>
+          <generic-select
+            [required]="true"
+            [label]="'myQuiz.wizard.panel.type' | t"
+            [hint]="typesHint()"
+            [options]="typeSelectOptions()"
+            [value]="state.type ?? ''"
+            (valueChange)="chooseNewType($event)"
+          />
+          <ng-container
+            [ngTemplateOutlet]="editorForms"
+            [ngTemplateOutletContext]="{ $implicit: state }"
+          />
           @if (editorProblems().length) {
             <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
               <ul class="editor-problems">

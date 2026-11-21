@@ -291,6 +291,7 @@ describe('PracticalReviewPageComponent', () => {
             'practicalReview.gradingFeedback',
             'practicalReview.aiUsageFeedback',
             'practicalReview.refactoring',
+            'practicalReview.reviewSession',
             'challengeVariants',
             'navbar.items',
             'courses.routes.grades',
@@ -424,6 +425,14 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url === PRACTICAL('a1', 'submission/files'))
       .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's session bar reads the live desktop review; most attempts have none.
+    http
+      .match(req => req.url.endsWith('/review-sessions/current'))
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({ active: false, can_extend: false }, { status: 200, statusText: 'OK' }),
+      );
     // The teacher's summary shows the student's lives, read from the student's course account.
     http
       .match(req =>
@@ -505,6 +514,135 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
+    describe('desktop review session', () => {
+      const SESSION_CURRENT = PRACTICAL('a1', 'review-sessions/current');
+      const SESSION_EXTEND = PRACTICAL('a1', 'review-sessions/extend');
+
+      const openTeacherWithSession = async (): Promise<void> => {
+        await openTeacher();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+      };
+
+      it('reads the live session quietly and keeps it inactive when there is none', async () => {
+        await openTeacherWithSession();
+        http.expectOne(SESSION_CURRENT).flush({ active: false, can_extend: false });
+        await tick();
+
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(false);
+      });
+
+      it('keeps the session status the package disclosure shows', async () => {
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(fixture.componentInstance.reviewSessionStatus()).toMatchObject({
+          active: true,
+          canExtend: false,
+        });
+        expect(fixture.componentInstance.reviewSessionNow()).toBeGreaterThan(0);
+      });
+
+      it('warns once with a three-second toast and extends the session', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 10 * 60_000).toISOString(),
+          extendable_at: new Date(now - 5 * 60_000).toISOString(),
+          can_extend: true,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 10 min. Abrí el paquete de entrega para extenderla.',
+          undefined,
+          3_000,
+        );
+        // The one-second countdown runs a few times without repeating the warning.
+        vi.advanceTimersByTime(4_000);
+        fixture.detectChanges();
+        await settle();
+        expect(show.mock.calls.filter(([kind]) => kind === 'warning')).toHaveLength(1);
+
+        fixture.componentInstance.extendReviewSession();
+        const extended = new Date(now + 70 * 60_000).toISOString();
+        http.expectOne(SESSION_EXTEND).flush({
+          active: true,
+          expires_at: extended,
+          extendable_at: new Date(now + 55 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
+        expect(fixture.componentInstance.reviewSessionStatus()?.expiresAt).toBe(extended);
+        vi.useRealTimers();
+      });
+
+      it('tells the real time and that it can no longer be extended', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 5 * 60_000).toISOString(),
+          extendable_at: new Date(now - 10 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 5 min y ya no se puede extender.',
+          undefined,
+          3_000,
+        );
+        vi.useRealTimers();
+      });
+
+      it('keeps the last live status when a poll fails', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
+
+        vi.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+        await settle();
+        http.expectOne(SESSION_CURRENT).flush({}, { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
+        vi.useRealTimers();
+      });
+    });
+
     it('reads the Practical correction when a criterion was graded by the AI', async () => {
       await openTeacher({
         ...DELIVERED,
@@ -612,7 +750,11 @@ describe('PracticalReviewPageComponent', () => {
         const summary = root.querySelector<HTMLElement>('#student-review-panel-summary')!;
         expect(summary.hidden).toBe(false);
         expect(root.querySelector('#student-review-panel-technical')).toBeNull();
-        http.expectNone(req => req.url.includes('/practical-challenge/'));
+        http.expectNone(
+          req =>
+            req.url.includes('/practical-challenge/') &&
+            !req.url.includes('/review-sessions/current'),
+        );
       },
     );
 
@@ -2234,6 +2376,48 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
+    it('keeps a 409 on a published comment as an inline conflict and reads the list again', async () => {
+      await openTeacherCode([round(null)]);
+      http
+        .match(REVIEWER_CARD)
+        .forEach(req => req.flush(null, { status: 500, statusText: 'Server Error' }));
+
+      fixture.componentInstance.savePublishedComment({
+        commentId: 'c1',
+        expectedRevision: 2,
+        values: { startLine: 1, endLine: 1, body: 'Otro texto', suggestion: null },
+      });
+      http
+        .expectOne(req => req.method === 'PATCH' && req.url === `${REVIEWS}/published/comments/c1`)
+        .flush({}, { status: 409, statusText: 'Conflict' });
+      await tick();
+
+      expect(fixture.componentInstance.reviewError()).toEqual({
+        action: 'editPublished',
+        kind: 'conflict',
+        fields: [],
+      });
+      expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('retracts a published comment and reads the review again', async () => {
+      await openTeacherCode([round(null)]);
+      http
+        .match(REVIEWER_CARD)
+        .forEach(req => req.flush(null, { status: 500, statusText: 'Server Error' }));
+
+      fixture.componentInstance.retractPublishedComment({ commentId: 'c1', expectedRevision: 0 });
+      http
+        .expectOne(`${REVIEWS}/published/comments/c1?expected_revision=0`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await tick();
+
+      http.expectOne(REVIEWS).flush({ published: [round(null)], draft: null });
+      http.match(GRADES).forEach(req => req.flush(gradesBody()));
+      await tick();
+      expect(fixture.componentInstance.reviewError()).toBeNull();
+    });
+
     it('reads the code review for the teacher once the code is open', async () => {
       await openTeacher();
       await answerDelivery();
@@ -3744,6 +3928,26 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
+    it.each([
+      [27162, '7:32', 'attemptResult.attempt.kpi.unitHours'],
+      [1932, '32', 'attemptResult.attempt.kpi.unitMinutes'],
+      [42, '42', 'attemptResult.attempt.kpi.unitSeconds'],
+    ])(
+      'shows a %i s duration as h:mm, or as minutes under an hour, with the seconds under it',
+      async (seconds, value, unit) => {
+        await open();
+        http.expectOne(REVIEW('a1')).flush(review({ resolution_duration_seconds: seconds }));
+        await tick();
+        const time = fixture.componentInstance.summaryKpis().find(kpi => kpi.key === 'time');
+        expect(time).toMatchObject({
+          value,
+          of: unit,
+          hint: seconds < 60 ? ' ' : 'attemptResult.attempt.kpi.seconds',
+        });
+        await drain();
+      },
+    );
+
     it('takes the attempts left from the node rather than from the course progress', async () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
@@ -4321,7 +4525,8 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(document.activeElement).toBe(rowToggle);
+      expect(rowToggle?.getAttribute('aria-expanded')).toBe('true');
 
       flushReviewReads();
     });
@@ -4384,7 +4589,8 @@ describe('PracticalReviewPageComponent', () => {
         'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
       );
       expect(rowToggle).not.toBeNull();
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(document.activeElement).toBe(rowToggle);
+      expect(rowToggle?.getAttribute('aria-expanded')).toBe('true');
 
       flushReviewReads();
     });

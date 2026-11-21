@@ -160,6 +160,8 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
+    // The fixture deadline is a fixed date; keep it in the future so the countdown shows.
+    show({ closesAt: '2099-01-01T12:00:00' });
     expect(native().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
       'Escudo para el parcial',
     );
@@ -167,7 +169,8 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('400 / 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(native().querySelector('app-countdown')).not.toBeNull();
+    // The time left lives in the clock card, drawn by the auction time component.
+    expect(native().querySelector('.clock-card app-auction-time')).not.toBeNull();
   });
 
   it('lists the contribution rules of a free goal', () => {
@@ -853,6 +856,49 @@ describe('GoalDetailStudentPageComponent', () => {
       fixture.detectChanges();
 
       expect(reloadAccount).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('QA fixes (A18, R18, R21)', () => {
+    it('shows "<1%" when confirmed > 0 rounds to 0% (A18)', () => {
+      show({ confirmedAmount: 134, targetAmount: 676767, progressPercent: 0 });
+      expect(text()).toContain('<1%');
+    });
+
+    it('shows the friendly not-found state for a non-numeric goalId like "abc" without calling the backend (R18)', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('goalId', 'abc');
+      fixture.detectChanges();
+
+      expect(native().querySelector('generic-empty-state')?.textContent).toContain(
+        'No encontramos esta meta',
+      );
+      expect(native().querySelector('app-error-state')).toBeNull();
+    });
+
+    it('disables the confirm button synchronously on the first click before detectChanges (R21)', () => {
+      show({ myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } });
+      const input = native().querySelector<HTMLInputElement>('app-goal-contribution-form input')!;
+      input.value = '60';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      const formButton = (): HTMLButtonElement | null =>
+        native().querySelector<HTMLButtonElement>(
+          'app-goal-contribution-form generic-button[type="submit"] button',
+        );
+      formButton()?.click();
+      fixture.detectChanges();
+
+      native()
+        .querySelector('[role="alertdialog"]')
+        ?.querySelectorAll<HTMLButtonElement>('generic-button button')[1]
+        .click();
+
+      // Without calling fixture.detectChanges(), the Aportar button is already disabled.
+      expect(formButton()?.disabled).toBe(true);
+      expect(contribute).toHaveBeenCalledTimes(1);
     });
   });
 });

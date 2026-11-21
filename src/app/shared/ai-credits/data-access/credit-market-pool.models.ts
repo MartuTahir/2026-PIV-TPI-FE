@@ -224,7 +224,7 @@ export function toCreditMarketPoolRow(pool: MarketPoolWire): CreditMarketPoolRow
  *
  * A 404 (`ROUTE_NOT_FOUND`: Market flag or V2 off; `credit_resource_not_found`: a cohort without
  * economy), a 405 (a deployed llm-service that only knows the provisioning POST) or a 501 leave
- * the detail pending, as does an answer of another shape: the V1 screen keeps working.
+ * the detail pending. An unexpected response shape is a failure that can be retried.
  *
  * @param read value, error and loading of the read; undefined when nothing is read.
  * @returns the detail to show.
@@ -247,7 +247,7 @@ export function creditMarketPoolDetailOf(
     }
   }
   if (read.value === undefined) return read.loading ? { kind: 'loading' } : { kind: 'pending' };
-  if (!isMarketPoolPage(read.value)) return { kind: 'pending' };
+  if (!isMarketPoolPage(read.value)) return { kind: 'failed' };
   return {
     kind: 'ready',
     pools: read.value.items.map(toCreditMarketPoolRow),

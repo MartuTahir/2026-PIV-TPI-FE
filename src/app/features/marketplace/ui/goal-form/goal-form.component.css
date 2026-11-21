@@ -37,6 +37,14 @@
   line-height: 1.5;
 }
 
+.is-single .pane-title {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 :host-context([data-appearance='sober']) .pane-title {
   font-size: var(--fs-lead);
   font-weight: 700;
@@ -57,6 +65,34 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: var(--space-3);
+}
+
+.closes-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.closes-legend {
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.closes-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.reachability-warning {
+  grid-column: 1 / -1;
 }
 
 .divider {
@@ -378,4 +414,161 @@
   .policy-fields > .control-group {
     grid-row: span 2;
   }
+}
+
+/* The single layout (side panel): no card, stepper or review. Data, benefit and contributions
+   stack on one screen and the actions stay pinned at the bottom of the panel. */
+.goal-form.is-single {
+  min-height: calc(var(--editor-fill, 100dvh - 6rem) - 2.2rem);
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.is-single .form-section {
+  padding: 0 0 var(--space-3);
+}
+
+.is-single .form-section + .form-section:not([hidden]) {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.is-single .pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  animation: none;
+}
+
+.is-single .data-pane {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.is-single .data-pane generic-textarea,
+.is-single .data-pane > .control-group {
+  grid-column: 1 / -1;
+}
+
+.is-single .contribution-fields,
+.is-single .policy-fields {
+  grid-row: auto;
+  grid-template-rows: none;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.is-single .contributions-pane .fields-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.is-single .policy-fields > .control-group {
+  grid-row: auto;
+}
+
+.is-single .divider {
+  display: none;
+}
+
+.is-single .nested-fields {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.is-single .reward-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.is-single > .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--space-2) 0;
+  background: var(--bg-surface);
+}
+
+/* The reward offers as a short list that scrolls on its own, so the form never grows with it. */
+.is-single .offer-list {
+  display: block;
+  max-height: 11rem;
+  overflow-y: auto;
+}
+
+.reward-summary,
+.student-view-card,
+.image-card {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}
+
+.reward-summary-text,
+.student-view-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.reward-summary-text strong,
+.student-view-text strong {
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+}
+
+.extras-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.builder {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.builder-back {
+  justify-self: start;
+}
+
+.reward-layout .nested-fields > .reward-summary {
+  grid-column: 1 / -1;
+}
+
+/* Benefit type and reward source side by side: the reward block gives its children to the pane. */
+.is-single .benefit-pane {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.is-single .benefit-pane .reward-layout,
+.is-single .benefit-pane .reward-layout .nested-fields {
+  display: contents;
+}
+
+.is-single .benefit-pane > *,
+.is-single .benefit-pane .nested-fields > * {
+  grid-column: 1 / -1;
+}
+
+.is-single .benefit-pane > .control-group {
+  grid-column: 1;
+}
+
+.is-single .benefit-pane .nested-fields > .control-group {
+  grid-column: 2;
+  justify-self: start;
 }

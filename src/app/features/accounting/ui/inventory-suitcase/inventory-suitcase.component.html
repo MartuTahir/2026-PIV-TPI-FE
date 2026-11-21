@@ -111,8 +111,9 @@
                   [removeLabel]="'kit.slotRemove' | t"
                   [state]="cell.state"
                   [label]="cell.label"
+                  [readonly]="idle()"
                   (placed)="placed.emit({ row: row.row, index: $index })"
-                  (click)="chosen.emit({ row: row.row, index: $index })"
+                  (click)="idle() || chosen.emit({ row: row.row, index: $index })"
                 />
               }
             </div>

@@ -140,8 +140,6 @@ const FIELD_GROUPS: readonly {
             ) | t: { count: total() }
           "
           [tone]="total() > 0 ? 'success' : 'neutral'"
-          [hint]="'theoretical.generator.form.typeSplitHint' | t: { max: maxQuestions }"
-          hintId="type-hint"
           [collapsible]="collapsibleSections()"
           [forceOpen]="!!(errors().typeCount || errors().totalQuestions)"
         >
@@ -154,6 +152,8 @@ const FIELD_GROUPS: readonly {
               {{ 'theoretical.generator.form.quantityTypeDifficulty' | t }}
             </legend>
             <app-question-type-counts
+              [hint]="'theoretical.generator.form.typeSplitHint' | t: { max: maxQuestions }"
+              hintId="type-hint"
               [counts]="value().typeCount"
               [disabled]="disabled()"
               [plans]="value().typePlans"

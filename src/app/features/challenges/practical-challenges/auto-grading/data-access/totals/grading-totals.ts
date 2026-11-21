@@ -7,18 +7,26 @@ export const MAX_TOTAL_METHODS = 500;
 export const MAX_TOTAL_CLASSES = 500;
 
 /**
- * Most tests a configuration can have. The points are relative weights now, so nothing implies the
- * cap any more: this is the single source for the add buttons, the bulk adds, the split and the
- * `tooManyTests` limit error.
+ * Most tests a configuration can have: the single source for the add buttons, the bulk adds, the
+ * split and the `tooManyTests` limit error.
  */
 export const MAX_TESTS = 100;
+
+/** What the weights of all the tests must add up to, as percentages of the grade. */
+export const WEIGHT_TOTAL = 100;
+
+/** Largest weight one test can have: all of the grade. */
+export const MAX_WEIGHT = WEIGHT_TOTAL;
+
+/** Rounding gap tolerated around {@link WEIGHT_TOTAL}, so 33.33 x 3 = 99.99 is valid. */
+const WEIGHT_TOLERANCE = 0.01;
 
 /** Counters shown in the header of the tests section. */
 export interface GradingTotals {
   readonly tests: number;
   readonly methods: number;
   readonly classes: number;
-  /** Sum of the weights of the cards (not a percentage: the Sandbox normalizes it to 100). */
+  /** Sum of the weights of the cards, which must be {@link WEIGHT_TOTAL}. */
   readonly points: number;
 }
 
@@ -26,9 +34,9 @@ export interface GradingTotals {
 export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses' | 'tooManyTests';
 
 /**
- * Gives every card the same weight, 100 divided by the count rounded to 2 decimals (33.33 for 3).
- * The weights are equal, so the cards are worth exactly the same, and each one shows the same number
- * as its effective percentage. The smallest weight is 1, at {@link MAX_TESTS} cards.
+ * Gives every card the same weight so they add up to exactly 100 with 2 decimals: the cents that do
+ * not divide evenly go one by one to the first cards (3 cards: 33.34, 33.33, 33.33). The smallest
+ * weight is 1, at {@link MAX_TESTS} cards.
  * @param n number of cards
  * @returns the weight of each card in order, or `null` when `n` is 0 or above {@link MAX_TESTS}
  */
@@ -37,22 +45,74 @@ export function splitEvenly(n: number): number[] | null {
     return null;
   }
 
-  const weight = Math.round(10000 / n) / 100;
-  return Array.from({ length: n }, () => weight);
+  const totalCents = WEIGHT_TOTAL * 100;
+  const base = Math.floor(totalCents / n);
+  const extra = totalCents - base * n;
+  return Array.from({ length: n }, (_, index) => (base + (index < extra ? 1 : 0)) / 100);
 }
 
 /**
- * What a card will be worth once the Sandbox normalizes the weights to 100.
- * @param weight weight of the card
- * @param total sum of the weights of all the cards
- * @returns `weight / total * 100` rounded to 2 decimals, or `null` without a weight or a positive total
+ * Scales every weight by `100 / sum` so they keep their proportions and add up to exactly 100 with
+ * 2 decimals. Works in hundredths like {@link splitEvenly}: each weight is rounded down and the
+ * cents left over go one by one to the weights that lost the largest fraction (ties to the first
+ * card). A weight that ends below 1 is kept as computed; the per-card minimum error reports it.
+ * @param weights current weight of each card, in order
+ * @returns the rescaled weights, or `null` when there are none or any is not a number above 0
  */
-export function effectivePercentage(weight: number | null, total: number): number | null {
-  if (weight === null || !Number.isFinite(weight) || !Number.isFinite(total) || total <= 0) {
+export function rescaleToTotal(weights: readonly number[]): number[] | null {
+  if (weights.length === 0 || weights.some(weight => !Number.isFinite(weight) || weight <= 0)) {
     return null;
   }
 
-  return Math.round((weight / total) * 10000) / 100;
+  const totalCents = WEIGHT_TOTAL * 100;
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  const exact = weights.map(weight => (weight * totalCents) / sum);
+  const cents = exact.map(value => Math.floor(value + 1e-9));
+  let remainder = totalCents - cents.reduce((acc, value) => acc + value, 0);
+
+  // Largest dropped fraction first; the stable sort keeps the first card first on ties.
+  const order = exact
+    .map((value, index) => ({ index, dropped: Math.round((value - cents[index]) * 1e6) }))
+    .sort((a, b) => b.dropped - a.dropped);
+  for (const { index } of order) {
+    if (remainder <= 0) {
+      break;
+    }
+    cents[index] += 1;
+    remainder -= 1;
+  }
+
+  return cents.map(value => value / 100);
+}
+
+/** The weights do not add up to {@link WEIGHT_TOTAL}: by how much, and in which direction. */
+export interface WeightsSumError {
+  /** `over` when they add up to more than 100, `missing` when to less. */
+  readonly kind: 'over' | 'missing';
+  /** Sum of the weights, rounded to 2 decimals. */
+  readonly total: number;
+  /** Distance from 100, rounded to 2 decimals. */
+  readonly amount: number;
+}
+
+/**
+ * Checks that the weights of the cards add up to 100 (a card without a weight counts 0). A sum within
+ * {@link WEIGHT_TOLERANCE} of 100 is valid, so rounded splits like 33.33 x 3 pass.
+ * @param cards test cards
+ * @returns how far the sum is from 100, or `null` when it is valid or there are no cards
+ */
+export function weightsSumError(cards: readonly TestCard[]): WeightsSumError | null {
+  if (cards.length === 0) {
+    return null;
+  }
+
+  const { points: total } = computeTotals(cards);
+  const gap = Math.round((total - WEIGHT_TOTAL) * 100) / 100;
+  if (Math.abs(gap) <= WEIGHT_TOLERANCE) {
+    return null;
+  }
+
+  return { kind: gap > 0 ? 'over' : 'missing', total, amount: Math.abs(gap) };
 }
 
 /**

@@ -88,6 +88,8 @@ type EnsureFromMotorStub = (
   courseCohortId?: string,
   language?: string,
   frontendKind?: string,
+  composition?: unknown,
+  ideTutorial?: boolean,
 ) => Observable<{ courseCohortId: string }>;
 
 class TeachingOptionsStub {
@@ -1035,6 +1037,144 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set('UNSUPPORTED');
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
+  });
+
+  describe('the IDE tutorial mark', () => {
+    const marked = (): void => {
+      fillRequired('Tutorial del IDE');
+      component.ideTutorialChosen.set(true);
+      fixture.detectChanges();
+    };
+    const unavailable = (): WriteHttpError =>
+      new WriteHttpError(503, 'Service unavailable', {
+        code: undefined,
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+
+    it('offers the switch for a practical workspace challenge, with its warning', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-challenge-definition-card generic-switch')).not.toBeNull();
+      expect(root.textContent).toContain('Desafío tutorial del IDE');
+      expect(root.textContent).toContain(
+        'No da experiencia ni monedas. Es informativo, a modo de tutorial para el alumno.',
+      );
+    });
+
+    it('is off by default and a normal creation sends no mark to either backend', () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      // Exactly the arguments it always had: no eighth one.
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('sends the mark to Motor AND to Practical in the same creation', () => {
+      marked();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.ideTutorial).toBe(true);
+      expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(8);
+      expect(ensureFromMotor.mock.calls[0][7]).toBe(true);
+    });
+
+    it('never marks only one side: a theoretical challenge drops it for both', () => {
+      marked();
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'app-challenge-definition-card generic-switch',
+        ),
+      ).toBeNull();
+    });
+
+    it('is not offered, nor sent, for an inline modality', () => {
+      marked();
+      component.practicalType.set(PracticalChallengeType.BugHunting);
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('keeps the mark of the draft for the retry, even if the author changes the switch meanwhile', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+      expect(component.createdChallenge()).not.toBeNull();
+      component.ideTutorialChosen.set(false);
+      fixture.detectChanges();
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(1);
+      expect(ensureFromMotor).toHaveBeenCalledTimes(2);
+      expect(ensureFromMotor.mock.calls[1][7]).toBe(true);
+    });
+
+    it('locks the switch once the Motor draft exists', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-challenge-definition-card generic-switch input',
+      );
+      expect(toggle?.disabled).toBe(true);
+    });
+
+    it('leaves no half-marked state when Practical refuses for good: the Motor draft is archived', () => {
+      const archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+      marked();
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(422, 'Unprocessable', {
+              code: 'PRACTICAL_COMPOSITION_REFUSED',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+      // A new try starts over, from the switch the author sees now.
+      ensureFromMotor.mockClear();
+      component.onSubmit();
+      expect(serviceStub.lastPayload?.ideTutorial).toBe(true);
+      expect(ensureFromMotor.mock.calls[0][7]).toBe(true);
+    });
+
+    it('does not open the authoring editor when Practical failed (the author is told instead)', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(component.errorMessage()).not.toBe('');
+    });
   });
 
   describe('the Motor draft of a practical challenge', () => {

@@ -12,6 +12,8 @@
     class="subsection-disclosure"
     flush
     density="compact"
+    [accent]="accentColor() ? (accentColor() | visionColor) : null"
+    [accentHeader]="presentation().displayStyle === 'BANNER'"
     icon="book"
     [title]="subsection().title"
     [open]="expanded()"

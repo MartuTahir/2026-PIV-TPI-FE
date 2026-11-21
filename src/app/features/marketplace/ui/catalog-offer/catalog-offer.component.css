@@ -210,3 +210,12 @@ app-shop-card {
     flex-wrap: wrap;
   }
 }
+
+/* Edit and the ⋮ menu sit side by side at the end of the kit card's footer. */
+.manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

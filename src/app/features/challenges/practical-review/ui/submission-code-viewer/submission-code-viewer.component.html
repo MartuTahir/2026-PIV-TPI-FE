@@ -244,6 +244,7 @@
                         <article
                           class="thread"
                           [class.thread-draft]="item.comment.draft"
+                          [class.thread-retracted]="item.comment.retractedAt !== null"
                           [class.is-revealed]="revealedId() === item.comment.commentId"
                           tabindex="-1"
                           [attr.data-comment-id]="item.comment.commentId"
@@ -265,6 +266,16 @@
                               <span class="thread-meta">
                                 {{ publishedLabel(item.comment.publishedAt) }}
                               </span>
+                              @if (item.comment.editedAt !== null) {
+                                <span class="thread-meta">
+                                  {{ 'practicalReview.code.review.edited' | t }}
+                                </span>
+                              }
+                              @if (item.comment.retractedAt !== null) {
+                                <generic-badge size="sm" tone="neutral" appearance="outline">
+                                  {{ 'practicalReview.code.review.retracted' | t }}
+                                </generic-badge>
+                              }
                             }
                             <span class="thread-meta">{{ lineLabel(item.comment) }}</span>
                           </header>
@@ -308,6 +319,45 @@
                                 {{ 'practicalReview.code.review.delete' | t }}
                               </generic-button>
                             </div>
+                          } @else if (canManage(item.comment)) {
+                            <div class="thread-actions">
+                              <generic-button
+                                variant="quiet"
+                                size="sm"
+                                [disabled]="reviewBusy()"
+                                [ariaLabel]="
+                                  'practicalReview.code.review.editPublishedLabel'
+                                    | t: { line: item.comment.endLine }
+                                "
+                                (click)="startEdit(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.edit' | t }}
+                              </generic-button>
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                destructive
+                                [disabled]="reviewBusy()"
+                                [ariaLabel]="
+                                  'practicalReview.code.review.retractLabel'
+                                    | t: { line: item.comment.endLine }
+                                "
+                                (click)="askRetract(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.retract' | t }}
+                              </generic-button>
+                            </div>
+                            @if (retractFailedId() === item.comment.commentId) {
+                              @if (retractNotice(); as key) {
+                                <generic-callout
+                                  tone="danger"
+                                  density="compact"
+                                  class="retract-notice"
+                                >
+                                  {{ key | t }}
+                                </generic-callout>
+                              }
+                            }
                           }
                         </article>
                       }
@@ -408,5 +458,15 @@
     [open]="pendingDelete() !== null"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
+  />
+  <generic-confirm-modal
+    destructive
+    [title]="'practicalReview.code.review.retractTitle' | t"
+    [message]="'practicalReview.code.review.retractConfirm' | t"
+    [confirmLabel]="'practicalReview.code.review.delete' | t"
+    [cancelLabel]="'practicalReview.code.review.cancel' | t"
+    [open]="pendingRetract() !== null"
+    (confirmed)="confirmRetract()"
+    (cancelled)="cancelRetract()"
   />
 }

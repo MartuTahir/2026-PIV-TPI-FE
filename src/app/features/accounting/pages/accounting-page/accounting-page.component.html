@@ -75,7 +75,7 @@
     }
   </header>
 
-  @if (cohorts.isLoading()) {
+  @if (cohorts.isLoading() || choosingCourse()) {
     <generic-page-loading [title]="'accounting.page.loadingCourses' | t" [level]="2" />
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />

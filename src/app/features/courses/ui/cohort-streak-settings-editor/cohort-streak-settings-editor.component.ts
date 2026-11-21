@@ -15,7 +15,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericCombobox,
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
@@ -23,6 +22,7 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { PLATFORM_TIME_ZONE } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
@@ -39,13 +39,12 @@ import {
   streakSettingsErrors,
   streakSettingsPayload,
 } from '../../data-access/course-streaks.view';
-import { timezoneOptions } from '../../data-access/timezone-options';
+import { timezoneLabel } from '../../data-access/timezone-label';
 
 /** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
 @Component({
   selector: 'app-cohort-streak-settings-editor',
   imports: [
-    GenericCombobox,
     GenericConfirmModal,
     GenericInput,
     GenericSelect,
@@ -89,8 +88,8 @@ export class CohortStreakSettingsEditorComponent {
     challengeStreak: COURSES_HELP_TOPICS.streakChallengeStreak,
   };
   readonly fields = STREAK_FIELDS;
-  /** The zones to pick from, always including the one the draft holds. */
-  readonly timezoneOptions = computed(() => timezoneOptions(this.draft().timezone));
+  /** The zone of the platform, which decides the day of every streak; it is not editable. */
+  protected readonly timezone = timezoneLabel(PLATFORM_TIME_ZONE);
   readonly leaveOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
@@ -105,12 +104,6 @@ export class CohortStreakSettingsEditorComponent {
 
   readonly minimum = streakFieldMinimum;
   readonly maximum = streakFieldMaximum;
-
-  updateTimezone(value: string): void {
-    if (this.locked()) return;
-    this.draft.update(draft => ({ ...draft, timezone: value }));
-    this.touch('timezone');
-  }
 
   updateRule(value: string): void {
     if (this.locked() || !this.draft().groups.dailyStreak.enabled) return;

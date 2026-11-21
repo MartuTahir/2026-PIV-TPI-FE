@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { timeout } from 'rxjs';
@@ -45,6 +46,7 @@ import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
 import { cohortStatusAndDates } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.view';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   type CourseAiLeaveConfirmable,
   CourseAiUnsavedChangesRegistry,
@@ -202,7 +204,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const cohort = this.facade.cohort();
     if (!cohort?.courseBaseName || cohort.id !== this.context.cohortId()) return '';
     const context = cohortStatusAndDates(cohort, this.i18n.locale(), this.i18n, this.format);
-    return `${cohort.courseBaseName} · ${context}`;
+    return `${cohortDisplayName(cohort)} · ${context}`;
   });
 
   // Course credits ---------------------------------------------------------------------------
@@ -696,7 +698,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
         request.expectedVersion,
         attempt.key,
       )
-      .pipe(timeout(REPLENISH_TIMEOUT_MS))
+      .pipe(timeout(REPLENISH_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.replenishAttempt = null;

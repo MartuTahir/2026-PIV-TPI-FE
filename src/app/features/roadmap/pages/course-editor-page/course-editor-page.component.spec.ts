@@ -426,26 +426,14 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(page.querySelector('.other-roadmap') !== null).toBe(shown);
     });
 
-    it.each<[string, boolean]>([
-      ['/graph', true],
-      ['/map', true],
-      ['/roadmaps', false],
-      ['/roadmaps/setup', false],
-      ['/badges', false],
-    ])('%s uses the compact header: %s', async (suffix, compact) => {
-      const page = await open(COURSE_SEED_ID, suffix);
+    it.each(['/graph', '/map', '/roadmaps', '/badges'])(
+      '%s keeps the same header, so the tab bar never moves',
+      async suffix => {
+        const page = await open(COURSE_SEED_ID, suffix);
 
-      expect(page.querySelector('.rm-page')?.classList.contains('is-compact')).toBe(compact);
-    });
-
-    it('turns the compact header off when leaving the map', async () => {
-      const page = await open(COURSE_SEED_ID, '/map');
-      const compact = (): boolean | undefined =>
-        page.querySelector('.rm-page')?.classList.contains('is-compact');
-
-      expect(compact()).toBe(true);
-      await choose(page, 'badges');
-      expect(compact()).toBe(false);
-    });
+        expect(page.querySelector('.rm-page')?.classList.contains('is-compact')).toBe(false);
+        expect(page.querySelector('app-back-link')).not.toBeNull();
+      },
+    );
   });
 });

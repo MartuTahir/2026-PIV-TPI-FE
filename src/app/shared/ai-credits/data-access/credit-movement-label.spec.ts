@@ -46,9 +46,10 @@ describe('creditMovementLabel', () => {
       key: 'aiCredits.movements.source.INITIAL',
       icon: 'star',
     });
-    expect(creditMovementLabel(entry('PROFESSOR'), 'student').key).toBe(
-      'aiCredits.movements.source.PROFESSOR',
-    );
+    expect(creditMovementLabel(entry('PROFESSOR'), 'student')).toEqual({
+      key: 'aiCredits.movements.source.PROFESSOR',
+      icon: 'user',
+    });
     expect(creditMovementLabel(entry('ADMIN'), 'student').key).toBe(
       'aiCredits.movements.source.ADMIN',
     );
@@ -84,6 +85,51 @@ describe('creditMovementLabel', () => {
     expect(creditMovementLabel(use(null), 'student').key).toBe('aiCredits.movements.usage.other');
   });
 
+  it.each(['constructor', 'toString'])('ignores inherited keys such as %s', key => {
+    expect(creditMovementLabel(use(key), 'student')).toEqual(creditUsageLabel(null));
+    expect(creditUsageLabel(key)).toEqual({ key: 'aiCredits.movements.usage.other', icon: 'bot' });
+    expect(es.aiCredits.movements.usage.other).toBe('Uso de IA');
+    expect(creditMovementLabel(entry(key as CreditMovementSource), 'student')).toEqual(
+      creditMovementLabel(entry(null), 'student'),
+    );
+  });
+
+  it('uses the notebook kind before the domain in a student movement', () => {
+    expect(
+      creditMovementLabel({ ...use('agent'), kind: 'NOTEBOOK_CONSUMPTION' }, 'student'),
+    ).toEqual({
+      key: 'aiCredits.movements.usage.agent',
+      icon: 'book',
+    });
+    expect(creditMovementLabel({ ...use(null), kind: 'NOTEBOOK_CONSUMPTION' }, 'student')).toEqual(
+      creditUsageLabel('agent'),
+    );
+  });
+
+  it('uses a neutral notebook label in the teacher movement list', () => {
+    expect(
+      creditMovementLabel({ ...use('agent'), kind: 'NOTEBOOK_CONSUMPTION' }, 'teacher'),
+    ).toEqual({
+      key: 'aiCredits.movements.teacherUsage.agent',
+      icon: 'book',
+    });
+    expect([
+      es.aiCredits.movements.teacherUsage.agent,
+      en.aiCredits.movements.teacherUsage.agent,
+      pt.aiCredits.movements.teacherUsage.agent,
+    ]).toEqual(['Cuaderno', 'Notebook', 'Caderno']);
+  });
+
+  it.each(['student', 'teacher'] as const)(
+    'uses the generic label for other agent debits seen by a %s',
+    audience => {
+      expect(creditMovementLabel(use('agent'), audience)).toEqual(creditUsageLabel(null));
+      expect(creditMovementLabel({ ...use('agent'), kind: 'CONSUMPTION' }, audience)).toEqual(
+        creditUsageLabel(null),
+      );
+    },
+  );
+
   it('falls back on the direction when an older service sends no source', () => {
     expect(creditMovementLabel(entry(undefined), 'student').key).toBe(
       'aiCredits.movements.received',
@@ -115,6 +161,8 @@ describe('creditMovementLabel', () => {
       ...['tutor', 'assistant', null].map(
         domain => creditMovementLabel(use(domain), 'student').key,
       ),
+      creditUsageLabel('agent').key,
+      creditMovementLabel({ ...use('agent'), kind: 'NOTEBOOK_CONSUMPTION' }, 'teacher').key,
       creditMovementLabel(entry(null), 'student').key,
       creditMovementLabel(entry(null, 'NONE'), 'student').key,
     ];

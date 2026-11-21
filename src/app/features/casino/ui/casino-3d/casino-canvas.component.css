@@ -30,8 +30,8 @@
 
 @media (width <= 640px) {
   .casino-canvas-host {
-    min-height: 14.5rem;
-    max-height: min(34vh, 17.5rem);
+    min-height: var(--casino-canvas-min-h-sm, 14.5rem);
+    max-height: var(--casino-canvas-max-h-sm, min(34vh, 17.5rem));
     aspect-ratio: 4 / 3;
   }
 }

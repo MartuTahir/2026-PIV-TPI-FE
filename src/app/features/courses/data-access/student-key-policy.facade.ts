@@ -15,6 +15,7 @@ import type {
   StudentKeysProviderOffConfirm,
   StudentKeysProviderToggle,
   StudentKeysProviderView,
+  StudentKeysStaleModelView,
 } from '../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
 import {
   StudentKeyAvailableModel,
@@ -103,6 +104,7 @@ export class StudentKeyPolicyFacade {
       error: this.error(),
       addError: null,
       providerOffConfirm: this.pendingOff(),
+      staleModels: this.staleModelsOf(policy),
     };
   });
 
@@ -251,6 +253,35 @@ export class StudentKeyPolicyFacade {
     if (neighbour < 0 || neighbour >= models.length) return;
     [models[index], models[neighbour]] = [models[neighbour], models[index]];
     this.mutate(policy.practiceMode, models, 'studentKeys.toast.saved');
+  }
+
+  /** Drops a pinned model the organization no longer enables; the other pinned ones stay. */
+  staleModelRemoved(deploymentId: string): void {
+    const policy = this.policy();
+    if (!policy || this.busy()) return;
+    const models = this.courseModels().filter(model => model.deploymentId !== deploymentId);
+    if (models.length === 0 && policy.practiceMode !== 'SYSTEM_ONLY') {
+      this.error.set(this.i18n.t('studentKeys.errors.needOneModel'));
+      return;
+    }
+    this.mutate(policy.practiceMode, models, 'studentKeys.toast.saved');
+  }
+
+  private staleModelsOf(policy: StudentKeyPolicy): readonly StudentKeysStaleModelView[] {
+    const labels = new Map<string, string>();
+    for (const model of policy.availableModels) {
+      if (model.providerLabel && !labels.has(model.provider)) {
+        labels.set(model.provider, model.providerLabel);
+      }
+    }
+    return policy.models
+      .filter(model => model.valid === false)
+      .map(model => ({
+        deploymentId: model.deploymentId,
+        modelId: model.modelId,
+        provider: model.provider,
+        providerLabel: labels.get(model.provider) ?? model.provider,
+      }));
   }
 
   private apply(policy: StudentKeyPolicy): void {

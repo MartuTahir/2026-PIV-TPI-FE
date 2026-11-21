@@ -472,6 +472,7 @@ export class EconomyInventoryComponent {
   protected readonly suitcaseStatus = computed(() => {
     const notice = this.notice();
     if (notice) return notice;
+    if (this.nothingToEquip()) return this.i18n.t('accounting.inventory.nothingToEquip');
     const target = this.targetInfo();
     // On the full screen the chosen slot opens a menu of items, so the text stays the usual one.
     if (target && this.menuLayout()) {
@@ -491,6 +492,11 @@ export class EconomyInventoryComponent {
   /** Items with units outside the backpack, the ones the list can show. */
   private readonly available = computed(() =>
     [...this.stock().values()].filter(entry => entry.free.length > 0),
+  );
+
+  /** No item to equip nor equipped: the slots are only a glance and the list leads to the store. */
+  protected readonly nothingToEquip = computed(
+    () => this.available().length === 0 && this.placedCount() === 0,
   );
 
   /** Available items left by the filters, in the order the student picked. */

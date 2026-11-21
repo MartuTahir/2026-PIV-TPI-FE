@@ -17,7 +17,11 @@ import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-
 import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
-import { formatGoalDate } from '../../data-access/goal-student-display';
+import {
+  formatGoalDate,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
+} from '../../data-access/goal-student-display';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 import { auctionItemKind } from '../../data-access/auction-manage-view';
@@ -112,7 +116,7 @@ const STUDENT = 'marketplace.goals.student';
 
           <div class="progress">
             <div class="progress-head">
-              <strong class="percent tpi-num">{{ goal().progressPercent }}%</strong>
+              <strong class="percent tpi-num">{{ progressPercentLabel() }}%</strong>
               <span class="amounts tpi-num">
                 {{
                   layout() === 'row'
@@ -129,7 +133,7 @@ const STUDENT = 'marketplace.goals.student';
             <generic-progress
               size="sm"
               tone="primary"
-              [value]="goal().progressPercent"
+              [value]="progressBarValue()"
               [max]="100"
               [label]="'marketplace.goals.student.progressLabel' | t"
               [valueText]="progressValueText()"
@@ -245,13 +249,23 @@ export class GoalStudentCardComponent {
     });
   });
 
+  protected readonly progressPercentLabel = computed(() => {
+    const g = this.goal();
+    return goalProgressPercentLabel(g.confirmedAmount, g.targetAmount, g.progressPercent);
+  });
+
+  protected readonly progressBarValue = computed(() => {
+    const g = this.goal();
+    return goalProgressBarValue(g.confirmedAmount, g.targetAmount, g.progressPercent);
+  });
+
   protected readonly progressValueText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
     return this.i18n.t(`${STUDENT}.progressValue`, {
       confirmed: this.coins(g.confirmedAmount),
       target: this.coins(g.targetAmount),
-      percent: g.progressPercent,
+      percent: this.progressPercentLabel(),
     });
   });
 

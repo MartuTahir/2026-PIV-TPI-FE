@@ -48,7 +48,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             [variant]="view.variant"
             [effect]="view.effect"
             [paused]="paused()"
-            [clampName]="false"
+            [clampName]="true"
             [art3d]="true"
           >
             <span heading [class.name-pending]="namePending()">

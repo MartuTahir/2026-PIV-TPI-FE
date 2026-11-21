@@ -38,6 +38,7 @@ import {
   customWindow,
   hasChallengeMovements,
   isMovementResourceFilter,
+  isUnchanged,
   itemsToWalletMovements,
   joinWalletTransactions,
   mergeMovements,
@@ -70,6 +71,7 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { AccountingService } from '../../data-access/accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
@@ -99,6 +101,18 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+
+/**
+ * Course with the most coins, or `undefined` when none has any.
+ * @param balances balances of the student's courses
+ */
+export function richestCourseId(
+  balances: readonly { courseId: string; coins: number }[],
+): string | undefined {
+  let richest: { courseId: string; coins: number } | undefined;
+  for (const course of balances) if (course.coins > (richest?.coins ?? 0)) richest = course;
+  return richest?.courseId;
+}
 
 /**
  * Movements requested per page, the maximum both history endpoints accept (a larger size is a
@@ -195,6 +209,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 })
 export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
+  /** Balances of every course, to open the one with coins when no course was used yet. */
+  private readonly balances = inject(AccountingService).userAccounting;
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
   private readonly movementChallenges = inject(MovementChallengeService);
@@ -481,17 +497,26 @@ export class AccountingPageComponent {
   /**
    * The course named by the URL; without one (or if it disappeared), the course opened last (so
    * Billetera, opened from inside a course, shows that course), then the one last seen in the tab,
-   * and only then the first one.
+   * then the one with the most coins, and only then the first one. With several courses and none
+   * of those, it waits for the balances (`choosingCourse`) instead of settling on the first one,
+   * which the URL would then keep.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return (
+    const preferred =
       courses.find(c => c.courseId === this.courseParam()) ??
       courses.find(c => c.courseId === lastAccessedCourseId()) ??
-      courses.find(c => c.courseId === this.rememberedCourse()) ??
-      courses[0]
-    );
+      courses.find(c => c.courseId === this.rememberedCourse());
+    if (preferred || courses.length < 2) return preferred ?? courses[0];
+    if (this.balances.isLoading()) return undefined;
+    const richest = richestCourseId(valueOr(this.balances, undefined)?.courses ?? []);
+    return courses.find(c => c.courseId === richest) ?? courses[0];
   });
+
+  /** The page waits for the balances to pick the course (see `selected`). */
+  protected readonly choosingCourse = computed(
+    () => !this.selected() && this.data.courses().length > 0,
+  );
 
   /**
    * The same in the global page when every course of the student is archived. A course that is
@@ -729,7 +754,10 @@ export class AccountingPageComponent {
       this.movements(),
       (key, params) => this.label(key, params),
       this.chestOrders(),
-    ).slice(0, RECENT_COUNT),
+    )
+      // A transaction that changed nothing (a grade correction worth 0) is noise here; the full list keeps it.
+      .filter(movement => !isUnchanged(movement))
+      .slice(0, RECENT_COUNT),
   );
   /** Latest auctions won, newest first. */
   protected readonly recentAuctions = computed(() =>

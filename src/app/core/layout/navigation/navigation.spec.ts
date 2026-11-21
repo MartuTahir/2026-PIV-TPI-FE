@@ -75,7 +75,12 @@ describe('shell navigation', () => {
   });
 
   it('gives professors the home, the courses and the game rooms: the rest are tabs of each course', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses', '/game-rooms']);
+    expect(primaryPaths('PROFESSOR')).toEqual([
+      '/dashboard',
+      '/courses',
+      '/marketplace',
+      '/game-rooms',
+    ]);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
@@ -84,6 +89,8 @@ describe('shell navigation', () => {
       '/admin',
       '/admin/users',
       '/courses',
+      '/marketplace',
+      '/game-rooms',
       '/admin/llm/providers',
       '/admin/ai-consumption',
       '/admin/alerts',
@@ -91,6 +98,15 @@ describe('shell navigation', () => {
       '/admin/parameters',
     ]);
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([]);
+  });
+
+  it('gives an admin the Tienda and Sala de Juegos items only with the course catalog capability', () => {
+    const paths = (can: (capability: string) => boolean): string[] =>
+      navigationForRole('ADMIN', can).primary.map(item => item.path);
+    expect(paths(() => true)).toEqual(expect.arrayContaining(['/marketplace', '/game-rooms']));
+    const noCatalog = paths(capability => capability !== 'manageCourseCatalog');
+    expect(noCatalog).not.toContain('/marketplace');
+    expect(noCatalog).not.toContain('/game-rooms');
   });
 
   it('gives managers only the home, the users and the courses', () => {

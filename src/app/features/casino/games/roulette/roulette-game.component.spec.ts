@@ -116,6 +116,7 @@ describe('RouletteGameComponent', () => {
             loading: signal(false).asReadonly(),
             busy: signal(false).asReadonly(),
             error: signal('').asReadonly(),
+            unavailable: signal(false).asReadonly(),
             bind: bindSpy,
             save: saveSpy,
             rename: vi.fn(),
@@ -376,5 +377,51 @@ describe('RouletteGameComponent', () => {
 
     expect(host.textContent).toContain('ya no está activa');
     expect(host.querySelector('button.board-cell[aria-label*="Pleno 17, 5 fichas"]')).toBeTruthy();
+  });
+
+  it('names chips by value only (R13)', () => {
+    const host = mount();
+    const labels = Array.from(host.querySelectorAll('.clay-chip-btn')).map(chip =>
+      chip.getAttribute('aria-label'),
+    );
+    expect(labels).toContain('Ficha de 5');
+    expect(labels.every(label => !label?.includes('fichas'))).toBe(true);
+  });
+
+  it('holds the window while a dialog is open and re-announces a result that landed behind it (R15)', async () => {
+    const spinResult: RouletteSpinResult = {
+      roundId: 7,
+      number: 17,
+      color: 'BLACK',
+      bets: [{ type: 'STRAIGHT', selection: 17, amount: 5, won: true, returned: 180 }],
+      chips: 275,
+      sessionStatus: 'ACTIVE',
+    };
+    spinSpy.mockReturnValue(of(spinResult));
+    const host = mount();
+    clickSpot(host, 'Pleno 17');
+
+    // A dialog is open: the 30 s window does not run out behind it.
+    fixture.componentRef.setInput('interrupted', true);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(31_000);
+    fixture.detectChanges();
+    expect(spinSpy).not.toHaveBeenCalled();
+
+    // A spin already requested lands while the dialog is open: the result stays on the table.
+    Array.from(host.querySelectorAll('button'))
+      .find(b => b.textContent?.includes('Girar'))!
+      .click();
+    await vi.advanceTimersByTimeAsync(9_000);
+    fixture.detectChanges();
+    expect(host.querySelector('.outcome-strip')).not.toBeNull();
+
+    // Dialog closed: the result is announced again, then the next round opens.
+    fixture.componentRef.setInput('interrupted', false);
+    fixture.detectChanges();
+    expect(host.querySelector('p.sr-only')?.textContent).toContain('Salió 17 negro');
+    await vi.advanceTimersByTimeAsync(2_500);
+    fixture.detectChanges();
+    expect(host.querySelector('.outcome-strip')).toBeNull();
   });
 });

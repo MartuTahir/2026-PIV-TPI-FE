@@ -5,8 +5,6 @@ import {
   coinGrantRecipients,
   conceptsFor,
   draftFingerprint,
-  isNonWholeAmountKey,
-  isTypableAmount,
   keepsGrantId,
   modesOf,
   needsFreshPolicy,
@@ -117,20 +115,6 @@ describe('parseCoinAmount', () => {
   it('compares the amount per student with the cap, inclusive', () => {
     expect(parseCoinAmount('100', 100)).toEqual({ value: 100 });
     expect(parseCoinAmount('101', 100)).toEqual({ problem: 'tooLarge' });
-  });
-});
-
-describe('typing a whole amount', () => {
-  it('lets the field hold nothing or whole digits that do not start with 0', () => {
-    expect(['', '1', '50', '1000'].map(isTypableAmount)).toEqual([true, true, true, true]);
-    expect(['0', '05', '5.', '5,5', '-5', '1e3', ' 5'].map(isTypableAmount)).toEqual(
-      Array(7).fill(false),
-    );
-  });
-
-  it('blocks the keys of a sign, a decimal or an exponent', () => {
-    expect(['.', ',', '-', '+', 'e', 'E'].every(isNonWholeAmountKey)).toBe(true);
-    expect(['1', '0', 'Backspace', 'ArrowUp'].some(isNonWholeAmountKey)).toBe(false);
   });
 });
 

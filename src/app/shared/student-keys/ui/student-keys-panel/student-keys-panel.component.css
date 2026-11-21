@@ -34,6 +34,32 @@
   gap: var(--space-3, 0.75rem);
 }
 
+.stale {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+
+.stale-list {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stale-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+}
+
+.stale-name {
+  display: grid;
+  min-width: 0;
+}
+
 .providers {
   display: grid;
   gap: var(--space-3, 0.75rem);
@@ -118,6 +144,11 @@
   padding-block: var(--space-4, 1rem);
 }
 
+/* The pager lays out against its own width (container query): a shrunk host stacks it vertically. */
+.pagination generic-pagination {
+  width: 100%;
+}
+
 .detail,
 .add-form {
   display: grid;
@@ -167,6 +198,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3, 0.75rem);
+}
+
+/*
+ * The provider filter sits beside the view toggle: match the toggle's compact buttons
+ * (kit .tpi-view-toggle button) so both controls share one height.
+ * TODO: drop once GenericSegmented offers a size matching GenericViewToggle "compact".
+ */
+.head-controls generic-segmented ::ng-deep .tpi-seg button {
+  height: 28px;
+  padding: 0 8px;
 }
 
 .title-row {

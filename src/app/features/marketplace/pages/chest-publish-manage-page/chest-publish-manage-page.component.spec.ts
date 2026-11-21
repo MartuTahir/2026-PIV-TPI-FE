@@ -195,4 +195,24 @@ describe('ChestPublishManagePageComponent', () => {
       expect(router.navigate).toHaveBeenCalled();
     });
   });
+
+  describe('unsaved changes (R10)', () => {
+    it('leaves without asking while untouched and asks when dirty', () => {
+      const page = fixture.componentInstance;
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(true);
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+
+      editorOf().patch({ name: 'Cofre a medias' });
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(false);
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
+      expect(host().textContent).toContain('Tenés cambios sin guardar');
+
+      page.leave.stay();
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+    });
+  });
 });

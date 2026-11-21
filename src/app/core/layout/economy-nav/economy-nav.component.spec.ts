@@ -53,14 +53,14 @@ describe('EconomyNavComponent', () => {
     fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
     fixture.detectChanges();
 
-    expect(hrefOf('Recursos')).toBe(
+    expect(hrefOf('Billetera')).toBe(
       '/accounting?course=course-node-api&returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
     );
 
     fixture.componentRef.setInput('base', '/courses/c-1/inventory');
     fixture.detectChanges();
 
-    expect(hrefOf('Equipamiento')).toBe(
+    expect(hrefOf('Mochila')).toBe(
       '/courses/c-1/inventory/equipment?returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
     );
   });

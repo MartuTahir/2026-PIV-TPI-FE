@@ -35,6 +35,7 @@
           [caption]="'badges.mine.tableCaption' | t"
           [columns]="earnedColumns()"
           [rows]="earnedRows()"
+          (rowClick)="openRow($event)"
         >
           <ng-template genericTableCell="name" let-row>
             @if (badgeOf(row); as b) {
@@ -66,7 +67,9 @@
     }
     @for (pill of newPills(); track pill.id) {
       <span class="new-pill" [style.top.px]="pill.top" [style.right.px]="pill.right">
-        {{ 'badges.mine.newPill' | t }}
+        <generic-badge tone="gold" appearance="solid" size="sm">
+          {{ 'badges.mine.newPill' | t }}
+        </generic-badge>
       </span>
     }
   </section>
@@ -93,6 +96,7 @@
           [caption]="'badges.mine.tableCaption' | t"
           [columns]="pendingColumns()"
           [rows]="pendingRows()"
+          (rowClick)="openRow($event)"
         >
           <ng-template genericTableCell="name" let-row>
             @if (badgeOf(row); as b) {

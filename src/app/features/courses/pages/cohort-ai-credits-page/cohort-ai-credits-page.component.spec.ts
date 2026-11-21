@@ -719,18 +719,22 @@ describe('CohortAiCreditsPageComponent', () => {
       );
     }
 
-    it('shows Total, Repartido, En Mercado and Disponible, adding up every open pool', async () => {
+    it('shows Total, Repartido, En Mercado and Disponible, adding up open and closing pools', async () => {
       marketSales = true;
       // 14 open pools of 50 000 and a closing one: more than the 12 cards on display.
-      pools = [...Array.from({ length: 14 }, (_, i) => wirePool(i)), wirePool(14, 'CLOSING', 9000)];
+      pools = [
+        ...Array.from({ length: 14 }, (_, i) => wirePool(i)),
+        wirePool(14, 'CLOSING', 9000),
+        wirePool(15, 'CLOSED', 5000),
+      ];
       await load();
       const figures = header();
       for (const label of ['Créditos del curso', 'Total', 'Repartido', 'En Mercado', 'Disponible'])
         expect(figures).toContain(label);
-      // En Mercado = 14 × 50 000 over every page; Disponible is distributable_credits as sent.
-      expect(figures).toContain('700.000');
+      // En Mercado = 14 × 50 000 + 9 000 over every page; Disponible is distributable_credits as sent.
+      expect(figures).toContain('709.000');
       expect(figures).toContain('1.000');
-      expect(fixture.componentInstance.marketTotal()).toBe('700000');
+      expect(fixture.componentInstance.marketTotal()).toBe('709000');
       expect(
         (fixture.nativeElement as HTMLElement).querySelectorAll(
           'app-credit-market-pools li generic-card',
@@ -814,6 +818,28 @@ describe('CohortAiCreditsPageComponent', () => {
       request(BASE).flush(summary);
       request(BASE + '/students').flush(students);
       await settle();
+    });
+
+    it('cancels quota replenishment when leaving before the response', async () => {
+      marketSales = true;
+      pools = [wirePool(0)];
+      canWrite.set(true);
+      await load();
+      const page = fixture.componentInstance;
+      const refresh = vi.spyOn(page, 'refreshAfterWrite');
+      page.replenishPool({
+        poolId: 'pool-00',
+        offerId: '100',
+        additionalPackages: 4,
+        expectedVersion: 2,
+        addedCredits: '20000',
+      });
+      const post = http.expectOne(req => req.method === 'POST');
+      fixture.destroy();
+      expect(post.cancelled).toBe(true);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+      http.expectNone(req => req.method === 'GET');
     });
 
     it.each([

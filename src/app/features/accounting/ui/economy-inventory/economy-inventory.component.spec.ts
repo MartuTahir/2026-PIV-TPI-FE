@@ -15,11 +15,27 @@ import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
+
+/** One movement of the items, so the panel has something to open the full list for. */
+const LEDGER_ENTRY: ItemLedgerEntry = {
+  id: 'm-1',
+  kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+  purchase: true,
+  itemName: 'Escudo',
+  art: { kind: 'shield', tier: 2 },
+  amount: 1,
+  unit: 'unit',
+  orderId: 'o-1',
+  usesLeft: 2,
+  maxUses: 2,
+  occurredAt: new Date('2026-10-27T10:15:00Z'),
+};
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
@@ -144,6 +160,25 @@ describe('EconomyInventoryComponent', () => {
     selection = vi.fn<(items: BackendEquipSelectionItem[]) => void>();
     fixture.componentInstance.selectionChange.subscribe(selection);
     show(course);
+  });
+
+  it('with nothing to equip, leads to the store and shows the slots as a glance', () => {
+    show({ ...course, equippedItems: [], unlockedItems: [] });
+
+    const store = host.querySelector<HTMLAnchorElement>('.empty a[genericButton]');
+    expect(store?.textContent?.trim()).toBe('Ir a la tienda');
+    expect(store?.getAttribute('href')).toBe(`/courses/${course.courseId}/market`);
+    expect(host.querySelectorAll('generic-item-slot button').length).toBe(0);
+    expect(host.querySelector('.suitcase .target')?.textContent).toContain(
+      'Todavía no tenés ítems para equipar',
+    );
+  });
+
+  it('keeps the slots usable when there are items to equip', () => {
+    expect(host.querySelectorAll('generic-item-slot button').length).toBeGreaterThan(0);
+    expect(host.querySelector('.suitcase .target')?.textContent).not.toContain(
+      'Todavía no tenés ítems para equipar',
+    );
   });
 
   it('explains how to equip by the backpack and the border colours by the list title', () => {
@@ -455,9 +490,9 @@ describe('EconomyInventoryComponent', () => {
       expect(host.querySelector('app-inventory-filters generic-search-field')).not.toBeNull();
     });
 
-    it('says there is nothing equipped in the rows, instead of how to equip', () => {
+    it('says there is nothing to equip yet, instead of how to equip', () => {
       expect(host.querySelector('.target')?.textContent?.trim()).toBe(
-        'Sin ítems equipados en esta fila.',
+        'Todavía no tenés ítems para equipar: conseguilos en la tienda del curso.',
       );
       expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('0 ranuras ocupadas');
     });
@@ -479,6 +514,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -499,6 +535,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('keeps the way back to the challenge in the footer of the panel', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
     fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();
@@ -511,12 +548,21 @@ describe('EconomyInventoryComponent', () => {
     expect(href).toContain('returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1');
   });
 
+  it('has no footer to the full list when there is no movement to see', async () => {
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.querySelector('.ledger-drawer .tpi-drawer-foot a')).toBeNull();
+  });
+
   it('mounts the overlay focus directive on the movements panel', () => {
     const drawer = fixture.debugElement.query(By.css('generic-drawer.ledger-drawer'));
     expect(drawer.injector.get(OverlayFocusDirective, null)).not.toBeNull();
   });
 
   it('closes the panel when the footer leads to the full list', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
     fixture.componentInstance.ledgerOpen.set(true);
     fixture.detectChanges();
     await fixture.whenStable();

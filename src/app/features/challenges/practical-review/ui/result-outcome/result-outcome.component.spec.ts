@@ -553,8 +553,8 @@ describe('ResultOutcomeComponent', () => {
       const directRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(directRow).not.toBeNull();
       expect(directRow!.classList.contains('is-linked')).toBe(true);
-      expect(directRow!.classList.contains('is-open')).toBe(false);
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(directRow!.classList.contains('is-open')).toBe(true);
+      expect(document.activeElement).toBe(directRow!.querySelector('.row-toggle'));
 
       // Clicking a boost segment directly opens Boosts and focuses the boost entry.
       component.boostsOpen.set(false);
@@ -588,8 +588,8 @@ describe('ResultOutcomeComponent', () => {
       const styleRow = host.querySelector<HTMLTableRowElement>('tr[data-row-id="STYLE"]');
       expect(styleRow).not.toBeNull();
       expect(styleRow!.classList.contains('is-linked')).toBe(true);
-      expect(styleRow!.classList.contains('is-open')).toBe(false);
-      expect(document.activeElement).toBe(host.querySelector('app-result-breakdown table'));
+      expect(styleRow!.classList.contains('is-open')).toBe(true);
+      expect(document.activeElement).toBe(styleRow!.querySelector('.row-toggle'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
@@ -1139,7 +1139,7 @@ describe('ResultOutcomeComponent', () => {
       );
       expect(firstBar).not.toBeNull();
       expect(document.activeElement).toBe(firstBar);
-      expect(scrolls.some(options => options?.block === 'center')).toBe(true);
+      expect(scrolls.some(options => options?.block === 'start')).toBe(true);
       expect(host.querySelector('app-result-breakdown .final-grade input')).not.toBe(
         document.activeElement,
       );

@@ -50,7 +50,7 @@ describe('DomainCostRankingComponent', () => {
   it('lists the functions biggest first, each with its share written out', () => {
     render(SAMPLE_ITEMS);
 
-    expect(rows()).toEqual(['Tutor 60 %', 'Agente del curso 40 %']);
+    expect(rows()).toEqual(['Tutor 60 %', 'Asistente del cuaderno 40 %']);
   });
 
   it('draws the donut of the shares', () => {

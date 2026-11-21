@@ -47,7 +47,7 @@ describe('OfferPreviewComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
 
-  it('draws the student card with stock, never professor facts', () => {
+  it('draws the student card with stock, never professor facts, and clamps long names (P5)', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
 
@@ -55,6 +55,7 @@ describe('OfferPreviewComponent', () => {
     expect(text()).toContain('8 de 10 disponibles');
     expect(text()).not.toContain('2 vendidas');
     expect(text()).not.toContain('Activa');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.clamp-name')).not.toBeNull();
   });
 
   it('passes the picked shape and colour to the animated item preview', () => {

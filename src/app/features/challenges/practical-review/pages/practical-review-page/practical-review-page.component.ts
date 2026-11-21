@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterRenderEffect,
@@ -15,7 +16,7 @@ import {
 import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -53,6 +54,9 @@ import {
   AiRetryState,
 } from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
+import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
+import { AttemptReviewSessionStatus } from '../../../practical-challenges/data-access/attempt-review-package.models';
+import { describeWriteHttpError } from '../../../practical-challenges/data-access/write-http-error';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
@@ -133,6 +137,8 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   FeedbackAckSnapshot,
   GradeChange,
   GradeCorrection,
@@ -355,8 +361,10 @@ export class PracticalReviewPageComponent {
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviewPackages = inject(AttemptReviewPackageService);
   private readonly httpService = inject(HttpGenericService);
   private readonly reviews = inject(CodeReviewService);
   private readonly llmRubric = inject(LlmGradingRubricService);
@@ -366,7 +374,7 @@ export class PracticalReviewPageComponent {
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
-  private readonly session = inject(TokenStoreService);
+  protected readonly session = inject(TokenStoreService);
   private readonly toast = inject(ToastService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
@@ -436,6 +444,35 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+
+  /**
+   * Live desktop review of this attempt. The read is quiet and only runs for the teacher: without
+   * a live token the bar stays hidden, which is the normal state of the page.
+   */
+  private readonly reviewSessionResource = this.reviewPackages.getReviewSessionStatusResource(() =>
+    this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** Last valid status of the attempt, kept while a poll fails so the bar does not flicker. */
+  private readonly lastReviewSession = signal<{
+    readonly attemptId: string | null;
+    readonly status: AttemptReviewSessionStatus;
+  } | null>(null);
+  /** Bar data: null while loading or without a live desktop review. */
+  readonly reviewSessionStatus = computed<AttemptReviewSessionStatus | null>(() => {
+    if (this.reviewSessionResource.status() === 'error') {
+      const last = this.lastReviewSession();
+      return last?.attemptId === this.attemptId() ? last.status : null;
+    }
+    return this.reviewSessionResource.value() ?? null;
+  });
+  /** One-second tick of the bar countdown, running only while a session is alive. */
+  readonly reviewSessionNow = signal(Date.now());
+  /** Timer of the countdown, started and stopped with the live session. */
+  private sessionClock: ReturnType<typeof setInterval> | undefined;
+  /** An extension is in flight: the bar keeps its button disabled. */
+  readonly extendingReviewSession = signal(false);
+  /** Expiry whose warning was already told, so the toast is not repeated every second. */
+  private warnedSessionExpiry: string | null = null;
   /**
    * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;
    * the summary otherwise. Each new attempt opens on it again.
@@ -1948,6 +1985,29 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
+  /** Edits a published comment of the teacher; the list is read again afterwards. */
+  savePublishedComment(request: PublishedCommentSave): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.editPublishedComment(
+        attemptId,
+        request.commentId,
+        request.values,
+        request.expectedRevision,
+      ),
+    );
+  }
+
+  /** Retracts a published comment of the teacher: the student stops seeing it. */
+  retractPublishedComment(request: PublishedCommentRetract): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.retractPublishedComment(attemptId, request.commentId, request.expectedRevision),
+    );
+  }
+
   /** Publishes the comments of the draft with their optional summary. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
@@ -2907,17 +2967,27 @@ export class PracticalReviewPageComponent {
     }
 
     const parts = durationParts(result?.resolutionDurationSeconds);
-    const pad = (value: number): string => String(value).padStart(2, '0');
+    // Hours and minutes are the figure; the seconds go in the line under it.
     let time = { value: '—', unit: '' };
-    if (parts && parts.hours > 0) {
-      time = {
-        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
-        unit: t('unitHours'),
-      };
-    } else if (parts) {
-      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    if (parts) {
+      time =
+        parts.hours > 0
+          ? {
+              value: `${parts.hours}:${String(parts.minutes).padStart(2, '0')}`,
+              unit: t('unitHours'),
+            }
+          : parts.minutes > 0
+            ? { value: `${parts.minutes}`, unit: t('unitMinutes') }
+            : { value: `${parts.seconds}`, unit: t('unitSeconds') };
     }
     const limit = this.summaryLimit();
+    const limitHint = limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : null;
+    // Under a minute the seconds are already the figure, so they are not repeated under it.
+    const secondsHint =
+      parts && (parts.hours > 0 || parts.minutes > 0)
+        ? t('seconds', { seconds: parts.seconds })
+        : null;
+    const timeHint = [secondsHint, limitHint].filter(part => part !== null).join(' · ') || blank;
 
     const used = this.attemptsUsed();
     const left = this.attemptsLeft();
@@ -2945,7 +3015,7 @@ export class PracticalReviewPageComponent {
         label: t('time'),
         value: time.value,
         of: time.unit,
-        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        hint: timeHint,
         tone: 'neutral',
       },
       {
@@ -3123,6 +3193,27 @@ export class PracticalReviewPageComponent {
     // the embedded panel, so the summary is read once for both.
     if (this.isTeacher) {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
+      // The web learns an extension made from the desktop, and the other way round.
+      pollEvery(() => this.reviewSessionResource.reload(), { intervalMs: 30_000 });
+      // Keep the last valid status through a failed poll: hiding the bar or resetting the warning
+      // for 30 seconds made the same expiry warn twice.
+      effect(() => {
+        if (this.reviewSessionResource.status() === 'error') return;
+        const status = this.reviewSessionResource.value();
+        if (status === undefined) return;
+        const attemptId = this.attemptId();
+        untracked(() => this.lastReviewSession.set(status === null ? null : { attemptId, status }));
+      });
+      effect(() => {
+        const active = this.reviewSessionStatus()?.active === true;
+        untracked(() => this.syncSessionClock(active));
+      });
+      this.destroyRef.onDestroy(() => this.syncSessionClock(false));
+      effect(() => {
+        const status = this.reviewSessionStatus();
+        const now = this.reviewSessionNow();
+        untracked(() => this.warnExpiringReview(status, now));
+      });
     }
     // Connects review breadcrumbs to the course hierarchy (grades, tracking, or attempts)
     // instead of referencing the challenge catalog.
@@ -3131,6 +3222,69 @@ export class PracticalReviewPageComponent {
 
   retryLifeOutcome(): void {
     this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
+  /** Starts or stops the countdown with the live session, so an idle page has no timer. */
+  private syncSessionClock(active: boolean): void {
+    if (active && this.sessionClock === undefined) {
+      this.sessionClock = setInterval(() => this.reviewSessionNow.set(Date.now()), 1_000);
+    } else if (!active && this.sessionClock !== undefined) {
+      clearInterval(this.sessionClock);
+      this.sessionClock = undefined;
+    }
+  }
+
+  /** Asks for one more hour of desktop review; the screen tells its own failure. */
+  extendReviewSession(): void {
+    const attemptId = this.attemptId();
+    if (!attemptId || this.extendingReviewSession()) return;
+    this.extendingReviewSession.set(true);
+    this.reviewPackages
+      .extendReviewSession(attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: status => {
+          this.extendingReviewSession.set(false);
+          this.reviewSessionResource.set(status);
+          this.toast.success(this.i18n.t('practicalReview.reviewSession.extended'));
+        },
+        error: (error: unknown) => {
+          this.extendingReviewSession.set(false);
+          const action = this.i18n.t('practicalReview.reviewSession.extendAction');
+          this.toast.error(
+            this.i18n.t('practicalReview.reviewSession.extendErrorTitle'),
+            describeWriteHttpError(this.i18n, error, action) ??
+              this.i18n.t('practicalReview.reviewSession.extendFailed'),
+          );
+        },
+      });
+  }
+
+  /**
+   * Tells the last-minutes warning once per expiry, with the real remaining minutes. The bar keeps
+   * counting down inside the delivery package; the toast is only the nudge, it carries no action.
+   */
+  private warnExpiringReview(status: AttemptReviewSessionStatus | null, now: number): void {
+    if (status === null || !status.active || status.expiresAt === null) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    const expires = Date.parse(status.expiresAt);
+    if (Number.isNaN(expires) || now >= expires) return;
+    const lastMinutes = 15 * 60 * 1_000;
+    const opens = status.extendableAt === null ? Number.NaN : Date.parse(status.extendableAt);
+    const opensAt = Number.isNaN(opens) ? expires - lastMinutes : opens;
+    if (now < opensAt) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    if (this.warnedSessionExpiry === status.expiresAt) return;
+    this.warnedSessionExpiry = status.expiresAt;
+    const minutes = Math.max(1, Math.ceil((expires - now) / 60_000));
+    const key = status.canExtend
+      ? 'practicalReview.reviewSession.warning'
+      : 'practicalReview.reviewSession.warningNoExtend';
+    this.toast.show('warning', this.i18n.t(key, { minutes }), undefined, 3_000);
   }
 
   reloadResult(): void {
@@ -3221,10 +3375,9 @@ export class PracticalReviewPageComponent {
   } | null>(null);
 
   /** From the rubric: opens the code tab on the files view and, for a finding, its file and line with the composer. */
-  commentCodeFrom(request: { readonly path: string; readonly line: number | null } | null): void {
+  commentCodeFrom(request: { readonly path: string; readonly line: number | null }): void {
     this.selectTab('technical');
     this.codeView.set('files');
-    if (!request) return;
     this.filesNeeded.set(true);
     this.pendingCodeComment.set({ ...request, mode: 'compose' });
   }

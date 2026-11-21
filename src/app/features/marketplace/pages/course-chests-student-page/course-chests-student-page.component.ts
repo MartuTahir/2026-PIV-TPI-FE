@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -207,6 +208,7 @@ export class CourseChestsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly walletFlight = inject(WalletFlightService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -403,6 +405,8 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
+    // Flush the disabled state onto the DOM button synchronously on the first click (zoneless).
+    this.cdr.detectChanges();
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -485,6 +489,7 @@ export class CourseChestsStudentPageComponent {
     if (!orderId || !chest || this.isBusy()) return;
 
     this.tracking.set(true);
+    this.cdr.detectChanges();
     this.chestsService.getOrder(orderId).subscribe({
       next: detail => {
         this.tracking.set(false);

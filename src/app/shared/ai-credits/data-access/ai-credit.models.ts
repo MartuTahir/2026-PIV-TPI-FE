@@ -81,15 +81,14 @@ export interface StudentCreditSummary {
   availability: CreditAvailability;
   physicalUsage: CreditPhysicalUsage;
   /**
-   * Credits used per AI feature, for the student's chart (OpenAPI, additive): `tutor` and
-   * `assistant` only, adding up to `balance.consumed`. Empty in LEDGER mode; absent on an older
+   * Credits used per AI feature, for the student's chart. Empty in LEDGER mode; absent on an older
    * llm-service. Never rebuilt from the history.
    */
   usageByCategory?: StudentCreditCategoryUsage[];
 }
 
-/** AI feature of the student's usage chart: Tutor or the code Agent. */
-export type CreditUsageDomain = 'tutor' | 'assistant';
+/** AI feature of the student's usage chart: Tutor, Code agent or My notebook. */
+export type CreditUsageDomain = 'tutor' | 'assistant' | 'agent';
 
 /** Credits a student used in one AI feature. */
 export interface StudentCreditCategoryUsage {

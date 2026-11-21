@@ -83,6 +83,8 @@ export function createChallengeDraftForm() {
   const programmingLanguage = signal<string>(DEFAULT_LANGUAGE);
   const frontendKind = signal<string>(DEFAULT_FRONTEND_KIND);
   const aiEvaluator = signal(false);
+  /** The author asked for the IDE tutorial; only counts for a practical workspace challenge (`ideTutorial`). */
+  const ideTutorialChosen = signal(false);
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   const refused = signal<RefusedValues>({});
@@ -407,6 +409,16 @@ export function createChallengeDraftForm() {
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
 
+  /**
+   * Whether the IDE tutorial can be offered: the guided mode opens the IDE, so only a practical workspace
+   * challenge. Theoretical and inline modalities never offer it.
+   */
+  const offersIdeTutorial = computed(
+    () => type() === 'PRACTICAL' && isWorkspaceType(practicalType()),
+  );
+  /** The tutorial mark that is really sent: chosen AND still offered (a type change drops it). */
+  const ideTutorial = computed(() => ideTutorialChosen() && offersIdeTutorial());
+
   /** What the engine receives to create the challenge. */
   const createRequest = (llmAllowed: boolean): CreateChallengeRequest => ({
     title: title().trim(),
@@ -416,6 +428,7 @@ export function createChallengeDraftForm() {
     retries: Number(retries().trim()),
     approvalThreshold: Number(approvalThreshold().trim()),
     settings: settingsToSend(llmAllowed),
+    ...(ideTutorial() ? { ideTutorial: true } : {}),
   });
 
   /**
@@ -488,6 +501,9 @@ export function createChallengeDraftForm() {
     programmingLanguage,
     frontendKind,
     aiEvaluator,
+    ideTutorialChosen,
+    offersIdeTutorial,
+    ideTutorial,
     hasSubmitted,
     refused,
     languageCatalog,

@@ -113,6 +113,7 @@ describe('BlackjackGameComponent', () => {
     loading: ReturnType<typeof signal<boolean>>;
     busy: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<string>>;
+    unavailable: ReturnType<typeof signal<boolean>>;
     bind: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     rename: ReturnType<typeof vi.fn>;
@@ -192,6 +193,7 @@ describe('BlackjackGameComponent', () => {
       loading: signal(false),
       busy: signal(false),
       error: signal(''),
+      unavailable: signal(false),
       bind: vi.fn(),
       save: vi.fn(),
       rename: vi.fn(),
