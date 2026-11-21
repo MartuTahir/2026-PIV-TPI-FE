@@ -158,7 +158,7 @@
                 [labels]="gradesLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('grades')"
-                (resizeRequested)="resizeWidget('grades')"
+                (sizeChange)="resizeWidget('grades', $event)"
                 (removed)="removeWidget('grades')"
               />
             }
@@ -166,11 +166,12 @@
               <generic-attendance-widget
                 [size]="widget.size"
                 [title]="titleOf('attendance')"
+                [showAction]="false"
                 [items]="attendance()"
                 [loading]="attendanceLoading()"
                 [labels]="attendanceLabels()"
                 [widgetLabels]="widgetLabels()"
-                (resizeRequested)="resizeWidget('attendance')"
+                (sizeChange)="resizeWidget('attendance', $event)"
                 (removed)="removeWidget('attendance')"
               />
             }
@@ -184,7 +185,7 @@
                 [labels]="surveysLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('surveys')"
-                (resizeRequested)="resizeWidget('surveys')"
+                (sizeChange)="resizeWidget('surveys', $event)"
                 (removed)="removeWidget('surveys')"
               />
             }
@@ -198,7 +199,7 @@
                 [labels]="backpackLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('backpack')"
-                (resizeRequested)="resizeWidget('backpack')"
+                (sizeChange)="resizeWidget('backpack', $event)"
                 (removed)="removeWidget('backpack')"
               />
             }
@@ -233,6 +234,7 @@
       <generic-attendance-widget
         [size]="size"
         [title]="option.title"
+        [showAction]="false"
         [items]="samples().attendance"
         [labels]="attendanceLabels()"
       />

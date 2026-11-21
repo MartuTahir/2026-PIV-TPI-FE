@@ -456,15 +456,94 @@ describe('StudentHomeComponent', () => {
     );
   });
 
-  it('changes the size of a widget to the next one', () => {
-    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'large' }]));
+  it('applies the exact size chosen in the widget menu', () => {
+    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'mini' }]));
     render([cohort('cohort-1', 'Programación 5')]);
 
     fixture.debugElement
       .query(debug => debug.name === 'generic-pending-surveys-widget')
-      .triggerEventHandler('resizeRequested');
+      .triggerEventHandler('sizeChange', 'large');
 
-    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"mini"}]');
+    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"large"}]');
+  });
+
+  it('does not reload widget data when reordering or resizing widgets', () => {
+    saved.set(
+      'widgets',
+      JSON.stringify([
+        { id: 'grades', size: 'mini' },
+        { id: 'attendance', size: 'medium' },
+        { id: 'backpack', size: 'medium' },
+      ]),
+    );
+    render([cohort('cohort-1', 'Base de Datos I')]);
+    fixture.detectChanges();
+
+    expect(getMyHistory).toHaveBeenCalledTimes(1);
+    expect(getMyItems).toHaveBeenCalledTimes(1);
+
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-widget-grid')
+      .triggerEventHandler('cdkDropListDropped', { previousIndex: 0, currentIndex: 2 });
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-attendance-widget')
+      .triggerEventHandler('sizeChange', 'large');
+    fixture.detectChanges();
+
+    expect(getMyHistory).toHaveBeenCalledTimes(1);
+    expect(getMyItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the header action button on attendance since there is no attendance page', () => {
+    saved.set('widgets', JSON.stringify([{ id: 'attendance', size: 'medium' }]));
+    render([cohort('cohort-1', 'Programación 5')]);
+
+    const widget = element().querySelector('generic-attendance-widget');
+    expect(widget).not.toBeNull();
+    expect(widget?.textContent).not.toContain('Ver asistencia');
+  });
+
+  it('accumulates target scroll on rapid carousel arrow clicks', () => {
+    render([
+      cohort('c1', 'Curso 1'),
+      cohort('c2', 'Curso 2'),
+      cohort('c3', 'Curso 3'),
+      cohort('c4', 'Curso 4'),
+    ]);
+    const track = element().querySelector<HTMLElement>('ul.track');
+    const card = track?.querySelector<HTMLElement>('li');
+    expect(track).not.toBeNull();
+    expect(card).not.toBeNull();
+    if (!track || !card) return;
+
+    Object.defineProperty(track, 'scrollWidth', { value: 1400, configurable: true });
+    Object.defineProperty(track, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(track, 'scrollLeft', { value: 0, writable: true, configurable: true });
+    const rectSpy = vi
+      .spyOn(card, 'getBoundingClientRect')
+      .mockReturnValue({ width: 320 } as DOMRect);
+    const computedSpy = vi
+      .spyOn(globalThis, 'getComputedStyle')
+      .mockReturnValue({ columnGap: '20px' } as CSSStyleDeclaration);
+    const scrollToSpy = vi.fn();
+    track.scrollTo = scrollToSpy;
+
+    try {
+      track.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      const nextArrow = element().querySelector<HTMLButtonElement>('button.arrow.next');
+      expect(nextArrow).not.toBeNull();
+
+      nextArrow?.click();
+      track.scrollLeft = 100;
+      nextArrow?.click();
+
+      expect(scrollToSpy).toHaveBeenNthCalledWith(1, { left: 340, behavior: 'smooth' });
+      expect(scrollToSpy).toHaveBeenNthCalledWith(2, { left: 680, behavior: 'smooth' });
+    } finally {
+      rectSpy.mockRestore();
+      computedSpy.mockRestore();
+    }
   });
 
   it('shows a welcome greeting as h1 and both section titles as h2', () => {

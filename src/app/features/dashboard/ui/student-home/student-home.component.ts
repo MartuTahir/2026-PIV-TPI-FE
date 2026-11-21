@@ -165,6 +165,8 @@ export class StudentHomeComponent {
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   protected readonly atStart = signal(true);
   protected readonly atEnd = signal(true);
+  private pendingScrollLeft: number | null = null;
+  private pendingScrollUntil = 0;
 
   constructor() {
     afterNextRender(() => {
@@ -193,23 +195,50 @@ export class StudentHomeComponent {
     });
   }
 
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
   protected updateEdges(): void {
     const el = this.track()?.nativeElement;
     if (!el) return;
+    if (this.pendingScrollLeft !== null && Math.abs(el.scrollLeft - this.pendingScrollLeft) <= 2) {
+      this.pendingScrollLeft = null;
+      this.pendingScrollUntil = 0;
+    }
     this.atStart.set(el.scrollLeft <= 1);
     this.atEnd.set(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
   }
 
   protected scrollCourses(direction: 1 | -1): void {
     const el = this.track()?.nativeElement;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const now = Date.now();
+    // Rapid clicks accumulate from the target rather than canceling smooth scroll mid-card.
+    const base =
+      this.pendingScrollLeft !== null && now < this.pendingScrollUntil
+        ? this.pendingScrollLeft
+        : el.scrollLeft;
     // The arrow at its end stays focusable (aria-disabled), so a click there does nothing.
-    if (!el || (direction === -1 ? this.atStart() : this.atEnd())) return;
-    const reduce =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (direction === -1 ? base <= 1 : base >= maxScroll - 1) return;
+
+    const reduce = this.prefersReducedMotion();
     const firstCard = el.querySelector<HTMLElement>(':scope > li');
     const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 0;
     const step = firstCard ? firstCard.getBoundingClientRect().width + gap : el.clientWidth;
-    el.scrollBy({ left: direction * step, behavior: reduce ? 'auto' : 'smooth' });
+    const next = Math.min(Math.max(0, base + direction * step), maxScroll);
+
+    this.pendingScrollLeft = reduce ? null : next;
+    this.pendingScrollUntil = reduce ? 0 : now + 600;
+
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: next, behavior: reduce ? 'auto' : 'smooth' });
+    } else if (typeof el.scrollBy === 'function') {
+      el.scrollBy({ left: next - el.scrollLeft, behavior: reduce ? 'auto' : 'smooth' });
+    }
   }
 
   /**
@@ -223,6 +252,8 @@ export class StudentHomeComponent {
     const canScroll = event.deltaY > 0 ? !this.atEnd() : !this.atStart();
     if (!canScroll) return;
     event.preventDefault();
+    this.pendingScrollLeft = null;
+    this.pendingScrollUntil = 0;
     el.scrollBy({ left: event.deltaY, behavior: 'auto' });
   }
 
@@ -297,22 +328,28 @@ export class StudentHomeComponent {
   protected addWidget(selection: GenericWidgetPickerSelection): void {
     const id = HOME_WIDGET_KINDS.find(kind => kind === selection.id);
     if (!id || this.has(id)) return;
-    this.saveLayout([...this.layout(), { id, size: selection.size }]);
+    this.animateBentoLayout(() => {
+      this.saveLayout([...this.layout(), { id, size: selection.size }]);
+    }, id);
     this.pickerOpen.set(false);
   }
 
-  protected resizeWidget(id: HomeWidgetKind): void {
-    this.saveLayout(
-      this.layout().map(widget =>
-        widget.id === id ? { ...widget, size: nextWidgetSize(widget.size) } : widget,
-      ),
-    );
+  protected resizeWidget(id: HomeWidgetKind, size?: GenericWidgetSize): void {
+    const current = this.layout().find(widget => widget.id === id);
+    if (!current) return;
+    const nextSize = size ?? nextWidgetSize(current.size);
+    if (nextSize === current.size) return;
+    this.animateBentoLayout(() => {
+      this.saveLayout(
+        this.layout().map(widget => (widget.id === id ? { ...widget, size: nextSize } : widget)),
+      );
+    });
   }
 
   protected removeWidget(id: HomeWidgetKind): void {
     const index = this.layout().findIndex(widget => widget.id === id);
     const layout = this.layout().filter(widget => widget.id !== id);
-    this.saveLayout(layout);
+    this.animateBentoLayout(() => this.saveLayout(layout));
     void this.announcer.announce(
       this.i18n.t(`${KEY}.widgets.removed`, { title: this.titleOf(id) }),
     );
@@ -320,6 +357,65 @@ export class StudentHomeComponent {
     const next = layout[Math.min(index, layout.length - 1)];
     this.focusAfterRender(
       next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid[empty] button',
+    );
+  }
+
+  /**
+   * Records slot coordinates before a layout change and runs a FLIP transition afterwards so
+   * resized, keyboard-moved, or newly added widgets settle cleanly without snapping.
+   */
+  private animateBentoLayout(mutate: () => void, addedId?: HomeWidgetKind): void {
+    if (this.prefersReducedMotion()) {
+      mutate();
+      return;
+    }
+    const before = new Map<string, DOMRect>();
+    for (const slot of this.host.nativeElement.querySelectorAll<HTMLElement>(
+      '.slot[data-widget]',
+    )) {
+      const key = slot.getAttribute('data-widget');
+      if (key) before.set(key, slot.getBoundingClientRect());
+    }
+    mutate();
+    afterNextRender(
+      () => {
+        for (const slot of this.host.nativeElement.querySelectorAll<HTMLElement>(
+          '.slot[data-widget]',
+        )) {
+          if (typeof slot.animate !== 'function') continue;
+          const key = slot.getAttribute('data-widget');
+          if (!key) continue;
+          const after = slot.getBoundingClientRect();
+          if (key === addedId) {
+            slot.animate(
+              [
+                { opacity: 0, transform: 'translateY(8px) scale(0.985)' },
+                { opacity: 1, transform: 'none' },
+              ],
+              { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+            );
+            continue;
+          }
+          const prev = before.get(key);
+          if (!prev) continue;
+          const dx = prev.left - after.left;
+          const dy = prev.top - after.top;
+          const resized =
+            Math.abs(prev.width - after.width) > 2 || Math.abs(prev.height - after.height) > 2;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && !resized) continue;
+          slot.animate(
+            [
+              {
+                opacity: resized ? 0.88 : 1,
+                transform: `translate(${dx}px, ${dy}px)${resized ? ' scale(0.985)' : ''}`,
+              },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          );
+        }
+      },
+      { injector: this.injector },
     );
   }
 
@@ -350,7 +446,7 @@ export class StudentHomeComponent {
     const to = Math.min(Math.max(from + step, 0), layout.length - 1);
     if (to !== from) {
       moveItemInArray(layout, from, to);
-      this.saveLayout(layout);
+      this.animateBentoLayout(() => this.saveLayout(layout));
       // Moving the widget in the DOM drops focus; give it back to the same grip.
       this.focusAfterRender(`[data-widget="${id}"] .grip`);
     }
@@ -461,15 +557,22 @@ export class StudentHomeComponent {
     return this.courses().find(course => course.id === cohortId)?.name ?? '';
   }
 
+  // Memoize per-widget presence as booleans so reordering/resizing layout never re-fires resource params.
+  private readonly hasGrades = computed(() => this.has('grades'));
+  private readonly hasAttendance = computed(() => this.has('attendance'));
+  private readonly hasBackpack = computed(() => this.has('backpack'));
+  private readonly gradedQuery = computed(() =>
+    this.hasGrades()
+      ? ({ page: 0, size: 10, search: '', status: 'COMPLETED', type: '' } as const)
+      : undefined,
+  );
+
   // Each widget reads its data only while it is on the home. A widget that cannot load shows
   // its empty state and the rest of the home stays usable, so these reads are quiet.
 
   // error-toast-exempt: a failed read leaves the grades widget empty on purpose.
   private readonly gradedAttempts = inject(MyAttemptsService).resource(
-    () =>
-      this.has('grades')
-        ? { page: 0, size: 10, search: '', status: 'COMPLETED', type: '' }
-        : undefined,
+    () => this.gradedQuery(),
     skipErrorToast,
   );
   private readonly gradeCandidates = computed(() =>
@@ -518,13 +621,19 @@ export class StudentHomeComponent {
    * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
    * which ones are pending.
    */
-  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
+  private readonly validatedCourseIds = computed<string[] | undefined>(() => {
     const pending = this.statsService.pendingCourseIds();
-    if (!this.has(kind) || !pending) return undefined;
+    if (!pending) return undefined;
     return this.cohorts()
       .map(cohort => cohort.id)
       .filter(id => !pending.has(id));
-  };
+  });
+  private readonly attendanceCourseIds = computed(() =>
+    this.hasAttendance() ? this.validatedCourseIds() : undefined,
+  );
+  private readonly backpackCourseIds = computed(() =>
+    this.hasBackpack() ? this.validatedCourseIds() : undefined,
+  );
 
   /** A per-course widget on the home that still waits to know which courses are pending. */
   private waitsForCourses(kind: HomeWidgetKind): boolean {
@@ -532,7 +641,7 @@ export class StudentHomeComponent {
   }
 
   private readonly attendanceHistory = rxResource({
-    params: this.cohortIdsFor('attendance'),
+    params: () => this.attendanceCourseIds(),
     stream: ({ params }) =>
       params.length
         ? forkJoin(
@@ -592,7 +701,7 @@ export class StudentHomeComponent {
   }));
 
   private readonly inventories = rxResource({
-    params: this.cohortIdsFor('backpack'),
+    params: () => this.backpackCourseIds(),
     stream: ({ params }) =>
       params.length
         ? forkJoin(

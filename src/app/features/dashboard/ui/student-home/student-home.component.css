@@ -53,7 +53,7 @@
   list-style: none;
   overflow-x: auto;
   scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
 
@@ -104,6 +104,7 @@
   top: 50%;
   z-index: 1;
   translate: 0 -50%;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 /* Kept focusable at its end so keyboard focus never drops to the page. */
@@ -131,6 +132,8 @@
 .slot {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   grid-column: span 1;
   cursor: grab;
@@ -162,6 +165,7 @@
   translate: -50% 0;
   opacity: 0;
   pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .grip:focus-visible {
@@ -179,10 +183,12 @@
 
 .slot.cdk-drag-animating,
 .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
-  transition: transform var(--duration-fast) ease;
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .grip,
   .slot.cdk-drag-animating,
   .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
     transition: none;
