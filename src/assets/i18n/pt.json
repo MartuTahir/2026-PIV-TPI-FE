@@ -16050,6 +16050,7 @@
       "title": "Backoffice",
       "nav": {
         "home": "Início",
+        "backToHome": "Voltar ao início",
         "location": "Localização no Backoffice",
         "sections": "Seções de grupo",
         "courses": "Cursos"

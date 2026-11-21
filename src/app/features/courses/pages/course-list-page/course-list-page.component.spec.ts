@@ -577,7 +577,7 @@ describe('CourseListPageComponent', () => {
     };
     const backofficeLink = (root: HTMLElement): HTMLAnchorElement | undefined =>
       Array.from(root.querySelectorAll<HTMLAnchorElement>('.page-header a[genericButton]')).find(
-        link => link.textContent?.trim() === 'Ir al Backoffice',
+        link => link.textContent?.trim() === 'Volver al inicio',
       );
 
     it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
@@ -603,11 +603,10 @@ describe('CourseListPageComponent', () => {
       expect(backofficeLink(renderAs('teacher', ['openBackoffice']))).toBeUndefined();
     });
 
-    it('draws no back link of its own: no arrow and no "Volver" wording', () => {
+    it('draws no back link of its own: no arrow icon', () => {
       const root = renderAs('admin', ['openBackoffice']);
 
       expect(root.querySelector('generic-icon[name="arrow-left"]')).toBeNull();
-      expect(root.textContent).not.toContain('Volver al inicio');
     });
   });
 
