@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import type { FunctionHistoryRow } from '../../data-access/function-history-rows';
+import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
 import { FunctionHistoryTableComponent } from './function-history-table.component';
 
 const row = (index: number, overrides: Partial<FunctionHistoryRow> = {}): FunctionHistoryRow => {
@@ -82,9 +83,11 @@ describe('FunctionHistoryTableComponent', () => {
     expect(text()).toContain('Author 01');
     expect(host.querySelectorAll('.detail-reason').length).toBe(1);
     expect(host.querySelectorAll('generic-pagination').length).toBe(1);
-    expect(host.querySelector('generic-select label')?.textContent?.trim()).toBe(
+    expect(host.querySelector('app-searchable-select label')?.textContent?.trim()).toBe(
       'admin.llm.functionPage.historyCourseLabel',
     );
+    expect(host.querySelector('.history-description')).toBeNull();
+    expect(host.querySelector('h2.history-title')?.classList.contains('card-title')).toBe(true);
   });
 
   it('renders the empty state when there are no rows and neither loading nor error', () => {
@@ -131,19 +134,19 @@ describe('FunctionHistoryTableComponent', () => {
     expect(retried).toBe(1);
   });
 
-  it('emits courseIdChange when the course select changes', () => {
+  it('offers the organization option and the courses, and emits courseIdChange on pick', () => {
     setup({ rows: [row(1)] });
     const emitted: string[] = [];
     component.courseIdChange.subscribe(id => emitted.push(id));
 
-    const select = host.querySelector<HTMLSelectElement>('generic-select select');
-    expect(select).not.toBeNull();
-    if (!select) return;
-    select.value = 'c1';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    const picker = fixture.debugElement.query(By.directive(SearchableSelectComponent));
+    const instance = picker.componentInstance as SearchableSelectComponent;
+    expect(instance.options().map(option => option.value)).toEqual(['', 'c1']);
 
-    expect(emitted).toEqual(['c1']);
+    picker.triggerEventHandler('valueChange', 'c1');
+    picker.triggerEventHandler('valueChange', '');
+
+    expect(emitted).toEqual(['c1', '']);
   });
 
   it('paginates rows and resets page to 0 when courseId or rows change', () => {

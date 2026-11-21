@@ -16,11 +16,9 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericPagination,
-  GenericSelect,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
-  type GenericSelectOption,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -28,6 +26,10 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  SearchableSelectComponent,
+  type SearchableSelectOption,
+} from '../../../../../../shared/ui/searchable-select/searchable-select.component';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import type {
   FunctionHistoryRow,
@@ -58,10 +60,10 @@ const SCOPE_LABEL_KEY: Record<FunctionHistoryScope, string> = {
     GenericCard,
     GenericEmptyState,
     GenericPagination,
-    GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    SearchableSelectComponent,
     TPipe,
   ],
   templateUrl: './function-history-table.component.html',
@@ -76,7 +78,7 @@ export class FunctionHistoryTableComponent {
   readonly rows = input<readonly FunctionHistoryRow[]>([]);
 
   /** Course filter options; the first entry represents the organization scope with value `''`. */
-  readonly courseOptions = input<readonly GenericSelectOption[]>([]);
+  readonly courseOptions = input<readonly SearchableSelectOption[]>([]);
 
   /** Active course filter (`''` for organization scope). */
   readonly courseId = input<string>('');
@@ -118,7 +120,7 @@ export class FunctionHistoryTableComponent {
     Math.min(MAX_SKELETON_LINES, this.effectivePageSize()),
   );
 
-  protected readonly selectOptions = computed<GenericSelectOption[]>(() => [
+  protected readonly selectOptions = computed<SearchableSelectOption[]>(() => [
     ...this.courseOptions(),
   ]);
 

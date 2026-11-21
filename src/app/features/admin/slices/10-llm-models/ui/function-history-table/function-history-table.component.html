@@ -1,19 +1,17 @@
 <generic-card padding="md">
   <div class="history-card-content">
     <div class="history-header">
-      <div class="history-heading">
-        <h2 class="history-title">{{ 'admin.llm.functionPage.historyTable.title' | t }}</h2>
-        <p class="history-description">
-          {{ 'admin.llm.functionPage.historyTable.description' | t }}
-        </p>
-      </div>
+      <h2 class="history-title card-title">
+        {{ 'admin.llm.functionPage.historyTable.title' | t }}
+      </h2>
       @if (selectOptions().length > 0) {
-        <generic-select
+        <app-searchable-select
           class="history-course-select"
           [label]="'admin.llm.functionPage.historyCourseLabel' | t"
           [labelHidden]="true"
           [options]="selectOptions()"
           [value]="courseId()"
+          [clearable]="true"
           (valueChange)="onCourseChange($event)"
         />
       }

@@ -18,24 +18,12 @@
   gap: var(--space-3);
 }
 
-.history-heading {
-  display: grid;
-  flex: 1 1 16rem;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .history-title {
   margin: 0;
-  font-size: var(--fs-lead);
-  font-weight: 600;
+  flex: 1 1 auto;
   color: var(--tpi-text);
-}
-
-.history-description {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+  font-size: var(--fs-h2);
+  font-weight: 600;
 }
 
 .history-course-select {

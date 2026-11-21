@@ -27,6 +27,7 @@ import {
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
+import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
 import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
@@ -427,11 +428,9 @@ describe('LlmFunctionPageComponent', () => {
 
     expect(root.querySelectorAll('app-function-history-table tbody tr')).toHaveLength(1);
 
-    const select = root.querySelector<HTMLSelectElement>(
-      'app-function-history-table generic-select select',
-    )!;
-    select.value = 'c1';
-    select.dispatchEvent(new Event('change'));
+    const picker = harness.routeDebugElement!.query(By.directive(SearchableSelectComponent))
+      .componentInstance as SearchableSelectComponent;
+    picker.valueChange.emit('c1');
     harness.detectChanges();
 
     expect(page.historyCourseId()).toBe('c1');
