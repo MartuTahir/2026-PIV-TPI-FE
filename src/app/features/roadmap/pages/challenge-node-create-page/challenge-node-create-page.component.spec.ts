@@ -260,7 +260,7 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
-/** Challenge whose publication waits for its baseline, as ChallengesService.baselineWaitFor tells it (#2951). */
+/** Challenge whose publication waits for its baseline, as ChallengesService.baselinesWaiting tells it (#2951). */
 const waitingBaseline = signal<string | null>(null);
 const publishChallenge =
   vi.fn<
