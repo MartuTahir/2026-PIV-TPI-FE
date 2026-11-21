@@ -4,14 +4,6 @@
   </div>
 
   <div class="toolbar" role="search">
-    <generic-search-field
-      class="toolbar-search"
-      [label]="'admin.usersList.search.label' | t"
-      [placeholder]="'admin.usersList.search.placeholder' | t"
-      [clearLabel]="'admin.usersList.search.clear' | t"
-      [value]="searchText()"
-      (valueChange)="setQuery($event)"
-    />
     <generic-filter-chips
       class="toolbar-filter"
       [label]="'admin.usersList.columns.role' | t"
@@ -20,25 +12,21 @@
       [value]="roleFilter()"
       (valueChange)="setRole($event)"
     />
-    <generic-filter-chips
-      class="toolbar-filter"
-      [label]="'admin.usersList.columns.status' | t"
-      [multiple]="true"
-      [options]="statusOptions()"
-      [value]="statusFilter()"
-      (valueChange)="setStatus($event)"
-    />
-    <!-- Second row: the order, the clear button and "Nuevo usuario", whatever the screen. -->
-    <div class="toolbar-actions">
-      <!-- The order lives here, not on the headers: the table gets one page at a time, and a
-         header can neither show the order that comes from the URL nor sort the whole list
-         (TODO(ui-kit#K2): controlled sort in GenericTable). -->
-      <generic-select
-        class="toolbar-sort"
-        [label]="'admin.usersList.sort.label' | t"
-        [options]="sortOptions()"
-        [value]="sortValue()"
-        (valueChange)="setSort($event)"
+    <div class="toolbar-right">
+      <generic-search-field
+        class="toolbar-search"
+        [label]="'admin.usersList.search.label' | t"
+        [placeholder]="'admin.usersList.search.placeholder' | t"
+        [clearLabel]="'admin.usersList.search.clear' | t"
+        [value]="searchText()"
+        (valueChange)="setQuery($event)"
+      />
+      <generic-filter
+        class="toolbar-status-filter"
+        variant="button"
+        [groups]="statusFilterGroups()"
+        [value]="statusFilterSelection()"
+        (valueChange)="onStatusFilterChange($event)"
       />
       <div class="toolbar-clear">
         @if (hasFilters()) {
@@ -119,13 +107,6 @@
                 [openOnHover]="true"
                 [name]="user.firstNames + ' ' + user.lastNames"
               >
-                <generic-avatar
-                  size="xs"
-                  ring="none"
-                  aria-hidden="true"
-                  [src]="avatarSrc(user)"
-                  [name]="user.firstNames + ' ' + user.lastNames"
-                />
                 <a
                   miniProfileLink
                   class="user-link"
@@ -143,9 +124,7 @@
             </ng-template>
             <ng-template genericTableCell="status" let-row>
               @let meta = statusMeta(userOf(row).accountStatus);
-              <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
-                {{ meta.label }}
-              </generic-badge>
+              <generic-status-label [label]="meta.label" [tone]="meta.tone" />
             </ng-template>
             <ng-template genericTableCell="createdAt" let-row>
               @let user = userOf(row);

@@ -584,6 +584,9 @@ export class AdminDashboardsPageComponent {
     }));
   });
 
+  readonly formatCompactNumber = (value: number): string =>
+    this.regionalFormat.compactNumber(value);
+
   /**
    * A KPI as text: the number, or "not available" when the source did not report it. A missing
    * figure is never shown as 0, which would read as a measured zero.
@@ -596,6 +599,16 @@ export class AdminDashboardsPageComponent {
     return value === null
       ? this.i18n.t('admin.dashboards.unavailable')
       : `${this.regionalFormat.number(value)}${suffix}`;
+  }
+
+  /**
+   * Compact KPI text (`K`, `M`, `B`, `T`, up to 2 decimals), or "not available" when null.
+   */
+  compactFigure(value: number | null, suffix = ''): string {
+    this.i18n.lang();
+    return value === null
+      ? this.i18n.t('admin.dashboards.unavailable')
+      : `${this.regionalFormat.compactNumber(value)}${suffix}`;
   }
 
   onTabSelected(tabId: string): void {

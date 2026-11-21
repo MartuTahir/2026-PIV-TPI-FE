@@ -14569,7 +14569,7 @@
     },
     "usersList": {
       "title": "Usuários",
-      "newUser": "+ Novo usuário",
+      "newUser": "Criar usuário",
       "empty": "Ainda não há usuários.",
       "noun": "usuários",
       "countOne": "{{ count }} usuário",
@@ -16187,7 +16187,8 @@
         "ai": "IA",
         "aiUsage": "Consumo de IA",
         "monitoring": "Monitoramento",
-        "reports": "Relatórios e auditoria"
+        "reports": "Relatórios e auditoria",
+        "aiTitle": "Inteligência Artificial"
       },
       "sections": {
         "users": "Usuários",

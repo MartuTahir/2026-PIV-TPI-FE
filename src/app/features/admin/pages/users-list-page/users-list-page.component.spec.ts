@@ -277,78 +277,10 @@ describe('UsersListPageComponent', () => {
     expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
   });
 
-  describe('profile photos', () => {
-    /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
-    class FakeImage {
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      set src(url: string) {
-        queueMicrotask(() => (url.includes('expired') ? this.onerror?.() : this.onload?.()));
-      }
-    }
-    const photoOf = (row: HTMLElement): string | null | undefined =>
-      row.querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src');
-    const hasInitials = (row: HTMLElement): boolean =>
-      row.querySelector('generic-avatar .tpi-initials') !== null;
-    const settle = async (): Promise<void> => {
-      await Promise.resolve();
-      await fixture.whenStable();
-      fixture.detectChanges();
-    };
-
-    beforeEach(() => {
-      vi.stubGlobal('Image', FakeImage);
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
-    it('shows the photo of an account that has one and the initials of one that does not', async () => {
-      const users = buildUsers(25);
-      users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
-      await load(users);
-      await settle();
-      expect(photoOf(rows()[0])).toBe('https://storage/avatar-24.png');
-      expect(photoOf(rows()[1])).toBeUndefined();
-      expect(hasInitials(rows()[1])).toBe(true);
-    });
-
-    it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
-      const users = buildUsers(25);
-      users[24] = { ...users[24], avatarUrl: null };
-      await load(users);
-      await settle();
-      expect(photoOf(rows()[0])).toBeUndefined();
-      expect(hasInitials(rows()[0])).toBe(true);
-    });
-
-    it('shows the initials, never a broken image, for a photo that fails to load', async () => {
-      const users = buildUsers(25);
-      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
-      await load(users);
-      await settle();
-      expect(photoOf(rows()[0])).toBeUndefined();
-      expect(hasInitials(rows()[0])).toBe(true);
-    });
-
-    it('shows the renewed photo of an account whose previous url had expired', async () => {
-      const users = buildUsers(25);
-      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
-      await load(users);
-      await settle();
-      expect(hasInitials(rows()[0])).toBe(true);
-
-      // A reload (a role change, a deletion) brings a fresh presigned url for the same account.
-      (fixture.componentInstance as unknown as { users: { reload(): boolean } }).users.reload();
-      TestBed.tick();
-      // The service answers with a new list, not the same array: only then does the page see it.
-      users[24] = { ...users[24], avatarUrl: 'https://storage/fresh.png' };
-      await load([...users]);
-      await settle();
-
-      expect(photoOf(rows()[0])).toBe('https://storage/fresh.png');
-    });
+  it('renders user identity without avatar and status with generic-status-label', async () => {
+    await load(buildUsers(3));
+    expect(rows()[0].querySelector('generic-avatar')).toBeNull();
+    expect(rows()[0].querySelector('generic-status-label')).not.toBeNull();
   });
 
   it('puts the email below the name in the user cell, with the full address as a tooltip', async () => {
@@ -554,19 +486,11 @@ describe('UsersListPageComponent', () => {
   });
 
   describe('sorting', () => {
-    const sortSelect = (): HTMLSelectElement =>
-      host().querySelector<HTMLSelectElement>('.toolbar-sort select')!;
-    const selectedSortLabel = (): string =>
-      sortSelect().selectedOptions[0]?.textContent?.trim() ?? '';
-
-    it('lists the newest accounts first by default and says so in the sort control', async () => {
+    it('lists the newest accounts first by default and exposes native table header sorting without external select', async () => {
       await load(buildUsers(25));
       expect(firstCells()[0]).toContain('Nombre24');
-      expect(sortSelect().value).toBe('createdAt:desc');
-      expect(selectedSortLabel()).toBe('Alta: más recientes primero');
-      // The headers only get the page on screen, so none of them claims to sort the list.
-      expect(host().querySelectorAll('th[aria-sort]').length).toBe(0);
-      expect(host().querySelectorAll('thead th button').length).toBe(0);
+      expect(host().querySelector('.toolbar-sort')).toBeNull();
+      expect(host().querySelectorAll('thead th button').length).toBeGreaterThan(0);
     });
 
     it('sorts by name when the route asks for it', async () => {
@@ -575,63 +499,6 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('dir', 'asc');
       await fixture.whenStable();
       expect(firstCells()[0]).toContain('Nombre0');
-      expect(sortSelect().value).toBe('name:asc');
-      expect(selectedSortLabel()).toBe('Usuario: de la A a la Z');
-    });
-
-    it('offers every column in both directions', async () => {
-      await load(buildUsers(3));
-      expect(Array.from(sortSelect().options).map(option => option.value)).toEqual([
-        'createdAt:desc',
-        'createdAt:asc',
-        'name:asc',
-        'name:desc',
-        'email:asc',
-        'email:desc',
-        'role:asc',
-        'role:desc',
-        'status:asc',
-        'status:desc',
-      ]);
-    });
-
-    it('writes the picked order to the URL and returns to the first page', async () => {
-      await load(buildUsers(25));
-      const select = sortSelect();
-
-      select.value = 'email:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
-      const [url, patch] = routerNavigateSpy.mock.calls[0];
-      expect(url).toEqual([]);
-      expect(patch?.queryParams).toEqual({ sort: 'email', dir: 'desc', page: null });
-    });
-
-    it('omits the defaults from the URL when the ADMIN goes back to the default order', async () => {
-      await load(buildUsers(25));
-      fixture.componentRef.setInput('sort', 'name');
-      await fixture.whenStable();
-      const select = sortSelect();
-
-      select.value = 'createdAt:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      const [, patch] = routerNavigateSpy.mock.calls[0];
-      expect(patch?.queryParams).toEqual({ sort: null, dir: null, page: null });
-    });
-
-    it('does not navigate when the picked order is already in effect', async () => {
-      await load(buildUsers(25));
-      const select = sortSelect();
-
-      select.value = 'createdAt:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
 
     it('puts the accounts without a creation date last in both directions', async () => {

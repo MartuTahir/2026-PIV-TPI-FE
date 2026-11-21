@@ -3,7 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericButtonStyle, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericNavTabItem,
+  GenericNavTabs,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -47,6 +52,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   imports: [
     GenericButtonStyle,
     GenericNavTabs,
+    GenericTitle,
     RouterLink,
     RouterOutlet,
     TPipe,
@@ -59,6 +65,11 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
         <a genericButton variant="secondary" size="sm" [routerLink]="homeLink()">
           {{ 'admin.backoffice.nav.backToHome' | t }}
         </a>
+      </div>
+    }
+    @if (groupTitleKey(); as titleKey) {
+      <div class="shell-page-title">
+        <generic-title [level]="1">{{ titleKey | t }}</generic-title>
       </div>
     }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
@@ -101,6 +112,13 @@ export class BackofficeShellComponent {
     () => !this.isHome() && this.permissions.can('openBackoffice'),
   );
   readonly homeLink = computed(() => this.scopeRoute('/admin'));
+  readonly groupTitleKey = computed<string | null>(() => {
+    const group = this.activeGroup();
+    if (!group || this.isHome() || this.onDetail()) {
+      return null;
+    }
+    return group.titleKey ?? group.labelKey;
+  });
 
   private scopeRoute(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);

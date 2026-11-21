@@ -372,49 +372,49 @@
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().totalCoins === null"
             [label]="'admin.dashboards.accounting.totalCoins' | t"
-            [value]="figure(accountingMetrics().totalCoins)"
+            [value]="compactFigure(accountingMetrics().totalCoins)"
             [tone]="accountingMetrics().totalCoins === null ? 'neutral' : 'gold'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().coinsEarned === null"
             [label]="'admin.dashboards.accounting.coinsEarned' | t"
-            [value]="figure(accountingMetrics().coinsEarned)"
+            [value]="compactFigure(accountingMetrics().coinsEarned)"
             [tone]="accountingMetrics().coinsEarned === null ? 'neutral' : 'success'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().coinsSpent === null"
             [label]="'admin.dashboards.accounting.coinsSpent' | t"
-            [value]="figure(accountingMetrics().coinsSpent)"
+            [value]="compactFigure(accountingMetrics().coinsSpent)"
             [tone]="accountingMetrics().coinsSpent === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().coinsReserved === null"
             [label]="'admin.dashboards.accounting.coinsReserved' | t"
-            [value]="figure(accountingMetrics().coinsReserved)"
+            [value]="compactFigure(accountingMetrics().coinsReserved)"
             [tone]="accountingMetrics().coinsReserved === null ? 'neutral' : 'gold'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().avgCoinsPerStudent === null"
             [label]="'admin.dashboards.accounting.avgCoinsPerStudent' | t"
-            [value]="figure(accountingMetrics().avgCoinsPerStudent)"
+            [value]="compactFigure(accountingMetrics().avgCoinsPerStudent)"
             [tone]="accountingMetrics().avgCoinsPerStudent === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().totalLives === null"
             [label]="'admin.dashboards.accounting.totalLives' | t"
-            [value]="figure(accountingMetrics().totalLives)"
+            [value]="compactFigure(accountingMetrics().totalLives)"
             [tone]="accountingMetrics().totalLives === null ? 'neutral' : 'danger'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().livesLost === null"
             [label]="'admin.dashboards.accounting.livesLost' | t"
-            [value]="figure(accountingMetrics().livesLost)"
+            [value]="compactFigure(accountingMetrics().livesLost)"
             [tone]="
               accountingMetrics().livesLost === null
                 ? 'neutral'
@@ -427,14 +427,14 @@
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().cohortsWithAccounts === null"
             [label]="'admin.dashboards.accounting.cohortsWithAccounts' | t"
-            [value]="figure(accountingMetrics().cohortsWithAccounts)"
+            [value]="compactFigure(accountingMetrics().cohortsWithAccounts)"
             [tone]="accountingMetrics().cohortsWithAccounts === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="studentsWithoutLivesPct() === null"
             [label]="'admin.dashboards.accounting.studentsWithoutLivesPct' | t"
-            [value]="figure(studentsWithoutLivesPct(), '%')"
+            [value]="compactFigure(studentsWithoutLivesPct(), '%')"
             [tone]="
               studentsWithoutLivesPct() === null
                 ? 'neutral'
@@ -447,14 +447,14 @@
             class="kpi-card"
             [class.kpi-value-unavailable]="coinsVelocity() === null"
             [label]="'admin.dashboards.accounting.coinsVelocity' | t"
-            [value]="figure(coinsVelocity(), '%')"
+            [value]="compactFigure(coinsVelocity(), '%')"
             [tone]="coinsVelocity() === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().studentsWithoutLives === null"
             [label]="'admin.dashboards.accounting.studentsWithoutLives' | t"
-            [value]="figure(accountingMetrics().studentsWithoutLives)"
+            [value]="compactFigure(accountingMetrics().studentsWithoutLives)"
             [tone]="
               accountingMetrics().studentsWithoutLives === null
                 ? 'neutral'
@@ -472,6 +472,7 @@
               [heading]="'admin.dashboards.accounting.distributionChart' | t"
               [caption]="'admin.dashboards.accounting.caption' | t"
               [chartData]="accountingChartPoints()"
+              [valueFormat]="formatCompactNumber"
               [height]="280"
             />
           </generic-card>

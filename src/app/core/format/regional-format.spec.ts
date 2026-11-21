@@ -9,6 +9,7 @@ import {
   datePartOf,
   dayKeyOf,
   formatAmount,
+  formatCompactAmount,
   formatInstant,
   formatPlatformNumber,
   numberSeparators,
@@ -346,6 +347,35 @@ describe('regional-format', () => {
 
     it('formats with es-AR when the locale has no registered data', () => {
       expect(formatAmount(1234.5, 'pt-BR')).toBe('1.234,5');
+    });
+  });
+
+  describe('formatCompactAmount', () => {
+    it('keeps values below 1,000 without suffix and with up to 2 decimals', () => {
+      expect(formatCompactAmount(0, 'es-AR')).toBe('0');
+      expect(formatCompactAmount(950, 'es-AR')).toBe('950');
+      expect(formatCompactAmount(12.345, 'es-AR')).toBe('12,35');
+    });
+
+    it('abbreviates thousands, millions, billions and trillions with up to 2 decimals', () => {
+      expect(formatCompactAmount(1_000, 'es-AR')).toBe('1K');
+      expect(formatCompactAmount(1_500, 'es-AR')).toBe('1,5K');
+      expect(formatCompactAmount(1_256_000, 'es-AR')).toBe('1,26M');
+      expect(formatCompactAmount(1_256_000, 'en-US')).toBe('1.26M');
+      expect(formatCompactAmount(2_500_000_000, 'es-AR')).toBe('2,5B');
+      expect(formatCompactAmount(3_100_000_000_000, 'es-AR')).toBe('3,1T');
+    });
+
+    it('steps up to the next unit when rounding reaches 1000', () => {
+      expect(formatCompactAmount(999_999, 'es-AR')).toBe('1M');
+      expect(formatCompactAmount(999_999_999, 'es-AR')).toBe('1B');
+    });
+
+    it('handles negative numbers, empty values and non-numeric strings', () => {
+      expect(formatCompactAmount(-1_500_000, 'es-AR')).toBe('-1,5M');
+      expect(formatCompactAmount(null, 'es-AR')).toBe('');
+      expect(formatCompactAmount('', 'es-AR')).toBe('');
+      expect(formatCompactAmount('abc', 'es-AR')).toBe('abc');
     });
   });
 });

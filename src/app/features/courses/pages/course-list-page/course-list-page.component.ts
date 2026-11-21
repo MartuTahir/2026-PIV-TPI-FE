@@ -243,17 +243,23 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
+        @if (showBackToHome()) {
+          <div class="back-to-home">
+            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
+              {{ 'admin.backoffice.nav.backToHome' | t }}
+            </a>
+          </div>
+        }
         <header class="page-header">
           <div class="page-titles">
-            <h1>{{ 'courses.list.title' | t }}</h1>
-            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            <h1>
+              {{ (showBackToHome() ? 'admin.backoffice.nav.courses' : 'courses.list.title') | t }}
+            </h1>
+            @if (!showBackToHome()) {
+              <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            }
           </div>
           <div class="header-actions">
-            @if (showBackToHome()) {
-              <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
-                {{ 'admin.backoffice.nav.backToHome' | t }}
-              </a>
-            }
             @if (canManageSubjects()) {
               <a genericButton variant="secondary" routerLink="subjects">
                 {{ 'courses.list.manageSubjects' | t }}
