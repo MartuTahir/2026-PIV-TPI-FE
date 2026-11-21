@@ -74,14 +74,29 @@
                 (valueChange)="setDay($event)"
               />
             }
-            <generic-time-field
-              [label]="'admin.llm.notebookSettings.questions.time' | t"
-              [hourLabel]="'admin.llm.notebookSettings.questions.hour' | t"
-              [minuteLabel]="'admin.llm.notebookSettings.questions.minute' | t"
-              [value]="timeOf(values.questions)"
-              [error]="errorOf('questions.resetHour') || errorOf('questions.resetMinute')"
-              (valueChange)="setTime($event)"
+            <span class="sep">{{ 'admin.llm.notebookSettings.questions.at' | t }}</span>
+            <generic-input
+              class="hm"
+              type="number"
+              align="center"
+              labelHidden
+              [label]="'admin.llm.notebookSettings.questions.hour' | t"
+              [value]="text(values.questions.resetHour)"
+              [error]="errorOf('questions.resetHour')"
+              (valueChange)="setQuestion('resetHour', $event)"
             />
+            <span class="colon" aria-hidden="true">:</span>
+            <generic-input
+              class="hm"
+              type="number"
+              align="center"
+              labelHidden
+              [label]="'admin.llm.notebookSettings.questions.minute' | t"
+              [value]="text(values.questions.resetMinute)"
+              [error]="errorOf('questions.resetMinute')"
+              (valueChange)="setQuestion('resetMinute', $event)"
+            />
+            <span class="sep">{{ 'admin.llm.notebookSettings.questions.hs' | t }}</span>
           </div>
         </div>
         <div class="row">

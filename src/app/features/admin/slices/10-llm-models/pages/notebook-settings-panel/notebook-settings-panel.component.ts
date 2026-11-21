@@ -20,7 +20,6 @@ import {
   GenericSelect,
   GenericSkeleton,
   GenericSwitch,
-  GenericTimeField,
   type GenericSegmentedOption,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -38,7 +37,6 @@ import {
   valuesOf,
   type NotebookField,
   type NotebookPeriod,
-  type NotebookQuestions,
   type NotebookSettings,
   type NotebookSettingsValues,
 } from '../../data-access/notebook-settings.models';
@@ -70,7 +68,6 @@ const PREFIX = 'admin.llm.notebookSettings';
     GenericSelect,
     GenericSkeleton,
     GenericSwitch,
-    GenericTimeField,
     TPipe,
   ],
   templateUrl: './notebook-settings-panel.component.html',
@@ -216,26 +213,6 @@ export class NotebookSettingsPanelComponent {
     this.update(draft => ({
       ...draft,
       questions: { ...draft.questions, [field]: toNumber(value) },
-    }));
-  }
-
-  /** The reset time as the time field shows it: 'HH:mm', or empty while it is not complete. */
-  protected timeOf(questions: NotebookQuestions): string {
-    const { resetHour, resetMinute } = questions;
-    return Number.isInteger(resetHour) && Number.isInteger(resetMinute)
-      ? `${pad(resetHour)}:${pad(resetMinute)}`
-      : '';
-  }
-
-  protected setTime(value: string): void {
-    const [hour, minute] = value ? value.split(':') : ['', ''];
-    this.update(draft => ({
-      ...draft,
-      questions: {
-        ...draft.questions,
-        resetHour: toNumber(hour),
-        resetMinute: toNumber(minute ?? ''),
-      },
     }));
   }
 

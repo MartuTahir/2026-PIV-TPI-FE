@@ -46,8 +46,6 @@ type Panel = NotebookSettingsPanelComponent & {
   setSwitch: (field: 'notebookEnabled' | 'studentKeyEnabled', checked: boolean) => void;
   setPeriod: (value: string) => void;
   setDay: (value: string) => void;
-  setTime: (value: string) => void;
-  timeOf: (questions: NotebookSettingsValues['questions']) => string;
   setQuestion: (field: 'limit' | 'resetHour' | 'resetMinute', value: string) => void;
   setFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
   setPrice: (value: string) => void;
@@ -196,16 +194,15 @@ describe('NotebookSettingsPanelComponent', () => {
     expect(panel.draft()?.priceCredits).toBe(50);
   });
 
-  it('reads and writes the reset time as HH:mm', async () => {
+  it('writes the hour and the minutes of the reset in two fields', async () => {
     const { panel } = await render();
-    expect(panel.timeOf(values.questions)).toBe('08:30');
 
-    panel.setTime('23:05');
+    panel.setQuestion('resetHour', '23');
+    panel.setQuestion('resetMinute', '5');
     expect(panel.draft()?.questions.resetHour).toBe(23);
     expect(panel.draft()?.questions.resetMinute).toBe(5);
 
-    panel.setTime('');
-    expect(panel.timeOf(panel.draft()!.questions)).toBe('');
+    panel.setQuestion('resetMinute', '');
     expect(panel.invalid()).toBe(true);
   });
 

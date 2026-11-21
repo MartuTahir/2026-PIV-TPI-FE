@@ -18370,7 +18370,9 @@
           "hour": "Hour",
           "minute": "Minutes",
           "time": "Reset time",
-          "limit": "Questions per student"
+          "limit": "Questions per student",
+          "at": "at",
+          "hs": "h"
         },
         "files": {
           "title": "Files",
@@ -22921,6 +22923,10 @@
       "studentKeys": {
         "title": "Student keys",
         "description": "Which providers and models your students can use with their own key."
+      },
+      "notebookSettings": {
+        "title": "Course notebook",
+        "description": "How your students' notebook works in this course."
       }
     },
     "archiveErrors": {
@@ -26763,7 +26769,8 @@
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits",
-      "studentKeys": "Student keys"
+      "studentKeys": "Student keys",
+      "notebook": "Notebook"
     },
     "repository": {
       "routeTitle": "Repository",
@@ -47461,6 +47468,128 @@
       "needOneModel": "The course needs at least one enabled model. Keep another one on or turn student keys off.",
       "noModels": "The organization has no models enabled for this course.",
       "modelGone": "That model is no longer available. Refresh the screen."
+    }
+  },
+  "courseNotebookSettings": {
+    "loading": "Loading the course notebook...",
+    "loadError": "We could not load the course notebook",
+    "retry": "Retry",
+    "saved": "The course notebook was saved.",
+    "ownValue": "Set by the course",
+    "hintInstitution": "Institution: {{ value }} · max {{ max }}",
+    "hintReference": "Institution reference: {{ value }} · max {{ max }}",
+    "key": {
+      "label": "Key it answers with",
+      "institution": "The institution's",
+      "own": "My key",
+      "institutionDesc": "The institution pays: you can change the values without going over its maximums.",
+      "ownDesc": "You pay for the models: set the notebook as you like. The institution values stay as a reference.",
+      "activateInModels": "For the notebook to answer with your key, turn it on for the Course agent in Models.",
+      "goToModels": "Go to Models",
+      "confirmTitle": "Go back to the institution key?",
+      "confirmMessage": "The Course agent stops using your key. The institution maximums and price rule again.",
+      "confirm": "Use the institution's",
+      "readOnly": "This course answers with the institution key: what the administrator sets rules and cannot be changed. To set it your way, use your own key."
+    },
+    "general": {
+      "title": "General",
+      "enabled": "Notebook available in this course",
+      "enabledDesc": "Students see \"My notebook\" in the course.",
+      "studentKey": "Student's own key",
+      "studentKeyAllowed": "The institution allows it. You can turn it off for this course.",
+      "studentKeyNotAllowed": "The institution does not allow it."
+    },
+    "period": {
+      "DAILY": "Every day",
+      "WEEKLY": "Every week",
+      "MONTHLY": "Every month"
+    },
+    "questions": {
+      "title": "Questions",
+      "resets": "Resets",
+      "summary": {
+        "DAILY": "Questions go back to zero every day.",
+        "WEEKLY": "Questions go back to zero once a week.",
+        "MONTHLY": "Questions go back to zero once a month."
+      },
+      "dayAndTime": "Day and time",
+      "timezone": "Córdoba time (UTC−3).",
+      "weekDay": "Day of the week",
+      "monthDay": "Day of the month",
+      "at": "at",
+      "hour": "Hour (0 to 23)",
+      "minute": "Minutes (0 to 59)",
+      "hs": "h",
+      "perStudent": "Questions per student",
+      "unit": {
+        "DAILY": "per day",
+        "WEEKLY": "per week",
+        "MONTHLY": "per month"
+      }
+    },
+    "weekDay": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "monthDay": "Day {{ day }}",
+    "lastDay": "Last day",
+    "files": {
+      "title": "Files",
+      "count": "Files per student",
+      "unit": "files",
+      "size": "Maximum size of each file",
+      "uploadLimit": "upload limit: {{ max }} MB"
+    },
+    "credits": {
+      "title": "Credits",
+      "price": "Price per question",
+      "unit": "credits",
+      "institutionDesc": "Set by the institution. It is charged when the student gets the answer; if it fails, nothing is charged.",
+      "ownDesc": "You choose it. With 0 the notebook charges no credits. If the answer fails, nothing is charged."
+    },
+    "actions": {
+      "reset": "Go back to the institution values",
+      "resetTitle": "Go back to the institution values?",
+      "resetMessage": "What you set for this course is deleted. Students' conversations and files do not change.",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "The notebook changes you did not save are lost.",
+      "confirm": "Leave without saving"
+    },
+    "errors": {
+      "day": "Pick a day.",
+      "hour": "An hour between 0 and 23.",
+      "minute": "Minutes between 0 and 59.",
+      "limit": "A number above 0.",
+      "files": "A number above 0.",
+      "mb": "A number above 0.",
+      "price": "A number from 0.",
+      "range": "Between 1 and {{ max }}."
+    },
+    "preview": {
+      "title": "What the student sees",
+      "questions": {
+        "DAILY": "Today's questions",
+        "WEEKLY": "This week's questions",
+        "MONTHLY": "This month's questions"
+      },
+      "files": "Files",
+      "size": "Maximum size",
+      "renews": "Renew",
+      "price": "Each question",
+      "daily": "every day at {{ time }}",
+      "onDay": "{{ day }} at {{ time }}",
+      "foot": "What you do not change follows the institution values."
     }
   }
 }

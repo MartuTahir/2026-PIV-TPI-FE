@@ -64,8 +64,21 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2);
+}
+
+/* Hour and minutes: two short number fields, the same as the course section. */
+.hm {
+  width: 4.5rem;
+}
+
+.sep {
+  color: var(--text-muted);
+}
+
+.colon {
+  font-weight: 700;
 }
 
 /* Same width for every number field, so the units line up. */

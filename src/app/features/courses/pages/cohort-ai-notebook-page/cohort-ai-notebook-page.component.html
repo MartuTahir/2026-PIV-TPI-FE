@@ -1,0 +1,380 @@
+<section class="page" aria-labelledby="course-ai-title">
+  <app-course-ai-header />
+
+  @if (cohortId(); as id) {
+    <app-course-ai-section-nav [cohortId]="id" [active]="section" />
+
+    @switch (status()) {
+      @case ('loading') {
+        <div class="loading" role="status" [attr.aria-label]="'courseNotebookSettings.loading' | t">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      }
+      @case ('error') {
+        <app-error-state
+          [title]="'courseNotebookSettings.loadError' | t"
+          [description]="error() ?? ''"
+          [retryLabel]="'courseNotebookSettings.retry' | t"
+          (retry)="load(id)"
+        />
+      }
+      @default {
+        @let s = settings()!;
+        @let d = draft()!;
+        <div class="layout">
+          <div class="col">
+            @if (error(); as message) {
+              <generic-callout tone="danger" density="compact" role="alert">
+                <p>{{ message }}</p>
+              </generic-callout>
+            }
+
+            <generic-card padding="md">
+              <h2 class="card-title">{{ 'courseNotebookSettings.general.title' | t }}</h2>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.key.label' | t }}</p>
+                  <p class="desc">
+                    {{
+                      (ownKey()
+                        ? 'courseNotebookSettings.key.ownDesc'
+                        : 'courseNotebookSettings.key.institutionDesc'
+                      ) | t
+                    }}
+                  </p>
+                </div>
+                <generic-segmented
+                  [options]="keyOptions()"
+                  [value]="shownKey()"
+                  [label]="'courseNotebookSettings.key.label' | t"
+                  [disabled]="saving()"
+                  (valueChange)="pickKey($event)"
+                />
+              </div>
+              @if (!ownKey() && !wantsOwnKey()) {
+                <generic-callout tone="info" density="compact">
+                  <p>{{ 'courseNotebookSettings.key.readOnly' | t }}</p>
+                </generic-callout>
+              }
+              @if (wantsOwnKey()) {
+                <generic-callout tone="info" density="compact">
+                  <p>{{ 'courseNotebookSettings.key.activateInModels' | t }}</p>
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [routerLink]="['/courses', id, 'ai-consumption', 'models']"
+                  >
+                    {{ 'courseNotebookSettings.key.goToModels' | t }}
+                  </a>
+                </generic-callout>
+              }
+              <div class="set">
+                <div class="txt">
+                  <p class="desc">{{ 'courseNotebookSettings.general.enabledDesc' | t }}</p>
+                </div>
+                <generic-switch
+                  [label]="'courseNotebookSettings.general.enabled' | t"
+                  [checked]="d.notebookEnabled"
+                  [disabled]="!ownKey() || !s.defaults.notebookEnabled"
+                  (checkedChange)="update('notebookEnabled', $event)"
+                />
+              </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="desc">
+                    {{
+                      (s.defaults.studentKeyEnabled
+                        ? 'courseNotebookSettings.general.studentKeyAllowed'
+                        : 'courseNotebookSettings.general.studentKeyNotAllowed'
+                      ) | t
+                    }}
+                  </p>
+                </div>
+                <generic-switch
+                  [label]="'courseNotebookSettings.general.studentKey' | t"
+                  [checked]="d.studentKeyEnabled"
+                  [disabled]="!ownKey() || !s.defaults.studentKeyEnabled"
+                  (checkedChange)="update('studentKeyEnabled', $event)"
+                />
+              </div>
+            </generic-card>
+
+            <generic-card padding="md">
+              <h2 class="card-title">{{ 'courseNotebookSettings.questions.title' | t }}</h2>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.questions.resets' | t }}</p>
+                  <p class="desc">
+                    {{ 'courseNotebookSettings.questions.summary.' + d.period | t }}
+                  </p>
+                </div>
+                <generic-segmented
+                  [options]="periodOptions()"
+                  [value]="d.period"
+                  [label]="'courseNotebookSettings.questions.resets' | t"
+                  [disabled]="!ownKey()"
+                  (valueChange)="pickPeriod($event)"
+                />
+              </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.questions.dayAndTime' | t }}</p>
+                  <p class="desc">{{ 'courseNotebookSettings.questions.timezone' | t }}</p>
+                </div>
+                <div class="ctl">
+                  @if (d.period !== 'DAILY') {
+                    <generic-select
+                      class="day"
+                      variant="listbox"
+                      labelHidden
+                      [label]="
+                        (d.period === 'MONTHLY'
+                          ? 'courseNotebookSettings.questions.monthDay'
+                          : 'courseNotebookSettings.questions.weekDay'
+                        ) | t
+                      "
+                      [options]="dayOptions()"
+                      [value]="d.day"
+                      [disabled]="!ownKey()"
+                      [error]="fieldError('day')"
+                      (valueChange)="update('day', $event)"
+                    />
+                  }
+                  <span class="sep">{{ 'courseNotebookSettings.questions.at' | t }}</span>
+                  <generic-input
+                    class="hm"
+                    type="number"
+                    align="center"
+                    labelHidden
+                    [label]="'courseNotebookSettings.questions.hour' | t"
+                    [value]="d.hour"
+                    [disabled]="!ownKey()"
+                    [error]="fieldError('hour')"
+                    (valueChange)="update('hour', $event)"
+                  />
+                  <span class="colon" aria-hidden="true">:</span>
+                  <generic-input
+                    class="hm"
+                    type="number"
+                    align="center"
+                    labelHidden
+                    [label]="'courseNotebookSettings.questions.minute' | t"
+                    [value]="d.minute"
+                    [disabled]="!ownKey()"
+                    [error]="fieldError('minute')"
+                    (valueChange)="update('minute', $event)"
+                  />
+                  <span class="sep">{{ 'courseNotebookSettings.questions.hs' | t }}</span>
+                </div>
+              </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">
+                    {{ 'courseNotebookSettings.questions.perStudent' | t }}
+                    @if (ownKey() && ownLimit()) {
+                      <generic-badge tone="primary" size="sm">
+                        {{ 'courseNotebookSettings.ownValue' | t }}
+                      </generic-badge>
+                    }
+                  </p>
+                  <p class="desc">{{ hint('limit') }}</p>
+                </div>
+                <generic-input
+                  class="num"
+                  type="number"
+                  labelHidden
+                  [label]="'courseNotebookSettings.questions.perStudent' | t"
+                  [unit]="'courseNotebookSettings.questions.unit.' + d.period | t"
+                  [value]="d.limit"
+                  [disabled]="!ownKey()"
+                  [error]="fieldError('limit')"
+                  (valueChange)="update('limit', $event)"
+                />
+              </div>
+            </generic-card>
+
+            <generic-card padding="md">
+              <h2 class="card-title">{{ 'courseNotebookSettings.files.title' | t }}</h2>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.files.count' | t }}</p>
+                  <p class="desc">{{ hint('files') }}</p>
+                </div>
+                <generic-input
+                  class="num"
+                  type="number"
+                  labelHidden
+                  [label]="'courseNotebookSettings.files.count' | t"
+                  [unit]="'courseNotebookSettings.files.unit' | t"
+                  [value]="d.files"
+                  [disabled]="!ownKey()"
+                  [error]="fieldError('files')"
+                  (valueChange)="update('files', $event)"
+                />
+              </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.files.size' | t }}</p>
+                  <p class="desc">
+                    {{ hint('mb') }}
+                    @if (ownKey()) {
+                      ·
+                      {{ 'courseNotebookSettings.files.uploadLimit' | t: { max: s.uploadLimitMb } }}
+                    }
+                  </p>
+                </div>
+                <generic-input
+                  class="num"
+                  type="number"
+                  labelHidden
+                  unit="MB"
+                  [label]="'courseNotebookSettings.files.size' | t"
+                  [value]="d.mb"
+                  [disabled]="!ownKey()"
+                  [error]="fieldError('mb')"
+                  (valueChange)="update('mb', $event)"
+                />
+              </div>
+            </generic-card>
+
+            <generic-card padding="md">
+              <h2 class="card-title">{{ 'courseNotebookSettings.credits.title' | t }}</h2>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.credits.price' | t }}</p>
+                  <p class="desc">
+                    {{
+                      (ownKey()
+                        ? 'courseNotebookSettings.credits.ownDesc'
+                        : 'courseNotebookSettings.credits.institutionDesc'
+                      ) | t
+                    }}
+                  </p>
+                </div>
+                @if (ownKey()) {
+                  <generic-input
+                    class="num"
+                    type="number"
+                    labelHidden
+                    [label]="'courseNotebookSettings.credits.price' | t"
+                    [unit]="'courseNotebookSettings.credits.unit' | t"
+                    [value]="d.price"
+                    [error]="fieldError('price')"
+                    (valueChange)="update('price', $event)"
+                  />
+                } @else {
+                  <p class="fixed">
+                    <strong>{{ s.defaults.priceCredits }}</strong>
+                    {{ 'courseNotebookSettings.credits.unit' | t }}
+                  </p>
+                }
+              </div>
+            </generic-card>
+
+            @if (ownKey()) {
+              <div class="bar">
+                <generic-button
+                  action
+                  variant="ghost"
+                  [disabled]="saving() || !hasOwnValues()"
+                  (click)="confirmReset.set(true)"
+                >
+                  {{ 'courseNotebookSettings.actions.reset' | t }}
+                </generic-button>
+                <div class="right">
+                  <generic-button
+                    action
+                    variant="ghost"
+                    [disabled]="saving() || !dirty()"
+                    (click)="discard()"
+                  >
+                    {{ 'courseNotebookSettings.actions.discard' | t }}
+                  </generic-button>
+                  <generic-button
+                    action
+                    variant="primary"
+                    [disabled]="saving() || !dirty() || invalid().length > 0"
+                    (click)="save()"
+                  >
+                    {{
+                      (saving()
+                        ? 'courseNotebookSettings.actions.saving'
+                        : 'courseNotebookSettings.actions.save'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <aside class="side" [attr.aria-label]="'courseNotebookSettings.preview.title' | t">
+            <generic-card padding="md">
+              <h2 class="card-title">{{ 'courseNotebookSettings.preview.title' | t }}</h2>
+              <dl class="phone">
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.questions.' + d.period | t }}</dt>
+                  <dd>{{ d.limit }}</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.files' | t }}</dt>
+                  <dd>{{ d.files }}</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.size' | t }}</dt>
+                  <dd>{{ d.mb }} MB</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.renews' | t }}</dt>
+                  <dd>{{ nextReset() }}</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.price' | t }}</dt>
+                  <dd>
+                    {{ ownKey() ? d.price : s.defaults.priceCredits }}
+                    {{ 'courseNotebookSettings.credits.unit' | t }}
+                  </dd>
+                </div>
+              </dl>
+            </generic-card>
+            <p class="foot">{{ 'courseNotebookSettings.preview.foot' | t }}</p>
+          </aside>
+        </div>
+
+        <generic-confirm-modal
+          [(open)]="confirmInstitutionKey"
+          [title]="'courseNotebookSettings.key.confirmTitle' | t"
+          [message]="'courseNotebookSettings.key.confirmMessage' | t"
+          [confirmLabel]="'courseNotebookSettings.key.confirm' | t"
+          [cancelLabel]="'courseNotebookSettings.actions.cancel' | t"
+          (confirmed)="useInstitutionKey()"
+        />
+        <generic-confirm-modal
+          [(open)]="confirmReset"
+          [title]="'courseNotebookSettings.actions.resetTitle' | t"
+          [message]="'courseNotebookSettings.actions.resetMessage' | t"
+          [confirmLabel]="'courseNotebookSettings.actions.reset' | t"
+          [cancelLabel]="'courseNotebookSettings.actions.cancel' | t"
+          destructive
+          (confirmed)="resetToInstitution()"
+        />
+        <generic-confirm-modal
+          [open]="confirmLeave()"
+          [title]="'courseNotebookSettings.leave.title' | t"
+          [message]="'courseNotebookSettings.leave.message' | t"
+          [confirmLabel]="'courseNotebookSettings.leave.confirm' | t"
+          [cancelLabel]="'courseNotebookSettings.actions.cancel' | t"
+          destructive
+          (confirmed)="decideLeave(true)"
+          (cancelled)="decideLeave(false)"
+        />
+      }
+    }
+  } @else {
+    <div class="loading" role="status" [attr.aria-label]="'courseNotebookSettings.loading' | t">
+      <generic-skeleton variant="card" />
+    </div>
+  }
+</section>

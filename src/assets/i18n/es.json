@@ -18370,7 +18370,9 @@
           "hour": "Hora",
           "minute": "Minutos",
           "time": "Hora del reinicio",
-          "limit": "Preguntas por alumno"
+          "limit": "Preguntas por alumno",
+          "at": "a las",
+          "hs": "hs"
         },
         "files": {
           "title": "Archivos",
@@ -22921,6 +22923,10 @@
       "studentKeys": {
         "title": "Keys de alumnos",
         "description": "Qué proveedores y modelos pueden usar tus alumnos con su propia key."
+      },
+      "notebookSettings": {
+        "title": "Cuaderno del curso",
+        "description": "Cómo funciona el cuaderno de tus alumnos en este curso."
       }
     },
     "archiveErrors": {
@@ -26763,7 +26769,8 @@
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
       "credits": "Créditos",
-      "studentKeys": "Keys de alumnos"
+      "studentKeys": "Keys de alumnos",
+      "notebook": "Cuaderno"
     },
     "repository": {
       "routeTitle": "Repositorio",
@@ -47461,6 +47468,128 @@
       "needOneModel": "El curso necesita al menos un modelo habilitado. Dejá otro prendido o apagá las keys de alumnos.",
       "noModels": "La organización no tiene modelos habilitados para este curso.",
       "modelGone": "Ese modelo ya no está disponible. Actualizá la pantalla."
+    }
+  },
+  "courseNotebookSettings": {
+    "loading": "Cargando el cuaderno del curso...",
+    "loadError": "No pudimos cargar el cuaderno del curso",
+    "retry": "Reintentar",
+    "saved": "Guardamos el cuaderno del curso.",
+    "ownValue": "Propio del curso",
+    "hintInstitution": "Institución: {{ value }} · máximo {{ max }}",
+    "hintReference": "Referencia de la institución: {{ value }} · máximo {{ max }}",
+    "key": {
+      "label": "Key con la que responde",
+      "institution": "De la institución",
+      "own": "Mi key",
+      "institutionDesc": "Paga la institución: podés cambiar los valores, sin pasar sus máximos.",
+      "ownDesc": "Pagás vos los modelos: configurás el cuaderno como quieras. Los valores de la institución quedan como referencia.",
+      "activateInModels": "Para que el cuaderno responda con tu key, activala para el Agente del curso en Modelos.",
+      "goToModels": "Ir a Modelos",
+      "confirmTitle": "¿Volver a la key de la institución?",
+      "confirmMessage": "El Agente del curso deja de usar tu key. Rigen otra vez los máximos y el precio de la institución.",
+      "confirm": "Usar la de la institución",
+      "readOnly": "Este curso responde con la key de la institución: rige lo que fija el administrador y no se puede cambiar. Para configurarlo a tu manera, usá tu propia key."
+    },
+    "general": {
+      "title": "General",
+      "enabled": "Cuaderno disponible en este curso",
+      "enabledDesc": "Los alumnos ven \"Mi cuaderno\" en el curso.",
+      "studentKey": "Key propia del alumno",
+      "studentKeyAllowed": "La institución lo permite. Podés apagarlo para este curso.",
+      "studentKeyNotAllowed": "La institución no lo permite."
+    },
+    "period": {
+      "DAILY": "Cada día",
+      "WEEKLY": "Cada semana",
+      "MONTHLY": "Cada mes"
+    },
+    "questions": {
+      "title": "Preguntas",
+      "resets": "Se reinicia",
+      "summary": {
+        "DAILY": "Las preguntas vuelven a cero todos los días.",
+        "WEEKLY": "Las preguntas vuelven a cero una vez por semana.",
+        "MONTHLY": "Las preguntas vuelven a cero una vez por mes."
+      },
+      "dayAndTime": "Día y hora",
+      "timezone": "Hora de Córdoba (UTC−3).",
+      "weekDay": "Día de la semana",
+      "monthDay": "Día del mes",
+      "at": "a las",
+      "hour": "Hora (0 a 23)",
+      "minute": "Minutos (0 a 59)",
+      "hs": "hs",
+      "perStudent": "Preguntas por alumno",
+      "unit": {
+        "DAILY": "por día",
+        "WEEKLY": "por semana",
+        "MONTHLY": "por mes"
+      }
+    },
+    "weekDay": {
+      "1": "Lunes",
+      "2": "Martes",
+      "3": "Miércoles",
+      "4": "Jueves",
+      "5": "Viernes",
+      "6": "Sábado",
+      "7": "Domingo"
+    },
+    "monthDay": "Día {{ day }}",
+    "lastDay": "Último día",
+    "files": {
+      "title": "Archivos",
+      "count": "Archivos por alumno",
+      "unit": "archivos",
+      "size": "Tamaño máximo de cada archivo",
+      "uploadLimit": "límite de subida: {{ max }} MB"
+    },
+    "credits": {
+      "title": "Créditos",
+      "price": "Precio por pregunta",
+      "unit": "créditos",
+      "institutionDesc": "Lo fija la institución. Se descuenta cuando el alumno recibe la respuesta; si falla, no se cobra.",
+      "ownDesc": "Lo elegís vos. Con 0 el cuaderno no cobra créditos. Si la respuesta falla, no se cobra."
+    },
+    "actions": {
+      "reset": "Volver a los valores de la institución",
+      "resetTitle": "¿Volver a los valores de la institución?",
+      "resetMessage": "Se borra lo que fijaste para este curso. Las conversaciones y los archivos de los alumnos no cambian.",
+      "discard": "Descartar",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "cancel": "Cancelar"
+    },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "message": "Los cambios del cuaderno que no guardaste se pierden.",
+      "confirm": "Salir sin guardar"
+    },
+    "errors": {
+      "day": "Elegí un día.",
+      "hour": "Una hora entre 0 y 23.",
+      "minute": "Minutos entre 0 y 59.",
+      "limit": "Un número mayor que 0.",
+      "files": "Un número mayor que 0.",
+      "mb": "Un número mayor que 0.",
+      "price": "Un número desde 0.",
+      "range": "Entre 1 y {{ max }}."
+    },
+    "preview": {
+      "title": "Así lo ve el alumno",
+      "questions": {
+        "DAILY": "Preguntas de hoy",
+        "WEEKLY": "Preguntas de la semana",
+        "MONTHLY": "Preguntas del mes"
+      },
+      "files": "Archivos",
+      "size": "Tamaño máximo",
+      "renews": "Se renuevan",
+      "price": "Cada pregunta",
+      "daily": "todos los días a las {{ time }}",
+      "onDay": "{{ day }} a las {{ time }}",
+      "foot": "Lo que no cambies sigue los valores de la institución."
     }
   }
 }
