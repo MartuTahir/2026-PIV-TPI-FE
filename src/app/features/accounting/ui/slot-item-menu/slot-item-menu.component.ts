@@ -23,7 +23,7 @@ export interface SlotChoice {
  * Menu of the items that fit the slot the student chose ("Elegí un ítem para Teóricos"): each one
  * with its sprite, its name and the uses it has left. The inventory places it under the slot and
  * decides what fits; this one draws the list and reports the item pressed. Arrow keys move
- * between the items and Escape asks to close it.
+ * between the items, Home and End go to the first and the last, and Escape asks to close it.
  */
 @Component({
   selector: 'app-slot-item-menu',
@@ -40,6 +40,8 @@ export class SlotItemMenuComponent {
   /** Name of the row of the slot, e.g. "Teóricos". */
   readonly scope = input.required<string>();
   readonly choices = input.required<readonly SlotChoice[]>();
+  /** The page is saving the backpack: the items wait, as pressing one would do nothing. */
+  readonly saving = input(false);
 
   /** The item the student pressed. */
   readonly chosen = output<string>();
@@ -77,10 +79,14 @@ export class SlotItemMenuComponent {
       this.closed.emit();
       return;
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const items = this.items();
     if (items.length === 0) return;
     event.preventDefault();
+    if (event.key === 'Home' || event.key === 'End') {
+      items[event.key === 'Home' ? 0 : items.length - 1].focus();
+      return;
+    }
     const at = items.indexOf(document.activeElement as HTMLElement);
     const step = event.key === 'ArrowDown' ? 1 : -1;
     items[(at + step + items.length) % items.length].focus();

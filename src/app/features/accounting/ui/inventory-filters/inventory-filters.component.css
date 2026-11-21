@@ -53,6 +53,16 @@
   box-shadow: 0 8px 24px color-mix(in srgb, black 18%, transparent);
 }
 
+/* The button of the order fills the row on a narrow screen, so a menu wider than it would run past
+   the right edge: it hangs from the right edge of the button instead, where the kit hangs it from
+   the left. */
+@media (width < 30rem) {
+  /* ui-review: fixed in the kit (ui-kit#597), pending release */
+  :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-listbox {
+    inset-inline: auto 0;
+  }
+}
+
 /* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option {
   padding: var(--space-3);

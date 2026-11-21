@@ -24,6 +24,18 @@ const KINDS: FilterMenu = {
   options: [{ value: 'SHIELD', label: 'Escudos', count: 3 }],
 };
 
+/**
+ * The styles the component put in the document, as text and without the attributes of its view
+ * encapsulation and the `::ng-deep` marks, in one line: for the rules a test environment cannot
+ * compute, like a media query.
+ */
+const css = (): string =>
+  Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ');
+
 describe('InventoryFiltersComponent', () => {
   let fixture: ComponentFixture<InventoryFiltersComponent>;
   let host: HTMLElement;
@@ -147,5 +159,13 @@ describe('InventoryFiltersComponent', () => {
     select.triggerEventHandler('valueChange', 'units');
 
     expect(sorts).toEqual(['units']);
+  });
+
+  it('hangs the menu of the order from the right edge of its button on a narrow screen', () => {
+    // The button fills the row there, so a menu wider than it would run past the edge of the screen.
+    const rule =
+      /@media \(width < 30rem\) \{.*?\.tpi-select-listbox \{([^}]*)\}/.exec(css())?.[1] ?? '';
+
+    expect(rule).toContain('inset-inline: auto 0');
   });
 });

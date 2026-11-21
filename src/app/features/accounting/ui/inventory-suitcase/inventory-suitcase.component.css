@@ -221,36 +221,11 @@
    that height goes to the three rows and the status line. The map menu lays its suitcase out in
    its own grid, so it keeps the block above as it is. */
 @media (width >= 900px) and (height < 900px) {
-  .suitcase-body:not(.horizontal) {
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .suitcase-body:not(.horizontal) .pack-head {
-    flex-direction: row;
-    justify-content: center;
-    gap: var(--space-2);
-  }
-
-  /* The title and the meter keep their width: the backpack is the one that gives way, down to
-     its readable floor (the 3D viewer has no content width of its own to stop it). */
-  .suitcase-body:not(.horizontal) .pack-meta {
-    flex-shrink: 0;
-    align-items: flex-start;
-  }
-
+  /* The backpack gives way down to its readable floor: the 3D viewer has no content width of its
+     own to stop it. The gaps and paddings are the ones of the full screen rules below. */
   .suitcase-body:not(.horizontal) .pack-art {
     min-width: 10rem;
     width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
-  }
-
-  /* Beside the backpack, the count needs no room under it. */
-  .suitcase-body:not(.horizontal) .meta {
-    margin-bottom: 0;
-  }
-
-  .suitcase-body:not(.horizontal) .compartment {
-    padding: var(--space-2) var(--space-3);
   }
 }
 

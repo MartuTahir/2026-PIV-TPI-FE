@@ -19,6 +19,7 @@
           role="menuitem"
           class="choice"
           [attr.aria-label]="row.item.name + ', ' + row.uses"
+          [disabled]="saving()"
           (click)="chosen.emit(row.item.id)"
         >
           <span class="sprite" aria-hidden="true">

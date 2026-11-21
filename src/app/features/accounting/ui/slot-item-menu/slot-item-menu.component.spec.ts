@@ -15,6 +15,17 @@ const item = (id: string, extra: Partial<AccountingItem> = {}): AccountingItem =
   ...extra,
 });
 
+/**
+ * The styles the component put in the document, as text and in one line: for the rules a test
+ * environment cannot compute, like how a disabled button looks.
+ */
+const css = (): string =>
+  Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ');
+
 describe('SlotItemMenuComponent', () => {
   let fixture: ComponentFixture<SlotItemMenuComponent>;
   let host: HTMLElement;
@@ -77,6 +88,37 @@ describe('SlotItemMenuComponent', () => {
     buttons()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement).toBe(buttons()[1]);
     host.remove();
+  });
+
+  it('goes to the first and the last item with Home and End', () => {
+    const press = (key: string): void => {
+      host.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+
+    press('End');
+    expect(document.activeElement).toBe(buttons()[1]);
+
+    press('Home');
+    expect(document.activeElement).toBe(buttons()[0]);
+  });
+
+  it('keeps the items from being pressed while the page saves', () => {
+    const chosen = vi.fn();
+    fixture.componentInstance.chosen.subscribe(chosen);
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    expect(buttons().every(button => button.disabled)).toBe(true);
+    buttons()[0].click();
+    expect(chosen).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    expect(buttons().some(button => button.disabled)).toBe(false);
+  });
+
+  it('dims the items and drops the hand while the page saves', () => {
+    expect(css()).toMatch(/\.choice:disabled \{[^}]*cursor: default;[^}]*opacity: 0\.6/);
   });
 
   it('asks to close with Tab and lets the key go on', () => {

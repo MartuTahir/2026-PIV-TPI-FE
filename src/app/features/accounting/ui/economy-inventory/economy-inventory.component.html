@@ -217,6 +217,7 @@
       <app-slot-item-menu
         [scope]="slot.scope"
         [choices]="slotChoices()"
+        [saving]="saving()"
         (chosen)="pickForSlot($event)"
         (closed)="releaseSlot()"
       />

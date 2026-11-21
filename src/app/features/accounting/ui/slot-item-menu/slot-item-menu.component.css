@@ -72,6 +72,13 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
+/* While the page saves the backpack the items wait: dimmed, with no hand and no hover. */
+.choice:disabled {
+  background: none;
+  cursor: default;
+  opacity: 0.6;
+}
+
 .sprite {
   display: flex;
   flex: none;
