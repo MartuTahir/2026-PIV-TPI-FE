@@ -145,6 +145,32 @@ describe('HttpRoadmapAdapter wire contract (create a node with its availability)
     });
   });
 
+  it('sends source course and source node when cloning a challenge', () => {
+    let created: Activity | undefined;
+    adapter
+      .cloneChallengeActivity('c-1', 's-1', 'origin-course', 'origin-node', DRAFT_CHALLENGE_NODE, 4)
+      .subscribe(node => (created = node));
+    http
+      .expectOne({ method: 'GET', url: `${API_ROADMAP}/courses/c-1` })
+      .flush(envelope(WIRE_ROADMAP));
+    const post = http.expectOne({
+      method: 'POST',
+      url: `${API_ROADMAP}/sections/s-1/nodes/clone`,
+    });
+
+    expect(sentJson(post)).toMatchObject({
+      source_course_id: 'origin-course',
+      source_node_id: 'origin-node',
+      node: {
+        type: 'THEORETICAL_CHALLENGE',
+        challenge_id: 'ch-9',
+        sort_order: 4,
+      },
+    });
+    post.flush(envelope(WIRE_CREATED));
+    expect(created).toMatchObject({ id: 'n-9', sectionId: 's-1' });
+  });
+
   describe('the full edit of a node', () => {
     it('never sends the availability: the PUT ignores it and it has its own endpoint', () => {
       adapter
