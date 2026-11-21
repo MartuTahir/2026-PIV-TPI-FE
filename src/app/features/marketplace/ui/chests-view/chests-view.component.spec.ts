@@ -111,6 +111,19 @@ describe('ChestsViewComponent', () => {
 
       expect(picked).toHaveBeenCalledWith(CHEST);
     });
+
+    it('blocks picking a chest when the balance is below its price (A24)', () => {
+      render({ balance: 0 });
+      const picked = vi.fn();
+      fixture.componentInstance.chestSelected.subscribe(picked);
+
+      const button = root.querySelector<HTMLButtonElement>('app-chest-card button')!;
+      expect(button.disabled).toBe(true);
+      expect(button.textContent?.trim()).toBe('Saldo insuficiente');
+
+      root.querySelector<HTMLElement>('app-chest-card .chest-name')!.click();
+      expect(picked).not.toHaveBeenCalled();
+    });
   });
 
   describe('open view', () => {

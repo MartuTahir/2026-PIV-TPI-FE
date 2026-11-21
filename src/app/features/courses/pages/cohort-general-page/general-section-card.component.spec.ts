@@ -78,6 +78,8 @@ describe('GeneralSectionCardComponent', () => {
   });
 
   it('shows the title, description and a two-digit position', () => {
+    // The description opens the unit body, so it is only there once the unit is open.
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('generic-disclosure .title-text')).toBe('Unidad 1');
@@ -629,6 +631,49 @@ describe('GeneralSectionCardComponent', () => {
       }
     });
   }
+
+  it('applies presentation display styles and accent color in studentView', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: '#10b981',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('painted')).toBe(true);
+    expect(studentCard?.classList.contains('has-accent')).toBe(true);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe(
+      '#10b981',
+    );
+  });
+
+  it('keeps section literally without color when accent color is default', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: DEFAULT_SECTION_SETTINGS_RESPONSE.presentation.accentColor,
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('has-accent')).toBe(false);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe('');
+  });
 
   it('hides stats when showActivityCount is false', () => {
     fixture.componentRef.setInput('section', {

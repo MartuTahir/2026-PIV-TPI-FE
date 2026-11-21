@@ -41,8 +41,9 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
 
 /**
  * Presentational short launch command: one line that pulls the pinned image and starts the app,
- * per operating system. macOS reuses the Unix command after explicit XQuartz setup. The container decides when to render it (never with an expired
- * code), so it owns no expiry logic.
+ * per operating system. macOS has no command: the launcher runs on Windows and Linux only, so that tab
+ * says so. The container decides when to render it (never with an expired code), so it owns no expiry
+ * logic.
  */
 @Component({
   selector: 'app-launch-short-command',
@@ -68,34 +69,12 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         }
       </p>
 
-      @if (os() === 'macos' && command()) {
+      @if (os() === 'macos') {
+        <!-- The launcher runs on Windows and Linux only. -->
         <p class="short-note" data-testid="short-macos">
-          {{ 'attemptLaunch.shortCommand.macosExperimental' | t }}
+          {{ 'attemptLaunch.shortCommand.macosUnavailable' | t }}
         </p>
-        <p class="short-note" data-testid="short-macos-install-note">
-          {{ 'attemptLaunch.shortCommand.macosInstall' | t }}
-        </p>
-        <generic-code-block
-          [code]="macosInstallCommand"
-          language="bash"
-          [showCopyButton]="true"
-          data-testid="short-macos-install"
-        />
-        <p class="short-note">
-          {{ 'attemptLaunch.shortCommand.macosManualInstall' | t }}
-          <a href="https://www.xquartz.org/" target="_blank" rel="noopener noreferrer">
-            {{ 'attemptLaunch.shortCommand.macosManualInstallLink' | t }}
-          </a>
-        </p>
-        <p class="short-note">{{ 'attemptLaunch.shortCommand.macosSetup' | t }}</p>
-        <generic-code-block
-          [code]="macosSetupCommand"
-          language="bash"
-          [showCopyButton]="true"
-          data-testid="short-macos-setup"
-        />
-      }
-      @if (command(); as current) {
+      } @else if (command(); as current) {
         <generic-code-block
           [code]="current"
           [filename]="os() === 'windows' ? 'PowerShell' : 'Terminal'"
@@ -123,12 +102,8 @@ export class LaunchShortCommandComponent {
 
   /** One-line command for Windows (PowerShell), or null when the backend sent none. */
   readonly windowsCommand = input<string | null | undefined>(null);
-  protected readonly macosInstallCommand = 'brew install --cask xquartz';
-  /** Explicit XQuartz ACL argument, not an application URL or API host. */
-  // eslint-disable-next-line no-restricted-syntax -- localhost is the XQuartz access-control target.
-  protected readonly macosSetupCommand = '/opt/X11/bin/xhost +localhost';
 
-  /** One-line command for Linux and macOS, or null when the backend sent none. */
+  /** One-line command for Linux, or null when the backend sent none. */
   readonly unixCommand = input<string | null | undefined>(null);
 
   /**
@@ -159,9 +134,11 @@ export class LaunchShortCommandComponent {
       label: this.i18n.t(`attemptLaunch.shortCommand.os.${id}`),
     }));
   });
-  protected readonly command = computed(() =>
-    this.os() === 'windows' ? this.windowsCommand() : this.unixCommand(),
-  );
+  protected readonly command = computed(() => {
+    const os = this.os();
+    if (os === 'macos') return null;
+    return os === 'windows' ? this.windowsCommand() : this.unixCommand();
+  });
 
   protected osLabel(id: LaunchOs): string {
     return this.i18n.t(`attemptLaunch.shortCommand.os.${id}`);

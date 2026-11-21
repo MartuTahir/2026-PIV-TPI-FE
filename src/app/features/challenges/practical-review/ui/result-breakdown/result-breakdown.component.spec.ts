@@ -112,6 +112,12 @@ describe('ResultBreakdownComponent', () => {
     await fixture.whenStable();
   });
 
+  it('sizes the feedback textarea to its text, between 2 and 16 rows', () => {
+    expect(component.feedbackRows('Short note')).toBe(2);
+    expect(component.feedbackRows(`${'a'.repeat(200)}\n\n${'b'.repeat(100)}`)).toBe(6);
+    expect(component.feedbackRows('x'.repeat(5000))).toBe(16);
+  });
+
   it('renders one row per evaluation with its weight, score and contribution', () => {
     const [correctness, style, performance] = component.views();
     expect(correctness.name).toBe('Correctitud');
@@ -150,6 +156,7 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).not.toContain('Agregar comentario en el código');
 
     component.startEditingAll();
+    component.toggleStudentPreview(style.id);
     fixture.detectChanges();
     const requests: unknown[] = [];
     component.codeCommentRequest.subscribe(request => requests.push(request));
@@ -157,7 +164,7 @@ describe('ResultBreakdownComponent', () => {
     expect(link?.textContent).toContain('Comentar en el código');
     link?.click();
     expect(requests).toEqual([{ path: 'Calc.java', line: 18 }]);
-    expect(host.textContent).toContain('Agregar comentario en el código');
+    expect(host.textContent).not.toContain('Agregar comentario en el código');
   });
 
   it('appends the link of the picked inline comment to the feedback text of the row', () => {
@@ -287,6 +294,7 @@ describe('ResultBreakdownComponent', () => {
     expect(component.breakdown().rows[0].contribution).toBe(25);
 
     const host = fixture.nativeElement as HTMLElement;
+    component.toggleStudentPreview(view.id);
     fixture.detectChanges();
     const shown = host.querySelector('.student-view.is-preview');
     expect(shown?.textContent).toContain('Explicación nueva para el alumno');
@@ -297,6 +305,20 @@ describe('ResultBreakdownComponent', () => {
     expect(component.studentPreviewFor(view.id)?.row.contribution).toBe(25);
     component.editingRows.set(new Map());
     expect(component.studentPreviewFor(view.id)).toBeNull();
+  });
+
+  it('keeps the student preview hidden while editing until the toggle is clicked', () => {
+    fixture.componentRef.setInput('breakdown', { ...breakdown, kind: 'criteria' });
+    fixture.componentRef.setInput('teacherPreview', true);
+    fixture.componentRef.setInput('editableFeedbackIds', [breakdown.rows[0].id]);
+    fixture.detectChanges();
+    component.startEditingAll();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.student-view.is-preview')).toBeNull();
+    host.querySelector<HTMLElement>('.preview-student-toggle button')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('.student-view.is-preview')).not.toBeNull();
   });
 
   it('marks the achievement a criterion without its own minimum needs for the attempt to pass', () => {
@@ -750,7 +772,7 @@ describe('ResultBreakdownComponent', () => {
     expect(markers[0].style.left).toBe('60%');
   });
 
-  it('scrolls to and focuses the table for an explicit criterion navigation', () => {
+  it('scrolls to and focuses the criterion row for an explicit criterion navigation', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];
     HTMLElement.prototype.scrollIntoView = function (
@@ -780,10 +802,64 @@ describe('ResultBreakdownComponent', () => {
 
       expect(scrollCalls.length).toBe(1);
       expect((scrollCalls[0] as ScrollIntoViewOptions).block).toBe('start');
-      expect(document.activeElement).toBe(host.querySelector('table'));
+      expect(document.activeElement).toBe(host.querySelector('tr[data-row-id="c2"] .row-toggle'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
+  });
+
+  it('opens a collapsed row and focuses its toggle when a focus request arrives', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({ id: 'c1', dimension: null, label: 'C1' }),
+        row({ id: 'c2', dimension: null, label: 'C2' }),
+      ],
+    });
+    fixture.detectChanges();
+    const expanded = (id: string): string | null =>
+      host
+        .querySelector<HTMLElement>(`tr[data-row-id="${id}"] .row-toggle`)!
+        .getAttribute('aria-expanded');
+    expect(expanded('c2')).toBe('false');
+
+    fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
+    fixture.detectChanges();
+
+    expect(expanded('c2')).toBe('true');
+    expect(document.activeElement).toBe(host.querySelector('tr[data-row-id="c2"] .row-toggle'));
+  });
+
+  it('opens the requested row inside an editing session without closing others', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({ id: 'c1', dimension: null, label: 'C1' }),
+        row({ id: 'c2', dimension: null, label: 'C2' }),
+      ],
+    });
+    fixture.detectChanges();
+    const expanded = (id: string): string | null =>
+      host
+        .querySelector<HTMLElement>(`tr[data-row-id="${id}"] .row-toggle`)!
+        .getAttribute('aria-expanded');
+    component.startEditingAll();
+    fixture.detectChanges();
+    const before = expanded('c1');
+
+    fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
+    fixture.detectChanges();
+
+    expect(expanded('c2')).toBe('true');
+    expect(expanded('c1')).toBe(before);
   });
 
   it('shows Qué se evalúa and Cómo sumar más puntaje for automatic and LLM criteria and hides missing ones', () => {
@@ -1048,7 +1124,7 @@ describe('ResultBreakdownComponent', () => {
       component.startEditingAll();
       fixture.detectChanges();
 
-      const scoreInput = fixture.debugElement.query(By.css('.preview-exact'))
+      const scoreInput = fixture.debugElement.query(By.css('[data-invalid-score-id]'))
         .componentInstance as GenericInput;
 
       for (const valid of ['0', '100', '83.33']) {
@@ -2094,7 +2170,7 @@ describe('ResultBreakdownComponent', () => {
       expect(component.estimatedTotalNumber()).toBe(31.5);
       expect(component.finalInputText()).toBe('31,5');
 
-      // Edit c2 invalidly and open detail to check atomic validation focus on .preview-exact
+      // Edit c2 invalidly and open detail to check atomic validation focus on the exact-score input
       component.changeScoreText(c2, '105');
       component.toggle(c2.id);
       fixture.detectChanges();
@@ -2131,7 +2207,7 @@ describe('ResultBreakdownComponent', () => {
       fixture.detectChanges();
 
       const contribInput = host.querySelector<HTMLInputElement>(
-        '.preview-contribution-input input',
+        '[data-invalid-contribution-id] input',
       )!;
       expect(contribInput).not.toBeNull();
       contribInput.value = '15';
@@ -2141,11 +2217,51 @@ describe('ResultBreakdownComponent', () => {
       // weight is 33.33 -> roundTwo(15 / 33.33 * 100) = 45
       const miniBar = host.querySelector<HTMLElement>('.mini.is-editable[role="slider"]');
       expect(miniBar?.getAttribute('aria-valuenow')).toBe('45');
-      expect(host.querySelector<HTMLInputElement>('.preview-exact input')?.value).toBe('45');
+      expect(host.querySelector<HTMLInputElement>('[data-invalid-score-id] input')?.value).toBe(
+        '45',
+      );
       expect(component.estimatedTotalNumber()).toBe(16.5);
-      expect(host.querySelector('.preview-result-hint.fail')?.textContent).toContain(
+      expect(host.querySelector('.criterion-preview generic-callout')?.textContent).toContain(
         'Con este logro el intento quedaría desaprobado',
       );
+    });
+
+    it('keeps the criterion context closed until the disclosure is opened', () => {
+      fixture.componentRef.setInput('breakdown', {
+        ...criteriaBreakdown,
+        rows: criteriaBreakdown.rows.map((r, i) =>
+          i === 0 ? { ...r, description: 'Se revisa la salida límite.' } : r,
+        ),
+      });
+      fixture.detectChanges();
+      component.startEditingAll();
+      fixture.detectChanges();
+
+      const toggle = host.querySelector<HTMLButtonElement>(
+        '.criterion-preview generic-disclosure button[aria-expanded]',
+      )!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('.criterion-preview .preview-context')?.textContent).toContain(
+        'Se revisa la salida límite.',
+      );
+    });
+
+    it('summarizes the closed context with the section names, never raw keys', () => {
+      const [view] = component.views();
+      const summary = component.contextSummary({
+        ...view,
+        description: 'Se revisa la salida límite.',
+        strengths: ['Nombres claros'],
+        improvements: ['Más pruebas'],
+      });
+
+      expect(summary).toBe('Qué se evalúa · Lo que está bien · Qué mejorar');
+      expect(summary).not.toContain('practicalReview.');
     });
 
     it('global Cancel opens one destructive modal, keeps session on dismiss, and reverts session edits while preserving prior savedPreviews on confirm', () => {
@@ -2245,7 +2361,7 @@ describe('ResultBreakdownComponent', () => {
 
       const buttons = fixture.debugElement.queryAll(By.css('.editing-banner generic-button'));
       expect(buttons.length).toBe(1);
-      expect((buttons[0].componentInstance as GenericButton).variant()).toBe('link');
+      expect((buttons[0].componentInstance as GenericButton).variant()).toBe('ghost');
       expect((buttons[0].nativeElement as HTMLElement).textContent).toContain('Desplegar todas');
     });
 

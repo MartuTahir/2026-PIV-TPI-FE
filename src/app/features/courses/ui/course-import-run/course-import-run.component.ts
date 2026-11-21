@@ -670,7 +670,10 @@ export class CourseImportRunComponent implements OnInit {
    * editor of a practical the teacher has to complete or publish; none for any other element.
    */
   private linkOf(element: CourseImportElementState): ElementView['link'] {
-    if (element.status === 'pending' && PRACTICAL_EDITOR_CODES.has(element.errorCode ?? '')) {
+    if (
+      (element.status === 'pending' || element.status === 'failed') &&
+      PRACTICAL_EDITOR_CODES.has(element.errorCode ?? '')
+    ) {
       const challengeId = this.challengeIdOf(element.ref);
       if (challengeId) {
         return {

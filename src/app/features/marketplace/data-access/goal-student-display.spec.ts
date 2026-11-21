@@ -12,9 +12,12 @@ import { RegionalFormatService } from '../../../core/format';
 
 import { GoalStudentView } from './course-goals-student.models';
 import {
+  GOAL_MIN_VISIBLE_PROGRESS,
   allowanceBlockReason,
   formatGoalDate,
   goalOutcomeText,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
   hasContributed,
   studentGoalTab,
 } from './goal-student-display';
@@ -201,5 +204,25 @@ describe('allowanceBlockReason', () => {
 
   it('otherwise blames the contributions in flight that already cover the goal', () => {
     expect(allowanceBlockReason(blocked({}))).toBe('goalCommitted');
+  });
+});
+
+describe('goalProgressPercentLabel and goalProgressBarValue (A18)', () => {
+  it('shows "<1" and minimum visible bar fill when confirmed > 0 rounds to 0%', () => {
+    expect(goalProgressPercentLabel(134, 676767, 0)).toBe('<1');
+    expect(goalProgressPercentLabel(1, 1000, 0.1)).toBe('<1');
+    expect(goalProgressBarValue(134, 676767, 0)).toBe(GOAL_MIN_VISIBLE_PROGRESS);
+  });
+
+  it('keeps "0" and 0 fill when no coins have been confirmed yet', () => {
+    expect(goalProgressPercentLabel(0, 1000, 0)).toBe('0');
+    expect(goalProgressBarValue(0, 1000, 0)).toBe(0);
+  });
+
+  it('clamps normal and over-target percentages into [0, 100]', () => {
+    expect(goalProgressPercentLabel(400, 1000, 40)).toBe('40');
+    expect(goalProgressBarValue(400, 1000, 40)).toBe(40);
+    expect(goalProgressPercentLabel(1200, 1000, 120)).toBe('100');
+    expect(goalProgressBarValue(1200, 1000, 120)).toBe(100);
   });
 });

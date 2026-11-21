@@ -81,6 +81,7 @@ import type { PolicyChangeConfirmer } from '../../ui/llm-function-card/llm-funct
 import { FunctionPolicyImpactComponent } from '../../ui/function-policy-impact/function-policy-impact.component';
 import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
+import { NotebookSettingsPanelComponent } from '../notebook-settings-panel/notebook-settings-panel.component';
 
 const MAX_BULK_COURSES = 200;
 const COURSE_FILTERS = ['all', 'own', 'general'] as const;
@@ -117,6 +118,7 @@ export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
     LlmFunctionPolicyComponent,
     LlmFunctionsPanelComponent,
     TOrPipe,
+    NotebookSettingsPanelComponent,
     TPipe,
   ],
   templateUrl: './llm-function-page.component.html',
@@ -136,6 +138,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly scope = GLOBAL_SCOPE;
   readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditorRef');
   private readonly modelPanel = viewChild(LlmFunctionsPanelComponent);
+  private readonly notebookPanel = viewChild(NotebookSettingsPanelComponent);
+  /** Unsaved edits of the notebook tab of the course agent. */
+  readonly notebookDirty = computed(() => this.notebookPanel()?.dirty() ?? false);
   private readonly impact = viewChild(FunctionPolicyImpactComponent);
   private readonly exceptionsSection = viewChild('exceptionsSection', { read: ElementRef });
   private readonly pendingScroll = signal(false);
@@ -227,6 +232,15 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         queryParams: { tab: 'settings' },
       },
     ];
+    if (key === 'AGENT') {
+      items.push({
+        id: 'notebook',
+        label: this.i18n.t('admin.llm.functionPage.tabs.notebook'),
+        href: `${base}?tab=notebook`,
+        link: base,
+        queryParams: { tab: 'notebook' },
+      });
+    }
     items.push({
       id: 'history',
       label: this.i18n.t('admin.llm.functionPage.tabs.history'),
@@ -236,6 +250,12 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     });
     return items;
   });
+  /** The course agent answers in the student notebook: only it has the notebook tab. */
+  readonly hasNotebookTab = computed(() => this.functionKey() === 'AGENT');
+  /** Courses of the catalog, to name the ones with their own notebook values. */
+  readonly notebookCourses = computed(() =>
+    this.catalog.entries().map(course => ({ id: course.id, label: this.courseLabel(course) })),
+  );
   readonly functionName = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.functionKey()}.name`),
   );
@@ -496,7 +516,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       // `models` and `policy` were two tabs before, and `courses` is now a section of the first
       // one: their old links land on Configuración (the courses one scrolls to its section).
       const tab = params.get('tab') ?? 'settings';
-      this.activeTab.set(tab === 'history' ? 'history' : 'settings');
+      // `notebook` exists only on the course agent; a link to it on another function would
+      // leave the page blank, so it lands on Configuración like the other unknown tabs.
+      const notebook = tab === 'notebook' && this.hasNotebookTab();
+      this.activeTab.set(tab === 'history' || notebook ? tab : 'settings');
       if (tab === 'courses') this.pendingScroll.set(true);
       if (this.hasCourseSection()) this.catalog.ensureLoaded();
     });
@@ -637,7 +660,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
    * The tabs of this function share the edits, so another `?tab=` of the same path does not ask.
    */
   canLeave(targetUrl?: string): boolean | Promise<boolean> {
-    if (!this.settingsDirty() || this.leaveApproved) return true;
+    if (!(this.settingsDirty() || this.notebookDirty()) || this.leaveApproved) return true;
     if (targetUrl && this.pathOf(targetUrl) === this.pathOf(this.router.url)) return true;
     // A second attempt while the dialog is open answers the first one as "stay".
     this.leaveDecision?.(false);

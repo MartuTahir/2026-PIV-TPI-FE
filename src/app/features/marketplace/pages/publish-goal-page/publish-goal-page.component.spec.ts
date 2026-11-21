@@ -13,6 +13,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CohortParticipantsService } from '../../../courses/data-access/cohort-participants.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
@@ -49,6 +50,19 @@ describe('PublishGoalPageComponent', () => {
         { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
+        // The enrolled count only feeds an advisory warning; the goal-form spec covers it.
+        {
+          provide: CohortParticipantsService,
+          useValue: {
+            getCohortParticipantsResource: (): {
+              value: () => undefined;
+              error: () => undefined;
+            } => ({
+              value: (): undefined => undefined,
+              error: (): undefined => undefined,
+            }),
+          },
+        },
         courseMarketContextDouble(courseClosed, {
           name: courseName,
           readOnly: readOnlyProfessor,

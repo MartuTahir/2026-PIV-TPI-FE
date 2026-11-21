@@ -334,4 +334,31 @@ describe('VitrinaCardComponent', () => {
 
     expect(el.querySelector('.vit-card')?.classList).toContain('is-list');
   });
+
+  describe('student enter mode (A13–A16)', () => {
+    it('hides the unexplained color dot, shows the coin balance, and makes the CTA a focusable link', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 420);
+      const el = render(cohort({ settings: { color: '#3b82f6' } }));
+
+      expect(el.querySelector('.vit-name .color-mark')).toBeNull();
+      expect(el.querySelector('.vit-name a')).toBeNull();
+      expect(el.querySelector('.vit-wallet')?.textContent).toContain('420 monedas');
+      const cta = el.querySelector<HTMLAnchorElement>('.vit-foot a.vit-button');
+      expect(cta?.getAttribute('href')).toBe('/courses/c-1/market');
+      expect(cta?.textContent).toContain('Entrar a la tienda');
+      expect(cta?.getAttribute('tabindex')).toBeNull();
+      expect(cta?.getAttribute('aria-label')).toContain('Programación IV');
+    });
+
+    it('uses singular "moneda" when the student has exactly 1 coin', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 1);
+      const el = render(cohort());
+
+      expect(el.querySelector('.vit-wallet')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '1 moneda',
+      );
+    });
+  });
 });

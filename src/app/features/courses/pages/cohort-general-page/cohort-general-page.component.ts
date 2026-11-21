@@ -210,9 +210,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
               [disabled]="sections().length === 0"
               (click)="toggleAllSectionsExpanded()"
             >
-              @if (!isStudent()) {
-                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-              }
+              <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
               {{
                 (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
               }}

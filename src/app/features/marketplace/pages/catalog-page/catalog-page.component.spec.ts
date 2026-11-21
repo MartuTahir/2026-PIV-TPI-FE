@@ -342,15 +342,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(header?.querySelector('app-course-switcher')).toBeNull();
     });
 
-    it('shows the wallet chip with the coins of the course once the balance is known', () => {
+    it('does not repeat the available coins, which the topbar course pill shows (A20)', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      expect(element().querySelector('a.wallet')).toBeNull();
-
       coins(1240);
 
-      expect(text('a.wallet')).toBe('1.240 monedas');
-      expect(element().querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
     it('hides the wallet chip when the account of the course failed', () => {
@@ -2587,5 +2584,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(fixture.componentInstance.cancelNotice()).toContain('Ya no se puede cancelar');
     expect(trackingStub.event()?.status).toBe('PROCESSING');
+  });
+
+  it('disables the purchase confirmation button synchronously on the first click before detectChanges (R21)', () => {
+    const pendingOrder = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingOrder.asObservable());
+
+    clickCardPurchase('Escudo Rúnico');
+
+    const confirmBtn = confirmButton()!;
+    expect(confirmBtn.disabled).toBe(false);
+
+    confirmBtn.click();
+
+    // Without calling fixture.detectChanges(), the confirm button is already disabled on the DOM.
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(confirmBtn.disabled).toBe(true);
   });
 });

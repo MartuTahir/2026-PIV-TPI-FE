@@ -40,6 +40,8 @@ import {
   CodeCommentDraft,
   CodeReviewView,
   PublishedCodeComment,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   ReviewError,
 } from '../../data-access/code-review.models';
 import {
@@ -103,6 +105,11 @@ export interface ReviewCommentView {
   readonly suggestion: string | null;
   readonly draft: boolean;
   readonly publishedAt: string | null;
+  /** Edit counter of a published comment; 0 for a draft or one never edited. */
+  readonly revision: number;
+  readonly editedAt: string | null;
+  /** Set once the author retracted it: shown muted, with no actions. */
+  readonly retractedAt: string | null;
   /** Who wrote it; null when the answer does not say (the student's projection). */
   readonly reviewerId: string | null;
 }
@@ -125,6 +132,8 @@ export interface ComposerState {
   readonly body: string;
   readonly suggesting: boolean;
   readonly suggestion: string;
+  /** Revision of the published comment being edited; null for a new comment or a draft. */
+  readonly expectedRevision: number | null;
 }
 
 /** What one box shows, in order: a hunk band, a code row, a "show more lines" control, a notice. */
@@ -246,6 +255,8 @@ export class SubmissionCodeViewerComponent {
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
+  /** Id of the signed-in user: only the author of a published comment may edit or retract it. */
+  readonly currentUserId = input<string | null>(null);
 
   /**
    * A request from outside to comment a line: opens the composer there once its file is the one
@@ -273,6 +284,10 @@ export class SubmissionCodeViewerComponent {
   /** Save of the composer: a new comment, or the edit of a draft (`commentId` set). */
   readonly commentSave = output<CodeCommentDraft>();
   readonly commentDelete = output<string>();
+  /** Save of the composer on a published comment, with the revision the author saw. */
+  readonly publishedCommentSave = output<PublishedCommentSave>();
+  /** Confirmed retraction of a published comment of the caller. */
+  readonly publishedCommentRetract = output<PublishedCommentRetract>();
 
   private readonly injector = inject(Injector);
   /** The comment being written, or `null` when no composer is open. */
@@ -281,6 +296,10 @@ export class SubmissionCodeViewerComponent {
   private readonly rangeAnchor = signal<LineRef | null>(null);
   /** Draft comment waiting for the confirmation before it is deleted. */
   readonly pendingDelete = signal<ReviewCommentView | null>(null);
+  /** Published comment waiting for the confirmation before it is retracted. */
+  readonly pendingRetract = signal<ReviewCommentView | null>(null);
+  /** Published comment whose retraction was confirmed last: the failure notice goes in its thread. */
+  private readonly retractingId = signal<string | null>(null);
   /** Action whose request is in flight, so the outcome closes the composer. */
   private pending: 'save' | null = null;
 
@@ -298,8 +317,17 @@ export class SubmissionCodeViewerComponent {
   );
   readonly saveError = computed(() => {
     const error = this.reviewError();
-    return error?.action === 'save' ? error : null;
+    return error?.action === 'save' || error?.action === 'editPublished' ? error : null;
   });
+  /** Notice of a failed retraction: the confirmation is already closed, so the viewer says it. */
+  readonly retractNotice = computed<string | null>(() => {
+    const error = this.reviewError();
+    return error?.action === 'retractPublished' ? this.errorKey(error) : null;
+  });
+  /** Id of the comment whose retraction failed, so its thread shows the notice. */
+  readonly retractFailedId = computed<string | null>(() =>
+    this.retractNotice() === null ? null : this.retractingId(),
+  );
   /** Callout of the composer: any failure that is not a bad body or suggestion. */
   readonly saveNotice = computed<string | null>(() => {
     const error = this.saveError();
@@ -730,6 +758,9 @@ export class SubmissionCodeViewerComponent {
       suggestion: comment.suggestion,
       draft,
       publishedAt,
+      revision: comment.revision ?? 0,
+      editedAt: comment.editedAt ?? null,
+      retractedAt: comment.retractedAt ?? null,
       reviewerId,
     };
   }
@@ -796,6 +827,7 @@ export class SubmissionCodeViewerComponent {
         body: '',
         suggesting: false,
         suggestion: '',
+        expectedRevision: null,
       });
     }
     this.focusComposer();
@@ -821,6 +853,7 @@ export class SubmissionCodeViewerComponent {
         body: comment.body,
         suggesting: comment.suggestion !== null,
         suggestion: comment.suggestion ?? '',
+        expectedRevision: comment.draft ? null : comment.revision,
       });
     }
     this.focusComposer();
@@ -853,6 +886,39 @@ export class SubmissionCodeViewerComponent {
     this.pendingDelete.set(null);
   }
 
+  /** A published comment is edited or retracted only by its author, and only while it stands. */
+  canManage(comment: ReviewCommentView): boolean {
+    const me = this.currentUserId();
+    return (
+      this.reviewable() &&
+      !comment.draft &&
+      comment.retractedAt === null &&
+      me !== null &&
+      comment.reviewerId === me
+    );
+  }
+
+  /** Asks first: a published comment is retracted only after the confirmation. */
+  askRetract(comment: ReviewCommentView): void {
+    this.retractingId.set(null);
+    this.pendingRetract.set(comment);
+  }
+
+  confirmRetract(): void {
+    const comment = this.pendingRetract();
+    this.pendingRetract.set(null);
+    if (!comment) return;
+    this.retractingId.set(comment.commentId);
+    this.publishedCommentRetract.emit({
+      commentId: comment.commentId,
+      expectedRevision: comment.revision,
+    });
+  }
+
+  cancelRetract(): void {
+    this.pendingRetract.set(null);
+  }
+
   isEditing(commentId: string): boolean {
     return this.composer()?.commentId === commentId;
   }
@@ -879,6 +945,19 @@ export class SubmissionCodeViewerComponent {
     const current = this.composer();
     if (!current || !this.hasText(current) || this.reviewBusy()) return;
     this.pending = 'save';
+    if (current.expectedRevision !== null && current.commentId !== null) {
+      this.publishedCommentSave.emit({
+        commentId: current.commentId,
+        expectedRevision: current.expectedRevision,
+        values: {
+          startLine: current.startLine,
+          endLine: current.endLine,
+          body: current.body.trim(),
+          suggestion: current.suggesting ? current.suggestion : null,
+        },
+      });
+      return;
+    }
     this.commentSave.emit({
       commentId: current.commentId,
       path: current.path,
@@ -953,6 +1032,9 @@ export class SubmissionCodeViewerComponent {
 
   /** Translation of a failed save request, by its kind. */
   private errorKey(error: ReviewError): string {
+    if (error.kind === 'conflict' && error.action !== 'save') {
+      return 'practicalReview.code.review.errors.conflictPublished';
+    }
     if (error.kind === 'conflict') {
       return 'practicalReview.code.review.errors.conflictSave';
     }

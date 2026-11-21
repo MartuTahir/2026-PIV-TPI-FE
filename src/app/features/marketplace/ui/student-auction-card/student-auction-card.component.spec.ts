@@ -216,4 +216,11 @@ describe('StudentAuctionCardComponent', () => {
       'true',
     );
   });
+
+  it('shows "noBidsYet" instead of 0 when a visible auction has no bids yet (R19)', () => {
+    show({ ...visible, bestBid: null });
+    const firstFact = host().querySelector('.facts > div:first-child');
+    expect(firstFact?.textContent).toContain('marketplace.studentAuctions.noBidsYet');
+    expect(firstFact?.querySelector('generic-item-icon')).toBeNull();
+  });
 });

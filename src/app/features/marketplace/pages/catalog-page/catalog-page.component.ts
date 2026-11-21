@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   TemplateRef,
   DestroyRef,
@@ -611,6 +612,7 @@ export class CatalogPageComponent {
   private readonly soundEngine = inject(NotificationSoundEngineService);
   private readonly sound = inject(MechanicSound);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -1048,6 +1050,8 @@ export class CatalogPageComponent {
     this.activeRequest = requestToken;
     const idempotencyKey = this.intents.acquire(offer.courseId, offer.id);
     this.purchaseState.set({ status: 'processing', offerId: offer.id });
+    // Flush synchronously so the confirm button disables on the first click under zoneless CD.
+    this.cdr.detectChanges();
 
     this.orders
       .createOrder({ offerId: offer.id, courseId: offer.courseId, idempotencyKey })

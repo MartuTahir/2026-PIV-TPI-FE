@@ -15,6 +15,8 @@ import { FunctionModelsService } from '../../data-access/function-models.service
 import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 import { LlmFunctionPageComponent } from './llm-function-page.component';
+import { NotebookSettingsService } from '../../data-access/notebook-settings.service';
+import { NotebookSettingsPanelComponent } from '../notebook-settings-panel/notebook-settings-panel.component';
 
 @Component({ standalone: true, template: '<p>Functions</p>' })
 class FunctionsPageStub {}
@@ -128,6 +130,32 @@ describe('LlmFunctionPageComponent', () => {
     removeCoursePolicy: vi.fn(() => of({})),
   };
 
+  const notebookValues = {
+    notebookEnabled: true,
+    studentKeyEnabled: false,
+    questions: { period: 'DAILY', limit: 40, resetDay: null, resetHour: 0, resetMinute: 0 },
+    files: { maxFiles: 10, maxFileMb: 20 },
+    priceCredits: 0,
+    teacherLimits: {
+      questions: { daily: 200, weekly: 1000, monthly: 3000 },
+      maxFiles: 50,
+      maxFileMb: 24,
+    },
+  } as const;
+  const notebook = {
+    settings: vi.fn(() =>
+      of({
+        ...notebookValues,
+        serviceDefaults: notebookValues,
+        technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxPriceCredits: 1000000 },
+        customizedCourses: [],
+        updatedAt: null,
+        updatedBy: null,
+      }),
+    ),
+    save: vi.fn(),
+  };
+
   beforeEach(() => {
     catalog.ensureLoaded.mockClear();
     vi.clearAllMocks();
@@ -149,6 +177,7 @@ describe('LlmFunctionPageComponent', () => {
         { provide: AdminCourseCatalogService, useValue: catalog },
         { provide: FunctionModelsService, useValue: models },
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: NotebookSettingsService, useValue: notebook },
       ],
     });
     TestBed.overrideComponent(LlmFunctionPageComponent, {
@@ -166,6 +195,41 @@ describe('LlmFunctionPageComponent', () => {
       harness.routeNativeElement?.querySelector('[role="heading"][aria-level="1"]'),
     ).toBeTruthy();
     expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
+  });
+
+  it('givesOnlyTheCourseAgentANotebookTabBetweenSettingsAndHistory', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/agent?tab=notebook');
+    harness.detectChanges();
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'notebook', 'history']);
+    expect(page.activeTab()).toBe('notebook');
+    expect(harness.routeNativeElement?.querySelector('app-notebook-settings-panel')).toBeTruthy();
+  });
+
+  it('fallsBackToSettingsWhenTheNotebookTabIsAskedOnAnotherFunction', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=notebook');
+    harness.detectChanges();
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
+    expect(page.activeTab()).toBe('settings');
+    expect(harness.routeNativeElement?.querySelector('app-notebook-settings-panel')).toBeNull();
+  });
+
+  it('asksBeforeLeavingWithUnsavedNotebookEdits', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/agent?tab=notebook');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    const panel = harness.routeDebugElement?.query(
+      element => element.componentInstance instanceof NotebookSettingsPanelComponent,
+    )?.componentInstance as NotebookSettingsPanelComponent & { setPrice: (value: string) => void };
+    panel.setPrice('5');
+    expect(page.notebookDirty()).toBe(true);
+
+    const leave = page.canLeave('/admin/llm/models') as Promise<boolean>;
+    page.answerLeave(false);
+    await expect(leave).resolves.toBe(false);
+    expect(page.canLeave('/admin/llm/models/agent?tab=history')).toBe(true);
   });
 
   it('formats history dates in the active language', async () => {

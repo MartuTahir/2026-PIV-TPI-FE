@@ -18,6 +18,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import {
   type GenericAchievementBadge,
   type InsigniaKind,
+  GenericBadge,
   GenericBadgeShowcase,
   GenericButton,
   GenericButtonStyle,
@@ -70,6 +71,7 @@ const SCROLL_SETTLE_MS = 450;
 @Component({
   selector: 'app-student-badges',
   imports: [
+    GenericBadge,
     GenericBadgeShowcase,
     GenericButton,
     GenericButtonStyle,
@@ -223,6 +225,11 @@ export class StudentBadgesComponent {
 
   protected openDetail(item: GenericAchievementBadge): void {
     this.showDetail(item.id);
+  }
+
+  /** A click anywhere on a row of the list opens the detail, like a card does. */
+  protected openRow(row: GenericTableRow): void {
+    this.showDetail(String(row['badgeId']));
   }
 
   protected showDetail(id: string): void {

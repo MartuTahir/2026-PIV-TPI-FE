@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Router, type Routes, type UrlTree } from '@angular/router';
+import { Router, type ResolveFn, type Routes, type UrlTree } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
@@ -29,6 +29,17 @@ function homeOfCurrentRole(): string {
 const TEACHER_ONLY = [permissionGuard('editRoadmap')];
 
 /** Economy's backpack, where the old Roadmap inventory now leads. */
+/**
+ * Title of a tab of the course builder. The chest tab is not a route: it opens over the current one
+ * with `?tab=cofre`, so while it is open the trail and the browser tab name it, not the route below.
+ */
+const courseTabTitle =
+  (titleKey: string): ResolveFn<string> =>
+  route =>
+    inject(I18nPort).t(
+      route.queryParamMap.get('tab') === 'cofre' ? 'courseEditor.tabChest' : titleKey,
+    );
+
 const ECONOMY_INVENTORY_PATH = '/accounting/inventory';
 
 /**
@@ -98,7 +109,7 @@ export const ROADMAP_ROUTES: Routes = [
           // Unified graph editor: units and nodes with their unlock rules.
           {
             path: 'map',
-            title: () => inject(I18nPort).t('graphEditor.title'),
+            title: courseTabTitle('graphEditor.title'),
             canDeactivate: [unsavedChangesGuard],
             runGuardsAndResolvers: 'paramsOrQueryParamsChange',
             loadComponent: () =>
@@ -110,6 +121,7 @@ export const ROADMAP_ROUTES: Routes = [
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',
+            title: courseTabTitle('courseEditor.tabRoadmaps'),
             loadComponent: () =>
               import('./pages/course-roadmaps-page/course-roadmaps-page.component').then(
                 m => m.CourseRoadmapsPageComponent,
@@ -126,7 +138,7 @@ export const ROADMAP_ROUTES: Routes = [
           {
             // Reuses the existing badge catalog; the parent `:id` is the course cohort.
             path: 'badges',
-            title: () => inject(I18nPort).t('breadcrumb.badge'),
+            title: courseTabTitle('breadcrumb.badge'),
             loadComponent: () =>
               import('./pages/badges-catalog-page/badges-catalog-page.component').then(
                 m => m.BadgesCatalogPageComponent,

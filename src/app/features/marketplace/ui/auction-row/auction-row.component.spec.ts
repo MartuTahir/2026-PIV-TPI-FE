@@ -180,7 +180,9 @@ describe('AuctionRowComponent', () => {
     ],
     ['DRAFT', {}, 'Sin programar'],
     ['CANCELLED', {}, 'Cancelada'],
-    ['CLOSED', {}, `Cerró el ${localText('2026-10-21T18:00:00')}`],
+    ['CLOSED', { endsAt: '2026-10-18T18:00:00' }, `Cerró el ${localText('2026-10-18T18:00:00')}`],
+    // Closed while its planned end is still ahead: tpi-market sends no real closing moment.
+    ['CLOSED', {}, 'Cerrada antes de tiempo'],
   ] as const)('says when a %s auction opens or ended', async (status, extra, when) => {
     const root = await render({ status, ...extra });
 

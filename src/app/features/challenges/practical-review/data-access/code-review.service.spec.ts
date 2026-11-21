@@ -389,6 +389,45 @@ describe('CodeReviewService', () => {
     expect(done).toBe(true);
   });
 
+  it('edits a published comment sending the revision it saw', () => {
+    service
+      .editPublishedComment(
+        'a1',
+        'c1',
+        { startLine: 2, endLine: 3, body: 'Ok', suggestion: null },
+        4,
+      )
+      .subscribe();
+    const request = http.expectOne(`${BASE}/published/comments/c1`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({
+      start_line: 2,
+      end_line: 3,
+      body: 'Ok',
+      suggestion: null,
+      expected_revision: 4,
+    });
+    request.flush({});
+  });
+
+  it('retracts a published comment with the expected revision as a query param', () => {
+    let done = false;
+    service.retractPublishedComment('a1', 'c1', 4).subscribe(() => (done = true));
+    const request = http.expectOne(`${BASE}/published/comments/c1?expected_revision=4`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+  });
+
+  it('maps a 409 on a published comment to a conflict of its action', () => {
+    const errors: unknown[] = [];
+    service.retractPublishedComment('a1', 'c1', 4).subscribe({ error: e => errors.push(e) });
+    http
+      .expectOne(`${BASE}/published/comments/c1?expected_revision=4`)
+      .flush({}, { status: 409, statusText: 'conflict' });
+    expect(errors).toEqual([{ action: 'retractPublished', kind: 'conflict', fields: [] }]);
+  });
+
   it('publishes the draft with its optional summary', () => {
     let published: unknown = null;
     service.publish('a1', 'Buen trabajo').subscribe(value => (published = value));

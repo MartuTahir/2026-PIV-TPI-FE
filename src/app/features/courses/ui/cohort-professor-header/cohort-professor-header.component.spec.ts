@@ -365,4 +365,30 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(parameters).toBe(true);
     });
   });
+
+  it('computes tinted background when course settings has a color', () => {
+    fixture.componentRef.setInput('cohort', {
+      ...mockCohort,
+      settings: { color: '#10b981' },
+    });
+    fixture.detectChanges();
+
+    expect(component.headerBackground()).toBe(
+      'color-mix(in srgb, #10b981 16%, var(--tpi-surface))',
+    );
+    expect(component.headerBorder()).toBe('color-mix(in srgb, #10b981 30%, var(--tpi-border))');
+  });
+
+  it('keeps default background when course settings has no color', () => {
+    fixture.componentRef.setInput('cohort', {
+      ...mockCohort,
+      settings: { color: '' },
+    });
+    fixture.detectChanges();
+
+    expect(component.headerBackground()).toBeNull();
+    expect(component.headerBorder()).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.style.background).toBe('');
+  });
 });

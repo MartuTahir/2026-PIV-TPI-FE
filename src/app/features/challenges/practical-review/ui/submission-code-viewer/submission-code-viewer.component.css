@@ -448,6 +448,10 @@
   font-size: var(--fs-small);
 }
 
+.thread-retracted {
+  opacity: 0.6;
+}
+
 .thread-body {
   margin: 0;
   white-space: pre-wrap;

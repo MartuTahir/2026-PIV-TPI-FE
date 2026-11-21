@@ -13,6 +13,8 @@ import {
   roomStats,
   rouletteBetRows,
 } from './casino-room-detail';
+import { roomFormFrom } from './casino-room-form';
+import { roomReading } from './casino-room-reading';
 import { CasinoBank, CasinoRoom } from './casino.models';
 
 const ROULETTE: CasinoRoom = {
@@ -120,14 +122,14 @@ describe('casino room detail', () => {
   });
 
   describe('strip of the summary', () => {
-    it('shows what a student brings, bets and takes away, and what a spin costs the bank', () => {
+    it('shows units on every coin figure for what a student brings, bets, takes away and costs the bank', () => {
       const stats = roomStats(ROULETTE, i18n, { need: 1050, budget: 4200 });
 
       expect(values(stats)).toEqual({
-        Entrada: '20 a 300',
+        Entrada: '20 a 300 monedas',
         'Apuesta por giro': 'De 5 a 30 fichas',
-        'Retiro máximo': '900',
-        'Pago máximo por giro': '1.050',
+        'Retiro máximo': '900 monedas',
+        'Pago máximo por giro': '1.050 monedas',
       });
       expect(stats.map(stat => stat.coin)).toEqual([true, false, true, true]);
       expect(stats[3]).toMatchObject({ hint: '25 % del presupuesto de la banca', over: false });
@@ -145,9 +147,9 @@ describe('casino room detail', () => {
       expect(values(roomStats(BLACKJACK, i18n, null))['Pago del blackjack']).toBe('6 a 5');
     });
 
-    it('shows the match of a truco room', () => {
+    it('shows the match of a truco room with coin units', () => {
       expect(values(roomStats(TRUCO, i18n, null))).toEqual({
-        'Apuesta por jugador': '25',
+        'Apuesta por jugador': '25 monedas',
         'Comisión de la banca': '5 %',
         Modalidad: '2 contra 2',
         Partida: 'A 30 puntos, con flor',
@@ -156,7 +158,7 @@ describe('casino room detail', () => {
   });
 
   describe('facts under the strip', () => {
-    it('tells the schedule in Argentine time, the sessions and the waits', () => {
+    it('tells the schedule in Argentine time, the sessions (by role and plural) and the waits', () => {
       const facts = roomFacts(BLACKJACK, i18n, true);
 
       expect(values(roomFacts(ROULETTE, i18n, true))).toEqual({
@@ -164,6 +166,13 @@ describe('casino room detail', () => {
         'Sesiones por día': 'Hasta 3 por alumno',
         'Cierre por inactividad': '10 minutos',
       });
+      expect(values(roomFacts(ROULETTE, i18n, false))['Sesiones por día']).toBe('Hasta 3 sesiones');
+      expect(
+        values(roomFacts({ ...ROULETTE, sessionsPerDay: 1 }, i18n, false))['Sesiones por día'],
+      ).toBe('1 sesión');
+      expect(
+        values(roomFacts({ ...ROULETTE, sessionsPerDay: 1 }, i18n, true))['Sesiones por día'],
+      ).toBe('1 por alumno');
       expect(roomFacts(ROULETTE, i18n, true)[0].note).toBe('Hora argentina');
       expect(values(facts)).toEqual({
         Horario: 'Todo el día',
@@ -183,14 +192,36 @@ describe('casino room detail', () => {
     });
   });
 
+  describe('plain-language reading by perspective', () => {
+    it('writes in second person (voseo) for students and third person for staff', () => {
+      const rouletteForm = roomFormFrom(ROULETTE);
+      expect(roomReading(rouletteForm, i18n, 'student')).toEqual([
+        'Entrás con 20 a 300 monedas y apostás 5 a 30 fichas por giro.',
+        'Si juntás 900 fichas ya no podés apostar y te retirás con todas.',
+      ]);
+      expect(roomReading(rouletteForm, i18n, 'staff')).toEqual([
+        'Un alumno entra con 20 a 300 monedas y apuesta 5 a 30 fichas por giro.',
+        'Si junta 900 fichas ya no puede apostar y se retira con todas.',
+      ]);
+
+      const trucoForm = roomFormFrom(TRUCO);
+      expect(roomReading(trucoForm, i18n, 'student')[0]).toBe(
+        'Ponés 25 monedas. Si tu equipo gana, recuperás lo tuyo y sumás 23 monedas; si perdés, te quedás sin nada.',
+      );
+      expect(roomReading(trucoForm, i18n, 'staff')[0]).toBe(
+        'Cada jugador pone 25 monedas. Si su equipo gana, recupera lo suyo y suma 23 monedas; si pierde, se queda sin nada.',
+      );
+    });
+  });
+
   describe('rules of the game', () => {
-    it('groups the blackjack rules by table, plays and times', () => {
+    it('groups the blackjack rules by table, plays and times with units', () => {
       const groups = roomRuleGroups(BLACKJACK, i18n);
 
       expect(groups.map(group => group.title)).toEqual(['Mesa', 'Jugadas', 'Tiempos']);
       expect(values(groups[0].facts)).toEqual({
-        'Asientos por mesa': '5',
-        Mazos: '6',
+        'Asientos por mesa': '5 asientos',
+        Mazos: '6 mazos',
         'Pago del blackjack': '6 a 5',
       });
       expect(values(groups[1].facts)).toEqual({

@@ -36,6 +36,7 @@ import {
   groupMovementsByDay,
   isMovementPeriod,
   isMovementResourceFilter,
+  isUnchanged,
   movementParts,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
@@ -320,6 +321,11 @@ export class WalletMovementsComponent {
   /** What a row moved, one entry per resource: the coins of a purchase and the item it gave. */
   protected parts(movement: WalletMovement): readonly WalletMovement[] {
     return movementParts(movement);
+  }
+
+  /** A row that moved nothing (a grade correction worth 0) says so under its 0. */
+  protected unchanged(movement: WalletMovement): boolean {
+    return isUnchanged(movement);
   }
 
   /**

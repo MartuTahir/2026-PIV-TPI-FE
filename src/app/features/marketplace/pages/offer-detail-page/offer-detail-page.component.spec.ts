@@ -171,9 +171,9 @@ describe('OfferDetailPageComponent', () => {
 
   it('uses the trade item route parameter when offerId is absent', () => {
     fixture.componentRef.setInput('offerId', undefined);
-    fixture.componentRef.setInput('tradeItemId', 'offer-123');
+    fixture.componentRef.setInput('tradeItemId', '123');
 
-    expect(service.offerIdFn?.()).toBe('offer-123');
+    expect(service.offerIdFn?.()).toBe('123');
   });
 
   it('shows a skeleton while the offer is loading', () => {
@@ -380,5 +380,14 @@ describe('OfferDetailPageComponent', () => {
       expect(host.querySelector('generic-callout[tone="warning"]')).toBeNull();
       expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
     });
+  });
+
+  it('treats a non-numeric offerId as unavailable without asking the backend (R18)', () => {
+    fixture.componentRef.setInput('offerId', 'abc');
+    render();
+
+    expect(service.offerIdFn?.()).toBeUndefined();
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
   });
 });

@@ -1044,4 +1044,57 @@ describe('course section shortcuts of the shell menu', () => {
       expect(route.children).toEqual([]);
     }
   });
+
+  it('rejects professor auction/goal action segments on student market detail routes so students hit the professor redirect (R16)', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const studentMarket = children.find(
+      route =>
+        route.path === 'market' && route.children?.some(c => c.path === 'auctions/:auctionId'),
+    );
+    const auctionDetail = studentMarket?.children?.find(c => c.path === 'auctions/:auctionId');
+    const goalDetail = studentMarket?.children?.find(c => c.path === 'goals/:goalId');
+
+    const matchAuction = auctionDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    const matchGoal = goalDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    expect(matchAuction).toBeDefined();
+    expect(matchGoal).toBeDefined();
+
+    const seg = (path: string): { path: string } => ({ path });
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('new')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('edit')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('11111111-2222-4333-8444-555555555555')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(true);
+
+    expect(
+      matchGoal?.(
+        goalDetail!,
+        [seg('goals'), seg('publish')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('new')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('42')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(true);
+  });
 });

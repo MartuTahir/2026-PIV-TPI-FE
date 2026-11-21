@@ -66,10 +66,13 @@ export class CoinGrantFlow {
   readonly confirmMode = computed(() => this.pending()?.mode ?? 'credit');
 
   readonly confirmMessage = computed(() => {
+    this.i18n.lang();
     const draft = this.pending();
     if (!draft) return '';
     const count = draft.recipients.studentIds.length;
     return this.i18n.t(`accounting.coinAdjustment.confirm.message.${draft.mode}`, {
+      coins: this.coinsLabel(draft.amount),
+      students: this.studentsLabel(count),
       amount: this.money(draft.amount),
       count,
       total: this.money(draft.amount * count),
@@ -129,8 +132,11 @@ export class CoinGrantFlow {
     hooks.applied();
     if (response.appliedCount > 0) {
       const mode = response.operation === 'DEBIT' ? 'debit' : 'credit';
+      const suffix = response.amount === 1 ? 'One' : '';
       this.toast.success(
-        this.i18n.t(`accounting.coinAdjustment.success.${mode}`, {
+        this.i18n.t(`accounting.coinAdjustment.success.${mode}${suffix}`, {
+          coins: this.coinsLabel(response.amount),
+          students: this.studentsLabel(response.appliedCount),
           amount: this.money(response.amount),
           count: response.appliedCount,
         }),
@@ -212,5 +218,23 @@ export class CoinGrantFlow {
   private money(value: number): string {
     // Whole coins: no decimals to show.
     return this.format.number(value, '1.0-0');
+  }
+
+  private coinsLabel(amount: number): string {
+    return this.i18n.t(
+      amount === 1
+        ? 'accounting.coinAdjustment.units.coinOne'
+        : 'accounting.coinAdjustment.units.coinMany',
+      { count: this.money(amount) },
+    );
+  }
+
+  private studentsLabel(count: number): string {
+    return this.i18n.t(
+      count === 1
+        ? 'accounting.coinAdjustment.units.studentOne'
+        : 'accounting.coinAdjustment.units.studentMany',
+      { count },
+    );
   }
 }
