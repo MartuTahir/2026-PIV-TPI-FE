@@ -173,6 +173,13 @@ export interface CreateChallengeRequest {
    */
   autoPublish?: boolean;
   /**
+   * Marks the challenge as the IDE tutorial (`ide_tutorial` on the wire): it never grants experience,
+   * coins or lives, and its IDE starts in the guided mode. Only a practical workspace challenge may
+   * carry it, only at creation, and it must reach Practical in the same creation (see
+   * `PracticalAuthoringService.ensureFromMotor`): a mark on one side only leaves the challenge broken.
+   */
+  ideTutorial?: boolean;
+  /**
    * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
    * service binds the first quiz to it instead of trusting the composing professor.
    */
