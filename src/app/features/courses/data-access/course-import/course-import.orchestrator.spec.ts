@@ -1176,6 +1176,15 @@ describe('CourseImportOrchestrator', () => {
       expect(keys.indexOf('publish:p1')).toBe(keys.indexOf('roadmap-node:p1') + 1);
     });
 
+    it('creates the pending roadmap node when the practical was completed in an earlier run', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRoute(['roadmap-node:p1', 'publish:p1']));
+
+      expect(statusOf(lastOf(states), 'practical:p1')?.status).toBe('done');
+      expect(statusOf(lastOf(states), 'roadmap-node:p1')?.status).toBe('done');
+      expect(log.some(entry => entry.line === `PUT ${stepPath('roadmap-node:p1')}`)).toBe(true);
+    });
+
     it('leaves a practical the Motor never accepts PENDING after the deadline; its node stays on and waits', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
