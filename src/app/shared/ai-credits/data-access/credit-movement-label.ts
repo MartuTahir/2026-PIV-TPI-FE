@@ -23,16 +23,27 @@ const PREFIX = 'aiCredits.movements';
 
 const SOURCE_ICONS: Readonly<Record<CreditMovementSource, GenericIconName>> = {
   INITIAL: 'star',
-  PROFESSOR: 'book',
+  PROFESSOR: 'user',
   ADMIN: 'plus',
   MARKET: 'store',
 };
 
-/** AI features the cosmetic balance charges, with their own names; any other is "Uso de IA". */
-const USAGE_ICONS: Readonly<Record<string, GenericIconName>> = {
+const DEBIT_DOMAIN_ICONS: Readonly<Record<string, GenericIconName>> = {
   tutor: 'bot',
   assistant: 'terminal',
-  agent: 'book',
+};
+
+const NOTEBOOK_USAGE = { domain: 'agent', icon: 'book' } as const;
+
+const DEBIT_USAGE_BY_KIND: Readonly<
+  Record<string, { readonly domain: string; readonly icon: GenericIconName }>
+> = {
+  NOTEBOOK_CONSUMPTION: NOTEBOOK_USAGE,
+};
+
+const USAGE_CATEGORY_ICONS: Readonly<Record<string, GenericIconName>> = {
+  ...DEBIT_DOMAIN_ICONS,
+  [NOTEBOOK_USAGE.domain]: NOTEBOOK_USAGE.icon,
 };
 
 /**
@@ -40,7 +51,7 @@ const USAGE_ICONS: Readonly<Record<string, GenericIconName>> = {
  *
  * - an entry by its `source`: "Asignación inicial", "Te asignó el docente" (or "Asignación del
  *   docente" for a teacher), "Recarga" and "Compra en Mercado";
- * - a use by its AI `domain`: "Tutor", "Agente de código", "Mi cuaderno", or "Uso de IA";
+ * - a debit by its kind when known, then by its AI domain; other uses fall back to the generic label.
  * - an older llm-service without `source`: "Créditos recibidos" or "Uso de IA" by direction.
  *
  * @param movement the movement as the service sent it.
@@ -57,24 +68,33 @@ export function creditMovementLabel(
     return { key: `${PREFIX}.${group}.${source}`, icon: SOURCE_ICONS[source] };
   }
   if (movement.direction === 'DEBIT') {
-    const domain =
-      movement.domain === 'agent' && movement.kind !== 'NOTEBOOK_CONSUMPTION'
-        ? null
-        : movement.domain;
-    return creditUsageLabel(domain);
+    const { kind, domain } = movement;
+    if (kind && Object.hasOwn(DEBIT_USAGE_BY_KIND, kind)) {
+      const usage = DEBIT_USAGE_BY_KIND[kind];
+      const group = audience === 'teacher' ? 'teacherUsage' : 'usage';
+      return { key: `${PREFIX}.${group}.${usage.domain}`, icon: usage.icon };
+    }
+    return usageLabelByDomain(domain, DEBIT_DOMAIN_ICONS);
   }
   if (movement.direction === 'CREDIT') return { key: `${PREFIX}.received`, icon: 'plus' };
   return { key: `${PREFIX}.other`, icon: 'scroll' };
 }
 
 /**
- * Name of an AI feature that used credits, as the movements and the student's chart say it.
+ * Name of a category in the student's usage chart.
  *
  * @param domain the AI domain the service recorded (`tutor`, `assistant`...), if any.
  * @returns its translation key and icon; an unknown or missing domain is "Uso de IA".
  */
 export function creditUsageLabel(domain: string | null | undefined): CreditMovementLabel {
-  return domain && Object.hasOwn(USAGE_ICONS, domain)
-    ? { key: `${PREFIX}.usage.${domain}`, icon: USAGE_ICONS[domain] }
+  return usageLabelByDomain(domain, USAGE_CATEGORY_ICONS);
+}
+
+function usageLabelByDomain(
+  domain: string | null | undefined,
+  icons: Readonly<Record<string, GenericIconName>>,
+): CreditMovementLabel {
+  return domain && Object.hasOwn(icons, domain)
+    ? { key: `${PREFIX}.usage.${domain}`, icon: icons[domain] }
     : { key: `${PREFIX}.usage.other`, icon: 'bot' };
 }

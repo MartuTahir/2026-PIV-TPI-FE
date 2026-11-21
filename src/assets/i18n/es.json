@@ -39823,6 +39823,9 @@
         "agent": "Mi cuaderno",
         "other": "Uso de IA"
       },
+      "teacherUsage": {
+        "agent": "Cuaderno"
+      },
       "received": "Créditos recibidos",
       "other": "Movimiento",
       "today": "Hoy",

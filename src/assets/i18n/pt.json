@@ -39960,6 +39960,9 @@
         "agent": "Meu caderno",
         "other": "Uso de IA"
       },
+      "teacherUsage": {
+        "agent": "Caderno"
+      },
       "received": "Créditos recebidos",
       "other": "Movimento",
       "today": "Hoje",
