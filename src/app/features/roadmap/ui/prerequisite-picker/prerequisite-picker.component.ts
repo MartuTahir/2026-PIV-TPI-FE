@@ -305,6 +305,10 @@ export interface PrerequisiteRow {
     /* One line of the tree, indented by its nesting: a node or a subsection hangs from its unit. */
     .row {
       --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
+      --mark-start: 0px;
+      --mark-underline: transparent;
+      --mark-bar: transparent;
+      --mark-tint: transparent;
       --depth-hue: var(--tpi-primary);
       --depth-strength: 4%;
       --row-bg: color-mix(
@@ -321,15 +325,22 @@ export interface PrerequisiteRow {
       min-width: 0;
       padding-inline-start: var(--row-indent);
       border: 0;
-      border-block-end: 2px solid transparent;
       border-radius: 0;
-      background: var(--row-bg);
+      background:
+        linear-gradient(var(--mark-underline), var(--mark-underline)) no-repeat left
+          var(--mark-start) bottom / calc(100% - var(--mark-start)) 2px,
+        linear-gradient(var(--mark-bar), var(--mark-bar)) no-repeat left var(--mark-start) top / 3px
+          100%,
+        linear-gradient(var(--mark-tint), var(--mark-tint)) no-repeat left var(--mark-start) top /
+          calc(100% - var(--mark-start)) 100%,
+        var(--row-bg);
       text-align: start;
       white-space: normal;
-      transition:
-        background-color var(--duration-fast) ease,
-        border-color var(--duration-fast) ease,
-        box-shadow var(--duration-fast) ease;
+    }
+    .row.nested {
+      --mark-start: calc(
+        var(--space-2) + var(--space-1) + var(--space-4) * (var(--row-depth, 1) - 1)
+      );
     }
     .row[data-depth='1'],
     .row[data-depth='3'] {
@@ -343,28 +354,35 @@ export interface PrerequisiteRow {
       position: absolute;
       z-index: 1;
       inset-block-start: calc(-1 * var(--tree-row-gap));
-      inset-block-end: -2px;
+      inset-block-end: 0;
       inset-inline-start: calc(var(--space-2) + var(--space-1));
       width: calc(var(--space-4) * var(--row-depth, 1));
       background-image:
+        linear-gradient(var(--mark-bar), var(--mark-bar)),
         linear-gradient(var(--guide-level-1), var(--guide-level-1)),
         linear-gradient(var(--guide-level-2), var(--guide-level-2)),
         linear-gradient(var(--guide-level-3), var(--guide-level-3)),
         linear-gradient(var(--guide-level-4), var(--guide-level-4));
       background-repeat: no-repeat;
       background-position:
+        calc(var(--space-4) * (var(--row-depth, 1) - 1)) var(--tree-row-gap),
         0 0,
         var(--space-4) 0,
         calc(var(--space-4) * 2) 0,
         calc(var(--space-4) * 3) 0;
-      background-size: 2px 100%;
+      background-size:
+        3px calc(100% - var(--tree-row-gap)),
+        2px 100%,
+        2px 100%,
+        2px 100%,
+        2px 100%;
       pointer-events: none;
     }
     /* A unit or a subsection reads as a header: heavier text, a slightly stronger depth tint and
        the line that closes it, so it never looks like one more node. */
     .section-row {
       --depth-strength: 9%;
-      border-block-end-color: var(--tpi-border);
+      --mark-underline: var(--tpi-border);
       font-weight: 700;
     }
     .section-row:not(.nested):not(:first-child) {
@@ -434,13 +452,13 @@ export interface PrerequisiteRow {
     .node-row {
       height: auto;
     }
-    /* Full-row hover in tree mode: covers the entire row width (including fold arrow and indent)
-       with a 2px accent bottom border, an inline-start accent bar and a subtle background tint. */
+    /* Hover and picked marks start at --mark-start (the row's own deepest indent guide, or 0 at
+       depth 0), so they never cross or cover outer ancestor guide lines. */
     .tree:not(.cards) .row:not(.blocked):not(.static):hover,
     .tree:not(.cards) .row:not(.blocked):has(.row-body:not(:disabled):hover) {
-      border-block-end-color: var(--border-highlight);
-      background: color-mix(in srgb, var(--border-highlight) 8%, var(--row-bg));
-      box-shadow: inset 3px 0 0 var(--border-highlight);
+      --mark-underline: var(--border-highlight);
+      --mark-bar: var(--border-highlight);
+      --mark-tint: color-mix(in srgb, var(--border-highlight) 8%, transparent);
     }
     .tree:not(.cards) .row-body:focus-visible,
     .tree:not(.cards) .node-row:focus-visible,
@@ -456,32 +474,33 @@ export interface PrerequisiteRow {
     }
     .tree:not(.cards) .row.blocked,
     .tree:not(.cards) .row.blocked:hover {
-      background: color-mix(in srgb, var(--row-bg) 75%, var(--tpi-surface-subtle));
+      --row-bg: color-mix(
+        in srgb,
+        var(--depth-hue) calc(var(--depth-strength) + var(--row-depth, 0) * 2%),
+        var(--tpi-surface-subtle)
+      );
       color: var(--tpi-text-secondary);
-      box-shadow: none;
     }
     .tree:not(.cards) .row.blocked .row-name {
       color: var(--tpi-text-secondary);
       font-weight: 500;
     }
-    /* The pick reads like the graph's: the accent ring, the number and the tick, never colour
-       only. */
+    /* The pick reads like the graph's: the accent bar/underline, the number and the tick, never
+       colour only. */
     .row.picked {
-      border-block-end-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 14%, var(--row-bg));
-      box-shadow: inset 3px 0 0 var(--tpi-warning);
+      --mark-underline: var(--tpi-warning);
+      --mark-bar: var(--tpi-warning);
+      --mark-tint: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
     }
     .tree:not(.cards) .row.picked:not(.blocked):not(.static):hover,
     .tree:not(.cards) .row.picked:not(.blocked):has(.row-body:not(:disabled):hover) {
-      border-block-end-color: var(--border-highlight);
-      background: color-mix(
+      --mark-underline: var(--border-highlight);
+      --mark-bar: var(--border-highlight);
+      --mark-tint: color-mix(
         in srgb,
         var(--border-highlight) 8%,
-        color-mix(in srgb, var(--tpi-warning) 14%, var(--row-bg))
+        color-mix(in srgb, var(--tpi-warning) 14%, transparent)
       );
-      box-shadow:
-        inset 3px 0 0 var(--border-highlight),
-        inset 0 0 0 1px var(--tpi-warning);
     }
     .order {
       display: inline-grid;
