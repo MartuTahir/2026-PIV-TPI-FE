@@ -41,12 +41,13 @@
     </nav>
   }
 
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
+  <!-- While it loads, the placeholder draws the strip and the card of the form. -->
+  @if (loading()) {
+    <app-form-steps-skeleton actions [count]="2" />
+  }
+  @if (loading()) {
+    <app-form-skeleton layout="form" showActions [label]="'challengeNodeCreate.loading' | t" />
+  } @else {
     @if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>

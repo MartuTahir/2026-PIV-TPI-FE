@@ -20,11 +20,7 @@
 <ng-template #body>
   <div class="page">
     @if (resource.isLoading() || loadingEdited()) {
-      <generic-page-loading
-        [level]="3"
-        [title]="'courses.repositorySelection.loading' | t"
-        [loading]="true"
-      />
+      <app-form-skeleton layout="source" [label]="'courses.repositorySelection.loading' | t" />
     } @else if (resource.error()) {
       <generic-callout tone="danger" [title]="'courses.repositorySelection.loadErrorTitle' | t">
         <p>{{ 'courses.repositorySelection.loadErrorBody' | t }}</p>

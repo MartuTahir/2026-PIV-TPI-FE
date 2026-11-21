@@ -13,11 +13,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericStepper,
   GenericStep,
 } from '@2026-p4-fe/ui';
@@ -67,6 +69,7 @@ import { ChestResponse } from '../../data-access/chest.models';
 import { OfferPicker } from '../../data-access/offer-picker';
 import { publicationState } from '../../data-access/offer-publication';
 import { toCatalogOfferView } from '../catalog-offer/catalog-offer-view';
+import { chestPrizeCountText } from '../../data-access/chest-count.text';
 import { ChestPreviewComponent } from './chest-preview/chest-preview.component';
 import { ChestStepDataComponent } from './steps/chest-step-data/chest-step-data.component';
 import {
@@ -110,7 +113,9 @@ const ACTION_KEYS: Readonly<Record<ChestEditorAction, { idle: string; busy: stri
   imports: [
     GenericButton,
     GenericCard,
+    GenericDisclosure,
     GenericStepper,
+    NgTemplateOutlet,
     ChestPreviewComponent,
     ChestStepDataComponent,
     ChestStepPrizesComponent,
@@ -146,6 +151,36 @@ export class ChestEditorComponent {
   readonly saveError = input<ChestEditorSaveError | null>(null);
   /** The chest was read again after a conflict, so the changes of the professor are gone. */
   readonly reloaded = input(false);
+
+  /**
+   * `steps` is the four-step wizard; `single` puts the sections on one screen, for the side panel:
+   * the data, then the prizes and the rarities folded under their own summary, the warnings and
+   * the preview, with the actions of the status always in view.
+   */
+  readonly layout = input<'steps' | 'single'>('steps');
+  readonly single = computed(() => this.layout() === 'single');
+
+  /** The folded sections of the single layout; a section with something to fix opens. */
+  readonly prizesOpen = signal(false);
+  readonly raritiesOpen = signal(false);
+  readonly previewOpen = signal(false);
+
+  readonly prizesSummary = computed(() => {
+    this.i18n.lang();
+    const count = this.value().prizes.length;
+    return count === 0
+      ? this.i18n.t('marketplace.chests.editor.noPrizesYet')
+      : chestPrizeCountText(count, this.i18n);
+  });
+
+  readonly raritiesSummary = computed(() => {
+    this.i18n.lang();
+    const groups = this.raritiesView().summary?.groups.length ?? 0;
+    if (groups === 0) return '';
+    return groups === 1
+      ? this.i18n.t('marketplace.chests.manage.detail.groups.raritiesOne')
+      : this.i18n.t('marketplace.chests.manage.detail.groups.raritiesMany', { count: groups });
+  });
 
   readonly cancelled = output<void>();
 
@@ -336,6 +371,7 @@ export class ChestEditorComponent {
       const target = Math.min(...fields.map(chestEditorFieldStep));
       untracked(() => {
         this.step.set(target);
+        this.revealSingle(target);
         this.focusStep();
       });
     });
@@ -359,14 +395,16 @@ export class ChestEditorComponent {
 
   /**
    * Runs an action of the review step. Every step is checked first, and the first invalid one
-   * opens. Publishing does not ask again here: the professor already went through the review step,
-   * and only the card and the row of the chest list confirm it (CA2, US-14145 #14228).
+   * opens. Publishing does not ask again here: the stepped editor already had a review step, the
+   * single layout (the side panel) publishes with one click from its footer, and only the card
+   * and the row of the chest list confirm it (CA2, US-14145 #14228).
    */
   act(action: ChestEditorAction): void {
     if (this.isBusy()) return;
     for (let index = 0; index < REVIEW_STEP; index++) {
       if (!this.canLeave(index)) {
         this.step.set(index);
+        this.revealSingle(index);
         this.focusStep();
         return;
       }
@@ -530,9 +568,22 @@ export class ChestEditorComponent {
     return true;
   }
 
+  /** In the single layout the section that holds the problem opens. */
+  private revealSingle(index: number): void {
+    if (!this.single()) return;
+    if (index === PRIZES_STEP) this.prizesOpen.set(true);
+    if (index === RARITIES_STEP) this.raritiesOpen.set(true);
+  }
+
   private focusStep(): void {
     afterNextRender(
       () => {
+        if (this.single()) {
+          this.host.nativeElement
+            .querySelector<HTMLElement>('[aria-invalid="true"], [data-step-error]')
+            ?.focus();
+          return;
+        }
         const pane = this.host.nativeElement.querySelector<HTMLElement>('.pane');
         const target =
           pane?.querySelector<HTMLElement>('[aria-invalid="true"], [data-step-error]') ?? pane;

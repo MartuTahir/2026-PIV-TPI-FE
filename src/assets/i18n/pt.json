@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver na fila de revisão",
+    "reviewSession": {
+      "label": "Sessão de revisão no aplicativo de desktop",
+      "expires": "Revisão aberta · vence em {{ time }}",
+      "warning": "A revisão vence em {{ minutes }} min. Abra o pacote de entrega para estendê-la.",
+      "extend": "Estender 1 h",
+      "extended": "Revisão estendida.",
+      "extendAction": "estender a revisão",
+      "extendErrorTitle": "Não foi possível estender a revisão",
+      "extendFailed": "A revisão continua com o tempo que restava. Tente novamente na barra da sessão.",
+      "max": "Máximo atingido",
+      "warningNoExtend": "A revisão vence em {{ minutes }} min e não pode mais ser estendida."
+    },
     "reviews": {
       "failed": "Não foi possível carregar a revisão publicada",
       "failedBody": "A nota e o resultado continuam disponíveis. Tente novamente em instantes."
@@ -2386,11 +2398,7 @@
       "title": "Pacote de entrega",
       "commit": "Commit da entrega",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Testes",
       "testsSummary": "{{ passed }} de {{ total }} testes",
-      "failed": "Reprovados",
-      "skipped": "Ignorados",
-      "testsNote": "Mostramos só o resumo que a entrega informa: os testes não são executados daqui.",
       "summaryFallback": "Detalhes da entrega congelada",
       "desktopSummary": "Revisão no app de desktop",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Revisão no app de desktop",
         "action": "Ver no app de desktop",
         "actionHint": "Abre a entrega no app de desktop com um código de uso único. A revisão não abre no navegador.",
-        "entryHint": "Abra esta entrega no app de desktop com um código de revisão e o comando para iniciar o modo de revisão.",
         "actionInSentence": "Abrir a revisão",
         "preparing": "Preparando a revisão...",
         "preparingHint": "Estamos gerando o código para abrir a entrega no modo de revisão do app.",
-        "readyBody": "Tentamos abrir o app de desktop. Se não abriu, use “Abrir Desktop” com o código ou execute o comando abaixo.",
+        "readyBody": "Abrimos o app com o link. Se não abriu, execute o comando abaixo: ele vai pedir o código e o ticket.",
         "codeLabel": "Código de revisão",
         "copy": "Copiar o código",
         "copied": "Código copiado",
@@ -2417,14 +2424,15 @@
         "open": "Abrir Desktop",
         "download": "Baixar a entrega",
         "helpTitle": "Comando para iniciar o app",
-        "helpHint": "Execute o comando do seu sistema: ele baixa o app Desktop e abre esta revisão com o código já carregado.",
+        "helpHint": "Execute o comando do seu sistema: baixa o app Desktop e abre esta revisão. Ele pede o código acima e o ticket abaixo.",
         "helpUnavailable": "O iniciador do app ainda não foi publicado. Enquanto isso, você pode revisar a entrega neste painel.",
         "regenerate": "Gerar outro código",
         "expiredTitle": "O código expirou",
         "expiredBody": "Gere outro código para abrir a revisão de novo.",
         "errorTitle": "Não foi possível preparar a revisão",
         "announcementReady": "Código de revisão pronto.",
-        "announcementExpired": "O código de revisão expirou."
+        "announcementExpired": "O código de revisão expirou.",
+        "ticketLabel": "Ticket de revisão"
       },
       "errors": {
         "generic": "Tente de novo em alguns minutos."
@@ -8007,7 +8015,7 @@
       "panel": {
         "title": "Adicionar perguntas",
         "subtitle": "Some quantas quiser e adicione-as juntas ao desafio.",
-        "close": "Fechar o painel de perguntas",
+        "back": "Voltar às perguntas",
         "tabsLabel": "Como adicionar perguntas",
         "picked": "Escolhidas ({{ count }})",
         "pickedNone": "Nenhuma ainda",
@@ -8026,7 +8034,7 @@
         "type": "Tipo de pergunta",
         "typesHint": "{{ count }} tipos: {{ some }} e mais.",
         "writeHint": "Entra na lista e o formulário fica vazio.",
-        "written": "Adicionada às escolhidas. O formulário ficou vazio para a próxima.",
+        "written": "Adicionada ao desafio. O formulário ficou vazio para a próxima.",
         "addQuestion": "Adicionar esta pergunta",
         "selectAll": "Selecionar todas",
         "bankTotal": "{{ count }} perguntas no banco",
@@ -8730,6 +8738,8 @@
       "insufficientBalance": "Saldo insuficiente",
       "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Editar {{ name }}",
+      "moreActionsAria": "Mais ações de {{ name }}",
+      "stockSalesTerm": "Estoque e vendas",
       "lackOne": "Você precisa de",
       "lackMany": "Você precisa de",
       "coinOne": "moeda",
@@ -8783,6 +8793,19 @@
       "showLess": "Mostrar menos"
     },
     "offerForm": {
+      "changeType": "Mudar tipo",
+      "typeInfo": "Mais informações",
+      "advanced": {
+        "title": "Mais opções",
+        "optional": "Opcional",
+        "descriptionYes": "Com descrição",
+        "descriptionNo": "Sem descrição",
+        "expiryNone": "Sem vencimento",
+        "expiryOn": "Com vencimento",
+        "stateActive": "Publicada ativa",
+        "statePaused": "Salva pausada",
+        "previewTitle": "Como seus alunos veem"
+      },
       "applicable": {
         "ALL": "Todos os desafios",
         "THEORETICAL_ONLY": "Apenas teóricos",
@@ -9148,9 +9171,16 @@
       "loadingOffers": "Carregando ofertas...",
       "loadFailedTitle": "Não foi possível carregar o catálogo",
       "retry": "Tentar novamente",
-      "emptyTitle": "Esta vitrine está vazia.",
-      "emptyDescription": "Seus alunos ainda não têm nada para comprar.",
-      "publishFirst": "Publicar a primeira oferta",
+      "emptyTitle": "Você ainda não publicou nada na loja",
+      "emptyDescription": "O que você publicar vai aparecer aqui e seus alunos vão ver na loja do curso.",
+      "publishFirst": "Publicar na loja",
+      "emptyStartWith": "Ou comece por um tipo:",
+      "startItem": "Item à venda",
+      "startChest": "Baú",
+      "startAuction": "Leilão",
+      "startGoal": "Meta do curso",
+      "publishStoreTitle": "Publicar na loja",
+      "publishKindAria": "O que você quer publicar?",
       "statOffers": "Ofertas",
       "statActive": "Ativo",
       "statSold": "Unidades vendidas",
@@ -9986,6 +10016,18 @@
             "fromTemplate": "Monte um item novo só para esta meta, sem publicá-lo na loja."
           },
           "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
+          "rewardPreviewTitle": "Cartão da recompensa",
+          "onlyThisGoal": "só para esta meta",
+          "itemNotBuilt": "Você ainda não montou o item.",
+          "editItem": "Editar item",
+          "buildItem": "Montar item",
+          "studentView": "Como seus alunos veem",
+          "studentViewReward": "Recompensa: {{ name }}",
+          "studentViewProgress": "0 de {{ target }} moedas · encerra em {{ closes }}",
+          "backToGoal": "Voltar à meta",
+          "back": "Voltar",
+          "useItem": "Pronto, usar este item",
+          "imageAuto": "É escolhida pelo item. Os alunos a veem na meta.",
           "onFailureRefundShort": "Reembolso total",
           "onFailureForfeitShort": "Reter moedas"
         },
@@ -10296,8 +10338,21 @@
         "typeLabel": "Tipo",
         "statusLabel": "Estado",
         "sortLabel": "Classificar ofertas",
+        "sortGroupLabel": "Ordenar por",
         "publish": "Publicar item",
         "noMatchHint": "Experimente outro tipo ou estado ou limpe os filtros.",
+        "overview": {
+          "label": "Resumo da loja",
+          "publishedLabel": "Publicado agora",
+          "pausedOne": "{{ count }} pausado",
+          "pausedMany": "{{ count }} pausados",
+          "pausedNone": "Nenhum pausado",
+          "purchasesLabel": "Compras esta semana",
+          "purchasesHint": "{{ amount }} moedas",
+          "goalLabel": "Meta do curso",
+          "goalNone": "Sem meta ativa",
+          "goalHint": "{{ confirmed }} de {{ target }} moedas"
+        },
         "backToSection": "Voltar ao catálogo",
         "type": {
           "all": "Tudo",
@@ -10588,6 +10643,7 @@
           "launchDraft": "Salvar como rascunho",
           "launchDraftDescription": "Fica editável e os alunos não a veem.",
           "launchScheduled": "Agendar a abertura",
+          "howBidTitle": "Como se dá lance",
           "launchScheduledDescription": "Abre sozinha na data que você escolher.",
           "launchOpen": "Abrir agora",
           "launchOpenDescription": "Ele começa assim que você confirma e não pode mais ser editado.",
@@ -10983,6 +11039,7 @@
         "subtitleCreate": "Configure um baú com prêmios do catálogo e suas probabilidades.",
         "subtitleEdit": "Modifique a configuração do baú.",
         "cancel": "Cancelar",
+        "noPrizesYet": "Ainda sem prêmios",
         "next": "Próximo: {{ step }}",
         "back": "Voltar para {{ step }}",
         "steps": {
@@ -12585,8 +12642,6 @@
       "failedTitle": "Não foi possível criar o questionário",
       "back": "Voltar ao pedido",
       "reviewDraft": "Revisar o rascunho",
-      "historyLink": "Ver seus pedidos no gerador",
-      "historyLinkNewTab": "(abre em outra aba)",
       "errors": {
         "nothing": "O gerador não conseguiu escrever nenhuma pergunta com esse material. Tente outro material ou revise o pedido no gerador.",
         "importAll": "Nenhuma das perguntas pôde ser salva no banco do curso. Revise o rascunho e importe-as a partir de lá."
@@ -12808,6 +12863,7 @@
         "edit": "Editar",
         "RANDOM": "Aleatório",
         "EASY": "Fácil",
+        "MEDIUM": "Média",
         "HARD": "Difícil",
         "CUSTOM": "Personalizado"
       },
@@ -28521,29 +28577,21 @@
       "SINGLE": {
         "label": "Uma correta",
         "help": "O aluno escolhe uma única opção: se for a correta, soma o que a pergunta vale; se não, 0 (ou subtrai o que vale, se você marcar a caixa).",
-        "penalty": "Se escolher uma incorreta, subtrai o que a pergunta vale (ex.: vale 2 pontos → −2)",
-        "penaltyShort": "Descontar pontos se responder errado",
         "rule": "O aluno escolhe uma opção. Se acertar, soma a pontuação da pergunta."
       },
       "WEIGHTED": {
-        "label": "Pesos por opção",
+        "label": "Várias corretas",
         "help": "O aluno marca várias e somam-se os pesos do que marcar: as corretas somam 100% e as incorretas podem descontar, sem que a pergunta fique abaixo de 0. Se você escrever o peso de uma correta, ele fica fixo e as demais dividem o resto; «Distribuir» volta a dividir de forma igual.",
-        "penalty": "Permitir que subtraia até o que a pergunta vale (ex.: vale 2 pontos → até −2)",
-        "penaltyShort": "Descontar pontos se responder errado",
         "rule": "Cada opção vale uma porcentagem. As corretas têm de somar 100 %; as incorretas podem descontar."
       },
       "ALL_OR_NOTHING": {
         "label": "Tudo ou nada",
         "help": "Só soma se marcar exatamente todas as corretas. Ex. com 3 corretas: marca 2 certas → 0; marca as 3 → tudo; marca uma incorreta → 0 (ou subtrai o que vale, se você marcar a caixa).",
-        "penalty": "Se marcar uma incorreta, subtrai o que a pergunta vale (ex.: vale 2 pontos → −2)",
-        "penaltyShort": "Descontar pontos se responder errado",
         "rule": "Só soma se marcar exatamente todas as corretas. Uma incorreta anula a pergunta."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, uma incorreta anula",
         "help": "Cada correta marcada soma sua parte. Ex.: com 3 corretas, marcar 2 certas → 2/3 da pontuação; marcar uma incorreta → 0 (ou subtrai o que vale, se você marcar a caixa).",
-        "penalty": "Se marcar uma incorreta, subtrai o que a pergunta vale (ex.: vale 2 pontos → −2)",
-        "penaltyShort": "Descontar pontos se responder errado",
         "rule": "Cada correta marcada soma a sua parte. Uma incorreta anula a pergunta."
       }
     },
@@ -28633,8 +28681,8 @@
     "markCorrectShort": "Marcar como correta",
     "kind": {
       "SINGLE": "Uma só correta",
-      "MULTIPLE": "Várias corretas",
-      "WEIGHTED": "Pontuação por opção"
+      "MULTIPLE": "Várias corretas (modo anterior)",
+      "WEIGHTED": "Várias corretas"
     },
     "partialLabel": "Dar pontuação parcial para cada acerto",
     "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta.",
@@ -29202,6 +29250,31 @@
       "gradeLabel": "Nota",
       "studentSees": "O aluno vê",
       "feedbackLabel": "Devolutiva"
+    },
+    "keyTerms": {
+      "open": "Ajustar termos-chave",
+      "loading": "Carregando os termos-chave…",
+      "ownHint": "São os termos que você salvou para esta pergunta. Valem para todas as respostas e ficam no banco.",
+      "suggestedHint": "São os termos que a correção usou. Remova os que não importam, adicione os que faltam e seus sinônimos: valem para todas as respostas desta pergunta.",
+      "empty": "Não há termos. Adicione os que a resposta precisa nomear.",
+      "listLabel": "Termos-chave",
+      "synonymsLabel": "Sinônimos de {{ term }}",
+      "remove": "Remover",
+      "removeTermLabel": "Remover o termo {{ term }}",
+      "removeSynonymLabel": "Remover o sinônimo {{ synonym }} de {{ term }}",
+      "synonymLabel": "Sinônimo de {{ term }}",
+      "synonymPlaceholder": "Outra palavra que conta igual",
+      "addSynonym": "Adicionar sinônimo",
+      "termLabel": "Novo termo",
+      "termPlaceholder": "Ex.: interceptor",
+      "addTerm": "Adicionar termo",
+      "limit": "Você chegou ao máximo de 50 termos.",
+      "errorTitle": "Não foi possível salvar os termos",
+      "apply": "Aplicar a todas as respostas",
+      "cancel": "Cancelar",
+      "readError": "Não foi possível ler os termos salvos. Você pode editar os da correção.",
+      "saveError": "Verifique a conexão e tente novamente.",
+      "saved": "Termos salvos. {{ count }} respostas pendentes são corrigidas de novo com eles."
     }
   },
   "roscoCreator": {
@@ -32284,6 +32357,51 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "countFilteredOne": "{{ n }} pergunta com estes filtros",
     "countFilteredMany": "{{ n }} perguntas com estes filtros",
+    "bulk": {
+      "region": "Ações sobre as perguntas selecionadas",
+      "countOne": "1 selecionada",
+      "countMany": "{{ n }} selecionadas",
+      "clear": "Limpar seleção",
+      "selectMatching": "Selecionar as {{ n }} que correspondem ao filtro",
+      "selectWhole": "Selecionar as {{ n }} do banco",
+      "capNotice": "Foram selecionadas as primeiras {{ max }} de {{ total }}. Faça o resto em outro lote.",
+      "actions": "Ações",
+      "addToCategory": "Adicionar à categoria",
+      "removeFromCategory": "Remover da categoria",
+      "delete": "Excluir",
+      "progress": "{{ done }} de {{ total }}",
+      "selectAllRows": "Selecionar todas as perguntas desta página",
+      "selectRow": "Selecionar: {{ statement }}",
+      "drawer": {
+        "label": "Categoria",
+        "search": "Procure uma categoria",
+        "listLabel": "Categorias",
+        "empty": "Nenhuma categoria corresponde",
+        "have": "{{ n }} têm",
+        "add": "Adicionar",
+        "remove": "Remover",
+        "cancel": "Cancelar",
+        "close": "Fechar"
+      },
+      "deleteTitle": "Excluir as perguntas selecionadas",
+      "deleteMessage": "As perguntas selecionadas ({{ n }}) serão excluídas do banco.",
+      "deleteUsedNote": "{{ used }} delas estão em uso: os questionários que já as usam mantêm a sua cópia.",
+      "deleteConfirm": "Excluir",
+      "doneAdd": "Adicionadas a «{{ category }}»: {{ ok }}.",
+      "doneRemove": "Removidas de «{{ category }}»: {{ ok }}.",
+      "doneDelete": "Excluídas: {{ ok }}.",
+      "failedTitle": "{{ ok }} concluídas, {{ failed }} falharam",
+      "failedHint": "Continuam selecionadas para você tentar de novo.",
+      "failedReason": "{{ n }} · {{ reason }}",
+      "dismiss": "Fechar aviso",
+      "matchingFailed": "Não foi possível carregar a lista completa. Tente de novo.",
+      "reason": {
+        "gone": "já não existem ou não são suas",
+        "copy": "são cópias de um questionário",
+        "limit": "excedem o máximo de {{ max }} categorias por pergunta",
+        "generic": "ocorreu um erro inesperado"
+      }
+    },
     "createdNotice": {
       "message": "A pergunta foi criada em {{ where }}, mas os filtros atuais não a mostram.",
       "show": "Ver",
@@ -39981,7 +40099,11 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Agente de código",
+        "agent": "Meu caderno",
         "other": "Uso de IA"
+      },
+      "teacherUsage": {
+        "agent": "Caderno"
       },
       "received": "Créditos recebidos",
       "other": "Movimento",
@@ -47272,7 +47394,8 @@
       "warning": {
         "title": "Neste modo, se a chave do aluno falhar, não há IA.",
         "body": "O assistente não responde com a sua chave nem com a da organização: o aluno segue o desafio sem ajuda até corrigir a chave."
-      }
+      },
+      "liveNotice": "Passar para «Responder com a minha chave ou a da organização» vale a partir da próxima mensagem, também em práticas já iniciadas. Passar para «Não responder» vale apenas para práticas novas."
     },
     "notice": {
       "agentOff": {
@@ -47408,11 +47531,12 @@
         "OWNER_VISIBLE_POSSIBLE": "O que recebe pode ficar visível para o dono da conta, por exemplo no histórico.",
         "UNKNOWN": "Não sabemos como retém."
       },
-      "accept": "Aceito que este modelo receba o código e as perguntas dos alunos.",
+      "accept": "Aceito a retenção e habilito o modelo",
       "acceptedByAdmin": "O administrador da organização aceitou."
     },
     "probe": {
       "legend": "Como verificamos se a chave do aluno funciona",
+      "needsEnabled": "Habilite o modelo para escolher como ele é testado.",
       "models": {
         "label": "Pedir a lista de modelos (grátis)",
         "hint": "Com a chave do aluno perguntamos ao provedor quais modelos pode usar. Não gasta nada."
@@ -47421,6 +47545,11 @@
         "label": "Enviar uma mensagem de teste (custo mínimo)",
         "hint": "Enviamos a este modelo uma mensagem de uma palavra e vemos se responde. Para provedores que não listam os modelos; gasta uma fração de centavo da chave do aluno."
       }
+    },
+    "stale": {
+      "title": "Modelos desabilitados pela organização",
+      "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo.",
+      "remove": "Remover do curso"
     },
     "drawer": {
       "subtitle": "Detalhes do modelo",

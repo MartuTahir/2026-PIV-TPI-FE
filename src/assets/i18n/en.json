@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "See in the review queue",
+    "reviewSession": {
+      "label": "Desktop app review session",
+      "expires": "Review open · expires in {{ time }}",
+      "warning": "The review expires in {{ minutes }} min. Open the delivery package to extend it.",
+      "extend": "Extend 1 h",
+      "extended": "Review extended.",
+      "extendAction": "extend the review",
+      "extendErrorTitle": "We could not extend the review",
+      "extendFailed": "The review keeps the time it had left. Try again from the session bar.",
+      "max": "Maximum reached",
+      "warningNoExtend": "The review expires in {{ minutes }} min and can no longer be extended."
+    },
     "reviews": {
       "failed": "We could not load the published review",
       "failedBody": "The grade and result are still available. Try again in a moment."
@@ -2386,11 +2398,7 @@
       "title": "Delivery package",
       "commit": "Submission commit",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Tests",
       "testsSummary": "{{ passed }} of {{ total }} tests",
-      "failed": "Failed",
-      "skipped": "Skipped",
-      "testsNote": "Only the summary the submission reports is shown: the tests are not run from here.",
       "summaryFallback": "Frozen submission details",
       "desktopSummary": "Review in the desktop app",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Review in the desktop app",
         "action": "View in the desktop app",
         "actionHint": "Opens the submission in the desktop app with a one-time code. The review never opens in the browser.",
-        "entryHint": "Open this submission in the desktop app with a review code and the command to start reviewer mode.",
         "actionInSentence": "Open the review",
         "preparing": "Preparing the review...",
         "preparingHint": "We are generating the code that opens the submission in the app's reviewer mode.",
-        "readyBody": "We tried to open the desktop app. If it did not open, use “Open Desktop” with the code or run the command below.",
+        "readyBody": "We opened the app with the link. If it did not open, run the command below: it will ask for the code and the ticket.",
         "codeLabel": "Review code",
         "copy": "Copy the code",
         "copied": "Code copied",
@@ -2417,14 +2424,15 @@
         "open": "Open Desktop",
         "download": "Download the submission",
         "helpTitle": "Command to start the app",
-        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review with the code already loaded.",
+        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review. It asks for the code above and the ticket below.",
         "helpUnavailable": "The app launcher is not published yet. You can still review the submission from this panel.",
         "regenerate": "Generate another code",
         "expiredTitle": "The code expired",
         "expiredBody": "Generate another code to open the review again.",
         "errorTitle": "We couldn't prepare the review",
         "announcementReady": "Review code ready.",
-        "announcementExpired": "The review code expired."
+        "announcementExpired": "The review code expired.",
+        "ticketLabel": "Review ticket"
       },
       "errors": {
         "generic": "Try again in a few minutes."
@@ -8007,7 +8015,7 @@
       "panel": {
         "title": "Add questions",
         "subtitle": "Pick as many as you want and add them to the challenge together.",
-        "close": "Close the questions panel",
+        "back": "Back to questions",
         "tabsLabel": "How to add questions",
         "picked": "Picked ({{ count }})",
         "pickedNone": "None yet",
@@ -8026,7 +8034,7 @@
         "type": "Question type",
         "typesHint": "{{ count }} types: {{ some }} and more.",
         "writeHint": "It joins the list and the form is cleared.",
-        "written": "Added to the picked ones. The form is clear for the next one.",
+        "written": "Added to the challenge. The form is clear for the next one.",
         "addQuestion": "Add this question",
         "selectAll": "Select all",
         "bankTotal": "{{ count }} questions in the bank",
@@ -8730,6 +8738,8 @@
       "insufficientBalance": "Not enough coins",
       "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Edit {{ name }}",
+      "moreActionsAria": "More actions for {{ name }}",
+      "stockSalesTerm": "Stock and sales",
       "lackOne": "You need",
       "lackMany": "You need",
       "coinOne": "more coin",
@@ -8783,6 +8793,19 @@
       "showLess": "Show less"
     },
     "offerForm": {
+      "changeType": "Change type",
+      "typeInfo": "More information",
+      "advanced": {
+        "title": "More options",
+        "optional": "Optional",
+        "descriptionYes": "With description",
+        "descriptionNo": "No description",
+        "expiryNone": "No expiry",
+        "expiryOn": "With expiry",
+        "stateActive": "Published active",
+        "statePaused": "Saved paused",
+        "previewTitle": "How your students see it"
+      },
       "applicable": {
         "ALL": "All challenges",
         "THEORETICAL_ONLY": "Theoretical only",
@@ -9148,9 +9171,16 @@
       "loadingOffers": "Loading offers...",
       "loadFailedTitle": "We could not load the catalog",
       "retry": "Retry",
-      "emptyTitle": "This storefront is empty.",
-      "emptyDescription": "Your students have nothing to buy yet.",
-      "publishFirst": "Publish the first offer",
+      "emptyTitle": "You have not published anything in the store yet",
+      "emptyDescription": "What you publish will show up here and your students will see it in the course store.",
+      "publishFirst": "Publish in the store",
+      "emptyStartWith": "Or start with a type:",
+      "startItem": "Item for sale",
+      "startChest": "Chest",
+      "startAuction": "Auction",
+      "startGoal": "Course goal",
+      "publishStoreTitle": "Publish in the store",
+      "publishKindAria": "What do you want to publish?",
       "statOffers": "Offers",
       "statActive": "Active",
       "statSold": "Units sold",
@@ -9986,6 +10016,18 @@
             "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
           },
           "previewEmpty": "Pick the reward item to see its card.",
+          "rewardPreviewTitle": "Reward card",
+          "onlyThisGoal": "only for this goal",
+          "itemNotBuilt": "You have not built the item yet.",
+          "editItem": "Edit item",
+          "buildItem": "Build item",
+          "studentView": "How your students see it",
+          "studentViewReward": "Reward: {{ name }}",
+          "studentViewProgress": "0 of {{ target }} coins · closes {{ closes }}",
+          "backToGoal": "Back to the goal",
+          "back": "Back",
+          "useItem": "Done, use this item",
+          "imageAuto": "It is picked from the item. Students see it on the goal.",
           "onFailureRefundShort": "Full refund",
           "onFailureForfeitShort": "Keep the coins"
         },
@@ -10296,8 +10338,21 @@
         "typeLabel": "Type",
         "statusLabel": "Status",
         "sortLabel": "Sort offers",
+        "sortGroupLabel": "Sort by",
         "publish": "Publish item",
         "noMatchHint": "Try another type or status, or clear the filters.",
+        "overview": {
+          "label": "Store summary",
+          "publishedLabel": "Published now",
+          "pausedOne": "{{ count }} paused",
+          "pausedMany": "{{ count }} paused",
+          "pausedNone": "None paused",
+          "purchasesLabel": "Purchases this week",
+          "purchasesHint": "{{ amount }} coins",
+          "goalLabel": "Course goal",
+          "goalNone": "No active goal",
+          "goalHint": "{{ confirmed }} of {{ target }} coins"
+        },
         "backToSection": "Back to catalog",
         "type": {
           "all": "All",
@@ -10588,6 +10643,7 @@
           "launchDraft": "Save as draft",
           "launchDraftDescription": "It stays editable and students do not see it.",
           "launchScheduled": "Schedule the opening",
+          "howBidTitle": "How bidding works",
           "launchScheduledDescription": "It opens by itself on the date you choose.",
           "launchOpen": "Open now",
           "launchOpenDescription": "It starts as soon as you confirm and can no longer be edited.",
@@ -10983,6 +11039,7 @@
         "subtitleCreate": "Configure a chest with catalog prizes and their probabilities.",
         "subtitleEdit": "Modify the chest configuration.",
         "cancel": "Cancel",
+        "noPrizesYet": "No prizes yet",
         "next": "Next: {{ step }}",
         "back": "Back to {{ step }}",
         "steps": {
@@ -12585,8 +12642,6 @@
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
-      "historyLink": "See your requests in the generator",
-      "historyLinkNewTab": "(opens in a new tab)",
       "errors": {
         "nothing": "The generator could not write any question from that material. Try other material or review the request in the generator.",
         "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
@@ -12808,6 +12863,7 @@
         "edit": "Edit",
         "RANDOM": "Random",
         "EASY": "Easy",
+        "MEDIUM": "Medium",
         "HARD": "Hard",
         "CUSTOM": "Custom"
       },
@@ -28522,29 +28578,21 @@
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
-        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "The student picks one option. If it is right, they earn the question's score."
       },
       "WEIGHTED": {
-        "label": "Weights per option",
+        "label": "Several correct",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest; «Split» shares them evenly again.",
-        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Each option is worth a percentage. The correct ones must add up to 100 %; the wrong ones can subtract."
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Scores only if the student ticks exactly all the correct ones. A wrong one cancels the question."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Each correct option ticked earns its share. A wrong one cancels the question."
       }
     },
@@ -28634,8 +28682,8 @@
     "markCorrectShort": "Mark correct",
     "kind": {
       "SINGLE": "One correct answer",
-      "MULTIPLE": "Several correct",
-      "WEIGHTED": "Score per option"
+      "MULTIPLE": "Several correct (previous mode)",
+      "WEIGHTED": "Several correct"
     },
     "partialLabel": "Give a partial score for each right answer",
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
@@ -29202,6 +29250,31 @@
       "gradeLabel": "Grade",
       "studentSees": "The student sees it",
       "feedbackLabel": "Feedback"
+    },
+    "keyTerms": {
+      "open": "Adjust key terms",
+      "loading": "Loading the key terms…",
+      "ownHint": "These are the terms you saved for this question. They apply to all its answers and stay in the bank.",
+      "suggestedHint": "These are the terms the correction used. Remove the ones that do not matter, add the missing ones and their synonyms: they apply to every answer to this question.",
+      "empty": "There are no terms. Add the ones the answer must name.",
+      "listLabel": "Key terms",
+      "synonymsLabel": "Synonyms of {{ term }}",
+      "remove": "Remove",
+      "removeTermLabel": "Remove the term {{ term }}",
+      "removeSynonymLabel": "Remove the synonym {{ synonym }} of {{ term }}",
+      "synonymLabel": "Synonym of {{ term }}",
+      "synonymPlaceholder": "Another word that counts the same",
+      "addSynonym": "Add synonym",
+      "termLabel": "New term",
+      "termPlaceholder": "E.g.: interceptor",
+      "addTerm": "Add term",
+      "limit": "You reached the maximum of 50 terms.",
+      "errorTitle": "The terms could not be saved",
+      "apply": "Apply to every answer",
+      "cancel": "Cancel",
+      "readError": "The saved terms could not be read. You can edit the ones of the correction.",
+      "saveError": "Check your connection and try again.",
+      "saved": "Terms saved. {{ count }} pending answers are corrected again with them."
     }
   },
   "roscoCreator": {
@@ -32284,6 +32357,51 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "countFilteredOne": "{{ n }} question with these filters",
     "countFilteredMany": "{{ n }} questions with these filters",
+    "bulk": {
+      "region": "Actions on the selected questions",
+      "countOne": "1 selected",
+      "countMany": "{{ n }} selected",
+      "clear": "Clear selection",
+      "selectMatching": "Select the {{ n }} that match the filter",
+      "selectWhole": "Select the {{ n }} in the bank",
+      "capNotice": "The first {{ max }} of {{ total }} were selected. Do the rest in another batch.",
+      "actions": "Actions",
+      "addToCategory": "Add to category",
+      "removeFromCategory": "Remove from category",
+      "delete": "Delete",
+      "progress": "{{ done }} of {{ total }}",
+      "selectAllRows": "Select all the questions of this page",
+      "selectRow": "Select: {{ statement }}",
+      "drawer": {
+        "label": "Category",
+        "search": "Search for a category",
+        "listLabel": "Categories",
+        "empty": "No category matches",
+        "have": "{{ n }} have it",
+        "add": "Add",
+        "remove": "Remove",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "deleteTitle": "Delete the selected questions",
+      "deleteMessage": "The selected questions ({{ n }}) will be deleted from the bank.",
+      "deleteUsedNote": "{{ used }} of them are in use: the quizzes that already use them keep their copy.",
+      "deleteConfirm": "Delete",
+      "doneAdd": "Added to \"{{ category }}\": {{ ok }}.",
+      "doneRemove": "Removed from \"{{ category }}\": {{ ok }}.",
+      "doneDelete": "Deleted: {{ ok }}.",
+      "failedTitle": "{{ ok }} done, {{ failed }} failed",
+      "failedHint": "They stay selected so you can try again.",
+      "failedReason": "{{ n }} · {{ reason }}",
+      "dismiss": "Dismiss notice",
+      "matchingFailed": "The full list could not be loaded. Try again.",
+      "reason": {
+        "gone": "no longer exist or are not yours",
+        "copy": "are copies of a quiz",
+        "limit": "exceed the limit of {{ max }} categories per question",
+        "generic": "an unexpected error happened"
+      }
+    },
     "createdNotice": {
       "message": "The question was created in {{ where }}, but the current filters hide it.",
       "show": "Show",
@@ -39844,7 +39962,11 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Code agent",
+        "agent": "My notebook",
         "other": "AI use"
+      },
+      "teacherUsage": {
+        "agent": "Notebook"
       },
       "received": "Credits received",
       "other": "Movement",
@@ -47272,7 +47394,8 @@
       "warning": {
         "title": "In this mode, if the student's key fails, there is no AI.",
         "body": "The assistant does not answer with your key or the organization's: the student continues the challenge without help until they fix their key."
-      }
+      },
+      "liveNotice": "Switching to “Answer with my key or the organization's” applies from the next message, also in practices already started. Switching to “Do not answer” applies only to new practices."
     },
     "notice": {
       "agentOff": {
@@ -47408,11 +47531,12 @@
         "OWNER_VISIBLE_POSSIBLE": "What it receives may stay visible to the account owner, for example in their history.",
         "UNKNOWN": "We do not know how it retains it."
       },
-      "accept": "I accept that this model receives the students' code and questions.",
+      "accept": "I accept the retention and enable the model",
       "acceptedByAdmin": "The organization's administrator accepted it."
     },
     "probe": {
       "legend": "How we check that the student's key works",
+      "needsEnabled": "Enable the model to choose how it is tested.",
       "models": {
         "label": "Ask for the model list (free)",
         "hint": "With the student's key we ask the provider which models it can use. It costs nothing."
@@ -47421,6 +47545,11 @@
         "label": "Send a test message (minimal cost)",
         "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
       }
+    },
+    "stale": {
+      "title": "Models disabled by the organization",
+      "hint": "The organization stopped enabling these models. Your students do not use them; they come back on their own if the organization enables them again.",
+      "remove": "Remove from course"
     },
     "drawer": {
       "subtitle": "Model details",

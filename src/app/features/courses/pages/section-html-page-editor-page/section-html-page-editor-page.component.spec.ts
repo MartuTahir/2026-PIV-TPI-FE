@@ -51,6 +51,7 @@ const savedPage = {
 const savedCode = '<style>h1 { color: red; }</style>\n<h1>Hola</h1>';
 
 describe('SectionHtmlPageEditorPageComponent', () => {
+  let sectionLoading = false;
   let fixture: ComponentFixture<SectionHtmlPageEditorPageComponent>;
   let page: SectionHtmlPageEditorPageComponent;
   let publish: () => Observable<CourseContent>;
@@ -61,6 +62,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    sectionLoading = false;
     published.length = 0;
     replaced.length = 0;
     toast.mockClear();
@@ -78,7 +80,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
             getSectionById: () => ({
               hasValue: () => true,
               value: () => section,
-              isLoading: () => false,
+              isLoading: () => sectionLoading,
               error: () => undefined,
               reload: () => true,
             }),
@@ -133,6 +135,13 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     await vi.runOnlyPendingTimersAsync();
     fixture.detectChanges();
   };
+
+  it('shows the editor skeleton while the section loads', async () => {
+    sectionLoading = true;
+    await create();
+
+    expect(host().querySelector('app-form-skeleton')).not.toBeNull();
+  });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');

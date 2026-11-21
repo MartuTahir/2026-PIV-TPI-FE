@@ -100,7 +100,7 @@ app-market-item-card {
   overflow: hidden;
 }
 
-@media (width <= 61.25rem) {
+@container (width <= 61.25rem) {
   .preview-heading {
     position: static;
     margin-bottom: var(--space-3);

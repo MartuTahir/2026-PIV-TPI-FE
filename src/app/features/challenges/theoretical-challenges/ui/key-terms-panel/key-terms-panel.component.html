@@ -1,0 +1,30 @@
+@if (offered()) {
+  @if (open()) {
+    @if (loading()) {
+      <generic-spinner size="sm" [label]="'manualCorrection.keyTerms.loading' | t" />
+    } @else {
+      <app-key-terms-editor
+        [initial]="terms()"
+        [own]="own()"
+        [saving]="saving()"
+        [error]="error()"
+        (saved)="saved.emit($event)"
+        (cancelled)="closed.emit()"
+      />
+    }
+  } @else {
+    <div class="open-row">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        data-key-terms-open
+        [disabled]="disabled() || saving()"
+        (click)="opened.emit()"
+      >
+        {{ 'manualCorrection.keyTerms.open' | t }}
+      </generic-button>
+    </div>
+  }
+}
+<!-- Polite note of the last save; the region stays in the page so it is announced. -->
+<p class="confirmation" role="status">{{ confirmation() }}</p>

@@ -157,6 +157,7 @@ export class StudentKeysPanelComponent {
   readonly providerOffConfirmed = output<void>();
   readonly providerOffCancelled = output<void>();
   readonly retry = output<void>();
+  readonly staleModelRemoved = output<string>();
 
   /** Role is a stable string, so a new `view` object does not reset the remembered layout. */
   private readonly role = computed(() => this.view().role);
@@ -444,6 +445,10 @@ export class StudentKeysPanelComponent {
     if (this.view().busy) return;
     this.mode.set(mode);
     persistViewMode(`tpi.view.student-keys.${this.view().role}`, mode);
+  }
+
+  protected removeStale(deploymentId: string): void {
+    if (!this.view().busy) this.staleModelRemoved.emit(deploymentId);
   }
 
   protected selectProvider(value: string | undefined): void {

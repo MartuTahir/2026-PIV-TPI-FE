@@ -219,7 +219,7 @@ describe('StudentKeysAdminFacade', () => {
     expect(toast.success).toHaveBeenCalledWith('studentKeys.toast.saved');
   });
 
-  it('A7 sends every enabled mark of every provider with the toggle applied and the tutor off', () => {
+  it('A7 sends every enabled mark of every provider, without the toggled-off one, and the tutor off', () => {
     load();
     service.saveModels.mockReturnValue(of([]));
     service.models.mockReturnValue(of([]));
@@ -235,18 +235,11 @@ describe('StudentKeysAdminFacade', () => {
         acceptedForAssistedLevels: true,
         probeMode: 'MODELS',
       },
-      {
-        deploymentId: 'dep-2',
-        tutorEnabled: false,
-        codeAgentEnabled: false,
-        acceptedForAssistedLevels: true,
-        probeMode: 'MODELS',
-      },
     ]);
     expect(service.models).toHaveBeenCalledTimes(2);
   });
 
-  it('A7b keeps the acceptance and the probe mode of a model that is off', () => {
+  it('A7b sends only the models with the code agent on', () => {
     load();
     service.saveModels.mockReturnValue(of([]));
     service.models.mockReturnValue(of([]));
@@ -255,7 +248,7 @@ describe('StudentKeysAdminFacade', () => {
     facade.modelToggled({ deploymentId: 'dep-1', enabled: false });
 
     const sent = service.saveModels.mock.calls[0][0] as { deploymentId: string }[];
-    expect(sent.map(mark => mark.deploymentId)).toEqual(['dep-1', 'dep-2']);
+    expect(sent.map(mark => mark.deploymentId)).toEqual(['dep-2']);
   });
 
   it('A7c reloads the models and the counters after the main toggle', () => {
@@ -270,7 +263,7 @@ describe('StudentKeysAdminFacade', () => {
     expect(service.models.mock.calls.length).toBe(before + 1);
   });
 
-  it('A8 unchecking the acceptance also disables the model and still sends it', () => {
+  it('A8 unchecking the acceptance disables the model and drops it from the PUT', () => {
     load();
     service.saveModels.mockReturnValue(of([]));
     service.models.mockReturnValue(of([]));
@@ -279,13 +272,6 @@ describe('StudentKeysAdminFacade', () => {
     facade.acceptanceChanged({ deploymentId: 'dep-1', accepted: false });
 
     expect(service.saveModels).toHaveBeenCalledWith([
-      {
-        deploymentId: 'dep-1',
-        tutorEnabled: false,
-        codeAgentEnabled: false,
-        acceptedForAssistedLevels: false,
-        probeMode: 'MODELS',
-      },
       {
         deploymentId: 'dep-2',
         tutorEnabled: false,
@@ -313,70 +299,52 @@ describe('StudentKeysAdminFacade', () => {
     });
   });
 
-  it('A13 acceptance of a disabled model reaches the backend, on and off', () => {
-    const disabled = model({
+  function loadWithOffModel(): void {
+    const off = model({
       deploymentId: 'dep-new',
-      provider: 'chatgpt-codex',
-      modelId: 'gpt-5.6-luna',
+      provider: 'groq',
+      modelId: 'llama-new',
       retentionClass: 'UNKNOWN',
       acceptedForAssistedLevels: false,
       codeAgentEnabled: false,
     });
     service.settings.mockReturnValue(of(settings));
     service.providers.mockReturnValue(of(knownProviders));
-    service.models.mockReturnValue(of([model(), disabled]));
+    service.models.mockReturnValue(of([model(), off]));
     facade.load();
     service.saveModels.mockReturnValue(of([]));
-    service.providers.mockReturnValue(of(knownProviders));
+  }
 
-    service.models.mockReturnValue(of([model(), { ...disabled, acceptedForAssistedLevels: true }]));
+  it('A13 accepting a model that is off accepts and enables it in the same PUT', () => {
+    loadWithOffModel();
+
     facade.acceptanceChanged({ deploymentId: 'dep-new', accepted: true });
 
-    expect(service.saveModels.mock.calls[0][0]).toContainEqual({
-      deploymentId: 'dep-new',
-      tutorEnabled: false,
-      codeAgentEnabled: false,
-      acceptedForAssistedLevels: true,
-      probeMode: 'MODELS',
-    });
-
-    facade.acceptanceChanged({ deploymentId: 'dep-new', accepted: false });
-
-    expect(service.saveModels.mock.calls[1][0]).toContainEqual({
-      deploymentId: 'dep-new',
-      tutorEnabled: false,
-      codeAgentEnabled: false,
-      acceptedForAssistedLevels: false,
-      probeMode: 'MODELS',
-    });
+    expect(service.saveModels).toHaveBeenCalledWith([
+      {
+        deploymentId: 'dep-1',
+        tutorEnabled: false,
+        codeAgentEnabled: true,
+        acceptedForAssistedLevels: true,
+        probeMode: 'MODELS',
+      },
+      {
+        deploymentId: 'dep-new',
+        tutorEnabled: false,
+        codeAgentEnabled: true,
+        acceptedForAssistedLevels: true,
+        probeMode: 'MODELS',
+      },
+    ]);
   });
 
-  it('A14 a probe change on a disabled, unaccepted model also reaches the backend', () => {
-    const disabled = model({
-      deploymentId: 'dep-new',
-      provider: 'openai',
-      modelId: 'gpt-new',
-      retentionClass: 'UNKNOWN',
-      acceptedForAssistedLevels: false,
-      codeAgentEnabled: false,
-    });
-    service.settings.mockReturnValue(of(settings));
-    service.providers.mockReturnValue(of(knownProviders));
-    service.models.mockReturnValue(of([model(), disabled]));
-    facade.load();
-    service.saveModels.mockReturnValue(of([]));
-    service.models.mockReturnValue(of([]));
-    service.providers.mockReturnValue(of(knownProviders));
+  it('A14 a probe change on a model that is off sends nothing', () => {
+    loadWithOffModel();
 
     facade.probeChanged({ deploymentId: 'dep-new', probeMode: 'CHAT_1_TOKEN' });
 
-    expect(service.saveModels.mock.calls[0][0]).toContainEqual({
-      deploymentId: 'dep-new',
-      tutorEnabled: false,
-      codeAgentEnabled: false,
-      acceptedForAssistedLevels: false,
-      probeMode: 'CHAT_1_TOKEN',
-    });
+    expect(service.saveModels).not.toHaveBeenCalled();
+    expect(facade.busy()).toBe(false);
   });
 
   it('A10 a successful catalog add reloads the catalog and tells it', () => {

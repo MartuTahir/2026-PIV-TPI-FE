@@ -1,3 +1,4 @@
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChangeDetectionStrategy,
@@ -12,12 +13,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericConfirmModal,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -73,7 +69,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   imports: [
     GenericCallout,
     GenericButton,
-    GenericSkeleton,
+    FormSkeletonComponent,
     GenericConfirmModal,
     OfferEditorHeadComponent,
     OfferFormComponent,
@@ -87,6 +83,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
+          [embedded]="true"
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
           [helpTopic]="helpTopics.manageOffers"
@@ -130,17 +127,16 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (!canMutate() || templates.isLoading()) {
-          <div class="loading" aria-busy="true">
-            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
-            <p class="tpi-sr-only" role="status">
-              {{
-                (canMutate()
-                  ? 'marketplace.manage.loadingTemplates'
-                  : 'marketplace.manage.loadingCohort'
-                ) | t
-              }}
-            </p>
-          </div>
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="
+              (canMutate()
+                ? 'marketplace.manage.loadingTemplates'
+                : 'marketplace.manage.loadingCohort'
+              ) | t
+            "
+          />
         } @else if (templatesError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
             <p>{{ message }}</p>
@@ -150,6 +146,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </generic-callout>
         } @else {
           <app-offer-form
+            layout="single"
             mode="create"
             [templates]="formTemplates()"
             [serverErrors]="fieldErrors()"

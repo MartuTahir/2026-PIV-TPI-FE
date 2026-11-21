@@ -1,9 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap, throwError } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, errorStatus, skipErrorToast } from '../../../../core/http';
 
-import { ItemCategory, ItemCategorySummary } from './item-category.models';
+import {
+  CATEGORY_NAME_MAX_LENGTH,
+  ItemCategory,
+  ItemCategorySummary,
+  hasParent,
+} from './item-category.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH, THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
 
@@ -65,6 +70,58 @@ export class ItemCategoryService {
   }
 
   /**
+   * The first-level category of a course with that name, created when there is none. The backend has
+   * no find-or-create: the list is read fresh (the resource may be stale), and a 409 on the create
+   * means the name appeared meanwhile, so it looks once more and reuses it.
+   * @param cohortId the course; it does not have to be the one in use
+   * @param name the name, cut to what the backend allows; it is matched ignoring case and spaces
+   * @returns the id of the category; fails on an empty name or when the backend refuses (403, 422)
+   */
+  findOrCreateByName(cohortId: string, name: string): Observable<number> {
+    const wanted = name.trim().slice(0, CATEGORY_NAME_MAX_LENGTH).trim();
+    if (!wanted) {
+      return throwError(() => new Error('A category needs a name'));
+    }
+    const params = { [COHORT_PARAM]: cohortId };
+    const find$ = this.httpService
+      .get<ItemCategory[]>(ITEM_CATEGORIES_PATH, { params, context: skipErrorToast() })
+      .pipe(
+        map(
+          list =>
+            list.find(
+              category =>
+                !hasParent(category) && category.name.trim().toLowerCase() === wanted.toLowerCase(),
+            )?.id,
+        ),
+      );
+    return find$.pipe(
+      switchMap(found =>
+        found !== undefined
+          ? of(found)
+          : this.httpService
+              .post<ItemCategory>(
+                ITEM_CATEGORIES_PATH,
+                { name: wanted },
+                { params, context: skipErrorToast() },
+              )
+              .pipe(
+                map(created => created.id),
+                catchError((error: unknown) =>
+                  errorStatus(error) === 409
+                    ? find$.pipe(
+                        switchMap(again =>
+                          again !== undefined ? of(again) : throwError(() => error),
+                        ),
+                      )
+                    : throwError(() => error),
+                ),
+              ),
+      ),
+      tap(() => this.reload()),
+    );
+  }
+
+  /**
    * Renames a category or a subcategory; its questions do not change.
    * @param id the category
    * @param name the new name
@@ -92,16 +149,21 @@ export class ItemCategoryService {
    * Replaces every category of a question. It does not create a version of the question.
    * @param itemId the question of the bank
    * @param categoryIds the whole set; empty leaves the question without a category
+   * @param reload whether to reload the categories right after; a bulk action reloads once at the end
    * @returns the categories the question ended up in, by name
    */
-  assign(itemId: number, categoryIds: readonly number[]): Observable<ItemCategorySummary[]> {
+  assign(
+    itemId: number,
+    categoryIds: readonly number[],
+    reload = true,
+  ): Observable<ItemCategorySummary[]> {
     return this.httpService
       .put<ItemCategorySummary[]>(
         `${ITEMS_PATH}/${itemId}/categories`,
         { categoryIds },
         { context: skipErrorToast() },
       )
-      .pipe(tap(() => this.reload()));
+      .pipe(tap(() => reload && this.reload()));
   }
 
   /** Reloads the categories and their counts. */

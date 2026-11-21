@@ -1,6 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
-import { GenericOptionCard, GenericOptionCards, ItemKind, Tone } from '@2026-p4-fe/ui';
+import {
+  GenericDisclosure,
+  GenericItemIcon,
+  GenericOptionCard,
+  GenericOptionCards,
+  ItemKind,
+  Tone,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -36,15 +51,50 @@ const TONE_COLOR: Partial<Record<Tone, string>> = {
 @Component({
   selector: 'app-template-picker',
   standalone: true,
-  imports: [GenericOptionCards, TPipe],
+  imports: [NgTemplateOutlet, GenericDisclosure, GenericItemIcon, GenericOptionCards, TPipe],
   template: `
-    <generic-option-cards
-      name="offer-base-template"
-      [label]="'marketplace.misc.templatePicker.aria' | t"
-      [options]="options()"
-      [value]="selectedId() || undefined"
-      (valueChange)="pick($event)"
-    />
+    @if (compact() && selectedCard(); as card) {
+      <!-- A side panel has no room for a list of types: the chosen one is a row, and the whole list
+           opens from it, however many types there are. -->
+      <generic-disclosure
+        flush
+        density="compact"
+        [title]="card.name"
+        [summary]="card.typeLabel"
+        [(open)]="listOpen"
+      >
+        <generic-item-icon disclosureLead [kind]="card.kind" [tier]="card.tier" [size]="28" />
+        @if (!disabled()) {
+          <span disclosureActions class="change">{{ 'marketplace.offerForm.changeType' | t }}</span>
+        }
+        <ng-container [ngTemplateOutlet]="list" />
+      </generic-disclosure>
+    } @else {
+      <ng-container [ngTemplateOutlet]="list" />
+    }
+
+    <ng-template #list>
+      <generic-option-cards
+        name="offer-base-template"
+        [label]="'marketplace.misc.templatePicker.aria' | t"
+        [density]="compact() ? 'compact' : 'comfortable'"
+        [infoLabel]="compact() ? ('marketplace.offerForm.typeInfo' | t) : ''"
+        [options]="options()"
+        [value]="selectedId() || undefined"
+        (valueChange)="pick($event)"
+      />
+    </ng-template>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    .change {
+      color: var(--accent-primary-text, var(--accent-primary));
+      font-size: var(--fs-small);
+      font-weight: 600;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -53,6 +103,8 @@ export class TemplatePickerComponent {
   /** Id of the picked card, or an empty string when none is picked yet. */
   readonly selectedId = input('');
   readonly disabled = input(false);
+  /** Drops the long blurb of each card: the picker takes the room of a row, for a side panel. */
+  readonly compact = input(false);
   readonly templateSelect = output<string>();
 
   protected readonly options = computed((): GenericOptionCard[] =>
@@ -70,9 +122,18 @@ export class TemplatePickerComponent {
     })),
   );
 
+  /** The card that is chosen now, if any. */
+  protected readonly selectedCard = computed(() =>
+    this.cards().find(card => card.id === this.selectedId()),
+  );
+
+  /** The list of types is open: closed once a type is chosen, open while there is none. */
+  protected readonly listOpen = linkedSignal(() => !this.selectedCard());
+
   protected pick(id: string | undefined): void {
     if (id) {
       this.templateSelect.emit(id);
+      this.listOpen.set(false);
     }
   }
 }

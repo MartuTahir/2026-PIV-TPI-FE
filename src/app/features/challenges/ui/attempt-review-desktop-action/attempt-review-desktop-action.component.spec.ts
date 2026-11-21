@@ -16,10 +16,11 @@ import {
 const SESSION: AttemptReviewSession = {
   code: '7KQX-M2XP',
   expiresAt: '2099-01-01T00:00:00Z',
-  launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+  launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+  ticket: 'ticket.payload',
   downloadUrl: 'https://preview.invalid/desktop-app',
-  windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-  unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+  windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1' | iex",
+  unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
 };
 
 describe('AttemptReviewDesktopActionComponent', () => {
@@ -76,13 +77,14 @@ describe('AttemptReviewDesktopActionComponent', () => {
 
     const text = textOf(root);
     expect(text).toContain('7KQX-M2XP');
-    expect(text).toContain('Intentamos abrir la app de escritorio.');
+    expect(text).toContain('Abrimos la app con el link.');
+    expect(text).toContain('ticket.payload');
     expect(text).toContain('Vence en');
     expect(root.querySelector('generic-copy-button')).not.toBeNull();
     expect(root.querySelector('generic-countdown-timer')).not.toBeNull();
 
     const open = root.querySelector<HTMLAnchorElement>(
-      'a[href="tpi-assessment://review?code=7KQX-M2XP"]',
+      'a[href="tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload"]',
     );
     expect(open?.textContent).toContain('Abrir Desktop');
     expect(open?.getAttribute('rel')).toBe('noopener');

@@ -70,6 +70,10 @@
   min-height: 0;
 }
 
+.workspace[hidden] {
+  display: none;
+}
+
 .quiz-panel {
   display: flex;
   flex-direction: column;
@@ -406,7 +410,8 @@
 }
 
 /* Title above the text, both small: the kit draws them inline in one paragraph. It has no slot for
-   that, so this reaches its markup. */
+   that, so this reaches its markup.
+   ui-review: UI-004; pending ui-kit#574. */
 .wizard-empty ::ng-deep p {
   display: flex;
   flex-direction: column;
