@@ -8123,13 +8123,6 @@
           "draw": "Draw",
           "allHint": "Each student gets every question.",
           "drawHint": "Each student gets a different selection, in random order."
-        },
-        "correction": {
-          "label": "Correction",
-          "end": "When finished",
-          "never": "Do not show",
-          "endHint": "Otherwise, the student only sees their grade.",
-          "neverHint": "The student only sees their grade."
         }
       }
     },
@@ -8534,10 +8527,6 @@
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",
-      "showCorrection": "Show correction when finished",
-      "showCorrectionReview": "Correction when finished",
-      "showCorrectionOn": "Yes, when finished",
-      "showCorrectionOff": "No, only the score",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",
@@ -44606,9 +44595,7 @@
         "label": "Quiz",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Free navigation",
-        "navigationForward": "Sequential navigation",
-        "correctionShown": "Shows the correction at the end",
-        "correctionHidden": "Shows only the grade"
+        "navigationForward": "Sequential navigation"
       },
       "alreadyLinkedTitle": "This challenge is already in the roadmap",
       "alreadyLinked": "This challenge is already linked to node “{{ name }}” in this roadmap."

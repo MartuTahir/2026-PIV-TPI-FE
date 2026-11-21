@@ -8123,13 +8123,6 @@
           "draw": "Sortear",
           "allHint": "Cada aluno recebe todas as perguntas.",
           "drawHint": "Cada aluno recebe uma seleção diferente, em ordem aleatória."
-        },
-        "correction": {
-          "label": "Correção",
-          "end": "Ao terminar",
-          "never": "Não mostrar",
-          "endHint": "Se não, o aluno só vê sua nota.",
-          "neverHint": "O aluno só vê sua nota."
         }
       }
     },
@@ -8534,10 +8527,6 @@
       "randomOrderReview": "Ordem das perguntas",
       "randomOrderOn": "Aleatório, um por tentativa",
       "randomOrderOff": "Aquele que você montou",
-      "showCorrection": "Mostrar correção ao terminar",
-      "showCorrectionReview": "Correção ao terminar",
-      "showCorrectionOn": "Sim, ao terminar",
-      "showCorrectionOff": "Não, só a nota",
       "level": "Forma de nível",
       "walkway": "Passarela",
       "towerSoon": "Torre (em breve)",
@@ -44675,9 +44664,7 @@
         "label": "Questionário",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Navegação livre",
-        "navigationForward": "Navegação sequencial",
-        "correctionShown": "Mostra a correção ao terminar",
-        "correctionHidden": "Mostra só a nota"
+        "navigationForward": "Navegação sequencial"
       },
       "alreadyLinkedTitle": "Este desafio já está no roadmap",
       "alreadyLinked": "Este desafio já está vinculado ao nó «{{ name }}» deste roadmap."
