@@ -16,6 +16,12 @@ describe('insigniaArtOf', () => {
     expect(insigniaArtOf(undefined)).toBe('shield');
   });
 
+  it('draws the welcome badge of the IDE tutorial: it has its own pixel icon and kit art', () => {
+    expect(BADGE_ICONS['badge_ide_tutorial']).toBeDefined();
+    expect(insigniaArtOf('badge_ide_tutorial')).toBe('flag');
+    expect(insigniaArtOf('BADGE_IDE_TUTORIAL')).toBe('flag');
+  });
+
   it('maps the streak badge to an existing kit art, not the fallback (HU-73, T-73.6)', () => {
     expect(insigniaArtOf('badge_streak_flame')).toBe('bolt');
     expect(insigniaArtOf('BADGE_STREAK_FLAME')).toBe('bolt');
