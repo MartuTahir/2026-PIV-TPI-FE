@@ -136,9 +136,9 @@ export class LlmFunctionPolicyComponent {
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
   /**
-   * `cards` (drawer, bulk dialog): one card per credential. `side` (the summary column of the
-   * function screen): a compact segmented control with one line under it, and the limits left to
-   * the screen, which renders them in the same card.
+   * `cards` (drawer, bulk dialog): one card per credential with inline limits. `side` (the summary
+   * column of the function screen): the same compact option cards, with the limits left to the
+   * screen, which renders them in the same card.
    */
   readonly layout = input<'cards' | 'side'>('cards');
   /** Hides the reason and the date: the screen asks for them in its own review dialog. */
@@ -345,17 +345,9 @@ export class LlmFunctionPolicyComponent {
   readonly modeOptions = computed<GenericOptionCard[]>(() =>
     this.availableModes().map(value => ({
       value,
-      title: this.i18n.t(`admin.llm.policy.who.${value}.label`),
+      title: this.i18n.t(`admin.llm.policy.segment.${value}`),
       description: this.describeMode(value),
       icon: MODE_ICONS[value],
-    })),
-  );
-
-  /** The credential as short labels: the line under the segmented control says the rest. */
-  readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
-    this.availableModes().map(value => ({
-      value,
-      label: this.i18n.t(`admin.llm.policy.segment.${value}`),
     })),
   );
 

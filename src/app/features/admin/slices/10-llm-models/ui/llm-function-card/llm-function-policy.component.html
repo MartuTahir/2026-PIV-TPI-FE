@@ -32,26 +32,17 @@
     }
 
     <section class="policy-section">
-      @if (layout() === 'side') {
-        <generic-segmented
-          [label]="'admin.llm.policy.who.title' | t"
-          [options]="modeSegmentOptions()"
-          [value]="mode()"
-          (valueChange)="onMode($event)"
-        />
-        <p class="policy-help mode-description">
-          {{ describeMode(mode()) }}
-        </p>
-      } @else {
-        <generic-option-cards
-          [name]="'policy-mode-' + fn()"
-          [label]="'admin.llm.policy.who.title' | t"
-          density="compact"
-          [options]="modeOptions()"
-          [value]="mode()"
-          (valueChange)="onMode($event)"
-        />
+      @if (layout() !== 'side') {
+        <h3 class="policy-label" aria-hidden="true">{{ 'admin.llm.policy.who.title' | t }}</h3>
       }
+      <generic-option-cards
+        [name]="'policy-mode-' + fn()"
+        [label]="'admin.llm.policy.who.title' | t"
+        density="compact"
+        [options]="modeOptions()"
+        [value]="mode()"
+        (valueChange)="onMode($event)"
+      />
     </section>
 
     @if (layout() !== 'side') {
@@ -71,6 +62,7 @@
               inputmode="numeric"
               min="1"
               unit="h"
+              [stepper]="false"
               [max]="maxHold"
               [ariaLabel]="'admin.llm.policy.hold.label' | t"
               [error]="submitted() ? errors().hold : ''"
@@ -82,21 +74,18 @@
 
       @if (fallbackEditable()) {
         <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
-          <div class="policy-header">
-            <span class="icon-tile"><generic-icon name="key" [size]="20" /></span>
-            <div class="setting-text">
-              <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
-                {{ 'admin.llm.policy.fallback.title' | t }}
-              </h3>
-              <p class="policy-help">{{ 'admin.llm.policy.fallback.subtitle' | t }}</p>
-            </div>
+          <div class="setting-text">
+            <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
+              {{ 'admin.llm.policy.fallbackDialog.title' | t }}
+            </h3>
+            <p class="policy-help">{{ 'admin.llm.policy.fallbackDialog.subtitle' | t }}</p>
           </div>
           @if (fallbackReadOnly()) {
             <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
           }
           <div class="switch-row">
             <generic-switch
-              [label]="'admin.llm.policy.fallback.label' | t"
+              [label]="'admin.llm.policy.fallbackDialog.switch' | t"
               [hint]="
                 fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
               "
@@ -121,18 +110,10 @@
             </generic-popover>
           </div>
           @if (fallbackOn()) {
-            <div
-              class="setting-row setting-row-stacked"
-              role="group"
-              [attr.aria-labelledby]="'policy-cap-' + fn()"
-            >
-              <generic-icon class="setting-icon" name="coin" [size]="20" />
-              <div class="setting-text">
-                <span class="setting-title" [id]="'policy-cap-' + fn()">
-                  {{ 'admin.llm.policy.cap.row' | t }}
-                </span>
-                <p class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</p>
-              </div>
+            <div class="cap-group" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+              <span class="setting-title" [id]="'policy-cap-' + fn()">
+                {{ 'admin.llm.policy.fallbackDialog.capLabel' | t }}
+              </span>
               <div class="setting-control cap-row">
                 <generic-input
                   class="cap-amount"
@@ -140,8 +121,9 @@
                   inputmode="decimal"
                   min="0"
                   unit="USD"
+                  [stepper]="false"
                   [ariaLabel]="'admin.llm.policy.cap.amount' | t"
-                  [placeholder]="'admin.llm.policy.cap.none' | t"
+                  [placeholder]="'admin.llm.policy.fallbackDialog.capPlaceholder' | t"
                   [error]="submitted() ? errors().cap : ''"
                   [disabled]="fallbackReadOnly()"
                   [value]="fallbackReadOnly() ? stored().cap : capAmount()"
@@ -155,6 +137,7 @@
                   (valueChange)="capPeriod.set($event)"
                 />
               </div>
+              <p class="policy-help">{{ 'admin.llm.policy.fallbackDialog.capHelp' | t }}</p>
             </div>
           }
         </section>
@@ -187,7 +170,7 @@
           >
             <h3 class="confirm-heading" [id]="'policy-effective-' + fn()">
               <generic-icon name="calendar" [size]="18" />
-              {{ 'admin.llm.policy.effectiveAt.label' | t }}
+              {{ 'admin.llm.functionPage.customizeDrawer.effectiveTitle' | t }}
             </h3>
             <generic-segmented
               fullWidth
@@ -209,7 +192,7 @@
         <!-- The textarea's own label names it: a heading next to it would leave the field unnamed. -->
         <div class="confirm-group">
           <generic-textarea
-            [label]="'admin.llm.policy.reason.label' | t"
+            [label]="'admin.llm.functionPage.customizeDrawer.reason' | t"
             [required]="true"
             [rows]="2"
             [showCount]="true"
@@ -338,6 +321,7 @@
                 inputmode="decimal"
                 min="0"
                 unit="USD"
+                [stepper]="false"
                 [ariaLabel]="'admin.llm.policy.cap.amount' | t"
                 [placeholder]="'admin.llm.policy.cap.none' | t"
                 [error]="submitted() ? errors().cap : ''"
@@ -367,6 +351,7 @@
             inputmode="numeric"
             min="1"
             unit="h"
+            [stepper]="false"
             [max]="maxHold"
             [ariaLabel]="'admin.llm.policy.hold.label' | t"
             [error]="submitted() ? errors().hold : ''"

@@ -7,7 +7,6 @@
   display: grid;
   gap: var(--space-4);
   padding-block: var(--space-4) 0;
-  border-top: 1px solid var(--tpi-border);
 }
 
 /* Inside the summary the card already frames it: no extra rule, tighter rhythm. */
@@ -95,13 +94,32 @@
 }
 
 .cap-row generic-select {
-  min-width: 10rem;
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 
 .cap-amount {
-  flex: 0 0 14rem;
-  width: 14rem;
+  flex: 1 1 8rem;
+  min-width: 0;
   max-width: 100%;
+}
+
+/* The cap group sits under the switch, indented like Figma. */
+.cap-group {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: calc(var(--space-4) * 2);
+}
+
+.cap-group .setting-control {
+  flex-wrap: nowrap;
+}
+
+.policy-label {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
 }
 
 .hold-input {
@@ -214,10 +232,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.mode-description {
-  margin: var(--space-2) 0 0;
-}
-
 /* Side layout: the radios live in the summary; these limits go in a card of their own beside it,
    wide enough for one row per setting: the label on the left, the control on the right. */
 .side-limits {
@@ -253,6 +267,7 @@
   width: 12rem;
 }
 
+.side-control.cap-row .cap-amount,
 .side-control.cap-row generic-select {
   flex: 1 1 6rem;
   min-width: 0;

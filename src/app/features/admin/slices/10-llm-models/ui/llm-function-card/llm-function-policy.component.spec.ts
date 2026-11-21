@@ -1,4 +1,4 @@
-import { GenericInput, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericInput, GenericOptionCards, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -89,11 +89,6 @@ describe('LlmFunctionPolicyComponent', () => {
       'TEACHER_KEY_ONLY',
       'OFF',
     ]);
-    expect(cmp.modeSegmentOptions().map(option => option.value)).toEqual([
-      'ORGANIZATION',
-      'TEACHER_KEY_ONLY',
-      'OFF',
-    ]);
     cmp.onMode('TEACHER_KEY_ONLY');
     expect(cmp.mode()).toBe('TEACHER_KEY_ONLY');
   });
@@ -104,9 +99,12 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
     expect(host.querySelector('generic-segmented')).toBeNull();
     expect(text(host)).toContain('Credencial de API');
-    expect(text(host)).toContain('API key de la organización');
+    expect(cmp.modeOptions().map(option => option.title)).toEqual([
+      'Organización',
+      'Docente',
+      'Desactivada',
+    ]);
     expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
-    expect(text(host)).toContain('API key del docente');
     expect(text(host)).toContain('Solo con la key del docente.');
     expect(text(host)).toContain('Desactivada');
     expect(text(host)).toContain('Sin IA, aunque el docente tenga key.');
@@ -189,20 +187,38 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
-  it('sideLayoutRendersACompactSegmentedControlInsteadOfTheOptionCards', () => {
+  it('sideLayoutRendersCompactOptionCardsInsteadOfASegmentedControl', () => {
     const host = render('TUTOR');
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
     expect(host.querySelector('generic-segmented')).toBeNull();
     fixture.componentRef.setInput('layout', 'side');
     fixture.detectChanges();
-    expect(host.querySelector('generic-option-cards')).toBeNull();
-    expect(host.querySelectorAll('generic-segmented button')).toHaveLength(3);
-    expect(host.querySelector('generic-radio-group')).toBeNull();
+
+    const optionCards = fixture.debugElement.query(By.css('generic-option-cards'))
+      .componentInstance as GenericOptionCards;
+    const expectedModes = cmp.modeOptions().map(option => option.value);
+    const radios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('generic-option-cards input[type="radio"]'),
+    );
+
+    expect(optionCards.density()).toBe('compact');
+    expect(optionCards.options().map(option => option.value)).toEqual(expectedModes);
+    expect(radios.map(radio => radio.value)).toEqual(expectedModes);
+    expect(host.querySelector('.policy-section:not(.confirm-block) generic-segmented')).toBeNull();
+    expect(host.querySelector('generic-segmented')).toBeNull();
+    expect(host.querySelector('.mode-description')).toBeNull();
     expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
-    host.querySelectorAll<HTMLButtonElement>('generic-segmented button')[2].click();
+    expect(text(host)).toContain('Solo con la key del docente.');
+    expect(text(host)).toContain('Sin IA, aunque el docente tenga key.');
+
+    const onModeSpy = vi.spyOn(cmp, 'onMode');
+    radios[2].click();
     fixture.detectChanges();
+
+    expect(onModeSpy).toHaveBeenCalledWith('OFF');
     expect(cmp.mode()).toBe('OFF');
     expect(cmp.dirty()).toBe(true);
+    expect(host.querySelector('.policy-section:not(.confirm-block) generic-segmented')).toBeNull();
   });
 
   it('explains the per-course fallback cap beside its side-layout controls', () => {
@@ -216,6 +232,7 @@ describe('LlmFunctionPolicyComponent', () => {
     for (const node of view.rootNodes as Node[]) host.appendChild(node);
     expect(text(host)).toContain('L\u00edmite del respaldo por curso');
     expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo.');
+    expect(host.querySelector('.side-control.cap-row .cap-amount .stepper')).toBeNull();
     expect(host.querySelector('.side-control.cap-row .cap-amount')).toBeTruthy();
     expect(host.querySelector('.side-control.cap-row generic-select')).toBeTruthy();
     view.destroy();
@@ -245,12 +262,12 @@ describe('LlmFunctionPolicyComponent', () => {
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
-    expect(text(host)).not.toContain('Respaldo con la API key de la organización');
+    expect(text(host)).not.toContain('Respaldo de la organización');
     expect(host.querySelector('generic-switch')).toBeNull();
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(text(host)).toContain('Respaldo con la API key de la organización');
+    expect(text(host)).toContain('Respaldo de la organización');
     expect(host.querySelector('generic-switch')).not.toBeNull();
 
     cmp.onMode('OFF');
@@ -264,8 +281,11 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onEffective('now');
     fixture.detectChanges();
     expect(host.querySelector('.cap-row')).not.toBeNull();
-    expect(text(host)).toContain('Límite de gasto');
-    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo');
+    expect(text(host)).toContain('Límite por curso');
+    expect(text(host)).toContain('Solo cuenta lo que se gasta con la key de la organización.');
+    const capInput = fixture.debugElement.query(By.css('.cap-amount'))
+      .componentInstance as GenericInput;
+    expect(capInput.stepper()).toBe(false);
     expect(host.querySelector('.cap-by')).toBeNull();
     expect(cmp.periodOptions().map(option => option.label)).toEqual([
       'por mes',
@@ -289,8 +309,9 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.confirm-block')).not.toBeNull();
-    expect(text(host)).toContain('¿Cuándo se aplica el cambio?');
-    expect(text(host)).toContain('¿Por qué hacés este cambio?');
+    expect(text(host)).toContain('Fecha de aplicación');
+    expect(text(host)).toContain('Motivo del cambio');
+    expect(text(host)).not.toContain('¿Por qué hacés este cambio?');
     expect(host.querySelector('.confirm-block generic-textarea')).not.toBeNull();
     const labels = cmp.effectiveOptions().map(option => option.value);
     expect(labels).toEqual(['now', 'default', 'scheduled']);
@@ -334,8 +355,13 @@ describe('LlmFunctionPolicyComponent', () => {
     const host = render('TUTOR');
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.policy-header generic-icon')).not.toBeNull();
-    expect(text(host)).toContain('Qué pasa si la API key del docente falla.');
+    expect(host.querySelector('.policy-header')).toBeNull();
+    expect(text(host)).toContain('Respaldo de la organización');
+    expect(text(host)).toContain(
+      'Si el docente no cargó su key, el agente usa la de la organización.',
+    );
+    expect(text(host)).toContain('Usar la key de la organización como respaldo');
+    expect(text(host)).toContain('Credencial de API');
     expect(host.querySelector('.switch-row generic-switch')).not.toBeNull();
     expect(host.querySelector('.switch-row generic-popover generic-status-icon')).not.toBeNull();
   });
