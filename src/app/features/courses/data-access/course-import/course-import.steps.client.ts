@@ -418,12 +418,15 @@ export class CourseImportStepsClient {
   }
 
   private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {
-    return this.challenges
-      .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)
-      .pipe(
-        map((): void => undefined),
-        catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
-      );
+    return (
+      this.challenges
+        // The import asks again itself while the template or the baseline is not ready, so the service does not wait.
+        .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type, false)
+        .pipe(
+          map((): void => undefined),
+          catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
+        )
+    );
   }
 
   /**

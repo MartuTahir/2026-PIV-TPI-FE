@@ -260,6 +260,8 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+/** Challenge whose publication waits for its baseline, as ChallengesService.baselinesWaiting tells it (#2951). */
+const waitingBaseline = signal<string | null>(null);
 const publishChallenge =
   vi.fn<
     (
@@ -298,6 +300,7 @@ async function createPage(
     recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
+  waitingBaseline.set(null);
   const realTemplate = options.realTemplate ?? options.mountStep1 ?? false;
   const mountStep1 = options.mountStep1 ?? false;
   store = new RoadmapStoreStub();
@@ -415,6 +418,10 @@ async function createPage(
         useValue: {
           createChallenge,
           updateChallengeStatus: publishChallenge,
+          baselinesWaiting: computed(() => {
+            const id = waitingBaseline();
+            return new Set<string>(id ? [id] : []);
+          }),
           getChallenge,
           getChallengeVersions,
           getChallengeResource: (id?: () => string | undefined): unknown => ({
@@ -4984,6 +4991,36 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
     error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     expect(submit).toHaveBeenCalled();
+  });
+
+  // #2951: the publication waits for the bug-fixing or refactoring baseline; the review says it validates.
+  it('says the challenge is being validated while its publication waits for the baseline', () => {
+    reachQuizContent();
+    page.step.set('review');
+    // The challenge the review is publishing, as a saved «Contenido» step leaves it.
+    (
+      page as unknown as {
+        progress: { update(change: (progress: object) => object): void };
+      }
+    ).progress.update(progress => ({ ...progress, challenge: CREATED }));
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set('another-challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set(CREATED.id);
+    fixture.detectChanges();
+    const notice = host().querySelector('[data-testid="review-baseline-wait"]');
+    expect(notice?.getAttribute('tone')).toBe('info');
+    expect(notice?.getAttribute('title')).toBe('Validando el desafío');
+    expect(notice?.textContent).toContain('Estamos corriendo los tests contra el código original.');
+    expect(host().querySelector('generic-callout[tone="danger"]')).toBeNull();
+
+    waitingBaseline.set(null);
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
   });
 });
 

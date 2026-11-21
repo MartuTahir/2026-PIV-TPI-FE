@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  signal,
 } from '@angular/core';
 
 import { Observable, catchError, defer, map, of, retry, switchMap, throwError, timer } from 'rxjs';
@@ -35,6 +36,37 @@ import {
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
 import { withWritableSettings } from '../types/challenge-settings';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+} from '../practical-challenges/data-access/bug-fix-baseline-notice';
+import {
+  bugFixBaselineEndpoint,
+  refactoringBaselineEndpoint,
+} from '../practical-challenges/data-access/challenge-authoring.service';
+import {
+  PublicationBaselineModality,
+  PublicationBaselineReading,
+  PublicationBaselineStatus,
+  freezeWhenBaselineReady,
+} from './publication-baseline-wait';
+
+/** States a baseline read may report; anything else is read as unknown. */
+const BASELINE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'READY', 'INVALID', 'FAILED']);
+
+/** The practical service refuses the bug-fixing baseline of a challenge that is not bug fixing. */
+const NOT_BUG_FIXING_CODE = 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE';
+const NOT_BUG_FIXING_SLUG = 'not-bug-fixing-challenge';
+
+/**
+ * Whether a failed read of the bug-fixing baseline means the challenge is not bug fixing, so its baseline is the
+ * refactoring one. Any other failure (no permission, network) says nothing about the modality.
+ */
+function isNotBugFixing(error: unknown): boolean {
+  if (problemCodeOf(error) === NOT_BUG_FIXING_CODE) return true;
+  const type = error instanceof ApiError ? error.problem.type : null;
+  return typeof type === 'string' && type.endsWith(NOT_BUG_FIXING_SLUG);
+}
 
 /** Answer of the engine to a publication freeze; only the status is read. */
 interface PublicationFreezeResponse {
@@ -115,6 +147,14 @@ interface ChallengeCatalogResource {
 export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
+  private readonly waitingBaselines = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Ids of the challenges whose publication is waiting for their bug-fixing or refactoring baseline to finish.
+   * A page shows it so the wait reads as a validation, not as a hang (#2951). A set, so two publications that
+   * wait at once never clear each other.
+   */
+  readonly baselinesWaiting: Signal<ReadonlySet<string>> = this.waitingBaselines.asReadonly();
 
   /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
@@ -495,6 +535,8 @@ export class ChallengesService {
    * @param options Extra request options for the status change.
    * @param type The type of the challenge, when the caller knows it: a theoretical one is published
    *   without asking for a freeze the engine would refuse.
+   * @param waitForBaseline When publishing, wait for a bug-fixing or refactoring baseline still running
+   *   instead of failing (#2951). A caller with its own not-ready handling (the course import) passes false.
    */
   updateChallengeStatus(
     id: string,
@@ -502,6 +544,7 @@ export class ChallengesService {
     opening?: ChallengeOpeningMode,
     options?: RequestOptions,
     type?: ChallengeType,
+    waitForBaseline = true,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
@@ -511,9 +554,68 @@ export class ChallengesService {
         ...options,
       }),
     );
-    return status === 'PUBLISHED' && publicationNeedsFreeze(type)
-      ? this.freezePublication(id).pipe(switchMap(() => patch$))
-      : patch$;
+    if (status !== 'PUBLISHED' || !publicationNeedsFreeze(type)) return patch$;
+    const freeze$ = waitForBaseline
+      ? freezeWhenBaselineReady(
+          () => this.freezePublication(id),
+          this.baselineReader(id),
+          { pollMs: BUG_FIX_BASELINE_POLL_MS, timeoutMs: BUG_FIX_BASELINE_TIMEOUT_MS },
+          waiting => this.markWaitingBaseline(id, waiting),
+        )
+      : this.freezePublication(id);
+    return freeze$.pipe(switchMap(() => patch$));
+  }
+
+  /** Adds or removes a challenge from the ones whose publication waits for their baseline. */
+  private markWaitingBaseline(id: string, waiting: boolean): void {
+    this.waitingBaselines.update(current => {
+      const next = new Set(current);
+      if (waiting) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /**
+   * Reads the last baseline run of a practical challenge for one wait. It asks the bug-fixing baseline first; only
+   * when the practical service answers that the challenge is not bug fixing does it read the refactoring one, and
+   * it keeps that modality for the rest of the wait, so later polls do not repeat a read that fails. Any other
+   * failure (no permission, network) is reported as "cannot be told", which only keeps the wait going. The
+   * `type` a caller knows (practical or theoretical) does not tell bug fixing from refactoring, so the modality
+   * is learned from the first answer.
+   * @param id the challenge UUID
+   * @returns a reader for one wait: the modality and state of the last run, or null when they cannot be told
+   */
+  private baselineReader(id: string): () => Observable<PublicationBaselineReading | null> {
+    let modality: PublicationBaselineModality = 'BUG_FIXING';
+    const read = (
+      readAs: PublicationBaselineModality,
+    ): Observable<PublicationBaselineReading | null> =>
+      // error-toast-exempt: a baseline that cannot be read only keeps the publication waiting.
+      this.httpService
+        .get<{ status?: unknown } | null>(
+          readAs === 'BUG_FIXING' ? bugFixBaselineEndpoint(id) : refactoringBaselineEndpoint(id),
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(baseline => {
+            const value = baseline?.status;
+            return typeof value === 'string' && BASELINE_STATUSES.has(value)
+              ? { modality: readAs, status: value as PublicationBaselineStatus }
+              : null;
+          }),
+        );
+    return () =>
+      read(modality).pipe(
+        catchError((error: unknown) => {
+          if (modality === 'BUG_FIXING' && isNotBugFixing(error)) {
+            modality = 'REFACTORING';
+            return read(modality);
+          }
+          return throwError(() => error);
+        }),
+        catchError(() => of(null)),
+      );
   }
 
   /**

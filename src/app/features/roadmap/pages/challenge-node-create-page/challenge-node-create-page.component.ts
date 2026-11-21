@@ -80,6 +80,8 @@ import {
   challengeMutationErrorKey,
   challengePublicationErrorKey,
 } from '../../../challenges/data-access/challenge-page-errors';
+import { PublicationBaselineUnusableError } from '../../../challenges/data-access/publication-baseline-wait';
+import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import {
   challengeRefusal,
   refusalMessageKeys,
@@ -2660,6 +2662,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
   private readonly progress = signal<Progress>(NOTHING_SAVED);
+  /**
+   * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
+   * review says it is being validated, so the pause does not read as a hang or as a failure.
+   */
+  readonly validatingBaseline = computed(() => {
+    const id = this.progress().challenge?.id;
+    return !!id && this.challenges.baselinesWaiting().has(id);
+  });
   /** Which step an attempt to continue marked, so its errors show only after the teacher tried. */
   readonly triedStep = signal<ChallengeNodeStep | null>(null);
   readonly submitLabelKey = computed(() => {
@@ -4625,7 +4635,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.publishRecoveryJob(challengeId),
-        error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+        // A refused freeze or a baseline that cannot be published names its own reason; anything else keeps the
+        // recovery text.
+        error: (error: unknown) =>
+          this.fail(
+            this.i18n.t(
+              error instanceof PublicationFreezeRejectedError ||
+                error instanceof PublicationBaselineUnusableError
+                ? challengePublicationErrorKey(error)
+                : 'recovery.publishFailed',
+            ),
+          ),
       });
   }
 
