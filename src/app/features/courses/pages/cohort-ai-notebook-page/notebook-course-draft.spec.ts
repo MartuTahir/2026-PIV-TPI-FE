@@ -20,7 +20,6 @@ describe('notebook course draft', () => {
       limit: '200',
       files: '10',
       mb: '20',
-      price: '50',
       notebookEnabled: true,
       studentKeyEnabled: true,
     });
@@ -38,7 +37,6 @@ describe('notebook course draft', () => {
       maxFileMb: null,
       notebookEnabled: null,
       studentKeyEnabled: null,
-      priceCredits: null,
     });
   });
 
@@ -65,18 +63,16 @@ describe('notebook course draft', () => {
     });
   });
 
-  it('turns the switches off only as false and sends a price of its own', () => {
+  it('turns the switches off only as false', () => {
     const settings = ownKeyFixture();
     const draft = {
       ...draftOf(settings),
       notebookEnabled: false,
       studentKeyEnabled: false,
-      price: '0',
     };
     expect(changeOf(settings, draft)).toMatchObject({
       notebookEnabled: false,
       studentKeyEnabled: false,
-      priceCredits: 0,
     });
   });
 
@@ -90,7 +86,7 @@ describe('notebook course draft', () => {
     expect(ceilingOf(settings, 'mb')).toBe(25);
   });
 
-  it('refuses a bad time, a missing day, a zero and a bad price', () => {
+  it('refuses a bad time, a missing day and a zero', () => {
     const settings = ownKeyFixture();
     const draft = draftOf(settings);
     expect(
@@ -100,9 +96,8 @@ describe('notebook course draft', () => {
         minute: '60',
         day: '',
         limit: '0',
-        price: 'x',
       }),
-    ).toEqual(['hour', 'minute', 'day', 'limit', 'price']);
+    ).toEqual(['hour', 'minute', 'day', 'limit']);
   });
 
   it('reads whole numbers and the first day of each period', () => {

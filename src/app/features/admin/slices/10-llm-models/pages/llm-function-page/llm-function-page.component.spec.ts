@@ -135,7 +135,6 @@ describe('LlmFunctionPageComponent', () => {
     studentKeyEnabled: false,
     questions: { period: 'DAILY', limit: 40, resetDay: null, resetHour: 0, resetMinute: 0 },
     files: { maxFiles: 10, maxFileMb: 20 },
-    priceCredits: 0,
     teacherLimits: {
       questions: { daily: 200, weekly: 1000, monthly: 3000 },
       maxFiles: 50,
@@ -147,7 +146,7 @@ describe('LlmFunctionPageComponent', () => {
       of({
         ...notebookValues,
         serviceDefaults: notebookValues,
-        technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxPriceCredits: 1000000 },
+        technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000 },
         customizedCourses: [],
         updatedAt: null,
         updatedBy: null,
@@ -222,8 +221,10 @@ describe('LlmFunctionPageComponent', () => {
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     const panel = harness.routeDebugElement?.query(
       element => element.componentInstance instanceof NotebookSettingsPanelComponent,
-    )?.componentInstance as NotebookSettingsPanelComponent & { setPrice: (value: string) => void };
-    panel.setPrice('5');
+    )?.componentInstance as NotebookSettingsPanelComponent & {
+      setFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
+    };
+    panel.setFiles('maxFiles', '5');
     expect(page.notebookDirty()).toBe(true);
 
     const leave = page.canLeave('/admin/llm/models') as Promise<boolean>;

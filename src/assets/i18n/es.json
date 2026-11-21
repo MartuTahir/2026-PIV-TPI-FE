@@ -18494,12 +18494,6 @@
           "size": "Tamaño máximo de cada archivo",
           "unit": "archivos"
         },
-        "credits": {
-          "title": "Créditos",
-          "price": "Precio por pregunta",
-          "priceHint": "Se descuenta del saldo del alumno cuando recibe la respuesta. Si la respuesta falla, no se cobra. Solo rige en los cursos que usan créditos. 0 es gratis.",
-          "unit": "créditos"
-        },
         "teacher": {
           "title": "Límites para los docentes",
           "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB",
@@ -18522,10 +18516,7 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
-          "renews": "Se renuevan",
-          "price": "Cada pregunta",
-          "credits": "{{ credits }} créditos",
-          "free": "Gratis"
+          "renews": "Se renuevan"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -47801,13 +47792,6 @@
       "size": "Tamaño máximo de cada archivo",
       "uploadLimit": "límite de subida: {{ max }} MB"
     },
-    "credits": {
-      "title": "Créditos",
-      "price": "Precio por pregunta",
-      "unit": "créditos",
-      "institutionDesc": "Lo fija la institución. Se descuenta cuando el alumno recibe la respuesta; si falla, no se cobra.",
-      "ownDesc": "Lo elegís vos. Con 0 el cuaderno no cobra créditos. Si la respuesta falla, no se cobra."
-    },
     "actions": {
       "reset": "Volver a los valores de la institución",
       "resetTitle": "¿Volver a los valores de la institución?",
@@ -47829,7 +47813,6 @@
       "limit": "Un número mayor que 0.",
       "files": "Un número mayor que 0.",
       "mb": "Un número mayor que 0.",
-      "price": "Un número desde 0.",
       "range": "Entre 1 y {{ max }}."
     },
     "preview": {
@@ -47842,7 +47825,6 @@
       "files": "Archivos",
       "size": "Tamaño máximo",
       "renews": "Se renuevan",
-      "price": "Cada pregunta",
       "daily": "todos los días a las {{ time }}",
       "onDay": "{{ day }} a las {{ time }}",
       "foot": "Lo que no cambies sigue los valores de la institución."

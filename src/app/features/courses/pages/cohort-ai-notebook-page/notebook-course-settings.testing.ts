@@ -10,7 +10,6 @@ const INSTITUTION = {
   resetMinute: 0,
   notebookEnabled: true,
   studentKeyEnabled: true,
-  priceCredits: 50,
 };
 
 /** A course that set nothing and answers with the institution key: the teacher only sees it. */
@@ -27,7 +26,6 @@ export function settingsFixture(
     resetMinute: null,
     notebookEnabled: null,
     studentKeyEnabled: null,
-    priceCredits: null,
     effective: INSTITUTION,
     defaults: { ...INSTITUTION, interactionLimits: { DAILY: 40, WEEKLY: 200, MONTHLY: 800 } },
     ceilings: {
