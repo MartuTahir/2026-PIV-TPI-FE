@@ -16124,6 +16124,7 @@
       "title": "Backoffice",
       "nav": {
         "home": "Início",
+        "backToHome": "Voltar ao início",
         "location": "Localização no Backoffice",
         "sections": "Seções de grupo",
         "courses": "Cursos"
@@ -22181,6 +22182,7 @@
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
       },
       "loadingAria": "Carregando cursos",
+      "goToBackoffice": "Ir para o Backoffice",
       "manageSubjects": "Disciplinas",
       "courseCreatedBody": "Ficou no estado {{ status }}. Você já pode montar o conteúdo."
     },
@@ -40011,7 +40013,11 @@
       "usage": {
         "tutor": "Tutor",
         "assistant": "Agente de código",
+        "agent": "Meu caderno",
         "other": "Uso de IA"
+      },
+      "teacherUsage": {
+        "agent": "Caderno"
       },
       "received": "Créditos recebidos",
       "other": "Movimento",
