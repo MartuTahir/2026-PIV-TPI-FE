@@ -1,5 +1,12 @@
-<div class="with-hint">
-  <generic-disclosure [title]="'myTermsHistory.title' | t">
+<div class="srow" [class.stacked]="stacked()">
+  <div class="srow-label">
+    <h3>{{ 'myTermsHistory.title' | t }}</h3>
+    <app-help-hint
+      [title]="'myTermsHistory.help.title' | t"
+      [steps]="['myTermsHistory.help.step1' | t]"
+    />
+  </div>
+  <div class="srow-body history">
     @if (historyResource.isLoading() && !historyResource.value()) {
       <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
     } @else if (historyResource.error()) {
@@ -11,20 +18,14 @@
       </generic-callout>
     } @else if (historyResource.value(); as historyPage) {
       @if (historyPage.content.length === 0) {
-        <generic-empty-state [description]="'myTermsHistory.empty' | t" />
+        <p class="count">{{ 'myTermsHistory.empty' | t }}</p>
       } @else {
         <ul class="events">
           @for (event of historyPage.content; track event.versionCode + event.occurredAt) {
             <li class="event">
-              <generic-badge class="kind" [tone]="tone(event.eventType)" size="sm">
-                {{ 'myTermsHistory.events.' + event.eventType | t }}
-              </generic-badge>
-              <span class="version">
-                {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
-              </span>
-              <time class="when" [attr.datetime]="event.occurredAt">
-                {{ event.occurredAt | localDateTime }}
-              </time>
+              {{ 'myTermsHistory.events.' + event.eventType | t }} ·
+              {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }} ·
+              <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | localDateTime }}</time>
             </li>
           }
         </ul>
@@ -69,11 +70,5 @@
         }
       }
     }
-  </generic-disclosure>
-  <app-help-hint
-    class="hint"
-    appHelpHintBesideTitle
-    [title]="'myTermsHistory.help.title' | t"
-    [steps]="['myTermsHistory.help.step1' | t]"
-  />
+  </div>
 </div>

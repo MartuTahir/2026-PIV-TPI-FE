@@ -84,7 +84,20 @@ describe('MyTermsHistoryComponent', () => {
   it('shows an empty state when the account never accepted or revoked anything', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
+    expect(elementOf(fixture).textContent).toContain('myTermsHistory.empty');
+    expect(elementOf(fixture).querySelector('.srow.stacked')).toBeNull();
+  });
+
+  it('puts the title on top and the events under it when there are events', async () => {
+    const fixture = await createFixture(
+      fakeResource({
+        value: eventsPage([
+          { versionCode: 'v1', eventType: 'ACCEPTED', occurredAt: '2025-01-01T00:00:00Z' },
+        ]),
+      }),
+    );
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked .events')).not.toBeNull();
   });
 
   it('lists ACCEPTED and REVOKED events with their version', async () => {
@@ -115,8 +128,8 @@ describe('MyTermsHistoryComponent', () => {
     );
     fixture.detectChanges();
 
-    const kinds = Array.from(elementOf(fixture).querySelectorAll('.kind')).map(node =>
-      node.textContent?.trim(),
+    const kinds = Array.from(elementOf(fixture).querySelectorAll('.event')).map(
+      node => node.textContent?.trim().split(' · ')[0],
     );
     expect(kinds).toEqual([
       'myTermsHistory.events.ACCEPTED',
@@ -177,12 +190,12 @@ describe('MyTermsHistoryComponent', () => {
     expect(elementOf(fixture).querySelector('.count')).toBeNull();
   });
 
-  it('lives inside its own collapsible section, like the other term histories', async () => {
+  it('is a row of the security tab, with its label and its help', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();
-    const disclosure = elementOf(fixture).querySelector('generic-disclosure');
-    expect(disclosure).toBeTruthy();
-    expect(disclosure?.querySelector('generic-empty-state')).toBeTruthy();
+    const row = elementOf(fixture).querySelector('.srow');
+    expect(row?.querySelector('.srow-label h3')?.textContent).toContain('myTermsHistory.title');
+    expect(row?.querySelector('app-help-hint')).toBeTruthy();
   });
 
   it('reads the log again after the caller accepts or withdraws, without a page reload', async () => {

@@ -354,16 +354,17 @@ export class TheoryBankService {
   /**
    * Logically deletes a question from the bank.
    * @param itemId the ID of the item to delete
+   * @param reload whether to reload the list right after; a bulk delete reloads once at the end
    * @returns observable that completes upon deletion
    */
-  deleteItem(itemId: number): Observable<void> {
+  deleteItem(itemId: number, reload = true): Observable<void> {
     return (
       this.httpService
         // The editor and the bank both say a failed discard themselves.
         .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
           context: skipErrorToast(),
         })
-        .pipe(tap(() => this.reload()))
+        .pipe(tap(() => reload && this.reload()))
     );
   }
 }

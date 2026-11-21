@@ -254,3 +254,14 @@ export function patchGradingSuites(text: string, suitesYaml: string): string {
 export function patchGradingRetiredIds(text: string, retiredYaml: string): string {
   return patchTopLevelBlock(text, 'retiredIds', retiredYaml);
 }
+
+/**
+ * Writes the `suite_to_component` map of `grading.yml` and keeps every other byte of the file.
+ * @param text current `grading.yml` text
+ * @param mapYaml the block with LF line endings, or '' to remove the key
+ * @returns the patched text, keeping the line endings of the file
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+export function patchGradingSuiteToComponent(text: string, mapYaml: string): string {
+  return patchTopLevelBlock(text, 'suite_to_component', mapYaml);
+}

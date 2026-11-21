@@ -16,7 +16,7 @@ import {
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
-  FULL_WEIGHT_HUNDREDTHS,
+  addsUpToFull,
   formatWeight,
   penaltiesFit,
   weightFitsHundredths,
@@ -303,8 +303,10 @@ const replaceAt = (items: readonly string[], index: number, value: string): stri
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
-const parseNumber = (text: string): number | null =>
-  text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
+const parseNumber = (text: string): number | null => {
+  const value = Number(text.trim().replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(value) ? null : value;
+};
 
 /**
  * The draft of one blank from what the item stores: its payload (the options
@@ -862,10 +864,16 @@ export class TheoryItemFormComponent {
    */
   readonly mcWeightLocks = linkedSignal<number[]>(() => lockedFromSaved(this.seed().mcWeights));
 
-  /** Options of the select: one correct, several correct, or weights per option. */
+  /**
+   * Whether the question was saved with the old «several correct» modes (all or nothing, partial
+   * score). Only then does the select keep that option; it goes once another one is picked.
+   */
+  private readonly mcLegacy = linkedSignal(() => mcKindOf(this.seed().mcMode) === 'MULTIPLE');
+
+  /** Options of the select: one correct, or several correct with a score per option. */
   readonly mcModeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return MC_KINDS.map(kind => ({
+    return MC_KINDS.filter(kind => kind !== 'MULTIPLE' || this.mcLegacy()).map(kind => ({
       value: kind,
       label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
@@ -884,18 +892,6 @@ export class TheoryItemFormComponent {
 
   /** Rows of the statement: a few lines, the answer is what takes the space. */
   readonly statementRows = 3;
-
-  /** Short label of the penalty checkbox for the chosen mode. */
-  readonly mcPenaltyLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penaltyShort`);
-  });
-
-  /** What the penalty does in the chosen mode, with an example, for the help beside it. */
-  readonly mcPenaltyHelp = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
-  });
 
   /** Whether the options carry their own weights. */
   readonly mcUsesWeights = computed(() => this.mcMode() === 'WEIGHTED');
@@ -1186,7 +1182,7 @@ export class TheoryItemFormComponent {
       }
     }
     const sum = weightsSumHundredths(criteria);
-    if (sum !== FULL_WEIGHT_HUNDREDTHS) {
+    if (!addsUpToFull(sum)) {
       found.push(
         i18n.t('theoryForm.problem.criteriaSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
       );
@@ -1647,6 +1643,7 @@ export class TheoryItemFormComponent {
    */
   setMcKind(kind: McKind): void {
     if (kind === this.mcKind()) return;
+    if (kind !== 'MULTIPLE') this.mcLegacy.set(false);
     this.setMcMode(kind === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : kind);
   }
 

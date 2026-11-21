@@ -560,6 +560,56 @@ describe('CourseListPageComponent', () => {
     });
   });
 
+  describe('Go to Backoffice action', () => {
+    /** Builds a new page for the role and capabilities given, as the permissions are read on render. */
+    const renderAs = (role: string, capabilities: readonly string[]): HTMLElement => {
+      authService.currentUser.set({
+        id: 'user-1',
+        email: 'person@utn.edu.ar',
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        role: role as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capabilities.includes(capability));
+      fixture = TestBed.createComponent(CourseListPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const backofficeLink = (root: HTMLElement): HTMLAnchorElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('.page-header a[genericButton]')).find(
+        link => link.textContent?.trim() === 'Volver al inicio',
+      );
+
+    it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
+      const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/admin');
+      expect(link?.closest('.header-actions')).not.toBeNull();
+    });
+
+    it('keeps the organization of the current URL in the destination', () => {
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses');
+
+      const link = backofficeLink(renderAs('admin', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/o/tup/admin');
+    });
+
+    it('hides it from an admin without Backoffice access, whose /admin would be a 404', () => {
+      expect(backofficeLink(renderAs('admin', []))).toBeUndefined();
+    });
+
+    it('hides it from a professor even when the capability is granted', () => {
+      expect(backofficeLink(renderAs('teacher', ['openBackoffice']))).toBeUndefined();
+    });
+
+    it('draws no back link of its own: no arrow icon', () => {
+      const root = renderAs('admin', ['openBackoffice']);
+
+      expect(root.querySelector('generic-icon[name="arrow-left"]')).toBeNull();
+    });
+  });
+
   describe('Student Mis Cursos', () => {
     let studentFixture: ComponentFixture<CourseListPageComponent>;
     let studentEl: HTMLElement;
@@ -588,7 +638,7 @@ describe('CourseListPageComponent', () => {
             startDate: '2025-03-01',
             endDate: '2025-07-15',
           },
-        ] as CourseCohortItem[],
+        ] as unknown as CourseCohortItem[],
         page: 0,
         size: 12,
         totalElements: 2,
@@ -668,6 +718,16 @@ describe('CourseListPageComponent', () => {
       expect(studentEl.textContent).toContain('Curso Viejo');
     });
 
+    it('changes student page size and resets page to 0', () => {
+      const component = studentFixture.componentInstance;
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
+    });
+
     it('opens the course cohort detail with the cohort id', () => {
       let navigated: unknown[] = [];
       router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
@@ -717,12 +777,13 @@ describe('CourseListPageComponent', () => {
       expect(tabs).toBeTruthy();
     });
 
-    it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('generic-content-card');
+    it('renders the kit course card for each cohort, without student stats', () => {
+      const cards = compiled.querySelectorAll('.cohorts-grid generic-course-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].textContent;
-      expect(firstCardName).toContain('Programación IV');
+      expect(cards[0].textContent).toContain('Programación IV');
+      // A staff member has no level, progress or lives in the course.
+      expect(cards[0].querySelector('[role="progressbar"]')).toBeNull();
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {
@@ -748,7 +809,25 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
+      expect(compiled.querySelector('.toolbar-left generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
+    });
+
+    it('changes sort order when sort option is selected', () => {
+      component.onSortChange('name');
+      expect(component.sort()).toBe('name');
+
+      component.onSortChange('recent');
+      expect(component.sort()).toBe('recent');
+    });
+
+    it('changes page size and resets page to 0', () => {
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
     });
 
     it('shows the server search results', () => {
@@ -1676,6 +1755,74 @@ describe('CourseListPageComponent pending survey', () => {
 
     component.isSurveyModalOpen.set(false);
     expect(surveys.formCohortId()).toBeUndefined();
+  });
+
+  it('makes the survey mandatory and opens it by itself once its grace period is over', () => {
+    expect(component.surveyOverdue()).toBe(true);
+    expect(component.surveyBannerText()).toContain('obligatoria');
+  });
+
+  it('only reminds, without opening the modal, while the survey is within its grace period', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: recent }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('te quedan 4 días');
+  });
+
+  it('puts the overdue survey first and opens it, even when a recent one is listed before', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      { ...surveys.pending, surveyId: 's-new', cohortId: 'cohort-new', archivedAt: recent },
+      surveys.pending,
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.isSurveyModalOpen()).toBe(true);
+  });
+
+  it('names the oldest survey while none is overdue, the same one the student home picks', () => {
+    const day = 24 * 60 * 60 * 1000;
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      {
+        ...surveys.pending,
+        surveyId: 's-new',
+        cohortId: 'cohort-new',
+        archivedAt: new Date(Date.now() - day).toISOString(),
+      },
+      {
+        ...surveys.pending,
+        surveyId: 's-old',
+        cohortId: 'cohort-old',
+        archivedAt: new Date(Date.now() - 3 * day).toISOString(),
+      },
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-old');
+    expect(component.isSurveyModalOpen()).toBe(false);
+  });
+
+  it('is neutral and does not open the modal for a survey without an archive date', () => {
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: null }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('Es anónima.');
+    expect(component.surveyBannerText()).not.toContain('obligatoria');
   });
 
   it('shows the shared status text, never the backend detail, when the form fails to load', () => {

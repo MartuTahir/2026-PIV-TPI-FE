@@ -152,7 +152,7 @@ export class AttemptFeedbackService {
    * correction that set it. 404/403 mean it is not available to this student. Sends the UI
    * language as `Accept-Language`, which Motor forwards to Practical, and reads the language
    * signal inside the request so a language change reads the review again in the new language.
-   * Only a review with its feedback is cached: a hidden, pending or unavailable one may change.
+   * Only a closed review with its feedback is cached: a hidden, pending or unavailable one may change.
    */
   review(attemptId: () => string | undefined): ResourceRef<MotorAttemptReview | undefined> {
     return rxResource({
@@ -171,7 +171,8 @@ export class AttemptFeedbackService {
                 context: quiet(),
               },
             ),
-          value => value.feedbackState === 'AVAILABLE',
+          // A corrected attempt still waiting for its AI-use evaluation closes in place.
+          value => value.feedbackState === 'AVAILABLE' && value.result?.status !== 'SUBMITTED',
         ),
     });
   }
@@ -258,6 +259,7 @@ export class AttemptFeedbackService {
                 `/engine-challenge/courses/${encode(params.courseId)}/students/` +
                   `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                   `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+                { context: quiet() },
               )
               .pipe(
                 catchError((error: unknown) => {
@@ -389,6 +391,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<MyAttemptsWirePage> =>
       this.http.get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=${index}&size=${PAGE_SIZE}&type=PRACTICAL`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>

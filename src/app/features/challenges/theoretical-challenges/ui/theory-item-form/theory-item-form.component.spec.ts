@@ -151,6 +151,16 @@ describe('TheoryItemFormComponent', () => {
     expect(component.validationError()).not.toBeNull();
   });
 
+  it('reads the points of a blank with a decimal comma: 33,33 and 66,67 add up to 100', () => {
+    const { component } = render('CLOZE');
+    fillJavaCloze(component);
+    component.updateClozeBlank(0, { points: '33,33' });
+    component.updateClozeBlank(1, { points: '66,67' });
+
+    expect(component.validationError() ?? '').not.toContain('Los espacios suman');
+    expect(component.validationError() ?? '').not.toContain('cantidad de puntos');
+  });
+
   it('rejects blanks whose points do not add up to 100', () => {
     const { component } = render('CLOZE');
     fillJavaCloze(component);
@@ -659,6 +669,93 @@ describe('TheoryItemFormComponent', () => {
       expect(weights).toHaveLength(2);
       expect(el.querySelectorAll('.weight-input-wrapper generic-select')).toHaveLength(2);
       expect(el.querySelector('.weight-lock')).toBeNull();
+    });
+  });
+
+  describe('the ways a multiple choice question is graded', () => {
+    const legacyItem = (mode: 'ALL_OR_NOTHING' | 'PARTIAL_WRONG_CANCELS'): TheoryItem => ({
+      itemId: 6,
+      itemVersionId: 60,
+      versionNumber: 1,
+      statement: '¿Cuáles son lenguajes compilados?',
+      type: 'MULTIPLE_CHOICE',
+      authorId: 'teacher-1',
+      totalVersions: 1,
+      createdAt: '2026-10-01T10:00:00Z',
+      payload: { options: ['A', 'B', 'C', 'D'], multipleAnswers: true },
+      criterion: { correctIndexes: [0, 2], scoring: { mode } },
+    });
+
+    const labels = (component: TheoryItemFormComponent): string[] =>
+      component.mcModeOptions().map(option => option.label);
+
+    it('offers two ways to a new question: one correct, or several with a score per option', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+
+      expect(component.mcModeOptions().map(option => option.value)).toEqual(['SINGLE', 'WEIGHTED']);
+      expect(labels(component)).toEqual(['Una sola correcta', 'Varias correctas']);
+    });
+
+    it('sends "Varias correctas" as the weighted mode, with its weights', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+
+      const criterion = component.buildRequest().criterion as {
+        weights: number[];
+        scoring: { mode: string };
+      };
+      expect(criterion.scoring.mode).toBe('WEIGHTED');
+      expect(criterion.weights.slice(0, 2)).toEqual([50, 50]);
+    });
+
+    it.each(['ALL_OR_NOTHING', 'PARTIAL_WRONG_CANCELS'] as const)(
+      'opens an older %s question with a third option for its old mode, selected',
+      mode => {
+        const { component } = render('MULTIPLE_CHOICE', legacyItem(mode));
+
+        expect(component.mcModeOptions().map(option => option.value)).toEqual([
+          'SINGLE',
+          'MULTIPLE',
+          'WEIGHTED',
+        ]);
+        expect(labels(component)).toEqual([
+          'Una sola correcta',
+          'Varias correctas (modo anterior)',
+          'Varias correctas',
+        ]);
+        expect(component.mcKind()).toBe('MULTIPLE');
+        expect(component.mcMode()).toBe(mode);
+      },
+    );
+
+    it.each(['ALL_OR_NOTHING', 'PARTIAL_WRONG_CANCELS'] as const)(
+      'saves an older %s question as it was',
+      mode => {
+        const { component } = render('MULTIPLE_CHOICE', legacyItem(mode));
+
+        expect(component.buildRequest().criterion).toMatchObject({
+          correctIndexes: [0, 2],
+          scoring: { mode },
+        });
+      },
+    );
+
+    it('keeps the partial score toggle of an older question, and its option', () => {
+      const { component } = render('MULTIPLE_CHOICE', legacyItem('PARTIAL_WRONG_CANCELS'));
+
+      component.setMcPartial(false);
+
+      expect(component.mcMode()).toBe('ALL_OR_NOTHING');
+      expect(component.mcModeOptions().map(option => option.value)).toContain('MULTIPLE');
+    });
+
+    it('drops the old mode from the options once an older question is switched away', () => {
+      const { component } = render('MULTIPLE_CHOICE', legacyItem('ALL_OR_NOTHING'));
+
+      component.setMcKind('SINGLE');
+
+      expect(component.mcModeOptions().map(option => option.value)).toEqual(['SINGLE', 'WEIGHTED']);
     });
   });
 

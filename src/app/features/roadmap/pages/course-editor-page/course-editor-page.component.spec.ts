@@ -12,6 +12,7 @@ import { CourseChestConfigService } from '../../data-access/chest-game/course-ch
 import type { CourseChestConfig } from '../../domain/chest-game';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../embeds/roadmap-editor.testing';
@@ -63,6 +64,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
               { path: '', pathMatch: 'full', redirectTo: 'map' },
               { path: 'map', component: MapViewStub },
               { path: 'roadmaps', component: RoadmapsViewStub },
+              { path: 'roadmaps/setup', component: RoadmapsViewStub },
               { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
             ],
           },
@@ -195,6 +197,47 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.textContent).toContain('map view');
   });
 
+  // A rule with only a minimum XP draws no connection, and the header said «0 prerrequisitos».
+  it('counts an XP-only rule as a prerequisite and words each count of one in singular', async () => {
+    const roadmap: Roadmap = {
+      courseCohortId: COURSE_SEED_ID,
+      name: 'Programación IV',
+      connections: [],
+      sections: [
+        {
+          id: 'u1',
+          name: 'Unidad 1',
+          xpThreshold: 0,
+          order: 1,
+          activities: [
+            {
+              id: 'video',
+              name: 'Video',
+              type: 'theory',
+              isMandatory: true,
+              allowedRetries: 0,
+              positionX: 0,
+              positionY: 0,
+              rule: { op: 'AND', operands: [], minXp: 1 },
+            },
+          ],
+        },
+      ],
+    };
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(of(roadmap));
+    vi.spyOn(port, 'syncSections').mockReturnValue(of(roadmap));
+    const page = await open(COURSE_SEED_ID);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const badges = page.querySelector('.editor-counts')?.textContent ?? '';
+
+    expect(badges).toContain('1 unidad');
+    expect(badges).toContain('1 nodo');
+    expect(badges).toContain('1 prerrequisito');
+    expect(badges).not.toMatch(/unidades|nodos|prerrequisitos/);
+  });
+
   it('opens the primary roadmap on the map without ?roadmap=', async () => {
     const page = await open(COURSE_SEED_ID, '/map');
     const store = TestBed.inject(RoadmapStore);
@@ -243,6 +286,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
             { path: '', pathMatch: 'full', redirectTo: 'map' },
             { path: 'map', component: MapViewStub },
             { path: 'roadmaps', component: RoadmapsViewStub },
+            { path: 'roadmaps/setup', component: RoadmapsViewStub },
             { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
             { path: 'badges', component: BadgesViewStub },
           ],
@@ -286,6 +330,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       ['', 'nodes', 'map view'],
       ['/map', 'nodes', 'map view'],
       ['/roadmaps', 'roadmaps', 'roadmaps view'],
+      ['/roadmaps/setup', 'roadmaps', 'roadmaps view'],
       ['/graph', 'nodes', 'map view'],
       ['/badges', 'badges', 'badges view'],
     ])('the route %j opens the %s tab', async (suffix, id, view) => {
@@ -337,6 +382,24 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       },
     );
 
+    it('leaves setup when opening the chest and keeps unrelated query context', async () => {
+      const page = await open(COURSE_SEED_ID, '/roadmaps/setup?roadmap=r2&group=g1');
+      await choose(page, 'chest');
+      expect(TestBed.inject(Router).url).toBe(at('/roadmaps?group=g1&tab=cofre'));
+      expect(editor().activeTab()).toBe('chest');
+      expect(tab(page, 'chest').getAttribute('aria-selected')).toBe('true');
+      expect(TestBed.inject(Router).url).not.toContain('setup');
+      await choose(page, 'roadmaps');
+      expect(TestBed.inject(Router).url).toBe(at('/roadmaps?group=g1'));
+    });
+
+    it('drops a stale roadmap selection when leaving setup for the map', async () => {
+      const page = await open(COURSE_SEED_ID, '/roadmaps/setup?roadmap=r2');
+      await choose(page, 'nodes');
+      expect(TestBed.inject(Router).url).toBe(at('/map'));
+      expect(editor().activeTab()).toBe('nodes');
+    });
+
     it('drops ?roadmap= on the badges tab and comes back to the primary roadmap', async () => {
       const page = await open(COURSE_SEED_ID, '/map?roadmap=r2');
       const router = TestBed.inject(Router);
@@ -363,25 +426,14 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(page.querySelector('.other-roadmap') !== null).toBe(shown);
     });
 
-    it.each<[string, boolean]>([
-      ['/graph', true],
-      ['/map', true],
-      ['/roadmaps', false],
-      ['/badges', false],
-    ])('%s uses the compact header: %s', async (suffix, compact) => {
-      const page = await open(COURSE_SEED_ID, suffix);
+    it.each(['/graph', '/map', '/roadmaps', '/badges'])(
+      '%s keeps the same header, so the tab bar never moves',
+      async suffix => {
+        const page = await open(COURSE_SEED_ID, suffix);
 
-      expect(page.querySelector('.rm-page')?.classList.contains('is-compact')).toBe(compact);
-    });
-
-    it('turns the compact header off when leaving the map', async () => {
-      const page = await open(COURSE_SEED_ID, '/map');
-      const compact = (): boolean | undefined =>
-        page.querySelector('.rm-page')?.classList.contains('is-compact');
-
-      expect(compact()).toBe(true);
-      await choose(page, 'badges');
-      expect(compact()).toBe(false);
-    });
+        expect(page.querySelector('.rm-page')?.classList.contains('is-compact')).toBe(false);
+        expect(page.querySelector('app-back-link')).not.toBeNull();
+      },
+    );
   });
 });

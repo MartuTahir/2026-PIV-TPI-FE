@@ -194,6 +194,130 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.unit()?.id).toBe(section.id);
   });
 
+  describe('actions of each row: «Editar», the two arrows, then ✕', () => {
+    interface ControlShape {
+      label: string;
+      disabled: boolean;
+      title: string | null;
+    }
+
+    const LOOSE: SectionResource = {
+      id: 'content-loose-1',
+      title: 'Apunte suelto',
+      kind: 'FILE',
+      icon: 'pdf',
+      detail: 'Archivo · 240 KB',
+      url: null,
+    };
+
+    /** The controls of a row in the order they are drawn: «Editar», ↑, ↓ and ✕. */
+    function controlsOf(fixture: Fixture, key: string): HTMLElement[] {
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `li[data-row-key="${CSS.escape(key)}"]`,
+      );
+      return Array.from(row?.querySelectorAll<HTMLElement>('.node-actions generic-button') ?? []);
+    }
+
+    function shapeOf(fixture: Fixture, key: string): ControlShape[] {
+      return controlsOf(fixture, key).map(control => ({
+        label: control.querySelector('button')?.getAttribute('aria-label') ?? '',
+        disabled: control.querySelector('button')?.disabled ?? true,
+        title: control.getAttribute('title'),
+      }));
+    }
+
+    it('gives the first node an ↑ disabled, and an enabled ↓ and ✕', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const [first] = component.rows().filter(r => r.kind === 'node');
+      const name = component.titleOf(first);
+
+      expect(shapeOf(fixture, component.rowKey(first))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: true, title: null },
+        { label: `Bajar ${name}`, disabled: false, title: null },
+        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+    });
+
+    it('gives a node in the middle every control enabled, all the same size', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const middle = component.rows().filter(r => r.kind === 'node')[1];
+      const name = component.titleOf(middle);
+
+      expect(shapeOf(fixture, component.rowKey(middle))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: false, title: null },
+        { label: `Bajar ${name}`, disabled: false, title: null },
+        { label: `Eliminar desafío ${name}`, disabled: false, title: 'Eliminar desafío' },
+      ]);
+      // The icon buttons are small like «Editar», so the row keeps one height.
+      for (const control of controlsOf(fixture, component.rowKey(middle))) {
+        expect(control.querySelector('button')?.classList).toContain('tpi-btn-sm');
+      }
+      expect(
+        controlsOf(fixture, component.rowKey(middle))[1].querySelector('button')?.classList,
+      ).toContain('tpi-btn-icon');
+    });
+
+    it('gives the last node a ↓ disabled, and an enabled ↑', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const nodes = component.rows().filter(r => r.kind === 'node');
+      const last = nodes[nodes.length - 1];
+      const name = component.titleOf(last);
+
+      expect(shapeOf(fixture, component.rowKey(last))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: false, title: null },
+        { label: `Bajar ${name}`, disabled: true, title: null },
+        { label: `Eliminar examen ${name}`, disabled: false, title: 'Eliminar examen' },
+      ]);
+    });
+
+    it('names the ✕ of a challenge «Eliminar desafío», not «Eliminar recurso»', () => {
+      const { fixture, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id);
+      if (!row) throw new Error('no row for the challenge');
+
+      expect(shapeOf(fixture, component.rowKey(row))).toEqual([
+        { label: `Editar ${node.name}`, disabled: false, title: null },
+        { label: `Subir ${node.name}`, disabled: false, title: null },
+        { label: `Bajar ${node.name}`, disabled: false, title: null },
+        { label: `Eliminar desafío ${node.name}`, disabled: false, title: 'Eliminar desafío' },
+      ]);
+    });
+
+    it('gives a resource without node the same controls, with both arrows disabled and the reason', () => {
+      const section = store().sections()[0];
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', section.name);
+      fixture.componentRef.setInput('resources', [LOOSE]);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const loose = component.rows().find(r => r.kind === 'resource');
+      if (!loose) throw new Error('no resource row');
+
+      expect(shapeOf(fixture, component.rowKey(loose))).toEqual([
+        { label: `Editar ${LOOSE.title}`, disabled: false, title: null },
+        {
+          label: `Subir ${LOOSE.title}`,
+          disabled: true,
+          title: 'Para ordenarlo, primero tiene que estar en el recorrido',
+        },
+        {
+          label: `Bajar ${LOOSE.title}`,
+          disabled: true,
+          title: 'Para ordenarlo, primero tiene que estar en el recorrido',
+        },
+        { label: `Eliminar recurso ${LOOSE.title}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-dropdown')).toBeNull();
+    });
+  });
+
   describe('type of each node, under its name', () => {
     function typeTexts(fixture: Fixture): string[] {
       return Array.from(
@@ -202,33 +326,56 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
     }
 
-    it('writes the type of every node of the unit, in its order', () => {
+    /** The nodes that write a type: a reading node has none, its icon says it. */
+    function typedNodes(section: Section): EditableActivity[] {
+      return section.activities.filter(isEditableActivity).filter(node => node.type !== 'theory');
+    }
+
+    it('writes the type of every node of the unit that has one, in its order', () => {
       const { fixture, section } = unitWhere(s => s.activities.length > 1);
 
       expect(typeTexts(fixture)).toEqual(
-        section.activities
-          .filter(isEditableActivity)
-          .map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
+        typedNodes(section).map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
       );
     });
 
+    it('writes no «Contenido» under a reading node', () => {
+      const { fixture, node } = firstNodeWhere(activity => activity.type === 'theory');
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        `li[data-row-key="${CSS.escape(node.id)}"]`,
+      );
+
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).not.toContain('Contenido');
+    });
+
     it('puts the type right after the name, apart from it', () => {
-      const { fixture, node } = firstNodeWhere(() => true);
-      const copy = (fixture.nativeElement as HTMLElement).querySelector('li .node-copy');
-      const type = copy?.querySelector('.node-type');
+      const { fixture, node } = firstNodeWhere(activity => activity.type !== 'theory');
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        `li[data-row-key="${CSS.escape(node.id)}"]`,
+      );
+      const type = row?.querySelector('.node-type');
 
       expect(type?.previousElementSibling?.textContent).toContain(node.name);
       expect(type?.textContent).not.toContain(node.name);
     });
 
-    it('adds the recovery profile to the type of a recovery node', () => {
+    it('shows a recovery node as «Recuperación de vida» without a type subtitle', () => {
       const { fixture, section, node } = firstNodeWhere(
         activity => activity.type === 'practical-challenge',
       );
       store().editActivity(section.id, node.id, { ...node, livesPolicy: 'RECOVERY' });
       fixture.detectChanges();
 
-      expect(typeTexts(fixture)).toContain('Desafío práctico - Recuperación de vida');
+      const rows = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li'),
+      );
+      const row = rows.find(item =>
+        item.textContent?.includes(spanishI18n().t('recovery.nodeTitle')),
+      );
+      expect(row).toBeTruthy();
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).not.toContain('Desafío práctico - Recuperación de vida');
     });
 
     it('names a challenge node by its kind of challenge', () => {
@@ -269,7 +416,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       expect(row).toBeDefined();
       expect(row?.querySelector('.node-type')).toBeNull();
-      expect(typeTexts(fixture)).toHaveLength(section.activities.length);
+      expect(typeTexts(fixture)).toHaveLength(typedNodes(section).length);
     });
   });
 
@@ -346,16 +493,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     );
   });
 
-  it('comes back to the section the teacher was in, not to the top of the course', () => {
+  it('opens the assistant of one resource on «Recurso», without leaving the page', () => {
     const { fixture } = unitWhere(() => true);
     fixture.componentRef.setInput('courseSectionId', 'course-section-1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    fixture.componentInstance.addContent();
+    expect(fixture.componentInstance.addContent()).toBe(true);
+    fixture.detectChanges();
 
-    expect(navigate.mock.calls[0]?.[1]?.queryParams?.['returnUrl']).toMatch(
-      /#section-course-section-1$/,
-    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
+    expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
   });
 
   it('names the Courses section in the challenge page when the unit has one', () => {
@@ -416,49 +565,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
-  it('synchronizes a missing section before opening the content page', () => {
+  it('synchronizes a missing section before opening the assistant of a resource', () => {
     const fixture = mount('Otra sección no sincronizada');
-    const { settle } = holdSync();
+    const { sync, settle } = holdSync();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(fixture.componentInstance.addContent()).toBe(true);
-    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
 
     settle('Otra sección no sincronizada');
     fixture.detectChanges();
 
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0]?.[0]).toEqual([
-      '/courses',
-      store().courseCohortId(),
-      'general',
-      'content',
-      'new',
-    ]);
-    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({
-      nodeUnitId: fixture.componentInstance.unit()?.id,
-    });
-  });
-
-  it('names the Courses section in the content page when the unit has one', () => {
-    const { fixture } = unitWhere(() => true);
-    fixture.componentRef.setInput('courseSectionId', 'course-section-1');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    expect(fixture.componentInstance.addContent()).toBe(true);
-
-    expect(fixture.componentInstance.editing()).toBeNull();
-    expect(navigate.mock.calls[0]?.[0]).toEqual([
-      '/courses',
-      store().courseCohortId(),
-      'general',
-      'sections',
-      'course-section-1',
-      'content',
-      'new',
-    ]);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
@@ -488,7 +610,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lectura opcional');
   });
 
-  it('shows two small arrows per node right before its ⋮ menu, disabled at the ends of the unit', () => {
+  it('shows two small arrows per node right before its ✕, disabled at the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
     const first = section.activities[0];
@@ -497,7 +619,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const downs = root.querySelectorAll<HTMLButtonElement>('li .move-down button');
     const actions = root.querySelector<HTMLElement>('li .node-actions');
 
-    expect(actions?.lastElementChild?.classList).toContain('row-menu');
+    expect(actions?.lastElementChild?.classList).toContain('row-remove');
     expect(actions?.lastElementChild?.previousElementSibling?.classList).toContain('move-arrows');
     expect(ups[0].getAttribute('aria-label')).toBe(`Subir ${first.name}`);
     expect(ups[0].textContent?.trim()).toBe('');
@@ -563,18 +685,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(rowWithKey(beforeLastKey));
   });
 
-  it('keeps «Editar nodo» and «Eliminar» inside the ⋮ menu, named after the node', () => {
+  it('has no ⋮ menu: the node row ends with its ✕, named after the node', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
-    const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
-    const row = component.rows().find(r => r.kind === 'node')!;
-    const menu = component.rowMenus().get(component.rowKey(row)) ?? [];
 
-    expect(menu.map(item => item.label)).toEqual(['Editar nodo', 'Eliminar']);
-    expect(menu.find(item => item.id === 'delete')?.danger).toBe(true);
-    expect(root.querySelector('li .row-menu button')?.getAttribute('aria-label')).toBe(
-      `Acciones del nodo ${section.activities[0].name}`,
+    expect(root.querySelector('generic-dropdown')).toBeNull();
+    expect(root.querySelector('li .row-remove button')?.getAttribute('aria-label')).toBe(
+      `Eliminar recurso ${section.activities[0].name}`,
     );
+    expect(root.querySelector('li .row-remove')?.getAttribute('title')).toBe('Eliminar recurso');
   });
 
   it('lets the node row receive focus and move with its advertised shortcut', async () => {
@@ -889,12 +1008,27 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     return { fixture, section, node: free, dependents: [] };
   }
 
-  it('removes a node nothing depends on at once, from «Eliminar» of its menu', () => {
+  it('asks before removing a node nothing depends on, and removes it only once confirmed', () => {
     const { fixture, section, node } = nodeWithDependents(false);
     const component = fixture.componentInstance;
     const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id)!;
 
-    component.onRowMenuPick({ id: 'delete', label: 'Eliminar' }, row);
+    component.removeRow(row);
+    fixture.detectChanges();
+
+    expect(nodeIds(section.id)).toContain(node.id);
+    expect(component.pendingRemoval()).toEqual(row);
+    // The kit's two-choice confirmation, the same as for a node with material: its real button.
+    const buttons = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal .tpi-modal-foot button',
+      ),
+    );
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Eliminar nodo',
+    ]);
+    buttons[1].click();
     fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
@@ -1189,10 +1323,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.componentInstance.prerequisiteCountFor(connection.nodeDestinationId),
     ).toBeGreaterThan(0);
     expect(destNode).toBeDefined();
-    expect(fixture.componentInstance.detailsOf(nodeRow(destNode!))).toContain(
-      `Requiere: ${origin?.name}`,
+    expect(fixture.componentInstance.detailsOf(nodeRow(destNode!))).not.toContain('Requiere');
+    expect(fixture.componentInstance.requirementText(nodeRow(destNode!))).toBe(
+      `Después de «${origin?.name}»`,
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
+  });
+
+  it('says what a row requires as the boceto does: «Después de «X»», or the count of resources', () => {
+    const { fixture } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+
+    expect(component.requirementWords(['Teoría 1'])).toBe('Después de «Teoría 1»');
+    expect(component.requirementWords(['Teoría 1', 'Práctica 2'])).toBe('Después de 2 recursos');
   });
 
   it('shows the rule of the unit and saves the units it requires', () => {
@@ -1491,6 +1634,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
     }
 
+    it('marks a hovered recovery node with the danger outline class', () => {
+      const { fixture, section, node } = firstNodeWhere(
+        activity => activity.type === 'practical-challenge',
+      );
+      store().editActivity(section.id, node.id, { ...node, livesPolicy: 'RECOVERY' });
+      fixture.detectChanges();
+
+      const rows = rowsOf(fixture);
+      const recoveryRow = rows.find(row =>
+        row.textContent?.includes(spanishI18n().t('recovery.nodeTitle')),
+      );
+      if (!recoveryRow) throw new Error('the recovery row is not in the list');
+      hover(fixture, recoveryRow);
+
+      expect(recoveryRow.classList).toContain('dep-focus');
+      expect(recoveryRow.classList).toContain('dep-focus-recovery');
+    });
+
     it('only reacts to the pointer when it moves to another row, not across one row', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first, , third] = section.activities;
@@ -1682,17 +1843,41 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       return row;
     }
 
-    it('opens a resource as a new reading with its resource context', () => {
-      const { fixture, section } = mountWith([FILE]);
-      const row = fixture.componentInstance.rows().find(item => item.kind === 'resource');
+    it('opens the wizard of a file in edit mode, with the resource and no node yet', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.kind === 'resource');
       if (!row) throw new Error('no resource row');
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      fixture.componentInstance.edit(row);
-      const [commands, options] = navigate.mock.calls[0];
-      expect(commands.slice(-2)).toEqual(['content', 'new']);
-      expect(options?.queryParams?.['resourceId']).toBe(FILE.id);
-      expect(options?.queryParams?.['resourceTitle']).toBe(FILE.title);
-      expect(options?.queryParams?.['nodeUnitId']).toBe(section.id);
+      component.edit(row);
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(component.resourceWizardOpen()).toBe(true);
+      expect(component.resourceEdit()).toEqual(
+        expect.objectContaining({
+          rowKey: component.rowKey(row),
+          contentId: FILE.id,
+          kind: 'file',
+          title: FILE.title,
+          node: null,
+          availability: { kind: 'always', from: '', to: '' },
+          requirement: { kind: 'order', picked: [] },
+        }),
+      );
+      expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
+    });
+
+    it('opens the wizard of a link with its address, not the content page', () => {
+      const { fixture } = mountWith([LINK]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.resource?.id === LINK.id);
+      if (!row) throw new Error('no row for the link');
+      component.edit(row);
+
+      expect(component.resourceEdit()).toEqual(
+        expect.objectContaining({ kind: 'link', url: LINK.url }),
+      );
     });
 
     it('heads the list «Nodos» and lists a resource without node as one more node', () => {
@@ -1742,7 +1927,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       expect(buttons.map(button => button.textContent?.trim())).toEqual([
         'Cancelar',
-        'Eliminar material',
+        'Eliminar recurso',
       ]);
       buttons[1].click();
       fixture.detectChanges();
@@ -1769,34 +1954,172 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([]);
     });
 
-    it('offers every node action on a resource', () => {
+    it('has no ⋮ menu for a material: its row has the same actions, and its wizard edits it too', () => {
       const { fixture } = mountWith([FILE]);
-      const component = fixture.componentInstance;
-      const row = component.rows().find(r => r.resource?.id === FILE.id);
-      if (!row) throw new Error('no row for the material');
-      const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
-      // A material that is not a node yet has nothing to move.
-      expect(labels).toEqual(['Editar nodo', 'Reemplazar archivo', 'Eliminar']);
-      // Rules are edited inside the node dialog now: no separate button on the row.
-      expect(rowOf(fixture, FILE.title).querySelector('generic-button')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-dropdown')).toBeNull();
+      expect(rowOf(fixture, FILE.title).querySelector('.row-remove')).not.toBeNull();
     });
 
-    it('offers «Editar enlace o video» for a link and nothing to replace in a repository', () => {
+    it('says «Sin límite de tiempo» and «Sin requisito» for a material without node', () => {
+      const { fixture } = mountWith([FILE]);
+      const row = rowOf(fixture, FILE.title);
+
+      expect(row.querySelector('.node-avail')?.textContent?.trim()).toBe('Sin límite de tiempo');
+      expect(row.querySelector('.node-req')?.textContent?.trim()).toBe('Sin requisito');
+    });
+
+    it('starts the node of a material from «Editar»', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const edit = vi.spyOn(component, 'edit').mockImplementation(() => undefined);
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const [create] = Array.from(
+        rowOf(fixture, FILE.title).querySelectorAll<HTMLElement>('generic-button'),
+      );
+      create.click();
+
+      expect(edit).toHaveBeenCalledWith(row);
+    });
+
+    it('asks before deleting a material from its ✕, and deletes it only once confirmed', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const remove = rowOf(fixture, FILE.title).querySelector<HTMLElement>('.row-remove');
+      if (!remove) throw new Error('no ✕ on the material row');
+      remove.click();
+      fixture.detectChanges();
+
+      expect(component.pendingRemoval()).toEqual(row);
+      expect(removed).toEqual([]);
+      const modal = document.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar recurso',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
+
+      expect(removed).toEqual([FILE.id]);
+    });
+
+    it('shows one «Editar» and one ✕ on every row, and no «Eliminar» text', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      expect(component.rows().some(r => r.kind === 'node')).toBe(true);
+      const root = fixture.nativeElement as HTMLElement;
+      const labels = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
+
+      expect(labels.filter(label => label === 'Editar')).toHaveLength(component.rows().length);
+      expect(labels.filter(label => label === 'Eliminar')).toHaveLength(0);
+      expect(root.querySelectorAll('li .row-remove')).toHaveLength(component.rows().length);
+    });
+
+    it('a text row has one «Editar» and no second pencil for its HTML code', () => {
+      const TEXT: SectionResource = {
+        ...FILE,
+        id: 'content-text-1',
+        title: 'Página de bienvenida',
+        kind: 'FILE',
+        richContentFormat: 'html',
+      };
+      const { fixture } = mountWith([TEXT]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.resource?.id === TEXT.id);
+      if (!row) throw new Error('no text row');
+      const host = fixture.nativeElement as HTMLElement;
+      const rowEl = host.querySelector<HTMLElement>(`li[data-row-key="${component.rowKey(row)}"]`);
+      if (!rowEl) throw new Error('no text row element');
+      const buttons = Array.from(rowEl.querySelectorAll<HTMLElement>('generic-button'));
+
+      expect(buttons.filter(button => button.textContent?.trim() === 'Editar')).toHaveLength(1);
+      expect(
+        buttons.filter(button => button.getAttribute('aria-label')?.includes('código HTML')),
+      ).toHaveLength(0);
+    });
+
+    it('has no button under the list: the assistant opens from «Recurso»', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      fixture.componentRef.setInput('canLeaveToCreate', true);
+      fixture.detectChanges();
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      );
+
+      expect(buttons.some(button => button.textContent?.includes('Agregar recursos'))).toBe(false);
+      expect(component.resourceWizardOpen()).toBe(false);
+      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
+    });
+
+    it('the wizard of a resource reads the unit as it is, and closes when it is left', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      fixture.componentRef.setInput('canLeaveToCreate', true);
+      fixture.detectChanges();
+      component.openResourceWizard();
+      fixture.detectChanges();
+
+      expect(component.wizardPanelRows().map(row => row.id)).toEqual(
+        component.rows().map(row => component.rowKey(row)),
+      );
+
+      component.resourceWizardOpen.set(false);
+      fixture.detectChanges();
+      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
+    });
+
+    it('reads the availability of a node row from its dates, in words', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const node = component.rows().find(r => r.kind === 'node');
+      if (node?.kind !== 'node') throw new Error('no node row');
+      const withWindow = {
+        kind: 'node' as const,
+        node: {
+          ...node.node,
+          availableFrom: '2026-11-18T12:00:00Z',
+          availableUntil: '2026-11-30T12:00:00Z',
+        },
+      };
+      const fromOnly = {
+        kind: 'node' as const,
+        node: { ...node.node, availableFrom: '2026-11-18T12:00:00Z', availableUntil: undefined },
+      };
+
+      expect(component.availabilityText(node)).toBe('Sin límite de tiempo');
+      expect(component.isLimited(node)).toBe(false);
+      expect(component.availabilityText(withWindow)).toBe('Del 18/11/2026 al 30/11/2026');
+      expect(component.isLimited(withWindow)).toBe(true);
+      expect(component.availabilityText(fromOnly)).toBe('Desde el 18/11/2026');
+    });
+
+    it('gives a repository the same row as a link, without ⋮ menu; the link is edited from its wizard', () => {
       const repository: SectionResource = { ...FILE, id: 'repo-1', repository: true };
       const { fixture } = mountWith([LINK, repository]);
       const component = fixture.componentInstance;
-      const labelsOf = (id: string): string[] => {
-        const row = component.rows().find(r => r.resource?.id === id);
-        if (!row) throw new Error('no row for the material');
-        return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
-      };
+      const root = fixture.nativeElement as HTMLElement;
 
-      expect(labelsOf(LINK.id)).toEqual(['Editar nodo', 'Editar enlace o video', 'Eliminar']);
-      expect(labelsOf('repo-1')).toEqual(['Editar nodo', 'Eliminar']);
+      expect(root.querySelector('generic-dropdown')).toBeNull();
+      expect(rowOf(fixture, LINK.title).querySelector('.row-remove')).not.toBeNull();
+      expect(rowOf(fixture, FILE.title).querySelector('.row-remove')).not.toBeNull();
+      const linkRow = component.rows().find(r => r.resource?.id === LINK.id);
+      if (!linkRow) throw new Error('no row for the link');
+      component.edit(linkRow);
+      expect(component.resourceEdit()).toEqual(expect.objectContaining({ kind: 'link' }));
     });
 
-    it('opens the replacement of a material and asks the page to read it again once done', () => {
+    it('edits a material in its wizard and reads the page again once the edit is saved', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
@@ -1804,18 +2127,34 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       let reloads = 0;
       component.resourceUploaded.subscribe(() => reloads++);
 
-      component.onRowMenuPick({ id: 'replace', label: 'Reemplazar archivo' }, row);
+      component.edit(row);
+      fixture.detectChanges();
+      expect(component.resourceEdit()?.rowKey).toBe(component.rowKey(row));
+
+      component.onResourceWizardFinished();
       fixture.detectChanges();
 
-      expect(component.replacingResource()).toEqual(FILE);
-      // The dialogs are drawn in their own container at the end of the body.
-      expect(document.body.querySelector('app-content-replace-dialog')).not.toBeNull();
-
-      component.onResourceReplaced();
-      fixture.detectChanges();
-
-      expect(component.replacingResource()).toBeNull();
+      expect(component.resourceEdit()).toBeNull();
+      expect(component.resourceWizardOpen()).toBe(false);
       expect(reloads).toBe(1);
+    });
+
+    it('removes a material from its wizard only through the confirmation of the list', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      component.edit(row);
+      fixture.detectChanges();
+
+      component.onResourceEditDelete();
+      fixture.detectChanges();
+
+      expect(component.resourceWizardOpen()).toBe(false);
+      expect(component.pendingRemoval()).toEqual(row);
+      expect(removed).toEqual([]);
     });
 
     it('asks with the node and material texts, not the prerequisites dialog, when nobody requires it', () => {
@@ -1850,7 +2189,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       expect(buttons.map(button => button.textContent?.trim())).toEqual([
         'Cancelar',
-        'Eliminar nodo y material',
+        'Eliminar nodo y recurso',
       ]);
       buttons[1].click();
       fixture.detectChanges();
@@ -1896,7 +2235,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       const dialog = document.body.querySelector('generic-modal');
       expect(dialog?.textContent).toContain('Desafío que lo pide');
-      expect(dialog?.textContent).toContain('Se va a eliminar el nodo y el material');
+      expect(dialog?.textContent).toContain('Se va a eliminar el nodo y el recurso');
       expect(document.body.querySelector('generic-confirm-modal')).toBeNull();
     });
 

@@ -76,6 +76,27 @@ function studentView(over: Partial<BackendStudentRankingView> = {}): BackendStud
 }
 
 describe('toRankingView — student view', () => {
+  it('keeps the server disclosure flags and the own identity when peer data is redacted', () => {
+    const peer = row(1, {
+      studentId: undefined,
+      profile: undefined,
+      xpTotal: undefined as unknown as number,
+    });
+    const view = toRankingView(
+      studentView({
+        visibility: 'FULL',
+        hiddenFields: ['NAME', 'XP', 'STATE'],
+        list: [peer, own(2)],
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.hiddenFields).toEqual(['NAME', 'XP', 'STATE']);
+    expect(view.list[0]).not.toHaveProperty('studentId');
+    expect(view.list[0]).not.toHaveProperty('name');
+    expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila', xpTotal: 998 });
+  });
+
   it('keeps every row anonymous except the own one', () => {
     const view = toRankingView(studentView(), SELF) as StudentRankingView;
 
@@ -144,6 +165,32 @@ describe('toRankingView — student view', () => {
       expect(other).not.toHaveProperty('lastName');
       expect(other).not.toHaveProperty('fileNumber');
       expect(other.photoUrl ?? null).toBeNull();
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('keeps a row of somebody else anonymous with COMPACT visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'COMPACT', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('keeps a row of somebody else anonymous with FULL visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'FULL', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
       expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
     });
 

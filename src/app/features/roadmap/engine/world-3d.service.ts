@@ -188,6 +188,8 @@ interface ZombiePatrol {
 interface PlacedPortal extends ZonePortal {
   readonly spot: PortalPlaced;
   readonly state: PortalState;
+  readonly label: THREE.Sprite;
+  readonly portalTop: number;
 }
 
 /** Anything three.js can release from the GPU (geometries, materials, textures). */
@@ -678,13 +680,17 @@ export class World3dService {
   /**
    * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
    * null when there is no character yet or it is behind the camera.
+   *
+   * The top is the character's normalized height (the same the controller scales the body to),
+   * not the bounding box of the group: that box takes in the orbiting pet, the avatar FX and the
+   * idle animation, so it changes every frame and the emote wheel anchored here shook with it.
    */
   headScreenPoint(): { x: number; y: number } | null {
     const char = this.charController?.char;
     const camera = this.camController?.camera;
     const canvas = this.renderer?.domElement;
     if (!char || !camera || !canvas) return null;
-    const top = new THREE.Box3().setFromObject(char).max.y;
+    const top = char.position.y + this.sx * 0.5625;
     const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
     if (ndc.z > 1) return null;
     return {
@@ -4750,6 +4756,7 @@ export class World3dService {
       let pd = 2.6;
       for (const portal of this.portals.values()) {
         if (!this.reducedMotion) portal.update(t, dt);
+        this.updatePortalLabelPosition(portal);
         const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < pd) {
@@ -5387,6 +5394,7 @@ export class World3dService {
 
   private buildPortalAt(spot: PortalPlaced, state: PortalState): PlacedPortal {
     const { group, core, update, dispose } = buildPortal(state, this.biome);
+    const portalTop = new THREE.Box3().setFromObject(group).max.y;
     group.name = `zone-portal:${spot.zoneId}`;
     const [x, z] = this.ax(spot.q, spot.r);
     group.position.set(x, 0, z);
@@ -5394,11 +5402,52 @@ export class World3dService {
     // The portal's size is made for the archipelago; on the island it stands about a tile tall
     group.scale.setScalar(this.sx * 0.6);
     // The way back to the unit reads as a return, not as one more zone
-    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
-    label.position.set(0, 2.25, 0);
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title, state);
+    label.position.set(0, portalTop + 1, 0);
     group.add(label);
     this.scene.add(group);
-    return { spot, group, core, update, dispose, state };
+    return { spot, group, core, update, dispose, state, label, portalTop };
+  }
+
+  /** Keep the underline a fixed number of screen pixels above the portal in every camera view. */
+  private updatePortalLabelPosition(portal: PlacedPortal): void {
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!camera || !canvas || canvas.clientHeight === 0) return;
+
+    portal.group.updateWorldMatrix(true, false);
+    camera.updateWorldMatrix(true, false);
+    const portalTopWorld = portal.group.localToWorld(new THREE.Vector3(0, portal.portalTop, 0));
+    const portalTopNdc = portalTopWorld.clone().project(camera);
+    if (portalTopNdc.z < -1 || portalTopNdc.z > 1) {
+      portal.label.visible = false;
+      return;
+    }
+    portal.label.visible = true;
+
+    // The label's visible decoration ends around 176 of 192 texture pixels. Move its center up
+    // by that projected inset plus an 18px gap, then convert the target screen point back to world.
+    const onePixelWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + 2 / canvas.clientHeight,
+      portalTopNdc.z,
+    )
+      .unproject(camera)
+      .distanceTo(portalTopWorld);
+    if (onePixelWorld === 0) return;
+
+    const worldScale = portal.group.getWorldScale(new THREE.Vector3()).y;
+    const labelInsetRatio: unknown = portal.label.userData['labelVisibleBottomInsetRatio'];
+    const visibleBottomInsetRatio =
+      typeof labelInsetRatio === 'number' ? labelInsetRatio : (176 - 96) / 192;
+    const visibleBottomInset = visibleBottomInsetRatio * portal.label.scale.y * worldScale;
+    const centerOffsetPixels = visibleBottomInset / onePixelWorld + 18;
+    const targetWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + (2 * centerOffsetPixels) / canvas.clientHeight,
+      portalTopNdc.z,
+    ).unproject(camera);
+    portal.label.position.copy(portal.group.worldToLocal(targetWorld));
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */

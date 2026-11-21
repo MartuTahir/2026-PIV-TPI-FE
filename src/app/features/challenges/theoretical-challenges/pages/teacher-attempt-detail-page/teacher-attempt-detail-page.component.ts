@@ -18,6 +18,7 @@ import { NavigationCancel, NavigationError, Router, RouterLink } from '@angular/
 import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -25,6 +26,7 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericIcon,
+  type GenericIconName,
   GenericInput,
   GenericNavTabLink,
   GenericNavTabs,
@@ -52,6 +54,8 @@ import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-co
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   type SuggestionView,
   canAcceptSuggestion,
@@ -91,8 +95,12 @@ interface QuestionEdits {
   /** The points on 100 by question (`itemVersionId`), only for the valid ones. */
   readonly edits: Readonly<Record<string, number>>;
   readonly errors: Readonly<Record<number, FieldError>>;
-  /** The valid edits that change a point the question has now, with the correction to send. */
+  /**
+   * What the save sends, with the correction: the valid edits that change the points a question
+   * has now, and the graded questions whose feedback for the student changed, with their points.
+   */
   readonly changes: readonly {
+    readonly itemVersionId: number;
     readonly correctionId: string;
     readonly points: number;
   }[];
@@ -163,6 +171,16 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   );
 };
 
+/** The icon of each integrity alert the attempt can carry, to tell them apart at a glance. */
+const FLAG_ICONS: Readonly<Record<string, GenericIconName>> = {
+  ANSWER_AFTER_LEAVING: 'undo',
+  LEFT_EXAM: 'logout',
+  EXTERNAL_PASTE: 'copy',
+  STATEMENT_COPIED: 'copy',
+  INSERTION_BURST: 'edit',
+  TYPING_TOO_FAST: 'clock',
+};
+
 /** #2428: what a question shows of the AI suggestion of its answer. */
 interface QuestionSuggestion {
   readonly view: SuggestionView;
@@ -170,6 +188,8 @@ interface QuestionSuggestion {
   readonly suspect: boolean;
   /** The points «Usar» types, in the scale of the questionnaire; null when there is none to use. */
   readonly points: string | null;
+  /** The answer already has a grade, so its key terms can no longer change what it was given. */
+  readonly settled: boolean;
 }
 
 /**
@@ -184,6 +204,7 @@ interface QuestionSuggestion {
     PageComponent,
     PendingCorrectionBarComponent,
     RouterLink,
+    GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -197,6 +218,7 @@ interface QuestionSuggestion {
     GenericPageLoading,
     GenericTextarea,
     CorrectionSuggestionComponent,
+    KeyTermsPanelComponent,
     StatementViewComponent,
     TPipe,
   ],
@@ -212,7 +234,7 @@ interface QuestionSuggestion {
         <generic-page-loading
           [title]="'teacherAttempt.loading' | t"
           [level]="2"
-          [loading]="review.isLoading()"
+          [loading]="firstLoad()"
         />
         <!-- Outside the review branch: when an attempt fails to open, the other ones stay reachable. -->
         @if (attemptTabs().length > 1) {
@@ -235,8 +257,8 @@ interface QuestionSuggestion {
             </ng-template>
           </generic-nav-tabs>
         }
-        @if (review.isLoading()) {
-          <!-- The page loading above covers the first load. -->
+        @if (firstLoad()) {
+          <!-- The page loading above covers the first load; a reload keeps the review on screen (and the scroll). -->
         } @else if (review.error()) {
           <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
             <p>{{ 'teacherAttempt.loadError' | t }}</p>
@@ -264,41 +286,102 @@ interface QuestionSuggestion {
               </generic-callout>
             }
           }
-          <section class="summary" aria-labelledby="teacher-summary">
-            <h2 id="teacher-summary" class="visually-hidden">
-              {{ 'teacherAttempt.summary' | t }}
-            </h2>
-            <p class="student">
-              <strong>{{ 'teacherAttempt.student' | t }}:</strong>
-              {{ displayName() || ('teacherAttempt.studentUnknown' | t) }}
-              @if (data.status; as status) {
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ 'teacherAttempt.status.' + status | t }}
-                </generic-badge>
-              }
-            </p>
-            <p class="grade">
-              <span>{{ 'teacherAttempt.effectiveGrade' | t }}</span>
-              <strong>{{ scaleLabel(effectiveShown()) }}</strong>
-              <span class="scale">/ {{ scale() }}</span>
-            </p>
-            @if (data.manuallyAdjusted) {
-              <p>
-                <generic-badge tone="gold" appearance="soft">
-                  {{ 'teacherAttempt.manuallyAdjusted' | t }}
-                </generic-badge>
-              </p>
-            }
-            @if (data.integrityFlags.length) {
-              <p class="flags">
-                @for (flag of data.integrityFlags; track $index) {
-                  <generic-badge tone="gold" appearance="outline">
-                    {{ flagLabel(flag.code) }}
+          <!-- Who and where it stands, in one card: what the professor is grading, at a glance. -->
+          <generic-card padding="md">
+            <section class="summary" aria-labelledby="teacher-summary">
+              <div class="summary-top">
+                <h2 id="teacher-summary" class="summary-title">
+                  {{ 'teacherAttempt.summary' | t }}
+                </h2>
+                <div class="summary-badges">
+                  @if (data.status; as status) {
+                    <generic-badge
+                      [tone]="status === 'UNDER_REVIEW' ? 'primary' : 'neutral'"
+                      appearance="soft"
+                      size="sm"
+                    >
+                      {{ 'teacherAttempt.status.' + status | t }}
+                    </generic-badge>
+                  }
+                  @if (attemptNumber(); as number) {
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ 'teacherAttempt.attemptN' | t: { number } }}
+                    </generic-badge>
+                  }
+                </div>
+              </div>
+              <div class="student">
+                <generic-avatar size="md" [name]="studentLabel()" />
+                <div class="student-text">
+                  <p class="student-name">{{ studentLabel() }}</p>
+                  <p class="muted">
+                    {{
+                      (pendingQuestions() > 0
+                        ? 'teacherAttempt.header.pending'
+                        : 'teacherAttempt.header.graded'
+                      ) | t
+                    }}
+                  </p>
+                </div>
+              </div>
+              <dl class="summary-stats">
+                <div class="grade">
+                  <dt>{{ 'teacherAttempt.effectiveGrade' | t }}</dt>
+                  <dd>
+                    <strong>{{ scaleLabel(effectiveShown()) }}</strong>
+                    <span class="scale">/ {{ scale() }}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'teacherAttempt.header.questions' | t }}</dt>
+                  <dd>
+                    <strong>{{ data.questions.length }}</strong>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'teacherAttempt.header.toGrade' | t }}</dt>
+                  <dd>
+                    <strong>{{ pendingQuestions() }}</strong>
+                  </dd>
+                </div>
+              </dl>
+              @if (data.manuallyAdjusted) {
+                <p>
+                  <generic-badge tone="gold" appearance="soft">
+                    {{ 'teacherAttempt.manuallyAdjusted' | t }}
                   </generic-badge>
-                }
-              </p>
-            }
-          </section>
+                </p>
+              }
+            </section>
+          </generic-card>
+
+          <!--
+            The signals the attempt left, closed until asked for: they are not a verdict, so they do
+            not compete with the grading. The count says there are some without opening it.
+          -->
+          @if (data.integrityFlags.length) {
+            <generic-card padding="none">
+              <generic-disclosure
+                class="indicators"
+                density="compact"
+                [title]="'teacherAttempt.indicators.title' | t"
+                [count]="data.integrityFlags.length"
+              >
+                <p class="muted">{{ 'teacherAttempt.indicators.hint' | t }}</p>
+                <ul class="flags" [attr.aria-label]="'teacherAttempt.indicators.title' | t">
+                  @for (flag of data.integrityFlags; track $index) {
+                    <li class="flag">
+                      <generic-icon [name]="flagIcon(flag.code)" [size]="18" label="" />
+                      <span class="flag-label">{{ flagLabel(flag.code) }}</span>
+                      <generic-badge tone="gold" appearance="soft" size="sm">
+                        {{ 'teacherAttempt.indicators.detected' | t }}
+                      </generic-badge>
+                    </li>
+                  }
+                </ul>
+              </generic-disclosure>
+            </generic-card>
+          }
 
           @if (data.annulled) {
             <generic-callout tone="danger" [title]="'teacherAttempt.annulled.attemptTitle' | t">
@@ -392,7 +475,10 @@ interface QuestionSuggestion {
                       }
 
                       <div class="answer-box">
-                        <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
+                        <h4 class="part-title">
+                          <generic-icon name="user" [size]="16" label="" />
+                          {{ 'teacherAttempt.studentAnswer' | t }}
+                        </h4>
                         @if (question.answered) {
                           <ul class="lines">
                             @for (line of question.lines; track $index) {
@@ -410,17 +496,22 @@ interface QuestionSuggestion {
                       </div>
 
                       @if (question.answerKey.length) {
-                        <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
-                        <ul class="lines">
-                          @for (line of question.answerKey; track $index) {
-                            <li>
-                              @if (line.label !== null) {
-                                <span class="part-label">{{ line.label }}:</span>
-                              }
-                              {{ line.text }}
-                            </li>
-                          }
-                        </ul>
+                        <div class="key-box">
+                          <h4 class="part-title">
+                            <generic-icon name="book" [size]="16" label="" />
+                            {{ 'teacherAttempt.answerKey' | t }}
+                          </h4>
+                          <ul class="lines">
+                            @for (line of question.answerKey; track $index) {
+                              <li>
+                                @if (line.label !== null) {
+                                  <span class="part-label">{{ line.label }}:</span>
+                                }
+                                {{ line.text }}
+                              </li>
+                            }
+                          </ul>
+                        </div>
                       }
 
                       <!-- #2428: the AI suggestion of the answer, the same the correction queue shows. -->
@@ -435,44 +526,106 @@ interface QuestionSuggestion {
                           </h4>
                           <app-correction-suggestion
                             [view]="suggestion.view"
-                            [scale]="scale()"
+                            [max]="scaleLabel(scaled(question.pointsPossible))"
                             [suspect]="suggestion.suspect"
                           />
-                          @if (canEdit() && suggestion.points; as points) {
-                            <generic-button
-                              variant="secondary"
-                              size="sm"
+                          <!-- The key terms of the question, for every answer of it (llm 4.109.0). -->
+                          @let correctionId = question.correctionId;
+                          @if (correctionId && canEdit() && !suggestion.settled) {
+                            <app-key-terms-panel
+                              [view]="suggestion.view"
+                              [open]="keyTerms.openFor() === correctionId"
+                              [loading]="keyTerms.loading()"
+                              [terms]="keyTerms.editorTerms()"
+                              [own]="keyTerms.own()"
+                              [saving]="keyTerms.saving()"
+                              [error]="keyTerms.error()"
+                              [confirmation]="keyTerms.confirmationOf(correctionId)"
                               [disabled]="saving()"
-                              (click)="useSuggestion(question.itemVersionId, points)"
-                            >
-                              {{ 'teacherAttempt.suggestion.use' | t: { points } }}
-                            </generic-button>
+                              (opened)="keyTerms.open(correctionId, suggestion.view)"
+                              (closed)="keyTerms.close()"
+                              (saved)="keyTerms.save(correctionId, $event)"
+                            />
                           }
                         </section>
                       }
 
                       @if (question.correctionId && canEdit()) {
-                        <generic-input
-                          class="points-input"
-                          inputmode="decimal"
-                          [label]="
-                            'teacherAttempt.pointsLabel'
-                              | t: { max: scaleLabel(scaled(question.pointsPossible)) }
-                          "
-                          [value]="pointsValue(question)"
-                          (valueChange)="typePoints(question.itemVersionId, $event)"
-                          [error]="pointsError(question)"
-                        />
-                        <p class="save-hint">
-                          {{ 'teacherAttempt.saveHint' | t }}
-                          <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
-                            {{ 'teacherAttempt.saveHintAction' | t }}
-                          </generic-button>
-                        </p>
+                        <!-- The points of this question; the attempt's grade is set at the end. -->
+                        <section
+                          class="question-grade"
+                          [attr.aria-labelledby]="'tg-' + question.itemVersionId"
+                        >
+                          <h4 class="part-title" [id]="'tg-' + question.itemVersionId">
+                            {{ 'teacherAttempt.questionGrade' | t }}
+                          </h4>
+                          <div class="points-row">
+                            <generic-input
+                              class="points-input"
+                              inputmode="decimal"
+                              [label]="
+                                'teacherAttempt.pointsLabel'
+                                  | t: { max: scaleLabel(scaled(question.pointsPossible)) }
+                              "
+                              [value]="pointsValue(question)"
+                              (valueChange)="typePoints(question.itemVersionId, $event)"
+                              [error]="pointsError(question)"
+                            />
+                            <span class="points-of">
+                              / {{ scaleLabel(scaled(question.pointsPossible)) }}
+                            </span>
+                          </div>
+                          @if (suggestions().get(question.itemVersionId)?.points; as points) {
+                            <p class="muted suggestion-hint">
+                              {{ 'teacherAttempt.suggestion.recommends' | t: { points } }}
+                              @if (canEdit()) {
+                                <generic-button
+                                  variant="secondary"
+                                  size="sm"
+                                  [disabled]="saving()"
+                                  (click)="useSuggestion(question.itemVersionId, points)"
+                                >
+                                  {{ 'teacherAttempt.suggestion.use' | t: { points } }}
+                                </generic-button>
+                              }
+                            </p>
+                          }
+                          <generic-textarea
+                            class="feedback-input"
+                            [label]="'teacherAttempt.feedback' | t"
+                            [hint]="'teacherAttempt.feedbackHint' | t"
+                            [value]="feedbackValue(question)"
+                            (valueChange)="typeFeedback(question.itemVersionId, $event)"
+                            [maxLength]="reasonMaxLength"
+                            [showCount]="true"
+                            [rows]="3"
+                          />
+                          @if (justificationOf(question.itemVersionId)) {
+                            <generic-button
+                              class="use-justification"
+                              variant="secondary"
+                              size="sm"
+                              [disabled]="saving()"
+                              (click)="useAiJustification(question.itemVersionId)"
+                            >
+                              {{ 'teacherAttempt.useAiJustification' | t }}
+                            </generic-button>
+                          }
+                          <p class="save-hint">
+                            {{ 'teacherAttempt.saveHint' | t }}
+                            <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
+                              {{ 'teacherAttempt.saveHintAction' | t }}
+                            </generic-button>
+                          </p>
+                        </section>
                       } @else if (!question.correctionId) {
                         <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
                       }
-                      @if (question.teacherFeedback; as feedback) {
+                      <!-- Who can edit reads and changes it in the field above. -->
+                      @if (
+                        !(question.correctionId && canEdit()) && question.teacherFeedback;
+                        as feedback
+                      ) {
                         <h4 class="part-title">{{ 'teacherAttempt.feedback' | t }}</h4>
                         <p class="feedback">{{ feedback }}</p>
                       }
@@ -532,6 +685,14 @@ interface QuestionSuggestion {
               </h2>
               <generic-card padding="md">
                 @if (canEdit()) {
+                  <!-- The attempt's grade, apart from each question's points: what the student gets. -->
+                  <p class="attempt-total">
+                    <span class="muted">{{ 'teacherAttempt.attemptTotal' | t }}</span>
+                    <span class="attempt-total-value">
+                      <strong>{{ scaleLabel(previewLine()?.to ?? effectiveShown()) }}</strong>
+                      <span class="scale">/ {{ scale() }}</span>
+                    </span>
+                  </p>
                   <div class="total-row">
                     <generic-input
                       class="total-input"
@@ -651,6 +812,18 @@ interface QuestionSuggestion {
         (cancelled)="cancelLeave()"
       />
     }
+
+    @if (annulmentConfirmOpen()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'teacherAttempt.annulled.rectifyTitle' | t"
+        [message]="'teacherAttempt.annulled.rectifyMessage' | t"
+        [confirmLabel]="'teacherAttempt.annulled.rectifyConfirm' | t"
+        [cancelLabel]="'teacherAttempt.annulled.rectifyCancel' | t"
+        (confirmed)="confirmAnnulmentCorrect()"
+        (cancelled)="cancelAnnulmentCorrect()"
+      />
+    }
   `,
   styles: [
     `
@@ -675,17 +848,76 @@ interface QuestionSuggestion {
         white-space: nowrap;
       }
 
-      .summary p,
       .preview p {
         margin: 0 0 var(--space-2);
       }
 
-      .grade {
+      /* 1. The header: what is being graded, its state and its numbers in one card. */
+      .summary {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      .summary p {
+        margin: 0;
+      }
+
+      .summary-top,
+      .student {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
+
+      .summary-top {
+        justify-content: space-between;
+        padding-bottom: var(--space-3);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+
+      .summary-title {
+        margin: 0;
+        font-size: var(--fs-h3);
+      }
+
+      .summary-badges {
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--space-2);
+      }
+
+      .student-text {
+        display: grid;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+
+      .student-name {
         font-size: var(--fs-lead);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .summary-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: var(--space-3);
+        margin: 0;
+      }
+
+      .summary-stats dt {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .summary-stats dd {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
+        margin: var(--space-1) 0 0;
+        font-size: var(--fs-h3);
+        font-variant-numeric: tabular-nums;
       }
 
       .scale,
@@ -694,10 +926,29 @@ interface QuestionSuggestion {
         font-size: var(--fs-small);
       }
 
+      /* 2. The activity signals: one row each, its icon, its name and that it was detected. */
+      .indicators .muted {
+        margin: 0 0 var(--space-3);
+      }
+
       .flags {
+        display: grid;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .flag {
         display: flex;
-        flex-wrap: wrap;
+        align-items: center;
         gap: var(--space-2);
+        padding: var(--space-2) 0;
+        border-top: 1px solid var(--tpi-border);
+      }
+
+      .flag-label {
+        flex: 1;
+        min-width: 0;
       }
 
       .section-title {
@@ -741,9 +992,12 @@ interface QuestionSuggestion {
         font-size: var(--fs-body);
       }
 
+      /* 3. The statement is the card's title: what the answer is about. */
       .statement {
         grid-area: statement;
         min-width: 0;
+        font-size: var(--fs-lead);
+        font-weight: 600;
       }
 
       .status {
@@ -770,21 +1024,26 @@ interface QuestionSuggestion {
         }
       }
 
-      /* The student's answer, set apart from the key and the statement (the look of the correction boxes). */
-      .answer-box {
-        margin-top: var(--space-3);
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-primary);
-        background: var(--tpi-surface-alt);
+      /*
+        The answer and the key read as text under their titles; the AI evaluation and the points
+        follow, each apart by a rule, so the three parts keep their order of importance.
+      */
+      .answer-box,
+      .key-box {
+        margin-top: var(--space-4);
       }
 
-      .answer-box .part-title {
-        margin-top: 0;
+      .answer-box .lines,
+      .key-box .lines {
+        padding-left: var(--space-6);
       }
 
       .part-title {
-        margin: var(--space-3) 0 var(--space-1);
-        font-size: var(--fs-small);
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin: 0 0 var(--space-2);
+        font-size: var(--fs-body);
       }
 
       .part-label {
@@ -834,23 +1093,54 @@ interface QuestionSuggestion {
         gap: var(--space-2);
       }
 
-      /* #2428: the AI suggestion under the answer, set apart like the answer box. */
-      .ai-suggestion {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
+      /* #2428: the AI evaluation under the answer and the key, apart by a rule. */
+      .ai-suggestion,
+      .question-grade {
+        display: grid;
         gap: var(--space-2);
-        margin-top: var(--space-3);
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-border);
-        background: var(--tpi-surface-alt);
+        margin-top: var(--space-4);
+        padding-top: var(--space-4);
+        border-top: 1px solid var(--tpi-border);
       }
 
-      .ai-suggestion .ai-title {
-        display: inline-flex;
+      /* 5. The points of this question: the field, its maximum and what the AI recommends. */
+      .points-row {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--space-2);
+      }
+
+      .points-of {
+        padding-bottom: var(--space-2);
+        color: var(--tpi-text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .suggestion-hint {
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-1);
+        gap: var(--space-2);
         margin: 0;
+      }
+
+      /* The attempt's grade, apart from the points of each question. */
+      .attempt-total {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0 0 var(--space-3);
+        font-size: var(--fs-h2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .attempt-total .muted {
+        font-size: var(--fs-small);
+      }
+
+      .attempt-total-value {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
       }
 
       .use-all {
@@ -868,6 +1158,11 @@ interface QuestionSuggestion {
       .annulled-reason {
         margin: 0;
         font-size: var(--fs-small);
+      }
+
+      .use-justification {
+        display: inline-block;
+        margin-top: var(--space-2);
       }
 
       .actions {
@@ -905,6 +1200,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    */
   private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
+  /** The key terms of the question being adjusted (llm 4.109.0); a save reads that queue again. */
+  protected readonly keyTerms = new KeyTermsAdjustment(() => this.courseQueue.reload());
+
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
   readonly studentId = input<string>();
@@ -925,6 +1223,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * The review the screen reads: the readable answers and keys, the corrections to change and the
    * history of grade changes. Undefined while the review is not loaded.
    */
+  /** Only the first read of an attempt hides the page: a reload after saving keeps it, so the scroll stays put. */
+  protected readonly firstLoad = computed(() => this.review.isLoading() && !this.review.hasValue());
+
   protected readonly current = computed<TeacherAttemptReview | undefined>(() => {
     this.i18n.lang();
     const wire = this.review.value();
@@ -947,6 +1248,25 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const id = this.studentId();
     return this.studentName ?? (id ? this.accountName.value()?.get(id) : null) ?? null;
   });
+
+  /** The student's name for the header and its avatar, or the text that says it is not known. */
+  protected readonly studentLabel = computed(() => {
+    this.i18n.lang();
+    return this.displayName() ?? this.i18n.t('teacherAttempt.studentUnknown');
+  });
+
+  /** The questions still without points: what is left to grade in this attempt. */
+  protected readonly pendingQuestions = computed(
+    () =>
+      this.current()?.questions.filter(
+        question => !question.annulled && question.pointsObtained === null,
+      ).length ?? 0,
+  );
+
+  /** The number of this attempt among the student's, when the page knows them. */
+  protected readonly attemptNumber = computed(
+    () => this.attemptTabs().find(item => item.attemptId === this.attemptId())?.number ?? null,
+  );
 
   private readonly courseAttempts = this.reviews.courseAttempts(() => ({
     cohortId: this.cohortId(),
@@ -1088,6 +1408,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The points typed per question, by `itemVersionId`, exactly as the professor typed them. */
   private readonly typed = signal<Readonly<Record<number, string>>>({});
 
+  /** The feedback typed per question, by `itemVersionId`, while it differs from what it starts on. */
+  private readonly typedFeedback = signal<Readonly<Record<number, string>>>({});
+
   /** The total typed, or null while the professor did not touch it. */
   private readonly typedTotal = signal<string | null>(null);
 
@@ -1112,6 +1435,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Set once the professor agreed to leave; the guard then lets the navigation through. */
   private leaveConfirmed = false;
 
+  /** Open while the professor is asked to confirm a rectification that lifts an integrity annulment. */
+  protected readonly annulmentConfirmOpen = signal(false);
+
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     // The same page serves every attempt of the student: what was typed for one is not for the next.
@@ -1119,6 +1445,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       this.attemptId();
       untracked(() => {
         this.discard();
+        this.annulmentConfirmOpen.set(false);
         this.savedNotice.set(false);
         this.leaveConfirmed = false;
         this.historyOpen.set(false);
@@ -1153,12 +1480,27 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly questionEdits = computed<QuestionEdits>(() => {
     const scale = this.scale();
     const typed = this.typed();
+    const typedFeedback = this.typedFeedback();
     const edits: Record<string, number> = {};
     const errors: Record<number, FieldError> = {};
-    const changes: { correctionId: string; points: number }[] = [];
+    const changes: { itemVersionId: number; correctionId: string; points: number }[] = [];
     for (const question of this.current()?.questions ?? []) {
       const text = typed[question.itemVersionId]?.trim() ?? '';
       if (!text) {
+        // HU121: only the feedback changed. It goes with the points the question already has.
+        const feedback = typedFeedback[question.itemVersionId];
+        if (
+          feedback !== undefined &&
+          question.correctionId &&
+          question.pointsObtained !== null &&
+          feedback.trim() !== (question.teacherFeedback ?? '').trim()
+        ) {
+          changes.push({
+            itemVersionId: question.itemVersionId,
+            correctionId: question.correctionId,
+            points: question.pointsObtained,
+          });
+        }
         continue;
       }
       const cents = typedCents(text);
@@ -1183,8 +1525,15 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       const points = toStoredCents(cents, scale) / 100;
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
-      if (question.correctionId && centsOn100(points) !== before) {
-        changes.push({ correctionId: question.correctionId, points });
+      const feedback = typedFeedback[question.itemVersionId];
+      const feedbackChanged =
+        feedback !== undefined && feedback.trim() !== (question.teacherFeedback ?? '').trim();
+      if (question.correctionId && (centsOn100(points) !== before || feedbackChanged)) {
+        changes.push({
+          itemVersionId: question.itemVersionId,
+          correctionId: question.correctionId,
+          points,
+        });
       }
     }
     return { edits, errors, changes };
@@ -1254,6 +1603,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   protected readonly isDirty = computed(
     () =>
       Object.keys(this.typed()).length > 0 ||
+      Object.keys(this.typedFeedback()).length > 0 ||
       this.typedTotal() !== null ||
       this.reason().trim() !== '',
   );
@@ -1373,7 +1723,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     for (const question of this.current()?.questions ?? []) {
       const answer = question.correctionId ? answers.get(question.correctionId) : undefined;
       if (!answer) continue;
-      const suggested = suggestionView(answer.suggestion, scale, locale);
+      const suggested = suggestionView(answer.suggestion, scale, locale, answer.points);
       const view: SuggestionView =
         suggested.kind === 'terms' && !keyRevealed
           ? { ...suggested, matchedTerms: [], missingTerms: [] }
@@ -1384,7 +1734,12 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         view.kind === 'rubric' && canAcceptSuggestion(view) && !isAlreadySettled(answer)
           ? view.points
           : null;
-      byQuestion.set(question.itemVersionId, { view, suspect, points });
+      byQuestion.set(question.itemVersionId, {
+        view,
+        suspect,
+        points,
+        settled: isAlreadySettled(answer),
+      });
     }
     return byQuestion;
   });
@@ -1419,6 +1774,34 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   protected useSuggestion(itemVersionId: number, points: string): void {
     this.setTyped(itemVersionId, points);
     this.usedSuggestions.update(used => new Set(used).add(itemVersionId));
+  }
+
+  /** The AI's justification of one question's suggestion graded with the rubric, or null. */
+  protected justificationOf(itemVersionId: number): string | null {
+    const view = this.suggestions().get(itemVersionId)?.view;
+    const text = view?.kind === 'rubric' ? (view.justification?.trim() ?? '') : '';
+    return text.length > 0 ? text : null;
+  }
+
+  /**
+   * HU121: the feedback the student reads, as the field shows it: what the professor typed, else the
+   * one the answer has. The AI's justification goes in only when the professor asks for it, and it
+   * reaches the student with the question's grade as the professor's text, never shown as the AI's.
+   */
+  protected feedbackValue(question: TeacherReviewQuestion): string {
+    return this.typedFeedback()[question.itemVersionId] ?? question.teacherFeedback ?? '';
+  }
+
+  /** Stores the feedback the professor typed for a question. */
+  protected typeFeedback(itemVersionId: number, text: string): void {
+    this.savedNotice.set(false);
+    this.typedFeedback.update(current => ({ ...current, [itemVersionId]: text }));
+  }
+
+  /** Puts the AI's justification of a question in its field for the student, still editable. */
+  protected useAiJustification(itemVersionId: number): void {
+    const text = this.justificationOf(itemVersionId);
+    if (text) this.typeFeedback(itemVersionId, text.slice(0, this.reasonMaxLength));
   }
 
   /** Types the suggested points of every question the professor has not typed in yet. */
@@ -1457,6 +1840,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The label of an integrity alert code, in the language of the interface. */
   protected flagLabel(code: string): string {
     return this.i18n.t(`integrity.codes.${code}`);
+  }
+
+  /** The icon of an integrity alert code; one this front does not know reads as an alert. */
+  protected flagIcon(code: string): GenericIconName {
+    return FLAG_ICONS[code] ?? 'alert';
   }
 
   /** Converts a value on 100 to the scale of the content. */
@@ -1522,16 +1910,49 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (!current || !this.canSave()) {
       return;
     }
+    // Rectifying an annulled attempt (or one with an annulled question) lifts the annulment: ask first.
+    if (current.annulled || current.questions.some(question => question.annulled)) {
+      this.annulmentConfirmOpen.set(true);
+      return;
+    }
+    this.sendCorrections();
+  }
+
+  /** The professor confirmed the rectification of an annulled attempt: it goes on as any other save. */
+  protected confirmAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+    this.sendCorrections();
+  }
+
+  /** The professor backed out: nothing is sent and the changes stay on the page. */
+  protected cancelAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+  }
+
+  private sendCorrections(): void {
+    const current = this.current();
+    if (!current || !this.canSave()) {
+      return;
+    }
     // The save belongs to the attempt it started on, whatever the page shows by the time it ends.
     const attemptId = this.attemptId();
     const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
     const accepted = this.acceptedCorrections();
-    const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
-      accepted.has(change.correctionId)
-        ? this.manualCorrection.acceptSuggestion(change.correctionId)
-        : this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
-    );
+    const byId = new Map(current.questions.map(question => [question.itemVersionId, question]));
+    const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change => {
+      const question = byId.get(change.itemVersionId);
+      // What the student reads with the grade (HU121); blank sends none.
+      const feedback = (question ? this.feedbackValue(question) : '').trim() || null;
+      return accepted.has(change.correctionId)
+        ? this.manualCorrection.acceptSuggestion(change.correctionId, feedback)
+        : this.manualCorrection.settle(
+            change.correctionId,
+            change.points,
+            reasonText || null,
+            feedback,
+          );
+    });
     this.saving.set(true);
     this.saveError.set(null);
     this.serverErrors.set({});
@@ -1551,6 +1972,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         next: () => {
           this.saving.set(false);
           this.typed.set({});
+          this.typedFeedback.set({});
           this.usedSuggestions.set(new Set());
           this.typedTotal.set(null);
           this.reason.set('');
@@ -1574,6 +1996,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Throws away the changes that were not sent. */
   protected discard(): void {
     this.typed.set({});
+    this.typedFeedback.set({});
     this.usedSuggestions.set(new Set());
     this.typedTotal.set(null);
     this.reason.set('');

@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -330,7 +331,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly sectionFormOpen = signal(false);
   /** Course name for the top bar subtitle. */
   readonly courseName = injectCourseName(() => this.courseCohortId());
-  readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
   /** Any save in flight: the top bar reads «Guardando…» until it settles. */
   readonly saving = computed(
     () => !!this.savingOwner() || this.creationSaving() || this.editingNodeSaving(),
@@ -531,6 +531,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.cohortContext.loadCohort(course);
         });
     });
+    // The commission picked in the address also filters the nodes, not only the roadmaps: with a
+    // single roadmap it is the only way to see what one commission gets. It waits for the store to
+    // hold the course, since opening another course clears the filter.
+    effect(() => {
+      const course = this.store.courseCohortId();
+      const group = this.routeContext().get('group');
+      if (course) untracked(() => this.store.filterByGroup(group));
+    });
+    // The store outlives the page: the other screens of the course read the whole roadmap again.
+    inject(DestroyRef).onDestroy(() => this.store.filterByGroup(null));
     effect(() => {
       const userId = this.tokenStore.userId();
       if (!userId) return;

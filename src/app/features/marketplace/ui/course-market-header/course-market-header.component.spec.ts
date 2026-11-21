@@ -53,7 +53,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   it('uses the course selector with the real course name', async () => {
-    await render('Programaci\u00f3n IV');
+    await render('Programaci\u00f3n IV', { showInventory: false });
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
       'Vitrina \u00b7 Programaci\u00f3n IV',
     );
@@ -62,10 +62,21 @@ describe('CourseMarketHeaderComponent', () => {
     );
   });
 
+  it('leaves the course picker to the topbar pill for students', async () => {
+    await render('Curso uno', {
+      courses: [
+        { id: 'c-1', name: 'Curso uno' },
+        { id: 'c-2', name: 'Curso dos' },
+      ],
+    });
+
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+  });
+
   it('switches real courses while keeping the current market section', async () => {
     await render(
       'Curso uno',
-      { courses: [{ id: 'c-2', name: 'Curso dos' }] },
+      { courses: [{ id: 'c-2', name: 'Curso dos' }], showInventory: false },
       '/courses/c-1/market/catalog',
     );
     const dropdown = fixture.debugElement
@@ -87,6 +98,7 @@ describe('CourseMarketHeaderComponent', () => {
 
   it('names the current course on the trigger and lists only the other courses', async () => {
     await render(null, {
+      showInventory: false,
       courses: [
         { id: 'c-1', name: 'Curso uno' },
         { id: 'c-2', name: 'Curso dos' },
@@ -100,7 +112,7 @@ describe('CourseMarketHeaderComponent', () => {
   });
 
   it('waits for the courses before showing the course switcher', async () => {
-    await render('Curso uno', { coursesLoading: true });
+    await render('Curso uno', { coursesLoading: true, showInventory: false });
     expect(element().querySelector('app-course-switcher')).toBeNull();
 
     fixture.componentRef.setInput('coursesLoading', false);
@@ -123,37 +135,28 @@ describe('CourseMarketHeaderComponent', () => {
       return fixture.debugElement.query(By.directive(GenericTooltip)).injector.get(GenericTooltip);
     }
 
-    it('shows the plain coins of the course, with no tooltip, when nothing is reserved', async () => {
+    it('omits the duplicate available-coins pill when nothing is reserved (balance lives in topbar)', async () => {
       await render('Programación IV', { balance: 1240, reservedBalance: 0 });
 
-      const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
-      expect(walletText()).toBe('1.240 monedas');
-      expect(wallet?.getAttribute('href')).toBe('/accounting');
-      expect(wallet?.querySelector('generic-item-icon')).not.toBeNull();
-      expect(wallet?.querySelector('.reserved')).toBeNull();
-      expect(tooltip().disabled()).toBe(true);
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
-    it('splits available and reserved coins, with the tooltip, when some are reserved', async () => {
+    it('shows only the reserved coins chip, with its tooltip, when some coins are reserved', async () => {
       await render('Programación IV', { balance: 75, reservedBalance: 20 });
 
-      expect(walletText()).toBe('75 disponibles 20 reservadas');
+      const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
+      expect(wallet?.getAttribute('href')).toBe('/accounting');
+      expect(walletText()).toBe('20 reservadas');
       expect(element().querySelector('a.wallet .reserved')?.textContent).toContain('20 reservadas');
       expect(element().querySelector('a.wallet .reserved generic-icon')).not.toBeNull();
       expect(tooltip().disabled()).toBe(false);
       expect(tooltip().text()).toContain('Las monedas reservadas');
     });
 
-    it('never subtracts the reserved coins from the available ones', async () => {
-      await render('Programación IV', { balance: 100, reservedBalance: 100 });
+    it('does not render a redundant chip for an empty wallet with no reserved coins', async () => {
+      await render('Programación IV', { balance: 0, reservedBalance: 0 });
 
-      expect(walletText()).toBe('100 disponibles 100 reservadas');
-    });
-
-    it('shows an empty wallet', async () => {
-      await render('Programación IV', { balance: 0 });
-
-      expect(walletText()).toBe('0 monedas');
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
     it('is hidden while the balance is unknown or unavailable', async () => {
@@ -228,7 +231,7 @@ describe('CourseMarketHeaderComponent', () => {
         'Vitrina',
         'Catálogo',
         'Subastas',
-        'Metas colaborativas',
+        'Metas colectivas',
         'Cofres',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([

@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -35,6 +36,7 @@ import {
   ChestStudentView,
   OrderChestReward,
   isCoinsPrize,
+  isXpPrize,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
@@ -206,6 +208,7 @@ export class CourseChestsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly walletFlight = inject(WalletFlightService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -265,6 +268,14 @@ export class CourseChestsStudentPageComponent {
   readonly wonCoins = computed(() => {
     const prize = this.wonPrize();
     return prize != null && isCoinsPrize(prize);
+  });
+  /**
+   * The drawn prize is XP: Roadmap adds it to the student's progress a few seconds later (DEC-033).
+   * The header shows no XP, so nothing is read again for it.
+   */
+  readonly wonXp = computed(() => {
+    const prize = this.wonPrize();
+    return prize != null && isXpPrize(prize);
   });
 
   /** Balance the drawn coins should leave: the one before the opening, minus the price, plus them. */
@@ -394,6 +405,8 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
+    // Flush the disabled state onto the DOM button synchronously on the first click (zoneless).
+    this.cdr.detectChanges();
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -476,6 +489,7 @@ export class CourseChestsStudentPageComponent {
     if (!orderId || !chest || this.isBusy()) return;
 
     this.tracking.set(true);
+    this.cdr.detectChanges();
     this.chestsService.getOrder(orderId).subscribe({
       next: detail => {
         this.tracking.set(false);
@@ -520,9 +534,12 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(
       this.wonCoins()
         ? `${won} ${this.i18n.t('marketplace.chests.student.coinsCreditedSoon')}`
-        : won,
+        : this.wonXp()
+          ? `${won} ${this.i18n.t('marketplace.chests.student.xpCreditedSoon')}`
+          : won,
     );
-    if (!this.lifeNotCredited()) {
+    // XP does not go to the wallet of the header, so it does not fly there.
+    if (!this.lifeNotCredited() && !this.wonXp()) {
       this.walletFlight.fly({
         kind: this.prizeKind(prize),
         tier: prize.iconShape ?? 1,

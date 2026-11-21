@@ -38,6 +38,8 @@ import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/order
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
 import {
@@ -336,18 +338,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       const header = element().querySelector('app-course-market-header');
       expect(header?.querySelector('h1')?.textContent).toContain('Comisión 3K1');
-      expect(header?.querySelector('app-course-switcher')).not.toBeNull();
+      // A student picks the course from the pill of the topbar: the market keeps no switcher of its own.
+      expect(header?.querySelector('app-course-switcher')).toBeNull();
     });
 
-    it('shows the wallet chip with the coins of the course once the balance is known', () => {
+    it('does not repeat the available coins, which the topbar course pill shows (A20)', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      expect(element().querySelector('a.wallet')).toBeNull();
-
       coins(1240);
 
-      expect(text('a.wallet')).toBe('1.240 monedas');
-      expect(element().querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
     it('hides the wallet chip when the account of the course failed', () => {
@@ -1830,7 +1830,25 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     }
   });
 
-  it('closes the success step as soon as its check animation ends, and the fallback then does nothing', () => {
+  it('plays the stamp and the coins when the stamp lands, unless sound is off', () => {
+    const sound = TestBed.inject(MechanicSound);
+    const stamp = vi.spyOn(sound, 'stamp').mockImplementation(() => undefined);
+    const coins = vi.spyOn(sound, 'coinSpill').mockImplementation(() => undefined);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('CONFIRMED');
+    const wave = (): Element | null | undefined => dialog()?.querySelector('.result .wave');
+
+    wave()?.dispatchEvent(new Event('animationstart'));
+    expect(stamp).toHaveBeenCalledTimes(1);
+    expect(coins).toHaveBeenCalledTimes(1);
+
+    TestBed.inject(NotificationSoundEngineService).setUserSoundEnabled(false);
+    wave()?.dispatchEvent(new Event('animationstart'));
+    expect(stamp).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the success step as soon as its stamp animation ends, and the fallback then does nothing', () => {
     vi.useFakeTimers();
     try {
       clickCardPurchase('Escudo Rúnico');
@@ -1838,14 +1856,20 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       finishOrder('CONFIRMED');
 
       dialog()
-        ?.querySelector('.result svg.check')
+        ?.querySelector('.result .stamp')
         ?.dispatchEvent(new Event('animationend', { bubbles: true }));
       fixture.detectChanges();
       expect(dialog()).toBeNull();
       expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
       expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
       expect(walletFlightSpy).toHaveBeenCalledTimes(1);
-      expect(walletFlightSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shield' }));
+      expect(walletFlightSpy.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ kind: 'shield' }),
+      );
+      // It takes off from the card the item was bought on.
+      expect(
+        (walletFlightSpy.mock.calls[0]?.[1] as Element | null)?.closest('[data-offer-id]'),
+      ).not.toBeNull();
 
       // Opening another offer before the fallback would have fired is not closed by it.
       clickCardPurchase('Escudo Rúnico');
@@ -2560,5 +2584,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(fixture.componentInstance.cancelNotice()).toContain('Ya no se puede cancelar');
     expect(trackingStub.event()?.status).toBe('PROCESSING');
+  });
+
+  it('disables the purchase confirmation button synchronously on the first click before detectChanges (R21)', () => {
+    const pendingOrder = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingOrder.asObservable());
+
+    clickCardPurchase('Escudo Rúnico');
+
+    const confirmBtn = confirmButton()!;
+    expect(confirmBtn.disabled).toBe(false);
+
+    confirmBtn.click();
+
+    // Without calling fixture.detectChanges(), the confirm button is already disabled on the DOM.
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(confirmBtn.disabled).toBe(true);
   });
 });

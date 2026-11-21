@@ -6,7 +6,7 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 
-import { NEVER, Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, defer, firstValueFrom, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
@@ -269,6 +269,41 @@ describe('ChallengeAuthoringService', () => {
       );
 
       expect(service.provisioningHint()).toBeUndefined();
+    });
+
+    it('asks the idempotent creation once more after a 503 before failing', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      let calls = 0;
+      postResult$ = defer(() =>
+        calls++ === 0
+          ? throwError(
+              () => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }),
+            )
+          : of({ id: 'challenge-1', provisioningStatus: 'PROVISIONING' }),
+      );
+
+      const created = await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.BugFixing),
+      );
+
+      expect(created.id).toBe('challenge-1');
+      expect(calls).toBe(2);
+    });
+
+    it('does not repeat a creation the service refused', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      let calls = 0;
+      postResult$ = defer(() => {
+        calls++;
+        return throwError(
+          () => new HttpErrorResponse({ status: 422, statusText: 'Unprocessable Entity' }),
+        );
+      });
+
+      await expect(
+        firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.BugFixing)),
+      ).rejects.toMatchObject({ status: 422 });
+      expect(calls).toBe(1);
     });
   });
 
@@ -542,6 +577,41 @@ describe('ChallengeAuthoringService', () => {
   });
 
   describe('mutations', () => {
+    it('sends ideTutorial to Practical only when the Motor challenge was created with it', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+        ),
+      );
+      expect(lastPost?.body).not.toHaveProperty('ideTutorial');
+
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          undefined,
+          undefined,
+          undefined,
+          true,
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        ideTutorial: true,
+      });
+    });
+
     it('sends the explicitly selected JavaScript language to Practical', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });

@@ -296,7 +296,7 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
-  it('identifies a locked recovery challenge and explains when it becomes available', () => {
+  it('keeps a recovery waiting for lives out of the blocked group', () => {
     const recovery: UnitNodeEntry = {
       ...locked('recovery', 'lives_available', 'practical-challenge'),
       livesPolicy: 'RECOVERY',
@@ -304,13 +304,32 @@ describe('UnitNodeListComponent', () => {
     };
     const el = render([recovery]);
     const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('freeLives', 2);
+    fixture.detectChanges();
     const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
 
     expect(el.textContent).toContain('Rescate de emergencia');
-    expect(el.textContent).toContain(reasonText('lives_available'));
+    expect(el.textContent).toContain('Solo sin vidas');
+    expect(el.textContent).not.toContain(reasonText('lives_available'));
+    expect(rows[0]?.group).toBe('open');
     expect(rows[0]?.typeIcon).toBe('heart');
     expect(rows[0]?.statusIcon).toBe('heart');
-    expect(rows[0]?.detailMeta).toContain('Recuperación de vida');
+    expect(rows[0]?.meta).toContain('Recuperación de vida');
+  });
+
+  it('uses the fallback recovery title in the accessible action name', () => {
+    const recovery: UnitNodeEntry = {
+      ...locked('recovery-without-title', 'lives_available', 'practical-challenge'),
+      livesPolicy: 'RECOVERY',
+      title: undefined,
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('freeLives', 0);
+    fixture.detectChanges();
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+
+    expect(rows[0]?.action?.ariaLabel).toBe('Ir al desafío: Recuperación de vida');
   });
 
   it('never shows a completed recovery node as approved and offers it only without lives', () => {
@@ -691,6 +710,31 @@ describe('UnitNodeListComponent', () => {
       ]);
     });
 
+    it('names a required unit in both the full rule and the missing explanation (#2733)', () => {
+      const unitRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'required-unit', elementType: 'SECTION' }],
+      };
+      const unitMissing: MissingRule = {
+        op: 'AND',
+        missingXp: 0,
+        missingElements: ['required-unit'],
+        missingGroups: [],
+      };
+      const el = render(
+        [waiting({ rule: unitRule, missing: unitMissing })],
+        undefined,
+        undefined,
+        new Map([['required-unit', 'Unidad 2: Arquitectura Web y Despliegue']]),
+      );
+      expect(lines(el)).toEqual([
+        'Requiere: Unidad 2: Arquitectura Web y Despliegue (pendiente)',
+        'Te falta: Unidad 2: Arquitectura Web y Despliegue',
+      ]);
+      expect(el.textContent).not.toContain('otro nodo');
+      expect(el.textContent).not.toContain('required-unit');
+    });
+
     it('names a prerequisite of another unit, and the titles of this unit win over those names', () => {
       const crossRule: RuleGroup = {
         op: 'AND',
@@ -733,7 +777,7 @@ describe('UnitNodeListComponent', () => {
 
       expect(lines(el)).toEqual([
         'Requiere: Variables · cumplido , al menos 500 XP',
-        'Te faltan 180 XP',
+        'Necesitás 180 XP más',
       ]);
     });
 

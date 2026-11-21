@@ -55,7 +55,8 @@
 }
 
 /* Coins prize: the coin, what it is, and the amount with its button, in one row that wraps. */
-.coins-card {
+.coins-card,
+.xp-card {
   flex: none;
 }
 
@@ -98,13 +99,16 @@
 
 /* The button lines up with the field, under its label; the hint and the error grow below. The
    offset is one line of the label (the kit's .tpi-field: --fs-small, the inherited line height)
-   plus the kit's 5px field gap, so it follows a larger text size. The button sets its own size. */
+   plus the kit's 5px field gap, so it follows a larger text size. Every card's button has the same
+   width, in em so it follows the text size, wide enough for the longest label ("Adicionar moedas"):
+   the forms match, so the coins and XP fields line up one under the other. */
 .coins-add generic-button {
+  min-width: 12em;
   font-size: var(--fs-small);
   margin-top: calc(1lh + 5px);
 }
 
-/* The frame of the shop takes the height the head and the coins leave; the grid fills the rest. */
+/* The frame of the shop takes the height the head, the coins and the XP leave; the grid fills the rest. */
 app-manage-market-frame {
   flex: 1;
   min-height: 0;
@@ -144,6 +148,20 @@ generic-offer-card {
   overflow-wrap: anywhere;
 }
 
+/* While the first page of a search loads, each placeholder takes the cell of the card it stands
+   for, so the grid keeps its size when the cards arrive. */
+.offer-placeholder generic-skeleton {
+  display: block;
+  height: 100%;
+}
+
+/* The server lists only the offers that can be a prize; this says why some are missing. */
+.excluded-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* A picked offer: a frame of the primary colour around the card, not only a colour change, so the
    choice also reads without colour (the button says "Quitar"). */
 .offer.is-selected {
@@ -172,4 +190,43 @@ generic-offer-card {
   .offer-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* The compact row of a side panel: art, name and kind, price and the action on one line. */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md);
+  background: var(--tpi-surface);
+}
+
+.pick-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-name {
+  overflow: hidden;
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-meta {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
 }

@@ -244,6 +244,20 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
+  it('mounts the student keys tab under the AI area, for the course professor', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/student-keys',
+    );
+    if (!route?.loadComponent) throw new Error('student keys is not lazy loaded');
+    const { CohortAiStudentKeysPageComponent } =
+      await import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component');
+
+    expect(route.canActivate).toEqual([cohortProfessorGuard]);
+    expect(route.data?.['section']).toBe('student-keys');
+    expect(await route.loadComponent()).toBe(CohortAiStudentKeysPageComponent);
+    expect(es.t('courses.routes.studentKeys.title')).toBe('Keys de alumnos');
+  });
+
   it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const progress = children.find(child => child.path === 'progress');
@@ -401,7 +415,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its six screens', async () => {
+  it('lazy loads the attendance shell with its seven screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -414,6 +428,7 @@ describe('COURSES_ROUTES', () => {
       '',
       'manual',
       'qr/:classId',
+      'exit/:classId',
       'history',
       'settings',
       'ranking',
@@ -544,24 +559,45 @@ describe('COURSES_ROUTES', () => {
       },
     );
 
-    it('sends an ADMIN who follows a link to the tab to the Backoffice panel of that course', async () => {
-      // GIVEN an ADMIN who reads the panel from the Backoffice, inside an organization
-      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', [
-        {
-          path: 'o/:slug/courses/:cohortId/teacher-panel',
-          canMatch: [courseTeacherPanelGuard],
-          component: AiRouteStub,
-        },
-        { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
-        { path: 'o/:slug/dashboard', component: AiRouteStub },
-      ]);
+    /** The routes an ADMIN can land on from a link to the course tab. */
+    const adminLanding = [
+      {
+        path: 'o/:slug/courses/:cohortId/teacher-panel',
+        canMatch: [courseTeacherPanelGuard],
+        component: AiRouteStub,
+      },
+      { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
+      { path: 'o/:slug/admin/reports/academic-summary', component: AiRouteStub },
+      { path: 'o/:slug/dashboard', component: AiRouteStub },
+    ];
+
+    it('sends an ADMIN who follows a link to the tab to the academic summary of that course', async () => {
+      // GIVEN an ADMIN who reads the academic summary, inside an organization: it has no panel
+      sessionOf(
+        'ADMIN',
+        ['backoffice.reports.read', 'backoffice.overview.read'],
+        'ready',
+        adminLanding,
+      );
       const router = TestBed.inject(Router);
 
       // WHEN the link of the course tab is opened
       await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
 
-      // THEN the same course opens in the Backoffice panel, never the dashboard
-      expect(router.url).toBe('/o/tup/admin/reports/teacher/cohort-1');
+      // THEN the summary of that course, as an old Backoffice link to the panel does
+      expect(router.url).toBe('/o/tup/admin/reports/academic-summary?courseId=cohort-1');
+    });
+
+    it('sends an ADMIN without the academic summary to its dashboard, never to the panel', async () => {
+      // GIVEN an ADMIN with the course report code only: the panel is closed to its role
+      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', adminLanding);
+      const router = TestBed.inject(Router);
+
+      // WHEN the link of the course tab is opened
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      // THEN the dashboard of its organization
+      expect(router.url).toBe('/o/tup/dashboard');
     });
 
     it('still sends a student who follows the link to the dashboard', async () => {
@@ -699,6 +735,16 @@ describe('COURSES_ROUTES', () => {
     expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
+
+  it.each(['community', 'progress'])(
+    'shows %s as a tab of the course, with the course header, for every role',
+    path => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+
+      expect(route).toBeDefined();
+      expect(route?.data?.['outsideCourse']).toBeUndefined();
+    },
+  );
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
     // Two routes share the path: the managing one (professor) and the student one, shown outside
@@ -1010,5 +1056,58 @@ describe('course section shortcuts of the shell menu', () => {
       expect(route.canActivate?.length).toBe(1);
       expect(route.children).toEqual([]);
     }
+  });
+
+  it('rejects professor auction/goal action segments on student market detail routes so students hit the professor redirect (R16)', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const studentMarket = children.find(
+      route =>
+        route.path === 'market' && route.children?.some(c => c.path === 'auctions/:auctionId'),
+    );
+    const auctionDetail = studentMarket?.children?.find(c => c.path === 'auctions/:auctionId');
+    const goalDetail = studentMarket?.children?.find(c => c.path === 'goals/:goalId');
+
+    const matchAuction = auctionDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    const matchGoal = goalDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    expect(matchAuction).toBeDefined();
+    expect(matchGoal).toBeDefined();
+
+    const seg = (path: string): { path: string } => ({ path });
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('new')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('edit')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('11111111-2222-4333-8444-555555555555')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(true);
+
+    expect(
+      matchGoal?.(
+        goalDetail!,
+        [seg('goals'), seg('publish')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('new')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('42')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(true);
   });
 });

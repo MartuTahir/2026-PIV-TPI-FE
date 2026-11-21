@@ -8,10 +8,18 @@
 }
 
 /* The profile select takes the spare width but can shrink, so the other three fields stay beside it. */
-.execution-limits-form > generic-select {
+.execution-limits-form-profile {
+  position: relative;
   flex: 1 1 12rem;
   min-width: 10rem;
   max-width: 24rem;
+}
+
+/* The select draws its own label, so its help sits on the label row, at the right edge. */
+.execution-limits-form-profile-help {
+  position: absolute;
+  top: calc(var(--space-1) / -2);
+  right: 0;
 }
 
 .execution-limits-form-field {
@@ -33,17 +41,37 @@
   max-width: 100%;
 }
 
-.limit-max {
+.limit-range {
   margin-inline-start: var(--space-2, 0.5rem);
   font-weight: 400;
   color: var(--tpi-text-secondary);
+}
+
+.limit-min,
+.limit-max {
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+/* Minimum first, then the maximum: "mín. 5 s · máx. 120 s". */
+.limit-min + .limit-max {
+  margin-inline-start: var(--space-1, 0.25rem);
+}
+
+.limit-min + .limit-max::before {
+  content: '· ';
 }
 
 .limit-msg {
   min-height: 1.4rem;
 }
 
+/* The label, its help and the min/max range share one line. */
 .execution-limits-form-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--fs-small);
   font-weight: 500;
   color: var(--tpi-text);

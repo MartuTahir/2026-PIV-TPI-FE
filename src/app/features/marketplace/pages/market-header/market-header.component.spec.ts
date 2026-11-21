@@ -57,7 +57,7 @@ describe('shared market header', () => {
     fixture.componentRef.setInput('showInventory', showInventory);
     fixture.detectChanges();
     http
-      .expectOne('/api/course/course-cohorts/me?page=0&size=100')
+      .expectOne('/api/course/course-cohorts/me?page=0&size=100&status=ACTIVE')
       .flush({ content: [], totalPages: 1 });
     if (showInventory) {
       const request = http.expectOne(ACCOUNT_URL);
@@ -72,10 +72,10 @@ describe('shared market header', () => {
   }
 
   it.each(['', 'catalog', 'orders', 'goals', 'auctions', 'chests'])(
-    'shows the available coins as they are and the reserved ones beside them on the %s tab',
+    'shows only the reserved coins, the available ones live in the topbar (A20), on the %s tab',
     async section => {
       const { fixture, element } = await render(section);
-      expect(element.querySelector('.wallet')?.textContent).toContain('75');
+      expect(element.querySelector('.wallet')?.textContent).not.toContain('75');
       expect(element.querySelector('.reserved')?.textContent).toContain('20');
       expect(element.querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
       expect(
@@ -95,7 +95,7 @@ describe('shared market header', () => {
       TestBed.tick();
       http.expectOne(ACCOUNT_URL).flush(account(60, 0));
       await settle(fixture);
-      expect(element.querySelector('.wallet')?.textContent).toContain('60');
+      expect(element.querySelector('.wallet')).toBeNull();
       expect(element.querySelector('.reserved')).toBeNull();
     },
   );

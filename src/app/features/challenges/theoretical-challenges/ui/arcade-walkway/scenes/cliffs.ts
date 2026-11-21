@@ -69,7 +69,7 @@ export const MEADOW_SCENE: SceneArt = {
   },
   matchingBaseHeight: 14,
   props: {
-    // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 Ã— 2.
+    // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 ×2.
     pixel: 0.658,
     chestClosed: `${ART}/cliffs/props/flower-checkpoint-bud.png`,
     chestOpen: `${ART}/cliffs/props/flower-checkpoint-bloom.png`,
@@ -82,7 +82,7 @@ export const MEADOW_SCENE: SceneArt = {
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.
     pattern: [0, 1, 2, 1, 0],
-    // A level is one 32 px tile: 32 Ã— 100 / 304 Ã— 2.
+    // A level is one 32 px tile: 32 ×100 / 304 ×2.
     levelStep: 21.06,
     platformTop: `${ART}/cliffs/props/platform-top.png`,
     platformFill: `${ART}/cliffs/props/platform-fill.png`,
@@ -106,7 +106,7 @@ export const MEADOW_SCENE: SceneArt = {
   finale: {
     image: `${ART}/cliffs/props/finale.png`,
     imageLit: `${ART}/cliffs/props/finale-lit.png`,
-    // The 128 px picture at 1 background pixel per art pixel: 128 Ã— 100 / 304.
+    // The 128 px picture at 1 background pixel per art pixel: 128 ×100 / 304.
     size: 42.1,
     // The post stands on the floor line, so nothing goes under it.
     sink: 0,
@@ -115,7 +115,7 @@ export const MEADOW_SCENE: SceneArt = {
     // The picture starts at its left edge, and the player submits just before the mailbox.
     deckFrom: 0,
     helmAt: 0.2,
-    // The envelope is 22 art pixels wide, as many background pixels: 22 Ã— 100 / 304. The slot is
+    // The envelope is 22 art pixels wide, as many background pixels: 22 ×100 / 304. The slot is
     // in the middle of the box, a little over half way up.
     envelope: { image: `${ART}/cliffs/props/envelope.png`, width: 7.2, slotX: 0.49, slotY: 0.63 },
   },

@@ -1,5 +1,7 @@
+import { countHttpServices } from './component-add.models';
 import {
   COMPOSITION_PATH,
+  toHttpServicesLimit,
   toAddTechnologies,
   toCompositionRefs,
   toCompositionWarnings,
@@ -217,6 +219,60 @@ describe('component add wire', () => {
     ]);
   });
 
+  it('marks the saved components that are HTTP services, by mode or by stack', () => {
+    const result = toExistingComponents(
+      {
+        status: 'PRESENT',
+        components: [
+          {
+            id: 'api',
+            technologyId: 'java',
+            function: 'BACKEND',
+            root: 'api',
+            mode: 'HTTP_SERVICE',
+          },
+          { id: 'cli', technologyId: 'java', function: 'BACKEND', root: 'cli', mode: 'CONSOLE' },
+          {
+            id: 'svc',
+            technologyId: 'csharp',
+            function: 'BACKEND',
+            root: 'svc',
+            stackId: 'csharp-aspnet-core',
+          },
+          { id: 'web', technologyId: 'angular', function: 'FRONTEND', root: 'web' },
+        ],
+      },
+      [{ id: 'extra', rootPath: 'extra', httpService: true }],
+    );
+    expect(result).toEqual([
+      { id: 'api', rootPath: 'api', httpService: true },
+      { id: 'cli', rootPath: 'cli' },
+      { id: 'svc', rootPath: 'svc', httpService: true },
+      { id: 'web', rootPath: 'web' },
+      { id: 'extra', rootPath: 'extra', httpService: true },
+    ]);
+    expect(countHttpServices(result)).toBe(3);
+  });
+
+  it('reads the published HTTP services limit, and nothing when it is absent or not a count', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 2 })).toBe(2);
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [] })).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: null }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: -1 }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 1.5 }),
+    ).toBeNull();
+    expect(toHttpServicesLimit(undefined)).toBeNull();
+  });
+
+  it('reads a published limit of zero as zero: the deployment admits no HTTP service', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 0 })).toBe(0);
+  });
+
   it('accepts a proposal that only adds files', () => {
     const outcome = toScaffoldOutcome({
       status: 'PROPOSED',
@@ -408,6 +464,80 @@ describe('component add wire', () => {
       diagnostics: [],
       codes: ['COMPOSITION_ABSENT_LEGACY'],
       repairable: false,
+    });
+  });
+
+  describe('display name', () => {
+    const intent = {
+      technologyId: 'java',
+      function: 'BACKEND' as const,
+      name: 'api',
+      rootPath: 'api',
+    };
+    const refs = [{ ref: 'refs/heads/main', sha: MAIN }];
+    const files = [{ path: COMPOSITION_PATH, content: '{}' }];
+
+    it('sends the trimmed display name inside the intent when it was written', () => {
+      const body = toScaffoldPreviewRequest(
+        { ...intent, displayName: '  API de alumnos ' },
+        refs,
+        files,
+      );
+      expect(body.intent).toEqual({ ...intent, displayName: 'API de alumnos' });
+    });
+
+    it('leaves the key out when it is absent, empty or blank, so the body is the one of today', () => {
+      const without = toScaffoldPreviewRequest(intent, refs, files);
+      for (const displayName of ['', '   ']) {
+        const body = toScaffoldPreviewRequest({ ...intent, displayName }, refs, files);
+        expect('displayName' in body.intent).toBe(false);
+        expect(JSON.stringify(body)).toBe(JSON.stringify(without));
+      }
+      expect(JSON.stringify(without)).not.toContain('displayName');
+    });
+
+    it('reads the display name of a saved component and tolerates a backend without it', () => {
+      const result = toExistingComponents(
+        {
+          status: 'PRESENT',
+          components: [
+            {
+              id: 'api',
+              technologyId: 'java',
+              function: 'BACKEND',
+              root: 'api',
+              displayName: ' API ',
+            },
+            {
+              id: 'web',
+              technologyId: 'angular',
+              function: 'FRONTEND',
+              root: 'web',
+              displayName: null,
+            },
+            { id: 'old', technologyId: 'java', function: 'BACKEND', root: 'old' },
+          ],
+        },
+        [],
+      );
+      expect(result).toEqual([
+        { id: 'api', rootPath: 'api', displayName: 'API' },
+        { id: 'web', rootPath: 'web' },
+        { id: 'old', rootPath: 'old' },
+      ]);
+    });
+
+    it('maps a display_name rejection to the display name field', () => {
+      const outcome = toScaffoldOutcome({
+        status: 'REJECTED',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'display_name', repairable: true }],
+      });
+      expect(outcome).toEqual({
+        kind: 'rejected',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'displayName' }],
+        codes: [],
+        repairable: true,
+      });
     });
   });
 });

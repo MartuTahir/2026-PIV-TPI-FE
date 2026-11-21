@@ -68,4 +68,55 @@ describe('GitCredentialDetailDrawerComponent', () => {
     drawer.save();
     expect(saved).toEqual([{ groupId: 'group-b' }]);
   });
+
+  function renderDrawer(canWrite: boolean): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [GitCredentialDetailDrawerComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(GitCredentialDetailDrawerComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('credential', credential());
+    fixture.componentRef.setInput('canWrite', canWrite);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function fieldInputs(root: HTMLElement): HTMLInputElement[] {
+    return [...root.querySelectorAll<HTMLInputElement>('generic-input input')];
+  }
+
+  it('edits only name and group, shows the rest as text and never the prefix', () => {
+    const root = renderDrawer(true);
+
+    expect(fieldInputs(root).map(input => input.value)).toEqual(['Equipo personal']);
+    expect(root.querySelector('app-git-group-picker generic-search-field')).toBeNull();
+    expect(root.querySelector('generic-data-list')?.textContent).toContain('Práctica');
+    expect(root.textContent).not.toContain('prefix');
+    expect(root.textContent).not.toContain('Prefijo');
+  });
+
+  it('shows name and group as text without write permission and hides the save action', () => {
+    const root = renderDrawer(false);
+
+    expect(fieldInputs(root)).toEqual([]);
+    expect(root.querySelector('app-git-group-picker')).toBeNull();
+    const list = root.querySelector('generic-data-list')?.textContent ?? '';
+    expect(list).toContain('Equipo personal');
+    expect(list).toContain('Grupo A');
+    expect(root.querySelector('generic-button.save')).toBeNull();
+  });
+
+  it('emits viewHistory from its footer action', () => {
+    const root = renderDrawer(true);
+    const emitted: unknown[] = [];
+    fixture.componentInstance.viewHistory.subscribe(() => emitted.push(true));
+
+    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      element => element.textContent?.trim() === 'Ver historial',
+    );
+    button?.click();
+
+    expect(emitted).toEqual([true]);
+  });
 });

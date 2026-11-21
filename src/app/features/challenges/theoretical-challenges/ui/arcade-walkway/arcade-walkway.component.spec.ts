@@ -11,7 +11,7 @@ import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { StudentPet } from '../../data-access/student-pet';
 import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -2828,6 +2828,40 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerReaction()).toBeNull();
     });
 
+    it('shows no mark of right or wrong, no score, no grade and no review when the professor hides the correction', () => {
+      setReducedMotion(true);
+      const host = renderGraded(graded);
+      fixture.componentRef.setInput('gradeLabel', '66,67 / 100');
+      fixture.componentRef.setInput('correctionVisible', false);
+      walkway.tourDone.set(true);
+      fixture.detectChanges();
+
+      expect(walkway.outcomeOf(0)).toBeNull();
+      expect(bubbles(host).join(' ')).not.toMatch(/[✗½−]/);
+      expect(host.querySelector('.actor.cheer, .actor.shake')).toBeNull();
+      expect(host.querySelector('.tour-status')?.textContent?.trim()).toBe(
+        '¡Cuestionario completado!',
+      );
+      expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-grade')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-detail')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-back')).not.toBeNull();
+
+      walkway.seeDetail();
+      expect(walkway.reviewIndex()).toBeNull();
+
+      fixture.componentRef.setInput('correctionVisible', true);
+      fixture.detectChanges();
+      expect(walkway.outcomeOf(0)).not.toBeNull();
+      expect(host.querySelector('.tour-status')?.textContent).toContain('1 de 3 correctas');
+      expect(host.querySelector('.finish-sign .finish-grade')?.textContent).toContain(
+        'Nota 66,67 / 100',
+      );
+      expect(host.querySelector('.finish-sign .finish-detail')).not.toBeNull();
+      walkway.seeDetail();
+      expect(walkway.reviewIndex()).toBe(0);
+    });
+
     it('moves the camera back to the start, revealing each answer as its character reaches the middle of the screen', () => {
       const frames = queueFrames();
       const host = render('FREE', {}, 'PIRATE_ISLAND');
@@ -3697,6 +3731,36 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
+  it('keeps the reward on the sign with the correction hidden, and no grade there', () => {
+    const fixture2 = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture2.componentRef.setInput('questions', questions);
+    fixture2.componentRef.setInput('answers', {});
+    fixture2.componentRef.setInput('navigation', 'FREE');
+    fixture2.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture2.componentRef.setInput('gradeLabel', '66,67 / 100');
+    fixture2.componentRef.setInput('correctionVisible', false);
+    fixture2.componentRef.setInput('reward', {
+      kind: 'settled',
+      coins: 50,
+      xp: 10,
+      lives: 0,
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+      ...details,
+    });
+    fixture2.detectChanges();
+    fixture2.componentInstance.tourDone.set(true);
+    fixture2.detectChanges();
+    const host = fixture2.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.finish-sign .finish-grade')).toBeNull();
+    expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+    expect(host.querySelector('.tour-status')?.textContent).not.toMatch(/66|Nota/);
+    expect(host.querySelector('.finish-sign .finish-reward')).not.toBeNull();
+    expect(host.querySelectorAll('.finish-sign .reward-chip').length).toBe(2);
+  });
+
   it('rains the coins of a passed attempt once the tour is done', () => {
     const host = renderWithReward({
       kind: 'settled',
@@ -3719,6 +3783,21 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: false,
       verdict: 'failed',
+      ...details,
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
+  });
+
+  it('rains nothing when coins are unknown or null on a passed attempt', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: null,
+      lives: 0,
+      coinsStatus: 'UNKNOWN',
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
       ...details,
     });
 

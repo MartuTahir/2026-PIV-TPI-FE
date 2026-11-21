@@ -528,6 +528,45 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(monthSelect().value()).toBe('12');
   });
 
+  it('rankingLink_ofAPastMonth_carriesThatMonthToTheFeaturesTable', async () => {
+    // GIVEN the admin picked September
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+    monthSelect().value.set('09');
+    TestBed.tick();
+    expectSummary().flush(wireSummary());
+
+    // WHEN the ranking of September arrives, with the period the service measured
+    const request = controller.expectOne(
+      candidate => candidate.url === DOMAINS_URL && candidate.params.get('from') === '2026-09-01',
+    );
+    request.flush({
+      period: { from: '2026-09-01', to: '2026-09-30' },
+      include_non_ai: false,
+      estimated: true,
+      items: [
+        {
+          domain: 'tutor',
+          calls: 3,
+          tokens_in: 10,
+          tokens_out: 5,
+          cost_usd: '3.0000',
+          avg_cost_per_call_usd: '1.0000',
+          errors: 0,
+          error_rate_pct: '0.00',
+        },
+      ],
+    });
+    await settle();
+
+    // THEN "Ver detalle por funcionalidad" opens the table on September, not on the last week
+    const link = element().querySelector('app-domain-cost-ranking a');
+    expect(link?.getAttribute('href')).toBe(
+      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30',
+    );
+  });
+
   it('asks for the whole month when the admin picks a past one', async () => {
     // GIVEN the current month already on screen
     open();

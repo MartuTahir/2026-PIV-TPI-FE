@@ -1,0 +1,210 @@
+:host {
+  display: block;
+}
+
+.function-page {
+  --page-gap: var(--space-5);
+
+  animation: function-enter 200ms ease-out both;
+}
+
+.heading-badges,
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tab-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* `display: grid` would win over the UA rule of the attribute. */
+.tab-panel[hidden] {
+  display: none;
+}
+
+.muted {
+  display: block;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.course-name {
+  display: block;
+  font-weight: 600;
+}
+
+.toolbar-search {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+/* The pager sits on its own full-width row between the toolbar and the table, so it never
+   moves when a page has fewer rows. */
+.pager {
+  display: block;
+  width: 100%;
+  margin-block: var(--space-2);
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-5);
+}
+
+@keyframes function-enter {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .function-page {
+    animation: none;
+  }
+}
+
+.settings-panel {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
+
+  /* The help button floats at the bottom right: keep the content and the bar clear of it. */
+  padding-block-end: var(--space-7);
+}
+
+/* One column: credential, model and courses, in that order. The limits that the teacher key
+   adds grow inside the credential card, at the bottom. */
+.settings-layout {
+  max-width: 60rem;
+}
+
+/* The limits that apply to the chosen credential: below the selector, past a divider. */
+.credential-limits {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.limits-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+.editors {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A function turned off keeps its model saved: it stays editable, but reads as not in use. */
+.is-off app-llm-functions-panel {
+  opacity: 0.55;
+}
+
+/* The exceptions card: its own rhythm, and the anchor lands below the top of the viewport. */
+.exceptions-card {
+  scroll-margin-top: var(--space-4);
+}
+
+.exceptions-card > * + * {
+  margin-top: var(--space-3);
+}
+
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  /* The right side stays clear of the floating help button. */
+  padding: var(--space-3) var(--space-7) var(--space-3) var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.save-bar-text {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 600;
+}
+
+.save-bar-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.review-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+/* Filter on the left, search on the right; they wrap on a narrow screen. */
+.course-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+/* Shows only while some course is ticked: what one form will set for all of them. */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface-alt);
+}
+
+.bulk-bar > span {
+  margin-inline-end: auto;
+  font-weight: 600;
+}

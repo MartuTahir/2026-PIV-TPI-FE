@@ -1,5 +1,8 @@
+import { syncSuiteToComponent } from '../auto-grading/data-access/suite-to-component';
+import { withDraftFrontendSuite } from './bug-fix-graded-frontend-sample';
 import { springBootStarterExercisePrefix } from './composed-stack';
 import { buildBugFixingSample } from './sample-bug-fixing.fixture';
+import { patchGradingSuites } from '../auto-grading/data-access/grading-yaml.util';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { sampleLines } from './sample-java-scaffold';
 
@@ -19,12 +22,46 @@ const PRIVATE_TESTS = 'tests/';
 const SHIPPING_MAIN = 'src/main/java/ar/edu/utn/shipping/ShippingCalculator.java';
 const SHIPPING_VISIBLE = 'src/test/java/ar/edu/utn/visible/ShippingCalculatorVisibleTest.java';
 const GRADING_PATH = 'tests/grading.yml';
+/** Folder of the private tests of the plain Java samples, which a composed draft no longer grades from. */
 const HIDDEN_PREFIX = 'tests/src/test/java/ar/edu/utn/hidden/';
+
+/**
+ * Folder of the private tests of a Spring Boot component. The Sandbox grades a composition per component and only
+ * gives a component the tests under `tests/components/<id>/`, so the backend moves the template's hidden tests here
+ * when it lays the stack out; the sample ships its own here too.
+ *
+ * @param root component folder, such as `components/api`
+ * @returns the folder prefix, with a trailing slash
+ */
+export function springBootHiddenTestPrefix(root: string): string {
+  return `${PRIVATE_TESTS}${root}/src/test/java/ar/edu/utn/hidden/`;
+}
+
+/**
+ * Moves the private tests of a plain Java sample under the Spring Boot component, keeping their package.
+ *
+ * @param files files of a plain Java sample
+ * @param root component folder, such as `components/api`
+ * @returns its private tests, at the component's folder
+ */
+export function springBootHiddenTests(
+  files: readonly WorkspaceFileDto[],
+  root: string,
+): WorkspaceFileDto[] {
+  return files
+    .filter(file => file.path.startsWith(HIDDEN_PREFIX))
+    .map(file => ({
+      path: springBootHiddenTestPrefix(root) + file.path.slice(HIDDEN_PREFIX.length),
+      content: file.content,
+    }));
+}
 
 /**
  * What the sample owns in a Spring Boot draft: these paths are replaced, everything else (the composition
  * documents, `pom.xml`, the application class, the properties, `.gitignore` and the stack's `examples/`) is kept
- * because it is what makes the project a coherent Spring Boot module.
+ * because it is what makes the project a coherent Spring Boot module. The template's hidden tests are owned both at
+ * the component's folder, where the backend moves them, and at the classic folder an older draft may still hold:
+ * left behind, they would test the exercise the sample removes and stop the private tests from compiling.
  *
  * @param root component folder, such as `components/api`
  * @returns exact paths and folder prefixes owned by the sample
@@ -39,6 +76,7 @@ export function springBootSampleOwnership(root: string): {
       springBootStarterExercisePrefix(root),
       `${root}/src/test/java/ar/edu/utn/visible/`,
       HIDDEN_PREFIX,
+      springBootHiddenTestPrefix(root),
       `${PRIVATE_TESTS}reference/`,
     ],
   };
@@ -65,13 +103,12 @@ export function buildSpringBootBugFixingSample(
     if (!file) throw new Error(`The plain bug-fixing sample lost ${path}`);
     return file.content;
   };
-  const hidden = plain.filter(file => file.path.startsWith(HIDDEN_PREFIX));
   return [
     { path: `${root}/README.md`, content: readme },
     { path: `${root}/${SHIPPING_MAIN}`, content: contentOf(SHIPPING_MAIN) },
     { path: `${root}/${SHIPPING_VISIBLE}`, content: contentOf(SHIPPING_VISIBLE) },
     { path: GRADING_PATH, content: springGrading() },
-    ...hidden.map(file => ({ path: file.path, content: file.content })),
+    ...springBootHiddenTests(plain, root),
   ];
 }
 
@@ -89,11 +126,52 @@ export function replaceSpringBootExercise(
   root: string,
   readme: string,
 ): readonly WorkspaceFileDto[] {
-  return replaceOwnedFiles(
+  // The frontend suite joins the sample's suites before they replace the draft's, so the grading file keeps its
+  // header and any other key that follows the suites.
+  const sample = buildSpringBootBugFixingSample(root, readme).map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: withDraftFrontendSuite(draft, file.content) }
+      : file,
+  );
+  const result = replaceOwnedFiles(
     draft,
-    buildSpringBootBugFixingSample(root, readme),
+    keepDraftGradingHeader(draft, sample),
     springBootSampleOwnership(root),
   );
+  // Derive the suite_to_component map from the hidden test folders, as the backend does on save.
+  return result.map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: syncSuiteToComponent(file.content, result) }
+      : file,
+  );
+}
+
+/**
+ * Makes the sample's `tests/grading.yml` keep what the draft's one already declares before its suites (profile,
+ * limits and any other top-level key), as the backend seed does, and replaces only the suites. The sandbox profile
+ * bounds the limits, so overwriting them with the sample's own could make the file invalid. A draft without a
+ * readable grading file keeps the sample's defaults.
+ *
+ * @param draft current editor files
+ * @param sample the files the sample adds
+ * @returns the sample files, with the grading file merged into the draft's header
+ */
+export function keepDraftGradingHeader(
+  draft: readonly WorkspaceFileDto[],
+  sample: readonly WorkspaceFileDto[],
+): readonly WorkspaceFileDto[] {
+  const current = draft.find(file => file.path === GRADING_PATH)?.content;
+  if (!current || current.trim() === '') return sample;
+  return sample.map(file => {
+    if (file.path !== GRADING_PATH) return file;
+    const at = file.content.search(/^suites:/m);
+    if (at < 0) return file;
+    try {
+      return { path: file.path, content: patchGradingSuites(current, file.content.slice(at)) };
+    } catch {
+      return file;
+    }
+  });
 }
 
 /**
@@ -125,8 +203,8 @@ function springGrading(): string {
     'schemaVersion: 1',
     'profile: java21-spring',
     'limits:',
-    '  timeoutSec: 120',
-    '  memoryMb: 1024',
+    '  timeoutSec: 60',
+    '  memoryMb: 512',
     'suites:',
     '  - id: boundary',
     '    name: "Free shipping threshold"',

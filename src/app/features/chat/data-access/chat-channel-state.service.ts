@@ -24,9 +24,11 @@ import {
   typingRemainingMs,
 } from './chat-channel-events';
 import { referenceTo } from './chat-reply.logic';
+import { ChatMuteService } from './chat-mute.service';
 import { ChatRecencyService } from './chat-recency.service';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
+import { playChatSoundboardLocal } from './chat-soundboard.catalog';
 import { ChatStompService } from './chat-stomp.service';
 import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
@@ -86,6 +88,7 @@ export class ChatChannelStateService {
   private readonly sound = inject(ChatSoundService, { optional: true });
   private readonly chat = inject(ChatService, { optional: true });
   private readonly recency = inject(ChatRecencyService, { optional: true });
+  private readonly mute = inject(ChatMuteService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -160,6 +163,8 @@ export class ChatChannelStateService {
   private readonly pendingAudio = new Map<string, ChatAudioAttachment>();
   /** Polls whose full, caller-specific state is already being read. */
   private readonly pendingPollFetches = new Set<string>();
+  /** Polls that had a new event while their read was in flight, so they are read once more. */
+  private readonly stalePollFetches = new Set<string>();
   /** Expiry of each typing note of another member. */
   private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** When this tab last told the channel it is typing; 0 when it is not. */
@@ -482,6 +487,8 @@ export class ChatChannelStateService {
             id: newCorrelationId,
             clientMessageId: newCorrelationId,
             status: 'SENDING',
+            moderationStatus: undefined,
+            conductBlock: undefined,
             createdAt: nowIso,
             displayMessage: undefined,
             blockedAt: undefined,
@@ -533,6 +540,8 @@ export class ChatChannelStateService {
             clientMessageId: newCorrelationId,
             text: trimmed,
             status: 'SENDING',
+            moderationStatus: undefined,
+            conductBlock: undefined,
             createdAt: nowIso,
             displayMessage: undefined,
             blockedAt: undefined,
@@ -594,23 +603,6 @@ export class ChatChannelStateService {
           return message;
         }
         return { ...message, status: 'BLOCKED', moderationStatus: 'BLOCKED', conductBlock: true };
-      }),
-    );
-  }
-
-  /**
-   * Marks a pending message as successfully delivered.
-   * Typically called when public broadcast or confirmation receipt arrives.
-   *
-   * @param clientMessageId The message correlation identifier.
-   */
-  markDelivered(clientMessageId: string): void {
-    this.messages.update(list =>
-      list.map(msg => {
-        if (msg.clientMessageId === clientMessageId && msg.status === 'SENDING') {
-          return { ...msg, status: 'DELIVERED' };
-        }
-        return msg;
       }),
     );
   }
@@ -905,40 +897,85 @@ export class ChatChannelStateService {
       case 'TYPING':
         this.handleTyping(event.userId, event.typing, event.expiresAt);
         return;
+      case 'SOUND_EFFECT':
+        if (event.userId !== this.viewerId && !(this.mute?.isMuted(channelId) ?? false)) {
+          playChatSoundboardLocal(event.soundId);
+        }
+        return;
     }
+  }
+
+  /**
+   * Sends an ephemeral soundboard effect to the open channel. The sound is not persisted as a
+   * message; receivers play it only if they have the chat open.
+   */
+  sendSoundEffect(soundId: string): boolean {
+    const channelId = this.currentChannelId();
+    if (!channelId || !soundId) {
+      return false;
+    }
+    this.stomp.send(`/app/channels/${channelId}/sound-effect`, { soundId });
+    if (!(this.mute?.isMuted(channelId) ?? false)) {
+      playChatSoundboardLocal(soundId);
+    }
+    return true;
   }
 
   private handlePollEvent(incoming: PollSnapshot): void {
     const line = this.messages().find(message => message.id === incoming.messageId);
     if (line?.poll) {
+      // The counts are shown at once; the viewer's vote stays the one already known until the full
+      // poll below answers.
       this.upsertPoll(mergePollEvent(line.poll, incoming));
+    } else {
+      // The live event has no caller fields. Show a neutral poll at once (no vote, no close right)
+      // while the full poll is read, so the card never receives an undefined vote or close right.
+      const neutral = mergePollEvent(undefined, incoming);
+      if (line) {
+        this.upsertPoll(neutral);
+      } else {
+        this.pendingPolls.set(incoming.messageId, neutral);
+      }
+    }
+    // The event does not say who voted, so a vote the viewer cast from another session or device
+    // can only be learnt from the full poll, which is the only answer that carries `myOptionIds`.
+    this.readFullPoll(incoming.pollId);
+  }
+
+  /**
+   * Reads the caller's view of a poll. One read runs at a time per poll: an event that arrives while
+   * it is in flight marks the poll to be read again, so the answer of the first read never leaves
+   * older counts or an older vote on screen.
+   */
+  private readFullPoll(pollId: string): void {
+    if (!this.chat) return;
+    if (this.pendingPollFetches.has(pollId)) {
+      this.stalePollFetches.add(pollId);
       return;
     }
-    // The live event has no caller fields. Show a neutral poll at once (no vote, no close right)
-    // while the full poll is read, so the card never receives an undefined vote or close right.
-    const neutral = mergePollEvent(undefined, incoming);
-    if (line) {
-      this.upsertPoll(neutral);
-    } else {
-      this.pendingPolls.set(incoming.messageId, neutral);
-    }
-    if (!this.chat || this.pendingPollFetches.has(incoming.pollId)) return;
-    this.pendingPollFetches.add(incoming.pollId);
+    this.pendingPollFetches.add(pollId);
     const channelId = this.currentChannelId();
+    const finish = (): void => {
+      this.pendingPollFetches.delete(pollId);
+      if (this.stalePollFetches.delete(pollId) && this.currentChannelId() === channelId) {
+        this.readFullPoll(pollId);
+      }
+    };
     this.track(
-      this.chat.poll(incoming.pollId).subscribe({
+      this.chat.poll(pollId).subscribe({
         next: poll => {
-          this.pendingPollFetches.delete(incoming.pollId);
-          if (!poll || this.currentChannelId() !== channelId) return;
-          const current = this.messages().find(message => message.id === poll.messageId)?.poll;
-          const next = preferNewestPoll(poll, current);
-          if (this.messages().some(message => message.id === next.messageId)) {
-            this.upsertPoll(next);
-          } else {
-            this.pendingPolls.set(next.messageId, next);
+          if (poll && this.currentChannelId() === channelId) {
+            const current = this.messages().find(message => message.id === poll.messageId)?.poll;
+            const next = preferNewestPoll(poll, current);
+            if (this.messages().some(message => message.id === next.messageId)) {
+              this.upsertPoll(next);
+            } else {
+              this.pendingPolls.set(next.messageId, next);
+            }
           }
+          finish();
         },
-        error: () => this.pendingPollFetches.delete(incoming.pollId),
+        error: finish,
       }),
     );
   }
@@ -1070,6 +1107,7 @@ export class ChatChannelStateService {
     this.pendingPolls.clear();
     this.pendingAudio.clear();
     this.pendingPollFetches.clear();
+    this.stalePollFetches.clear();
     this.typingSentAt = 0;
     if (this.readTimer !== null) {
       clearTimeout(this.readTimer);

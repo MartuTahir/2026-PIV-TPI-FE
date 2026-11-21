@@ -477,6 +477,7 @@ export class SectionResourceListComponent {
   protected opensInViewer(content: CourseContent): boolean {
     return (
       content.type === 'FILE' ||
+      content.type === 'HTML_INTERACTIVE' ||
       content.type === 'GITHUB_REPO' ||
       contentPreviewKindOf(content) === 'video'
     );
@@ -489,6 +490,7 @@ export class SectionResourceListComponent {
 
   /** Accessible name of the open action: what kind of thing it opens. */
   protected openAriaKey(content: CourseContent): string {
+    if (content.type === 'HTML_INTERACTIVE') return 'courses.resourceList.openInteractiveHtmlAria';
     if (content.type === 'FILE') return 'courses.resourceList.openFileAria';
     if (content.type === 'GITHUB_REPO') return 'courses.resourceList.openRepositoryAria';
     return 'courses.resourceList.openVideoAria';
@@ -531,6 +533,7 @@ export function contentIconName(content: CourseContent): ContentIconName {
 
 /** Second line of a section resource. */
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
+  if (content.type === 'HTML_INTERACTIVE') return i18n.t('courses.interactiveHtml.kind');
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
   if (content.type === 'GITHUB_REPO') {
@@ -547,6 +550,8 @@ export function contentDetails(i18n: I18nPort, content: CourseContent): string {
 
 function fileSize(i18n: I18nPort, size: number | null): string {
   if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
-  if (size < 1024 * 1024) return String(Math.max(1, Math.round(size / 1024)) + ' KB');
+  // Under a kilobyte the bytes say it: a small file must not read as «0 KB» or as a bigger one.
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
   return String((size / (1024 * 1024)).toFixed(1) + ' MB');
 }

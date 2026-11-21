@@ -303,7 +303,16 @@ describe('ChallengeIntroPageComponent', () => {
         },
         {
           provide: ChallengeAudienceService,
-          useValue: { getEligibility: () => ({ value: audienceEligibility }) },
+          useValue: {
+            getEligibility: () => ({
+              hasValue: () => audienceEligibility() !== undefined,
+              value: () => {
+                const value = audienceEligibility();
+                if (value === undefined) throw new Error('Resource is in an error state');
+                return value;
+              },
+            }),
+          },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
         { provide: AccountingService, useValue: { userAccounting: { value: accounting } } },
@@ -854,6 +863,9 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
 
       expect(notice()).toBeNull();
+      expect(startButton().disabled).toBe(false);
+      startButton().click();
+      expect(open).toHaveBeenCalledOnce();
     });
 
     it('says the same when the Motor refuses the start as outside the audience', () => {
@@ -890,6 +902,7 @@ describe('ChallengeIntroPageComponent', () => {
         sectionId: 'unit-1',
         livesPolicy: 'STANDARD',
         itemsAllowed: true,
+        silentRefusal: true,
       });
       expect(entering).toBeTypeOf('function');
       expect(introStatement).toBe(INTRO.description);

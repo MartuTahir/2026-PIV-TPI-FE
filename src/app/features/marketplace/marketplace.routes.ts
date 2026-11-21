@@ -28,39 +28,86 @@ const canPickCatalogCohort: CanMatchFn = () =>
  */
 export const MANAGE_COURSE_ROUTES: Routes = [
   {
+    // The catalog stays on screen: publishing and editing an offer open over it, in a side panel
+    // that the catalog hosts in its router outlet (`data.editorTitleKey` names the panel).
     path: '',
-    pathMatch: 'full',
     loadComponent: () =>
       import('./pages/catalog-manage-page/catalog-manage-page.component').then(
         m => m.CatalogManagePageComponent,
       ),
-  },
-  {
-    path: 'publish',
-    canDeactivate: [unsavedChangesGuard],
-    title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-    loadComponent: () =>
-      import('./pages/publish-offer-page/publish-offer-page.component').then(
-        m => m.PublishOfferPageComponent,
-      ),
-  },
-  {
-    path: 'edit/:offerId',
-    canDeactivate: [unsavedChangesGuard],
-    title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-    loadComponent: () =>
-      import('./pages/edit-offer-page/edit-offer-page.component').then(
-        m => m.EditOfferPageComponent,
-      ),
+    children: [
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+        data: { editorTitleKey: 'marketplace.manage.publishStoreTitle', editorKind: 'item' },
+        loadComponent: () =>
+          import('./pages/publish-offer-page/publish-offer-page.component').then(
+            m => m.PublishOfferPageComponent,
+          ),
+      },
+      // The other things a professor can publish open in the same panel: the panel's type chips
+      // move between them, and each page draws itself without its own page header.
+      {
+        path: 'publish/chest',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+        data: {
+          editorTitleKey: 'marketplace.manage.publishStoreTitle',
+          editorKind: 'chest',
+          embedded: true,
+        },
+        loadComponent: () =>
+          import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
+            m => m.ChestPublishManagePageComponent,
+          ),
+      },
+      {
+        path: 'publish/auction',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+        data: {
+          editorTitleKey: 'marketplace.manage.publishStoreTitle',
+          editorKind: 'auction',
+          embedded: true,
+        },
+        loadComponent: () =>
+          import('./pages/auction-form-page/auction-form-page.component').then(
+            m => m.AuctionFormPageComponent,
+          ),
+      },
+      {
+        path: 'publish/goal',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+        data: {
+          editorTitleKey: 'marketplace.manage.publishStoreTitle',
+          editorKind: 'goal',
+          embedded: true,
+        },
+        loadComponent: () =>
+          import('./pages/publish-goal-page/publish-goal-page.component').then(
+            m => m.PublishGoalPageComponent,
+          ),
+      },
+      {
+        path: 'edit/:offerId',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
+        data: { editorTitleKey: 'marketplace.manage.editTitle' },
+        loadComponent: () =>
+          import('./pages/edit-offer-page/edit-offer-page.component').then(
+            m => m.EditOfferPageComponent,
+          ),
+      },
+    ],
   },
   // The section was called Análisis: its old links land on the screen that replaced it.
   { path: 'sales', redirectTo: 'movements', pathMatch: 'full' },
   {
     path: 'movements',
     title: () => inject(I18nPort).t('marketplace.professor.nav.movements'),
-    // Reached from the shell sidebar: the course header shrinks and the market tabs stay out.
-    // Its shell draws its own course switcher, so the layout's stays out.
-    data: { compactCourseHeader: true, staffCourseSwitcher: false },
+    // A tab of the market header, like the other sections: its shell draws the market tabs.
     loadComponent: () =>
       import('../accounting/pages/staff-movements-shell/staff-movements-shell.component').then(
         m => m.StaffMovementsShellComponent,

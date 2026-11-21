@@ -19,10 +19,12 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericContentCard,
+  GenericCourseCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -31,6 +33,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -94,6 +100,12 @@ import {
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
 import { AnswerSubmission, PendingSurvey } from '../../data-access/survey.models';
+import {
+  isSurveyOverdue,
+  pickPendingSurvey,
+  surveyDaysLeft,
+  surveyReminderKey,
+} from '../../data-access/survey-deadline';
 import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
@@ -119,7 +131,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
   imports: [
     VisionColorPipe,
     CohortCardComponent,
-    GenericContentCard,
+    GenericCourseCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     CourseImportRunComponent,
@@ -132,6 +144,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -156,11 +169,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           <div class="pending-survey-banner">
             <generic-callout tone="warning" [title]="'surveys.banner.title' | t">
               <div class="survey-banner-content">
-                <p>
-                  {{
-                    'surveys.banner.description' | t: { course: survey.subjectName || survey.title }
-                  }}
-                </p>
+                <p>{{ surveyBannerText() }}</p>
                 <generic-button variant="primary" size="sm" (click)="isSurveyModalOpen.set(true)">
                   {{ 'surveys.banner.action' | t }}
                 </generic-button>
@@ -196,14 +205,13 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             [(sort)]="sort"
             [(view)]="view"
             (opened)="openStudentCourse($event)"
-            (openRoadmap)="onOpenRoadmapId($event)"
           />
           @if (totalElements() > pageSizeOptions[0]) {
             <div class="student-pagination" aria-live="polite">
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                (pageSizeChange)="goToStudentPage(0)"
+                (pageSizeChange)="onStudentPageSizeChange($event)"
                 [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
@@ -225,6 +233,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       <app-survey-modal
         [(open)]="isSurveyModalOpen"
         [survey]="pendingSurvey()"
+        [mandatory]="surveyOverdue()"
         [form]="surveyForm.hasValue() ? surveyForm.value() : null"
         [loading]="surveyForm.isLoading()"
         [loadError]="surveyFormError()"
@@ -240,6 +249,11 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (showBackToHome()) {
+              <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
+                {{ 'admin.backoffice.nav.backToHome' | t }}
+              </a>
+            }
             @if (canManageSubjects()) {
               <a genericButton variant="secondary" routerLink="subjects">
                 {{ 'courses.list.manageSubjects' | t }}
@@ -278,6 +292,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
+            <div class="toolbar-sort">
+              <generic-select
+                [label]="'courses.list.sortAria' | t"
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -333,12 +355,19 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <generic-content-card
+                <!-- The student's course card, without the level, progress and lives a staff member
+                     does not have: title, dates, course colour and link.
+                     TODO(ui-kit#497): status badge and dates anchored to the bottom of the card. -->
+                <generic-course-card
+                  [style.--accent-primary-fill]="
+                    (cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'
+                  "
                   [headingLevel]="2"
                   [title]="nameOf(cohort)"
-                  [subtitle]="periodOf(cohort)"
-                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
-                  cover
+                  [dates]="periodOf(cohort)"
+                  [level]="null"
+                  [progress]="null"
+                  [lives]="null"
                   [href]="'/courses/' + cohort.id"
                   (opened)="openCohortCard($event, cohort)"
                 />
@@ -513,7 +542,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -527,7 +556,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -535,6 +564,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     .cohorts-rows {
@@ -564,8 +597,17 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: grid;
       /* The cards are square: narrower columns keep them from turning into tall blocks. */
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-auto-rows: 1fr;
       gap: 1.5rem;
       align-items: stretch;
+    }
+
+    /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
+       card fills its container itself (same as the student's "Mis cursos"). */
+    .cohorts-grid generic-course-card {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .student-pagination {
@@ -608,6 +650,20 @@ export class CourseListPageComponent implements LeaveConfirmable {
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
+  /** Days left to answer the pending survey; 0 once the grace period is over. */
+  readonly surveyDaysRemaining = computed(() =>
+    surveyDaysLeft(this.pendingSurvey()?.archivedAt, new Date()),
+  );
+  /** Past its grace period the survey is mandatory again: the modal opens by itself. */
+  readonly surveyOverdue = computed(() => this.surveyDaysRemaining() === 0);
+  readonly surveyBannerText = computed(() => {
+    this.i18n.lang();
+    const survey = this.pendingSurvey();
+    if (!survey) return '';
+    const course = survey.subjectName || survey.title;
+    const days = this.surveyDaysRemaining();
+    return this.i18n.t(surveyReminderKey(days), { course, days: days ?? 0 });
+  });
   readonly cloneOriginRoadmap = signal<Roadmap | null>(null);
   readonly cloneOriginRoadmapLoading = signal(false);
   readonly cloneOriginRoadmapError = signal('');
@@ -658,6 +714,13 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
+  readonly showBackToHome = computed(() => {
+    const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
+    return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
+  });
+  backofficeHomeLink(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin');
+  }
 
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
@@ -764,14 +827,24 @@ export class CourseListPageComponent implements LeaveConfirmable {
     this.studentList()?.nativeElement.focus();
   }
 
+  onStudentPageSizeChange(newSize: number): void {
+    this.facade.pageSize.set(newSize);
+    this.facade.page.set(0);
+    this.studentList()?.nativeElement.focus();
+  }
+
   checkPendingSurveys(): void {
     this.surveyLoadError.set(false);
     this.surveysService.refreshPendingSurveys().subscribe({
       next: surveys => {
         this.surveyLoadError.set(false);
         if (surveys && surveys.length > 0) {
-          this.pendingSurvey.set(surveys[0]);
-          this.isSurveyModalOpen.set(true);
+          // The same survey the student home names. An overdue one opens by itself; within the
+          // grace period the student is only reminded, and opens it from the banner when ready.
+          const now = new Date();
+          const picked = pickPendingSurvey(surveys, now) ?? null;
+          this.pendingSurvey.set(picked);
+          if (picked && isSurveyOverdue(picked, now)) this.isSurveyModalOpen.set(true);
         } else {
           this.pendingSurvey.set(null);
         }
@@ -846,6 +919,20 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();

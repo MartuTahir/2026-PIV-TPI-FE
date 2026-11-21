@@ -10,7 +10,7 @@ import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
+import { GradingProfilesWire, GradingProfileWire, SANDBOX_API_PATH } from './auto-grading.models';
 import { FORM_CANONICAL_V1_YAML } from './compile/form-canonical-v1.golden';
 import { AutoGradingStore, gradingProfilesEndpoint, validOptions } from './auto-grading.store';
 
@@ -899,6 +899,160 @@ limits:
   });
 });
 
+describe('AutoGradingStore profile minimums', () => {
+  const profileWire = (
+    id: string,
+    min: { timeout?: number; memory?: number },
+  ): GradingProfileWire => ({
+    ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+    id,
+    display_name: id,
+    limits: {
+      default_timeout_sec: 60,
+      max_timeout_sec: 120,
+      ...(min.timeout === undefined ? {} : { min_timeout_sec: min.timeout }),
+      timeout_options_sec: [5, 10, 30, 60, 120],
+      default_memory_mb: 512,
+      max_memory_mb: 1024,
+      ...(min.memory === undefined ? {} : { min_memory_mb: min.memory }),
+      memory_options_mb: [128, 256, 320, 512, 1024],
+    },
+  });
+  let fakeHttp: FakeHttpGenericService;
+  let store: InstanceType<typeof AutoGradingStore>;
+
+  beforeEach(() => {
+    fakeHttp = new FakeHttpGenericService();
+    const injector = Injector.create({
+      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+    });
+    store = injector.get(AutoGradingStore);
+  });
+
+  it('does not offer options below the profile minimum', () => {
+    fakeHttp.setResponse(
+      of({ profiles: [profileWire('java21-spring', { timeout: 30, memory: 320 })] }),
+    );
+    store.loadProfiles();
+
+    expect(store.timeoutOptions()).toEqual([30, 60, 120]);
+    expect(store.memoryOptions()).toEqual([320, 512, 1024]);
+  });
+
+  it('offers every option up to the maximum when the profile has no minimum', () => {
+    fakeHttp.setResponse(of({ profiles: [profileWire('legacy', {})] }));
+    store.loadProfiles();
+
+    expect(store.timeoutOptions()).toEqual([5, 10, 30, 60, 120]);
+    expect(store.memoryOptions()).toEqual([128, 256, 320, 512, 1024]);
+  });
+
+  it('ignores a custom value below the profile minimum and accepts one equal to it', () => {
+    fakeHttp.setResponse(
+      of({ profiles: [profileWire('java21-spring', { timeout: 30, memory: 320 })] }),
+    );
+    store.loadProfiles();
+
+    store.setTimeoutSec(10);
+    store.setMemoryMb(256);
+
+    expect(store.timeoutSec()).toBe(60);
+    expect(store.memoryMb()).toBe(512);
+
+    store.setTimeoutSec(30);
+    store.setMemoryMb(320);
+
+    expect(store.timeoutSec()).toBe(30);
+    expect(store.memoryMb()).toBe(320);
+  });
+
+  it('re-checks the current values against the new profile minimum on profile change', () => {
+    fakeHttp.setResponse(
+      of({
+        profiles: [
+          profileWire('java21-junit', { timeout: 5, memory: 256 }),
+          profileWire('java21-spring', { timeout: 30, memory: 320 }),
+        ],
+      }),
+    );
+    store.loadProfiles();
+    store.setTimeoutSec(10);
+    store.setMemoryMb(256);
+
+    store.selectProfile('java21-spring');
+
+    expect(store.timeoutSec()).toBe(60);
+    expect(store.memoryMb()).toBe(512);
+  });
+
+  it('keeps the current values on profile change when they meet the new minimum', () => {
+    fakeHttp.setResponse(
+      of({
+        profiles: [
+          profileWire('java21-junit', { timeout: 5, memory: 256 }),
+          profileWire('java21-spring', { timeout: 30, memory: 320 }),
+        ],
+      }),
+    );
+    store.loadProfiles();
+    store.setTimeoutSec(45);
+    store.setMemoryMb(400);
+
+    store.selectProfile('java21-spring');
+
+    expect(store.timeoutSec()).toBe(45);
+    expect(store.memoryMb()).toBe(400);
+  });
+
+  describe('saved limits below the profile minimum', () => {
+    const savedYaml = (timeoutSec: number, memoryMb: number): string =>
+      `schemaVersion: 1
+profile: java21-spring
+limits:
+  timeoutSec: ${timeoutSec}
+  memoryMb: ${memoryMb}
+`;
+
+    beforeEach(() => {
+      fakeHttp.setResponse(
+        of({ profiles: [profileWire('java21-spring', { timeout: 30, memory: 320 })] }),
+      );
+    });
+
+    it('raises the saved values to the defaults and flags the notice', () => {
+      store.loadProfiles(savedYaml(10, 256));
+
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
+      expect(store.limitsRaised()).toBe(true);
+    });
+
+    it('flags the notice when only one saved value is below the minimum', () => {
+      store.loadProfiles(savedYaml(10, 512));
+
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
+      expect(store.limitsRaised()).toBe(true);
+    });
+
+    it('keeps saved values at or above the minimum without a notice', () => {
+      store.loadProfiles(savedYaml(30, 320));
+
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(320);
+      expect(store.limitsRaised()).toBe(false);
+    });
+
+    it('clears the notice once the teacher picks a value', () => {
+      store.loadProfiles(savedYaml(10, 256));
+
+      store.setTimeoutSec(45);
+
+      expect(store.limitsRaised()).toBe(false);
+    });
+  });
+});
+
 describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
   let fakeHttp: FakeHttpGenericService;
   let store: InstanceType<typeof AutoGradingStore>;
@@ -1075,11 +1229,11 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toBeNull();
     });
 
-    it('does not block weights that do not add up to 100 when the profiles cannot be loaded', () => {
+    it('does not block valid weights when the profiles cannot be loaded', () => {
       store.reset();
       store.addCard('methods', 'Prueba 1');
       store.updateCard(store.cards()[0].uid, {
-        points: 90,
+        points: 100,
         className: 'ar.edu.utn.FooTest',
         methods: ['testA'],
       });
@@ -1133,19 +1287,62 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toContain('YAML');
     });
 
-    it('allows saving whatever the weights add up to (they are relative, not out of 100)', () => {
+    it('blocks the save while the weights do not add up to 100 (51 + 50), and allows 99.99', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+
+      store.addCard('methods', 'Prueba 1');
+      store.addCard('methods', 'Prueba 2');
+      const [uid1, uid2] = store.cards().map(card => card.uid);
+      store.updateCard(uid1, { points: 51, className: 'ar.edu.utn.FooTest', methods: ['testA'] });
+      store.updateCard(uid2, { points: 50, className: 'ar.edu.utn.BarTest', methods: ['testB'] });
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).not.toBeNull();
+
+      store.updateCard(uid2, { points: 49 });
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+
+      store.updateCard(uid1, { points: 50.01 });
+      store.updateCard(uid2, { points: 49.98 });
+      expect(store.canSaveGradingConfig()).toBe(true);
+      store.updateCard(uid2, { points: 49.97 });
+      expect(store.canSaveGradingConfig()).toBe(false);
+    });
+
+    it('shows a loaded grading.yml whose weights do not add up to 100 as is, and blocks the save', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      const suite = (id: string, points: number): string =>
+        `  - id: ${id}
+    name: ${id}
+    points: ${points}
+    scoring: proportional
+    select:
+      classes:
+        - a.BTest
+      methods:
+        - ${id}
+`;
+      store.applyGradingYaml(
+        'schemaVersion: 1\nprofile: java21-junit\nsuites:\n' + suite('one', 30) + suite('two', 30),
+      );
+
+      expect(store.cards().map(card => card.points)).toEqual([30, 30]);
+      expect(store.canSaveGradingConfig()).toBe(false);
+    });
+
+    it('blocks a single weight above 100', () => {
       fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
       store.loadProfiles();
       store.selectProfile('java21-junit');
 
       store.addCard('methods', 'Prueba 1');
       const uid1 = store.cards()[0].uid;
-      store.updateCard(uid1, { points: 90, className: 'ar.edu.utn.FooTest', methods: ['testA'] });
-      for (const weight of [1, 2.5, 90, 99, 101, 100]) {
-        store.updateCard(uid1, { points: weight });
-        expect(store.canSaveGradingConfig()).toBe(true);
-        expect(store.saveDisabledReason()).toBeNull();
-      }
+      store.updateCard(uid1, { points: 101, className: 'ar.edu.utn.FooTest', methods: ['testA'] });
+      expect(store.canSaveGradingConfig()).toBe(false);
     });
 
     it('blocks the save with a reason when the file has more than 100 suites', () => {

@@ -223,11 +223,11 @@ describe('AiEvaluationComponent', () => {
     expect(host.textContent).toContain('80 × 25 % = 20 puntos');
   });
 
-  it('labels the original breakdown separately when a teacher has corrected the total', () => {
+  it('labels the current score when a teacher has corrected the total', () => {
     const host = render({ currentScore: 0 });
     expect(host.textContent).toContain('Puntaje vigente tras revisión docente');
-    expect(host.textContent).not.toContain('corresponden a la evaluación original');
-    expect(host.querySelectorAll('.scores > div')).toHaveLength(2);
+    expect(host.querySelector('.current')?.textContent).toContain('0 / 100');
+    expect(host.querySelector('.scores')).toBeNull();
   });
 
   it('renders evaluator text as text, never as HTML', () => {
@@ -241,5 +241,61 @@ describe('AiEvaluationComponent', () => {
     });
     expect(host.querySelector('img')).toBeNull();
     expect(host.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('notEvaluatedShowsWhy', () => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: 'NO_CHAT',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain(
+      'No se evaluó el uso de IA: el intento no tuvo conversación con el tutor',
+    );
+    expect(host.textContent).not.toContain('/ 100');
+  });
+
+  it.each([
+    ['AI_NOT_ALLOWED', 'este intento no permitía el uso de IA'],
+    ['EVALUATION_FAILED', 'la evaluación automática no pudo completarse'],
+    ['EVALUATION_TIMED_OUT', 'la evaluación tardó demasiado y no se completó'],
+  ])('says why the evaluation of %s has no grade', (reason, text) => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: reason,
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain(`No se evaluó el uso de IA: ${text}`);
+  });
+
+  it('says a not evaluated attempt without a known reason in general words', () => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: 'SOMETHING_NEW',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain('No se evaluó el uso de IA en este intento.');
+  });
+
+  it('pendingShowsPending', () => {
+    const host = render({
+      status: 'PENDING',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain('todavía está en curso');
+    expect(host.textContent).not.toContain('/ 100');
+  });
+
+  it('keeps showing the score of an evaluation whose status is DONE', () => {
+    const host = render({ status: 'DONE' });
+    expect(host.textContent).toContain('0 / 100');
   });
 });

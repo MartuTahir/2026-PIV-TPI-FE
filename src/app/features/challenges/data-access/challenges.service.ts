@@ -7,20 +7,10 @@ import {
   effect,
   inject,
   linkedSignal,
+  signal,
 } from '@angular/core';
 
-import {
-  Observable,
-  catchError,
-  defer,
-  forkJoin,
-  map,
-  of,
-  retry,
-  switchMap,
-  throwError,
-  timer,
-} from 'rxjs';
+import { Observable, catchError, defer, map, of, retry, switchMap, throwError, timer } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
@@ -46,6 +36,37 @@ import {
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
 import { withWritableSettings } from '../types/challenge-settings';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+} from '../practical-challenges/data-access/bug-fix-baseline-notice';
+import {
+  bugFixBaselineEndpoint,
+  refactoringBaselineEndpoint,
+} from '../practical-challenges/data-access/challenge-authoring.service';
+import {
+  PublicationBaselineModality,
+  PublicationBaselineReading,
+  PublicationBaselineStatus,
+  freezeWhenBaselineReady,
+} from './publication-baseline-wait';
+
+/** States a baseline read may report; anything else is read as unknown. */
+const BASELINE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'READY', 'INVALID', 'FAILED']);
+
+/** The practical service refuses the bug-fixing baseline of a challenge that is not bug fixing. */
+const NOT_BUG_FIXING_CODE = 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE';
+const NOT_BUG_FIXING_SLUG = 'not-bug-fixing-challenge';
+
+/**
+ * Whether a failed read of the bug-fixing baseline means the challenge is not bug fixing, so its baseline is the
+ * refactoring one. Any other failure (no permission, network) says nothing about the modality.
+ */
+function isNotBugFixing(error: unknown): boolean {
+  if (problemCodeOf(error) === NOT_BUG_FIXING_CODE) return true;
+  const type = error instanceof ApiError ? error.problem.type : null;
+  return typeof type === 'string' && type.endsWith(NOT_BUG_FIXING_SLUG);
+}
 
 /** Answer of the engine to a publication freeze; only the status is read. */
 interface PublicationFreezeResponse {
@@ -100,8 +121,15 @@ function problemCodeOf(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
-/** Page of the catalogue the lookup by id reads first: the biggest one the endpoint gives. */
-const CATALOG_LOOKUP_SIZE = 100;
+/** GET /challenges/{id}/summary, after the case converter. */
+export interface ChallengeSummary {
+  challengeId: string;
+  title: string;
+  type: ChallengeType;
+  status: ChallengeStatus;
+  difficulty: ChallengeLookup['difficulty'];
+  currentVersion: number | null;
+}
 
 interface ChallengeCatalogResource {
   readonly value: WritableSignal<ChallengeResponse | undefined>;
@@ -119,6 +147,14 @@ interface ChallengeCatalogResource {
 export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
+  private readonly waitingBaselines = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Ids of the challenges whose publication is waiting for their bug-fixing or refactoring baseline to finish.
+   * A page shows it so the wait reads as a validation, not as a hang (#2951). A set, so two publications that
+   * wait at once never clear each other.
+   */
+  readonly baselinesWaiting: Signal<ReadonlySet<string>> = this.waitingBaselines.asReadonly();
 
   /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
@@ -255,9 +291,8 @@ export class ChallengesService {
   }
 
   /**
-   * Finds one challenge of the catalogue by id. The list only carries its newest page, so a
-   * challenge the teacher edits again, an older one, is not in it: then it is read by its identity
-   * and its versions instead of being reported as missing.
+   * Finds one challenge of the organization by id with the engine summary: one request that names
+   * the current version and never calls a content service.
    *
    * @param id Challenge UUID.
    * @param options Optional request options, e.g. a context that silences the error toast.
@@ -265,43 +300,33 @@ export class ChallengesService {
    *   a timeout, a 403) is not "not found": it reaches the caller as an error.
    */
   findChallenge(id: string, options?: RequestOptions): Observable<ChallengeLookup | undefined> {
-    return this.getOwnChallenges({ size: CATALOG_LOOKUP_SIZE }, options).pipe(
-      switchMap(page => {
-        const listed = page.content.find(item => item.id === id);
-        return listed
-          ? of<ChallengeLookup | undefined>(listed)
-          : this.readChallengeById(id, options);
-      }),
-    );
-  }
-
-  private readChallengeById(
-    id: string,
-    options?: RequestOptions,
-  ): Observable<ChallengeLookup | undefined> {
     // The callers tell a failure in their own words, so the global toast must not tell it twice.
     const quiet: RequestOptions = { ...options, context: skipErrorToast() };
-    return forkJoin([this.getChallenge(id, quiet), this.getChallengeVersions(id, quiet)]).pipe(
-      map(([identity, versions]): ChallengeLookup | undefined => {
-        // Its current version; if the identity points to none, the newest one, not the first
-        const version =
-          versions.find(item => item.versionNumber === identity.currentVersion) ??
-          [...versions].sort((a, b) => b.versionNumber - a.versionNumber)[0];
-        if (!version) return undefined;
-        return {
-          id: identity.id,
-          type: identity.type,
-          status: identity.status,
-          title: version.title,
-          difficulty: version.difficulty,
-        };
-      }),
+    return this.getChallengeSummary(id, quiet).pipe(
+      map((summary): ChallengeLookup => ({
+        id: summary.challengeId,
+        type: summary.type,
+        status: summary.status,
+        title: summary.title,
+        difficulty: summary.difficulty,
+      })),
       // Only a challenge that does not exist is "not found"; the rest is a failure to retry
       catchError((error: unknown) =>
         error instanceof HttpErrorResponse && error.status === 404
           ? of(undefined)
           : throwError(() => error),
       ),
+    );
+  }
+
+  /**
+   * Reads the name, lifecycle and current version of any challenge of the organization, with no
+   * ownership check and no content-service call.
+   */
+  getChallengeSummary(id: string, options?: RequestOptions): Observable<ChallengeSummary> {
+    return this.httpService.get<ChallengeSummary>(
+      `${this.endpoint}/${encodeURIComponent(id)}/summary`,
+      options,
     );
   }
 
@@ -404,12 +429,24 @@ export class ChallengesService {
    * @param payload Challenge creation payload.
    * @param options Optional request options, e.g. silencing the global toast when the form shows
    *   the failure itself.
+   * @param idempotencyKey Key of this logical creation. Repeating it with the same payload after an
+   *   ambiguous failure replays the original answer instead of creating a second draft; omit it and
+   *   the engine creates a new challenge every time.
    */
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), {
+      ...options,
+      headers: idempotencyKey
+        ? {
+            ...(options?.headers as Record<string, string> | undefined),
+            'Idempotency-Key': idempotencyKey,
+          }
+        : options?.headers,
+    });
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -498,6 +535,8 @@ export class ChallengesService {
    * @param options Extra request options for the status change.
    * @param type The type of the challenge, when the caller knows it: a theoretical one is published
    *   without asking for a freeze the engine would refuse.
+   * @param waitForBaseline When publishing, wait for a bug-fixing or refactoring baseline still running
+   *   instead of failing (#2951). A caller with its own not-ready handling (the course import) passes false.
    */
   updateChallengeStatus(
     id: string,
@@ -505,6 +544,7 @@ export class ChallengesService {
     opening?: ChallengeOpeningMode,
     options?: RequestOptions,
     type?: ChallengeType,
+    waitForBaseline = true,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
@@ -514,9 +554,68 @@ export class ChallengesService {
         ...options,
       }),
     );
-    return status === 'PUBLISHED' && publicationNeedsFreeze(type)
-      ? this.freezePublication(id).pipe(switchMap(() => patch$))
-      : patch$;
+    if (status !== 'PUBLISHED' || !publicationNeedsFreeze(type)) return patch$;
+    const freeze$ = waitForBaseline
+      ? freezeWhenBaselineReady(
+          () => this.freezePublication(id),
+          this.baselineReader(id),
+          { pollMs: BUG_FIX_BASELINE_POLL_MS, timeoutMs: BUG_FIX_BASELINE_TIMEOUT_MS },
+          waiting => this.markWaitingBaseline(id, waiting),
+        )
+      : this.freezePublication(id);
+    return freeze$.pipe(switchMap(() => patch$));
+  }
+
+  /** Adds or removes a challenge from the ones whose publication waits for their baseline. */
+  private markWaitingBaseline(id: string, waiting: boolean): void {
+    this.waitingBaselines.update(current => {
+      const next = new Set(current);
+      if (waiting) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /**
+   * Reads the last baseline run of a practical challenge for one wait. It asks the bug-fixing baseline first; only
+   * when the practical service answers that the challenge is not bug fixing does it read the refactoring one, and
+   * it keeps that modality for the rest of the wait, so later polls do not repeat a read that fails. Any other
+   * failure (no permission, network) is reported as "cannot be told", which only keeps the wait going. The
+   * `type` a caller knows (practical or theoretical) does not tell bug fixing from refactoring, so the modality
+   * is learned from the first answer.
+   * @param id the challenge UUID
+   * @returns a reader for one wait: the modality and state of the last run, or null when they cannot be told
+   */
+  private baselineReader(id: string): () => Observable<PublicationBaselineReading | null> {
+    let modality: PublicationBaselineModality = 'BUG_FIXING';
+    const read = (
+      readAs: PublicationBaselineModality,
+    ): Observable<PublicationBaselineReading | null> =>
+      // error-toast-exempt: a baseline that cannot be read only keeps the publication waiting.
+      this.httpService
+        .get<{ status?: unknown } | null>(
+          readAs === 'BUG_FIXING' ? bugFixBaselineEndpoint(id) : refactoringBaselineEndpoint(id),
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(baseline => {
+            const value = baseline?.status;
+            return typeof value === 'string' && BASELINE_STATUSES.has(value)
+              ? { modality: readAs, status: value as PublicationBaselineStatus }
+              : null;
+          }),
+        );
+    return () =>
+      read(modality).pipe(
+        catchError((error: unknown) => {
+          if (modality === 'BUG_FIXING' && isNotBugFixing(error)) {
+            modality = 'REFACTORING';
+            return read(modality);
+          }
+          return throwError(() => error);
+        }),
+        catchError(() => of(null)),
+      );
   }
 
   /**

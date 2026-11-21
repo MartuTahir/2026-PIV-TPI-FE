@@ -15,7 +15,8 @@
 }
 
 .group-heading,
-.help-row {
+.help-row,
+.timezone {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -26,6 +27,10 @@
   margin: 0;
 }
 
+.group-disabled {
+  opacity: 0.65;
+}
+
 .help-row {
   margin: 0;
   color: var(--tpi-text);
@@ -33,11 +38,62 @@
   font-weight: 600;
 }
 
+/* The note about saving and the zone share a line, and wrap when it gets narrow. */
+.editor-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+.timezone-value {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+}
+
+.timezone-name {
+  margin-inline-end: var(--space-1);
+  font-weight: 600;
+}
+
 .number-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
 
-  /* A label that wraps to two lines must not push its input below the rest of the row. */
-  align-items: end;
+  /* auto-fill keeps the empty tracks, so a group with few fields lines up with the longer ones. */
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: var(--space-2);
+}
+
+/*
+ * Each field lends its three parts (label, control, messages) to the rows of the grid, so the
+ * controls of a row stay level when a label wraps to two lines or when one field shows an error.
+ * The kit keeps those parts inside its own `.tpi-field`, hence the two levels of subgrid.
+ */
+.number-fields .switch-cell,
+.number-fields generic-input,
+.number-fields generic-input ::ng-deep .tpi-field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: span 3;
+  row-gap: var(--space-1);
+}
+
+/* The switch has no label above it, so it goes on the row of the controls. */
+.number-fields .switch-cell generic-switch {
+  grid-row: 2;
+  align-self: center;
+}
+
+/* The select keeps the layout of the kit; it only takes the three rows of a field. */
+.number-fields generic-select {
+  grid-row: span 3;
+  align-self: start;
+}
+
+/* A one-line label sits next to its control, not at the top of a two-line row. */
+.number-fields generic-input ::ng-deep .tpi-field > label {
+  align-self: end;
 }

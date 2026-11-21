@@ -384,4 +384,57 @@ describe('AuctionFormComponent', () => {
       expect(group.querySelector('legend')?.contains(title)).toBe(true);
     }
   });
+
+  it('shows placeholder preview without fake boost mechanics before choosing a template (P10)', () => {
+    const preview = elementOf(fixture).querySelector('aside app-auction-card');
+    expect(preview?.textContent).toContain('Elegí un ítem para la subasta');
+    expect(preview?.textContent).not.toContain('x1,5');
+    expect(preview?.textContent).not.toContain('120 min');
+  });
+
+  it('validates charges on blur and never shows invalid charges in preview (R4, R5)', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    form.step.set(1);
+    fixture.detectChanges();
+
+    const chargesInput = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLElement>('generic-input'),
+    )
+      .find(el => el.textContent?.includes('Cargas'))
+      ?.querySelector<HTMLInputElement>('input');
+    expect(chargesInput).toBeTruthy();
+
+    for (const bad of ['0', '100', '-1', '1.5', '1e1']) {
+      chargesInput!.value = bad;
+      chargesInput!.dispatchEvent(new Event('input'));
+      chargesInput!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(text()).toContain('Ingresá de 1 a 99 cargas.');
+      const preview = elementOf(fixture).querySelector('aside app-auction-card');
+      expect(preview?.textContent).not.toContain(`Cargas: ${bad}`);
+    }
+  });
+
+  it('shows invalid date error for impossible closing date 31/02 and shows finalPhase errors (R6)', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', finalPhase: '0' });
+    form.step.set(2);
+    fixture.detectChanges();
+
+    const dateInput = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-date-field input.tpi-control',
+    )!;
+    dateInput.value = '31/02/2026';
+    dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+    dateInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Escribí una fecha real con el formato dd/mm/aaaa.');
+
+    next();
+    expect(form.step()).toBe(2);
+    expect(text()).toContain('Ingresá los minutos de la fase final');
+  });
 });

@@ -8,23 +8,22 @@ import {
   output,
 } from '@angular/core';
 
-import { Router } from '@angular/router';
-
 import {
   GenericCourseCard,
   GenericEmptyState,
+  GenericIcon,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericTabItem,
   GenericTabs,
   GenericText,
   GenericTitle,
-  ViewMode,
+  GenericViewToggle,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -42,16 +41,13 @@ import {
   hasXpMetrics,
   xpPercent,
 } from '../../data-access/student-courses.models';
-import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 
 /**
  * Student "Mis Cursos" screen section.
  *
- * Presentational: owns only toolbar UI state (tab, sort, search, grid/list
- * view) and renders the matching course cards (`screen-cursos-alumno`
- * mock). Emits the picked course cohort id and uses the
- * router solely for breadcrumb navigation; anything else stays in the
- * container.
+ * Presentational: owns only toolbar UI state (tab, sort, search) and renders
+ * the matching course cards (`screen-cursos-alumno` mock). Emits the picked
+ * course cohort id; anything else stays in the container.
  */
 @Component({
   selector: 'app-student-courses',
@@ -59,14 +55,15 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   imports: [
     VisionColorPipe,
     GenericEmptyState,
+    GenericIcon,
     GenericSearchField,
     GenericTabs,
     GenericText,
     GenericTitle,
-    GenericSegmented,
+    GenericSelect,
+    GenericViewToggle,
     HelpHintComponent,
     GenericCourseCard,
-    StudentCourseCardComponent,
     TPipe,
   ],
   template: `
@@ -93,23 +90,23 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <generic-segmented
-          size="sm"
-          [label]="'courses.list.sortAria' | t"
-          [options]="sortOptions()"
-          [value]="sort()"
-          (valueChange)="onSortChange($event)"
-        />
+        <div class="toolbar-sort">
+          <generic-select
+            [label]="'courses.list.sortAria' | t"
+            [options]="sortOptions()"
+            [value]="sort()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
       </div>
-      <div class="toolbar-actions">
-        <generic-segmented
-          size="sm"
-          [label]="'courses.list.view.group' | t"
-          [options]="viewOptions()"
-          [value]="view()"
-          (valueChange)="onViewChange($event)"
-        />
-      </div>
+      <generic-view-toggle
+        [groupLabel]="'courses.list.view.group' | t"
+        [cardsLabel]="'courses.list.view.cards' | t"
+        [cardsTitle]="'courses.list.view.cardsTitle' | t"
+        [listLabel]="'courses.list.view.list' | t"
+        [listTitle]="'courses.list.view.listTitle' | t"
+        [(mode)]="view"
+      />
     </div>
 
     @if (visible().length === 0) {
@@ -119,15 +116,76 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       />
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
-        @for (course of visible(); track course.id) {
-          <app-student-course-card
-            [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
-            (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
-            (openRoadmap)="openRoadmap.emit($event)"
-          />
+        @for (card of cards(); track card.course.id) {
+          <div
+            class="student-course-row"
+            [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
+          >
+            @if (card.course.stats; as stats) {
+              @if (stats.level !== undefined && stats.level !== null) {
+                <div class="row-level">
+                  <span class="row-level-label">{{ 'courses.student.card.level' | t }}</span>
+                  <span class="row-level-number">{{ stats.level }}</span>
+                </div>
+              }
+            }
+
+            <div class="row-main">
+              <h2 class="course-name">
+                <a
+                  class="course-link"
+                  [href]="'/courses/' + card.course.id"
+                  (click)="openCard($event, card.course.id)"
+                >
+                  {{ card.course.name }}
+                </a>
+              </h2>
+              <p class="dates">{{ periodOf(card.course.startDate, card.course.endDate) }}</p>
+            </div>
+
+            @if (card.progress !== null && card.progressLabel) {
+              <div class="row-progress">
+                <div
+                  class="bar"
+                  role="progressbar"
+                  [attr.aria-valuenow]="card.progress"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuetext]="card.progressLabel"
+                  [attr.aria-label]="
+                    'courses.student.card.progressAria' | t: { course: card.course.name }
+                  "
+                >
+                  <span class="track" aria-hidden="true">
+                    <span class="fill" [style.width.%]="card.progress"></span>
+                  </span>
+                </div>
+                <p class="caption">{{ card.progressLabel }}</p>
+              </div>
+            }
+
+            @if (card.course.stats; as stats) {
+              @if (
+                stats.lives !== null &&
+                stats.lives !== undefined &&
+                stats.maxLives !== null &&
+                stats.maxLives !== undefined
+              ) {
+                <span
+                  class="row-lives"
+                  role="img"
+                  [attr.aria-label]="
+                    ('courses.courseCard.lives' | t) + ': ' + stats.lives + '/' + stats.maxLives
+                  "
+                >
+                  <generic-icon class="heart" name="heart" [size]="16" />
+                  <span aria-hidden="true">{{ stats.lives }}/{{ stats.maxLives }}</span>
+                </span>
+              }
+            }
+
+            <generic-icon name="chevron" [size]="16" class="row-chevron" />
+          </div>
         }
       </div>
     } @else {
@@ -186,7 +244,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -200,7 +258,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -210,11 +268,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       max-width: 20rem;
     }
 
-    .toolbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 1rem;
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     /* Kit grid for course cards; every row is as tall as its tallest card, so all match. */
@@ -240,6 +295,152 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     .courses-rows {
       display: grid;
       gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .student-course-row {
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius-card);
+      background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, var(--bg-surface));
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 35%, var(--border-subtle));
+      box-shadow: var(--shadow-card);
+      font-family: var(--font-ui);
+      transition: box-shadow var(--duration-fast) ease;
+      cursor: pointer;
+    }
+
+    .student-course-row:hover,
+    .student-course-row:focus-within {
+      box-shadow:
+        var(--shadow-card),
+        0 0 0 3px var(--focus-glow);
+    }
+
+    .row-level {
+      flex: none;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border: 2px solid var(--accent-primary-fill);
+      border-radius: 0;
+      background: var(--bg-surface);
+      color: var(--accent-primary-fill);
+    }
+
+    :host-context([data-appearance='sober']) .row-level {
+      border-radius: var(--radius-card);
+    }
+
+    .row-level-label {
+      font-size: var(--fs-micro);
+      font-weight: 500;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+
+    .row-level-number {
+      font-size: var(--fs-title-2);
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .row-main {
+      flex: 1 1 14rem;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .course-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .course-link::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-card);
+    }
+
+    .course-link:focus-visible {
+      outline: none;
+    }
+
+    .student-course-row .course-name {
+      margin: 0;
+      font-size: var(--fs-title-3);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .student-course-row .dates {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
+    }
+
+    .row-progress {
+      flex: 1 1 12rem;
+      max-width: 16rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .row-progress .bar {
+      display: block;
+    }
+
+    .row-progress .track {
+      display: block;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg-surface);
+      overflow: hidden;
+    }
+
+    .row-progress .fill {
+      display: block;
+      height: 100%;
+      background: var(--accent-primary-fill);
+    }
+
+    .row-progress .caption {
+      margin: 0;
+      font-size: var(--fs-micro);
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .row-lives {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: var(--fs-small);
+      font-weight: 600;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .row-lives .heart {
+      color: var(--urgent);
+    }
+
+    .row-chevron {
+      color: var(--text-secondary);
+      flex-shrink: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -247,34 +448,17 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
 export class StudentCoursesComponent {
   protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
-  private readonly desktopViewport = inject(DesktopViewportService);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
-  /** The student opens a course in Adventure Mode (the 3D roadmap). */
-  readonly openRoadmap = output<string>();
 
   readonly tab = model<StudentCourseTab>('active');
   readonly sort = model<StudentCourseSort>('recent');
   readonly search = model('');
   readonly view = model<ViewMode>('cards');
 
-  readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const options: GenericSegmentedOption[] = [
-      { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
-      { value: 'list', label: this.i18n.t('courses.list.view.list') },
-    ];
-    // The 3D view is the harbor, which only opens on a desktop.
-    return this.desktopViewport.isDesktop()
-      ? [...options, { value: '3d', label: this.i18n.t('courses.list.view.threeD') }]
-      : options;
-  });
-
-  readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
@@ -285,16 +469,6 @@ export class StudentCoursesComponent {
   onSortChange(value: string): void {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
-    }
-  }
-
-  onViewChange(value: string): void {
-    if (value === '3d') {
-      void this.router.navigate(['/harbor']);
-      return;
-    }
-    if (value === 'cards' || value === 'list') {
-      this.view.set(value);
     }
   }
 

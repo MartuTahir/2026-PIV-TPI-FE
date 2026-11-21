@@ -82,7 +82,7 @@ describe('CourseAiActivityComponent', () => {
     expect(page.filtered().map(row => row.id)).toEqual([ANA, NO_NAME, 'student-without-records']);
     expect(page.filtered()[0]).toMatchObject({
       name: 'Ana Pérez',
-      domains: 'Tutor · Clasificador del tutor',
+      domains: 'Tutor · Moderador del chat',
     });
     expect(page.filtered()[2]).toMatchObject({
       name: 'Bruno Díaz',
@@ -152,6 +152,12 @@ describe('CourseAiActivityComponent', () => {
     tick();
     expect(page.page()).toBe(0);
     expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
+
+    page.page.set(1);
+    page.pageSize.set(10);
+    tick();
+    expect(page.pageSize()).toBe(10);
+    expect(page.page()).toBe(0);
   });
 
   it('clamps the page when the available roster shrinks after a refresh', async () => {

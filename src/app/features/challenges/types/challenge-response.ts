@@ -28,6 +28,12 @@ export interface StartAttemptRequest {
   courseId: string;
   nodeId: string;
   attemptType: AttemptType;
+  /**
+   * `false` when the student chose to enter without items: the Motor stores the choice and asks
+   * Accounting to reserve none (attempt-opening 2.6.0, engine #407). Absent keeps the default,
+   * which reserves the equipped items the challenge allows.
+   */
+  useItems?: boolean;
 }
 
 export interface StartAttemptResponse {
@@ -59,6 +65,14 @@ export interface AttemptLifecycleResponse {
   provisioningPhase?: ProvisioningPhase | null;
   startedAt?: string | null;
   expiresAt?: string | null;
+  /**
+   * Stable code of why Practical refused to prepare the repository, when it did (for example
+   * `PRACTICAL_BUG_FIX_BASELINE_NOT_READY`). Absent when there is none: successful attempts, and
+   * older Motors that do not send it.
+   */
+  workspacePreparationError?: string | null;
+  /** HTTP status of that refusal; absent together with `workspacePreparationError`. */
+  workspacePreparationHttpStatus?: number | null;
 }
 
 /**
@@ -86,6 +100,11 @@ export interface Challenge {
   sharingId?: string | null;
   /** ISO-8601 instant of the active marketplace publication, or `null`. */
   sharedAt?: string | null;
+  /**
+   * Origen del desafío cuando el motor lo informa: `RECOVERY` para los generados por la
+   * recuperación de vida. La biblioteca genérica no los muestra.
+   */
+  origin?: string | null;
 }
 
 /**
@@ -153,6 +172,13 @@ export interface CreateChallengeRequest {
    * the course import, which never publishes what the teacher has not reviewed.
    */
   autoPublish?: boolean;
+  /**
+   * Marks the challenge as the IDE tutorial (`ide_tutorial` on the wire): it never grants experience,
+   * coins or lives, and its IDE starts in the guided mode. Only a practical workspace challenge may
+   * carry it, only at creation, and it must reach Practical in the same creation (see
+   * `PracticalAuthoringService.ensureFromMotor`): a mark on one side only leaves the challenge broken.
+   */
+  ideTutorial?: boolean;
   /**
    * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
    * service binds the first quiz to it instead of trusting the composing professor.

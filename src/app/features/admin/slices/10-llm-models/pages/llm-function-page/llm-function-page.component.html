@@ -1,0 +1,544 @@
+<app-page
+  class="function-page"
+  [title]="functionName()"
+  [backLink]="modelsPath()"
+  [backLabel]="'admin.llm.functionPage.back' | t"
+>
+  <div titleAside class="heading-badges">
+    @if (activeTab() !== 'settings') {
+      <generic-badge [tone]="headerBadge().tone" size="sm">
+        {{ 'admin.llm.functionPage.modeBadge' | t: { mode: headerBadge().text } }}
+      </generic-badge>
+      @if (headerBadge().pendingChip; as chip) {
+        <generic-badge tone="gold" size="sm">{{ chip }}</generic-badge>
+      }
+    }
+  </div>
+
+  @if (catalog.state() === 'error') {
+    <generic-callout tone="danger" role="alert">
+      {{ 'admin.llm.functionPage.coursesCatalogError' | t }}
+      <generic-button variant="secondary" (click)="catalog.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+  @if (policy.error()) {
+    <generic-callout tone="danger" role="alert">
+      {{ 'admin.llm.functionPage.errors.generic' | t }}
+      <generic-button variant="secondary" (click)="policy.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  <nav [attr.aria-label]="'admin.llm.functionPage.tabs.label' | t">
+    <generic-nav-tabs
+      [items]="tabItems()"
+      [activeId]="activeTab()"
+      [navLabel]="'admin.llm.functionPage.tabs.label' | t"
+    />
+  </nav>
+
+  <!-- Hidden, not destroyed: the edits of the editors survive a visit to the other tabs. -->
+  <section
+    class="tab-panel settings-panel"
+    [hidden]="activeTab() !== 'settings'"
+    [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
+  >
+    <div class="settings-layout">
+      <div class="editors">
+        <generic-card class="editor-card">
+          <h2 class="card-title" id="function-credential-heading">
+            {{ 'admin.llm.functionPage.sections.credential' | t }}
+          </h2>
+          <app-llm-function-policy
+            #policyEditorRef
+            [fn]="functionKey()"
+            [policy]="currentPolicyForEditor()"
+            [organizationServes]="true"
+            layout="side"
+            [deferConfirm]="true"
+            [confirmChange]="confirmFromReview"
+            (policyChanged)="policy.reload()"
+            (saveDone)="onPolicySaveDone($event)"
+          />
+          @if (credentialLimits(); as limits) {
+            <div class="credential-limits">
+              <h3 class="limits-title" id="function-limits-heading">
+                {{ 'admin.llm.policy.limits.' + policyMode() + '.title' | t }}
+              </h3>
+              <ng-container [ngTemplateOutlet]="limits" />
+            </div>
+          }
+        </generic-card>
+        <generic-card class="editor-card" [class.is-off]="policyMode() === 'OFF'">
+          <h2 class="card-title" id="function-model-heading">
+            {{ 'admin.llm.functionPage.sections.model' | t }}
+            @if (policyMode() === 'OFF') {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.llm.functionPage.modelIdle' | t }}
+              </generic-badge>
+            }
+          </h2>
+          <app-llm-functions-panel
+            [scope]="scope"
+            [functionFilter]="functionKey()"
+            [inlineModelEditor]="true"
+            [hostPolicies]="policyList()"
+            (modelSaved)="onModelSaved($event)"
+          />
+        </generic-card>
+        @if (hasCourseSection()) {
+          <generic-card
+            #exceptionsSection
+            class="editor-card exceptions-card"
+            id="course-exceptions"
+          >
+            <h2 class="card-title" id="course-exceptions-heading" tabindex="-1">
+              {{ 'admin.llm.functionPage.courses.title' | t }}
+            </h2>
+            @if (notice()) {
+              <p role="status" aria-live="polite">{{ notice() }}</p>
+            }
+            @if (error() && !applyIds() && !removeIds()) {
+              <generic-callout tone="danger" role="alert">{{ error() }}</generic-callout>
+            }
+            @if (catalog.state() === 'loading' || exceptions.isLoading()) {
+              <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+            } @else if (exceptions.error()) {
+              <generic-callout tone="danger" role="alert">
+                {{ 'admin.llm.functionPage.exceptions.loadError' | t }}
+                <generic-button variant="secondary" (click)="exceptions.reload()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else {
+              <div class="course-toolbar">
+                <generic-segmented
+                  [label]="'admin.llm.functionPage.filter.label' | t"
+                  [options]="filterOptions()"
+                  [value]="courseFilter()"
+                  (valueChange)="setCourseFilter($event)"
+                />
+                @if (showCourseSearch()) {
+                  <generic-input
+                    class="toolbar-search"
+                    [label]="'admin.llm.functionPage.search' | t"
+                    [value]="query()"
+                    (valueChange)="setQuery($event)"
+                  />
+                }
+              </div>
+              @if (selected().length > 0) {
+                <div
+                  class="bulk-bar"
+                  role="region"
+                  [attr.aria-label]="'admin.llm.functionPage.bulk.label' | t"
+                >
+                  <span>
+                    {{ 'admin.llm.functionPage.bulk.count' | t: { count: selected().length } }}
+                  </span>
+                  <generic-button variant="ghost" size="sm" (click)="setSelected([])">
+                    {{ 'admin.llm.functionPage.bulk.clear' | t }}
+                  </generic-button>
+                  <generic-button variant="primary" size="sm" (click)="customizeSelected()">
+                    {{ 'admin.llm.functionPage.customize.open' | t }}
+                  </generic-button>
+                </div>
+              }
+              @if (tableRows().length > pageSize()) {
+                <generic-pagination
+                  class="pager"
+                  [total]="tableRows().length"
+                  [page]="page()"
+                  (pageChange)="setPage($event)"
+                  [pageSize]="pageSize()"
+                  [noun]="paginationLabels().noun"
+                  [showingLabel]="paginationLabels().showingLabel"
+                  [ofLabel]="paginationLabels().ofLabel"
+                  [navLabel]="paginationLabels().navLabel"
+                  [previousLabel]="paginationLabels().previousLabel"
+                  [nextLabel]="paginationLabels().nextLabel"
+                  [pageLabel]="paginationLabels().pageLabel"
+                />
+              }
+              @if (tableRows().length === 0) {
+                <generic-empty-state
+                  [title]="emptyCourses().title"
+                  [description]="emptyCourses().description"
+                >
+                  <generic-button action variant="ghost" (click)="clearCourseFilters()">
+                    {{ emptyCourses().action }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else {
+                <generic-table
+                  [columns]="columns()"
+                  [rows]="courseRows()"
+                  [caption]="'admin.llm.functionPage.tableCaption' | t"
+                  rowKey="id"
+                  selectable
+                  [selectAllLabel]="'admin.llm.functionPage.selectVisible' | t"
+                  [selectRowLabel]="selectRowLabel"
+                  [selectedRowKeys]="selected()"
+                  (selectedRowKeysChange)="setSelected($event)"
+                  [pageSize]="pageSize()"
+                  [searchable]="false"
+                  [emptyMessage]="'admin.llm.functionPage.empty' | t"
+                >
+                  <ng-template genericTableCell="course" let-row>
+                    <span class="course-name">{{ row.course }}</span>
+                    @if (row.detail) {
+                      <span class="muted">{{ row.detail }}</span>
+                    }
+                  </ng-template>
+                  <ng-template genericTableCell="effectiveMode" let-row>
+                    <generic-badge [tone]="row.tone" size="sm">
+                      {{ row.effectiveMode }}
+                    </generic-badge>
+                    @if (row.source) {
+                      <span class="muted">{{ row.source }}</span>
+                    }
+                  </ng-template>
+                  <ng-template genericTableCell="actions" let-row>
+                    <span class="row-actions">
+                      @if (row.hasException) {
+                        <generic-button
+                          variant="secondary"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.edit' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'edit')"
+                        >
+                          {{ 'admin.llm.functionPage.edit' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.remove' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'remove')"
+                        >
+                          {{ 'admin.llm.functionPage.remove' | t }}
+                        </generic-button>
+                      } @else {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.customizeOne' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'edit')"
+                        >
+                          {{ 'admin.llm.functionPage.customizeOne' | t }}
+                        </generic-button>
+                      }
+                    </span>
+                  </ng-template>
+                </generic-table>
+              }
+            }
+          </generic-card>
+        }
+      </div>
+    </div>
+  </section>
+  <!-- Hidden, not destroyed: the notebook edits survive a visit to the other tabs. -->
+  @if (hasNotebookTab()) {
+    <section
+      class="tab-panel"
+      [hidden]="activeTab() !== 'notebook'"
+      [attr.aria-label]="'admin.llm.functionPage.tabs.notebook' | t"
+    >
+      <app-notebook-settings-panel [courses]="notebookCourses()" />
+    </section>
+  }
+  @if (activeTab() === 'history') {
+    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.history' | t">
+      <generic-select
+        [label]="'admin.llm.functionPage.historyCourseLabel' | t"
+        [options]="historyCourseOptions()"
+        [value]="historyCourseId()"
+        (valueChange)="historyCourseId.set($event)"
+      />
+      @if (history.isLoading()) {
+        <p aria-live="polite">{{ 'admin.llm.functionPage.historyLoading' | t }}</p>
+      }
+      @if (history.error()) {
+        <generic-callout tone="danger" role="alert">
+          {{ 'admin.llm.functionPage.historyError' | t }}
+          <generic-button variant="secondary" (click)="history.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (courseHistory.error() && !courseHistoryMissing()) {
+        <generic-callout tone="danger" role="alert">
+          {{ 'admin.llm.functionPage.historyError' | t }}
+          <generic-button variant="secondary" (click)="courseHistory.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (history.hasValue() && history.value().length > 0) {
+        <ol class="history-list">
+          @for (entry of history.value(); track entry.changedAt + entry.action) {
+            <li>
+              <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+              · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
+            </li>
+          }
+        </ol>
+      } @else if (!history.isLoading() && !history.error()) {
+        <generic-empty-state [description]="'admin.llm.policy.history.empty' | t" />
+      }
+      @if (historyCourseId()) {
+        <h3>{{ historyCourseName() }}</h3>
+        @if (courseHistory.isLoading()) {
+          <p aria-live="polite">{{ 'admin.llm.functionPage.historyLoading' | t }}</p>
+        }
+        @if (courseHistoryMissing()) {
+          <generic-empty-state [description]="'admin.llm.functionPage.historyNoException' | t" />
+        } @else if (courseHistory.hasValue() && courseHistory.value().length > 0) {
+          <ol class="history-list">
+            @for (entry of courseHistory.value(); track entry.changedAt + entry.action) {
+              <li>
+                <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+                · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
+              </li>
+            }
+          </ol>
+        } @else if (!courseHistory.isLoading() && !courseHistory.error()) {
+          <generic-empty-state [description]="'admin.llm.policy.history.empty' | t" />
+        }
+      }
+    </section>
+  }
+
+  @if (applyIds(); as ids) {
+    <generic-modal
+      [open]="true"
+      size="lg"
+      [title]="applyTitle()"
+      [closeLabel]="'common.actions.cancel' | t"
+      (closed)="closeApply()"
+    >
+      <app-llm-function-policy
+        #applyEditor
+        [fn]="functionKey()"
+        [courseId]="ids.length === 1 ? ids[0] : null"
+        [courseIds]="ids.length > 1 ? ids : null"
+        [versions]="applyVersions()"
+        [policy]="applyPolicy()"
+        [organizationServes]="true"
+        [dialogMode]="true"
+        [confirmChange]="confirmPolicyChange"
+        [errorText]="applyErrorText"
+        (saveDone)="onApplySaved($event)"
+      />
+      <div footer class="dialog-actions">
+        <generic-button variant="ghost" (click)="closeApply()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="applyEditor.saving()"
+          (click)="applyEditor.save()"
+        >
+          {{
+            (applyEditor.saving() ? 'common.actions.saving' : 'admin.llm.functionPage.applyConfirm')
+              | t
+          }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  @if (removeIds()) {
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="'admin.llm.functionPage.removeDialogTitle' | t"
+      [closeLabel]="'common.actions.cancel' | t"
+      [dismissable]="!saving()"
+      (closed)="closeRemoval()"
+    >
+      <div class="dialog-form">
+        <p>{{ removalSummary() }}</p>
+        <generic-textarea
+          [label]="'admin.llm.functionPage.reason' | t"
+          [required]="true"
+          [maxLength]="500"
+          [error]="error() && !reason().trim() ? error() : ''"
+          [value]="reason()"
+          (valueChange)="reason.set($event)"
+        />
+        @if (removalNeedsDate()) {
+          <generic-segmented
+            [options]="removalEffectiveOptions()"
+            [value]="removalChoice()"
+            [label]="'admin.llm.policy.effectiveAt.label' | t"
+            (valueChange)="setRemovalChoice($event)"
+          />
+          @if (removalChoice() === 'scheduled') {
+            <generic-date-time-field
+              [label]="'admin.llm.functionPage.removalEffectiveAt' | t"
+              [min]="minEffectiveAt()"
+              [error]="error() && !removalEffectiveAt() ? error() : ''"
+              [required]="true"
+              [(value)]="removalEffectiveAt"
+            />
+          }
+        }
+        @if (removalNeedsAcknowledge()) {
+          <generic-checkbox
+            [label]="'admin.llm.policy.dependents.acknowledge' | t"
+            [description]="'admin.llm.policy.dependents.body' | t"
+            [checked]="acknowledgeDependents()"
+            (checkedChange)="acknowledgeDependents.set($event)"
+          />
+        }
+        @if (error() && reason().trim()) {
+          <generic-callout tone="danger" role="alert">{{ error() }}</generic-callout>
+        }
+      </div>
+      <div footer class="dialog-actions">
+        <generic-button variant="ghost" [disabled]="saving()" (click)="closeRemoval()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="danger"
+          [disabled]="saving() || (removalNeedsAcknowledge() && !acknowledgeDependents())"
+          (click)="confirmRemoval()"
+        >
+          {{ (saving() ? 'common.actions.saving' : 'admin.llm.functionPage.removeConfirm') | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  @if (settingsDirty()) {
+    <div
+      class="save-bar"
+      role="region"
+      [attr.aria-label]="'admin.llm.functionPage.saveBar.label' | t"
+    >
+      <p class="save-bar-text" aria-live="polite">
+        {{ barText() }}
+        @if (affectsLine()) {
+          <span class="muted">{{ affectsLine() }}</span>
+        }
+        @if (policyUnreadable()) {
+          <span class="muted">{{ 'admin.llm.functionPage.saveBar.policyUnreadable' | t }}</span>
+        } @else if (saveBlocked()) {
+          <span class="muted">{{ 'admin.llm.functionPage.saveBar.blocked' | t }}</span>
+        }
+      </p>
+      <div class="save-bar-actions">
+        <generic-button variant="secondary" [disabled]="reviewSaving()" (click)="discardSettings()">
+          {{ 'admin.llm.functionPage.saveBar.discard' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="saveBlocked()" (click)="openReview()">
+          {{ 'admin.llm.functionPage.saveBar.review' | t }}
+        </generic-button>
+      </div>
+    </div>
+  }
+
+  @if (reviewOpen()) {
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="'admin.llm.functionPage.review.title' | t"
+      [closeLabel]="'common.actions.cancel' | t"
+      [dismissable]="!reviewSaving()"
+      (closed)="closeReview()"
+    >
+      <div class="dialog-form">
+        <p>{{ 'admin.llm.functionPage.review.intro' | t }}</p>
+        <ul class="review-list">
+          @for (change of changes(); track change.label) {
+            <li>
+              {{
+                'admin.llm.functionPage.review.change'
+                  | t: { label: change.label, before: change.before, after: change.after }
+              }}
+            </li>
+          }
+        </ul>
+        @if (policyEditor(); as editor) {
+          @if (policyIsDirty()) {
+            @if (affectsLine()) {
+              <p class="muted">{{ affectsLine() }}</p>
+            }
+            <app-function-policy-impact [function]="functionKey()" [mode]="editor.mode()" />
+            @if (editor.scheduledMode()) {
+              <generic-segmented
+                [label]="'admin.llm.policy.effectiveAt.label' | t"
+                [options]="editor.effectiveOptions()"
+                [value]="editor.effectiveChoice()"
+                (valueChange)="editor.onEffective($any($event))"
+              />
+              @if (editor.effectiveChoice() === 'scheduled') {
+                <generic-date-time-field
+                  [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                  [min]="editor.minDateTime()"
+                  [error]="editor.submitted() ? editor.errors().effectiveAt : ''"
+                  [(value)]="editor.scheduledAt"
+                />
+              }
+            }
+            <generic-textarea
+              [label]="'admin.llm.policy.reason.label' | t"
+              [required]="true"
+              [rows]="2"
+              [showCount]="true"
+              [maxLength]="editor.maxReason"
+              [placeholder]="'admin.llm.policy.reason.placeholder' | t"
+              [error]="editor.submitted() ? editor.errors().reason : ''"
+              [(value)]="editor.reason"
+            />
+            @if (editor.effectiveLine()) {
+              <p class="muted">{{ editor.effectiveLine() }}</p>
+            }
+          }
+        }
+        @if (reviewError()) {
+          <generic-callout tone="danger" role="alert">{{ reviewError() }}</generic-callout>
+        }
+      </div>
+      <div footer class="dialog-actions">
+        <generic-button variant="ghost" [disabled]="reviewSaving()" (click)="closeReview()">
+          {{ 'admin.llm.functionPage.review.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="reviewSaving() || !canConfirmReview()"
+          (click)="confirmReview()"
+        >
+          {{
+            (reviewSaving()
+              ? 'admin.llm.functionPage.review.saving'
+              : 'admin.llm.functionPage.review.confirm'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  <generic-confirm-modal
+    destructive
+    [open]="confirmingLeave()"
+    [title]="'admin.llm.functionPage.leave.title' | t"
+    [message]="'admin.llm.functionPage.leave.message' | t"
+    [confirmLabel]="'admin.llm.functionPage.leave.confirm' | t"
+    [cancelLabel]="'admin.llm.functionPage.leave.stay' | t"
+    (openChange)="onLeaveOpenChange($event)"
+    (confirmed)="answerLeave(true)"
+    (cancelled)="answerLeave(false)"
+  />
+</app-page>

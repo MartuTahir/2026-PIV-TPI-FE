@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -30,12 +31,16 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { auctionStage } from '../../data-access/auction-stage';
 import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import { GoalStatus } from '../../data-access/course-goals-manage.models';
+import { goalDetailPollInterval, goalIsTerminal } from '../../data-access/goal-live-refresh';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -44,7 +49,12 @@ import {
 } from '../../data-access/goal-contribution-submission.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { formatGoalDate, goalOutcomeText } from '../../data-access/goal-student-display';
+import {
+  formatGoalDate,
+  goalOutcomeText,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
+} from '../../data-access/goal-student-display';
 import {
   GOAL_ERROR_SLUGS,
   extractMarketSlug,
@@ -158,7 +168,7 @@ const STUDENT = 'marketplace.goals.student';
                     </div>
                   }
                   <div class="progress-head">
-                    <strong class="percent tpi-num">{{ g.progressPercent }}%</strong>
+                    <strong class="percent tpi-num">{{ progressPercentLabel() }}%</strong>
                     <span class="amounts tpi-num">
                       <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                       {{
@@ -170,7 +180,7 @@ const STUDENT = 'marketplace.goals.student';
                   </div>
                   <generic-progress
                     tone="primary"
-                    [value]="g.progressPercent"
+                    [value]="progressBarValue()"
                     [max]="100"
                     [label]="'marketplace.goals.student.progressLabel' | t"
                     [valueText]="progressValueText()"
@@ -260,6 +270,7 @@ const STUDENT = 'marketplace.goals.student';
           [(open)]="confirmOpen"
           [goal]="g"
           [amount]="amount"
+          [busy]="submission.busy()"
           (confirmed)="onContributionConfirmed($event)"
         />
       }
@@ -278,6 +289,7 @@ export class GoalDetailStudentPageComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketLink = injectStudentMarketLink();
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly courseId = input.required<string>();
   readonly goalId = input.required<string>();
@@ -285,9 +297,12 @@ export class GoalDetailStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
+  /** Goals use positive integer ids; non-numeric params show not-found without calling the API. */
+  readonly isValidGoalId = computed(() => /^[1-9]\d*$/.test(this.goalId().trim()));
+
   readonly goalResource = this.goalsService.get(
     () => this.courseId(),
-    () => this.goalId(),
+    () => (this.isValidGoalId() ? this.goalId() : undefined),
   );
 
   /**
@@ -333,8 +348,11 @@ export class GoalDetailStudentPageComponent {
   });
 
   readonly notFound = computed(() => {
+    if (!this.isValidGoalId()) return true;
     const err = this.goalResource.error();
-    if (err) return extractMarketSlug(err) === GOAL_ERROR_SLUGS.NOT_FOUND;
+    if (err) {
+      return extractMarketSlug(err) === GOAL_ERROR_SLUGS.NOT_FOUND || httpStatusOf(err) === 404;
+    }
     return !this.goalResource.isLoading() && this.goalResource.hasValue() && !this.goal();
   });
 
@@ -381,6 +399,8 @@ export class GoalDetailStudentPageComponent {
     isLoading: () => this.goalResource.isLoading(),
   };
 
+  private readonly pollIntervalMs = computed(() => goalDetailPollInterval(this.goal()?.status));
+
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
@@ -390,6 +410,55 @@ export class GoalDetailStudentPageComponent {
       const loaded = this.goalResource.value();
       if (loaded) this.lastGoal.set(loaded);
     });
+
+    // Reload OPEN goals every 5000 ms (DEFAULT_POLL_MS) so any viewer sees the goal advance to
+    // settlement, and reload SETTLING/FORFEITING goals every 2000 ms until reaching terminal status
+    // (FUNDED / FAILED / CANCELLED). Stops polling when terminal or destroyed.
+    effect(onCleanup => {
+      const intervalMs = this.pollIntervalMs();
+      if (!intervalMs) return;
+
+      const stop = pollEvery(
+        () => {
+          this.goalResource.reload();
+        },
+        {
+          intervalMs,
+          isBusy: () => this.goalResource.isLoading() || goalIsTerminal(this.goal()?.status),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
+
+    // When a goal the user is viewing reaches a terminal state, trigger an immediate balance refresh
+    // instead of waiting up to 15 s for the silent header poll (audit 2026-11-18).
+    let previousGoalStatus: GoalStatus | undefined;
+    let lastSettledGoalId: string | number | null = null;
+    let lastTrackedGoalId: string | number | null = null;
+    effect(() => {
+      const current = this.goal();
+      const currentId = this.goalId();
+      const currentStatus = current?.status;
+      if (lastTrackedGoalId !== currentId) {
+        lastTrackedGoalId = currentId;
+        previousGoalStatus = currentStatus;
+        return;
+      }
+      if (
+        current &&
+        currentStatus &&
+        goalIsTerminal(currentStatus) &&
+        previousGoalStatus &&
+        !goalIsTerminal(previousGoalStatus) &&
+        lastSettledGoalId !== currentId
+      ) {
+        lastSettledGoalId = currentId;
+        untracked(() => this.header.reloadAccount());
+      }
+      previousGoalStatus = currentStatus;
+    });
+
     // Every freshly loaded goal tells whether Accounting confirmed or rejected the hold.
     effect(() => this.submission.observe(this.goal()));
     // Another goal in the same page instance starts without the previous result.
@@ -409,8 +478,10 @@ export class GoalDetailStudentPageComponent {
   /** The student accepted the confirmation: send it with a new idempotency key (CA2). */
   onContributionConfirmed(amount: number): void {
     const goal = this.goal();
-    if (!goal) return;
+    if (!goal || this.submission.busy()) return;
     this.submission.submit(this.courseId(), goal, amount, this.contributionTarget);
+    // Flush synchronously so the form and confirm buttons disable on the first click under zoneless CD.
+    this.cdr.detectChanges();
     // The form that had the focus is gone: the status that replaced it takes it.
     afterNextRender(
       () => (this.contributionStatus()?.nativeElement as HTMLElement | undefined)?.focus(),
@@ -437,6 +508,16 @@ export class GoalDetailStudentPageComponent {
     return formatCoinAmount(this.i18n, amount);
   }
 
+  protected readonly progressPercentLabel = computed(() => {
+    const g = this.goal();
+    return g ? goalProgressPercentLabel(g.confirmedAmount, g.targetAmount, g.progressPercent) : '0';
+  });
+
+  protected readonly progressBarValue = computed(() => {
+    const g = this.goal();
+    return g ? goalProgressBarValue(g.confirmedAmount, g.targetAmount, g.progressPercent) : 0;
+  });
+
   readonly progressValueText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
@@ -444,7 +525,7 @@ export class GoalDetailStudentPageComponent {
     return this.i18n.t(`${STUDENT}.progressValue`, {
       confirmed: this.coins(g.confirmedAmount),
       target: this.coins(g.targetAmount),
-      percent: g.progressPercent,
+      percent: this.progressPercentLabel(),
     });
   });
 

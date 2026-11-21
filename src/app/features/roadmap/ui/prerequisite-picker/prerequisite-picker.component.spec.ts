@@ -338,4 +338,60 @@ describe('PrerequisitePickerComponent', () => {
     expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
     expect(toggled).toEqual([]);
   });
+
+  describe('cards layout (Figma 2.7b–d)', () => {
+    function cards(selected: string[] = [], sections: PrerequisiteSection[] = SECTIONS): void {
+      fixture = TestBed.createComponent(PrerequisitePickerComponent);
+      fixture.componentRef.setInput('sections', sections);
+      fixture.componentRef.setInput('selected', selected);
+      fixture.componentRef.setInput('selecting', true);
+      fixture.componentRef.setInput('layout', 'cards');
+      fixture.detectChanges();
+      document.body.appendChild(fixture.nativeElement);
+    }
+
+    it('draws a check box and what each element is, with no place numbers', () => {
+      cards(['u2']);
+
+      expect(rowOf('Unidad 1').textContent).toContain('Sección · 3 elementos');
+      expect(rowOf('Unidad 2').textContent).toContain('Sección · 1 elemento');
+      expect(rowOf('Nodo A').textContent).toContain('Nodo');
+      expect(rowOf('Zona 1').textContent).toContain('Subsección · 1 elemento');
+      expect(rowOf('Unidad 2').querySelector('.check.on')).not.toBeNull();
+      expect(rowOf('Unidad 1').querySelector('.check.on')).toBeNull();
+      expect(host().querySelector('.order')).toBeNull();
+      expect(host().textContent).toContain('La flecha abre o cierra una sección.');
+    });
+
+    it('puts the arrow after the row, and it still only folds', () => {
+      cards();
+      const toggled: string[] = [];
+      fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
+      const row = rowOf('Unidad 2');
+
+      expect(row.lastElementChild?.hasAttribute('data-prerequisite-fold')).toBe(true);
+
+      pointerClick(foldOf('Unidad 2'));
+      fixture!.detectChanges();
+
+      expect(foldOf('Unidad 2').getAttribute('aria-expanded')).toBe('false');
+      expect(toggled).toEqual([]);
+    });
+
+    it('says why a blocked element cannot be chosen, in place of what it is', () => {
+      cards(
+        [],
+        [
+          {
+            element: { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: true },
+            nodes: [],
+            sections: [],
+          },
+        ],
+      );
+
+      expect(rowOf('Unidad 1').textContent).toContain('cerraría un ciclo de prerrequisitos');
+      expect((pickOf('Unidad 1') as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
 });

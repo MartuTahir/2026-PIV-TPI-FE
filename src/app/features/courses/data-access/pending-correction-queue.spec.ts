@@ -22,9 +22,8 @@ const attempt = (attemptId: string): PendingCorrection => ({
   submittedAt: null,
 });
 
-const result = (ids: string[], failedChallenges = 0): PendingCorrectionsResult => ({
+const result = (ids: string[]): PendingCorrectionsResult => ({
   items: ids.map(attempt),
-  failedChallenges,
 });
 
 describe('PendingCorrectionQueue', () => {
@@ -80,15 +79,6 @@ describe('PendingCorrectionQueue', () => {
 
     expect(ids(queue())).toEqual(['a1', 'new']);
     expect(queue().isMember('new')).toBe(true);
-  });
-
-  it('keeps the list when some challenge could not be read, so attempts do not vanish', () => {
-    queue().start(scope, [attempt('a1'), attempt('a2')]);
-    load.mockReturnValue(of(result(['a1'], 1)));
-
-    queue().refresh();
-
-    expect(ids(queue())).toEqual(['a1', 'a2']);
   });
 
   it('keeps the list when the read fails', () => {

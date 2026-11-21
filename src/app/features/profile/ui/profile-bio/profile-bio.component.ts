@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -28,7 +28,7 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-profile-bio',
   standalone: true,
-  imports: [GenericButton, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericIcon, GenericTextarea, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:resize)': 'remeasure()' },
   template: `
@@ -72,7 +72,7 @@ import { TPipe } from '../../../../core/i18n';
           }
         </div>
         <generic-button class="bio-edit" variant="ghost" size="sm" (click)="startEdit()">
-          <span aria-hidden="true">✎</span>
+          <generic-icon name="edit" [size]="14" />
           {{ (description() ? 'profile.bio.edit' : 'profile.bio.add') | t }}
         </generic-button>
       </div>

@@ -103,3 +103,8 @@
   align-items: center;
   gap: var(--space-1);
 }
+
+/* What "Intentos" counts in the table below it. */
+.measure-note {
+  font-size: var(--fs-small);
+}

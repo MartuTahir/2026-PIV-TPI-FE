@@ -20,7 +20,8 @@ export type BadgeCriterion =
   | 'OPTIONAL_NODE_COMPLETED'
   | 'SECTION_IN_ONE_DAY'
   | 'FIRST_ON_NODE'
-  | 'MAX_STREAK';
+  | 'MAX_STREAK'
+  | 'IDE_TUTORIAL_COMPLETED';
 
 export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   MIN_XP: 'XP mínimo acumulado',
@@ -34,6 +35,7 @@ export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   SECTION_IN_ONE_DAY: 'Sección completa en un día',
   FIRST_ON_NODE: 'Primero en completar un nodo',
   MAX_STREAK: 'Racha máxima alcanzada',
+  IDE_TUTORIAL_COMPLETED: 'Tutorial del IDE completado',
 };
 
 /** Criteria that additionally require a numeric value (e.g. "Minimum XP: 500"). */

@@ -73,10 +73,16 @@ describe('TopbarComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows the initials, short name and role of the user', () => {
-    expect(trigger().textContent).toContain('FB');
-    expect(trigger().textContent).toContain('Fabio B.');
-    expect(trigger().textContent).toContain('Profesor');
+  it('shows only the avatar in the bar, and the name and role inside the account menu', () => {
+    expect(trigger().textContent?.trim()).toBe('FB');
+    expect(trigger().querySelector('svg')).toBeNull();
+    expect(host().querySelector('app-quick-search')).toBeNull();
+
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.textContent).toContain('Fabio');
+    expect(menu()?.textContent).toContain('Profesor');
   });
 
   it('does not instantiate chat polling or render notification controls for a platform session', () => {
@@ -127,17 +133,6 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
-  });
-
-  describe('brand in topbar', () => {
-    it('renders the organization brand with route prefix', () => {
-      fixture.componentRef.setInput('routePrefix', '/o/tup');
-      fixture.componentRef.setInput('brandName', 'Tecnicatura Universitaria en Programación');
-      fixture.detectChanges();
-
-      const brand = host().querySelector('app-organization-brand.brand');
-      expect(brand).not.toBeNull();
-    });
   });
 
   describe('profile photo', () => {
@@ -286,7 +281,7 @@ describe('TopbarComponent', () => {
   });
 
   it('puts the chat panel trigger next to the notifications for students and professors only', () => {
-    const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
+    const chatLink = (): Element | null => host().querySelector('.inbox > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     for (const role of ['GESTOR', 'ADMIN'] as const) {
@@ -298,9 +293,9 @@ describe('TopbarComponent', () => {
 
   describe('chat panel wiring', () => {
     const chatBadge = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover generic-badge');
+      host().querySelector('.inbox > generic-popover generic-badge');
     const chatTrigger = (): HTMLElement | null =>
-      host().querySelector('.actions > generic-popover button');
+      host().querySelector('.inbox > generic-popover button');
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();
@@ -637,5 +632,14 @@ describe('TopbarComponent', () => {
 
       expect(host().querySelector('app-notice-dot')).toBeNull();
     });
+  });
+
+  it('links the terms from the account menu, scoped to the organization', () => {
+    fixture.componentRef.setInput('routePrefix', '/o/tup');
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/o/tup/terms"]')).not.toBeNull();
   });
 });

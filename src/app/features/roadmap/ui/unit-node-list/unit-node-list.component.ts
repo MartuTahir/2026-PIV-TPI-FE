@@ -177,8 +177,8 @@ export class UnitNodeListComponent {
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
   /**
-   * Names of the nodes of the whole roadmap the student can see, by id: a rule may require a node
-   * of another unit. The titles of this unit's own visible nodes win over them.
+   * Names of visible prerequisite nodes, units and subsections of the selected roadmap, by id.
+   * The titles of this unit's own visible nodes win over the supplied names.
    */
   readonly nodeNames = input<ReadonlyMap<string, string>>(new Map());
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
@@ -229,7 +229,7 @@ export class UnitNodeListComponent {
     this.sectionId(),
   ]);
 
-  /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
+  /** Visible prerequisite names; a locked node never reveals its title (HU-05 CA2). */
   protected readonly visibleNames = computed(() => {
     // Even an inconsistent payload must not reveal a locked title through another node's rule.
     const restricted = new Set(
@@ -256,6 +256,11 @@ export class UnitNodeListComponent {
         const position = (lockedPerType.get(node.type) ?? 0) + 1;
         lockedPerType.set(node.type, position);
         return this.openRow(node, byId, position);
+      }
+      // Waiting for lives is the normal state of a recovery node, not a blocked learning task.
+      // Keep it visible in the open group with its recovery-specific waiting label.
+      if (node.livesPolicy === 'RECOVERY' && node.blockReason === 'lives_available') {
+        return this.openRow(node, byId);
       }
       if (node.status === 'locked') {
         const position = (lockedPerType.get(node.type) ?? 0) + 1;
@@ -412,7 +417,7 @@ export class UnitNodeListComponent {
             type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
             position: lockedPosition,
           })
-        : (node.title ?? '');
+        : (node.title ?? (isRecovery ? this.i18n.t('roadmapLabels.livesPolicy.RECOVERY') : ''));
     return {
       id: node.id,
       group: isRecovery ? 'open' : done ? 'done' : fogged ? 'locked' : 'open',
@@ -455,7 +460,7 @@ export class UnitNodeListComponent {
       action: blockerTarget ?? {
         targetId: node.id,
         label,
-        ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
+        ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title }),
         button: false,
       },
       locate: fogged ? this.locateAction(node.id, title) : undefined,

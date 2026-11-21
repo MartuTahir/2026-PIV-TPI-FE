@@ -19,7 +19,7 @@
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
-    (resourceUploaded)="contentsResource.reload()"
+    (resourceUploaded)="reloadContents()"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="removeResource($event)"
     [resourceDetail]="repositoryTree"

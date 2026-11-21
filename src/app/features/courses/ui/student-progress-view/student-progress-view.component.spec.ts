@@ -491,7 +491,7 @@ describe('StudentProgressViewComponent', () => {
     create(buildView());
 
     expect(links()).toEqual([
-      '/courses/cohort-1/general',
+      '/roadmap/play/cohort-1',
       '/courses/cohort-1/progress/attempts',
       '/courses/cohort-1/progress/attendance',
       '/courses/cohort-1/progress/attendance/ranking',

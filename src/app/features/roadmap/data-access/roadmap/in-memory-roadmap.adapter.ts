@@ -35,6 +35,7 @@ import {
   StudentLevel,
   type ItemEffect,
   sortOrderOf,
+  isCountableStudentActivity,
   withSubsections,
 } from './roadmap.models';
 import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
@@ -274,7 +275,10 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
-    const arr = roadmap.sections;
+    const section = this.section(roadmap, sectionId);
+    const arr = section?.parentSectionId
+      ? (this.section(roadmap, section.parentSectionId)?.subsections ?? [])
+      : roadmap.sections;
     const i = arr.findIndex(u => u.id === sectionId);
     const j = direction === 'up' ? i - 1 : i + 1;
     if (i < 0 || j < 0 || j >= arr.length) return of(void 0);
@@ -287,14 +291,26 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
+    const first = this.section(roadmap, orderedIds[0]);
+    const siblings = first?.parentSectionId
+      ? (this.section(roadmap, first.parentSectionId)?.subsections ?? [])
+      : roadmap.sections;
+    if (
+      first?.parentSectionId &&
+      (orderedIds.length !== siblings.length ||
+        new Set(orderedIds).size !== orderedIds.length ||
+        orderedIds.some(id => !siblings.some(section => section.id === id)))
+    ) {
+      return throwError(() => new RoadmapApiError('Invalid siblings', 400));
+    }
     const idMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
-    for (const section of roadmap.sections) {
+    for (const section of siblings) {
       const order = idMap.get(section.id);
       if (order !== undefined) {
         section.order = order;
       }
     }
-    roadmap.sections.sort((a, b) => a.order - b.order);
+    siblings.sort((a, b) => a.order - b.order);
     this.save(roadmap);
     return of(void 0);
   }
@@ -399,6 +415,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (i < 0 || j < 0 || j >= section.activities.length) return of(void 0);
     const arr = section.activities;
     [arr[i], arr[j]] = [arr[j], arr[i]];
+    arr.forEach((activity, index) => (activity.sortOrder = index + 1));
     this.save(roadmap);
     return of(void 0);
   }
@@ -545,7 +562,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         () => new RoadmapApiError(`La unidad ${sectionId} no existe en este roadmap`, 404),
       );
     }
-    const origin = roadmap.sections.find(section =>
+    const origin = withSubsections(roadmap.sections).find(section =>
       section.activities.some(activity => activity.id === activityId),
     );
     if (!origin) {
@@ -983,18 +1000,23 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
     );
     const nodes = progress.nodes.map(node => {
-      if (node.status !== 'locked') return node;
       const section = withSubsections(roadmap.sections).find(s =>
         s.activities.some(a => a.id === node.nodeId),
       );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
+      // The mock has no Accounting projection: no lives left stands for a pending recovery.
+      const completionCountable = isCountableStudentActivity(
+        activity,
+        progress.recoveryPending ?? progress.currentLives === 0,
+      );
+      if (node.status !== 'locked') return { ...node, completionCountable };
       const blockReason = blockReasonOf(roadmap, activity, progress);
       const missing =
         blockReason === 'prerequisite_pending' && activity.rule
           ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
           : null;
-      return { ...node, blockReason, ...(missing ? { missing } : {}) };
+      return { ...node, completionCountable, blockReason, ...(missing ? { missing } : {}) };
     });
     return { ...progress, nodes };
   }
@@ -1226,10 +1248,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   /** Level of a piece of the roadmap — node or unit — or null when it belongs to another roadmap. */
   private pieceOf(roadmap: Roadmap, pieceId: string): 'node' | 'section' | null {
-    if (roadmap.sections.some(section => section.id === pieceId)) return 'section';
-    if (roadmap.sections.some(section => section.activities.some(a => a.id === pieceId))) {
-      return 'node';
-    }
+    if (this.section(roadmap, pieceId)) return 'section';
+    if (this.node(roadmap, pieceId)) return 'node';
     return null;
   }
 
@@ -1392,7 +1412,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     // Typed relations (HU-65) arrived after this storage key: old roadmaps have none.
     rm.relations ??= [];
     let change = false;
-    for (const u of rm.sections) {
+    for (const u of withSubsections(rm.sections)) {
       u.activities.forEach((a, i) => {
         if (typeof a.positionX !== 'number' || typeof a.positionY !== 'number') {
           Object.assign(a, positionDefault(i));

@@ -30,6 +30,8 @@ import {
 } from '../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { ChallengesService, publicationNeedsFreeze } from './challenges.service';
+import { PublicationBaselineUnusableError } from './publication-baseline-wait';
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
 
 describe('ChallengesService · wire format through caseConverterInterceptor', () => {
   let service: ChallengesService;
@@ -165,6 +167,135 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    // #2951: saving a bug-fixing or refactoring challenge starts its baseline; publishing waits for it.
+    describe('while the baseline of the content is running', () => {
+      const BASELINE = '/api/practical-challenge/challenges/c1/bug-fix-baseline';
+      const REFACTORING_BASELINE = '/api/practical-challenge/challenges/c1/refactoring-baseline';
+      const notReady = {
+        status: 'REJECTED',
+        diagnostics: [
+          'BASELINE_NOT_READY: The baseline has not been validated for the current template',
+        ],
+      };
+      const refuse = (request: ReturnType<HttpTestingController['expectOne']>): void =>
+        request.flush(notReady, { status: 409, statusText: 'Conflict' });
+
+      it('asks a new freeze until the baseline is ready, says it is waiting, then publishes', () => {
+        vi.useFakeTimers();
+        try {
+          let published = false;
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+          const first = httpTesting.expectOne(FREEZE);
+          const firstId = (first.request.body as { operation_id: string }).operation_id;
+          refuse(first);
+          const read = httpTesting.expectOne(BASELINE);
+          expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+          read.flush({ status: 'PENDING' });
+          expect(service.baselinesWaiting().has('c1')).toBe(true);
+          httpTesting.expectNone(STATUS);
+
+          vi.advanceTimersByTime(4000);
+          const second = httpTesting.expectOne(FREEZE);
+          // A new operation: the engine would replay the stored refusal of a repeated one.
+          expect((second.request.body as { operation_id: string }).operation_id).not.toBe(firstId);
+          second.flush({ status: 'CONFIRMED' });
+
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+          expect(published).toBe(true);
+          expect(service.baselinesWaiting().size).toBe(0);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stops without publishing when the refactoring baseline ended INVALID', () => {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED')
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        refuse(httpTesting.expectOne(FREEZE));
+        // Not a bug-fixing challenge: its refactoring baseline is read instead.
+        httpTesting
+          .expectOne(BASELINE)
+          .flush(
+            { code: 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE', status: 409 },
+            { status: 409, statusText: 'Conflict' },
+          );
+        httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'INVALID' });
+
+        httpTesting.expectNone(STATUS);
+        expect(failure).toBeInstanceOf(PublicationBaselineUnusableError);
+        expect((failure as PublicationBaselineUnusableError).modality).toBe('REFACTORING');
+        expect(service.baselinesWaiting().size).toBe(0);
+      });
+
+      // Review of PR 2952: only "not bug fixing" switches to the refactoring baseline, and only once per wait.
+      it('remembers the refactoring modality for the next polls', () => {
+        vi.useFakeTimers();
+        try {
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe();
+
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting
+            .expectOne(BASELINE)
+            .flush(
+              { code: 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE', status: 409 },
+              { status: 409, statusText: 'Conflict' },
+            );
+          httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'PENDING' });
+
+          vi.advanceTimersByTime(4000);
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting.expectNone(BASELINE);
+          httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'PENDING' });
+
+          vi.advanceTimersByTime(4000);
+          httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED' });
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('does not read the refactoring baseline when the bug-fixing read is refused for another reason', () => {
+        vi.useFakeTimers();
+        try {
+          let published = false;
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting.expectOne(BASELINE).flush({}, { status: 403, statusText: 'Forbidden' });
+          httpTesting.expectNone(REFACTORING_BASELINE);
+          // The baseline could not be told: the wait goes on.
+          expect(service.baselinesWaiting().has('c1')).toBe(true);
+
+          vi.advanceTimersByTime(4000);
+          httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED' });
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+          expect(published).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('does not wait when the caller handles a not-ready baseline itself (course import)', () => {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, undefined, false)
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        refuse(httpTesting.expectOne(FREEZE));
+
+        httpTesting.expectNone(BASELINE);
+        expect(failure).toBeInstanceOf(PublicationFreezeRejectedError);
+        expect((failure as PublicationFreezeRejectedError).diagnostics).toEqual([
+          'BASELINE_NOT_READY',
+        ]);
+      });
     });
 
     it('does not freeze anything when the status is not PUBLISHED', () => {
@@ -873,8 +1004,7 @@ describe('ChallengesService · findChallenge', () => {
   let httpTesting: HttpTestingController;
   const LIST = '/api/engine-challenge/challenges';
 
-  const expectList = (): TestRequest =>
-    httpTesting.expectOne(request => request.url === LIST && request.params.get('size') === '100');
+  const summary = (id: string): TestRequest => httpTesting.expectOne(`${LIST}/${id}/summary`);
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -893,45 +1023,23 @@ describe('ChallengesService · findChallenge', () => {
     httpTesting.verify();
   });
 
-  const page = (content: object[]): object => ({
-    content,
-    page: 0,
-    size: 100,
-    total_elements: content.length,
-    total_pages: 1,
-  });
-
-  it('takes the challenge from the list when it is on its page, with no further request', () => {
+  it('reads the challenge from its summary in one quiet request', () => {
     let found: ChallengeLookup | undefined;
     service.findChallenge('c1').subscribe(result => (found = result));
 
-    expectList().flush(
-      page([
-        { id: 'c1', type: 'THEORETICAL', status: 'PUBLISHED', title: 'Listed', difficulty: 'EASY' },
-      ]),
-    );
+    const request = summary('c1');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      challenge_id: 'c1',
+      title: 'Current name',
+      type: 'THEORETICAL',
+      status: 'PUBLISHED',
+      difficulty: 'MEDIUM',
+      current_version: 2,
+    });
 
-    expect(found?.id).toBe('c1');
-    expect(found?.title).toBe('Listed');
-    expect(found?.status).toBe('PUBLISHED');
-  });
-
-  it('reads an older challenge by its id and versions when it is not on the page', () => {
-    let found: ChallengeLookup | undefined;
-    service.findChallenge('old').subscribe(result => (found = result));
-
-    expectList().flush(page([{ id: 'other', type: 'PRACTICAL', status: 'PUBLISHED', title: 'x' }]));
-    httpTesting
-      .expectOne(`${LIST}/old`)
-      .flush({ id: 'old', status: 'PUBLISHED', current_version: 2, type: 'THEORETICAL' });
-    httpTesting.expectOne(`${LIST}/old/versiones`).flush([
-      { id: 'v1', version_number: 1, title: 'First name', difficulty: 'EASY' },
-      { id: 'v2', version_number: 2, title: 'Current name', difficulty: 'MEDIUM' },
-    ]);
-
-    // the title and the difficulty are those of the current version, not of the first one
     expect(found).toEqual({
-      id: 'old',
+      id: 'c1',
       type: 'THEORETICAL',
       status: 'PUBLISHED',
       title: 'Current name',
@@ -939,33 +1047,19 @@ describe('ChallengesService · findChallenge', () => {
     });
   });
 
-  it('reads by id without a toast of its own: a failure is reported by whoever asked', () => {
-    service.findChallenge('old').subscribe();
-
-    expectList().flush(page([]));
-    const identity = httpTesting.expectOne(`${LIST}/old`);
-    const versions = httpTesting.expectOne(`${LIST}/old/versiones`);
-    expect(identity.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(versions.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    identity.flush({}, { status: 404, statusText: 'Not Found' });
-  });
-
-  it('falls back to the newest version, not the first, when the identity points to none', () => {
+  it('keeps the archived state, so the caller can tell it is gone', () => {
     let found: ChallengeLookup | undefined;
-    service.findChallenge('old').subscribe(result => (found = result));
+    service.findChallenge('gone').subscribe(result => (found = result));
 
-    expectList().flush(page([]));
-    httpTesting
-      .expectOne(`${LIST}/old`)
-      .flush({ id: 'old', status: 'PUBLISHED', current_version: 9, type: 'THEORETICAL' });
-    httpTesting.expectOne(`${LIST}/old/versiones`).flush([
-      { id: 'v1', version_number: 1, title: 'First name', difficulty: 'EASY' },
-      { id: 'v3', version_number: 3, title: 'Newest name', difficulty: 'ADVANCED' },
-      { id: 'v2', version_number: 2, title: 'Middle name', difficulty: 'MEDIUM' },
-    ]);
+    summary('gone').flush({
+      challenge_id: 'gone',
+      title: 'Old',
+      type: 'PRACTICAL',
+      status: 'ARCHIVED',
+      difficulty: 'ADVANCED',
+    });
 
-    expect(found?.title).toBe('Newest name');
-    expect(found?.difficulty).toBe('ADVANCED');
+    expect(found?.status).toBe('ARCHIVED');
   });
 
   it('lets a server failure through: it is not "the challenge does not exist"', () => {
@@ -976,42 +1070,18 @@ describe('ChallengesService · findChallenge', () => {
       error: (error: unknown) => (failure = error),
     });
 
-    expectList().flush(page([]));
-    httpTesting
-      .expectOne(`${LIST}/old`)
-      .flush({}, { status: 503, statusText: 'Service Unavailable' });
-    httpTesting.match(`${LIST}/old/versiones`);
+    summary('old').flush({}, { status: 503, statusText: 'Service Unavailable' });
 
     expect(found).toBe('pending');
     expect((failure as { status?: number }).status).toBe(503);
-  });
-
-  it('keeps the archived state, so the caller can tell it is gone', () => {
-    let found: ChallengeLookup | undefined;
-    service.findChallenge('gone').subscribe(result => (found = result));
-
-    expectList().flush(page([]));
-    httpTesting
-      .expectOne(`${LIST}/gone`)
-      .flush({ id: 'gone', status: 'ARCHIVED', current_version: 1, type: 'PRACTICAL' });
-    httpTesting
-      .expectOne(`${LIST}/gone/versiones`)
-      .flush([{ id: 'v1', version_number: 1, title: 'Old', difficulty: 'HARD' }]);
-
-    expect(found?.status).toBe('ARCHIVED');
   });
 
   it('answers undefined when the challenge does not exist', () => {
     let found: ChallengeLookup | undefined | 'pending' = 'pending';
     service.findChallenge('nope').subscribe(result => (found = result));
 
-    expectList().flush(page([]));
-    const identity = httpTesting.expectOne(`${LIST}/nope`);
-    const versions = httpTesting.expectOne(`${LIST}/nope/versiones`);
-    identity.flush({}, { status: 404, statusText: 'Not Found' });
+    summary('nope').flush({}, { status: 404, statusText: 'Not Found' });
 
-    // the first failure ends the pair: the versions request is dropped, not left waiting
-    expect(versions.cancelled).toBe(true);
     expect(found).toBeUndefined();
   });
 });

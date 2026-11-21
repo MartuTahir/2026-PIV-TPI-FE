@@ -278,6 +278,11 @@ export class ChallengeListPageComponent {
   readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
+  /** The challenge being published waits for its bug-fixing or refactoring baseline (#2951). */
+  readonly validatingBaseline = computed(() => {
+    const id = this.publishingChallengeId();
+    return !!id && this.service.baselinesWaiting().has(id);
+  });
   /** Draft waiting for the teacher to confirm its publication. */
   readonly publishCandidate = signal<Challenge | null>(null);
   readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);
@@ -972,15 +977,15 @@ export class ChallengeListPageComponent {
     this.selectedDeleteChallenge.set(null);
   }
 
-  openStudentAttempts(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
-  }
-
   /** Challenges returned by Motor that match the title query. */
   private readonly matchingChallenges = computed<Challenge[]>(() => {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
-    const challenges = response?.content ?? [];
+    // La recuperación de vida no vive en la biblioteca: el backend ya la filtra y esto es la
+    // defensa del cliente si el motor todavía no informa `origin`.
+    const challenges = (response?.content ?? []).filter(
+      challenge => challenge.origin !== 'RECOVERY',
+    );
     const search = foldText(this.appliedSearch());
     return search
       ? challenges.filter(challenge => foldText(challenge.title).includes(search))

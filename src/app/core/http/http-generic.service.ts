@@ -149,6 +149,17 @@ export class HttpGenericService {
   }
 
   /**
+   * POST returning the raw response body as a Blob: a file the backend builds from the body, such
+   * as a PDF of what the screen shows.
+   */
+  postBlob<B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<Blob> {
+    return this.http.post(this.resolveUrl(endpoint), body, {
+      ...(options ?? {}),
+      responseType: 'blob' as const,
+    });
+  }
+
+  /**
    * Standard POST request for mutations / commands.
    */
   post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {

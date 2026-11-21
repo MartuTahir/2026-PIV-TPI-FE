@@ -60,20 +60,46 @@ describe('TestTotalsComponent', () => {
   const splitButton = (): HTMLButtonElement | null =>
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button');
 
-  it('says how much the weights add up to in one short line, with no 100-based status', () => {
+  it('says the total weight as a percentage in one short line', () => {
     render([card(1, 50, ['a', 'b']), card(2, 40)]);
     expect(counts()).toBe('2 pruebas · 3 métodos');
-    expect(summary()).toBe('Pesos: 90');
+    expect(summary()).toBe('Peso total: 90 %');
 
-    render([card(1, 1), card(2, 2), card(3, 3)]);
-    expect(summary()).toBe('Pesos: 6');
-
-    render([card(1, 120), card(2, 40)]);
-    expect(summary()).toBe('Pesos: 160');
-    expect(host.textContent).not.toMatch(/Faltan|Falta |Sobra|100 puntos/);
+    render([card(1, 60), card(2, 40)]);
+    expect(summary()).toBe('Peso total: 100 %');
 
     render([card(1, null), card(2, NaN)]);
-    expect(summary()).toBe('Pesos: 0');
+    expect(summary()).toBe('Peso total: 0 %');
+  });
+
+  const sumError = (): string =>
+    host.querySelector('[data-testid="weights-sum-error"]')?.textContent?.trim() ?? '';
+
+  it('says how much is over when the weights add up to more than 100 (51 + 50)', () => {
+    render([card(1, 51), card(2, 50)]);
+    expect(sumError()).toBe('Los pesos suman 101 %: sobra 1 %.');
+  });
+
+  it('says how much is missing when the weights add up to less than 100', () => {
+    render([card(1, 60), card(2, 35)]);
+    expect(sumError()).toBe('Los pesos suman 95 %: faltan 5 %.');
+  });
+
+  it('shows no sum error when they add up to 100, to 99.99, or there are no tests', () => {
+    render([card(1, 51), card(2, 49)]);
+    expect(sumError()).toBe('');
+    render([card(1, 33.33), card(2, 33.33), card(3, 33.33)]);
+    expect(sumError()).toBe('');
+    render([]);
+    expect(sumError()).toBe('');
+  });
+
+  it('does not say the Sandbox found no errors while the weights do not add up to 100', () => {
+    fixture.componentRef.setInput('validationStatus', 'valid');
+    render([card(1, 51), card(2, 50)]);
+    expect(host.querySelector('[data-testid="totals-overlaps"]')?.textContent).not.toContain(
+      'sin errores',
+    );
   });
 
   it('uses the singular for one test and one method, and marks the maximum of 100 tests', () => {
@@ -104,6 +130,48 @@ describe('TestTotalsComponent', () => {
     expect(element.querySelector('.test-totals-split [data-testid="split-evenly"]')).not.toBeNull();
   });
 
+  it('says the counts, the weights and the Sandbox status in one subtitle line', () => {
+    fixture.componentRef.setInput('validationStatus', 'valid');
+    render([card(1, 50, ['a', 'b']), card(2, 50)]);
+
+    const subtitle = host.querySelector('[data-testid="totals-subtitle"]');
+    expect(subtitle).not.toBeNull();
+    expect(subtitle?.querySelector('[data-testid="totals-counts"]')?.textContent?.trim()).toBe(
+      '2 pruebas · 3 métodos',
+    );
+    expect(subtitle?.querySelector('[data-testid="totals-summary"]')?.textContent?.trim()).toBe(
+      'Peso total: 100 %',
+    );
+    expect(subtitle?.querySelector('[data-testid="totals-overlaps"]')?.textContent?.trim()).toBe(
+      'Sandbox: sin errores',
+    );
+  });
+
+  it('projects the heading above the subtitle, on the left of the actions', () => {
+    @Component({
+      imports: [TestTotalsComponent],
+      template:
+        '<app-test-totals [cards]="[]"><h2 heading data-testid="heading">Pruebas</h2></app-test-totals>',
+    })
+    class HostComponent {}
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
+    });
+    const hostFixture = TestBed.createComponent(HostComponent);
+    hostFixture.detectChanges();
+
+    const element = hostFixture.nativeElement as HTMLElement;
+    const heading = element.querySelector('.test-totals-title [data-testid="heading"]');
+    const subtitle = element.querySelector('.test-totals-title [data-testid="totals-subtitle"]');
+    expect(heading).not.toBeNull();
+    expect(subtitle).not.toBeNull();
+    expect(
+      heading!.compareDocumentPosition(subtitle!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('renders split points as a secondary action', () => {
     render([card(1, 50), card(2, 50)]);
     const splitBtn = host.querySelector('[data-testid="split-evenly"]');
@@ -128,16 +196,18 @@ describe('TestTotalsComponent', () => {
       .injector.get(GenericTooltip);
   }
 
-  it('says in a tooltip that the weights are relative, so the line itself stays short', () => {
-    render([card(1, 1), card(2, 2)]);
+  it('says in a tooltip that the weights are percentages that add up to 100, so the line stays short', () => {
+    render([card(1, 60), card(2, 40)]);
 
     const summary = host.querySelector('[data-testid="totals-summary"]');
-    expect(summary?.textContent?.trim()).toBe('Pesos: 3');
+    expect(summary?.textContent?.trim()).toBe('Peso total: 100 %');
     const tooltip = fixture.debugElement
       .queryAll(By.directive(GenericTooltip))
       .find(item => (item.nativeElement as HTMLElement).contains(summary))!
       .injector.get(GenericTooltip);
-    expect(tooltip.text()).toBe('Los pesos son relativos: el Sandbox los normaliza a 100.');
+    expect(tooltip.text()).toBe(
+      'Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.',
+    );
     expect(tooltip.disabled()).toBe(false);
   });
 
@@ -182,7 +252,7 @@ describe('TestTotalsComponent', () => {
     splitButton()?.click();
 
     expect(splitButton()?.disabled).toBe(false);
-    expect(emitted).toEqual([[1, 1, 1]]);
+    expect(emitted).toEqual([[33.34, 33.33, 33.33]]);
   });
 
   it('shows a text error when the methods exceed the Sandbox cap', () => {
@@ -288,6 +358,39 @@ describe('TestTotalsComponent', () => {
     renderValidation({ status: 'error', errorKind });
 
     expect(host.querySelector('[data-testid="validation-error"]')?.textContent).toContain(text);
+  });
+
+  describe('adjust to 100 keeping the proportions', () => {
+    const adjustButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
+
+    it('is offered next to the sum error and emits the rescaled weights', () => {
+      const emitted: number[][] = [];
+      fixture.componentInstance.adjust.subscribe(points => emitted.push(points));
+      render([card(1, 3), card(2, 2), card(3, 1)]);
+
+      expect(sumError()).toBe('Los pesos suman 6 %: faltan 94 %.');
+      expect(adjustButton()?.textContent?.trim()).toBe('Ajustar a 100 manteniendo proporciones');
+
+      adjustButton()?.click();
+
+      expect(emitted).toEqual([[50, 33.33, 16.67]]);
+    });
+
+    it('is hidden while the weights add up to 100', () => {
+      render([card(1, 60), card(2, 40)]);
+
+      expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
+    });
+
+    it('is hidden while a weight is missing or zero, since there is nothing to keep', () => {
+      render([card(1, 3), card(2, null)]);
+      expect(sumError()).not.toBe('');
+      expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
+
+      render([card(1, 3), card(2, 0)]);
+      expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
+    });
   });
 });
 

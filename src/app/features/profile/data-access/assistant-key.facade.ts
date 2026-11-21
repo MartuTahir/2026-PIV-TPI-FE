@@ -11,8 +11,9 @@ import {
   errorStatus,
   isStudentKeyReason,
 } from '../../../core/http';
+import { retentionClassOf, RetentionClass } from '../../../core/models/llm-retention.model';
 import { CoursesService } from '../../courses/data-access/courses.service';
-import { AssistantKeyService } from './assistant-key.service';
+import { ASSISTANT_KEY_COURSES_CHUNK, AssistantKeyService } from './assistant-key.service';
 import {
   ASSISTANT_KEY_ERROR_REASONS,
   ASSISTANT_KEY_FIELD_CODES,
@@ -37,6 +38,12 @@ export interface AssistantKeyFeedback {
 export interface AssistantKeyCourseRow extends AssistantKeyCourse {
   /** `null` while the courses service did not name it. */
   readonly name: string | null;
+}
+
+/** What a format error names: the provider and, when the backend validates it, its prefix. */
+export interface AssistantKeyFormatContext {
+  readonly provider: string;
+  readonly prefix: string | null;
 }
 
 const FEEDBACK_ROOT = 'profile.assistantKey.feedback';
@@ -82,6 +89,16 @@ export class AssistantKeyFacade {
   private readonly courseView = signal<AssistantKeyCourseView | null>(null);
   private readonly courseNames = signal<Readonly<Record<string, string>>>({});
   private courseIds: readonly string[] = [];
+  /**
+   * Courses a save or test sends: the chunk (at most 30, the server's limit per request) that
+   * admits the provider; the first chunk when the overview did not tie it to one.
+   */
+  private scopeOf(provider: string): readonly string[] {
+    return (
+      this.overview()?.courseScopes?.[provider] ??
+      this.courseIds.slice(0, ASSISTANT_KEY_COURSES_CHUNK)
+    );
+  }
   /** Quiet reads started by the operation in flight: busy ends only after all of them settle. */
   private pendingRefreshes = 0;
   private operationFinished = false;
@@ -113,9 +130,32 @@ export class AssistantKeyFacade {
     return this.keys().find(item => item.provider === provider);
   }
 
-  /** Label the backend gives a provider, or its id while the list is not loaded. */
+  /**
+   * Label the backend gives a provider (the admitted list first, then the stored key), or its id
+   * while neither names it. Providers are dynamic, so nothing here knows their names.
+   */
   labelOf(provider: string): string {
-    return this.providers().find(item => item.provider === provider)?.label ?? provider;
+    const admitted = this.providers().find(item => item.provider === provider);
+    const named = [admitted?.label, admitted?.providerLabel, this.keyOf(provider)?.providerLabel];
+    return named.find(name => name !== undefined && name.trim() !== '') ?? provider;
+  }
+
+  /** Prefix the key of a provider must start with; `null` when the backend does not validate it. */
+  prefixOf(provider: string): string | null {
+    const prefix = this.providers().find(item => item.provider === provider)?.keyPrefix;
+    return prefix !== undefined && prefix !== '' ? prefix : null;
+  }
+
+  /** Retention of what a provider receives; an unknown or missing value is the least favorable. */
+  retentionOf(provider: string): RetentionClass {
+    return retentionClassOf(
+      this.providers().find(item => item.provider === provider)?.retentionClass,
+    );
+  }
+
+  /** Whether the provider of a stored key is still offered by the organization. */
+  isKeyOffered(provider: string): boolean {
+    return this.keyOf(provider)?.offered !== false;
   }
 
   /** Whether a course of the student admits the provider, so its key can be loaded or replaced. */
@@ -154,7 +194,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load()
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),
@@ -178,7 +218,12 @@ export class AssistantKeyFacade {
       .getMyCohorts('ACTIVE', 100, { quiet: true })
       .pipe(
         switchMap(cohorts => {
+          const known = this.courseIds.join();
           this.courseIds = cohorts.map(cohort => cohort.id);
+          // The overview was asked before the courses were known, so it lacks their catalog providers.
+          if (this.hasLoaded && this.courseIds.length > 0 && this.courseIds.join() !== known) {
+            this.refreshOverview();
+          }
           this.courseNames.set(
             Object.fromEntries(cohorts.map(cohort => [cohort.id, cohort.courseBaseName])),
           );
@@ -204,10 +249,19 @@ export class AssistantKeyFacade {
   save(provider: string, apiKey: string, consentAccepted: boolean): void {
     const overview = this.overview();
     if (!overview || !consentAccepted || !apiKey.trim() || this.busy()) return;
+    const prefix = this.prefixOf(provider);
+    if (prefix && !apiKey.trim().startsWith(prefix)) {
+      this.feedback.set({
+        tone: 'danger',
+        key: `${ERRORS}.STUDENT_KEY_FORMAT_PREFIX`,
+        params: { provider: this.labelOf(provider), prefix },
+      });
+      return;
+    }
     const rotating = this.keyOf(provider) !== undefined;
     this.run(
       'save',
-      this.service.save(provider, apiKey, overview.consentVersion),
+      this.service.save(provider, apiKey, overview.consentVersion, this.scopeOf(provider)),
       item => {
         this.replaceKey(item);
         this.feedback.set({
@@ -217,6 +271,7 @@ export class AssistantKeyFacade {
         this.refreshCoursesAfterMutation();
       },
       this.refreshOverviewOn(404),
+      provider,
     );
   }
 
@@ -229,7 +284,7 @@ export class AssistantKeyFacade {
     const typed = apiKey.trim() ? apiKey : undefined;
     this.run(
       'test',
-      this.service.test(provider, typed),
+      this.service.test(provider, typed, this.scopeOf(provider)),
       result => {
         this.feedback.set({
           tone: 'success',
@@ -239,6 +294,7 @@ export class AssistantKeyFacade {
         this.refreshAfterTest();
       },
       () => this.refreshAfterTest(),
+      provider,
     );
   }
 
@@ -301,6 +357,7 @@ export class AssistantKeyFacade {
     request: Observable<T>,
     onDone: (value: T) => void,
     onFailed?: (error: unknown) => void,
+    provider?: string,
   ): void {
     this.operationFinished = false;
     this.busy.set(operation);
@@ -316,11 +373,21 @@ export class AssistantKeyFacade {
         this.settleOperation();
       },
       error: (error: unknown) => {
-        this.feedback.set({ tone: 'danger', ...errorFeedbackOf(error, operation) });
+        this.feedback.set({
+          tone: 'danger',
+          ...errorFeedbackOf(error, operation, this.formatContextOf(provider)),
+        });
         onFailed?.(error);
         this.settleOperation();
       },
     });
+  }
+
+  /** Name and prefix of the provider an operation is about, to word a format error. */
+  private formatContextOf(provider: string | undefined): AssistantKeyFormatContext | undefined {
+    return provider
+      ? { provider: this.labelOf(provider), prefix: this.prefixOf(provider) }
+      : undefined;
   }
 
   /** The operation ends once every quiet read it started has settled, so the next one is serialized. */
@@ -350,7 +417,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load()
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),
@@ -457,6 +524,7 @@ function fieldCodesOf(error: unknown): string[] {
 export function errorFeedbackOf(
   error: unknown,
   operation: AssistantKeyOperation,
+  format?: AssistantKeyFormatContext,
 ): Pick<AssistantKeyFeedback, 'key' | 'params'> {
   const status = errorStatus(error);
   const code = errorCode(error);
@@ -488,6 +556,12 @@ export function errorFeedbackOf(
     const field = fieldCodesOf(error).find(item =>
       (ASSISTANT_KEY_FIELD_CODES as readonly string[]).includes(item),
     );
+    if (field === 'STUDENT_KEY_FORMAT' && format?.prefix) {
+      return {
+        key: `${ERRORS}.STUDENT_KEY_FORMAT_PREFIX`,
+        params: { provider: format.provider, prefix: format.prefix },
+      };
+    }
     if (field) return { key: `${ERRORS}.${field}` };
     return { key: `${ERRORS}.unprocessable.${operation}` };
   }

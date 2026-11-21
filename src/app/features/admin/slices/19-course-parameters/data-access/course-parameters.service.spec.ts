@@ -118,6 +118,18 @@ describe('CourseParametersService', () => {
     });
   });
 
+  it('names a default with a blank name by its key, so no title or message is left empty', () => {
+    let result: CourseParameterView[] | undefined;
+    service.courseDefaults().subscribe(views => (result = views));
+
+    http.expectOne('/api/backoffice/parameters/course-defaults').flush([
+      { key: 'PAR-13', name: '   ', value: 3, version: 1 },
+      { key: 't08.coin_grants.max_amount', name: ' Tope de monedas ', value: 5, version: 1 },
+    ]);
+
+    expect(result?.map(view => view.name)).toEqual(['PAR-13', 'Tope de monedas']);
+  });
+
   it('posts the value as is to validate and maps the snake_case answer', () => {
     let result: ParameterValidation | undefined;
     service.validate('PAR-12', { initial_lives: 5, max_lives: 3 }).subscribe(r => (result = r));

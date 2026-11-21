@@ -219,6 +219,9 @@
                   @if (balanceLabel(movement); as balance) {
                     <span class="balance">{{ balance }}</span>
                   }
+                  @if (unchanged(movement)) {
+                    <span class="unchanged">{{ 'accounting.movements.unchanged' | t }}</span>
+                  }
                 </p>
                 <button
                   genericButton
@@ -373,7 +376,7 @@
           [pageSizeOptions]="pageSizeOptions"
           allowCustomPageSize
           [total]="filtered().length"
-          (pageChange)="page.set($event)"
+          (pageChange)="goToPage($event)"
           (pageSizeChange)="setPageSize($event)"
         />
       }

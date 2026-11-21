@@ -33,6 +33,7 @@ import {
   commandOutputCandidates,
   toEventDetail,
   type ConsoleLogEntryDetail,
+  type DevtoolsCommandEventDetail,
 } from '../../evidence-event-detail.state';
 import {
   evidenceAssistanceText,
@@ -58,7 +59,11 @@ import {
   TimelineItem,
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
-import { cleanTerminalText, consoleText } from '../../data-access/terminal-text';
+import {
+  cleanTerminalText,
+  consoleText,
+  devtoolsCommandText,
+} from '../../data-access/terminal-text';
 import { eventFacts } from './evidence-event-facts';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
@@ -125,6 +130,7 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   credentialScope: 'families.ai.response.credential',
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
+  toolName: 'families.ai.toolCall.toolName',
   skippedKeys: 'families.ai.skippedKeys',
   classifierStatus: 'families.ai.classifier',
   deniedReason: 'families.ai.denied.reason',
@@ -429,7 +435,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('ai-request') {
-                @if (d.message; as message) {
+                @if (d.continuation) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.ai.continuationNote' | t }}
+                  </p>
+                } @else if (d.message; as message) {
                   <generic-chat
                     [name]="'evidencePanel.detail.families.ai.tutorName' | t"
                     [status]="'evidencePanel.detail.families.ai.question' | t"
@@ -480,6 +490,39 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     </div>
                   }
                 </dl>
+              }
+              @case ('ai-tool-call') {
+                <dl class="detail__fields">
+                  @if (d.toolName) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('toolName') }}</dt>
+                      <dd class="detail__mono">{{ d.toolName }}</dd>
+                    </div>
+                  }
+                  @if (d.path) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('path') }}</dt>
+                      <dd class="detail__mono">{{ d.path }}</dd>
+                    </div>
+                  }
+                  @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('linesAdded') }}</dt>
+                      <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (d.patch; as patch) {
+                  <generic-code-block [code]="patch" language="diff" [filename]="d.path ?? ''" />
+                  @if (d.patchTruncated) {
+                    <p class="detail__note" role="note">
+                      {{ 'evidencePanel.detail.families.ai.toolCall.truncatedNote' | t }}
+                    </p>
+                  }
+                }
+                @if (d.command; as command) {
+                  <generic-code-block [code]="terminalText(command)" />
+                }
               }
               @case ('ai-response') {
                 @if (d.message; as message) {
@@ -813,6 +856,25 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       </li>
                     }
                   </ul>
+                }
+              }
+              @case ('devtools-command') {
+                <generic-code-block
+                  [code]="devtoolsText(d)"
+                  [filename]="'evidencePanel.detail.families.preview.devtoolsTitle' | t"
+                />
+                @if (d.truncated) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.devtoolsTruncated' | t }}
+                  </p>
+                }
+                @if (d.droppedBefore > 0) {
+                  <p class="detail__note" role="note">
+                    {{
+                      'evidencePanel.detail.families.preview.devtoolsDropped'
+                        | t: { count: d.droppedBefore }
+                    }}
+                  </p>
                 }
               }
               @case ('console-log') {
@@ -1175,6 +1237,14 @@ export class EvidenceEventDetailComponent {
   /** The console of the preview as the text of a terminal, one line per message. */
   protected readonly consoleText = consoleText;
 
+  /** The expression and its result as terminal lines. */
+  protected devtoolsText(detail: DevtoolsCommandEventDetail): string {
+    return devtoolsCommandText(
+      detail,
+      this.i18n.t('evidencePanel.detail.families.preview.devtoolsNoResult'),
+    );
+  }
+
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
 
@@ -1248,8 +1318,15 @@ export class EvidenceEventDetailComponent {
   }
 
   /** The agent turn the event belongs to, when its payload says so. */
+  /**
+   * The turn whose conversation this detail offers. Only the request that opened the turn offers it: every
+   * other event of the turn is part of that same conversation, so offering it again on each one repeats it.
+   */
   protected readonly turnId = computed(() => {
+    if (this.item().type !== 'AI_REQUEST') return undefined;
     const d = this.detail();
+    // A continuation is a further step of the turn, not the question that opened it.
+    if ('continuation' in d && d.continuation) return undefined;
     return 'turnId' in d && d.turnId ? d.turnId : undefined;
   });
 

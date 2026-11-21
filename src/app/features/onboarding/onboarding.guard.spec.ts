@@ -135,6 +135,39 @@ describe('onboardingGuard', () => {
     expect(run('/o/tup/onboarding/github/callback?code=c&state=s')).toBe(true);
   });
 
+  it('keeps the equipment step open after the link has closed the onboarding', () => {
+    setup({ onb: false }, false);
+
+    expect(run('/onboarding/equipo')).toBe(true);
+    expect(run('/o/tup/onboarding/equipo')).toBe(true);
+  });
+
+  it('takes only the exact equipment path for the equipment step', () => {
+    setup({ onb: false }, false);
+
+    expect(run('/onboarding/equipo?x=1')).toBe(true);
+    // Any other path that merely starts with it is a completed account's way into the onboarding.
+    expect(String(run('/onboarding/equipoX'))).toBe('/dashboard');
+  });
+
+  it('sends a pending onboarding to the wizard before the equipment step', () => {
+    setup({ onb: true }, true);
+
+    const result = run('/onboarding/equipo');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/onboarding');
+  });
+
+  it('keeps the password and the terms ahead of the equipment step', () => {
+    setup({ onb: false }, false, false, true);
+    expect(String(run('/onboarding/equipo'))).toBe('/change-password');
+
+    TestBed.resetTestingModule();
+    setup({ onb: false }, false, true);
+    expect(String(run('/onboarding/equipo'))).toBe('/accept-terms');
+  });
+
   it('exempts the OAuth callback so a profile re-link can finish', () => {
     setup({ onb: false }, false);
 

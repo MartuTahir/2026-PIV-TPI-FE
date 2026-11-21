@@ -316,7 +316,10 @@ export class ChallengeIntroPageComponent {
   );
   /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
   readonly notEnabled = computed(() => {
-    if (this.eligibility.value()?.eligible === false) return true;
+    // A failed read (a missing route, a timeout) does not restrict the start: only a successful
+    // answer saying the student is outside the audience blocks it. Reading `value()` on an errored
+    // resource throws and would abort the entry confirmation before the modal opens.
+    if (this.eligibility.hasValue() && this.eligibility.value()?.eligible === false) return true;
     const refused = this.attempts.notAvailableFor();
     return refused !== null && refused.challengeId === this.challengeId();
   });
@@ -773,6 +776,8 @@ export class ChallengeIntroPageComponent {
       introStatement: this.data()?.description?.trim() ?? undefined,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
+      // The notice on this page says an audience refusal; the service must not repeat it as a toast.
+      silentRefusal: true,
       // The attempt keeps the origin so its way back is this page and not the world.
       ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
@@ -840,7 +845,22 @@ export class ChallengeIntroPageComponent {
 
   retry(): void {
     this.intro.reload();
+    // The refusal that blocked the start may be gone (a restored life, a prerequisite now met).
+    this.gate.reload();
   }
+
+  /**
+   * A refusal read when the page opened can be stale: lives are restored, a prerequisite is met, or
+   * the node opens, all on other screens. Coming back to the tab asks the gate again, so a student
+   * who fixed the reason elsewhere can enter without reloading the page.
+   */
+  private readonly refreshGateOnReturn = effect(onCleanup => {
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible' && !this.gate.isLoading()) this.gate.reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    onCleanup(() => document.removeEventListener('visibilitychange', onVisible));
+  });
 
   /** Reads the practical statement again after it failed. */
   retryStatement(): void {

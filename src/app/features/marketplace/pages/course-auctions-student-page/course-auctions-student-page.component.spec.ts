@@ -8,9 +8,12 @@ import { GenericToast, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import {
   AuctionOwnBidResponse,
@@ -125,7 +128,20 @@ describe('CourseAuctionsStudentPageComponent', () => {
     error: vi.fn((): string => 'id-3'),
   };
 
+  const seenNotices = new Map<string, string>();
+  const mockScopedStorage = {
+    getItem: (feature: string, key: string): string | null =>
+      seenNotices.get(feature + ':' + key) ?? null,
+    setItem: (feature: string, key: string, value: string): void => {
+      seenNotices.set(feature + ':' + key, value);
+    },
+  };
+  const currentUser = signal<{ id: string } | null>({ id: 'stu-1' });
+  const mockAuth = { currentUser };
+
   beforeEach(async () => {
+    seenNotices.clear();
+    currentUser.set({ id: 'stu-1' });
     mockToast.show.mockClear();
     mockToast.success.mockClear();
     mockToast.info.mockClear();
@@ -147,6 +163,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
         { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
         { provide: CourseMarketContextService, useValue: mockContext },
         { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: AuthService, useValue: mockAuth },
+        { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
         { provide: ToastService, useValue: mockToast },
       ],
     }).compileComponents();
@@ -181,14 +199,22 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
     afterEach(() => pageOf().setViewMode('cards'));
 
-    it.each(['cards', 'list'] as const)('says the course has no auctions yet (%s view)', view => {
-      auctionsSignal.set([]);
-      pageOf().setViewMode(view);
-      fixture.detectChanges();
+    it.each(['cards', 'list'] as const)(
+      'hides search, filters, legend and counters when the course has no auctions (%s view)',
+      view => {
+        auctionsSignal.set([]);
+        pageOf().setViewMode(view);
+        fixture.detectChanges();
 
-      expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
-      expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
-    });
+        const el = fixture.nativeElement as HTMLElement;
+        expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
+        expect(el.querySelector('generic-search-field')).toBeNull();
+        expect(el.querySelector('app-manage-market-frame')).toBeNull();
+        expect(el.querySelector('.legend')).toBeNull();
+        expect(el.querySelector('.head-actions')).toBeNull();
+      },
+    );
 
     it.each(['cards', 'list'] as const)(
       'keeps the filters message when the search hides every auction (%s view)',
@@ -337,6 +363,64 @@ describe('CourseAuctionsStudentPageComponent', () => {
     pending.mockRestore();
   });
 
+  describe('background refresh', () => {
+    /** A page created under fake timers, so its poll ticks when the test moves the clock. */
+    function pollingPage(): ComponentFixture<CourseAuctionsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-prog4');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the auctions again on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      pollingPage();
+      auctionsResource.reload.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(false);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for the own bids again only when the listed auctions change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      // A background read that brings the same auctions.
+      auctionsSignal.set([...mockAuctions]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).not.toHaveBeenCalled();
+
+      // One auction closed and left the list.
+      auctionsSignal.set([mockAuctions[0]]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenLastCalledWith('course-prog4', ['auc-1']);
+      fetchOwnBids.mockRestore();
+    });
+
+    it('asks for the own bids again on retry, although the auctions did not change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      (fixture.componentInstance as unknown as { retry: () => void }).retry();
+      fixture.detectChanges();
+
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      fetchOwnBids.mockRestore();
+    });
+  });
+
   it('hands each card its course, the page clock and the own bid of its auction', () => {
     const cards = fixture.debugElement
       .queryAll(By.directive(StudentAuctionCardComponent))
@@ -453,9 +537,60 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(mockToast.show).toHaveBeenCalledTimes(1);
   });
 
+  it('does not show the coin reservation toast on an empty course or on a second visit by the same student (A22)', () => {
+    // Already shown once in beforeEach for this student; a second visit does not repeat it.
+    mockToast.show.mockClear();
+    const secondVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    secondVisit.componentRef.setInput('courseId', 'course-prog4');
+    secondVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    secondVisit.destroy();
+
+    // Fresh student visiting an empty course also sees no reservation toast.
+    seenNotices.clear();
+    auctionsSignal.set([]);
+    const emptyVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    emptyVisit.componentRef.setInput('courseId', 'course-prog4');
+    emptyVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    emptyVisit.destroy();
+  });
+
+  it('waits for the student before showing the reservation notice, then shows it once per student', () => {
+    TestBed.resetTestingModule();
+    seenNotices.clear();
+    currentUser.set(null);
+    mockToast.show.mockClear();
+    TestBed.configureTestingModule({
+      imports: [CourseAuctionsStudentPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: I18nPort, useValue: new FakeI18nPort() },
+        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
+        { provide: CourseMarketContextService, useValue: mockContext },
+        { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: AuthService, useValue: mockAuth },
+        { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
+        { provide: ToastService, useValue: mockToast },
+      ],
+    });
+    const page = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    page.componentRef.setInput('courseId', 'course-prog4');
+    page.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    expect(seenNotices.size).toBe(0);
+
+    currentUser.set({ id: 'stu-2' });
+    page.detectChanges();
+    expect(mockToast.show).toHaveBeenCalledTimes(1);
+    expect([...seenNotices.keys()]).toEqual(['marketplace:auctions.reservedNoticeSeen.stu-2']);
+    page.destroy();
+  });
+
   it('auto-dismisses the reserve toast after 10 seconds, pauses on hover/focus, and allows user dismissal', () => {
     vi.useFakeTimers();
     try {
+      seenNotices.clear();
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [CourseAuctionsStudentPageComponent, GenericToast],
@@ -465,6 +600,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
           { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
           { provide: CourseMarketContextService, useValue: mockContext },
           { provide: MarketHeaderDataService, useValue: mockHeaderData },
+          { provide: AuthService, useValue: mockAuth },
+          { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
           ToastService,
           UiToastService,
         ],
@@ -501,7 +638,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
       vi.advanceTimersByTime(4_000);
       expect(uiToast.toasts().length).toBe(0);
 
-      // Re-create page to verify manual dismissal via the close button
+      // Clear the seen flag to simulate a fresh student and verify manual dismissal via the close button
+      seenNotices.clear();
       const secondPage = TestBed.createComponent(CourseAuctionsStudentPageComponent);
       secondPage.componentRef.setInput('courseId', 'course-prog4');
       secondPage.detectChanges();

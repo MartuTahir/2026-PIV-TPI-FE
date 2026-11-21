@@ -2,11 +2,12 @@ import { TestCard } from '../cards/test-card.model';
 
 import {
   computeTotals,
-  effectivePercentage,
   MAX_TESTS,
   methodsCount,
+  rescaleToTotal,
   splitEvenly,
   totalsLimitErrors,
+  weightsSumError,
 } from './grading-totals';
 
 /**
@@ -32,9 +33,19 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('gives the same weight 1 to every card, for any count', () => {
-    for (const n of [1, 2, 3, 6, 7, 33, 100]) {
-      expect(splitEvenly(n)).toEqual(Array.from({ length: n }, () => 1));
+  it('adds up to exactly 100 with 2 decimals, the extra cents going to the first cards', () => {
+    expect(splitEvenly(1)).toEqual([100]);
+    expect(splitEvenly(2)).toEqual([50, 50]);
+    expect(splitEvenly(3)).toEqual([33.34, 33.33, 33.33]);
+    expect(splitEvenly(7)).toEqual([14.29, 14.29, 14.29, 14.29, 14.28, 14.28, 14.28]);
+    expect(splitEvenly(MAX_TESTS)).toEqual(Array.from({ length: MAX_TESTS }, () => 1));
+  });
+
+  it('sums to 100 for every count up to the tests cap', () => {
+    for (let n = 1; n <= MAX_TESTS; n++) {
+      const weights = splitEvenly(n) ?? [];
+      const total = Math.round(weights.reduce((sum, weight) => sum + weight, 0) * 100);
+      expect(total).toBe(10000);
     }
   });
 
@@ -45,20 +56,44 @@ describe('splitEvenly', () => {
   });
 });
 
-describe('effectivePercentage', () => {
-  it('is weight / total * 100 rounded to 2 decimals', () => {
-    expect(effectivePercentage(1, 3)).toBe(33.33);
-    expect(effectivePercentage(2, 3)).toBe(66.67);
-    expect(effectivePercentage(1, 7)).toBe(14.29);
-    expect(effectivePercentage(50, 100)).toBe(50);
-    expect(effectivePercentage(0.5, 1.5)).toBe(33.33);
+describe('weightsSumError', () => {
+  it('is null when the weights add up to 100, so 51 + 49 is valid', () => {
+    expect(weightsSumError([card({ points: 51 }), card({ points: 49 })])).toBeNull();
   });
 
-  it('is null without a weight or without a positive total', () => {
-    expect(effectivePercentage(null, 3)).toBeNull();
-    expect(effectivePercentage(NaN, 3)).toBeNull();
-    expect(effectivePercentage(1, 0)).toBeNull();
-    expect(effectivePercentage(1, NaN)).toBeNull();
+  it('says how much is over when the sum passes 100: 51 + 50', () => {
+    expect(weightsSumError([card({ points: 51 }), card({ points: 50 })])).toEqual({
+      kind: 'over',
+      total: 101,
+      amount: 1,
+    });
+  });
+
+  it('says how much is missing when the sum is below 100', () => {
+    expect(weightsSumError([card({ points: 60 }), card({ points: 35 })])).toEqual({
+      kind: 'missing',
+      total: 95,
+      amount: 5,
+    });
+  });
+
+  it('tolerates a 0.01 rounding gap: 33.33 x 3 = 99.99 is valid, 99.98 is not', () => {
+    const three = [33.33, 33.33, 33.33].map(points => card({ points }));
+    expect(weightsSumError(three)).toBeNull();
+    expect(weightsSumError([33.33, 33.33, 33.32].map(points => card({ points })))).toEqual({
+      kind: 'missing',
+      total: 99.98,
+      amount: 0.02,
+    });
+  });
+
+  it('is null without cards, and counts a card without a weight as 0', () => {
+    expect(weightsSumError([])).toBeNull();
+    expect(weightsSumError([card({ points: null })])).toEqual({
+      kind: 'missing',
+      total: 0,
+      amount: 100,
+    });
   });
 });
 
@@ -94,5 +129,46 @@ describe('totalsLimitErrors', () => {
       'tooManyMethods',
       'tooManyClasses',
     ]);
+  });
+});
+
+describe('rescaleToTotal', () => {
+  const sum = (values: readonly number[]): number =>
+    Math.round(values.reduce((acc, value) => acc + value, 0) * 100) / 100;
+
+  it('keeps the proportions: 3 / 2 / 1 becomes 50 / 33.33 / 16.67', () => {
+    expect(rescaleToTotal([3, 2, 1])).toEqual([50, 33.33, 16.67]);
+  });
+
+  it('always adds up to exactly 100', () => {
+    const sets = [
+      [1, 1, 1],
+      [7, 3],
+      [0.5, 0.25, 0.25],
+      [13, 29, 41, 5],
+      [99, 1, 0.01],
+      [40, 40],
+    ];
+    for (const set of sets) {
+      expect(sum(rescaleToTotal(set) ?? [])).toBe(100);
+    }
+  });
+
+  it('gives the rounding cents to the largest dropped fraction, ties to the first card', () => {
+    // 1/3 each: every fraction ties, so the extra cent goes to the first card.
+    expect(rescaleToTotal([1, 1, 1])).toEqual([33.34, 33.33, 33.33]);
+    // 6 / 6 / 1 of 13 = 46.153.. / 46.153.. / 7.692..: the first two tie on the dropped fraction.
+    expect(rescaleToTotal([6, 6, 1])).toEqual([46.16, 46.15, 7.69]);
+  });
+
+  it('keeps a weight that falls below 1 as computed', () => {
+    expect(rescaleToTotal([199, 1])).toEqual([99.5, 0.5]);
+  });
+
+  it('returns null when there is nothing valid to rescale', () => {
+    expect(rescaleToTotal([])).toBeNull();
+    expect(rescaleToTotal([0, 0])).toBeNull();
+    expect(rescaleToTotal([3, 0])).toBeNull();
+    expect(rescaleToTotal([3, Number.NaN])).toBeNull();
   });
 });

@@ -527,6 +527,33 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(form.validationError()).toBeNull();
     });
 
+    it('accepts three criteria of 33,33 as 100, within the 0,05 tolerance', () => {
+      const fixture = stepped();
+      const form = fixture.componentInstance;
+      form.openCriteria.set([
+        criterion({ weight: 33.33 }),
+        criterion({ key: 'example', name: 'Example', weight: 33.33 }),
+        criterion({ key: 'b', name: 'B', weight: 33.33 }),
+      ]);
+
+      expect(form.problems()).not.toContain(
+        'Los pesos de los criterios suman 99,99 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+      );
+      expect(form.validationError()).toBeNull();
+    });
+
+    it('still refuses criteria that add up to 99,9', () => {
+      const fixture = stepped();
+      const form = fixture.componentInstance;
+      form.openCriteria.set([
+        criterion({ weight: 33.3 }),
+        criterion({ key: 'example', name: 'Example', weight: 33.3 }),
+        criterion({ key: 'b', name: 'B', weight: 33.3 }),
+      ]);
+
+      expect(form.validationError()).toContain('suman 99,9');
+    });
+
     it('asks for the name and what is expected of a criterion half written', () => {
       const fixture = stepped();
       fixture.componentInstance.openCriteria.set([criterion({ description: '' })]);

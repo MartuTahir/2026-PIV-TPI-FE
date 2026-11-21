@@ -320,15 +320,12 @@ describe('ShopOfferCardComponent', () => {
     });
 
     it.each(['cards', 'list'] as const)(
-      'keeps the lives note with an "Agotada" button for a sold-out offer at max lives (%s)',
+      'tells only the blocking reason, "Agotada", for a sold-out offer at max lives (A19, %s)',
       view => {
         const root = render({ view, soldOut: true, maxLivesReached: true }, SOLD_OUT);
         const status = root.querySelector('.card-notes, .row-status')?.textContent;
 
-        expect(status?.replace(/\s+/g, ' ').trim()).toContain(
-          'Ya tenés el máximo de vidas de este curso',
-        );
-        expect(status).not.toContain('Agotada');
+        expect(status).not.toContain('Ya tenés el máximo de vidas');
         expect(buyButton(root).textContent?.trim()).toBe('Agotada');
         expect(buyButton(root).disabled).toBe(true);
       },

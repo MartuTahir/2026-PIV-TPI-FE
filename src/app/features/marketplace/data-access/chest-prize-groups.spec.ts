@@ -5,7 +5,7 @@ import { ChestGroupablePrize, chestPrizeSummary, chestRarityWeight } from './che
 
 function prize(
   rarity: ChestRarity,
-  itemValue: number,
+  itemValue: number | null,
   probability: number,
   position: number,
 ): ChestGroupablePrize {
@@ -95,6 +95,21 @@ describe('chestPrizeSummary', () => {
       shareHundredths: 0,
     });
     expect(summary.groups[1].drawable).toBe(true);
+    expect(summary.average).toEqual({
+      valueHundredths: 1000,
+      percentOfPriceHundredths: 2000,
+      abovePrice: false,
+    });
+  });
+
+  it('counts an XP prize, which has no coin value, as 0 in the average, like tpi-market', () => {
+    const summary = chestPrizeSummary({
+      coinPrice: 50,
+      rarityWeights: weights(60, 25, 12, 3),
+      prizes: [prize('COMMON', 20, 34.09, 0), prize('COMMON', null, 34.09, 1)],
+    });
+
+    // Only Common is drawn: (20 + 0) / 2 = 10, 20 % of the price.
     expect(summary.average).toEqual({
       valueHundredths: 1000,
       percentOfPriceHundredths: 2000,

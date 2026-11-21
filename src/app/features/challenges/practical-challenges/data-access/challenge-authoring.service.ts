@@ -9,6 +9,7 @@ import {
   filter,
   map,
   of,
+  retry,
   switchMap,
   take,
   finalize,
@@ -65,6 +66,12 @@ import {
  * @returns the challenge collection endpoint
  */
 export const challengeListEndpoint = (): string => `${PRACTICAL_CHALLENGE_API_PATH}/challenges`;
+
+/** Answers of the idempotent creation that are worth one more try: a dependency briefly unavailable or slow. */
+const ENSURE_RETRY_STATUSES: ReadonlySet<number> = new Set([503, 504]);
+
+/** Wait before the creation is asked once more, in milliseconds. */
+const ENSURE_RETRY_DELAY_MS = 1500;
 
 /**
  * Endpoint that reads the authoring template files of a challenge, without the
@@ -484,6 +491,9 @@ export class ChallengeAuthoringService {
    *        execution function of that answer; the service resolves them again and refuses fields
    *        that disagree with them. It also carries the web stack the professor chose for the
    *        backend, sent as `stack_id` only when one was chosen.
+   * @param ideTutorial true when the Motor challenge was created with `ide_tutorial`: the same mark goes to
+   *        Practical so the desktop opens the guided IDE. It must match what Motor was given (Motor is the
+   *        side that guarantees no rewards), so the caller passes the value it created the draft with.
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -495,6 +505,7 @@ export class ChallengeAuthoringService {
     language?: string,
     frontendKind?: string,
     composition?: ChallengeComposition,
+    ideTutorial = false,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>(
@@ -505,6 +516,7 @@ export class ChallengeAuthoringService {
         courseId,
         type,
         ...(courseCohortId ? { courseCohortId } : {}),
+        ...(ideTutorial ? { ideTutorial: true } : {}),
         ...(language ? { language } : {}),
         ...(selectedFrontend && selectedFrontend !== 'NONE'
           ? { frontendKind: selectedFrontend }
@@ -527,6 +539,15 @@ export class ChallengeAuthoringService {
       },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
+      // The call is idempotent, so a dependency that was briefly unavailable (503) or slow (504) is asked once more
+      // before the professor sees "the challenge was created but its content was not prepared".
+      retry({
+        count: 1,
+        delay: (error: unknown) =>
+          error instanceof WriteHttpError && ENSURE_RETRY_STATUSES.has(error.status)
+            ? timer(ENSURE_RETRY_DELAY_MS)
+            : throwError(() => error),
+      }),
       tap(created => {
         this.provisioningHintState.set(
           created.provisioningStatus

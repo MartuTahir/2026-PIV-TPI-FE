@@ -6,6 +6,7 @@ import {
   needsDefinition,
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
+  REPORT_EXPORT_TYPES,
   ReportExportJob,
   reportExportFileName,
   reportExportFileStamp,
@@ -31,6 +32,14 @@ function job(overrides: Partial<ReportExportJob>): ReportExportJob {
 }
 
 describe('report-export.models', () => {
+  it('includes every offered type and the organization report without enabling AI exports', () => {
+    for (const option of REPORT_EXPORT_OPTIONS) {
+      expect(REPORT_EXPORT_TYPES).toContain(option.type);
+    }
+    expect(REPORT_EXPORT_TYPES).toContain('ORGANIZATION_SUMMARY');
+    expect(REPORT_EXPORT_TYPES).not.toContain('AI_CONSUMPTION_METRICS');
+  });
+
   it('requires a course for the cohort, teacher panel and students at risk reports only', () => {
     expect(requiresCourse('COHORT_SUMMARY')).toBe(true);
     expect(requiresCourse('TEACHER_PANEL')).toBe(true);

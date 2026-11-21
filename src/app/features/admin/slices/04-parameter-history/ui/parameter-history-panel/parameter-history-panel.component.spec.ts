@@ -86,12 +86,22 @@ describe('ParameterHistoryPanelComponent', () => {
     return button!;
   }
 
-  it('renders a drawer titled with the parameter key and the versions listed', async () => {
+  it('renders a drawer titled with the parameter key when it has no name, and the versions listed', async () => {
     await create();
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(title()).toBe('Historial de PAR-01');
+    expect(title()).toBe('Historial de «PAR-01»');
     expect(host.querySelectorAll('app-parameter-history-list generic-badge').length).toBe(2);
+  });
+
+  it('titles the drawer with the name the catalog declares, never with a technical key', async () => {
+    await create();
+    setInputs({
+      parameterKey: 't08.coin_grants.max_amount',
+      parameterName: 'Tope de monedas por ajuste',
+    });
+
+    expect(title()).toBe('Historial de «Tope de monedas por ajuste»');
   });
 
   it('counts the versions in the subtitle', async () => {

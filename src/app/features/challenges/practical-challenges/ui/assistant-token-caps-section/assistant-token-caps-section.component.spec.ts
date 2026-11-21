@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AssistantTokenCapsRequest } from '../../data-access/assistant-token-caps.models';
 
 import { AssistantTokenCapsSectionComponent } from './assistant-token-caps-section.component';
@@ -77,5 +78,51 @@ describe('AssistantTokenCapsSectionComponent', () => {
     expect(component.canSave()).toBe(true);
     section.submit(new Event('submit'));
     expect(emitted[0].assistedMaxTokens).toBeNull();
+  });
+});
+
+describe('AssistantTokenCapsSectionComponent states', () => {
+  function render(inputs: Record<string, unknown>): HTMLElement {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(AssistantTokenCapsSectionComponent);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('tellsThatTheCapAppliesToAnyKeyThatPaysTheTurn', () => {
+    const host = render({ caps: undefined });
+
+    expect(host.querySelector('.context-note')?.textContent).toContain(
+      'cualquier key que pague el turno',
+    );
+  });
+
+  it('explainsA403WithoutOfferingARetry', () => {
+    const host = render({ loadFailed: true, loadStatus: 403 });
+
+    expect(host.querySelector('.load-forbidden')?.textContent).toContain(
+      'No tenés permiso para ver los topes de este desafío',
+    );
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('form')).toBeNull();
+  });
+
+  it('explainsA404WithoutOfferingARetry', () => {
+    const host = render({ loadFailed: true, loadStatus: 404 });
+
+    expect(host.querySelector('.load-not-found')?.textContent).toContain(
+      'No encontramos los topes de este desafío',
+    );
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('keepsTheRetryForAnyOtherFailure', () => {
+    const host = render({ loadFailed: true, loadStatus: 503 });
+
+    expect(host.querySelector('.load-forbidden')).toBeNull();
+    expect(host.querySelector('button')?.textContent).toContain('Reintentar');
   });
 });

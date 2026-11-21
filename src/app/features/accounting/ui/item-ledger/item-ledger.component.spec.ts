@@ -52,6 +52,22 @@ describe('ItemLedgerComponent', () => {
     expect(href).toBe('/accounting/movements?course=c%201&resource=items');
   });
 
+  it('hides "Ver más" when there is no movement to see', async () => {
+    fixture.componentRef.setInput('entries', []);
+    await fixture.whenStable();
+    expect(host().querySelector('.empty')).not.toBeNull();
+    expect(host().querySelector('.see-more')).toBeNull();
+  });
+
+  it('keeps the way back to the challenge in "Ver más"', async () => {
+    fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
+    await fixture.whenStable();
+    const href = host().querySelector('.see-more')?.getAttribute('href');
+    expect(href).toBe(
+      '/accounting/movements?course=c%201&resource=items&returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
+    );
+  });
+
   it('leaves out the amount of a type it does not know', async () => {
     fixture.componentRef.setInput('entries', [{ ...PURCHASE, purchase: false, amount: null }]);
     await fixture.whenStable();

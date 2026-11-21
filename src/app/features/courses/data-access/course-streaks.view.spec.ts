@@ -1,6 +1,5 @@
 import {
   courseStreakBlocks,
-  isIanaTimezone,
   STREAK_FIELDS,
   STREAK_GROUPS,
   streakSettingsDraft,
@@ -29,13 +28,33 @@ describe('streak settings mapper and validation', () => {
     expect(streakSettingsPayload(draft)).toBeNull();
   });
 
-  it('validates IANA zones without accepting arbitrary names or numeric offsets', () => {
-    for (const zone of ['America/Argentina/Cordoba', 'Europe/Madrid', 'UTC'])
-      expect(isIanaTimezone(zone)).toBe(true);
-    for (const zone of ['', 'Invalid/Zone', '+03:00']) expect(isIanaTimezone(zone)).toBe(false);
+  it('always sends the zone of the platform, whatever zone the cohort had saved', () => {
+    const saved = { ...streakSettingsFixture(), timezone: 'Europe/Madrid' };
+    const draft = streakSettingsDraft(saved);
+    expect(draft).toEqual(streakSettingsDraft(streakSettingsFixture()));
+    expect(streakSettingsPayload(draft)?.timezone).toBe('America/Argentina/Buenos_Aires');
+  });
+
+  it('caps bonuses and boost percentages, also in a disabled group', () => {
     const draft = streakSettingsDraft(streakSettingsFixture());
-    draft.timezone = 'Invalid/Zone';
-    expect(streakSettingsErrors(draft)['timezone']).toBeTruthy();
+    draft.groups.dailyGoal.values.bonusXp = '10000001';
+    draft.groups.dailyStreak.values.bonusCoins = '99999999999999999999';
+    draft.groups.dailyStreak.values.boostStepPercent = '1001';
+    draft.groups.challengeStreak.values.boostMaxPercent = '99999999999999999999';
+    expect(streakSettingsErrors(draft)).toEqual({
+      'dailyGoal.bonusXp': 'courses.streaks.validation.maximumReward',
+      'dailyStreak.bonusCoins': 'courses.streaks.validation.maximumReward',
+      'dailyStreak.boostStepPercent': 'courses.streaks.validation.maximumPercent',
+      'challengeStreak.boostMaxPercent': 'courses.streaks.validation.maximumPercent',
+    });
+    expect(streakSettingsPayload(draft)).toBeNull();
+
+    draft.groups.dailyGoal.values.bonusXp = '10000000';
+    draft.groups.dailyStreak.values.bonusCoins = '10000000';
+    draft.groups.dailyStreak.values.boostStepPercent = '1000';
+    draft.groups.challengeStreak.values.boostMaxPercent = '1000';
+    expect(streakSettingsErrors(draft)).toEqual({});
+    expect(streakSettingsPayload(draft)?.dailyGoal.bonusXp).toBe(10_000_000);
   });
 
   for (const group of STREAK_GROUPS) {

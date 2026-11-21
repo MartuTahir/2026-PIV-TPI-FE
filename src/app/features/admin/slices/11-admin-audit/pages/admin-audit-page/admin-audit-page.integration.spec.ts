@@ -9,6 +9,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { environment } from '../../../../../../../environments/environment';
@@ -58,6 +63,17 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            names: signal<ReadonlyMap<string, string>>(new Map([['cohort-1', 'Test course']])),
+            ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
+          },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -74,6 +90,25 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
 
   afterEach(() => {
     httpTesting.verify();
+  });
+
+  it('course_selectionAllAndReset_sendTheCourseParameterOnlyWhenSelected', () => {
+    expect(answerAudit().request.params.has('courseId')).toBe(false);
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent));
+    expect(picker).not.toBeNull();
+    const control = picker.componentInstance as CoursePickerComponent;
+    control.valueChange.emit('cohort-1');
+    fixture.detectChanges();
+    expect(answerAudit().request.params.getAll('courseId')).toEqual(['cohort-1']);
+    control.valueChange.emit('');
+    fixture.detectChanges();
+    expect(answerAudit().request.params.has('courseId')).toBe(false);
+    control.valueChange.emit('cohort-1');
+    fixture.detectChanges();
+    answerAudit();
+    filters.clear();
+    fixture.detectChanges();
+    expect(answerAudit().request.params.has('courseId')).toBe(false);
   });
 
   it('firstLoad_noTheme_sendsNoEventTypeFilter', () => {
@@ -100,6 +135,26 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(request.request.params.has('to')).toBe(false);
     expect(days).toBeGreaterThan(7);
     expect(days).toBeLessThan(8);
+  });
+
+  it('resourceTypes_selected_sendsOneCommaSeparatedParameterAndResetRemovesIt', () => {
+    answerAudit();
+    filters.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    fixture.detectChanges();
+    const selected = answerAudit();
+    expect(selected.request.params.getAll('entityType')).toEqual([
+      'GLOBAL_PARAMETER,SYSTEM_SETTING',
+    ]);
+    filters.clear();
+    fixture.detectChanges();
+    expect(answerAudit().request.params.has('entityType')).toBe(false);
+  });
+
+  it('themeOnly_system_sendsTheSystemSettingEvent', () => {
+    answerAudit();
+    filters.setEntity('system');
+    fixture.detectChanges();
+    expect(answerAudit().request.params.get('eventType')).toBe('SYSTEM_SETTING_CHANGED');
   });
 
   it('themeOnly_parameters_sendsEveryEventTypeOfTheGroupInOneParameter', () => {
@@ -144,7 +199,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
 
     // THEN: no theme sends a type that GET /backoffice/audit can only answer with an empty page
     expect(request.request.params.get('eventType')).toBe(
-      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
+      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED,PARAMETER_DELETED',
     );
   });
 

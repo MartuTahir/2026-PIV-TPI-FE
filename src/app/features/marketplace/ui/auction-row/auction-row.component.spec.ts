@@ -171,7 +171,9 @@ describe('AuctionRowComponent', () => {
     ],
     ['DRAFT', {}, 'Sin programar'],
     ['CANCELLED', {}, 'Cancelada'],
-    ['CLOSED', {}, `Cerró el ${localText('2026-10-21T18:00:00')}`],
+    ['CLOSED', { endsAt: '2026-10-18T18:00:00' }, `Cerró el ${localText('2026-10-18T18:00:00')}`],
+    // Closed while its planned end is still ahead: tpi-market sends no real closing moment.
+    ['CLOSED', {}, 'Cerrada antes de tiempo'],
   ] as const)('says when a %s auction opens or ended', async (status, extra, when) => {
     const root = await render({ status, ...extra });
 
@@ -205,5 +207,14 @@ describe('AuctionRowComponent', () => {
     );
     fixture.detectChanges();
     expect(ended.querySelector('article')?.classList).not.toContain('is-inactive');
+  });
+
+  it('tints its best bid and its status only for changes of its own auction', async () => {
+    const root = await render();
+    fixture.componentRef.setInput('flash', new Set(['a1:bid', 'a1:status', 'other:bid']));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.bid')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.meta')?.getAttribute('data-flash')).toBe('true');
   });
 });

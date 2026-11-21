@@ -125,6 +125,8 @@ export interface LearningMapUnit {
   readonly accent: RegionAccent;
   /** Every node of the unit in display order; the region's view decides which ones get a card. */
   readonly nodes: readonly LearningMapNode[];
+  /** Count of learning objectives, excluding system boundaries and recovery utilities. */
+  readonly countableNodeCount?: number;
   readonly parentId?: string | null;
   readonly depth?: number;
 }
@@ -909,7 +911,11 @@ export class LearningMapCanvasComponent {
         decorations: hidden,
       });
     }
-    for (const element of drag.elements) element.style.willChange = 'transform';
+    // The CSS transform transition would lag the section behind its ports and edges.
+    for (const element of drag.elements) {
+      element.style.willChange = 'transform';
+      element.style.transition = 'none';
+    }
   }
 
   private paintRegionPreview(drag: NonNullable<typeof this.regionMove>): void {
@@ -943,6 +949,9 @@ export class LearningMapCanvasComponent {
       element.style.transform = '';
       element.style.willChange = '';
     }
+    // Flush the reset before restoring the transition so the section does not animate back.
+    void this.viewport().nativeElement.offsetWidth;
+    for (const element of drag.elements) element.style.transition = '';
     for (const port of drag.ports.values()) port.removeAttribute('transform');
     const pending = restorePaths
       ? new Map(this.pendingPaths().map(item => [item.key, item.d]))
@@ -2513,6 +2522,7 @@ export class LearningMapCanvasComponent {
     const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4;
     if (!moved) return;
     if (this.nodeMoveElement) {
+      this.nodeMoveElement.style.transition = 'none';
       this.nodeMoveElement.style.transform = `translate(${(event.clientX - drag.x) / this.zoom()}px, ${(event.clientY - drag.y) / this.zoom()}px)`;
     }
     const point = this.toWorld(event.clientX, event.clientY);
@@ -2593,7 +2603,11 @@ export class LearningMapCanvasComponent {
   }
 
   private clearNodeMove(): void {
-    if (this.nodeMoveElement) this.nodeMoveElement.style.transform = '';
+    if (this.nodeMoveElement) {
+      this.nodeMoveElement.style.transform = '';
+      void this.nodeMoveElement.offsetWidth;
+      this.nodeMoveElement.style.transition = '';
+    }
     this.nodeMoveElement = null;
     this.moveHitCache = null;
     this.moveValidations.clear();

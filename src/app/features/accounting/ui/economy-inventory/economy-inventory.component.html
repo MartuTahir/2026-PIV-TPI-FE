@@ -11,6 +11,7 @@
     [capacity]="capacity"
     [rows]="suitcaseRows()"
     [saving]="saving()"
+    [idle]="nothingToEquip()"
     [status]="suitcaseStatus()"
     [canEnter]="canEnterSlot"
     (dropped)="dropOnSlot($event)"
@@ -54,6 +55,7 @@
       [courseId]="course().courseId"
       [loading]="ledgerLoading()"
       [error]="ledgerError()"
+      [returnTo]="returnTo()"
       (retry)="ledgerRetry.emit()"
     />
   }
@@ -124,6 +126,15 @@
             } @else {
               <generic-empty-state [description]="'accounting.inventory.noAvailable' | t">
                 <generic-icon icon name="bag" [size]="28" />
+                <a
+                  action
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  [routerLink]="['/courses', course().courseId, 'market']"
+                >
+                  {{ 'accounting.inventory.goToMarket' | t }}
+                </a>
               </generic-empty-state>
             }
           </div>

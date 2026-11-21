@@ -253,7 +253,9 @@ describe('NotificationChannelsComponent', () => {
       renderFailing();
 
       expect(notice()?.textContent).toContain('No pudimos leer tus preferencias de sonido');
-      const soundSwitch = Array.from(host().querySelectorAll('.sound-rows generic-switch input'));
+      const soundSwitch = Array.from(
+        host().querySelectorAll('.sound-control generic-switch input'),
+      );
       expect(soundSwitch.length).toBeGreaterThan(0);
       expect(soundSwitch.every(input => (input as HTMLInputElement).disabled)).toBe(true);
 

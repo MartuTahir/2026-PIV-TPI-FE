@@ -365,6 +365,53 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ name: 'Unit', sortOrder: 2, biome: 'SPACE' });
   });
 
+  it.each(['up', 'down'] as const)(
+    'moves a deep zone %s among siblings while preserving its metadata',
+    direction => {
+      const nested: BackendRoadmapResponse = {
+        ...ROADMAP,
+        sections: [
+          {
+            ...ROADMAP.sections[0],
+            subsections: [
+              {
+                id: 'outer',
+                name: 'Outer',
+                sortOrder: 1,
+                parentSectionId: 's-1',
+                nodes: [],
+                subsections: [
+                  { id: 'z-1', name: 'First', sortOrder: 1, parentSectionId: 'outer', nodes: [] },
+                  {
+                    id: 'z-2',
+                    name: 'Middle',
+                    sortOrder: 2,
+                    parentSectionId: 'outer',
+                    nodes: [],
+                    biome: 'SPACE',
+                    availableFrom: '2026-01-10T10:00:00Z',
+                  },
+                  { id: 'z-3', name: 'Last', sortOrder: 3, parentSectionId: 'outer', nodes: [] },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      httpService.get = <T>(): Observable<T> => of(wrap(nested) as T);
+
+      adapter.moveSection('c-1', 'z-2', direction).subscribe();
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/sections/z-2');
+      expect(httpService.lastBody).toEqual({
+        name: 'Middle',
+        sortOrder: direction === 'up' ? 1 : 3,
+        biome: 'SPACE',
+        availableFrom: '2026-01-10T10:00:00Z',
+      });
+    },
+  );
+
   it('keeps the availability window when moving a section, so the move does not reset it', () => {
     const twoSections: BackendRoadmapResponse = {
       ...ROADMAP,

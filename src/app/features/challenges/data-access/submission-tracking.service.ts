@@ -13,7 +13,8 @@ import { ChallengeVariant } from '../practical-challenges/data-access/challenge-
 import { variantsEndpoint } from '../practical-challenges/data-access/challenge-variants.service';
 import { EvidenceStudentService } from '../practical-challenges/evidence/data-access/evidence-student.service';
 import { paginateAll } from './paginate-all';
-import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
+import { ChallengesService } from './challenges.service';
+import { fetchAllCourseAttempts } from './course-attempts-pages';
 import {
   TrackingAttempt,
   TrackingChallenge,
@@ -30,6 +31,7 @@ import {
 export class SubmissionTrackingService {
   private readonly http = inject(HttpGenericService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly challengeLookup = inject(ChallengesService);
   private readonly challenges = '/engine-challenge/challenges';
 
   resource(context: () => TrackingContext | undefined): ResourceRef<TrackingSnapshot | undefined> {
@@ -45,10 +47,9 @@ export class SubmissionTrackingService {
    * reads stay out of the global toast.
    */
   load(context: TrackingContext): Observable<TrackingSnapshot> {
-    const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
     const cohortPath = '/course/course-cohorts/' + encodeURIComponent(context.cohortId);
     return forkJoin({
-      challenge: this.challengeHeader(challengePath),
+      challenge: this.challengeHeader(context.challengeId),
       cohort: this.http.get<CourseCohortDetail>(cohortPath, { context: skipErrorToast() }),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: paginateAll<RosterStudent>(
@@ -62,13 +63,7 @@ export class SubmissionTrackingService {
         .pipe(catchError(() => of(new Map<string, string>()))),
       students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
-          this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
-            switchMap(attempts =>
-              this.variantPool(context, attempts).pipe(
-                map(variantPool => ({ enrollments, attempts, variantPool })),
-              ),
-            ),
-          ),
+          this.attemptsWithPool(context, enrollments).pipe(map(read => ({ enrollments, ...read }))),
         ),
       ),
     }).pipe(
@@ -85,33 +80,52 @@ export class SubmissionTrackingService {
   }
 
   /**
-   * Header data of the tracked challenge. The identity lookup never carries the
-   * title, so it is read from the owned version history; a professor who is not
-   * the author cannot read that history, the header degrades to no title and the
-   * refusal stays out of the global toast, since this screen already absorbs it.
+   * Reads only the attempts of a loaded tracking again, for a background refresh: a new delivery
+   * or a correction changes the attempts, not the challenge, the cohort or its students. Quiet like
+   * {@link load}; the caller keeps what is on screen when it fails.
+   *
+   * @param snapshot the tracking on screen
+   * @returns the same tracking with its attempts and variant pool read again
    */
-  private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
-    return forkJoin({
-      catalog: this.http.get<ChallengeCatalog>(challengePath, { context: skipErrorToast() }),
-      versions: this.http
-        .get<ChallengeVersion[]>(challengePath + '/versiones', {
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-        })
-        .pipe(catchError(() => of(null))),
-    }).pipe(
-      map(({ catalog, versions }) => ({
-        id: catalog.id,
-        title: versions?.[0]?.title ?? null,
-        currentVersion: catalog.currentVersion,
-        type: catalog.type,
-      })),
+  refreshAttempts(snapshot: TrackingSnapshot): Observable<TrackingSnapshot> {
+    return this.attemptsWithPool(snapshot.context, snapshot.enrollments).pipe(
+      map(read => ({ ...snapshot, ...read })),
+    );
+  }
+
+  /** The attempts of the cohort's students and, when some ran on a variant, the variant pool. */
+  private attemptsWithPool(
+    context: TrackingContext,
+    enrollments: EnrollmentResponse[],
+  ): Observable<Pick<TrackingSnapshot, 'attempts' | 'variantPool'>> {
+    return this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
+      switchMap(attempts =>
+        this.variantPool(context, attempts).pipe(map(variantPool => ({ attempts, variantPool }))),
+      ),
     );
   }
 
   /**
-   * Every attempt of the challenge in the cohort in one request, instead of one per student:
-   * Motor filters by cohort and challenge on the server and names the student of each attempt.
-   * Only students that may own attempts in the cohort are kept, as with the per-student reads.
+   * Header data of the tracked challenge, from Motor's summary: one request that names the
+   * challenge for any professor of the organization, author or not.
+   */
+  private challengeHeader(challengeId: string): Observable<TrackingChallenge> {
+    return this.challengeLookup
+      .getChallengeSummary(challengeId, { context: skipErrorToast() })
+      .pipe(
+        map(summary => ({
+          id: summary.challengeId,
+          title: summary.title?.trim() || null,
+          currentVersion: summary.currentVersion ?? null,
+          type: summary.type,
+        })),
+      );
+  }
+
+  /**
+   * Every attempt of the challenge in the cohort, instead of one read per student: Motor filters
+   * by cohort and challenge on the server and names the student of each attempt. Every page is
+   * read. Only students that may own attempts in the cohort are kept.
    */
   private attempts(context: TrackingContext, studentIds: string[]): Observable<TrackingAttempt[]> {
     const endpoint = courseAttemptsEndpoint(context.cohortId, context.challengeId);
@@ -119,7 +133,12 @@ export class SubmissionTrackingService {
     if (!students.size) {
       return of([]);
     }
-    return this.http.get<CourseAttemptItem[]>(endpoint, { context: skipErrorToast() }).pipe(
+    return fetchAllCourseAttempts<CourseAttemptItem>(
+      this.http,
+      endpoint,
+      {},
+      skipErrorToast(),
+    ).pipe(
       map(items =>
         items
           .filter(item => students.has(item.studentId))
