@@ -314,3 +314,50 @@ public class Outer
     ]);
   });
 });
+
+describe('testTreeFromFiles with C# component tests', () => {
+  const students = (namespace: string): string => `namespace ${namespace};
+[TestClass]
+public class StudentsTests
+{
+    [TestMethod] public void ListsStudents() {}
+    [TestMethod] public void CreatesStudent() {}
+}`;
+
+  it('lists a C# class under a component beside a Vitest one, with the Java dialect', () => {
+    const tree = testTreeFromFiles([
+      { path: 'tests/components/api/hidden/StudentsTests.cs', content: students('Api.Hidden') },
+      {
+        path: 'tests/components/web/greeting.test.ts',
+        content: "it('greets', () => {});",
+      },
+    ]);
+
+    expect(tree).toEqual([
+      {
+        name: 'Api.Hidden.StudentsTests',
+        methods: ['ListsStudents', 'CreatesStudent'],
+        component: 'api',
+        selectorKind: 'java',
+      },
+      {
+        name: 'greeting.test.ts',
+        methods: ['greets'],
+        component: 'web',
+        selectorKind: 'vitest',
+      },
+    ]);
+  });
+
+  it('keeps the same C# class name once per component', () => {
+    const tree = testTreeFromFiles([
+      { path: 'tests/components/api/hidden/StudentsTests.cs', content: students('Same') },
+      { path: 'tests/components/api2/StudentsTests.cs', content: students('Same') },
+    ]);
+
+    expect(tree.map(item => [item.component, item.name])).toEqual([
+      ['api', 'Same.StudentsTests'],
+      ['api2', 'Same.StudentsTests'],
+    ]);
+  });
+});

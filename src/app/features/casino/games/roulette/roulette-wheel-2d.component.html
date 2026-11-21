@@ -1,0 +1,70 @@
+<div class="wheel-2d-stage">
+  <div class="wheel-2d-shell" aria-hidden="true">
+    <div class="wheel-pointer"></div>
+
+    <svg
+      class="wheel-svg"
+      [class.is-spinning]="spinning()"
+      [style.transform]="rotorTransform()"
+      viewBox="0 0 320 320"
+    >
+      <circle class="bowl-outer" cx="160" cy="160" r="156" />
+      <circle class="bowl-trim" cx="160" cy="160" r="149" />
+
+      @for (pocket of pockets; track pocket.number) {
+        <g
+          class="pocket-slice"
+          [class.pocket-green]="pocket.color === 'GREEN'"
+          [class.pocket-red]="pocket.color === 'RED'"
+          [class.pocket-black]="pocket.color === 'BLACK'"
+          [class.pocket-winner]="!spinning() && winningNumber() === pocket.number"
+        >
+          <path [attr.d]="pocket.path" />
+          <text
+            class="pocket-num"
+            [attr.x]="pocket.textX"
+            [attr.y]="pocket.textY"
+            [attr.transform]="
+              'rotate(' + pocket.textRotation + ' ' + pocket.textX + ' ' + pocket.textY + ')'
+            "
+          >
+            {{ pocket.number }}
+          </text>
+        </g>
+      }
+
+      <circle class="inner-cone" cx="160" cy="160" r="90" />
+      <circle class="turret-ring" cx="160" cy="160" r="46" />
+      <line class="turret-arm" x1="126" y1="160" x2="194" y2="160" />
+      <line class="turret-arm" x1="160" y1="126" x2="160" y2="194" />
+      <circle class="turret-cap" cx="160" cy="160" r="12" />
+    </svg>
+
+    <div class="ball-orbit" [class.is-spinning]="spinning()">
+      <span class="wheel-ball"></span>
+    </div>
+  </div>
+
+  <div class="wheel-2d-readout">
+    @if (spinning()) {
+      <span class="readout-spinning">{{ 'casino.roulette.wheel.spinning' | t }}</span>
+    } @else if (winningNumber() !== null) {
+      <div class="readout-result">
+        <span
+          class="result-pill tpi-num"
+          [class.is-green]="winningColor() === 'GREEN'"
+          [class.is-red]="winningColor() === 'RED'"
+          [class.is-black]="winningColor() === 'BLACK'"
+        >
+          {{ winningNumber() }}
+        </span>
+        <generic-badge size="sm" [tone]="winningBadgeTone()">
+          {{ winningColorKey() | t }}
+        </generic-badge>
+      </div>
+    } @else {
+      <span class="readout-idle">{{ 'casino.3d.roulettePlaceBets' | t }}</span>
+    }
+    <p class="fallback-note">{{ 'casino.3d.fallbackNotice' | t }}</p>
+  </div>
+</div>

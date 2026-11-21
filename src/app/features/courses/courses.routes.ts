@@ -1249,6 +1249,22 @@ export const COURSES_ROUTES: Routes = [
           },
         ],
       },
+      // What the course offers to the students' own keys: the same panel as the Backoffice, for
+      // the providers and models the organization enabled.
+      {
+        path: 'ai-consumption/student-keys',
+        title: titleOf('courses.routes.studentKeys.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component').then(
+            m => m.CohortAiStudentKeysPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.studentKeys.title',
+          description: 'courses.routes.studentKeys.description',
+          section: 'student-keys',
+        },
+      },
       {
         path: 'ai-consumption/credits/students/:studentId',
         title: titleOf('courseAiCredits.studentTitle'),

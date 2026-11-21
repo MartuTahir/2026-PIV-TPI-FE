@@ -14,6 +14,7 @@ import {
   NotebookProfile,
   NotebookProfileInput,
   NotebookSource,
+  NotebookSourceText,
   NotebookSources,
 } from './notebook.models';
 
@@ -174,6 +175,14 @@ export class NotebookService {
     );
   }
 
+  /** Reads the text taken from an own source, page by page, to show it read-only. */
+  sourceText(cohortId: string, sourceId: string): Observable<NotebookSourceText> {
+    return this.http.get<NotebookSourceText>(
+      `${notebookPath(cohortId)}/sources/${encodeURIComponent(sourceId)}/text`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
   /** Replaces an own note; a new text or format sends it to be read again. */
   updateNote(
     cohortId: string,
@@ -247,7 +256,7 @@ export class NotebookService {
     );
   }
 
-  /** The conversations besides the default one, most recent first; idle while there is no cohort. */
+  /** Every conversation of the student, most recent first; idle while there is no cohort. */
   conversations(
     cohortId: () => string | undefined,
   ): HttpResourceRef<readonly NotebookConversation[] | undefined> {
@@ -286,6 +295,23 @@ export class NotebookService {
   }
 
   /** Deletes a conversation with its messages. */
+  /** Pins a conversation so it shows first in the history; pinning it again changes nothing. */
+  pinConversation(cohortId: string, conversationId: string): Observable<NotebookConversation> {
+    return this.http.put<NotebookConversation, Record<string, never>>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}/pin`,
+      {},
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Takes a conversation out of the pinned ones. */
+  unpinConversation(cohortId: string, conversationId: string): Observable<NotebookConversation> {
+    return this.http.delete<NotebookConversation>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}/pin`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
   removeConversation(cohortId: string, conversationId: string): Observable<void> {
     return this.http.delete<void>(
       `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,

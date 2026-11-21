@@ -13,15 +13,10 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Subscription } from 'rxjs';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericDrawer,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -51,7 +46,6 @@ import {
   validateGenerationForm,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
-import { generatorUrl } from '../../data-access/course-bank';
 
 /** Where the dialog is: asking, following the flow, or telling it failed. */
 type DialogPhase = 'form' | 'running' | 'failed';
@@ -75,27 +69,44 @@ interface StepLine {
   selector: 'app-ai-quiz-dialog',
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericSkeleton,
     GenerationRequestFormComponent,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './ai-quiz-dialog.component.css',
   template: `
-    <generic-drawer
-      [(open)]="open"
-      side="right"
-      size="xl"
-      [title]="'theoretical.aiQuiz.title' | t"
-      [subtitle]="'theoretical.aiQuiz.subtitle' | t"
-      [closeLabel]="'theoretical.aiQuiz.close' | t"
-      [dismissable]="phase() !== 'running'"
-      (closed)="onClosed()"
-    >
+    @if (embedded()) {
+      <!-- Inside the «Agregar preguntas» panel of the wizard: the same content, without a drawer of its own. -->
+      <div class="embedded">
+        <ng-container [ngTemplateOutlet]="body" />
+        @if (phase() !== 'form') {
+          <div class="footer"><ng-container [ngTemplateOutlet]="footerButtons" /></div>
+        }
+      </div>
+    } @else {
+      <generic-drawer
+        [(open)]="open"
+        side="right"
+        size="xl"
+        [title]="'theoretical.aiQuiz.title' | t"
+        [subtitle]="'theoretical.aiQuiz.subtitle' | t"
+        [closeLabel]="'theoretical.aiQuiz.close' | t"
+        [dismissable]="phase() !== 'running'"
+        (closed)="onClosed()"
+      >
+        <ng-container [ngTemplateOutlet]="body" />
+        <!-- One root, so the drawer can project it into its footer. -->
+        @if (phase() !== 'form') {
+          <div footer class="footer"><ng-container [ngTemplateOutlet]="footerButtons" /></div>
+        }
+      </generic-drawer>
+    }
+    <ng-template #body>
       @switch (phase()) {
         @case ('running') {
           <ol class="steps" [attr.aria-label]="'theoretical.aiQuiz.progressLabel' | t">
@@ -151,54 +162,39 @@ interface StepLine {
             <app-generation-request-form
               [(value)]="form"
               [material]="documents()"
+              [collapsibleSections]="embedded()"
               [errors]="visibleErrors()"
               (submitted)="submit()"
             />
           }
-          <!-- Another tab: leaving this page would lose the quiz being composed. -->
-          <a
-            class="history-link"
-            genericButton
-            variant="link"
-            size="sm"
-            [href]="historyUrl()"
-            target="_blank"
-            rel="noopener"
-          >
-            {{ 'theoretical.aiQuiz.historyLink' | t }}
-            <span class="tpi-sr-only">{{ 'theoretical.aiQuiz.historyLinkNewTab' | t }}</span>
-          </a>
         }
       }
-      <!-- Each branch has one root, so the drawer can project it into its footer. -->
+    </ng-template>
+    <ng-template #footerButtons>
       @if (phase() === 'running') {
-        <div footer class="footer">
-          <generic-button variant="secondary" (click)="cancel()">
-            {{ 'theoretical.aiQuiz.cancel' | t }}
+        <generic-button variant="secondary" (click)="cancel()">
+          {{ 'theoretical.aiQuiz.cancel' | t }}
+        </generic-button>
+      } @else {
+        @if (failure()?.reviewRequestId; as requestId) {
+          <generic-button variant="secondary" (click)="reviewDraft.emit(requestId)">
+            {{ 'theoretical.aiQuiz.reviewDraft' | t }}
           </generic-button>
-        </div>
-      } @else if (phase() === 'failed') {
-        <div footer class="footer">
-          @if (failure()?.reviewRequestId; as requestId) {
-            <generic-button variant="secondary" (click)="reviewDraft.emit(requestId)">
-              {{ 'theoretical.aiQuiz.reviewDraft' | t }}
-            </generic-button>
-          }
-          @if (autoGenerate()) {
-            <generic-button variant="secondary" (click)="retryAuto()">
-              {{ 'theoretical.aiQuiz.autoRetry' | t }}
-            </generic-button>
-            <generic-button variant="primary" (click)="closeAuto()">
-              {{ 'theoretical.aiQuiz.close' | t }}
-            </generic-button>
-          } @else {
-            <generic-button variant="primary" (click)="backToForm()">
-              {{ 'theoretical.aiQuiz.back' | t }}
-            </generic-button>
-          }
-        </div>
+        }
+        @if (autoGenerate()) {
+          <generic-button variant="secondary" (click)="retryAuto()">
+            {{ 'theoretical.aiQuiz.autoRetry' | t }}
+          </generic-button>
+          <generic-button variant="primary" (click)="closeAuto()">
+            {{ 'theoretical.aiQuiz.close' | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="primary" (click)="backToForm()">
+            {{ 'theoretical.aiQuiz.back' | t }}
+          </generic-button>
+        }
       }
-    </generic-drawer>
+    </ng-template>
   `,
 })
 export class AiQuizDialogComponent {
@@ -221,6 +217,12 @@ export class AiQuizDialogComponent {
   /** Whether the dialog is open. */
   readonly open = model(false);
 
+  /**
+   * Shown inside a panel of the host (the «Agregar preguntas» panel of the wizard) instead of in a
+   * drawer of its own. The host keeps it open while it is on screen.
+   */
+  readonly embedded = input(false);
+
   /** Backoff between automatic retries, in ms. Empty keeps the manual retry only. */
   readonly retryDelaysMs = input<readonly number[]>([]);
 
@@ -241,9 +243,6 @@ export class AiQuizDialogComponent {
 
   /** The professor wants to review the draft by hand, from the failure message. */
   readonly reviewDraft = output<string>();
-
-  /** The "Tus pedidos" tab of the generator of this course, where every request can be followed. */
-  protected readonly historyUrl = computed(() => generatorUrl(this.cohortId(), 'history'));
 
   /** The material is read only while the dialog is open. */
   protected readonly material = this.generator.materialResource(() =>

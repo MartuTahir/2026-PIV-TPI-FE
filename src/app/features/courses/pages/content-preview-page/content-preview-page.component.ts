@@ -33,11 +33,43 @@ import {
   videoEmbedUrlOf,
   type ContentPreview,
 } from '../../data-access/content-preview';
-import { CourseContent } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  extensionOf,
+  formatFileSize,
+} from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewComponent } from '../../ui/content-preview/content-preview.component';
 import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
 import { contentDetails } from '../../ui/section-resource-list/section-resource-list.component';
+
+/** Dictionary key of the kind of a file, by its extension. */
+function fileKindKey(fileName: string | null): string {
+  switch (extensionOf(fileName ?? '')) {
+    case 'pdf':
+      return 'courses.preview.kindPdf';
+    case 'doc':
+    case 'docx':
+      return 'courses.preview.kindWord';
+    case 'xls':
+    case 'xlsx':
+      return 'courses.preview.kindExcel';
+    case 'ppt':
+    case 'pptx':
+      return 'courses.preview.kindPowerpoint';
+    case 'csv':
+      return 'courses.preview.kindCsv';
+    case 'txt':
+      return 'courses.preview.kindText';
+    case 'png':
+    case 'jpg':
+    case 'jpeg':
+    case 'webp':
+      return 'courses.preview.kindImage';
+    default:
+      return 'courses.preview.kindFile';
+  }
+}
 
 /** Action on the file in flight, so its button is disabled while the signed URL arrives. */
 type FileAction = 'open' | 'download';
@@ -77,7 +109,7 @@ type FileAction = 'open' | 'download';
         <header class="page-header">
           <div class="page-heading">
             <h1>{{ file.title }}</h1>
-            <p class="page-details">{{ details() }}</p>
+            <p class="page-details" [attr.title]="file.fileName">{{ details() }}</p>
           </div>
           <div class="page-actions">
             <app-mark-content-read
@@ -215,6 +247,13 @@ export class ContentPreviewPageComponent {
     this.i18n.lang();
     const content = this.content();
     if (!content) return '';
+    if (content.type === 'FILE' && content.size !== null) {
+      // The kind and the size, as the design reads it: «PDF · 2,4 MB». The name is the title.
+      return this.i18n.t('courses.preview.fileDetails', {
+        kind: this.i18n.t(fileKindKey(content.fileName)),
+        size: formatFileSize(content.size).replace(',0 ', ' '),
+      });
+    }
     const details = contentDetails(this.i18n, content);
     return content.fileName ? `${content.fileName} · ${details}` : details;
   });

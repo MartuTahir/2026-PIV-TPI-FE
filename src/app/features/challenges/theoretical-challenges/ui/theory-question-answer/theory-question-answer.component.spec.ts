@@ -55,6 +55,16 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(el.textContent).not.toContain('```');
   });
 
+  it('hugs its content by default and only stretches when the page asks for it', () => {
+    const { fixture } = render({});
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList).not.toContain('fill-height');
+
+    fixture.componentRef.setInput('fillHeight', true);
+    fixture.detectChanges();
+    expect(host.classList).toContain('fill-height');
+  });
+
   describe('with the key revealed (the review of the arcade)', () => {
     it('marks the right option of a single choice and the wrong one the student picked', () => {
       const { fixture } = render({

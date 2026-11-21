@@ -126,6 +126,15 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
+      // 10-llm-models: the organization's switch, providers and catalog of student keys.
+      {
+        path: 'llm/student-keys',
+        canMatch: [permissionGuard('viewAiModels')],
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/student-keys-page/student-keys-page.component').then(
+            m => m.StudentKeysPageComponent,
+          ),
+      },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
       // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
       // golden set) when it changed and starts the run with the chosen model as `deployment_id`;

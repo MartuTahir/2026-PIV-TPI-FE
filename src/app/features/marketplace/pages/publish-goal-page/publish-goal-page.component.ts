@@ -10,14 +10,9 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericConfirmModal,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -56,7 +51,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     HelpHintComponent,
     GenericButton,
     GenericCallout,
-    GenericSkeleton,
+    FormSkeletonComponent,
     GenericConfirmModal,
     GenericTitle,
     BackLinkComponent,
@@ -69,22 +64,26 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="editor-page">
-        <div class="head-block">
-          <header>
-            <app-back-link
-              [to]="link(courseId(), 'goals')"
-              [label]="'marketplace.professor.goals.backToSection' | t"
-            />
-            <div class="title-with-hint">
-              <generic-title [level]="1">
-                {{ 'marketplace.goals.manage.createTitle' | t }}
-              </generic-title>
-              <app-help-hint [topic]="helpTopics.manageGoals" />
-            </div>
-            <p class="subtitle">{{ subtitle() }}</p>
-          </header>
-        </div>
+      <section class="editor-page" [class.is-embedded]="embedded()">
+        @if (embedded()) {
+          <p class="tpi-sr-only" tabindex="-1">{{ subtitle() }}</p>
+        } @else {
+          <div class="head-block">
+            <header>
+              <app-back-link
+                [to]="link(courseId(), 'goals')"
+                [label]="'marketplace.professor.goals.backToSection' | t"
+              />
+              <div class="title-with-hint">
+                <generic-title [level]="1">
+                  {{ 'marketplace.goals.manage.createTitle' | t }}
+                </generic-title>
+                <app-help-hint [topic]="helpTopics.manageGoals" />
+              </div>
+              <p class="subtitle">{{ subtitle() }}</p>
+            </header>
+          </div>
+        }
 
         @if (errorDetail(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.goals.manage.createFailedTitle' | t">
@@ -109,17 +108,16 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (!canMutate() || templates.isLoading()) {
-          <div class="loading" aria-busy="true">
-            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
-            <p class="tpi-sr-only" role="status">
-              {{
-                (canMutate()
-                  ? 'marketplace.goals.manage.loadingTemplates'
-                  : 'marketplace.manage.loadingCohort'
-                ) | t
-              }}
-            </p>
-          </div>
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="
+              (canMutate()
+                ? 'marketplace.goals.manage.loadingTemplates'
+                : 'marketplace.manage.loadingCohort'
+              ) | t
+            "
+          />
         } @else if (templatesError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
             <p>{{ message }}</p>
@@ -134,6 +132,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [rewardPicker]="rewardPicker"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
+            [layout]="embedded() ? 'single' : 'steps'"
             (saveDraft)="onSubmit({ request: $event, asDraft: true })"
             (publishGoal)="onSubmit({ request: $event, asDraft: false })"
             (cancelled)="goBack()"
@@ -170,6 +169,8 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
@@ -256,7 +257,9 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(this.link(this.courseId(), 'goals'));
+    void this.router.navigate(
+      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
+    );
   }
 
   onSubmit(event: { request: GoalCreateRequest | GoalUpdateRequest; asDraft: boolean }): void {
@@ -294,7 +297,9 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.leave.leaveAfterSave(this.link(this.courseId(), 'goals'));
+        this.leave.leaveAfterSave(
+          this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
+        );
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

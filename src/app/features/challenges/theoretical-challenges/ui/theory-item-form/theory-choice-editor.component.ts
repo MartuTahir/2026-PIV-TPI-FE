@@ -71,11 +71,6 @@ export class TheoryChoiceEditorComponent {
   readonly modeHelp = input.required<string>();
   /** With several correct answers, whether each right option earns its share. */
   readonly partial = input.required<boolean>();
-  /** Short label of the penalty checkbox. */
-  readonly penaltyLabel = input.required<string>();
-  /** What the penalty does, with an example, in the help beside the checkbox. */
-  readonly penaltyHelp = input.required<string>();
-  readonly penalty = input.required<boolean>();
   readonly usesWeights = input.required<boolean>();
   readonly multipleAnswers = input.required<boolean>();
   readonly positiveWeightsSum = input.required<number>();
@@ -88,7 +83,6 @@ export class TheoryChoiceEditorComponent {
   readonly errors = input.required<Readonly<Record<string, string>>>();
   readonly kindChanged = output<McKind>();
   readonly partialChanged = output<boolean>();
-  readonly penaltyChanged = output<boolean>();
   readonly splitWeights = output<void>();
   readonly correctToggled = output<number>();
   readonly optionChanged = output<{ index: number; value: string }>();

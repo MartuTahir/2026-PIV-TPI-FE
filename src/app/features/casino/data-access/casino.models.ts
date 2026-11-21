@@ -131,7 +131,9 @@ export interface CasinoRoomWrite {
   readonly config: CasinoGameConfig;
 }
 
-export interface CasinoRoomCreate extends CasinoRoomWrite {
+export interface CasinoRoomCreate extends Omit<CasinoRoomWrite, 'turnTimeoutSeconds'> {
+  /** Left out for a roulette, which has no turns: tpi-market copies the one of the template. */
+  readonly turnTimeoutSeconds?: number;
   readonly game: CasinoGame;
   readonly template: CasinoTemplateDifficulty;
 }

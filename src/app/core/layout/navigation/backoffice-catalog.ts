@@ -108,6 +108,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         match: '/admin/llm/golden-set',
         capability: 'viewAiCalibration',
       },
+      {
+        id: 'student-keys',
+        labelKey: `${NAV}.studentKeys`,
+        route: '/admin/llm/student-keys',
+        capability: 'viewAiModels',
+      },
     ],
   },
   {

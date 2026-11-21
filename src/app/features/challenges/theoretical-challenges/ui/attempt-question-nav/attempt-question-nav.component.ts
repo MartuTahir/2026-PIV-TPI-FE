@@ -174,14 +174,11 @@ export interface AttemptNavItem {
       color: var(--tpi-text-secondary);
     }
 
+    /* Where the student is: a blue outline on a light blue fill, not a solid block. */
     .cell.is-current {
       border-color: var(--tpi-primary);
-      background: var(--tpi-primary);
-      color: var(--tpi-surface);
-    }
-
-    .cell.is-current .answered-mark {
-      color: var(--tpi-surface);
+      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+      color: var(--tpi-primary);
     }
 
     /* Narrow screens: the squares go in one strip above the question. */

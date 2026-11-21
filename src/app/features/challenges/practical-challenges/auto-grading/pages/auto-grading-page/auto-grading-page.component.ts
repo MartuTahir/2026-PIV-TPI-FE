@@ -18,22 +18,25 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericDropdown,
   GenericEditView,
   GenericEmptyState,
+  GenericMenuItem,
   GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
-import { COMPOSITION_PATH } from '../../../data-access/component-add.wire';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
+import {
+  COMPOSITION_EVALUATION_PATH,
+  COMPOSITION_PATH,
+} from '../../../data-access/component-add.wire';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
@@ -48,6 +51,8 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { syncSuiteToComponent } from '../../data-access/suite-to-component';
+import { COMPONENT_TESTS_ROOT } from '../../data-access/test-tree/test-tree-from-files';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -70,9 +75,12 @@ import {
 import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
-/** Profile and limits of the form at the moment it was opened. */
+/** Unique id of each page's "Ejecución" heading, so the card can be labelled by it. */
+let nextPageId = 0;
+
 const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
 
+/** Profile and limits of the form at the moment it was opened. */
 interface LimitsSnapshot {
   readonly target: string;
   readonly profileId: string | null;
@@ -94,11 +102,11 @@ interface LimitsSnapshot {
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericDropdown,
     GenericEditView,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
-    HelpHintComponent,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
     OverlayFocusDirective,
@@ -115,7 +123,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
   readonly executionTarget = inject(ExecutionTargetStore);
   private readonly i18n = inject(I18nPort);
-  protected readonly help = AUTO_GRADING_HELP_TOPICS;
+  protected readonly titleId = `auto-grading-page-${nextPageId++}-title`;
 
   readonly challengeId = input<string | null>(null);
   readonly languageCode = input('JAVA');
@@ -217,6 +225,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
   });
   readonly yamlDrawerOpen = signal(false);
+  /** Entries of the ⋮ menu of the execution card; "Ver YAML y cambios" opens the YAML drawer. */
+  readonly executionMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'yaml', label: this.i18n.t('autoGrading.yamlPanel.open') }];
+  });
+
+  /**
+   * Runs the action picked in the ⋮ menu of the execution card.
+   * @param item picked menu item
+   */
+  onExecutionMenuSelect(item: GenericMenuItem): void {
+    if (item.id === 'yaml') {
+      this.yamlDrawerOpen.set(true);
+    }
+  }
+
   readonly selectedProfile = computed(
     () => this.store.profiles().find(p => p.id === this.store.selectedProfileId()) ?? null,
   );
@@ -266,6 +290,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   });
 
   private lastEmittedYaml: string | null = null;
+
+  /** Last text handed to the Sandbox validation, so a change of the map inputs alone revalidates once. */
+  private lastValidatedText: string | null = null;
+
+  /**
+   * The files the suite map is derived from: the evaluation and the hidden tests of the components.
+   * Compared by path and content, so editing any other file of the draft does not revalidate.
+   */
+  private readonly suiteMapInputs = computed(
+    () =>
+      this.testFiles().filter(
+        file =>
+          file.path === COMPOSITION_EVALUATION_PATH || file.path.startsWith(COMPONENT_TESTS_ROOT),
+      ),
+    { equal: sameFiles },
+  );
 
   /** True when the store is already loading this scope, or holds its loaded assignment. */
   /**
@@ -494,7 +534,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         previousYaml = yaml;
         // The text the tab opens with is validated too, so the Sandbox line is there from the start.
         if (yaml !== null) {
-          untracked(() => this.store.gradingYamlChanged(yaml));
+          untracked(() => this.validate(yaml));
         }
         return;
       }
@@ -510,8 +550,26 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
           });
         }
         // Read-only: the Sandbox validation of the current text never rewrites it (HU-8.3-T9).
-        untracked(() => this.store.gradingYamlChanged(yaml));
+        untracked(() => this.validate(yaml));
       }
+    });
+
+    // The suite map also depends on the hidden tests and the evaluation: moving a test or selecting
+    // another component without touching grading.yml must revalidate with the new map. Declared after
+    // the effect above, which already validates when the text and the files change together.
+    let suiteMapInputsSeen = false;
+    effect(() => {
+      this.suiteMapInputs();
+      if (!suiteMapInputsSeen) {
+        suiteMapInputsSeen = true;
+        return;
+      }
+      untracked(() => {
+        const yaml = this.gradingYaml();
+        if (yaml !== null && this.validatedText(yaml) !== this.lastValidatedText) {
+          this.validate(yaml);
+        }
+      });
     });
 
     effect(() => {
@@ -839,6 +897,27 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }
   }
 
+  /**
+   * The text the Sandbox validates: the file with the suite map the backend derives when it saves,
+   * so a composed challenge is judged as it will be stored (a Vitest suite of a frontend under a
+   * Java profile is read with its own syntax only when the map names it). Never rewrites the draft.
+   * @param yaml the current `grading.yml` text
+   * @returns the text to validate
+   */
+  /**
+   * Hands the text with its derived map to the Sandbox validation and remembers it.
+   * @param yaml the current `grading.yml` text
+   */
+  private validate(yaml: string | null): void {
+    const text = this.validatedText(yaml);
+    this.lastValidatedText = text;
+    this.store.gradingYamlChanged(text);
+  }
+
+  private validatedText(yaml: string | null): string | null {
+    return yaml === null ? null : syncSuiteToComponent(yaml, untracked(this.testFiles));
+  }
+
   private applyGradingYaml(yaml: string | null): void {
     this.store.applyGradingYaml(yaml);
     this.writtenSuites = suitesOf(this.store.cards(), this.store.retiredIds());
@@ -861,7 +940,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const current = this.gradingYaml();
     let compiled: string;
     if (current !== null && current.trim() !== '') {
-      compiled = patchCardsAndRetiredIds(current, cards, retiredIds);
+      // A composed challenge keeps its suite map in step with the cards: the Sandbox refuses a map
+      // that misses a new suite or names a removed one.
+      compiled = syncSuiteToComponent(
+        patchCardsAndRetiredIds(current, cards, retiredIds),
+        this.testFiles(),
+      );
     } else if (profileId) {
       compiled = compileGradingYaml({
         profileId,
@@ -924,6 +1008,13 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
  * @param retiredIds ids that cannot be reused
  * @returns a comparable text of what the file keeps of them
  */
+function sameFiles(left: readonly WorkspaceFileDto[], right: readonly WorkspaceFileDto[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every((file, i) => file.path === right[i].path && file.content === right[i].content)
+  );
+}
+
 function suitesOf(cards: readonly TestCard[], retiredIds: readonly string[]): string {
   return JSON.stringify([
     retiredIds,

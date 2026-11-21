@@ -31,7 +31,7 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
     TPipe,
   ],
   template: `
-    <section class="page" aria-labelledby="html-page-view-title">
+    <section class="page" [class.reading]="!interactive()" aria-labelledby="html-page-view-title">
       @if (cohortId(); as cohort) {
         <app-back-link
           [to]="['/courses', cohort, 'general']"
@@ -46,7 +46,7 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
         @if (isInteractive(current)) {
           <app-interactive-html-frame [document]="page.value()" [label]="current.title" />
         } @else {
-          <app-html-page-frame [document]="page.value()" [label]="current.title" />
+          <app-html-page-frame [document]="page.value()" [label]="current.title" bare />
         }
       } @else if (failed()) {
         <h1 id="html-page-view-title" class="tpi-sr-only">
@@ -79,12 +79,22 @@ import { MarkContentReadComponent } from '../mark-content-read/mark-content-read
       min-width: 0;
     }
 
+    /* A page to read sits in a centered column of 720 px; the course header above stays full
+       width. An interactive page is an app of its own and keeps the whole width. */
+    .reading,
+    .loading {
+      max-inline-size: 45rem;
+      margin-inline: auto;
+    }
+
     .header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
+      padding-block-end: var(--space-4);
+      border-block-end: var(--border-width) solid var(--tpi-border);
     }
 
     .title {
@@ -131,6 +141,12 @@ export class CourseHtmlPageViewPageComponent {
   });
 
   readonly isInteractive = isInteractiveHtml;
+
+  /** The page is an interactive app, which keeps the whole width instead of the reading column. */
+  protected readonly interactive = computed(() => {
+    const content = this.content();
+    return content ? isInteractiveHtml(content) : false;
+  });
 
   readonly page = rxResource({
     params: () => {

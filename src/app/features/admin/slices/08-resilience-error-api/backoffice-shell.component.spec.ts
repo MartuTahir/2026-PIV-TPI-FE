@@ -197,6 +197,7 @@ describe('BackofficeShellComponent', () => {
         'Proveedores LLM',
         'Modelos LLM',
         'Calibración',
+        'Keys de alumnos',
       ]);
     });
 
