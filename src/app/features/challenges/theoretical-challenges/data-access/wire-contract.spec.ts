@@ -1021,6 +1021,10 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
 
   it('reads the total-grade conflicts by their snake_case keys, with no student field', async () => {
     const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() => service.totalGradesFor(() => ''));
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => ''),
+    );
     TestBed.tick();
 
     controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([
@@ -1037,7 +1041,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
       .flush([]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(service.totalGrades.value()).toEqual([
+    expect(totalGrades.value()).toEqual([
       {
         attemptId: 'att-1',
         contentId: 'c-1',
@@ -1046,10 +1050,15 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
         gradeScale: 10,
       },
     ]);
+    expect(pointsConflicts.value()).toEqual([]);
   });
 
   it('reads the score conflicts by their snake_case keys, the correction id included', async () => {
     const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() => service.totalGradesFor(() => ''));
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => ''),
+    );
     TestBed.tick();
 
     controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([]);
@@ -1066,7 +1075,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
     ]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(service.pointsConflicts.value()).toEqual([
+    expect(pointsConflicts.value()).toEqual([
       {
         correctionId: 'corr-1',
         contentId: 'c-1',
@@ -1077,6 +1086,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
         gradeScale: 10,
       },
     ]);
+    expect(totalGrades.value()).toEqual([]);
   });
 
   it('reads the grade in force after a decision as camelCase, with a null audit when nothing changed', () => {

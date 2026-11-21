@@ -689,10 +689,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       // The HTTP client camel-cases the response keys, as the true/false key and the cloze gaps read them.
       const criterion = item.criterion as {
         expectedValue?: number | null;
-        expected_value?: number | null;
         tolerance?: number;
       } | null;
-      const expected = criterion?.expectedValue ?? criterion?.expected_value;
+      const expected = criterion?.expectedValue;
       if (expected !== undefined && expected !== null) {
         seed.numExpectedValue = String(expected);
       }

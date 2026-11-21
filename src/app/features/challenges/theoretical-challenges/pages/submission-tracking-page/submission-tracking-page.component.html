@@ -516,7 +516,9 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!audience.hasValue() || audienceSaving() || !audiencePickValid()"
+          [disabled]="
+            !audience.hasValue() || audience.isLoading() || audienceSaving() || !audiencePickValid()
+          "
           (click)="saveAudience()"
         >
           {{ 'challengeAudience.save' | t }}

@@ -1,4 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -45,20 +46,28 @@ export class RecalculationConflictsService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * The course whose conflicts are listed (QA H-02). Without one the backend only answers the
-   * professor's own quizzes outside any course: a quiz of a course needs its course to be read.
+   * The manual total grades in conflict with a recalculation, for the professor's contents. The
+   * course is a parameter of the caller, not state of this root service (QA H-02): without one the
+   * backend only answers the quizzes outside any course.
+   * @param cohortId the course to read, or empty for none; read again when it changes
+   * @returns the resource with the conflicts
    */
-  readonly cohortId = signal('');
+  totalGradesFor(cohortId: () => string): HttpResourceRef<TotalGradeConflict[] | undefined> {
+    return this.httpService.resource<TotalGradeConflict[]>(() =>
+      inCourse(TOTAL_GRADE_CONFLICTS_PATH, cohortId()),
+    );
+  }
 
-  /** The manual total grades in conflict with a recalculation, for the professor's contents. */
-  readonly totalGrades = this.httpService.resource<TotalGradeConflict[]>(() =>
-    inCourse(TOTAL_GRADE_CONFLICTS_PATH, this.cohortId()),
-  );
-
-  /** The manual scores above the maximum a recalculation gives them. */
-  readonly pointsConflicts = this.httpService.resource<RecalculationConflict[]>(() =>
-    inCourse(RECALCULATION_CONFLICTS_PATH, this.cohortId()),
-  );
+  /**
+   * The manual scores above the maximum a recalculation gives them.
+   * @param cohortId the course to read, or empty for none; read again when it changes
+   * @returns the resource with the conflicts
+   */
+  pointsConflictsFor(cohortId: () => string): HttpResourceRef<RecalculationConflict[] | undefined> {
+    return this.httpService.resource<RecalculationConflict[]>(() =>
+      inCourse(RECALCULATION_CONFLICTS_PATH, cohortId()),
+    );
+  }
 
   /**
    * Keeps the manual grade or moves it to the calculated one. The page shows the failure itself,
@@ -74,11 +83,5 @@ export class RecalculationConflictsService {
       body,
       { context: skipErrorToast() },
     );
-  }
-
-  /** Reloads both lists after a decision. */
-  reload(): void {
-    this.totalGrades.reload();
-    this.pointsConflicts.reload();
   }
 }

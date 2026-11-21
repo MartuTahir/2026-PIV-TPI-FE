@@ -210,18 +210,16 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
   /** False while "Solo algunos" has nobody picked: saving would open the challenge to everyone. */
   readonly audiencePickValid = signal(true);
-  /** Read only while the drawer is open, so the audience is the one stored now. */
-  readonly audience = this.audienceService.audienceResource(() =>
-    this.audienceOpen() ? this.challengeId() : undefined,
-  );
   /**
-   * QA H-07: who may start the challenge, read with the page. A student out of a restricted audience
-   * has nothing to start: counting them as "not started" mixes "did not do it" with "was not theirs".
+   * The audience, read once with the page and read again each time the drawer opens, so the drawer
+   * shows the one stored now. QA H-07 filters the table with it: a student out of a restricted
+   * audience has nothing to start, and counting them as "not started" mixes "did not do it" with
+   * "was not theirs".
    */
-  private readonly admission = this.audienceService.audienceResource(() => this.challengeId());
+  readonly audience = this.audienceService.audienceResource(() => this.challengeId());
   /** The students admitted, or null while unknown or when the challenge is for everyone. */
   private readonly admitted = computed<ReadonlySet<string> | null>(() => {
-    const audience = this.admission.hasValue() ? this.admission.value() : undefined;
+    const audience = this.audience.hasValue() ? this.audience.value() : undefined;
     if (audience?.mode !== 'RESTRICTED' || !audience.admittedStudentIds) return null;
     return new Set(audience.admittedStudentIds);
   });
@@ -489,6 +487,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.audiencePickValid.set(true);
     this.audienceSaveFailed.set(false);
     this.audienceOpen.set(true);
+    this.audience.reload();
   }
 
   closeAudience(): void {
@@ -504,7 +503,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   saveAudience(): void {
     const id = this.challengeId();
     const current = this.audience.value();
-    if (!id || !current || !this.audiencePickValid()) return;
+    if (!id || !current || this.audience.isLoading() || !this.audiencePickValid()) return;
     const selection = this.audiencePick() ?? audienceToSelection(current);
     this.audienceSaving.set(true);
     this.audienceSaveFailed.set(false);
@@ -515,7 +514,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         next: () => {
           this.audienceSaving.set(false);
           this.audienceOpen.set(false);
-          this.admission.reload();
+          this.audience.reload();
         },
         error: () => {
           this.audienceSaving.set(false);

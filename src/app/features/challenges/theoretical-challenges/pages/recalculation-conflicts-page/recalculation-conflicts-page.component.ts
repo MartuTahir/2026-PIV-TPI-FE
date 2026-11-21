@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -90,8 +89,8 @@ export class RecalculationConflictsPageComponent {
     return fromUrl !== '' ? fromUrl : (this.cohortContext.cohort()?.id ?? '');
   });
 
-  protected readonly totals = this.service.totalGrades;
-  protected readonly points = this.service.pointsConflicts;
+  protected readonly totals = this.service.totalGradesFor(this.activeCourseId);
+  protected readonly points = this.service.pointsConflictsFor(this.activeCourseId);
 
   /** The decision the professor is confirming, if any. */
   protected readonly choosing = signal<PendingChoice | null>(null);
@@ -101,10 +100,6 @@ export class RecalculationConflictsPageComponent {
   protected readonly notice = signal<string | null>(null);
   /** The last decision failed; the professor can try again. */
   protected readonly failed = signal(false);
-
-  constructor() {
-    effect(() => this.service.cohortId.set(this.activeCourseId()));
-  }
 
   /** Both lists are loaded and both are empty. */
   protected readonly nothingPending = computed(
@@ -168,6 +163,12 @@ export class RecalculationConflictsPageComponent {
     this.choosing.set(null);
   }
 
+  /** Reads both lists again after a decision. */
+  protected reloadLists(): void {
+    this.totals.reload();
+    this.points.reload();
+  }
+
   /** The professor confirmed: sends the decision and reloads both lists. */
   protected confirmChoice(): void {
     const pick = this.choosing();
@@ -187,12 +188,12 @@ export class RecalculationConflictsPageComponent {
               ? 'recalculationConflicts.keptNotice'
               : 'recalculationConflicts.usedCalculatedNotice',
           );
-          this.service.reload();
+          this.reloadLists();
         },
         error: () => {
           this.choosing.set(null);
           this.failed.set(true);
-          this.service.reload();
+          this.reloadLists();
         },
       });
   }

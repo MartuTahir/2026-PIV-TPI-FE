@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { By } from '@angular/platform-browser';
 
 import { HttpErrorResponse } from '@angular/common/http';
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import { GenericTooltip } from '@2026-p4-fe/ui';
 import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -431,6 +432,74 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
     expect(page.rows().map(row => row.studentId)).toContain('s2');
     storedAudience.set(undefined);
+  });
+
+  describe('contrato combinado con el back, audiencia restringida (QA H-07)', () => {
+    const LOOSE = 'c4a0c0de-0000-4000-8000-000000000012';
+    const IN_GROUP = 'c4a0c0de-0000-4000-8000-000000000011';
+    const OUTSIDE = 'c4a0c0de-0000-4000-8000-000000000013';
+    const GROUP = 'c4a0c0de-0000-4000-8000-00000000000a';
+    const TEACHER = 'c4a0c0de-0000-4000-8000-000000000021';
+
+    /**
+     * The exact body the back answers for a restricted audience (ChallengeAudienceIntegrationTest,
+     * `theBodyTheFrontReadsCarriesTheAdmittedIds`, minus `updated_at`), with the key conversion the
+     * HTTP client applies on the way in.
+     * @param json the body as the back writes it
+     * @returns the audience as the page reads it
+     */
+    const fromBack = (json: string): ChallengeAudience =>
+      transformKeys(JSON.parse(json), snakeToCamel) as ChallengeAudience;
+
+    const withRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":"Grupo A"}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}","${IN_GROUP}"]}`;
+    const withoutRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":null}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}"]}`;
+
+    /** s1 has an attempt; the three others have none, and only two of them are admitted. */
+    const seed = (): void => {
+      const student = (id: string, number: string): (typeof data.enrollments)[number] => ({
+        ...data.enrollments[0],
+        id: `e-${number}`,
+        studentId: id,
+        studentNumber: number,
+      });
+      response.set({
+        ...data,
+        enrollments: [
+          ...data.enrollments,
+          student(LOOSE, '012'),
+          student(IN_GROUP, '011'),
+          student(OUTSIDE, '013'),
+        ],
+      });
+    };
+
+    it('con roster: los admitidos sin intentos aparecen como sin empezar y el que no entra no aparece', () => {
+      seed();
+      storedAudience.set(fromBack(withRoster));
+      const fixture = render();
+      const page = fixture.componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE, IN_GROUP]));
+      expect(ids).not.toContain(OUTSIDE);
+      expect(page.summary()).toMatchObject({ total: 3, solving: 1, notStarted: 2 });
+      const stats = (fixture.nativeElement as HTMLElement).querySelectorAll('.stats generic-stat');
+      expect(stats[0].textContent).toContain('3');
+      expect(stats[4].textContent).toContain('Sin empezar');
+      expect(stats[4].textContent).toContain('2');
+    });
+
+    it('sin roster: entran solo los alumnos sueltos, y el de un grupo sin intentos queda afuera', () => {
+      seed();
+      storedAudience.set(fromBack(withoutRoster));
+      const page = render().componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE]));
+      expect(ids).not.toContain(IN_GROUP);
+      expect(ids).not.toContain(OUTSIDE);
+      expect(page.summary()).toMatchObject({ total: 2, notStarted: 1 });
+    });
   });
 
   it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
