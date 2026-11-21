@@ -45945,7 +45945,8 @@
       "noSkills": "Continue without guidance",
       "title": "Assistant proposal",
       "accept": "Accept",
-      "pendingHint": "Review and accept or edit the proposal before continuing."
+      "pendingHint": "Review and accept or edit the proposal before continuing.",
+      "criteriaCount": "{{ count }} criteria"
     },
     "title": "Calibration assistant",
     "saving": "Saving…",
@@ -46016,7 +46017,8 @@
       "back": "Back",
       "abandon": "Start over",
       "handoff": "Go to final review",
-      "requestProposal": "Request the proposal"
+      "requestProposal": "Request the proposal",
+      "continueWaitHint": "Wait for the assistant to finish before continuing."
     },
     "stageIncompleteHint": "This step is not complete yet",
     "description": "Build the calibration with the assistant, task by task",
@@ -46172,7 +46174,7 @@
       "counter": "Message {{ n }} of {{ max }}",
       "failure": "I could not answer now. Your work is saved.",
       "retry": "Retry",
-      "otherMethod": "Continue with the other method",
+      "otherMethod": "Upload the calibration file",
       "conflict": "It was updated in another tab. We reloaded the state; your text is still in the box.",
       "reload": "Reload"
     },

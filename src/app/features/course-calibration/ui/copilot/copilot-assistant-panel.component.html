@@ -1,4 +1,4 @@
-<div class="panel-body">
+<div class="panel-body" [class.is-preparing]="messages().length === 0 && sending()">
   @if (guideMode(); as mode) {
     <p class="mode-line">
       <span>
@@ -29,19 +29,18 @@
     <section class="mode-card" aria-labelledby="copilot-guide-mode-title">
       <h2 id="copilot-guide-mode-title">{{ 'calibrationCopilot.guideMode.title' | t }}</h2>
       <div class="choices">
-        <div class="choice-primary">
-          <button
-            genericButton
-            variant="primary"
-            size="sm"
-            type="button"
-            [disabled]="!canChooseMode()"
-            (click)="chooseMode.emit('FIRST_TIME')"
-          >
-            {{ 'calibrationCopilot.guideMode.firstTime' | t }}
-          </button>
+        <button
+          genericButton
+          variant="primary"
+          size="sm"
+          type="button"
+          class="choice-recommended"
+          [disabled]="!canChooseMode()"
+          (click)="chooseMode.emit('FIRST_TIME')"
+        >
+          <span>{{ 'calibrationCopilot.guideMode.firstTime' | t }}</span>
           <span class="recommended">{{ 'calibrationCopilot.guideMode.recommended' | t }}</span>
-        </div>
+        </button>
         <button
           genericButton
           variant="secondary"

@@ -455,7 +455,7 @@ describe('copilot page view builders', () => {
       });
       expect(missingKeyOf(session, 'FOCUS', [])).toBeNull();
       expect(missingKeyOf(session, 'FOCUS', [], true)).toBe(
-        'calibrationCopilot.chat.preparingTitle',
+        'calibrationCopilot.actions.continueWaitHint',
       );
     });
   });
@@ -528,9 +528,9 @@ describe('copilot page view builders', () => {
       expect(progressText(pending, (key, params) => `${key}:${JSON.stringify(params)}`)).toBe(
         'calibrationCopilot.phases.generatingCase:{"current":2,"total":4}',
       );
-      expect(progressText(turnView({ status: 'PENDING', phase: null, text: '' }), translate)).toBe(
-        'calibrationCopilot.chat.preparingTitle',
-      );
+      expect(
+        progressText(turnView({ status: 'PENDING', phase: null, text: '' }), translate),
+      ).toBeNull();
       expect(progressText(null, translate)).toBeNull();
     });
 

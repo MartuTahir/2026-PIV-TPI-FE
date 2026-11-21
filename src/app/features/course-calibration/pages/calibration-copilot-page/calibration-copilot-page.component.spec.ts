@@ -330,7 +330,34 @@ describe('CalibrationCopilotPageComponent', () => {
     });
     expect(buttonWith('calibrationCopilot.proposal.accept')).toBeDefined();
     expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+    expect(root(fixture).querySelector('.proposal .hint')).toBeNull();
     expect(text()).toContain('calibrationCopilot.proposal.pendingHint');
+  });
+
+  it('shows the criteria count badge in the proposal header when more than one criterion is proposed', () => {
+    setUp({
+      session: sessionView({
+        stage: 'FOCUS',
+        pending_proposals: [
+          {
+            ...PENDING_FOCUS,
+            ops: [
+              ...PENDING_FOCUS.ops,
+              {
+                op: 'upsert_dimension' as const,
+                key: 'autonomia',
+                name: 'Autonomía',
+                weight: 40,
+                description: 'Prueba antes de preguntar.',
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(root(fixture).querySelector('.proposal-count')?.textContent).toContain(
+      'calibrationCopilot.proposal.criteriaCount',
+    );
   });
 
   it('accepts the pending proposal by its id, without ops, when the teacher took it as it is', () => {

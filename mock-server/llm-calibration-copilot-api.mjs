@@ -303,7 +303,7 @@ function scriptFor(session, text, isOpening = false) {
     }
     return {
       message:
-        'Te dejé una propuesta de criterios (Autonomía, Claridad y Corrección): aceptala o editala. Claridad suele ser la más ambigua.',
+        'Te dejé una propuesta de criterios (Autonomía, Claridad y Corrección). Claridad suele ser la más ambigua.',
       patch: PROPOSED.map(item => ({
         op: 'upsert_dimension',
         key: item.key,
@@ -348,7 +348,7 @@ function scriptFor(session, text, isOpening = false) {
       };
     }
     return {
-      message: 'Te dejé la descripción y los niveles de cada criterio: aceptalos o editalos.',
+      message: 'Te dejé la descripción y los niveles de cada criterio.',
       patch,
       quick_options: ['Simplificar los ejemplos', 'Ajustar un nivel'],
       stage_suggestion: 'SKILLS',
@@ -374,14 +374,14 @@ function scriptFor(session, text, isOpening = false) {
     const skip = !isOpening && /\bsin\b/.test(lower);
     return skip
       ? {
-          message: 'Te dejé la propuesta para seguir sin pautas adicionales: aceptala o editala.',
+          message: 'Te dejé la propuesta para seguir sin pautas adicionales.',
           patch: [{ op: 'set_skills_decision', use_skills: false }],
           quick_options: ['Usar una pauta del catálogo'],
           stage_suggestion: 'CASES',
         }
       : {
           message:
-            'Te propongo usar Rigor pedagógico para exigir evidencia concreta en las respuestas: aceptala o editala.',
+            'Te propongo usar Rigor pedagógico para exigir evidencia concreta en las respuestas.',
           patch: [
             { op: 'set_skills_decision', use_skills: true },
             { op: 'select_skill', key: 'rigor-pedagogico' },

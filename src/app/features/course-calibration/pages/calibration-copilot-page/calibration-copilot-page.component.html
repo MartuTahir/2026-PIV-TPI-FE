@@ -126,8 +126,17 @@
         }
         @if (pendingProposal(); as proposal) {
           <section class="proposal" aria-labelledby="proposal-title">
-            <h2 id="proposal-title">{{ 'calibrationCopilot.proposal.title' | t }}</h2>
-            <p class="hint">{{ 'calibrationCopilot.proposal.pendingHint' | t }}</p>
+            <div class="proposal-head">
+              <h2 id="proposal-title">{{ 'calibrationCopilot.proposal.title' | t }}</h2>
+              @if (proposalCriteriaCount() > 1) {
+                <span class="proposal-count">
+                  {{
+                    'calibrationCopilot.proposal.criteriaCount'
+                      | t: { count: proposalCriteriaCount() }
+                  }}
+                </span>
+              }
+            </div>
             <div class="proposal-body">
               @for (op of editing() ?? proposal.ops; track $index; let i = $index) {
                 @switch (op.op) {

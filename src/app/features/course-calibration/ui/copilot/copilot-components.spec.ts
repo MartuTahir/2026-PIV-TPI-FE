@@ -549,7 +549,9 @@ describe('copilot presentational pieces', () => {
       );
       const chosen: string[] = [];
       asking.componentInstance.chooseMode.subscribe(mode => chosen.push(mode));
-      buttonByKey(asking, 'calibrationCopilot.guideMode.firstTime')?.click();
+      const firstTimeBtn = buttonByKey(asking, 'calibrationCopilot.guideMode.firstTime');
+      expect(firstTimeBtn?.querySelector('.recommended')).toBeTruthy();
+      firstTimeBtn?.click();
       buttonByKey(asking, 'calibrationCopilot.guideMode.direct')?.click();
       expect(chosen).toEqual(['FIRST_TIME', 'DIRECT']);
     });

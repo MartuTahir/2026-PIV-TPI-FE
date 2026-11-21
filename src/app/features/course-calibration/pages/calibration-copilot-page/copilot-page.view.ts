@@ -364,7 +364,7 @@ export function missingKeyOf(
   busy = false,
 ): string | null {
   if (!session || !stage) return null;
-  if (busy) return 'calibrationCopilot.chat.preparingTitle';
+  if (busy) return 'calibrationCopilot.actions.continueWaitHint';
   if (stageComplete(session, stage)) return null;
   if (session.pending_proposals?.some(proposal => proposal.stage === stage)) {
     return 'calibrationCopilot.proposal.pendingHint';
@@ -428,11 +428,7 @@ export function progressText(pending: TurnView | null, translate: Translate): st
     case 'REHEARSING_CASE':
       return translate('calibrationCopilot.phases.rehearsingCase', params);
     default:
-      return translate(
-        (pending.text?.trim() ?? '') === ''
-          ? 'calibrationCopilot.chat.preparingTitle'
-          : 'calibrationCopilot.thinking',
-      );
+      return null;
   }
 }
 

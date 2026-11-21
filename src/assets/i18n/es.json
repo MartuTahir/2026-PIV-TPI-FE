@@ -45945,7 +45945,8 @@
       "noSkills": "Continuar sin pautas",
       "title": "Propuesta del asistente",
       "accept": "Aceptar",
-      "pendingHint": "Revisá y aceptá o editá la propuesta antes de continuar."
+      "pendingHint": "Revisá y aceptá o editá la propuesta antes de continuar.",
+      "criteriaCount": "{{ count }} criterios"
     },
     "title": "Asistente de calibración",
     "saving": "Guardando…",
@@ -46016,7 +46017,8 @@
       "back": "Atrás",
       "abandon": "Empezar de nuevo",
       "handoff": "Ir a la revisión final",
-      "requestProposal": "Pedir la propuesta"
+      "requestProposal": "Pedir la propuesta",
+      "continueWaitHint": "Esperá a que termine el asistente para continuar."
     },
     "stageIncompleteHint": "Falta completar el paso",
     "description": "Armá la calibración con el asistente, tarea por tarea",
@@ -46172,7 +46174,7 @@
       "counter": "Mensaje {{ n }} de {{ max }}",
       "failure": "No pude responder ahora. Tu trabajo está guardado.",
       "retry": "Reintentar",
-      "otherMethod": "Seguir con el otro método",
+      "otherMethod": "Subir el archivo de calibración",
       "conflict": "Se actualizó en otra pestaña. Recargamos el estado; tu texto sigue en el cuadro.",
       "reload": "Recargar"
     },

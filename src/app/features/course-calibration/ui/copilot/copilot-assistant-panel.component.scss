@@ -28,6 +28,26 @@
   order: 4;
 }
 
+/* While the opening card is shown, keep the shared status line for screen readers only so the
+   "preparing" message is not repeated below the typing dots. */
+.panel-body.is-preparing ::ng-deep app-assistant-chat-body .assistant-chat-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width < 52rem) {
+  /* Leave room on the right so the shell's floating help bubble never covers the Send button. */
+  ::ng-deep app-assistant-chat-body .assistant-chat-composer {
+    padding-inline-end: var(--floating-help-clearance, 5.5rem);
+  }
+}
+
 /* Above the chat: the question of how to guide the teacher, and then the mode in use. */
 .mode-card {
   order: -1;
@@ -49,7 +69,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-3);
+  gap: var(--space-2);
 
   button {
     white-space: normal;
@@ -60,16 +80,21 @@
   }
 }
 
-.choice-primary {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
+.choice-recommended {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
 }
 
 .recommended {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--tpi-radius-sm);
+  background: color-mix(in srgb, currentcolor 18%, transparent);
+  color: inherit;
+  font-size: var(--fs-micro, 0.75rem);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .mode-line {

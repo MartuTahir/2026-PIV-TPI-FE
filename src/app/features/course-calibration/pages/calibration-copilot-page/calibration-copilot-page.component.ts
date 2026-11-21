@@ -185,6 +185,15 @@ export class CalibrationCopilotPageComponent {
     () =>
       this.session()?.pending_proposals?.find(proposal => proposal.stage === this.stage()) ?? null,
   );
+  readonly proposalCriteriaCount = computed(() => {
+    const proposal = this.pendingProposal();
+    if (!proposal) return 0;
+    const keys = new Set<string>();
+    for (const op of proposal.ops) {
+      if (op.op === 'upsert_dimension' || op.op === 'set_levels') keys.add(op.key);
+    }
+    return keys.size;
+  });
   /** The ops the teacher is editing, and the proposal they belong to. */
   readonly proposalEdits = signal<readonly CopilotPatchOp[] | null>(null);
   readonly proposalEditId = signal<string | null>(null);
