@@ -918,6 +918,27 @@ describe('GoalFormComponent', () => {
         );
       });
 
+      it('writes the max date in the same hour the picker limit shows, in any browser zone', () => {
+        // Published at a fixed UTC instant: its limit is 2026-12-10T10:00 UTC. The platform zone
+        // (SYS-02) is Argentina, so reading the message there would differ from the picker in a
+        // browser anywhere else (Tokyo: 19:00 on the picker, 07:00 in the message).
+        editContributed({ hasContributions: false, committedAmount: 0 });
+        fixture.componentRef.setInput('serverFieldErrors', {
+          closes_at: 'marketplace.goals.validation.closesAtDurationExceeded',
+        });
+        fixture.detectChanges();
+
+        const pickerLimit = inputLabelled('Fecha y hora de cierre').getAttribute('max') ?? '';
+        const [, year, month, day, time] = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(
+          pickerLimit,
+        ) ?? ['', '', '', '', ''];
+
+        expect(pickerLimit).toBe(toLocalDateTimeInput('2026-12-10T10:00:00'));
+        expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
+          `La fecha máxima es ${day}/${month}/${year} ${time}.`,
+        );
+      });
+
       it('accepts the max date and time itself', () => {
         const closesAt = inputLabelled('Fecha y hora de cierre');
 
