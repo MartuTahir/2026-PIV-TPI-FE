@@ -149,7 +149,7 @@ button.hud-item-card:focus-visible {
   }
 }
 
-/* Uniform columns leave room for complete labels; fewer columns fit in a narrow tray. */
+/* Three equal columns preserve the wardrobe layout while giving each choice more room. */
 .hud-carousel.compact {
   gap: var(--space-1);
   min-height: 0;
@@ -187,11 +187,8 @@ button.hud-item-card:focus-visible {
 
 .compact .hud-cards {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, max(var(--hud-card-min-width, 0px), var(--hud-option-min-width))), 1fr)
-  );
-  grid-auto-rows: var(--hud-card-height, 2.5rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--hud-card-height, 2.5rem), 1fr);
   align-content: start;
   width: 100%;
   align-items: stretch;
@@ -201,6 +198,10 @@ button.hud-item-card:focus-visible {
 
 .compact .hud-item-label {
   font-size: var(--hud-card-font-size, var(--fs-micro));
+  max-width: 100%;
+  white-space: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 @media (width <= 760px) {

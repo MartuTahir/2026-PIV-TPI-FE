@@ -231,7 +231,7 @@ generic-modal.character-modal app-hud-option-carousel {
   padding: var(--space-1);
 }
 
-/* The shared grid keeps every choice the same size and its label on one line. */
+/* The shared grid makes every choice as tall as the longest complete label needs. */
 generic-modal.character-modal .compact .hud-cards {
   gap: var(--hud-card-gap);
   padding: var(--space-1);
@@ -277,7 +277,7 @@ generic-modal.character-modal .compact .hud-item-label {
   font-size: var(--hud-card-font-size);
   font-weight: 600;
   line-height: 1.25;
-  white-space: nowrap;
+  white-space: normal;
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
