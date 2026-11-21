@@ -395,10 +395,14 @@ describe('PrerequisitePickerComponent', () => {
 
     const selfRow = rowOf('Unidad 1');
     expect(selfRow.classList.contains('blocked')).toBe(true);
+    expect(selfRow.getAttribute('data-depth')).toBe('0');
     expect(selfRow.querySelector('.row-reason')?.textContent).toContain('Es esta misma sección.');
 
     const subRow = rowOf('2.1 Consultas');
     expect(subRow.classList.contains('blocked')).toBe(true);
+    expect(subRow.classList.contains('nested')).toBe(true);
+    expect(subRow.getAttribute('data-depth')).toBe('1');
+    expect(subRow.style.getPropertyValue('--row-depth')).toBe('1');
     const text = subRow.querySelector('.row-text');
     expect(text).not.toBeNull();
     expect(text?.querySelector('.row-head .row-name')?.textContent?.trim()).toBe('2.1 Consultas');

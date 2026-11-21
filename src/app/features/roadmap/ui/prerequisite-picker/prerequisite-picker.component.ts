@@ -101,6 +101,7 @@ export interface PrerequisiteRow {
             [class.picked]="isPicked(row.id)"
             [class.blocked]="row.blocked || row.self"
             [style.--row-depth]="row.depth"
+            [attr.data-depth]="row.depth"
             [attr.data-prerequisite-id]="row.id"
             [attr.id]="rowId(row.id)"
           >
@@ -170,6 +171,7 @@ export interface PrerequisiteRow {
               [class.picked]="isPicked(row.id)"
               [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
+              [attr.data-depth]="row.depth"
               data-prerequisite-row
               [attr.data-prerequisite-id]="row.id"
               [attr.id]="rowId(row.id)"
@@ -188,6 +190,7 @@ export interface PrerequisiteRow {
               [class.picked]="isPicked(row.id)"
               [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
+              [attr.data-depth]="row.depth"
               [attr.id]="rowId(row.id)"
             >
               <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
@@ -279,10 +282,15 @@ export interface PrerequisiteRow {
       /* Height of one line, so a header and the nodes under it line up and every row is a
          comfortable target. */
       --picker-row-height: calc(var(--space-6) + var(--space-1));
+      --tree-row-gap: var(--space-1);
+      --guide-level-1: color-mix(in srgb, var(--tpi-primary) 60%, var(--tpi-border));
+      --guide-level-2: color-mix(in srgb, var(--tpi-secondary) 60%, var(--tpi-border));
+      --guide-level-3: color-mix(in srgb, var(--tpi-success) 55%, var(--tpi-border));
+      --guide-level-4: color-mix(in srgb, var(--tpi-warning) 60%, var(--tpi-border));
     }
     .tree {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--tree-row-gap);
       min-width: 0;
       padding: var(--space-2);
       border: 1px solid var(--tpi-border);
@@ -297,6 +305,7 @@ export interface PrerequisiteRow {
     /* One line of the tree, indented by its nesting: a node or a subsection hangs from its unit. */
     .row {
       --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
+      --row-bg: var(--tpi-surface);
       position: relative;
       display: flex;
       align-items: flex-start;
@@ -305,33 +314,75 @@ export interface PrerequisiteRow {
       width: 100%;
       min-width: 0;
       padding-inline-start: var(--row-indent);
+      border: 0;
+      border-block-end: 2px solid transparent;
+      border-radius: var(--radius-card);
+      background: var(--row-bg);
       text-align: start;
       white-space: normal;
+      transition:
+        background-color var(--duration-fast) ease,
+        border-color var(--duration-fast) ease,
+        box-shadow var(--duration-fast) ease;
     }
-    /* The guide of the level a nested row hangs from: the hierarchy is read, not guessed. It runs
-       across the gap between rows, so it reads as one line per level. */
+    /* Continuous guides for every ancestor level (1..depth): each level has its own column and
+       colour matching the parent depth, spanning across the row gap without dangling below the
+       last descendant. */
     .row.nested::before {
       content: '';
       position: absolute;
-      inset-block: calc(-1 * var(--space-2));
-      inset-inline-start: calc(
-        var(--space-2) + var(--space-4) * (var(--row-depth, 1) - 1) + var(--space-1)
-      );
-      border-inline-start: 1px solid var(--tpi-border);
+      z-index: 1;
+      inset-block-start: calc(-1 * var(--tree-row-gap));
+      inset-block-end: -2px;
+      inset-inline-start: calc(var(--space-2) + var(--space-1));
+      width: calc(var(--space-4) * var(--row-depth, 1));
+      background-image:
+        linear-gradient(var(--guide-level-1), var(--guide-level-1)),
+        linear-gradient(var(--guide-level-2), var(--guide-level-2)),
+        linear-gradient(var(--guide-level-3), var(--guide-level-3)),
+        linear-gradient(var(--guide-level-4), var(--guide-level-4));
+      background-repeat: no-repeat;
+      background-position:
+        0 0,
+        var(--space-4) 0,
+        calc(var(--space-4) * 2) 0,
+        calc(var(--space-4) * 3) 0;
+      background-size: 2px 100%;
       pointer-events: none;
+    }
+    /* Depth background tints: each nesting level shifts its tint so levels are easy to tell apart
+       in both light and dark themes, matching that level's guide line. */
+    .tree:not(.cards) .row.nested {
+      --row-bg: color-mix(in srgb, var(--tpi-warning) 7%, var(--tpi-surface-subtle));
+    }
+    .tree:not(.cards) .subsection-row.nested {
+      --row-bg: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface-subtle));
+    }
+    .tree:not(.cards) .row[data-depth='0'] {
+      --row-bg: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+    }
+    .tree:not(.cards) .row[data-depth='1'] {
+      --row-bg: color-mix(in srgb, var(--tpi-secondary) 5%, var(--tpi-surface));
+    }
+    .tree:not(.cards) .subsection-row[data-depth='1'] {
+      --row-bg: color-mix(in srgb, var(--tpi-secondary) 11%, var(--tpi-surface));
+    }
+    .tree:not(.cards) .row[data-depth='2'] {
+      --row-bg: color-mix(in srgb, var(--tpi-success) 6%, var(--tpi-surface-subtle));
+    }
+    .tree:not(.cards) .subsection-row[data-depth='2'] {
+      --row-bg: color-mix(in srgb, var(--tpi-success) 11%, var(--tpi-surface-subtle));
     }
     /* A unit or a subsection reads as a header: heavier text, its own surface and the line that
        closes it, so it never looks like one more node. */
     .section-row {
-      /* A little air above a header, so the group it opens reads as its own block. */
-      margin-block-start: var(--space-1);
-      border-block-end: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
+      border-block-end-color: var(--tpi-border);
       font-weight: 700;
     }
+    .section-row:not(.nested):not(:first-child) {
+      margin-block-start: var(--space-1);
+    }
     .subsection-row {
-      background: color-mix(in srgb, var(--tpi-primary) 5%, var(--tpi-surface));
       font-size: var(--fs-small);
     }
     /* The fold control of a header while selecting: a square target of its own, next to the row
@@ -340,11 +391,13 @@ export interface PrerequisiteRow {
       flex: 0 0 auto;
       margin-block-start: var(--space-1);
       border-color: transparent;
+      background: transparent;
       color: var(--tpi-text-secondary);
     }
     .fold:hover {
-      border-color: var(--tpi-border);
-      color: var(--tpi-text);
+      border-color: transparent;
+      background: transparent;
+      color: var(--tpi-primary);
     }
     /* The text of a row: all of it is one control, either the pick or the fold, and its ring is
        drawn with the border so the kit keeps the outline it uses for focus. */
@@ -357,12 +410,16 @@ export interface PrerequisiteRow {
       height: auto;
       min-height: var(--picker-row-height);
       padding: var(--space-2);
-      border: 2px solid transparent;
-      border-radius: var(--radius-control);
+      border: 0;
+      border-radius: var(--radius-card);
+      background: transparent;
       font-weight: inherit;
       font-size: inherit;
       text-align: start;
       white-space: normal;
+    }
+    .tree:not(.cards) .row-body:hover {
+      background: transparent;
     }
     /* Reading, the whole header folds, so its arrow is part of the same control. The slot keeps it
        where the arrow of the same section sits while selecting, when it is a control of its own. */
@@ -387,28 +444,33 @@ export interface PrerequisiteRow {
       font-weight: 500;
     }
     .node-row {
-      border: 2px solid transparent;
-      border-radius: var(--radius-control);
       height: auto;
     }
-    .row-body:hover,
-    .node-row:hover {
-      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+    /* Full-row hover in tree mode: covers the entire row width (including fold arrow and indent)
+       with a 2px primary bottom border, an inline-start accent bar and a subtle background tint. */
+    .tree:not(.cards) .row:not(.blocked):not(.static):hover,
+    .tree:not(.cards) .row:not(.blocked):has(.row-body:not(:disabled):hover) {
+      border-block-end-color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--row-bg));
+      box-shadow: inset 3px 0 0 var(--tpi-primary);
     }
-    /* Blocked and self rows look visibly muted without losing AA contrast from button opacity. */
+    .tree:not(.cards) .row-body:focus-visible,
+    .tree:not(.cards) .node-row:focus-visible,
+    .tree:not(.cards) .fold:focus-visible {
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+      outline-offset: -2px;
+    }
+    /* Blocked and self rows look visibly muted without losing AA contrast from button opacity,
+       keep their depth tint, and never show a hover state. */
     .tree:not(.cards) .row-body:disabled,
     .tree:not(.cards) .node-row:disabled {
       opacity: 1;
     }
-    .tree:not(.cards) .row-body:disabled:hover,
-    .tree:not(.cards) .node-row:disabled:hover {
-      background: transparent;
-    }
-    .tree:not(.cards) .row.blocked {
+    .tree:not(.cards) .row.blocked,
+    .tree:not(.cards) .row.blocked:hover {
+      background: color-mix(in srgb, var(--row-bg) 75%, var(--tpi-surface-subtle));
       color: var(--tpi-text-secondary);
-    }
-    .tree:not(.cards) .section-row.blocked {
-      background: var(--tpi-surface-subtle);
+      box-shadow: none;
     }
     .tree:not(.cards) .row.blocked .row-name {
       color: var(--tpi-text-secondary);
@@ -417,13 +479,21 @@ export interface PrerequisiteRow {
     /* The pick reads like the graph's: the accent ring, the number and the tick, never colour
        only. */
     .row.picked {
-      background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
+      border-block-end-color: var(--tpi-warning);
+      background: color-mix(in srgb, var(--tpi-warning) 14%, var(--row-bg));
+      box-shadow: inset 3px 0 0 var(--tpi-warning);
     }
-    .node-row.picked {
-      border-color: var(--tpi-warning);
-    }
-    .section-row.picked {
-      box-shadow: inset 0 0 0 2px var(--tpi-warning);
+    .tree:not(.cards) .row.picked:not(.blocked):not(.static):hover,
+    .tree:not(.cards) .row.picked:not(.blocked):has(.row-body:not(:disabled):hover) {
+      border-block-end-color: var(--tpi-primary);
+      background: color-mix(
+        in srgb,
+        var(--tpi-primary) 8%,
+        color-mix(in srgb, var(--tpi-warning) 14%, var(--row-bg))
+      );
+      box-shadow:
+        inset 3px 0 0 var(--tpi-primary),
+        inset 0 0 0 1px var(--tpi-warning);
     }
     .order {
       display: inline-grid;
