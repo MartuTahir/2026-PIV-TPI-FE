@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -15,8 +16,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -59,8 +60,9 @@ export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    NgTemplateOutlet,
     AttendanceTodayCardComponent,
-    BackLinkComponent,
+    PageComponent,
     CourseTabHeaderComponent,
     ErrorStateComponent,
     GenericButtonStyle,
@@ -75,32 +77,8 @@ export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
   providers: [AttendanceSettingsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="attendance">
-      @if (mode() === 'browse') {
-        <!-- Taking attendance lives in the card of today's class; settings is a place of its own,
-             reached from the header. -->
-        <app-course-tab-header
-          [heading]="'courses.attendance.title' | t"
-          [description]="'courses.attendance.description' | t"
-        >
-          <app-help-hint titleExtra [topic]="help.attendancePercent" />
-          <a actions genericButton variant="secondary" size="sm" [routerLink]="link('settings')">
-            <generic-icon name="sliders" aria-hidden="true" />
-            {{ 'courses.attendance.nav.settings' | t }}
-          </a>
-        </app-course-tab-header>
-      } @else {
-        <!-- Inside a class or the settings the way out is one link; leaving an open class still
-             asks first (route guard of the class pages). -->
-        <app-back-link [to]="link('history')" [label]="'courses.attendance.title' | t" />
-        @if (mode() === 'settings') {
-          <app-course-tab-header
-            [heading]="'courses.attendance.settingsTitle' | t"
-            [description]="'courses.attendance.settingsDescription' | t"
-          />
-        }
-      }
-
+    <!-- What every mode shows under its header: the read-only notice and the screen itself. -->
+    <ng-template #content>
       @if (!canWrite()) {
         <generic-callout tone="info" [title]="'courses.attendance.readOnly.title' | t">
           <p>
@@ -148,7 +126,44 @@ export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
         }
         <router-outlet />
       }
-    </section>
+    </ng-template>
+
+    @if (mode() === 'browse') {
+      <section class="attendance">
+        <!-- Taking attendance lives in the card of today's class; settings is a place of its own,
+             reached from the header. -->
+        <app-course-tab-header
+          [heading]="'courses.attendance.title' | t"
+          [description]="'courses.attendance.description' | t"
+        >
+          <app-help-hint titleExtra [topic]="help.attendancePercent" />
+          <a actions genericButton variant="secondary" size="sm" [routerLink]="link('settings')">
+            <generic-icon name="sliders" aria-hidden="true" />
+            {{ 'courses.attendance.nav.settings' | t }}
+          </a>
+        </app-course-tab-header>
+        <ng-container [ngTemplateOutlet]="content" />
+      </section>
+    } @else {
+      <!-- Inside a class or the settings the way out is the back link of the page; leaving an
+           open class still asks first (route guard of the class pages). A class names itself, so
+           its section title is only for screen readers. -->
+      <app-page
+        [titleLevel]="2"
+        [title]="
+          (mode() === 'settings' ? 'courses.attendance.settingsTitle' : 'courses.attendance.title')
+            | t
+        "
+        [subtitle]="
+          mode() === 'settings' ? ('courses.attendance.settingsDescription' | t) : undefined
+        "
+        [titleHidden]="mode() === 'class'"
+        [backLink]="link('history')"
+        [backLabel]="'courses.attendance.title' | t"
+      >
+        <ng-container [ngTemplateOutlet]="content" />
+      </app-page>
+    }
   `,
   styles: `
     .loading {
