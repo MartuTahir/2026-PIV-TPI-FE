@@ -234,6 +234,9 @@
 .answer-card.is-revealed {
   background: var(--accent-primary-fill);
   border-color: var(--border-highlight);
+
+  /* The tint appears at once and only fades when the class goes away. */
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

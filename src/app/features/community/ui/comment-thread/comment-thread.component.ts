@@ -74,6 +74,12 @@ export class CommentThreadComponent {
   /** Comments of the question or the answer, oldest first. */
   readonly comments = input.required<readonly PostComment[]>();
 
+  /**
+   * Element id (`comment-<id>`) of the comment a link points at, highlighted while it matches.
+   * Driven by the page, so the mark survives the comment's node being created again.
+   */
+  readonly revealedId = input('');
+
   /** Signed-in user, the only one who can delete a comment. */
   readonly currentUserId = input('');
 

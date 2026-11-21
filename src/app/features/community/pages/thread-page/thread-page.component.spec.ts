@@ -94,6 +94,7 @@ describe('ThreadPageComponent', () => {
     'community.author.unknown': 'Autor desconocido',
     'community.title': 'Comunidad',
     'community.thread.joinConversation': 'Sumate a la conversación',
+    'community.thread.revealMissing': 'Este contenido ya no está disponible.',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
     'community.thread.answersTitle': 'Respuestas',
@@ -749,25 +750,70 @@ describe('ThreadPageComponent', () => {
         ).toBeNull();
       });
 
+      describe('notice when the content is no longer there', () => {
+        const notice = (host: HTMLElement): Element | undefined =>
+          Array.from(host.querySelectorAll('[role="status"]')).find(el =>
+            el.textContent?.includes('Este contenido ya no está disponible'),
+          );
+
+        it('tells the viewer the linked content is no longer available', async () => {
+          fragment$.next('answer-answer-404');
+
+          const host = await render();
+          await settle();
+
+          expect(notice(host)).toBeDefined();
+        });
+
+        it('shows no notice when the content is found', async () => {
+          fragment$.next('answer-answer-1');
+
+          const host = await render();
+          await settle();
+
+          expect(notice(host)).toBeUndefined();
+          expect(host.textContent).not.toContain('Este contenido ya no está disponible');
+        });
+
+        it('takes the notice away when the link changes to content that is there', async () => {
+          fragment$.next('answer-answer-404');
+          const host = await render();
+          await settle();
+
+          fragment$.next('answer-answer-1');
+          await settle();
+
+          expect(notice(host)).toBeUndefined();
+        });
+      });
+
       describe('highlight of the revealed content', () => {
         beforeEach(() => {
-          // Real time still flows, so the renders settle; the highlight timer can be jumped.
-          vi.useFakeTimers({ shouldAdvanceTime: true });
+          // Plain fake timers: the clock only moves when the test moves it.
+          vi.useFakeTimers();
         });
 
         afterEach(() => {
           vi.useRealTimers();
         });
 
+        /** Runs the pending renders and lets the clock move `ms` forward. */
+        const advance = async (ms: number): Promise<void> => {
+          await vi.advanceTimersByTimeAsync(ms);
+          fixture.detectChanges();
+        };
+
         it('highlights the answer for a moment', async () => {
           fragment$.next('answer-answer-1');
 
           const host = await render();
-          await settle();
+          await advance(0);
           const answer = host.querySelector('#answer-answer-1');
 
           expect(answer?.classList).toContain(REVEALED_CLASS);
-          vi.advanceTimersByTime(REVEALED_HIGHLIGHT_MS);
+          await advance(REVEALED_HIGHLIGHT_MS - 1);
+          expect(answer?.classList).toContain(REVEALED_CLASS);
+          await advance(1);
           expect(answer?.classList).not.toContain(REVEALED_CLASS);
         });
 
@@ -778,24 +824,26 @@ describe('ThreadPageComponent', () => {
             ...mockPost,
             answers: [{ ...mockPost.answers[0], comments: [comment] }],
           });
-          await settle();
+          await advance(0);
           const target = host.querySelector('#comment-comment-1');
 
           expect(target?.classList).toContain(REVEALED_CLASS);
           expect(host.querySelector('#answer-answer-1')?.classList).not.toContain(REVEALED_CLASS);
-          vi.advanceTimersByTime(REVEALED_HIGHLIGHT_MS);
+          await advance(REVEALED_HIGHLIGHT_MS);
           expect(target?.classList).not.toContain(REVEALED_CLASS);
         });
 
         it('drops the highlight when the thread is left', async () => {
           fragment$.next('answer-answer-1');
 
-          const host = await render();
-          await settle();
-          const answer = host.querySelector('#answer-answer-1');
+          await render();
+          await advance(0);
+          const revealedId = (): string =>
+            (fixture.componentInstance as unknown as { revealedId(): string }).revealedId();
+          expect(revealedId()).toBe('answer-answer-1');
           fixture.destroy();
 
-          expect(answer?.classList).not.toContain(REVEALED_CLASS);
+          expect(revealedId()).toBe('');
         });
       });
     });
