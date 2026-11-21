@@ -47359,6 +47359,7 @@
       "hint": {
         "admin": "Models from the organization's {{ provider }} credentials.",
         "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
+        "adminCatalog": "Own catalog: these models have no organization credential, they are added by hand and start enabled.",
         "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
       },
       "providerState": {
@@ -47456,9 +47457,22 @@
     "catalog": {
       "addTitle": "Add a Codex model",
       "addSubtitle": "Organization catalog",
+      "addSubtitleCourse": "Course catalog",
+      "modelCount": "Models: {{ count }}",
+      "error": {
+        "providerUrl": "The URL is not accepted: it must be a public https, OpenAI-compatible URL, with no private IP, credentials, query or reserved host.",
+        "providerHost": "That host is already loaded with another URL.",
+        "providerLabel": "The name is not valid: write up to 80 characters.",
+        "providerKnown": "That known provider is not valid.",
+        "limit": "The catalog limit of {{ max }} was reached.",
+        "modelDuplicate": "That model is already in that provider's catalog.",
+        "modelRetention": "You must accept the retention to add this model.",
+        "modelProvider": "The chosen provider is not valid."
+      },
       "idLabel": "Codex model id",
-      "idHint": "Letters, numbers and . _ : - (up to 160). It starts disabled.",
-      "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
+      "idHint": "Letters, numbers and . _ : - / (up to 160). Starts with a letter or number, no // or trailing /.",
+      "idHintCodex": "Letters, numbers and . _ : - / (up to 160). Starts with a letter or number, no // or trailing /. It starts disabled.",
+      "idInvalid": "The id is not valid: start with a letter or number, use letters, numbers and . _ : - / (up to 160), no // or trailing /.",
       "duplicate": "{{ model }} is already in the organization's catalog.",
       "addSubmit": "Add to catalog",
       "addProvider": "Add provider",

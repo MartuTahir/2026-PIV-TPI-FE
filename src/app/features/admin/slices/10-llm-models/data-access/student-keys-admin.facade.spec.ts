@@ -430,6 +430,8 @@ describe('StudentKeysAdminFacade', () => {
           provider: 'acme-1',
           label: 'Acme',
           baseUrl: 'https://llm.acme.test/v1',
+          knownId: null,
+          models: 0,
           scope: 'ORGANIZATION',
           removable: true,
         },
@@ -518,5 +520,72 @@ describe('StudentKeysAdminFacade', () => {
     expect(service.addByokProvider).not.toHaveBeenCalled();
     expect(service.removeByokProvider).not.toHaveBeenCalled();
     expect(service.saveSettings).not.toHaveBeenCalled();
+  });
+
+  describe('E2E findings', () => {
+    function problem(status: number, code: string, field: string, params = {}): ApiError {
+      return new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          status,
+          detail: 'server text',
+          instance: '',
+          requestId: 'req-1',
+          code,
+          params,
+          errors: field ? [{ field, code: 'X', params: {} }] : [],
+        },
+        null,
+        'generic',
+      );
+    }
+
+    it('F2: a provider 422 on base_url, a 409 and the limit get their own text', () => {
+      load();
+      service.addByokProvider.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'base_url')),
+      );
+      facade.providerAdded({ label: 'A', baseUrl: 'https://x.test' });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.providerUrl');
+
+      service.addByokProvider.mockReturnValueOnce(throwError(() => problem(409, 'CONFLICT', '')));
+      facade.providerAdded({ label: 'A', baseUrl: 'https://x.test' });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.providerHost');
+
+      service.addByokProvider.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', '', { max: 50 })),
+      );
+      facade.providerAdded({ knownId: 'groq' });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.limit');
+    });
+
+    it('F2: a model 409 is a duplicate and a 422 on retention or provider says which', () => {
+      load();
+      service.addProviderModel.mockReturnValueOnce(throwError(() => problem(409, 'CONFLICT', '')));
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicate');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'accept_retention')),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: false });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelRetention');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'provider')),
+      );
+      facade.modelAdded({ provider: 'nope', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelProvider');
+    });
+
+    it('F5/F6: the catalog providers carry their model count and known id', () => {
+      service.byokProviders.mockReturnValue(
+        of({ ...byok, providers: [{ ...byok.providers[0], knownId: 'groq', models: 3 }] }),
+      );
+      load();
+
+      expect(facade.view()?.catalog?.providers[0]).toMatchObject({ models: 3, knownId: 'groq' });
+    });
   });
 });

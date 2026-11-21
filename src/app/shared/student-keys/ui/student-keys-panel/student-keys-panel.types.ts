@@ -58,6 +58,8 @@ export interface StudentKeysCatalogProvider {
   readonly provider: string;
   readonly label: string;
   readonly baseUrl: string;
+  readonly knownId?: string | null;
+  readonly models: number;
   readonly scope: 'ORGANIZATION' | 'COURSE';
   readonly removable: boolean;
 }

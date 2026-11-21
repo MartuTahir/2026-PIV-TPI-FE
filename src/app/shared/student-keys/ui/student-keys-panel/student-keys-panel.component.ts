@@ -70,7 +70,10 @@ import type {
   StudentKeysRetentionClass,
 } from './student-keys-panel.types';
 
-const ADD_ID = /^[A-Za-z0-9._:-]{1,160}$/;
+// Starts with a letter or digit; `/` joins segments (`vendor/model`): no `//`, no trailing `/`.
+const ADD_ID = /^[A-Za-z0-9](?!.*\/\/)[A-Za-z0-9._:/-]{0,159}$/;
+const ADD_ID_END = /[^/]$/;
+const validId = (id: string): boolean => ADD_ID.test(id) && ADD_ID_END.test(id);
 const HTTPS_URL = /^https:\/\/\S+$/;
 const MAX_LABEL = 80;
 const OTHER_PROVIDER = '__other__';
@@ -207,6 +210,8 @@ export class StudentKeysPanelComponent {
   /** Set by a catalog submit; the drawer closes when the save ends without an error. */
   private readonly pendingCatalog = signal(false);
   protected readonly submitted = signal(false);
+  /** Server error the user already acted on (edit or resubmit); it stays hidden until a new one. */
+  private readonly dismissedError = signal<string | null>(null);
   /** A removed model leaves no Details button to return to, so the models heading takes the focus. */
   private returnFocusToModels = false;
 
@@ -368,12 +373,15 @@ export class StudentKeysPanelComponent {
   protected readonly otherChosen = computed(() => this.providerChoice() === OTHER_PROVIDER);
   protected readonly providerOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
+    const loaded = new Set((this.catalog()?.providers ?? []).map(p => p.knownId));
     return [
-      ...(this.catalog()?.known ?? []).map(known => ({
-        value: known.knownId,
-        label: known.label,
-        description: known.baseUrl,
-      })),
+      ...(this.catalog()?.known ?? [])
+        .filter(known => !loaded.has(known.knownId))
+        .map(known => ({
+          value: known.knownId,
+          label: known.label,
+          description: known.baseUrl,
+        })),
       { value: OTHER_PROVIDER, label: this.i18n.t('studentKeys.catalog.otherProvider') },
     ];
   });
@@ -412,17 +420,24 @@ export class StudentKeysPanelComponent {
       : '',
   );
   protected readonly modelIdError = computed(() =>
-    this.submitted() && !ADD_ID.test(this.modelId().trim())
+    this.submitted() && !validId(this.modelId().trim())
       ? this.i18n.t('studentKeys.catalog.idInvalid')
       : '',
   );
 
-  protected readonly addError = computed(() => this.view().addError ?? this.localAddError());
-  protected readonly modelsHintKey = computed(() =>
-    this.isAdmin() && this.isCodex()
-      ? 'studentKeys.models.hint.adminCodex'
-      : `studentKeys.models.hint.${this.view().role}`,
+  protected readonly shownAddError = computed(() => {
+    const error = this.view().addError;
+    return error !== null && error !== this.dismissedError() ? error : null;
+  });
+  protected readonly addError = computed(() => this.shownAddError() ?? this.localAddError());
+  protected readonly modelIdHintKey = computed(() =>
+    this.showRetention() ? 'studentKeys.catalog.idHint' : 'studentKeys.catalog.idHintCodex',
   );
+  protected readonly modelsHintKey = computed(() => {
+    if (this.isAdmin() && this.isCodex()) return 'studentKeys.models.hint.adminCodex';
+    if (this.isAdmin() && this.selectedIsCatalog()) return 'studentKeys.models.hint.adminCatalog';
+    return `studentKeys.models.hint.${this.view().role}`;
+  });
   protected readonly confirmTitle = computed(() =>
     this.i18n.t('studentKeys.catalog.removeConfirm.title', {
       model: this.confirmRemove()?.modelId ?? '',
@@ -437,11 +452,15 @@ export class StudentKeysPanelComponent {
         readPersistedViewMode(`tpi.view.student-keys.providers.${role}`, 'cards'),
       );
     });
+    // A fresh add starts with no error: the next server error shows even if its text repeats.
+    effect(() => {
+      if (this.view().addError === null) this.dismissedError.set(null);
+    });
     // The add drawer closes once the facade accepted the model; a server error keeps it open.
     effect(() => {
       const pending = this.pendingAdd();
       if (!pending) return;
-      if (this.view().addError) {
+      if (this.shownAddError()) {
         this.pendingAdd.set(null);
         return;
       }
@@ -455,7 +474,7 @@ export class StudentKeysPanelComponent {
     // A catalog drawer closes once the save ended; a server error keeps it open.
     effect(() => {
       if (!this.pendingCatalog() || this.view().busy) return;
-      if (!this.view().addError) this.drawer.set(null);
+      if (!this.shownAddError()) this.drawer.set(null);
       this.pendingCatalog.set(false);
     });
     // A removed model closes its detail drawer; the row is gone and there is nothing to show.
@@ -601,20 +620,28 @@ export class StudentKeysPanelComponent {
     this.providerChoice.set('');
     this.providerLabel.set('');
     this.providerUrl.set('');
+    this.dismissedError.set(this.view().addError);
     this.submitted.set(false);
     this.drawer.set({ kind: 'catalogProvider' });
   }
 
-  protected openModelDrawer(): void {
+  protected openModelDrawer(preselected?: string): void {
     if (this.view().busy) return;
-    this.modelProvider.set(this.modelProviderOptions()[0]?.value ?? '');
+    this.dismissedError.set(this.view().addError);
+    this.modelProvider.set(preselected ?? this.modelProviderOptions()[0]?.value ?? '');
     this.modelId.set('');
     this.acceptRetention.set(false);
     this.submitted.set(false);
     this.drawer.set({ kind: 'catalogModel' });
   }
 
+  /** Editing or retrying leaves the last server error behind. */
+  protected dismissAddError(): void {
+    this.dismissedError.set(this.view().addError);
+  }
+
   protected submitProvider(): void {
+    this.dismissAddError();
     this.submitted.set(true);
     const choice = this.providerChoice();
     if (!choice) return;
@@ -632,10 +659,11 @@ export class StudentKeysPanelComponent {
   }
 
   protected submitModel(): void {
+    this.dismissAddError();
     this.submitted.set(true);
     const modelId = this.modelId().trim();
     const provider = this.modelProvider();
-    if (!provider || !ADD_ID.test(modelId)) return;
+    if (!provider || !validId(modelId)) return;
     if (provider === CODEX_PROVIDER) {
       // Codex keeps its own add: the retention is forced and there is no provider row.
       this.pendingAdd.set(modelId);
@@ -662,13 +690,15 @@ export class StudentKeysPanelComponent {
   }
 
   protected setAddText(value: string): void {
+    this.dismissAddError();
     this.addText.set(value);
     this.localAddError.set(null);
   }
 
   protected submitAdd(): void {
+    this.dismissAddError();
     const id = this.addText().trim();
-    if (!ADD_ID.test(id)) {
+    if (!validId(id)) {
       this.localAddError.set(this.i18n.t('studentKeys.catalog.idInvalid'));
       return;
     }

@@ -6,6 +6,10 @@ import { errorCode, userErrorMessage } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
 import { retentionClassOf } from '../../../core/models/llm-retention.model';
 import { ToastService } from '../../../core/services/toast.service';
+import {
+  catalogErrorMessage,
+  type CatalogAddKind,
+} from '../../../shared/student-keys/ui/student-keys-panel/student-keys-catalog-error';
 import type {
   StudentKeysCatalogView,
   StudentKeysFallback,
@@ -98,7 +102,8 @@ export class StudentKeyPolicyFacade {
       providers[0];
     const courseOn = main === 'on';
     const catalogModels = new Set((this.catalog()?.models ?? []).map(model => model.deploymentId));
-    const onlyCourseModel = policy.models.length === 1 ? policy.models[0]?.deploymentId : undefined;
+    const pinned = policy.models.filter(model => model.valid !== false);
+    const onlyCourseModel = pinned.length === 1 ? pinned[0]?.deploymentId : undefined;
     const models = selected
       ? this.modelsOf(policy, selected.id, courseOn, onlyCourseModel, catalogModels)
       : [];
@@ -148,7 +153,7 @@ export class StudentKeyPolicyFacade {
   }
 
   catalogProviderAdded(draft: StudentKeysProviderDraft): void {
-    this.catalogAction(courseId => this.service.addCatalogProvider(courseId, draft));
+    this.catalogAction(courseId => this.service.addCatalogProvider(courseId, draft), 'provider');
   }
 
   catalogProviderRemoved(providerId: string): void {
@@ -159,7 +164,7 @@ export class StudentKeyPolicyFacade {
   }
 
   catalogModelAdded(draft: StudentKeysModelDraft): void {
-    this.catalogAction(courseId => this.service.addCatalogModel(courseId, draft));
+    this.catalogAction(courseId => this.service.addCatalogModel(courseId, draft), 'model');
   }
 
   catalogModelRemoved(deploymentId: string): void {
@@ -172,7 +177,7 @@ export class StudentKeyPolicyFacade {
   /** Runs a catalog change and reloads policy and catalog, since both list its providers and models. */
   private catalogAction(
     call: (courseId: string) => Observable<unknown>,
-    failure: 'addError' | 'error' = 'addError',
+    failure: CatalogAddKind | 'error',
   ): void {
     const courseId = this.courseId;
     if (!courseId || this.busy()) return;
@@ -194,7 +199,8 @@ export class StudentKeyPolicyFacade {
           this.addError.set(
             errorCode(error) === TEACHERS_OFF
               ? this.i18n.t('studentKeys.catalog.teachersOff')
-              : userErrorMessage(error, this.i18n),
+              : (catalogErrorMessage(error, this.i18n, failure) ??
+                  userErrorMessage(error, this.i18n)),
           );
         },
       });
@@ -222,7 +228,10 @@ export class StudentKeyPolicyFacade {
     return {
       canAdd: catalog.teachersCanAdd,
       known: catalog.known,
-      providers: catalog.providers,
+      providers: catalog.providers.map(provider => ({
+        ...provider,
+        models: catalog.models.filter(model => model.provider === provider.provider).length,
+      })),
     };
   }
 
@@ -440,6 +449,8 @@ export class StudentKeyPolicyFacade {
 
   private providersOf(policy: StudentKeyPolicy): readonly StudentKeysProviderView[] {
     const available = this.available();
+    const pinned = policy.models.filter(model => model.valid !== false);
+    const pinnedIds = new Set(pinned.map(model => model.deploymentId));
     const ids: string[] = [];
     for (const model of available) {
       if (!ids.includes(model.provider)) ids.push(model.provider);
@@ -450,9 +461,10 @@ export class StudentKeyPolicyFacade {
         id,
         label: providerModels.find(model => model.providerLabel)?.providerLabel ?? id,
         auth: id === 'chatgpt-codex' ? 'chatgptAccount' : 'apiKey',
-        enabled: policy.models.some(model => model.provider === id),
+        enabled: pinned.some(model => model.provider === id),
         modelsTotal: providerModels.length,
-        modelsEnabled: policy.models.filter(model => model.provider === id).length,
+        // Only pinned models the course can still offer, so N never exceeds M.
+        modelsEnabled: providerModels.filter(model => pinnedIds.has(model.deploymentId)).length,
       } satisfies StudentKeysProviderView;
     });
   }
@@ -466,7 +478,10 @@ export class StudentKeyPolicyFacade {
   ): readonly StudentKeysModelView[] {
     const available = this.available().filter(model => model.provider === provider);
     const byDeployment = new Map(available.map(model => [model.deploymentId, model]));
-    const course = policy.models.filter(model => model.provider === provider);
+    // A pinned model marked invalid is not offered: the stale list below is where it is removed.
+    const course = policy.models.filter(
+      model => model.provider === provider && model.valid !== false,
+    );
     const courseIds = new Set(course.map(model => model.deploymentId));
 
     const views: StudentKeysModelView[] = course.map((model, index) => {

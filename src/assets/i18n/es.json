@@ -47359,6 +47359,7 @@
       "hint": {
         "admin": "Modelos que salen de las credenciales de {{ provider }} de la organización.",
         "adminCodex": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano.",
+        "adminCatalog": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano y quedan habilitados.",
         "teacher": "Tus alumnos salen con el primer modelo habilitado; si su key no puede usarlo, prueban con el siguiente. Cambiá el orden con las flechas."
       },
       "providerState": {
@@ -47456,9 +47457,22 @@
     "catalog": {
       "addTitle": "Agregar modelo de Codex",
       "addSubtitle": "Catálogo de la organización",
+      "addSubtitleCourse": "Catálogo del curso",
+      "modelCount": "Modelos: {{ count }}",
+      "error": {
+        "providerUrl": "La URL no se acepta: tiene que ser https pública y compatible con OpenAI, sin IP privada, credenciales, parámetros ni hosts reservados.",
+        "providerHost": "Ese host ya está cargado con otra URL.",
+        "providerLabel": "El nombre no es válido: escribí hasta 80 caracteres.",
+        "providerKnown": "Ese proveedor conocido no es válido.",
+        "limit": "Se alcanzó el límite de {{ max }} del catálogo.",
+        "modelDuplicate": "Ese modelo ya está en el catálogo de ese proveedor.",
+        "modelRetention": "Tenés que aceptar la retención para agregar este modelo.",
+        "modelProvider": "El proveedor elegido no es válido."
+      },
       "idLabel": "Id del modelo de Codex",
-      "idHint": "Letras, números y . _ : - (hasta 160). Arranca deshabilitado.",
-      "idInvalid": "El id no es válido: usá letras, números y . _ : - (hasta 160).",
+      "idHint": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final.",
+      "idHintCodex": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final. Arranca deshabilitado.",
+      "idInvalid": "El id no es válido: empieza con letra o número, usá letras, números y . _ : - / (hasta 160), sin // ni / al final.",
       "duplicate": "{{ model }} ya está en el catálogo de la organización.",
       "addSubmit": "Agregar al catálogo",
       "addProvider": "Agregar proveedor",

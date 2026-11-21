@@ -173,6 +173,9 @@
               <span class="stale-name">
                 <strong>{{ provider.label }}</strong>
                 <generic-text size="sm">{{ provider.baseUrl }}</generic-text>
+                <generic-text size="sm">
+                  {{ 'studentKeys.catalog.modelCount' | t: { count: provider.models } }}
+                </generic-text>
               </span>
               @if (provider.removable) {
                 <generic-button
@@ -359,7 +362,7 @@
         [disabled]="view().busy"
         (valueChange)="setSearch($event)"
       />
-      @if (isAdmin() && !isCodex()) {
+      @if (isAdmin() && !isCodex() && !selectedIsCatalog()) {
         <a
           genericButton
           variant="secondary"
@@ -371,6 +374,15 @@
       }
       @if (isAdmin() && isCodex()) {
         <generic-button variant="primary" [disabled]="view().busy" (click)="openAdd()">
+          {{ 'studentKeys.models.add' | t }}
+        </generic-button>
+      }
+      @if (isAdmin() && selectedIsCatalog() && canAddModel()) {
+        <generic-button
+          variant="primary"
+          [disabled]="view().busy"
+          (click)="openModelDrawer(view().selectedProvider ?? undefined)"
+        >
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
       }
@@ -692,7 +704,7 @@
         name="student-keys-catalog-id"
         [label]="'studentKeys.catalog.idLabel' | t"
         placeholder="gpt-5.6-luna"
-        [hint]="'studentKeys.catalog.idHint' | t"
+        [hint]="'studentKeys.catalog.idHintCodex' | t"
         [error]="addError() ?? ''"
         [value]="addText()"
         [disabled]="view().busy"
@@ -728,7 +740,7 @@
         [value]="providerChoice()"
         [error]="providerError()"
         [disabled]="view().busy"
-        (valueChange)="providerChoice.set($event ?? '')"
+        (valueChange)="providerChoice.set($event ?? ''); dismissAddError()"
       />
       @if (otherChosen()) {
         <generic-input
@@ -738,7 +750,7 @@
           [error]="labelError()"
           [value]="providerLabel()"
           [disabled]="view().busy"
-          (valueChange)="providerLabel.set($event)"
+          (valueChange)="providerLabel.set($event); dismissAddError()"
         />
         <generic-input
           type="text"
@@ -749,10 +761,10 @@
           [error]="urlError()"
           [value]="providerUrl()"
           [disabled]="view().busy"
-          (valueChange)="providerUrl.set($event)"
+          (valueChange)="providerUrl.set($event); dismissAddError()"
         />
       }
-      @if (view().addError; as err) {
+      @if (shownAddError(); as err) {
         <generic-callout tone="danger" density="compact">
           <p>{{ err }}</p>
         </generic-callout>
@@ -775,7 +787,10 @@
     side="right"
     [open]="true"
     [title]="'studentKeys.catalog.addModel' | t"
-    [subtitle]="'studentKeys.catalog.addSubtitle' | t"
+    [subtitle]="
+      (isTeacher() ? 'studentKeys.catalog.addSubtitleCourse' : 'studentKeys.catalog.addSubtitle')
+        | t
+    "
     [closeLabel]="'studentKeys.drawer.close' | t"
     (closed)="closeDrawer()"
   >
@@ -786,17 +801,17 @@
         [options]="modelProviderOptions()"
         [value]="modelProvider()"
         [disabled]="view().busy"
-        (valueChange)="modelProvider.set($event)"
+        (valueChange)="modelProvider.set($event); dismissAddError()"
       />
       <generic-input
         type="text"
         name="student-keys-model-id"
         [label]="'studentKeys.catalog.modelId' | t"
-        [hint]="'studentKeys.catalog.idHint' | t"
-        [error]="modelIdError() || (view().addError ?? '')"
+        [hint]="modelIdHintKey() | t"
+        [error]="modelIdError() || (shownAddError() ?? '')"
         [value]="modelId()"
         [disabled]="view().busy"
-        (valueChange)="modelId.set($event)"
+        (valueChange)="modelId.set($event); dismissAddError()"
       />
       @if (showRetention()) {
         <generic-checkbox

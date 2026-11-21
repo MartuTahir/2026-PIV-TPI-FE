@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { ToastService } from '../../../core/services/toast.service';
 import type { StudentKeyAvailableModel } from './student-key-policy.models';
 import {
@@ -733,6 +734,91 @@ describe('StudentKeyPolicyFacade', () => {
 
       expect(service.addCatalogProvider).not.toHaveBeenCalled();
       pending.complete();
+    });
+  });
+
+  describe('E2E findings', () => {
+    function problem(status: number, code: string, field: string): ApiError {
+      return new ApiError(
+        {
+          type: 'about:blank',
+          title: 't',
+          status,
+          detail: 'd',
+          instance: '',
+          requestId: 'r',
+          code,
+          errors: field ? [{ field, code: 'X', params: {} }] : [],
+        },
+        null,
+      );
+    }
+
+    it('F2: a 422 on base_url and a 409 give a specific text, not the generic one', () => {
+      setup(policy());
+      service.addCatalogProvider.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'base_url')),
+      );
+      facade.catalogProviderAdded({ label: 'A', baseUrl: 'http://x' });
+      expect(facade.view().addError).toContain('https pública');
+
+      service.addCatalogProvider.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '')),
+      );
+      facade.catalogProviderAdded({ label: 'A', baseUrl: 'https://x.test' });
+      expect(facade.view().addError).toContain('otra URL');
+
+      service.addCatalogModel.mockReturnValueOnce(throwError(() => problem(409, 'CONFLICT', '')));
+      facade.catalogModelAdded({ provider: 'groq', modelId: 'm', acceptRetention: true });
+      expect(facade.view().addError).toContain('ya está en el catálogo');
+    });
+
+    it('F5: each catalog provider counts the catalog models of its provider', () => {
+      setup(policy());
+      service.catalog.mockReturnValue(
+        of(
+          catalogOf({
+            models: [
+              { deploymentId: 'a', provider: 'groq', modelId: 'a' },
+              { deploymentId: 'b', provider: 'groq', modelId: 'b' },
+              { deploymentId: 'c', provider: 'other', modelId: 'c' },
+            ],
+          }),
+        ),
+      );
+      facade.load('c1');
+
+      expect(facade.view().catalog?.providers[0]).toMatchObject({ provider: 'groq', models: 2 });
+    });
+
+    it('F9: a pinned model marked invalid is not a row, not "enabled" and not counted', () => {
+      setup(
+        policy({
+          models: [courseModel('d1'), { ...courseModel('gone'), valid: false }],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      const view = facade.view();
+      expect(view.models.map(m => m.deploymentId)).toEqual(['d1']);
+      expect(view.providers[0]).toMatchObject({ modelsTotal: 1, modelsEnabled: 1 });
+      expect(view.models[0].lastEnabled).toBe(true);
+    });
+
+    it('F9: N of M never has N above M, even with several invalid pins', () => {
+      setup(
+        policy({
+          models: [
+            courseModel('d1'),
+            { ...courseModel('g1'), valid: false },
+            { ...courseModel('g2'), valid: false },
+          ],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      const [only] = facade.view().providers;
+      expect(only.modelsEnabled).toBeLessThanOrEqual(only.modelsTotal);
     });
   });
 });

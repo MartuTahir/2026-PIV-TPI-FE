@@ -7,6 +7,7 @@ import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { catalogErrorMessage } from '../../../../../shared/student-keys/ui/student-keys-panel/student-keys-catalog-error';
 import type {
   StudentKeysAcceptance,
   StudentKeysModelMove,
@@ -75,6 +76,8 @@ export class StudentKeysAdminFacade {
           provider: provider.provider,
           label: provider.label,
           baseUrl: provider.baseUrl,
+          knownId: provider.knownId,
+          models: provider.models,
           scope: 'ORGANIZATION' as const,
           removable: true,
         })),
@@ -225,11 +228,19 @@ export class StudentKeysAdminFacade {
   }
 
   providerAdded(draft: StudentKeysProviderDraft): void {
-    this.addToCatalog(() => this.service.addByokProvider(draft), 'studentKeys.toast.providerAdded');
+    this.addToCatalog(
+      () => this.service.addByokProvider(draft),
+      'studentKeys.toast.providerAdded',
+      'provider',
+    );
   }
 
   modelAdded(draft: StudentKeysModelDraft): void {
-    this.addToCatalog(() => this.service.addProviderModel(draft), 'studentKeys.toast.modelAdded');
+    this.addToCatalog(
+      () => this.service.addProviderModel(draft),
+      'studentKeys.toast.modelAdded',
+      'model',
+    );
   }
 
   providerRemoved(id: string): void {
@@ -286,7 +297,11 @@ export class StudentKeysAdminFacade {
       });
   }
 
-  private addToCatalog(request: () => Observable<unknown>, toastKey: string): void {
+  private addToCatalog(
+    request: () => Observable<unknown>,
+    toastKey: string,
+    kind: 'provider' | 'model',
+  ): void {
     if (this.busy()) return;
     this.error.set(null);
     this.addError.set(null);
@@ -297,7 +312,7 @@ export class StudentKeysAdminFacade {
         next: () => this.reloadAfterCatalog(toastKey, undefined),
         error: (error: unknown) => {
           this.busy.set(false);
-          this.addError.set(this.messageOf(error));
+          this.addError.set(catalogErrorMessage(error, this.i18n, kind) ?? this.messageOf(error));
           this.reloadSettingsWhenLocked(error);
         },
       });
