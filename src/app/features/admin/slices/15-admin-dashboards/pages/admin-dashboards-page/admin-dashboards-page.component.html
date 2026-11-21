@@ -427,14 +427,14 @@
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().cohortsWithAccounts === null"
             [label]="'admin.dashboards.accounting.cohortsWithAccounts' | t"
-            [value]="compactFigure(accountingMetrics().cohortsWithAccounts)"
+            [value]="figure(accountingMetrics().cohortsWithAccounts)"
             [tone]="accountingMetrics().cohortsWithAccounts === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="studentsWithoutLivesPct() === null"
             [label]="'admin.dashboards.accounting.studentsWithoutLivesPct' | t"
-            [value]="compactFigure(studentsWithoutLivesPct(), '%')"
+            [value]="figure(studentsWithoutLivesPct(), '%')"
             [tone]="
               studentsWithoutLivesPct() === null
                 ? 'neutral'
@@ -447,14 +447,14 @@
             class="kpi-card"
             [class.kpi-value-unavailable]="coinsVelocity() === null"
             [label]="'admin.dashboards.accounting.coinsVelocity' | t"
-            [value]="compactFigure(coinsVelocity(), '%')"
+            [value]="figure(coinsVelocity(), '%')"
             [tone]="coinsVelocity() === null ? 'neutral' : 'primary'"
           />
           <generic-stat
             class="kpi-card"
             [class.kpi-value-unavailable]="accountingMetrics().studentsWithoutLives === null"
             [label]="'admin.dashboards.accounting.studentsWithoutLives' | t"
-            [value]="compactFigure(accountingMetrics().studentsWithoutLives)"
+            [value]="figure(accountingMetrics().studentsWithoutLives)"
             [tone]="
               accountingMetrics().studentsWithoutLives === null
                 ? 'neutral'

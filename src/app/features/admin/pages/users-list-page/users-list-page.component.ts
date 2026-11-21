@@ -310,9 +310,6 @@ export class UsersListPageComponent {
     ),
   );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
-  protected readonly hasFilters = computed(
-    () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
-  );
 
   protected readonly sortKey = computed<SortKey>(() => {
     const requested = this.sort();
@@ -333,8 +330,8 @@ export class UsersListPageComponent {
   protected readonly sortValue = computed(() => sortOptionValue(this.sortKey(), this.sortDir()));
 
   /**
-   * Columns of the table. None is `sortable`: the table only gets the page on screen, so its own
-   * sort would order those rows alone; the order comes from the select and covers every account.
+   * Columns of the table. Sortable headers emit `sortChange` under `[manualSort]="true"` so
+   * `sorted()` orders the full filtered list before pagination and keeps the URL in sync.
    */
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -435,14 +432,7 @@ export class UsersListPageComponent {
    * carries the id (and the email, the one cell read straight from the row).
    */
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.pageRows().map(user => ({
-      id: user.id,
-      name: `${user.firstNames} ${user.lastNames}`,
-      email: user.email,
-      role: this.i18n.t(`navbar.roles.${user.role}`),
-      status: this.statusMeta(user.accountStatus).label,
-      createdAt: user.createdAt ?? '',
-    })),
+    this.pageRows().map(user => ({ id: user.id, email: user.email })),
   );
 
   private readonly usersById = computed(
@@ -549,14 +539,6 @@ export class UsersListPageComponent {
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
     this.updateParams({ size: size === PAGE_SIZE.list ? null : String(size), page: null });
-  }
-
-  protected clearFilters(): void {
-    this.cancelPendingSearch();
-    this.searchText.set('');
-    this.appliedQuery = '';
-    this.pageIndex.set(0);
-    this.updateParams({ q: null, role: null, status: null, page: null });
   }
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {

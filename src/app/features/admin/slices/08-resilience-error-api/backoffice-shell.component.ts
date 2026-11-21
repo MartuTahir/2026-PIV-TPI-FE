@@ -3,12 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import {
-  GenericButtonStyle,
-  GenericNavTabItem,
-  GenericNavTabs,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -52,7 +47,6 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   imports: [
     GenericButtonStyle,
     GenericNavTabs,
-    GenericTitle,
     RouterLink,
     RouterOutlet,
     TPipe,
@@ -68,9 +62,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
       </div>
     }
     @if (groupTitleKey(); as titleKey) {
-      <div class="shell-page-title">
-        <generic-title [level]="1">{{ titleKey | t }}</generic-title>
-      </div>
+      <p class="shell-page-title" aria-hidden="true">{{ titleKey | t }}</p>
     }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">

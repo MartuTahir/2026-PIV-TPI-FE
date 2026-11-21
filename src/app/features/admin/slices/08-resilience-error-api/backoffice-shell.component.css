@@ -10,6 +10,10 @@
 
 .shell-page-title {
   margin: 0 0 var(--space-3);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--tpi-text);
 }
 
 /* The section tabs stay under the top bar while the screen scrolls: the strip is opaque and runs

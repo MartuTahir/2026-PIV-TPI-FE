@@ -283,6 +283,78 @@ describe('UsersListPageComponent', () => {
     expect(rows()[0].querySelector('generic-status-label')).not.toBeNull();
   });
 
+  describe('profile photos', () => {
+    /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('expired') ? this.onerror?.() : this.onload?.()));
+      }
+    }
+    const photoOf = (row: HTMLElement): string | null | undefined =>
+      row.querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src');
+    const hasInitials = (row: HTMLElement): boolean =>
+      row.querySelector('generic-avatar .tpi-initials') !== null;
+    const settle = async (): Promise<void> => {
+      await Promise.resolve();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('Image', FakeImage);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('shows the photo of an account that has one and the initials of one that does not', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBe('https://storage/avatar-24.png');
+      expect(photoOf(rows()[1])).toBeUndefined();
+      expect(hasInitials(rows()[1])).toBe(true);
+    });
+
+    it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: null };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the initials, never a broken image, for a photo that fails to load', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the renewed photo of an account whose previous url had expired', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(hasInitials(rows()[0])).toBe(true);
+
+      (fixture.componentInstance as unknown as { users: { reload(): boolean } }).users.reload();
+      TestBed.tick();
+      users[24] = { ...users[24], avatarUrl: 'https://storage/fresh.png' };
+      await load([...users]);
+      await settle();
+
+      expect(photoOf(rows()[0])).toBe('https://storage/fresh.png');
+    });
+  });
+
   it('puts the email below the name in the user cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
@@ -632,28 +704,6 @@ describe('UsersListPageComponent', () => {
 
       expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
       expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
-      expect(pageRows()).toBe(10);
-    });
-
-    it('drops the pending search when the ADMIN clears the filters before the debounce', async () => {
-      await load(buildUsers(25));
-      vi.useFakeTimers();
-
-      // WHEN: the ADMIN types and clears the filters before the 350 ms pass
-      type('abc');
-      (fixture.componentInstance as unknown as { clearFilters(): void }).clearFilters();
-      fixture.detectChanges();
-      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
-
-      // THEN: the pending search never fires; only the clear navigation happens
-      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
-      expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({
-        q: null,
-        role: null,
-        status: null,
-        page: null,
-      });
-      expect(searchInput().value).toBe('');
       expect(pageRows()).toBe(10);
     });
 
