@@ -72,6 +72,8 @@ describe('EconomyStatsComponent', () => {
       expect(cell?.textContent).toContain('37.400');
       expect(cell?.querySelector('a')?.getAttribute('href')).toBe('/courses/c1/my-ai-credits');
       expect(cell?.querySelector('generic-button')).toBeNull();
+      // Only the name and the figure, like the lives: no caption under the value.
+      expect(cell?.querySelector('.res-sub')).toBeNull();
     });
 
     it('leave the AI credits out while LLM gives no figure', () => {

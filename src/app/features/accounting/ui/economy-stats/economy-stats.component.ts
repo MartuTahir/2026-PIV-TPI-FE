@@ -26,6 +26,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
  * student reads them together, so they share the row and the list they filter. The AI credits
  * are LLM's: their cell shows only when LLM gave a figure, and leads to "Mis créditos de IA"
  * instead of filtering, because they never reach these movements (only the coins they cost do).
+ * That link is an `<a genericButton>`, so the rules that place the filter buttons name it too.
  */
 @Component({
   selector: 'app-economy-stats',
@@ -126,7 +127,6 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           </div>
           <div>
             <p class="res-num">{{ credits }}</p>
-            <p class="res-sub">{{ 'accounting.stats.aiCreditsHint' | t }}</p>
           </div>
         </article>
       }

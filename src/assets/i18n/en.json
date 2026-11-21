@@ -20761,7 +20761,6 @@
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level",
       "aiCredits": "AI credits",
-      "aiCreditsHint": "Available to use with the course AI. The AI service keeps them, not your wallet.",
       "aiCreditsDetail": "See my credits"
     },
     "inventory": {
