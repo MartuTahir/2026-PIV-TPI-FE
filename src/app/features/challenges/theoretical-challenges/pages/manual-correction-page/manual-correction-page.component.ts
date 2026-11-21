@@ -754,6 +754,7 @@ interface GroupDeadline {
                         @if (canCorrect() && !answer.graded) {
                           <app-key-terms-panel
                             [view]="viewOf(answer.item)"
+                            [waitEnded]="suggestionWaitEnded()"
                             [open]="keyTerms.openFor() === answer.item.correctionId"
                             [loading]="keyTerms.loading()"
                             [terms]="keyTerms.editorTerms()"
@@ -1654,13 +1655,17 @@ export class ManualCorrectionPageComponent {
     effect(onCleanup => {
       this.reanalysisPollRound();
       this.reanalysisPollEnded.set(false);
-      if (!this.reanalysisRunning()) return;
+      this.suggestionPollEnded.set(false);
+      if (!this.reanalysisRunning() && !this.suggestionRunning()) return;
       const startedAt = Date.now();
       const stop = pollEvery(
         () => {
           if (Date.now() - startedAt >= REANALYSIS_POLL_LIMIT_MS) {
             stop();
-            this.reanalysisPollEnded.set(true);
+            // Each wait says it ended on its own: a suggestion that never comes must not make the
+            // card of an analysis say it is taking long, nor the other way round.
+            this.reanalysisPollEnded.set(this.reanalysisRunning());
+            this.suggestionPollEnded.set(this.suggestionRunning());
             return;
           }
           this.service.reload();
@@ -2381,6 +2386,14 @@ export class ManualCorrectionPageComponent {
    */
   protected readonly reanalysisPollEnded = signal(false);
 
+  /** The wait for a suggestion on its way reached its limit: the key terms button opens again. */
+  private readonly suggestionPollEnded = signal(false);
+
+  /** The key terms buttons stop waiting: the limit was reached or the queue cannot be read. */
+  protected readonly suggestionWaitEnded = computed(
+    () => this.suggestionPollEnded() || !!this.service.pending.error(),
+  );
+
   /** Bumped to start the polling again from zero. */
   private readonly reanalysisPollRound = signal(0);
 
@@ -2396,6 +2409,16 @@ export class ManualCorrectionPageComponent {
     () =>
       !this.service.pending.error() &&
       this.items().some(item => this.reanalysisOf(item)?.status === 'REQUESTED'),
+  );
+
+  /**
+   * Whether the suggestion of some answer is on its way, e.g. after the key terms were adjusted and
+   * the pending answers are corrected again: the queue is read until it arrives.
+   */
+  private readonly suggestionRunning = computed(
+    () =>
+      !this.service.pending.error() &&
+      this.items().some(item => this.viewOf(item).kind === 'requested'),
   );
 
   /**
