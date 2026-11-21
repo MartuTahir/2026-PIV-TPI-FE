@@ -197,6 +197,12 @@ export function mapApiError(error: unknown): ApiErrorDetails {
   return { detail: problem?.detail, fieldErrors };
 }
 
+/** What the store sold in a window, as `GET .../sales/summary` answers it. */
+export interface CourseSalesSummary {
+  readonly confirmedOrders: number;
+  readonly totalCoinsSpent: number;
+}
+
 /**
  * Data access for the course catalog manage endpoints of tpi-market.
  * Requires the calling user to have the PROFESSOR, ADMIN or GESTOR role;
@@ -265,6 +271,28 @@ export class CatalogManageService {
     query: Pick<ManageCatalogQuery, 'courseId' | 'itemType' | 'status'>,
   ): HttpResourceRef<ManageCatalogPage | undefined> {
     return this.catalogPageResource({ ...query, page: () => 0, size: () => 1 });
+  }
+
+  /**
+   * Orders and coins the course's store sold between two days (`yyyy-MM-dd`), for the overview
+   * strip: one small request instead of walking the sales history. Idle while the course or the
+   * window is missing; quiet because the strip shows a dash when it cannot be read.
+   */
+  salesSummaryResource(
+    query: () => { courseId: string; from: string; to: string } | undefined,
+  ): HttpResourceRef<CourseSalesSummary | undefined> {
+    return this.httpService.resource<CourseSalesSummary>(() => {
+      const window = query();
+      return window
+        ? {
+            url: withQuery(`/api/market/courses/${window.courseId}/sales/summary`, {
+              from: window.from,
+              to: window.to,
+            }),
+            context: this.quiet(),
+          }
+        : undefined;
+    });
   }
 
   /**
