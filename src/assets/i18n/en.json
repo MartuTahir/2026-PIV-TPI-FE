@@ -8716,6 +8716,7 @@
         "CONSUME_ON_PASS_ONLY": "Only used up if you pass"
       },
       "stockUnlimited": "Unlimited units",
+      "stockQuotaUnknown": "Package quota unavailable",
       "remainingOne": "{{ n }} left",
       "remainingMany": "{{ n }} left",
       "remainingOf": "{{ remaining }} of {{ total }}",

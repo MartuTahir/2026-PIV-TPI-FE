@@ -250,6 +250,23 @@ describe('offer effect texts', () => {
         'Quedan 0 de 5',
       );
     });
+
+    it('uses the LLM package quota for AI credits instead of Mercado stock', () => {
+      const credits = (packagesAvailable: number | null | undefined) =>
+        offer({
+          itemType: 'AI_CREDITS',
+          limitedStock: false,
+          totalStock: null,
+          availableStock: null,
+          configuration: { creditsQuantity: 50, packagesAvailable },
+        });
+
+      expect(describeStock(i18n, credits(5))).toBe('Quedan 5 paquetes');
+      expect(describeStock(i18n, credits(1))).toBe('Queda 1 paquete');
+      expect(describeStock(i18n, credits(0))).toBe('Agotado');
+      expect(describeStock(i18n, credits(undefined))).toBe('Cupo de paquetes no disponible');
+      expect(describeStock(i18n, credits(null))).toBe('Cupo de paquetes no disponible');
+    });
   });
 
   describe('describePrice', () => {

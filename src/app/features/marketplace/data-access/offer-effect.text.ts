@@ -91,6 +91,19 @@ export function describeOfferEffect(
  * @returns the availability sentence
  */
 export function describeStock(i18n: I18nPort, offer: StorefrontOffer): string {
+  if (offer.itemType === 'AI_CREDITS') {
+    const packages = offer.configuration?.packagesAvailable;
+    if (packages == null) {
+      return i18n.t(`${KEY}.stockQuotaUnknown`);
+    }
+    if (packages <= 0) {
+      return i18n.t(`${KEY}.aiCreditsSoldOut`);
+    }
+    return i18n.t(
+      `${KEY}.${packages === 1 ? 'aiCreditsPackageLeftOne' : 'aiCreditsPackagesLeft'}`,
+      { n: packages },
+    );
+  }
   if (!offer.limitedStock || offer.availableStock == null) {
     return i18n.t(`${KEY}.stockUnlimited`);
   }
