@@ -13,6 +13,7 @@ import {
   availableHelpGuides,
   guideAreas,
   guideIcon,
+  guideScheme,
   guideSteps,
   guideTone,
   normalizeHelpSearch,
@@ -186,8 +187,21 @@ describe('help guide availability', () => {
       ['community-interact-thread', 'warning', 'users', 'community-interact-thread.svg'],
       ['community-report-content', 'danger', 'alert', 'community-report-content.svg'],
     ]);
-    // Only the community guides have art so far; the rest fall back to the tinted icon panel.
+    // Only the community guides have art of their own.
     expect(HELP_GUIDES.filter(guide => guide.scheme).length).toBe(community.length);
+  });
+
+  it('gives every guide a scheme: its own, or the one of its category', () => {
+    const byId = (id: string): HelpGuide => HELP_GUIDES.find(guide => guide.id === id)!;
+    for (const guide of HELP_GUIDES) {
+      expect(guideScheme(guide), guide.id).toMatch(/\.svg$/);
+    }
+    expect(guideScheme(byId('community-ask-question'))).toBe('community-ask-question.svg');
+    expect(guideScheme(byId('create-challenge'))).toBe('category-challenges.svg');
+    // The guides of one category share its art.
+    expect(guideScheme(byId('alerts'))).toBe('category-monitoring.svg');
+    expect(guideScheme(byId('data-monitor'))).toBe(guideScheme(byId('alerts')));
+    expect(guideScheme(byId('ai-credits'))).toBe(guideScheme(byId('ai-systems')));
   });
 
   it('normalizes accents, capitalization and surrounding whitespace', () => {

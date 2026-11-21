@@ -204,13 +204,22 @@ describe('HelpCenterPageComponent', () => {
     expect(host().querySelectorAll('ol.steps > li')).toHaveLength(5);
   });
 
-  it('shows the tinted icon panel in the hero of a guide without a scheme', () => {
+  it('shows the scheme of its category in the hero of a guide without one of its own', () => {
     grants.set(new Set(['authorChallenges']));
     params.next(convertToParamMap({ article: 'create-challenge' }));
     render();
     const art = host().querySelector('article.guide app-help-hero app-help-guide-art')!;
-    expect(art.querySelector('img')).toBeNull();
-    expect(art.querySelector('generic-icon')).not.toBeNull();
+    expect(art.querySelector('img')?.getAttribute('src')).toBe(
+      'assets/help/schemes/category-challenges.svg',
+    );
+  });
+
+  it('draws a scheme on every card of the list, not only on the community ones', () => {
+    grants.set(new Set(['authorChallenges', 'listOwnCohorts', 'configureCohortParameters']));
+    render();
+    const images = host().querySelectorAll('ul.cards > li img');
+    expect(images).toHaveLength(cards().length);
+    expect(images[0].getAttribute('src')).toBe('assets/help/schemes/category-students.svg');
   });
 
   it('moves the focus to the top of the list when only the page changes', () => {

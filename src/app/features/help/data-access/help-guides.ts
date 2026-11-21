@@ -36,7 +36,7 @@ export interface HelpGuide {
   tone?: HelpTone;
   /** Own icon for the badge and the panel without art; the category's when it does not say. */
   icon?: GenericIconName;
-  /** File under `assets/help/schemes/` with the illustration of the guide; none shows the icon. */
+  /** Own illustration, a file under `assets/help/schemes/`; the category's when it does not say. */
   scheme?: string;
   capabilities: readonly Capability[];
   /** Example view under the instructions, for the guides that have one. */
@@ -294,24 +294,34 @@ export function availableHelpGuides(
   });
 }
 
-/** Tint and icon a guide takes from its category when it sets none of its own. */
-const CATEGORY_LOOK: Readonly<Record<HelpCategory, { tone: HelpTone; icon: GenericIconName }>> = {
-  courses: { tone: 'info', icon: 'book' },
-  students: { tone: 'success', icon: 'users' },
-  challenges: { tone: 'warning', icon: 'trophy' },
+/**
+ * Tint, icon and illustration a guide takes from its category when it sets none of its own. The
+ * community guides all have their own illustration, so their category has none.
+ */
+const CATEGORY_LOOK: Readonly<
+  Record<HelpCategory, { tone: HelpTone; icon: GenericIconName; scheme?: string }>
+> = {
+  courses: { tone: 'info', icon: 'book', scheme: 'category-courses.svg' },
+  students: { tone: 'success', icon: 'users', scheme: 'category-students.svg' },
+  challenges: { tone: 'warning', icon: 'trophy', scheme: 'category-challenges.svg' },
   community: { tone: 'info', icon: 'chat' },
-  users: { tone: 'success', icon: 'user' },
-  roles: { tone: 'warning', icon: 'key' },
-  monitoring: { tone: 'info', icon: 'trending-up' },
-  reports: { tone: 'info', icon: 'survey' },
-  settings: { tone: 'warning', icon: 'sliders' },
-  ai: { tone: 'info', icon: 'bot' },
-  'ai-usage': { tone: 'success', icon: 'calculator' },
+  users: { tone: 'success', icon: 'user', scheme: 'category-users.svg' },
+  roles: { tone: 'warning', icon: 'key', scheme: 'category-roles.svg' },
+  monitoring: { tone: 'info', icon: 'trending-up', scheme: 'category-monitoring.svg' },
+  reports: { tone: 'info', icon: 'survey', scheme: 'category-reports.svg' },
+  settings: { tone: 'warning', icon: 'sliders', scheme: 'category-settings.svg' },
+  ai: { tone: 'info', icon: 'bot', scheme: 'category-ai.svg' },
+  'ai-usage': { tone: 'success', icon: 'calculator', scheme: 'category-ai-usage.svg' },
 };
 
 /** Tint of a guide: its own, or the one of its category. */
 export function guideTone(guide: HelpGuide): HelpTone {
   return guide.tone ?? CATEGORY_LOOK[guide.category].tone;
+}
+
+/** Illustration of a guide: its own, or the one of its category; none when neither has art. */
+export function guideScheme(guide: HelpGuide): string | null {
+  return guide.scheme ?? CATEGORY_LOOK[guide.category].scheme ?? null;
 }
 
 /** Icon of a guide: its own, or the one of its category. */

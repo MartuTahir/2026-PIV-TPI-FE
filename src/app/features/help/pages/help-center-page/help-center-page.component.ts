@@ -48,6 +48,7 @@ import {
   availableHelpGuides,
   guideAreas,
   guideIcon,
+  guideScheme,
   guideSteps,
   guideTone,
   HelpGuide,
@@ -115,9 +116,10 @@ export class HelpCenterPageComponent {
   private readonly listTop = viewChild<ElementRef<HTMLElement>>('listTop');
   private previousArticle: string | null = null;
 
-  /** Tint and icon of a guide, for the art of its hero. */
+  /** Tint, icon and illustration of a guide, for the art of its hero. */
   readonly guideTone = guideTone;
   readonly guideIcon = guideIcon;
+  readonly guideScheme = guideScheme;
   readonly query = signal('');
   /** What the filter of the bar has selected, by group: only categories for now. */
   readonly filters = signal<GenericFilterSelection>({});
@@ -254,7 +256,7 @@ export class HelpCenterPageComponent {
       purpose: this.i18n.t(`helpCenter.guides.${guide.id}.goal`),
       tone: guideTone(guide),
       icon: guideIcon(guide),
-      scheme: guide.scheme ?? null,
+      scheme: guideScheme(guide),
     })),
   );
   /** The guides of the current page. */
