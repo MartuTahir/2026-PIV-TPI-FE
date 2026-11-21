@@ -78,6 +78,7 @@
             <generic-input
               class="hm"
               type="number"
+              [stepper]="false"
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.hour' | t"
@@ -89,6 +90,7 @@
             <generic-input
               class="hm"
               type="number"
+              [stepper]="false"
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.minute' | t"
@@ -106,6 +108,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.questions.limit' | t"
             [unit]="unit()"
             [value]="text(values.questions.limit)"
@@ -126,6 +129,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.files.count' | t"
             [unit]="'admin.llm.notebookSettings.files.unit' | t"
             [value]="text(values.files.maxFiles)"
@@ -140,6 +144,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.files.size' | t"
             unit="MB"
             [value]="text(values.files.maxFileMb)"
@@ -161,6 +166,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.credits.price' | t"
             [unit]="'admin.llm.notebookSettings.credits.unit' | t"
             [value]="text(values.priceCredits)"
@@ -185,6 +191,7 @@
             <generic-input
               class="number"
               type="number"
+              [stepper]="false"
               [ariaLabel]="'admin.llm.notebookSettings.teacher.questions.' + periodKey(period) | t"
               [value]="text(values.teacherLimits.questions[periodKey(period)])"
               [error]="errorOf('teacherLimits.questions')"
@@ -199,6 +206,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.teacher.files' | t"
             [unit]="'admin.llm.notebookSettings.files.unit' | t"
             [value]="text(values.teacherLimits.maxFiles)"
@@ -219,6 +227,7 @@
           <generic-input
             class="number"
             type="number"
+            [stepper]="false"
             [ariaLabel]="'admin.llm.notebookSettings.teacher.size' | t"
             unit="MB"
             [value]="text(values.teacherLimits.maxFileMb)"

@@ -14794,7 +14794,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Course agent",
+        "agent": "Notebook assistant",
         "personalizedChallenge": "Personalized challenges",
         "evaluator": "Tutor work evaluator",
         "rag": "Material search",
@@ -17752,9 +17752,9 @@
           "description": "Drafts theory questions from the course material. It is set for the whole organization only."
         },
         "AGENT": {
-          "name": "Course agent",
-          "description": "The student's chat with the course material.",
-          "unassigned": "No model assigned: the course agent is off"
+          "name": "Notebook assistant",
+          "description": "Answers in the student notebook and chat, with the course material.",
+          "unassigned": "No model assigned: the notebook assistant is off"
         },
         "CODE_AGENT": {
           "name": "Code agent",
@@ -17783,7 +17783,7 @@
         "configure": "Configure",
         "removeAgent": "Remove model",
         "removeAgentTitle": "Remove the agent model",
-        "removeAgentBody": "The course agent will remain off until a model is assigned.",
+        "removeAgentBody": "The notebook assistant will remain off until a model is assigned.",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -17989,7 +17989,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
-          "agentRemoved": "The course agent has no model and is off.",
+          "agentRemoved": "The notebook assistant has no model and is off.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -25186,13 +25186,13 @@
     },
     "aiSettings": {
       "agent": {
-        "title": "Course agent",
+        "title": "Notebook assistant",
         "lede": "Each student can ask it questions in a private chat from the course material. The agent answers only with the material that student can see and cites its sources.",
         "switch": "Students can chat privately with the agent",
         "hint": "When it is off, the private chat with the agent does not show on the course material.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
-        "saveError": "The course agent could not be changed. Try again.",
+        "saveError": "The notebook assistant could not be changed. Try again.",
         "loadError": "Could not read whether the agent is on.",
         "retry": "Retry"
       },
@@ -25251,7 +25251,7 @@
             "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the organization AI grades; if it takes too long, that grading is left without AI."
           },
           "agent": {
-            "title": "Course agent",
+            "title": "Notebook assistant",
             "body": "Lets students chat with the course material. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
           },
           "code_agent": {
@@ -45772,7 +45772,7 @@
           },
           "1": {
             "title": "Assign the model",
-            "body": "Choose a model from the providers you added. The course agent is off when no model is assigned."
+            "body": "Choose a model from the providers you added. The notebook assistant is off when no model is assigned."
           },
           "2": {
             "title": "Propose an evaluator",
@@ -47611,12 +47611,12 @@
       "label": "Key it answers with",
       "institution": "The institution's",
       "own": "My key",
-      "institutionDesc": "The institution pays: you can change the values without going over its maximums.",
+      "institutionDesc": "The institution pays: what the administrator sets rules.",
       "ownDesc": "You pay for the models: set the notebook as you like. The institution values stay as a reference.",
-      "activateInModels": "For the notebook to answer with your key, turn it on for the Course agent in Models.",
+      "activateInModels": "For the notebook to answer with your key, turn it on for the Notebook assistant in Models.",
       "goToModels": "Go to Models",
       "confirmTitle": "Go back to the institution key?",
-      "confirmMessage": "The Course agent stops using your key. The institution maximums and price rule again.",
+      "confirmMessage": "The notebook assistant stops using your key. Everything the administrator sets rules again.",
       "confirm": "Use the institution's",
       "readOnly": "This course answers with the institution key: what the administrator sets rules and cannot be changed. To set it your way, use your own key."
     },

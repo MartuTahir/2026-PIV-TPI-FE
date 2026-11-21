@@ -30,8 +30,10 @@
               </generic-callout>
             }
 
-            <generic-card padding="md">
-              <h2 class="card-title">{{ 'courseNotebookSettings.general.title' | t }}</h2>
+            <generic-section-card
+              [title]="'courseNotebookSettings.general.title' | t"
+              [headingLevel]="2"
+            >
               <div class="set">
                 <div class="txt">
                   <p class="name">{{ 'courseNotebookSettings.key.label' | t }}</p>
@@ -71,38 +73,34 @@
                 </generic-callout>
               }
               <div class="set">
-                <div class="txt">
-                  <p class="desc">{{ 'courseNotebookSettings.general.enabledDesc' | t }}</p>
-                </div>
                 <generic-switch
                   [label]="'courseNotebookSettings.general.enabled' | t"
+                  [hint]="'courseNotebookSettings.general.enabledDesc' | t"
                   [checked]="d.notebookEnabled"
                   [disabled]="!ownKey() || !s.defaults.notebookEnabled"
                   (checkedChange)="update('notebookEnabled', $event)"
                 />
               </div>
               <div class="set">
-                <div class="txt">
-                  <p class="desc">
-                    {{
-                      (s.defaults.studentKeyEnabled
-                        ? 'courseNotebookSettings.general.studentKeyAllowed'
-                        : 'courseNotebookSettings.general.studentKeyNotAllowed'
-                      ) | t
-                    }}
-                  </p>
-                </div>
                 <generic-switch
                   [label]="'courseNotebookSettings.general.studentKey' | t"
+                  [hint]="
+                    (s.defaults.studentKeyEnabled
+                      ? 'courseNotebookSettings.general.studentKeyAllowed'
+                      : 'courseNotebookSettings.general.studentKeyNotAllowed'
+                    ) | t
+                  "
                   [checked]="d.studentKeyEnabled"
                   [disabled]="!ownKey() || !s.defaults.studentKeyEnabled"
                   (checkedChange)="update('studentKeyEnabled', $event)"
                 />
               </div>
-            </generic-card>
+            </generic-section-card>
 
-            <generic-card padding="md">
-              <h2 class="card-title">{{ 'courseNotebookSettings.questions.title' | t }}</h2>
+            <generic-section-card
+              [title]="'courseNotebookSettings.questions.title' | t"
+              [headingLevel]="2"
+            >
               <div class="set">
                 <div class="txt">
                   <p class="name">{{ 'courseNotebookSettings.questions.resets' | t }}</p>
@@ -146,6 +144,7 @@
                   <generic-input
                     class="hm"
                     type="number"
+                    [stepper]="false"
                     align="center"
                     labelHidden
                     [label]="'courseNotebookSettings.questions.hour' | t"
@@ -158,6 +157,7 @@
                   <generic-input
                     class="hm"
                     type="number"
+                    [stepper]="false"
                     align="center"
                     labelHidden
                     [label]="'courseNotebookSettings.questions.minute' | t"
@@ -184,6 +184,7 @@
                 <generic-input
                   class="num"
                   type="number"
+                  [stepper]="false"
                   labelHidden
                   [label]="'courseNotebookSettings.questions.perStudent' | t"
                   [unit]="'courseNotebookSettings.questions.unit.' + d.period | t"
@@ -193,10 +194,12 @@
                   (valueChange)="update('limit', $event)"
                 />
               </div>
-            </generic-card>
+            </generic-section-card>
 
-            <generic-card padding="md">
-              <h2 class="card-title">{{ 'courseNotebookSettings.files.title' | t }}</h2>
+            <generic-section-card
+              [title]="'courseNotebookSettings.files.title' | t"
+              [headingLevel]="2"
+            >
               <div class="set">
                 <div class="txt">
                   <p class="name">{{ 'courseNotebookSettings.files.count' | t }}</p>
@@ -205,6 +208,7 @@
                 <generic-input
                   class="num"
                   type="number"
+                  [stepper]="false"
                   labelHidden
                   [label]="'courseNotebookSettings.files.count' | t"
                   [unit]="'courseNotebookSettings.files.unit' | t"
@@ -228,6 +232,7 @@
                 <generic-input
                   class="num"
                   type="number"
+                  [stepper]="false"
                   labelHidden
                   unit="MB"
                   [label]="'courseNotebookSettings.files.size' | t"
@@ -237,10 +242,12 @@
                   (valueChange)="update('mb', $event)"
                 />
               </div>
-            </generic-card>
+            </generic-section-card>
 
-            <generic-card padding="md">
-              <h2 class="card-title">{{ 'courseNotebookSettings.credits.title' | t }}</h2>
+            <generic-section-card
+              [title]="'courseNotebookSettings.credits.title' | t"
+              [headingLevel]="2"
+            >
               <div class="set">
                 <div class="txt">
                   <p class="name">{{ 'courseNotebookSettings.credits.price' | t }}</p>
@@ -257,6 +264,7 @@
                   <generic-input
                     class="num"
                     type="number"
+                    [stepper]="false"
                     labelHidden
                     [label]="'courseNotebookSettings.credits.price' | t"
                     [unit]="'courseNotebookSettings.credits.unit' | t"
@@ -271,7 +279,7 @@
                   </p>
                 }
               </div>
-            </generic-card>
+            </generic-section-card>
 
             @if (ownKey()) {
               <div class="bar">
@@ -311,8 +319,10 @@
           </div>
 
           <aside class="side" [attr.aria-label]="'courseNotebookSettings.preview.title' | t">
-            <generic-card padding="md">
-              <h2 class="card-title">{{ 'courseNotebookSettings.preview.title' | t }}</h2>
+            <generic-section-card
+              [title]="'courseNotebookSettings.preview.title' | t"
+              [headingLevel]="2"
+            >
               <dl class="phone">
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.questions.' + d.period | t }}</dt>
@@ -338,7 +348,7 @@
                   </dd>
                 </div>
               </dl>
-            </generic-card>
+            </generic-section-card>
             <p class="foot">{{ 'courseNotebookSettings.preview.foot' | t }}</p>
           </aside>
         </div>

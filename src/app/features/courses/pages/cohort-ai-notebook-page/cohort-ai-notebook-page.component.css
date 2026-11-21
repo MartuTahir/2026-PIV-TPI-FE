@@ -26,12 +26,6 @@
   min-width: 0;
 }
 
-.card-title {
-  margin: 0 0 var(--space-1);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-}
-
 .set {
   display: flex;
   flex-wrap: wrap;
@@ -42,7 +36,7 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.card-title + .set {
+.set:first-child {
   border-top: 0;
 }
 

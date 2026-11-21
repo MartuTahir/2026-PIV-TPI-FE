@@ -14794,7 +14794,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agente del curso",
+        "agent": "Asistente del cuaderno",
         "personalizedChallenge": "Desafíos personalizados",
         "evaluator": "Evaluador del trabajo con el tutor",
         "rag": "Búsqueda en el material",
@@ -17752,9 +17752,9 @@
           "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la organización."
         },
         "AGENT": {
-          "name": "Agente del curso",
-          "description": "Chat del alumno con el material del curso.",
-          "unassigned": "Sin modelo asignado: el agente del curso está apagado"
+          "name": "Asistente del cuaderno",
+          "description": "Responde en el cuaderno y en el chat del alumno, con el material del curso.",
+          "unassigned": "Sin modelo asignado: el asistente del cuaderno está apagado"
         },
         "CODE_AGENT": {
           "name": "Agente de código",
@@ -17783,7 +17783,7 @@
         "configure": "Configurar",
         "removeAgent": "Quitar modelo",
         "removeAgentTitle": "Quitar el modelo del agente",
-        "removeAgentBody": "El agente del curso quedará apagado hasta que se le asigne un modelo.",
+        "removeAgentBody": "El asistente del cuaderno quedará apagado hasta que se le asigne un modelo.",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
@@ -17989,7 +17989,7 @@
           "candidateSaved": "Candidato guardado",
           "candidateBody": "Calibralo para que empiece a evaluar.",
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
-          "agentRemoved": "El agente del curso quedó sin modelo y apagado.",
+          "agentRemoved": "El asistente del cuaderno quedó sin modelo y apagado.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración de la organización",
           "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",
@@ -25186,13 +25186,13 @@
     },
     "aiSettings": {
       "agent": {
-        "title": "Agente del curso",
+        "title": "Asistente del cuaderno",
         "lede": "Cada alumno puede hacerle preguntas en un chat privado, desde el material del curso. El agente responde solo con el material que ese alumno tiene disponible y cita sus fuentes.",
         "switch": "Los alumnos pueden chatear en privado con el agente",
         "hint": "Apagado, el chat privado con el agente no aparece en el material del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
-        "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
+        "saveError": "No se pudo cambiar el asistente del cuaderno. Probá de nuevo.",
         "loadError": "No se pudo leer si el agente está encendido.",
         "retry": "Reintentar"
       },
@@ -25251,7 +25251,7 @@
             "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla sin llegar a corregir, corrige la IA de la organización; si tarda demasiado, esa corrección queda sin IA."
           },
           "agent": {
-            "title": "Agente del curso",
+            "title": "Asistente del cuaderno",
             "body": "Permite al alumno conversar con el material del curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la IA de la organización."
           },
           "code_agent": {
@@ -45772,7 +45772,7 @@
           },
           "1": {
             "title": "Asigná el modelo",
-            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente del curso no tiene un modelo asignado, queda apagado."
+            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Asistente del cuaderno no tiene un modelo asignado, queda apagado."
           },
           "2": {
             "title": "Proponé un evaluador",
@@ -47611,12 +47611,12 @@
       "label": "Key con la que responde",
       "institution": "De la institución",
       "own": "Mi key",
-      "institutionDesc": "Paga la institución: podés cambiar los valores, sin pasar sus máximos.",
+      "institutionDesc": "Paga la institución: rige lo que fija el administrador.",
       "ownDesc": "Pagás vos los modelos: configurás el cuaderno como quieras. Los valores de la institución quedan como referencia.",
-      "activateInModels": "Para que el cuaderno responda con tu key, activala para el Agente del curso en Modelos.",
+      "activateInModels": "Para que el cuaderno responda con tu key, activala para el Asistente del cuaderno en Modelos.",
       "goToModels": "Ir a Modelos",
       "confirmTitle": "¿Volver a la key de la institución?",
-      "confirmMessage": "El Agente del curso deja de usar tu key. Rigen otra vez los máximos y el precio de la institución.",
+      "confirmMessage": "El Asistente del cuaderno deja de usar tu key. Vuelve a regir todo lo que fija el administrador.",
       "confirm": "Usar la de la institución",
       "readOnly": "Este curso responde con la key de la institución: rige lo que fija el administrador y no se puede cambiar. Para configurarlo a tu manera, usá tu propia key."
     },

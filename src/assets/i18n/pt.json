@@ -15088,7 +15088,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agente do curso",
+        "agent": "Assistente do caderno",
         "personalizedChallenge": "Desafios personalizados",
         "evaluator": "Avaliador",
         "rag": "RAG",
@@ -17752,9 +17752,9 @@
           "description": "Gera rascunhos de perguntas teóricas com o material do curso. É configurado apenas para toda a organização."
         },
         "AGENT": {
-          "name": "Agente do curso",
-          "description": "Chat do aluno com o material do curso.",
-          "unassigned": "Sem modelo atribuído: o agente do curso está desligado"
+          "name": "Assistente do caderno",
+          "description": "Responde no caderno e no chat do aluno, com o material do curso.",
+          "unassigned": "Sem modelo atribuído: o assistente do caderno está desligado"
         },
         "CODE_AGENT": {
           "name": "Agente de código",
@@ -17783,7 +17783,7 @@
         "configure": "Configurar",
         "removeAgent": "Remover modelo",
         "removeAgentTitle": "Remover modelo do agente",
-        "removeAgentBody": "O agente do curso ficará desligado até receber um modelo.",
+        "removeAgentBody": "O assistente do caderno ficará desligado até receber um modelo.",
         "noModelAssigned": "Nenhum modelo atribuído",
         "noBackupAssigned": "Sem backup",
         "principal": "Principal",
@@ -17989,7 +17989,7 @@
           "candidateSaved": "Candidato salvo",
           "candidateBody": "Calibre-o para que comece a avaliar.",
           "coursePendingBody": "Fica pendente da calibração do curso.",
-          "agentRemoved": "O agente do curso ficou sem modelo e desligado.",
+          "agentRemoved": "O assistente do caderno ficou sem modelo e desligado.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} retorna às configurações da organização",
           "courseConfigurationFailed": "Não foi possível configurar o modelo neste curso. Verifique se as credenciais ainda são válidas.",
@@ -25196,7 +25196,7 @@
         "hint": "Desativado: o chat privado com o agente não aparece no material do curso.",
         "turnedOn": "O agente ficou ativado no curso",
         "turnedOff": "O agente ficou desativado no curso",
-        "saveError": "Não foi possível alterar o agente do curso. Tente novamente.",
+        "saveError": "Não foi possível alterar o assistente do caderno. Tente novamente.",
         "loadError": "Não foi possível ler se o agente está ativado.",
         "retry": "Tentar novamente"
       },
@@ -25255,7 +25255,7 @@
             "body": "Corrige as respostas abertas dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a IA da organização; se demorar demais, essa correção fica sem IA."
           },
           "agent": {
-            "title": "Agente do curso",
+            "title": "Assistente do caderno",
             "body": "Permite ao aluno conversar com o material do curso. É independente da key do tutor e há uma só por curso. Se a sua key falhar sem chegar a responder, responde a IA da organização."
           },
           "code_agent": {
@@ -45772,7 +45772,7 @@
           },
           "1": {
             "title": "Atribua o modelo",
-            "body": "Escolha um modelo dos provedores cadastrados. O agente do curso fica desligado quando não há modelo atribuído."
+            "body": "Escolha um modelo dos provedores cadastrados. O assistente do caderno fica desligado quando não há modelo atribuído."
           },
           "2": {
             "title": "Proponha um avaliador",
@@ -47611,12 +47611,12 @@
       "label": "Key com que responde",
       "institution": "Da instituição",
       "own": "Minha key",
-      "institutionDesc": "A instituição paga: você pode mudar os valores sem passar dos máximos dela.",
+      "institutionDesc": "A instituição paga: vale o que o administrador define.",
       "ownDesc": "Você paga os modelos: configure o caderno como quiser. Os valores da instituição ficam como referência.",
-      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Agente do curso em Modelos.",
+      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Assistente do caderno em Modelos.",
       "goToModels": "Ir para Modelos",
       "confirmTitle": "Voltar para a key da instituição?",
-      "confirmMessage": "O Agente do curso deixa de usar a sua key. Voltam a valer os máximos e o preço da instituição.",
+      "confirmMessage": "O assistente do caderno deixa de usar a sua key. Volta a valer tudo o que o administrador define.",
       "confirm": "Usar a da instituição",
       "readOnly": "Este curso responde com a key da instituição: vale o que o administrador define e não pode ser alterado. Para configurá-lo do seu jeito, use a sua própria key."
     },

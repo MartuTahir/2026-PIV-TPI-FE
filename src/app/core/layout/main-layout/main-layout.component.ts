@@ -258,20 +258,25 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       }
 
       /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
-         corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
-         so the floating kit header keeps painting over it and its buttons stay clickable.
+         corner free (chat, bell and avatar take about 12rem). The band sticks to the top with the
+         page head's background and runs the whole width, so the page never shows through the
+         transparent kit header while it scrolls; the kit header (z-index 50) still paints over it
+         and its buttons stay clickable.
          TODO(ui-kit#499): read the header height and a header-line slot from the kit. */
       .shell:not(
           :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         )
         .shell-body
         > app-shell-crumbs {
+        position: sticky;
+        top: 0;
+        z-index: 21;
         margin-top: calc(-1 * var(--shell-header-height));
-        margin-right: 12rem;
+        padding-right: 12rem;
         display: flex;
         align-items: center;
         min-height: var(--shell-header-height);
-        background: none;
+        background: var(--bg-surface);
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
