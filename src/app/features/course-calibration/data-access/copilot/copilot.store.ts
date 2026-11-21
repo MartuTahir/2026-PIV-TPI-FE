@@ -131,6 +131,10 @@ export class CopilotStore {
   readonly notice = signal<CopilotNotice | null>(null);
   /** The draft the handoff created: once set, the page navigates to the review by cards. */
   readonly handedOffDraftId = signal<string | null>(null);
+  /** The handoff is being sent: the button cannot send it again. */
+  readonly handingOff = signal(false);
+  /** The key of the handoff in progress or of its last retriable failure. */
+  private handoffKey: { intent: string; key: string } | null = null;
   /**
    * Why the last edit of the skills was rejected, one entry per skill. The skills task marks each row
    * with it, so the failure is told once and `notice` stays empty.
@@ -306,18 +310,35 @@ export class CopilotStore {
 
   /**
    * Hands the calibration over to the review by cards. Does not navigate: it sets
-   * `handedOffDraftId`, and a rejected handoff (409, 422) only leaves the notice.
+   * `handedOffDraftId`, and a rejected handoff (409, 422) only leaves the notice. One handoff is
+   * in flight at a time, and a retry of the same intent (this session, this revision) reuses its
+   * Idempotency-Key, so the server creates one calibration draft, never two.
    */
   handoff(): void {
     const session = this.session();
-    if (!session || !this.course) return;
+    if (!session || !this.course || this.handingOff()) return;
     this.notice.set(null);
+    const intent = `${session.id}|${session.revision}`;
+    if (this.handoffKey?.intent !== intent) {
+      this.handoffKey = { intent, key: newIdempotencyKey() };
+    }
+    const key = this.handoffKey.key;
+    this.handingOff.set(true);
     this.api
-      .handoff(this.course, session.id, session.revision)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .handoff(this.course, session.id, session.revision, key)
+      .pipe(
+        finalize(() => this.handingOff.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: handed => this.handedOffDraftId.set(handed.calibration_draft_id),
-        error: failure => this.onFailure(failure),
+        next: handed => {
+          this.handoffKey = null;
+          this.handedOffDraftId.set(handed.calibration_draft_id);
+        },
+        error: failure => {
+          if (!mayRetry(failure)) this.handoffKey = null;
+          this.onFailure(failure);
+        },
       });
   }
 

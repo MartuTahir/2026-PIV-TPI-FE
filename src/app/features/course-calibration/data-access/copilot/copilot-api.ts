@@ -189,12 +189,17 @@ export class CopilotApi {
    * when B3 rejects the bundle (a challenge that inherits the rubric of a course with no active
    * calibration answers it with `CHALLENGE_RUBRIC_NOT_INHERITABLE` in `errors[]`).
    */
-  handoff(courseId: string, sessionId: string, revision: number): Observable<HandoffView> {
+  handoff(
+    courseId: string,
+    sessionId: string,
+    revision: number,
+    key: string = newIdempotencyKey(),
+  ): Observable<HandoffView> {
     const body: RevisionBody = { revision };
     return this.http.post<HandoffView, RevisionBody>(
       `${this.sessionPath(courseId, sessionId)}/handoff`,
       body,
-      quietWire(),
+      keyed(key),
     );
   }
 

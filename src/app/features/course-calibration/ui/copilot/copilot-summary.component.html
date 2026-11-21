@@ -64,7 +64,7 @@
       genericButton
       variant="primary"
       type="button"
-      [disabled]="!approved()"
+      [disabled]="!approved() || handingOff()"
       (click)="handoff.emit()"
     >
       {{ 'calibrationCopilot.actions.handoff' | t }}

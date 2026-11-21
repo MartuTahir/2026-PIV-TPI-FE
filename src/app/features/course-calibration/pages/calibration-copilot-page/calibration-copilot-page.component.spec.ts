@@ -84,6 +84,7 @@ interface FakeStore {
   resumedFrom: WritableSignal<string | null>;
   handedOffDraftId: WritableSignal<string | null>;
   hasPendingTurn: Signal<boolean>;
+  handingOff: Signal<boolean>;
   canSend: Signal<boolean>;
   nearLimit: Signal<boolean>;
   turnsLeft: Signal<number>;
@@ -128,6 +129,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     resumedFrom: signal<string | null>(options.resumedFrom ?? null),
     handedOffDraftId: signal<string | null>(null),
     hasPendingTurn,
+    handingOff: signal(false),
     canSend,
     nearLimit: computed(() => false),
     turnsLeft: computed(() => 0),

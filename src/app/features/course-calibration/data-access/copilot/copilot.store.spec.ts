@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CopilotApi } from './copilot-api';
@@ -440,9 +440,30 @@ describe('CopilotStore', () => {
 
     store.handoff();
 
-    expect(api.handoff).toHaveBeenCalledWith('c-1', 'session-1', 7);
+    expect(api.handoff).toHaveBeenCalledWith('c-1', 'session-1', 7, expect.any(String));
     expect(store.handedOffDraftId()).toBe('draft-7');
     expect(store.notice()).toBeNull();
+  });
+
+  it('a double click sends one handoff, and a retry after a lost answer reuses its key', () => {
+    setUp();
+    store.enter('c-1');
+    const inFlight = new Subject<{ calibration_draft_id: string }>();
+    api.handoff.mockReturnValueOnce(inFlight);
+
+    store.handoff();
+    store.handoff();
+    expect(api.handoff).toHaveBeenCalledTimes(1);
+    expect(store.handingOff()).toBe(true);
+
+    inFlight.error(new HttpErrorResponse({ status: 503 }));
+    expect(store.handingOff()).toBe(false);
+
+    api.handoff.mockReturnValueOnce(of({ calibration_draft_id: 'draft-9' }));
+    store.handoff();
+    const keys = api.handoff.mock.calls.map(call => call[3]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(store.handedOffDraftId()).toBe('draft-9');
   });
 
   it('a challenge that cannot inherit the rubric leaves its own notice and does not navigate', () => {

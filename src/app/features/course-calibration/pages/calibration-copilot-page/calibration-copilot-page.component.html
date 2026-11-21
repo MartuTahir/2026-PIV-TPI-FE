@@ -110,6 +110,7 @@
           [canApprove]="!store.hasPendingTurn()"
           [canBack]="canBack()"
           (approve)="approve()"
+          [handingOff]="store.handingOff()"
           (handoff)="handoff()"
           (back)="back()"
         />

@@ -44,5 +44,7 @@ export class CopilotSummaryComponent {
 
   readonly approve = output<void>();
   readonly handoff = output<void>();
+  /** The handoff is being sent: its button stays disabled until the answer. */
+  readonly handingOff = input(false);
   readonly back = output<void>();
 }
