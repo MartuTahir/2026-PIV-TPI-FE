@@ -12360,6 +12360,8 @@
         "correctionHidden": "Este desafio só mostra a nota.",
         "correctionWithheld": "Estas são suas respostas. A correção só aparece nas tentativas aprovadas.",
         "correctionWithheldUntilClose": "Estas são suas respostas. A correção aparece quando o desafio fechar.",
+        "correctionNotShown": "Estas são suas respostas. A correção ainda não está disponível.",
+        "correctionUnavailable": "Por enquanto não conseguimos mostrar suas respostas. Abra a revisão de novo mais tarde.",
         "aiAssisted": "Corrigida com ajuda de IA e confirmada pelo seu docente",
         "feedback": "Justificativa da sua nota",
         "outcome": {
@@ -28953,6 +28955,7 @@
     "finishReviewTitle": "Questionário entregue!",
     "finishReviewOne": "Falta corrigir 1 resposta aberta.",
     "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas.",
+    "finishReviewPending": "Falta o professor corrigir suas respostas abertas.",
     "seeDetail": "Mostrar correção",
     "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} corretas.",

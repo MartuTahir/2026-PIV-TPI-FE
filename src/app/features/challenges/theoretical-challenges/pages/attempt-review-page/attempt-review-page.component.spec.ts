@@ -1097,6 +1097,7 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
       answersRevealed: false,
       correctionVisible: false,
       submittedAnswersVisible: true,
+      correctionRelease: 'ON_PASS',
       questions: [{ itemVersionId: 1 }, { itemVersionId: 3 }],
     };
     const renderWithheld = (feedback: object = withheld): void => {
@@ -1168,6 +1169,23 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
 
       expect(text()).toContain('La corrección se muestra cuando cierre el desafío.');
       expect(text()).not.toContain('intentos aprobados');
+    });
+
+    it('stays neutral when the back does not say which mode withholds the correction', () => {
+      renderWithheld({ ...withheld, correctionRelease: null });
+
+      expect(text()).toContain('La corrección todavía no está disponible.');
+      expect(text()).not.toContain('intentos aprobados');
+    });
+
+    it('shows only the grade on a NEVER challenge, and not when the review could not be read', () => {
+      renderWithheld({ ...withheld, submittedAnswersVisible: false, correctionRelease: 'NEVER' });
+      expect(text()).toContain('Este desafío solo muestra la nota.');
+      expect(host().querySelector('ol.questions')).toBeNull();
+
+      renderWithheld(null as unknown as object);
+      expect(host().querySelector('ol.questions')).toBeNull();
+      expect(text()).toContain('Por ahora no podemos mostrar tus respuestas.');
     });
 
     it('reads a withheld review only once again, not in a loop', () => {

@@ -403,6 +403,19 @@ describe('AttemptSummaryComponent', () => {
       expect(text(host)).not.toContain('correctas');
     });
 
+    it('offers no "Ver mis respuestas" on a challenge that shows the grade alone', () => {
+      fixture = TestBed.createComponent(AttemptSummaryComponent);
+      fixture.componentRef.setInput('result', { ...GRADED, items: [] });
+      fixture.componentRef.setInput('reward', PASSED);
+      fixture.componentRef.setInput('questionCount', 2);
+      fixture.componentRef.setInput('answersVisible', false);
+      fixture.detectChanges();
+
+      expect(text(fixture.nativeElement as HTMLElement)).not.toContain(
+        i18n.t('theoretical.attempt.result.viewAnswers'),
+      );
+    });
+
     it('projects what the page adds next to the actions', () => {
       @Component({
         imports: [AttemptSummaryComponent],

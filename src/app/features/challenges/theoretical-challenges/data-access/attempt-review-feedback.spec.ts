@@ -191,7 +191,8 @@ describe('buildAttemptReview with the key view (answers and key per question)', 
     expect(olderBack.submittedAnswersVisible).toBe(false);
   });
 
-  it('treats a result without items as a withheld correction when the review could not be read', () => {
+  it('shows neither the correction nor the answers when the review could not be read and the result has no items', () => {
+    // The mode is unknown without the review, and a NEVER challenge shows the grade alone.
     const review = buildAttemptReview(
       choiceView,
       { ...choiceResult, items: [] },
@@ -200,7 +201,44 @@ describe('buildAttemptReview with the key view (answers and key per question)', 
     );
 
     expect(review.correctionVisible).toBe(false);
-    expect(review.submittedAnswersVisible).toBe(true);
+    expect(review.submittedAnswersVisible).toBe(false);
+    expect(review.correctionRelease).toBeNull();
     expect(review.questions.every(q => q.answerKey === undefined)).toBe(true);
+  });
+
+  it('hides the answers of a NEVER challenge and keeps its mode for the message', () => {
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      {
+        answersRevealed: false,
+        correctionVisible: false,
+        submittedAnswersVisible: false,
+        correctionRelease: 'NEVER',
+        questions: [],
+      },
+    );
+
+    expect(review.submittedAnswersVisible).toBe(false);
+    expect(review.correctionRelease).toBe('NEVER');
+  });
+
+  it('keeps an unknown mode as unknown instead of reading it as ON_PASS', () => {
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      {
+        answersRevealed: false,
+        correctionVisible: false,
+        submittedAnswersVisible: true,
+        correctionRelease: null,
+        questions: [],
+      },
+    );
+
+    expect(review.correctionRelease).toBeNull();
+    expect(review.submittedAnswersVisible).toBe(true);
   });
 });

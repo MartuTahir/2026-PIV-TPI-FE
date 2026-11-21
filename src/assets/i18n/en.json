@@ -12360,6 +12360,8 @@
         "correctionHidden": "This challenge only shows the grade.",
         "correctionWithheld": "These are your answers. The correction only shows on passed attempts.",
         "correctionWithheldUntilClose": "These are your answers. The correction shows when the challenge closes.",
+        "correctionNotShown": "These are your answers. The correction is not available yet.",
+        "correctionUnavailable": "We cannot show your answers right now. Open the review again later.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
         "feedback": "Why you got this grade",
         "outcome": {
@@ -28953,6 +28955,7 @@
     "finishReviewTitle": "Quiz handed in!",
     "finishReviewOne": "1 open answer is left to grade.",
     "finishReviewMany": "{{ count }} open answers are left to grade.",
+    "finishReviewPending": "Your professor still has to grade your open answers.",
     "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",

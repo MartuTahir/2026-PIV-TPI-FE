@@ -376,9 +376,9 @@ export const buildAttemptReview = (
   const correctionVisible = feedback
     ? feedback.correctionVisible !== false
     : result.items.length > 0 || view.questions.length === 0;
-  const submittedAnswersVisible = feedback
-    ? (feedback.submittedAnswersVisible ?? correctionVisible)
-    : true;
+  // Without the review the mode is unknown, and a NEVER challenge shows the grade alone: the
+  // answers then follow the correction, so a failed read never shows more than the back allows.
+  const submittedAnswersVisible = feedback?.submittedAnswersVisible ?? correctionVisible;
   const items = new Map(result.items.map(item => [item.itemVersionId, item]));
   const answers = new Map(
     (view.draft?.answers ?? []).map(answer => [answer.itemVersionId, answer.response]),
@@ -439,7 +439,7 @@ export const buildAttemptReview = (
     correctionRelease:
       CHALLENGE_CORRECTION_RELEASE_OPTIONS.find(
         release => release === feedback?.correctionRelease,
-      ) ?? 'ON_PASS',
+      ) ?? null,
     annulled: feedback?.annulled === true,
     questions,
   };

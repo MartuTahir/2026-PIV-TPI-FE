@@ -31,13 +31,19 @@
       {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
     </p>
   }
-  <!-- A result whose correction is withheld lists no questions, so there is no count to give. -->
-  @if (awaitingReview() && !emptySubmission() && pendingCount() > 0) {
+  @if (awaitingReview() && !emptySubmission()) {
     <p class="finish-grade finish-review">
-      {{
-        (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
-          | t: { count: pendingCount() }
-      }}
+      <!-- A result whose correction is withheld lists no questions, so it says so without a count. -->
+      @if (pendingCount() > 0) {
+        {{
+          (pendingCount() === 1
+            ? 'arcadeWalkway.finishReviewOne'
+            : 'arcadeWalkway.finishReviewMany'
+          ) | t: { count: pendingCount() }
+        }}
+      } @else {
+        {{ 'arcadeWalkway.finishReviewPending' | t }}
+      }
     </p>
   }
   @if ((correctionVisible() || answersVisible()) && grade(); as gradeLabel) {

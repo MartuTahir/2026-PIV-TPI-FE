@@ -34,7 +34,11 @@ import { QuestionAppealComponent } from '../../ui/question-appeal/question-appea
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
 import { buildAttemptReview } from '../../data-access/attempt-review';
-import { ReviewOutcome, ReviewQuestion } from '../../data-access/attempt-review.models';
+import {
+  AttemptReview,
+  ReviewOutcome,
+  ReviewQuestion,
+} from '../../data-access/attempt-review.models';
 import {
   AttemptReviewService,
   AttemptReviewSource,
@@ -300,16 +304,16 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
               </p>
               <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
             } @else if (current.submittedAnswersVisible) {
+              <p class="muted">{{ withheldNoticeKey(current) | t }}</p>
+            } @else {
               <p class="muted">
                 {{
-                  (current.correctionRelease === 'AFTER_NODE_CLOSE'
-                    ? 'theoretical.attempt.review.correctionWithheldUntilClose'
-                    : 'theoretical.attempt.review.correctionWithheld'
+                  (current.correctionRelease === 'NEVER'
+                    ? 'theoretical.attempt.review.correctionHidden'
+                    : 'theoretical.attempt.review.correctionUnavailable'
                   ) | t
                 }}
               </p>
-            } @else {
-              <p class="muted">{{ 'theoretical.attempt.review.correctionHidden' | t }}</p>
             }
           </section>
 
@@ -636,6 +640,23 @@ export class AttemptReviewPageComponent {
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
+
+  /**
+   * Why the student sees their answers without the correction. The mode is only named when the back
+   * said which one applies: without it the text stays neutral, so it never promises the correction
+   * for a pass that may not be the reason. An attempt still under review never gets here: it shows
+   * only its state until the professor grades it (#2433).
+   */
+  withheldNoticeKey(review: AttemptReview): string {
+    switch (review.correctionRelease) {
+      case 'ON_PASS':
+        return 'theoretical.attempt.review.correctionWithheld';
+      case 'AFTER_NODE_CLOSE':
+        return 'theoretical.attempt.review.correctionWithheldUntilClose';
+      default:
+        return 'theoretical.attempt.review.correctionNotShown';
+    }
+  }
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));

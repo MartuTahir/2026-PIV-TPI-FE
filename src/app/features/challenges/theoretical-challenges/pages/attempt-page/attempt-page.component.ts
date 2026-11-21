@@ -19,6 +19,7 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   defer,
   finalize,
@@ -445,6 +446,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [items]="attemptItems()"
                 [animationActive]="outcomeTab() === 'reward'"
                 [questionCount]="view()?.questions?.length ?? 0"
+                [answersVisible]="submittedAnswersVisible() !== false"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
                 @if (local()) {
@@ -1967,9 +1969,13 @@ export class AttemptPageComponent {
   /** The verdict state of the last review read, so a confirmation reads a withheld review again. */
   private answerKeysReadConfirmed: boolean | null = null;
 
+  /** The review read in flight, so a newer verdict state replaces it instead of racing it. */
+  private answerKeysRequest: Subscription | null = null;
+
   /**
-   * Reads the keys the back reveals when the correction ends; the arcade review marks the options.
-   * A read already made for the same verdict state is not repeated.
+   * Reads what the review allows: whether the correction and the submitted answers show, and the
+   * keys the back reveals when the correction ends (the arcade marks the options with them). A read
+   * already made for the same verdict state is not repeated; a failed one may be tried again.
    * @param confirmed whether Motor already confirmed the verdict of the attempt
    */
   private loadAnswerKeys(confirmed: boolean): void {
@@ -1977,7 +1983,8 @@ export class AttemptPageComponent {
     if (this.answerKeys() !== null || this.local()) return;
     if (this.answerKeysReadConfirmed === confirmed) return;
     this.answerKeysReadConfirmed = confirmed;
-    this.attempts
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = this.attempts
       .review(this.attemptId())
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1996,8 +2003,11 @@ export class AttemptPageComponent {
           }
           this.answerKeys.set(keys);
         },
-        // Without the keys the review still opens, just without the marks.
-        error: () => undefined,
+        // Without the keys the review still opens, just without the marks; the next verdict state
+        // reads it again.
+        error: () => {
+          this.answerKeysReadConfirmed = null;
+        },
       });
   }
 
@@ -2293,10 +2303,12 @@ export class AttemptPageComponent {
     // too; without it the score and the detail stay hidden even when the professor shows them.
     // The back withholds the correction until Motor confirms a pass, so a read made before that
     // is repeated once the verdict is confirmed (`feedbackConfirmed`).
+    // The classic summary needs it as well: it offers "Ver mis respuestas" only when the answers
+    // show, and reads the result again once the correction is released.
     effect(() => {
       const status = this.result()?.status;
       const confirmed = this.feedbackConfirmed();
-      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
+      if (status === 'GRADED' || status === 'UNDER_REVIEW') {
         untracked(() => this.loadAnswerKeys(confirmed));
       }
     });
@@ -3050,6 +3062,8 @@ export class AttemptPageComponent {
     this.recapSeen.set(false);
     this.answerKeys.set(null);
     this.answerKeysReadConfirmed = null;
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = null;
     this.correctionVisible.set(null);
     this.submittedAnswersVisible.set(null);
     this.answers.set({});

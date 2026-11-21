@@ -3811,6 +3811,38 @@ describe('AttemptPageComponent', () => {
           );
         });
 
+        it('reads the result again in the classic view once the withheld correction is released', () => {
+          const full = graded(100);
+          service.review.mockReturnValue(
+            of({
+              answersRevealed: true,
+              correctionVisible: true,
+              questions: [],
+            }),
+          );
+          service.result.mockReturnValue(of(full));
+
+          delivered({ ...full, items: [] });
+
+          expect(fixture.componentInstance.result()?.items).toEqual(full.items);
+        });
+
+        it('offers no "Ver mis respuestas" in the classic view of a challenge that shows the grade alone', () => {
+          service.review.mockReturnValue(
+            of({
+              answersRevealed: false,
+              correctionVisible: false,
+              submittedAnswersVisible: false,
+              correctionRelease: 'NEVER',
+              questions: [],
+            }),
+          );
+
+          delivered({ ...graded(100), items: [] });
+
+          expect(button('theoretical.attempt.result.viewAnswers')).toBeUndefined();
+        });
+
         it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
           const root = delivered({ ...graded(0), status: 'UNDER_REVIEW', grade: null });
 
@@ -5104,7 +5136,13 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
   };
 
   afterEach(() => {
-    httpMock.match(req => req.url.startsWith('/api/course/') || req.url.includes('/attempts/me'));
+    // The review read only decides what the summary may show; it is not part of the economic flow.
+    httpMock.match(
+      req =>
+        req.url.startsWith('/api/course/') ||
+        req.url.includes('/attempts/me') ||
+        req.url.endsWith(`/attempts/${ATTEMPT_ID}/review`),
+    );
     httpMock.verify();
     vi.useRealTimers();
     sessionStorage.clear();

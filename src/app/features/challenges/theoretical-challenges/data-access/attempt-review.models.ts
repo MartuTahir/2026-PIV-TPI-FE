@@ -112,8 +112,8 @@ export interface AttemptReview {
    * neutral: what the student picked, never whether it was right. False shows only the summary.
    */
   submittedAnswersVisible: boolean;
-  /** Why the correction is withheld, for its message; `ON_PASS` when the back does not say. */
-  correctionRelease: ChallengeCorrectionRelease;
+  /** Why the correction is withheld, for its message; null when the back does not say or failed. */
+  correctionRelease: ChallengeCorrectionRelease | null;
   /** The professor annulled the whole attempt (integrity); its grade stands as the back sends it. */
   annulled: boolean;
   questions: ReviewQuestion[];
