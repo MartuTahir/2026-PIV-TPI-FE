@@ -1141,6 +1141,36 @@ describe('ChatPanelPageComponent', () => {
     });
   });
 
+  describe('full screen dialog on destroy', () => {
+    it('leaves no chat dialog in the body once the component is destroyed', () => {
+      const fixture = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      fixture.detectChanges();
+      fixture.componentInstance.expanded.set(true);
+      fixture.detectChanges();
+      const dialog = fixture.debugElement.query(By.css('dialog'))
+        .nativeElement as HTMLDialogElement;
+      expect(dialog.parentElement).toBe(document.body);
+
+      fixture.destroy();
+
+      expect(dialog.isConnected).toBe(false);
+      expect(document.body.querySelectorAll('dialog').length).toBe(0);
+    });
+
+    it('also removes the dialog when it is destroyed without ever having been opened', () => {
+      const fixture = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      fixture.detectChanges();
+      const dialog = fixture.debugElement.query(By.css('dialog'))
+        .nativeElement as HTMLDialogElement;
+
+      fixture.destroy();
+
+      expect(dialog.isConnected).toBe(false);
+    });
+  });
+
   describe('broadcast history in the full screen', () => {
     const CAMPAIGN: BroadcastSummary = {
       broadcastId: 'b1',
