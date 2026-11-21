@@ -35,7 +35,7 @@ export class CalibrationModelSelectComponent {
   readonly defaultId = input('');
   /** The server names a default model that is not listed: nothing is preselected. */
   readonly defaultMissing = input(false);
-  /** Where the models are assigned ("Modelos LLM"), to send the person there when none is set. */
+  /** Where the models are assigned ("Funciones"), to send the person there when none is set. */
   readonly manageLink = input<string[] | null>(null);
   /** The platform's picker (the admin) instead of a course's (the teacher). */
   readonly platform = input(false);

@@ -16194,8 +16194,8 @@
         "whitelist": "Access requests",
         "parameters": "Parameters",
         "legalTerms": "Terms and Conditions",
-        "providers": "LLM providers",
-        "models": "LLM models",
+        "providers": "Providers",
+        "models": "Functions",
         "calibration": "Calibration",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
@@ -17574,8 +17574,8 @@
       },
       "providers": {
         "reorderHint": "The order is only visual and saved in this browser; it does not set usage priority.",
-        "title": "LLM providers",
-        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
+        "title": "Providers",
+        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in Functions.",
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
@@ -17606,7 +17606,7 @@
         "help": {
           "global": {
             "step1": "A provider is the company that offers the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
-            "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
+            "step2": "To connect it, you add the key that company gives you. Then, in Functions, you choose which model each function uses (for example, the Tutor or the Evaluator).",
             "step3": "What you set here applies to your whole organization, and no other organization sees or uses it. Each course can add its own keys from its settings.",
             "staff": "Company that offers the AI models (OpenAI, Anthropic, Groq). It connects with its key and applies to your whole organization; each course can have its own."
           },
@@ -17734,8 +17734,8 @@
           "title": "Remove {{ name }}",
           "body": "No function uses it. Its key is deleted from the vault and the provider no longer shows in the model lists.",
           "inUseTitle": "Still used by: {{ usages }}",
-          "inUseBody": "Pick another model for those functions in LLM models, then remove it again.",
-          "goToModels": "Go to LLM models",
+          "inUseBody": "Pick another model for those functions in Functions, then remove it again.",
+          "goToModels": "Go to Functions",
           "removing": "Removing…"
         },
         "errors": {
@@ -17760,7 +17760,7 @@
         },
         "toast": {
           "added": "{{ name }} added",
-          "addedBody": "Models found: {{ count }}. Assign them in LLM models.",
+          "addedBody": "Models found: {{ count }}. Assign them in Functions.",
           "edited": "Changes saved",
           "editedBody": "{{ name }} updated.",
           "rotated": "{{ name }} key rotated",
@@ -17897,8 +17897,8 @@
           "readOnly": "Your account can see these models but not change them: it lacks the model catalog edit permission (llm.catalog.write). Ask an administrator to grant it.",
           "empty": {
             "title": "There are no models to offer to students yet",
-            "body": "To offer BYOK (students using their own key) you need an enabled chat model from a supported provider. Add the provider credential and an enabled chat model in LLM providers, then come back: the model will show up here so you can mark it as Socratic tutor or Ask/Agent. Until there is one, teachers cannot pick models for student keys.",
-            "action": "Go to LLM providers"
+            "body": "To offer BYOK (students using their own key) you need an enabled chat model from a supported provider. Add the provider credential and an enabled chat model in Providers, then come back: the model will show up here so you can mark it as Socratic tutor or Ask/Agent. Until there is one, teachers cannot pick models for student keys.",
+            "action": "Go to Providers"
           },
           "retentionHelp": "Retention says whether the provider may store what it receives and who can see it. If it is not documented that it neither stores it nor shows it to the key owner, the model only serves the Socratic tutor until you accept it for Assisted and Agent.",
           "saveInvalid": "Some value is not valid (retention, probe mode or a model that is no longer available). Refresh the screen and try again.",
@@ -18083,7 +18083,7 @@
           "evaluatorGone": "That model is no longer available in your organization. We refreshed the screen: pick another one.",
           "evaluatorChanged": "The evaluator changed while you were choosing. We refreshed the screen: check which one is in use and try again."
         },
-        "keyRejected": "The provider rejected {{ keys }}: its models are not offered to pick. Check the key in LLM providers, test it or add it again.",
+        "keyRejected": "The provider rejected {{ keys }}: its models are not offered to pick. Check the key in Providers, test it or add it again.",
         "noAi": {
           "title": "Your organization has no AI configured",
           "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
@@ -19699,7 +19699,7 @@
       "noRubrics": "There are no published templates yet",
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
-      "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
+      "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in Functions.",
       "needsWrite": "You need permission to edit the institutional templates.",
       "launchReadOnly": "Your role can see your organization's calibrations but not launch them.",
       "relaunchTitle": "Launch this calibration again?",
@@ -25385,7 +25385,7 @@
         "reopened": "Your key works again",
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
-        "keyRejected": "The provider rejected {{ keys }}: its models are missing from the list. Check the key in LLM providers, test it or add it again.",
+        "keyRejected": "The provider rejected {{ keys }}: its models are missing from the list. Check the key in Providers, test it or add it again.",
         "activated": "Your key is on",
         "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…",
@@ -26914,8 +26914,8 @@
       "kind": "Interactive HTML"
     },
     "aiSections": {
-      "providers": "LLM providers",
-      "models": "LLM models",
+      "providers": "Providers",
+      "models": "Functions",
       "calibration": "Calibration",
       "label": "Course AI sections",
       "consumption": "Consumption",
@@ -44077,14 +44077,14 @@
       "loading": "Looking for the available models…",
       "loadFailed": "The available models could not be read.",
       "noneTitle": "There is no model to calibrate",
-      "none": "Assign an evaluator model in the course LLM Models.",
+      "none": "Assign an evaluator model in the course Functions.",
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
       },
-      "nonePlatform": "There is no model available yet. Add and enable one in LLM Models.",
-      "goToModels": "Go to LLM Models",
+      "nonePlatform": "There is no model available yet. Add and enable one in Functions.",
+      "goToModels": "Go to Functions",
       "defaultMissingTitle": "The course model is not available to calibrate yet.",
       "defaultMissing": "We did not pick another one for you: choose one from the list.",
       "source": {
@@ -45824,9 +45824,9 @@
         }
       },
       "llm-providers": {
-        "title": "LLM providers",
+        "title": "Providers",
         "goal": "connect the companies that offer the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
-        "location": "Backoffice › AI › LLM providers",
+        "location": "Backoffice › AI › Providers",
         "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
         "areas": {
           "0": {
@@ -45849,14 +45849,14 @@
           },
           "2": {
             "title": "Assign the models",
-            "body": "Which model each feature uses is chosen in LLM models."
+            "body": "Which model each feature uses is chosen in Functions."
           }
         }
       },
       "llm-models": {
-        "title": "LLM models",
+        "title": "Functions",
         "goal": "choose which model each AI feature of the platform uses.",
-        "location": "Backoffice › AI › LLM models",
+        "location": "Backoffice › AI › Functions",
         "tip": "Changes are used from the next answer, without restarting anything. A provider can have up to 3 registered models.",
         "areas": {
           "0": {
@@ -47556,7 +47556,7 @@
           "admin": "Without it there is no Assisted mode: student keys were turned off and cannot be turned on or changed until you turn the code agent on. The configured providers and models are kept.",
           "teacher": "Without it there is no Assisted mode, so there are no student keys. The organization's administrator turns it on."
         },
-        "link": "Go to LLM models"
+        "link": "Go to Functions"
       },
       "orgOff": {
         "title": "The organization has student keys turned off",
@@ -47638,7 +47638,7 @@
         "label": "Search model",
         "placeholder": "Search in {{ provider }}"
       },
-      "addFromProviders": "Add models in LLM providers",
+      "addFromProviders": "Add models in Providers",
       "add": "Add model",
       "count": "{{ count }} models",
       "columns": {

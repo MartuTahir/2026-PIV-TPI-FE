@@ -5,7 +5,7 @@ import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
 /**
- * Backoffice → IA → Modelos LLM (ADMIN): which model each AI function uses for the whole
+ * Backoffice → IA → Funciones (ADMIN): which model each AI function uses for the whole
  * platform. Courses can override each function from their settings (ADR-027).
  */
 @Component({

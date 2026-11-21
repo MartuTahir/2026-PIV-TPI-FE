@@ -91,7 +91,7 @@ export class CohortAiSettingsPageComponent {
     return id ? { kind: 'course', courseId: id } : null;
   });
 
-  /** "Ir a Modelos LLM" from the removal of a key in use: the models page of the course. */
+  /** "Ir a Funciones" from the removal of a key in use: the models page of the course. */
   goToModels(): void {
     const id = this.cohortId();
     if (id) {
