@@ -80,7 +80,29 @@ export interface StudentCreditSummary {
   financialQuality: CreditFinancialQuality;
   availability: CreditAvailability;
   physicalUsage: CreditPhysicalUsage;
+  /**
+   * Credits used per AI feature, for the student's chart (OpenAPI, additive): `tutor` and
+   * `assistant` only, adding up to `balance.consumed`. Empty in LEDGER mode; absent on an older
+   * llm-service. Never rebuilt from the history.
+   */
+  usageByCategory?: StudentCreditCategoryUsage[];
 }
+
+/** AI feature of the student's usage chart: Tutor or the code Agent. */
+export type CreditUsageDomain = 'tutor' | 'assistant';
+
+/** Credits a student used in one AI feature. */
+export interface StudentCreditCategoryUsage {
+  domain: CreditUsageDomain;
+  used: CreditAmount;
+}
+
+/**
+ * Where an entry of credits came from (OpenAPI, additive): the automatic initial allocation, the
+ * teacher, the administrator or a Market purchase. Null on uses and on postings that are not
+ * entries; absent on an older llm-service.
+ */
+export type CreditMovementSource = 'INITIAL' | 'PROFESSOR' | 'ADMIN' | 'MARKET';
 
 export type CreditDirection = 'CREDIT' | 'DEBIT' | 'NONE' | 'NOT_POSTED';
 export type CreditHistoryView = 'MOVEMENTS' | 'RESERVATIONS';
@@ -111,6 +133,8 @@ export interface StudentCreditMovement {
    * `agent`, `rag`… or `unattributed`; null for allocations, top-ups and the opening.
    */
   domain: string | null;
+  /** Origin of an entry of credits; null on uses (see `CreditMovementSource`). */
+  source?: CreditMovementSource | null;
 }
 
 export interface StudentCreditHistory {

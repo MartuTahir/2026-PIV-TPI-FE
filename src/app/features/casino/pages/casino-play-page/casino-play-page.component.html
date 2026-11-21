@@ -1,0 +1,303 @@
+@if (room(); as room) {
+  <app-page
+    [title]="room.name"
+    [subtitle]="courseName()"
+    [backLink]="detailLink()"
+    [backLabel]="'casino.play.roomDetailLabel' | t"
+  >
+    <generic-badge titleAside size="md" tone="primary">
+      {{ 'casino.game.' + gameKey() | t }}
+    </generic-badge>
+
+    @if (sessionsLoading() && !currentSession()) {
+      <div class="loading-state" role="status" [attr.aria-label]="'casino.play.loadingSession' | t">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
+    } @else {
+      @if (actionError(); as message) {
+        <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+      }
+
+      @switch (viewState()) {
+        @case ('lobby') {
+          <generic-card>
+            <section class="lobby" aria-labelledby="casino-lobby-title">
+              <div class="lobby-head">
+                <generic-title id="casino-lobby-title" [level]="2">
+                  {{ 'casino.play.lobby.title' | t }}
+                </generic-title>
+                <p class="lobby-copy">{{ 'casino.play.lobby.chipsExplain' | t }}</p>
+              </div>
+
+              @if (sessionsError()) {
+                <generic-callout tone="warning" [live]="true">
+                  {{ 'casino.play.lobby.sessionsWarning' | t }}
+                </generic-callout>
+              }
+
+              @if (roomClosed()) {
+                <generic-callout
+                  tone="warning"
+                  [title]="'casino.play.lobby.closedTitle' | t"
+                  [live]="true"
+                >
+                  @if (scheduleText()) {
+                    {{ 'casino.play.lobby.closedSchedule' | t: { schedule: scheduleText() } }}
+                  } @else {
+                    {{ 'casino.play.lobby.closedGeneric' | t }}
+                  }
+                </generic-callout>
+              }
+
+              @if (isTruco()) {
+                <div class="fixed-stake">
+                  <span class="stake-label">{{ 'casino.play.lobby.fixedStakeLabel' | t }}</span>
+                  <span class="stake-value tpi-num">
+                    <generic-item-icon kind="coin" [size]="20" />
+                    {{ buyInChipsLabel() }}
+                  </span>
+                  <p class="stake-hint">{{ 'casino.play.lobby.fixedStakeHint' | t }}</p>
+                </div>
+              } @else {
+                <div class="buy-in-picker">
+                  <generic-slider
+                    [label]="'casino.play.lobby.buyInLabel' | t"
+                    [min]="minBuyIn()"
+                    [max]="maxBuyIn()"
+                    [step]="1"
+                    [disabled]="opening() || roomClosed()"
+                    [showValue]="true"
+                    [valueText]="buyInChipsLabel()"
+                    [(value)]="buyIn"
+                  />
+                  <div class="buy-in-input-row">
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [label]="'casino.play.lobby.buyInExactLabel' | t"
+                      [unit]="'casino.form.unit.coins' | t"
+                      [hint]="'casino.play.lobby.buyInRangeHint' | t: { range: buyInRangeLabel() }"
+                      [disabled]="opening() || roomClosed()"
+                      [(value)]="buyInInput"
+                      (valueChange)="onBuyInInputChange($event)"
+                      (touch)="syncBuyInInput()"
+                    />
+                  </div>
+                </div>
+              }
+
+              <div class="lobby-actions">
+                <a genericButton variant="ghost" [routerLink]="roomsLink()">
+                  {{ 'casino.play.backToRooms' | t }}
+                </a>
+                <generic-button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  [disabled]="opening() || roomClosed() || !buyInRangeValid()"
+                  (click)="buyChips()"
+                >
+                  <generic-icon name="coin" [size]="18" />
+                  {{ (opening() ? 'casino.play.lobby.buying' : 'casino.play.lobby.buyButton') | t }}
+                </generic-button>
+              </div>
+            </section>
+          </generic-card>
+        }
+
+        @case ('pendingHold') {
+          <generic-card>
+            <section
+              class="waiting-state"
+              aria-live="polite"
+              aria-labelledby="casino-waiting-title"
+            >
+              <div class="chips-drop" aria-hidden="true">
+                <span class="chip-token chip-1"></span>
+                <span class="chip-token chip-2"></span>
+                <span class="chip-token chip-3"></span>
+              </div>
+              <generic-spinner size="md" [label]="'casino.play.waiting.spinnerLabel' | t" />
+              <generic-title id="casino-waiting-title" [level]="2">
+                {{ 'casino.play.waiting.title' | t }}
+              </generic-title>
+              <p class="waiting-copy">{{ 'casino.play.waiting.description' | t }}</p>
+
+              @if (pollError(); as message) {
+                <generic-callout tone="danger" [live]="true">
+                  {{ message }}
+                  <generic-button
+                    action
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    (click)="retrySettlement()"
+                  >
+                    {{ 'casino.play.waiting.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+            </section>
+          </generic-card>
+        }
+
+        @case ('rejected') {
+          <generic-card>
+            <section class="rejected-state" aria-labelledby="casino-rejected-title">
+              <generic-title id="casino-rejected-title" [level]="2">
+                {{ 'casino.play.rejected.title' | t }}
+              </generic-title>
+              <generic-callout tone="danger" [live]="true">
+                {{ 'casino.play.rejected.description' | t }}
+              </generic-callout>
+              <div class="summary-actions">
+                <a genericButton variant="ghost" [routerLink]="roomsLink()">
+                  {{ 'casino.play.backToRooms' | t }}
+                </a>
+                <generic-button type="button" variant="primary" (click)="backToLobby()">
+                  {{ 'casino.play.rejected.tryAgain' | t }}
+                </generic-button>
+              </div>
+            </section>
+          </generic-card>
+        }
+
+        @case ('active') {
+          @if (currentSession(); as session) {
+            <div class="play-stage">
+              <app-casino-play-hud
+                [room]="room"
+                [chips]="session.chips"
+                [lastDelta]="lastDelta()"
+                [cashingOut]="cashingOut()"
+                [courseName]="courseName()"
+                [showIdentity]="false"
+                (cashOut)="cashOut()"
+              />
+
+              <div class="game-host">
+                @switch (room.game) {
+                  @case ('ROULETTE') {
+                    <app-roulette-game
+                      [courseId]="courseId()"
+                      [room]="room"
+                      [session]="session"
+                      (chipsChange)="onChipsChange($event)"
+                      (sessionChange)="onSessionChange($event)"
+                    />
+                  }
+                  @case ('BLACKJACK') {
+                    <app-blackjack-game
+                      [courseId]="courseId()"
+                      [room]="room"
+                      [session]="session"
+                      (chipsChange)="onChipsChange($event)"
+                      (sessionChange)="onSessionChange($event)"
+                    />
+                  }
+                  @case ('TRUCO') {
+                    <app-truco-game
+                      [courseId]="courseId()"
+                      [room]="room"
+                      [session]="session"
+                      (chipsChange)="onChipsChange($event)"
+                      (sessionChange)="onSessionChange($event)"
+                    />
+                  }
+                }
+              </div>
+            </div>
+          }
+        }
+
+        @case ('summary') {
+          @if (currentSession(); as session) {
+            <generic-card>
+              <section class="summary-state" aria-labelledby="casino-summary-title">
+                <div class="summary-head">
+                  <generic-title id="casino-summary-title" [level]="2">
+                    {{ 'casino.play.summary.title' | t }}
+                  </generic-title>
+                  <generic-badge size="md" [tone]="payoutStatusTone()">
+                    {{ payoutStatusKey() | t }}
+                  </generic-badge>
+                </div>
+
+                @if (session.status === 'PAYOUT_PENDING') {
+                  <div class="payout-pending-row" role="status">
+                    <generic-spinner size="sm" [label]="'casino.play.summary.statusPending' | t" />
+                    <span>{{ 'casino.play.summary.pendingHint' | t }}</span>
+                  </div>
+                }
+
+                @if (session.status === 'PAYOUT_FAILED') {
+                  <generic-callout tone="danger" [live]="true">
+                    {{ 'casino.play.summary.failedHint' | t }}
+                  </generic-callout>
+                }
+
+                @if (pollError(); as message) {
+                  <generic-callout tone="warning" [live]="true">
+                    {{ message }}
+                    <generic-button
+                      action
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      (click)="retrySettlement()"
+                    >
+                      {{ 'casino.play.waiting.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+
+                <div class="summary-net">
+                  <span class="summary-net-label">{{ 'casino.play.summary.net' | t }}</span>
+                  <generic-coin-delta
+                    [amount]="summaryNet()"
+                    [unit]="'casino.form.unit.coins' | t"
+                  />
+                </div>
+
+                <generic-data-list [items]="summaryFacts()" />
+
+                <div class="summary-actions">
+                  <a genericButton variant="secondary" [routerLink]="roomsLink()">
+                    {{ 'casino.play.backToRooms' | t }}
+                  </a>
+                  <a genericButton variant="ghost" [routerLink]="detailLink()">
+                    {{ 'casino.play.backToRoom' | t }}
+                  </a>
+                  @if (session.status === 'CLOSED' && !roomClosed()) {
+                    <generic-button type="button" variant="primary" (click)="backToLobby()">
+                      {{ 'casino.play.summary.playAgain' | t }}
+                    </generic-button>
+                  }
+                </div>
+              </section>
+            </generic-card>
+          }
+        }
+      }
+    }
+  </app-page>
+} @else {
+  <app-page
+    [title]="'casino.title' | t"
+    [backLink]="roomsLink()"
+    [backLabel]="'casino.play.roomsListLabel' | t"
+  >
+    @if (roomError(); as failure) {
+      <app-casino-load-error
+        [error]="failure"
+        [backLink]="roomsLink()"
+        [backLabel]="'casino.play.backToRooms' | t"
+        (retry)="reload()"
+      />
+    } @else {
+      <div class="loading-state" role="status" [attr.aria-label]="'casino.detail.loading' | t">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
+    }
+  </app-page>
+}

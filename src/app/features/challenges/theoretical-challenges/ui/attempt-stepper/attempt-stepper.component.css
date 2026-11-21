@@ -41,6 +41,12 @@
   scrollbar-gutter: stable;
 }
 
+/* The one question fills the box: its card reaches the bar, and a long one scrolls. */
+.answer-area:has(> app-theory-question-answer) {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr);
+}
+
 /* Three fixed places: back on the left, next (or submit, on the last question) on the right. */
 .bar {
   position: relative;

@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -27,6 +28,7 @@ const MIN_HEIGHT_PX = 240;
     <iframe
       #frame
       class="frame"
+      [class.frame-bare]="bare()"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerpolicy="no-referrer"
       [title]="label()"
@@ -48,6 +50,13 @@ const MIN_HEIGHT_PX = 240;
       border-radius: var(--radius-control);
       background: var(--tpi-surface);
     }
+
+    /* The reading screen draws the page as part of its own column, not as a framed box. */
+    .frame-bare {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,6 +67,8 @@ export class HtmlPageFrameComponent {
   readonly document = input.required<string>();
   /** Accessible name of the frame: the page title. */
   readonly label = input.required<string>();
+  /** Draws the page without the box around it, for the reading screen of the course. */
+  readonly bare = input(false, { transform: booleanAttribute });
 
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
   protected readonly height = signal(MIN_HEIGHT_PX);

@@ -48,6 +48,7 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
             [points]="current.points"
             [gradeScale]="gradeScale()"
             [disabled]="disabled()"
+            [fillHeight]="true"
             [response]="response()"
             (responseChange)="responseChange.emit($event)"
           />

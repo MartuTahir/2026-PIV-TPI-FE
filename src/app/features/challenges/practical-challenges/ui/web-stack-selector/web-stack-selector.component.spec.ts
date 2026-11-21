@@ -364,6 +364,65 @@ describe('WebStackSelectorComponent', () => {
     expect(root().querySelector('h3')?.textContent?.trim()).toBe('Stack del backend');
   });
 
+  describe('select layout (new challenge wizard)', () => {
+    function control(): HTMLSelectElement {
+      const found = root().querySelector<HTMLSelectElement>('select');
+      if (!found) throw new Error('no select');
+      return found;
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('stacks', [SPRING, JAVALIN, ASPNET]);
+      fixture.componentRef.setInput('layout', 'select');
+      fixture.detectChanges();
+    });
+
+    it('draws one kit select instead of the radio cards, with «opcional» and the default hint', () => {
+      expect(radios().length).toBe(0);
+      expect(root().querySelector('fieldset')).toBeNull();
+      expect(root().textContent).toContain('opcional');
+      expect(root().textContent).toContain('Si no elegís, la plataforma usa su stack por defecto.');
+    });
+
+    it('names each option «framework · language · persistence» and disables the unavailable one', () => {
+      const options = [...control().options].map(option => ({
+        label: option.textContent?.trim(),
+        disabled: option.disabled,
+      }));
+
+      expect(options[0]).toEqual({ label: 'Sin stack específico', disabled: false });
+      expect(options[1]).toEqual({
+        label: 'Spring Boot · Java · JPA + H2 en memoria',
+        disabled: false,
+      });
+      expect(options[2]?.disabled).toBe(true);
+      expect(options[2]?.label).toContain('Al stack le falta la plantilla verificada.');
+      expect(options[3]?.label).toBe('ASP.NET Core · C# · EF Core + SQLite en memoria');
+    });
+
+    it('reports the stack picked in the select, and none for «Sin stack específico»', () => {
+      const chosen: (string | null)[] = [];
+      component.chosen.subscribe(value => chosen.push(value));
+
+      control().value = ASPNET.id;
+      control().dispatchEvent(new Event('change'));
+      control().value = NO_STACK_VALUE;
+      control().dispatchEvent(new Event('change'));
+
+      expect(chosen).toEqual([ASPNET.id, null]);
+    });
+
+    it('draws the brand mark of the chosen stack beside the control, as decoration', () => {
+      fixture.componentRef.setInput('value', ASPNET.id);
+      fixture.detectChanges();
+
+      const mark = root().querySelector<HTMLImageElement>('.pick-art img');
+      expect(mark?.getAttribute('src')).toBe('assets/icons/dotnet.svg');
+      expect(mark?.getAttribute('width')).toBe('20');
+      expect(mark?.closest('[aria-hidden="true"]')).not.toBeNull();
+    });
+  });
+
   describe('compact size', () => {
     it('keeps the wizard card as it is at the default size', () => {
       expect(section().classList.contains('sm')).toBe(false);

@@ -46,6 +46,8 @@ import {
   describeCompensation,
   describePairingFailure,
   describeSessionStatus,
+  describeWorkspaceStartFailure,
+  isKnownWorkspaceStartFailure,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
 import { createLaunchEnvironment } from '../../data-access/launch-environment';
@@ -181,6 +183,9 @@ interface IssuedCode {
             "
           >
             <p data-testid="workspace-failure">{{ terminalReason() }}</p>
+            @if (unknownStartFailureCode(); as startFailureCode) {
+              <small data-testid="workspace-failure-code">{{ startFailureCode }}</small>
+            }
             @if (technicalTerminal()) {
               <p>{{ 'attemptLaunch.aborted.notStarted' | t }}</p>
               @if (cleanupNote(); as cleanup) {
@@ -755,9 +760,30 @@ export class AttemptLaunchPageComponent {
    */
   readonly terminalReason = computed(() => {
     this.i18n.lang();
+    const startFailure = this.technicalTerminal() ? this.workspaceStartFailureText() : null;
+    if (startFailure) return startFailure;
     if (this.aborted()) return this.abortReason();
     if (this.workspaceFailed()) return this.i18n.t('workspaceStatus.failedBody');
     return this.i18n.t('attemptLaunch.aborted.reasons.generic');
+  });
+  /**
+   * Motor's stable code for a repository refused at the start, read only once Motor answered.
+   * Absent on successful attempts and older Motors, so the page keeps its previous text.
+   */
+  private readonly workspaceStartFailureCode = computed<string | null>(() => {
+    if (!this.lifecycleResource.hasValue()) return null;
+    return this.lifecycleResource.value()?.workspacePreparationError ?? null;
+  });
+  /** Explanation of a known start failure code; null when there is no code or it is unknown. */
+  private readonly workspaceStartFailureText = computed(() => {
+    this.i18n.lang();
+    return describeWorkspaceStartFailure(this.i18n, this.workspaceStartFailureCode());
+  });
+  /** An unknown start failure code, shown in small print next to the generic text. */
+  readonly unknownStartFailureCode = computed<string | null>(() => {
+    const code = this.workspaceStartFailureCode();
+    if (!this.technicalTerminal() || !code || isKnownWorkspaceStartFailure(code)) return null;
+    return code;
   });
   /** Time between status reads: fast while Practical catches up, slow once final. */
   private readonly pollMs = computed(() => {

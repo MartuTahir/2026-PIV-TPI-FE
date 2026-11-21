@@ -156,13 +156,18 @@ export class ClassMethodsSelectorComponent {
     () => this.classes().find(testClass => testClass.name === this.className())?.component ?? '',
   );
 
-  /** "Componente: web", shown under the class field when the chosen class belongs to a component. */
-  readonly componentText = computed(() => {
+  /**
+   * Helper under the class field: the full class name, followed by its component ("com.x.FooTest ·
+   * componente api") when the chosen class belongs to one. Empty while no class is chosen.
+   */
+  readonly classHelperText = computed(() => {
     this.i18n.lang();
+    const name = this.className();
     const component = this.selectedComponent();
-    return component === ''
-      ? ''
-      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
+    if (name === '' || component === '') {
+      return name;
+    }
+    return this.i18n.t('autoGrading.cardUi.classFqnHint', { name, component });
   });
 
   /** Hint of the class field typed by hand; a component test file is a path, not a class name. */

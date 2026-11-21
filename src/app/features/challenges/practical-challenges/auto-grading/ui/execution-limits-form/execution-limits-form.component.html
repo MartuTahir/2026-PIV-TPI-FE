@@ -1,12 +1,19 @@
 <form class="execution-limits-form" novalidate>
-  <generic-select
-    [formField]="executionForm.profileId"
-    [options]="profileOptions()"
-    [label]="'autoGrading.profile' | t"
-    [placeholder]="'autoGrading.profilePlaceholder' | t"
-    [error]="profileError()"
-    (valueChange)="onProfileChange($event)"
-  />
+  <div class="execution-limits-form-profile">
+    <generic-select
+      [formField]="executionForm.profileId"
+      [options]="profileOptions()"
+      [label]="'autoGrading.profile' | t"
+      [placeholder]="'autoGrading.profilePlaceholder' | t"
+      [error]="profileError()"
+      (valueChange)="onProfileChange($event)"
+    />
+    <app-help-hint
+      class="execution-limits-form-profile-help"
+      data-help-topic="profile"
+      [topic]="help.profile"
+    />
+  </div>
 
   @if (targetsLoading()) {
     <div class="execution-limits-form-field" data-testid="target-loading">
@@ -15,7 +22,10 @@
     </div>
   } @else if (targetOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
+      <span class="execution-limits-form-label">
+        {{ 'autoGrading.target.label' | t }}
+        <app-help-hint data-help-topic="target" [topic]="help.target" />
+      </span>
       <generic-segmented
         data-testid="target-segmented"
         [options]="targetOptions()"
@@ -38,6 +48,7 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">
         {{ 'autoGrading.timeout' | t }}
+        <app-help-hint data-help-topic="limits" [topic]="help.limits" />
         <span class="limit-range" id="execution-limits-timeout-hint">
           @if (timeoutMin(); as min) {
             <span class="limit-min" data-testid="timeout-min-hint">
@@ -94,6 +105,7 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">
         {{ 'autoGrading.memory' | t }}
+        <app-help-hint data-help-topic="limits" [topic]="help.limits" />
         <span class="limit-range" id="execution-limits-memory-hint">
           @if (memoryMin(); as min) {
             <span class="limit-min" data-testid="memory-min-hint">

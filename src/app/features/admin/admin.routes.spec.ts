@@ -33,6 +33,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
+import { StudentKeysPageComponent } from './slices/10-llm-models/pages/student-keys-page/student-keys-page.component';
 import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { CalibrationHubPageComponent } from '../course-calibration/pages/calibration-hub-page/calibration-hub-page.component';
 import { LaunchCalibrationPageComponent } from '../course-calibration/pages/launch-calibration-page/launch-calibration-page.component';
@@ -65,6 +66,7 @@ const REAL_ROUTE_PATHS = [
   'alerts',
   'llm/providers',
   'llm/models',
+  'llm/student-keys',
   'llm/golden-set',
   'llm/golden-set/launch',
   'ai-consumption/timeseries',
@@ -177,6 +179,7 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['alerts', AlertsPageComponent],
+    ['llm/student-keys', StudentKeysPageComponent],
     ['llm/golden-set', CalibrationHubPageComponent],
     ['llm/golden-set/launch', LaunchCalibrationPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
@@ -269,6 +272,7 @@ describe('ADMIN_ROUTES', () => {
       'parameters/:key/history',
       'llm/providers',
       'llm/models',
+      'llm/student-keys',
       'llm/golden-set',
       'llm/golden-set/launch',
       'reports/kpis',

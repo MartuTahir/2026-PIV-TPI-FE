@@ -468,6 +468,18 @@ describe('LlmFunctionPageComponent', () => {
         new HttpErrorResponse({ status: 422, error: { detail: 'Invalid mode' } }),
       ),
     ).toBe('Invalid mode');
+    // The auth interceptor hands a problem+json answer over as an ApiError, not the raw response:
+    // a stale version must still read as a conflict, never as "check your connection".
+    expect(
+      page.requestErrorText(
+        new ApiError({ status: 409, code: 'CONFLICT' } as ProblemDetails, null),
+      ),
+    ).toContain('errors.conflict');
+    expect(
+      page.requestErrorText(
+        new ApiError({ status: 422, detail: 'Invalid reason' } as ProblemDetails, null),
+      ),
+    ).toBe('Invalid reason');
   });
 
   it('doesNotAskTwiceWhenTheLeaveIsRedirectedToTheOrganizationPath', async () => {

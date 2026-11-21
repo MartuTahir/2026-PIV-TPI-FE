@@ -4,7 +4,7 @@
       @case ('tree') {
         <div class="field-with-help">
           <div class="class-combobox-wrapper">
-            <span class="class-combobox-label">
+            <span class="class-combobox-label tpi-req">
               {{ 'autoGrading.cardUi.classFieldLabel' | t }}
             </span>
             <generic-combobox
@@ -23,8 +23,8 @@
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
-          } @else if (componentText(); as component) {
-            <span class="class-methods-selector-component">{{ component }}</span>
+          } @else if (classHelperText(); as helper) {
+            <span class="class-methods-selector-component">{{ helper }}</span>
           }
         </div>
       }

@@ -28,4 +28,7 @@ export const environment = {
   // Keep survey comments off until the deployment and random UUID ordering of tpi-course#292
   // are confirmed, as requested in tpi-course#287. Client-side shuffling cannot protect network data.
   surveyCommentsEnabled: false,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
 };

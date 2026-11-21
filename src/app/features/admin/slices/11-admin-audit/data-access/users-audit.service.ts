@@ -9,7 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { AUDIT_EXPORT_PAGE_SIZE, MAX_EXPORT_ROWS } from './admin-audit.models';
-import { toIsoInstant } from './admin-audit.service';
+import { AUDIT_URL, toIsoInstant } from './admin-audit.service';
 import {
   AuditPerson,
   PEOPLE_PRELOAD_SIZE,
@@ -19,6 +19,7 @@ import {
   UserAuditPage,
   UserAuditQuery,
   UsersAuditParams,
+  UsersAuditPdfRequest,
 } from './users-audit.models';
 import { toUserAuditPage } from './users-audit.view';
 
@@ -101,6 +102,17 @@ export class UsersAuditService {
         truncated: progress.total > MAX_EXPORT_ROWS,
       })),
     );
+  }
+
+  /**
+   * The PDF of the history on screen (`POST /backoffice/audit/users/export`): the Backoffice prints
+   * the rows the table shows, already worded, with the cover of its other reports.
+   *
+   * @param request rows, period and filters as the screen shows them
+   * @returns the PDF file
+   */
+  exportPdf(request: UsersAuditPdfRequest): Observable<Blob> {
+    return this.httpService.postBlob(`${AUDIT_URL}/users/export`, request, { context: context() });
   }
 
   /**
