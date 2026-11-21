@@ -36,7 +36,6 @@ export interface NotebookSettingsValues {
   readonly studentKeyEnabled: boolean;
   readonly questions: NotebookQuestions;
   readonly files: NotebookFiles;
-  readonly priceCredits: number;
   readonly teacherLimits: NotebookTeacherLimits;
 }
 
@@ -45,7 +44,6 @@ export interface NotebookTechnicalLimits {
   readonly maxFileMb: number;
   readonly maxFiles: number;
   readonly maxQuestions: number;
-  readonly maxPriceCredits: number;
 }
 
 /** `GET /llm/admin/notebook/settings`. */
@@ -82,7 +80,6 @@ export type NotebookField =
   | 'questions.resetMinute'
   | 'files.maxFiles'
   | 'files.maxFileMb'
-  | 'priceCredits'
   | 'teacherLimits.questions'
   | 'teacherLimits.maxFiles'
   | 'teacherLimits.maxFileMb';
@@ -105,7 +102,6 @@ export function validateNotebookSettings(
   check('questions.resetMinute', values.questions.resetMinute, 0, 59);
   check('files.maxFiles', values.files.maxFiles, 1, teacher.maxFiles);
   check('files.maxFileMb', values.files.maxFileMb, 1, teacher.maxFileMb);
-  check('priceCredits', values.priceCredits, 0, technical.maxPriceCredits);
   check('teacherLimits.maxFiles', teacher.maxFiles, 1, technical.maxFiles);
   check('teacherLimits.maxFileMb', teacher.maxFileMb, 1, technical.maxFileMb);
   for (const period of NOTEBOOK_PERIODS) {
@@ -124,7 +120,6 @@ export function valuesOf(settings: NotebookSettingsValues): NotebookSettingsValu
     studentKeyEnabled: settings.studentKeyEnabled,
     questions: { ...settings.questions },
     files: { ...settings.files },
-    priceCredits: settings.priceCredits,
     teacherLimits: {
       questions: { ...settings.teacherLimits.questions },
       maxFiles: settings.teacherLimits.maxFiles,

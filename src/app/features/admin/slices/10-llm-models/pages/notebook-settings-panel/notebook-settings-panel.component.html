@@ -154,28 +154,6 @@
         </div>
       </generic-section-card>
 
-      <generic-section-card
-        [title]="'admin.llm.notebookSettings.credits.title' | t"
-        [headingLevel]="2"
-      >
-        <div class="row">
-          <div class="text">
-            <p class="name">{{ 'admin.llm.notebookSettings.credits.price' | t }}</p>
-            <p class="hint">{{ 'admin.llm.notebookSettings.credits.priceHint' | t }}</p>
-          </div>
-          <generic-input
-            class="number"
-            type="number"
-            [stepper]="false"
-            [ariaLabel]="'admin.llm.notebookSettings.credits.price' | t"
-            [unit]="'admin.llm.notebookSettings.credits.unit' | t"
-            [value]="text(values.priceCredits)"
-            [error]="errorOf('priceCredits')"
-            (valueChange)="setPrice($event)"
-          />
-        </div>
-      </generic-section-card>
-
       <generic-disclosure
         [title]="'admin.llm.notebookSettings.teacher.title' | t"
         [summary]="teacherSummary()"
@@ -293,19 +271,6 @@
           <div>
             <dt>{{ 'admin.llm.notebookSettings.preview.renews' | t }}</dt>
             <dd>{{ resetText() }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'admin.llm.notebookSettings.preview.price' | t }}</dt>
-            <dd>
-              @if (values.priceCredits === 0) {
-                {{ 'admin.llm.notebookSettings.preview.free' | t }}
-              } @else {
-                {{
-                  'admin.llm.notebookSettings.preview.credits'
-                    | t: { credits: text(values.priceCredits) }
-                }}
-              }
-            </dd>
           </div>
         </dl>
       </generic-card>

@@ -245,43 +245,6 @@
               </div>
             </generic-section-card>
 
-            <generic-section-card
-              [title]="'courseNotebookSettings.credits.title' | t"
-              [headingLevel]="2"
-            >
-              <div class="set">
-                <div class="txt">
-                  <p class="name">{{ 'courseNotebookSettings.credits.price' | t }}</p>
-                  <p class="desc">
-                    {{
-                      (ownKey()
-                        ? 'courseNotebookSettings.credits.ownDesc'
-                        : 'courseNotebookSettings.credits.institutionDesc'
-                      ) | t
-                    }}
-                  </p>
-                </div>
-                @if (ownKey()) {
-                  <generic-input
-                    class="num"
-                    type="number"
-                    [stepper]="false"
-                    labelHidden
-                    [label]="'courseNotebookSettings.credits.price' | t"
-                    [unit]="'courseNotebookSettings.credits.unit' | t"
-                    [value]="d.price"
-                    [error]="fieldError('price')"
-                    (valueChange)="update('price', $event)"
-                  />
-                } @else {
-                  <p class="fixed">
-                    <strong>{{ s.defaults.priceCredits }}</strong>
-                    {{ 'courseNotebookSettings.credits.unit' | t }}
-                  </p>
-                }
-              </div>
-            </generic-section-card>
-
             @if (ownKey()) {
               <div class="bar">
                 <generic-button
@@ -340,13 +303,6 @@
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.renews' | t }}</dt>
                   <dd>{{ nextReset() }}</dd>
-                </div>
-                <div class="ph">
-                  <dt>{{ 'courseNotebookSettings.preview.price' | t }}</dt>
-                  <dd>
-                    {{ ownKey() ? d.price : s.defaults.priceCredits }}
-                    {{ 'courseNotebookSettings.credits.unit' | t }}
-                  </dd>
                 </div>
               </dl>
             </generic-section-card>

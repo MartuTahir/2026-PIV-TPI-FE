@@ -89,7 +89,7 @@ export class GeneralSubsectionCardComponent {
   readonly presentation = computed(() => this.subsection().settings.presentation);
   /** Chosen color; null when the professor removed it (the default), so nothing is painted. */
   readonly accentColor = computed(() => {
-    const color = this.presentation().accentColor;
+    const color = this.presentation().accentColor?.trim();
     return !color ||
       color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
       ? null

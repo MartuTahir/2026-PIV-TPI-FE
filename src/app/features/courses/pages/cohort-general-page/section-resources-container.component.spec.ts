@@ -1472,6 +1472,23 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       'Se habilita cuando te quedes sin vidas',
     );
   });
+
+  it('explains that a recovery node waits for the student to spend their lives', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const progress = (store as unknown as { progress: WritableSignal<unknown> }).progress;
+    progress.set({
+      nodes: [{ nodeId: 'recovery', status: 'locked', blockReason: 'lives_available' }],
+    });
+    const node = {
+      id: 'recovery',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+    } as Activity;
+
+    expect(fixture.componentInstance.studentNodeState(node)).toBe('blocked');
+    expect(fixture.componentInstance.blockedDetail(node)).toBe('Solo sin vidas');
+  });
 });
 
 describe('SectionResourcesContainerComponent counted attempts', () => {

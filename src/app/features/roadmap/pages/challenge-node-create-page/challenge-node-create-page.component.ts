@@ -80,6 +80,8 @@ import {
   challengeMutationErrorKey,
   challengePublicationErrorKey,
 } from '../../../challenges/data-access/challenge-page-errors';
+import { PublicationBaselineUnusableError } from '../../../challenges/data-access/publication-baseline-wait';
+import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import {
   challengeRefusal,
   refusalMessageKeys,
@@ -537,12 +539,16 @@ const NOTHING_SAVED: Progress = {
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
   // `.create-page`): the same look on both screens without a copy. This page's own sheet goes last.
+  // Order matters: the node wizard sheets are consecutive source slices and must stay in sequence.
   styleUrls: [
     '../../../challenges/pages/challenge-create-page/challenge-create-page.component.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.layout.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.cards.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.overrides.css',
     './challenge-node-create-page.component.css',
+    './challenge-node-create-page.component.practical.css',
+    './challenge-node-create-page.component.review.css',
+    './challenge-node-create-page.component.review-detail.css',
   ],
   encapsulation: ViewEncapsulation.None,
   // One task in the whole window: the course header and tabs step aside and the page fits the
@@ -1519,7 +1525,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['NONE', 'STANDARD', 'RECOVERY'] as const).map(value => ({
+    const values: readonly LivesMode[] = this.recoveryAllowed()
+      ? ['NONE', 'STANDARD', 'RECOVERY']
+      : ['NONE', 'STANDARD'];
+    return values.map(value => ({
       value,
       label: this.i18n.t(`challengeNodeCreate.rulesStep.lives.${value}`),
     }));
@@ -2657,6 +2666,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
   private readonly progress = signal<Progress>(NOTHING_SAVED);
+  /**
+   * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
+   * review says it is being validated, so the pause does not read as a hang or as a failure.
+   */
+  readonly validatingBaseline = computed(() => {
+    const id = this.progress().challenge?.id;
+    return !!id && this.challenges.baselinesWaiting().has(id);
+  });
   /** Which step an attempt to continue marked, so its errors show only after the teacher tried. */
   readonly triedStep = signal<ChallengeNodeStep | null>(null);
   readonly submitLabelKey = computed(() => {
@@ -4622,7 +4639,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.publishRecoveryJob(challengeId),
-        error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+        // A refused freeze or a baseline that cannot be published names its own reason; anything else keeps the
+        // recovery text.
+        error: (error: unknown) =>
+          this.fail(
+            this.i18n.t(
+              error instanceof PublicationFreezeRejectedError ||
+                error instanceof PublicationBaselineUnusableError
+                ? challengePublicationErrorKey(error)
+                : 'recovery.publishFailed',
+            ),
+          ),
       });
   }
 

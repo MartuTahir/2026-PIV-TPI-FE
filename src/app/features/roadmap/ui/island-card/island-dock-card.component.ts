@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
 import { islandImage, islandLook, islandMotion } from './island-look';
+import { IslandDockInfoComponent } from './island-dock-info.component';
+import { IslandDockStageComponent } from './island-dock-stage.component';
 
 /**
  * The card of an island of the archipelago: a slab of the stone of its biome with its ornament
@@ -14,7 +15,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
  */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericButtonStyle, GenericIcon, TPipe],
+  imports: [GenericButtonStyle, IslandDockInfoComponent, IslandDockStageComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside
@@ -53,120 +54,24 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         <!-- The place on the route, on a ribbon over the top edge: "Unit 3 of 5" -->
         <span class="island-ribbon">{{ label }}</span>
       }
-      @if (section().description; as description) {
-        <!-- The whole description, in a bubble over the card while its title is hovered or focused. -->
-        <span class="island-tip" id="island-tip" role="tooltip">
-          <strong class="island-tip-title">{{ section().title }}</strong>
-          <span class="island-tip-text">{{ description }}</span>
-        </span>
-      }
       <div class="island-row">
-        <span class="island-stage" aria-hidden="true">
-          <span class="island-aura"></span>
-          <img class="island-emblem" [src]="image()" alt="" />
-          @if (lockedMessage()) {
-            <!-- A closed unit shows its island greyed out, under a lock. -->
-            <span class="island-stage-lock"><generic-icon name="lock" [size]="26" /></span>
-          }
-          @if (complete()) {
-            <!-- A finished island wears a medal on its ring. -->
-            <span class="island-medal"><generic-icon name="check" [size]="16" /></span>
-          }
-        </span>
+        <app-island-dock-stage
+          [image]="image()"
+          [complete]="complete()"
+          [locked]="!!lockedMessage()"
+        />
 
-        <div class="island-info">
-          <div
-            class="island-head"
-            [attr.tabindex]="section().description ? 0 : null"
-            [attr.aria-describedby]="section().description ? 'island-tip' : null"
-          >
-            <!-- No title attribute on purpose: the browser would draw its own dark sign with the name
-                 of the unit over the card. The bubble is the only sign. -->
-            <h2 class="island-title">{{ section().title }}</h2>
-          </div>
-          @if (showStars()) {
-            <!-- The stars are the progress of the student: contents read plus challenges passed. -->
-            <div
-              class="island-progress"
-              role="progressbar"
-              aria-valuemin="0"
-              [attr.aria-valuemax]="starsTotal()"
-              [attr.aria-valuenow]="starsDone()"
-              [attr.aria-label]="
-                'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() }
-              "
-            >
-              <!-- The star rides the end of the filled part of the bar, where the student has got to. -->
-              <span class="island-track" [style.--p]="percent()">
-                <span class="island-bar" aria-hidden="true" [style.--n]="segments()">
-                  <span class="island-bar-fill" [style.width.%]="percent()"></span>
-                </span>
-                <span class="island-star-badge" aria-hidden="true">
-                  <img class="island-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
-                </span>
-              </span>
-              <span class="island-stars">
-                {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
-              </span>
-            </div>
-          }
-          @if (!lockedMessage()) {
-            <div class="island-stats">
-              @if (towerCount() > 0 || total() === 0) {
-                @let towersText =
-                  'islandCard.towers'
-                    | t
-                      : {
-                          n: towerCount(),
-                          word:
-                            (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany')
-                            | t,
-                        };
-                <span class="island-stat">
-                  <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
-                  {{ towersText }}
-                </span>
-              }
-              @if (total() > 0) {
-                @let contentsText =
-                  'islandCard.contents'
-                    | t
-                      : {
-                          n: total(),
-                          word:
-                            (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany')
-                            | t,
-                        };
-                <span class="island-stat">
-                  <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
-                  {{ contentsText }}
-                </span>
-              }
-              <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
-              @if (section().parentTitle; as unit) {
-                @let zone = 'islandCard.zoneOf' | t: { name: unit };
-                <span class="island-stat">
-                  <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
-                  <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
-                </span>
-              } @else if (section().zoneCount; as zones) {
-                @let zonesText =
-                  (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones };
-                <span class="island-stat">
-                  <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
-                  {{ zonesText }}
-                </span>
-              }
-            </div>
-          }
-          @if (lockedMessage(); as message) {
-            <!-- The unit waits for others: the student is told which ones before trying. It takes
-                 the place of the counts and is cut at two lines (the whole text is in its title). -->
-            <div class="island-lock" role="status">
-              <p class="island-lock-reason" [attr.title]="message">{{ message }}</p>
-            </div>
-          }
-        </div>
+        <app-island-dock-info
+          class="island-info"
+          [class.complete]="complete()"
+          [section]="section()"
+          [complete]="complete()"
+          [visited]="visited()"
+          [total]="total()"
+          [passed]="passed()"
+          [showStars]="showStars()"
+          [lockedMessage]="lockedMessage()"
+        />
 
         <button
           genericButton
@@ -190,27 +95,11 @@ import { islandImage, islandLook, islandMotion } from './island-look';
 export class IslandDockCardComponent {
   readonly section = input.required<Section>();
 
-  /** Towers of the island: the stretch of chests of a unit without challenges is not one. */
-  protected readonly towerCount = computed(
-    () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
-  );
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
-  /** Towers (challenges) of the island the student has passed. */
   readonly passed = input(0);
-  /** Stars are the student's progress: a teacher has none to show. */
   readonly showStars = input(true);
-  /** Stars earned: contents read plus challenges passed. */
-  protected readonly starsDone = computed(() => this.visited() + this.passed());
-  /** Stars the island has: its contents plus its challenges. */
-  protected readonly starsTotal = computed(() => this.total() + this.towerCount());
-  /** The notches of the bar, one for each star, unless there are too many to tell apart. */
-  protected readonly segments = computed(() => (this.starsTotal() <= 24 ? this.starsTotal() : 0));
-  /** How much of the island is done, for the bar. */
-  protected readonly percent = computed(() =>
-    this.starsTotal() > 0 ? Math.round((this.starsDone() / this.starsTotal()) * 100) : 0,
-  );
   /** The colours of the biome of the unit. */
   protected readonly look = computed(() => islandLook(this.section().biome, this.complete()));
   /** Whether the specks of the weather fall (snow, petals) or rise (embers, sparks). */

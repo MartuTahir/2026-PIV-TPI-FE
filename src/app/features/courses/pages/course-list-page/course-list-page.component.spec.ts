@@ -638,7 +638,7 @@ describe('CourseListPageComponent', () => {
             startDate: '2025-03-01',
             endDate: '2025-07-15',
           },
-        ] as CourseCohortItem[],
+        ] as unknown as CourseCohortItem[],
         page: 0,
         size: 12,
         totalElements: 2,
@@ -716,6 +716,16 @@ describe('CourseListPageComponent', () => {
       studentFixture.detectChanges();
       expect(component.studentTab()).toBe('history');
       expect(studentEl.textContent).toContain('Curso Viejo');
+    });
+
+    it('changes student page size and resets page to 0', () => {
+      const component = studentFixture.componentInstance;
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
     });
 
     it('opens the course cohort detail with the cohort id', () => {
@@ -799,7 +809,25 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
+      expect(compiled.querySelector('.toolbar-left generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
+    });
+
+    it('changes sort order when sort option is selected', () => {
+      component.onSortChange('name');
+      expect(component.sort()).toBe('name');
+
+      component.onSortChange('recent');
+      expect(component.sort()).toBe('recent');
+    });
+
+    it('changes page size and resets page to 0', () => {
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
     });
 
     it('shows the server search results', () => {

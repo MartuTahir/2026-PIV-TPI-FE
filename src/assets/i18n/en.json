@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "We could not confirm whether the course was created. Retry to continue without duplicating it.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "The stored document of this import was not found, so it cannot be resumed. Create the course again from the JSON file.",
       "COURSE_IMPORT_UNEXPECTED": "Something unexpected happened while importing. Retry; if it happens again, tell the team.",
+      "node.recovery-system-managed": "The platform creates life recovery challenges automatically. Remove this challenge from the JSON; a recovery node cannot be created or converted manually.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",
@@ -5004,6 +5005,12 @@
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
+      "validating": "Validating the challenge against the original code before publishing it. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
+      "statementEmpty": "The challenge has no statement yet: write what the student has to solve and publish again.",
+      "baselineStale": "The content of the challenge changed while the publication was being prepared: reload the page and publish again.",
+      "baselineInvalid": "Not published: in the validation against the original code no private test detects the bug. Open the content, fix the private tests and save again.",
+      "refactoringBaselineInvalid": "Not published: the starter code does not pass every regression test or its metrics could not be computed. Open the content, check that it compiles and that every test passes without being skipped, and save again.",
+      "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
@@ -18500,12 +18507,6 @@
           "size": "Maximum size of each file",
           "unit": "files"
         },
-        "credits": {
-          "title": "Credits",
-          "price": "Price per question",
-          "priceHint": "It is taken from the student's balance when the answer arrives. A failed answer is not charged. It only applies in courses that use credits. 0 is free.",
-          "unit": "credits"
-        },
         "teacher": {
           "title": "Limits for teachers",
           "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
@@ -18528,10 +18529,7 @@
           },
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
-          "renews": "Renews",
-          "price": "Each question",
-          "credits": "{{ credits }} credits",
-          "free": "Free"
+          "renews": "Renews"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -22329,8 +22327,8 @@
       "searchPlaceholder": "Search course or subject...",
       "searchClear": "Clear search",
       "sortAria": "Sort courses",
-      "sortRecent": "Sort by last access",
-      "sortName": "Sort by name",
+      "sortRecent": "Last accessed",
+      "sortName": "Name (A-Z)",
       "view": {
         "group": "Display mode",
         "cards": "Cards",
@@ -44481,6 +44479,8 @@
       "draftBody": "Students will not see it until you publish it.",
       "toPublish": "Publish on save",
       "errorTitle": "We could not create the challenge",
+      "baselineWaitTitle": "Validating the challenge",
+      "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
       "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Change {{ step }}",
       "icon": "Icon",
@@ -47819,13 +47819,6 @@
       "size": "Maximum size of each file",
       "uploadLimit": "upload limit: {{ max }} MB"
     },
-    "credits": {
-      "title": "Credits",
-      "price": "Price per question",
-      "unit": "credits",
-      "institutionDesc": "Set by the institution. It is charged when the student gets the answer; if it fails, nothing is charged.",
-      "ownDesc": "You choose it. With 0 the notebook charges no credits. If the answer fails, nothing is charged."
-    },
     "actions": {
       "reset": "Go back to the institution values",
       "resetTitle": "Go back to the institution values?",
@@ -47847,7 +47840,6 @@
       "limit": "A number above 0.",
       "files": "A number above 0.",
       "mb": "A number above 0.",
-      "price": "A number from 0.",
       "range": "Between 1 and {{ max }}."
     },
     "preview": {
@@ -47860,7 +47852,6 @@
       "files": "Files",
       "size": "Maximum size",
       "renews": "Renew",
-      "price": "Each question",
       "daily": "every day at {{ time }}",
       "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values."

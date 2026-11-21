@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "Não foi possível confirmar se o curso foi criado. Tente de novo para continuar sem duplicá-lo.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "O documento salvo desta importação não foi encontrado, então ela não pode ser retomada. Crie o curso novamente a partir do arquivo JSON.",
       "COURSE_IMPORT_UNEXPECTED": "Aconteceu algo inesperado ao importar. Tente de novo; se voltar a acontecer, avise a equipe.",
+      "node.recovery-system-managed": "A plataforma cria os desafios de recuperação de vida automaticamente. Remova este desafio do JSON; não é possível criar ou converter manualmente um nó de recuperação.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "Não foi possível registrar o andamento de uma etapa. Tente de novo para continuar dali.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Esta etapa já foi enviada com outros dados. Verifique o elemento no curso antes de tentar de novo.",
       "COURSE_IMPORT_STEP_FAILED": "A etapa não pôde ser concluída. Verifique os dados do documento e tente de novo.",
@@ -5005,6 +5006,12 @@
       "invalidState": "O estado atual do desafio não permite a sua publicação. Atualize a página para verificar seu status.",
       "freezeRejected": "A configuração do desafio ainda não pode ser publicada: o serviço prático recusou congelar o conteúdo. Revise a configuração do prático e salve novamente.",
       "baselineNotReady": "A execução base do conteúdo ainda está em andamento: aguarde alguns segundos e tente publicar novamente.",
+      "validating": "Validando o desafio contra o código original antes de publicá-lo. Publicamos assim que terminar; costuma levar menos de um minuto e pode chegar a alguns minutos.",
+      "statementEmpty": "O desafio ainda não tem enunciado: escreva o que o aluno deve resolver e publique novamente.",
+      "baselineStale": "O conteúdo do desafio mudou enquanto a publicação era preparada: recarregue a página e publique novamente.",
+      "baselineInvalid": "Não publicado: na validação contra o código original nenhum teste privado detecta o bug. Abra o conteúdo, corrija os testes privados e salve novamente.",
+      "refactoringBaselineInvalid": "Não publicado: o código inicial não passa em todos os testes de regressão ou não foi possível calcular suas métricas. Abra o conteúdo, verifique se compila e se cada teste passa sem ser ignorado, e salve novamente.",
+      "baselineFailed": "Não publicado: a validação contra o código original não pôde ser concluída (por exemplo, o código ou os testes não compilam). Abra o conteúdo, revise os erros e salve novamente.",
       "compositionNotPublishable": "A composição do desafio não pode ser publicada como está. Revise os componentes e a composição; se for um desafio de Java com frontend avaliado criado antes da última atualização, ele precisa ser recriado.",
       "forbidden": "Você não tem permissão para publicar este desafio.",
       "success": "«{{ title }}» foi publicado com sucesso.",
@@ -18500,12 +18507,6 @@
           "size": "Tamanho máximo de cada arquivo",
           "unit": "arquivos"
         },
-        "credits": {
-          "title": "Créditos",
-          "price": "Preço por pergunta",
-          "priceHint": "É descontado do saldo do aluno quando ele recebe a resposta. Se a resposta falhar, não é cobrado. Só vale nos cursos que usam créditos. 0 é grátis.",
-          "unit": "créditos"
-        },
         "teacher": {
           "title": "Limites para os professores",
           "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB",
@@ -18528,10 +18529,7 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamanho máximo",
-          "renews": "Renova",
-          "price": "Cada pergunta",
-          "credits": "{{ credits }} créditos",
-          "free": "Grátis"
+          "renews": "Renova"
         },
         "errors": {
           "min": "Digite um número inteiro válido.",
@@ -22329,8 +22327,8 @@
       "searchPlaceholder": "Pesquisar curso ou disciplina...",
       "searchClear": "Limpar pesquisa",
       "sortAria": "Classificar cursos",
-      "sortRecent": "Ordenar por último acesso",
-      "sortName": "Classificar por nome",
+      "sortRecent": "Último acesso",
+      "sortName": "Nome (A-Z)",
       "view": {
         "group": "Modo de exibição",
         "cards": "Cartão",
@@ -29969,11 +29967,11 @@
     },
     "material": {
       "FILE": "Arquivo",
+      "video": "Vídeo",
       "other": "Material suplementar",
       "LINK": "Link",
       "GITHUB_REPO": "Repositório GitHub",
-      "QUIZ": "Questionário",
-      "video": "Vídeo"
+      "QUIZ": "Questionário"
     }
   },
   "studentNodeStatus": {
@@ -44550,6 +44548,8 @@
       "draftBody": "Os alunos não vão vê-lo até que você o publique.",
       "toPublish": "Publicar ao salvar",
       "errorTitle": "Não conseguimos criar o desafio",
+      "baselineWaitTitle": "Validando o desafio",
+      "baselineWaitBody": "Estamos executando os testes contra o código original. Publicamos assim que terminar; costuma levar menos de um minuto e pode chegar a alguns minutos.",
       "mapLine": "Aprova com {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Alterar {{ step }}",
       "icon": "Ícone",
@@ -47819,13 +47819,6 @@
       "size": "Tamanho máximo de cada arquivo",
       "uploadLimit": "limite de envio: {{ max }} MB"
     },
-    "credits": {
-      "title": "Créditos",
-      "price": "Preço por pergunta",
-      "unit": "créditos",
-      "institutionDesc": "Definido pela instituição. É cobrado quando o aluno recebe a resposta; se falhar, não se cobra.",
-      "ownDesc": "Você escolhe. Com 0 o caderno não cobra créditos. Se a resposta falhar, não se cobra."
-    },
     "actions": {
       "reset": "Voltar aos valores da instituição",
       "resetTitle": "Voltar aos valores da instituição?",
@@ -47847,7 +47840,6 @@
       "limit": "Um número maior que 0.",
       "files": "Um número maior que 0.",
       "mb": "Um número maior que 0.",
-      "price": "Um número a partir de 0.",
       "range": "Entre 1 e {{ max }}."
     },
     "preview": {
@@ -47860,7 +47852,6 @@
       "files": "Arquivos",
       "size": "Tamanho máximo",
       "renews": "Renovam",
-      "price": "Cada pergunta",
       "daily": "todos os dias às {{ time }}",
       "onDay": "{{ day }} às {{ time }}",
       "foot": "O que você não mudar segue os valores da instituição."

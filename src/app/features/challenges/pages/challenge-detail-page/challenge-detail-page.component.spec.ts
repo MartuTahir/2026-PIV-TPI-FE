@@ -49,6 +49,8 @@ const mockUpdatedChallenge: Challenge = {
 };
 
 class ChallengesServiceStub {
+  /** Challenges whose publication waits for their baseline (#2951). */
+  readonly baselinesWaiting = signal<ReadonlySet<string>>(new Set());
   readonly mockVersions = signal<ChallengeVersion[] | undefined>([
     {
       id: 'version-1',
@@ -898,6 +900,28 @@ describe('ChallengeDetailPageComponent', () => {
       await fixture.whenStable();
       expect(component.publishing()).toBe(false);
       expect(component.showPublishSection()).toBe(false);
+    });
+
+    // Review of PR 2952: the wait for the baseline reads as a validation here too, not as a hang.
+    it('says the challenge is being validated while its publication waits for the baseline', async () => {
+      const response = new Subject<Challenge>();
+      serviceStub.updateStatusResponse = response;
+      component.onPublishChallenge();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[data-testid="detail-baseline-wait"]')).toBeNull();
+
+      serviceStub.baselinesWaiting.set(new Set([serviceStub.lastUpdateStatusId ?? '']));
+      fixture.detectChanges();
+      const notice = root.querySelector('[data-testid="detail-baseline-wait"]');
+      expect(notice?.getAttribute('tone')).toBe('info');
+      expect(notice?.textContent).toContain('Validando el desafío contra el código original');
+
+      serviceStub.baselinesWaiting.set(new Set());
+      response.next({ ...mockUpdatedChallenge, status: 'PUBLISHED' });
+      response.complete();
+      await fixture.whenStable();
+      expect(root.querySelector('[data-testid="detail-baseline-wait"]')).toBeNull();
     });
 
     it('does not publish while changes are being saved', () => {

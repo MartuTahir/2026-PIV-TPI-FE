@@ -805,6 +805,41 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     );
   }
 
+  override cloneChallengeActivity(
+    destinationCohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
+    return this.getRoadmap(destinationCohortId, undefined, QUIET_READ).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = withSubsections(roadmap.sections).find(entry => entry.id === sectionId);
+        if (!section) {
+          return throwError(
+            () =>
+              new RoadmapApiError('cloneChallengeActivity', 404, 'section.not-found', sectionId),
+          );
+        }
+        return this.http.post<ApiResponse<BackendNodeResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes/clone`,
+          {
+            source_course_id: sourceCohortId,
+            source_node_id: sourceNodeId,
+            node: toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+          },
+          quietRequest(),
+        );
+      }),
+      map((response: ApiResponse<BackendNodeResponse>) => ({
+        ...backendNodeToActivity(response.data),
+        sectionId: response.data.sectionId ?? sectionId,
+      })),
+      this.fail('cloneChallengeActivity'),
+    );
+  }
+
   override updateActivity(
     courseCohortId: string,
     sectionId: string,
