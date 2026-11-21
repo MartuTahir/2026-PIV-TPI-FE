@@ -283,10 +283,10 @@ export interface PrerequisiteRow {
          comfortable target. */
       --picker-row-height: calc(var(--space-6) + var(--space-1));
       --tree-row-gap: var(--space-1);
-      --guide-level-1: color-mix(in srgb, var(--tpi-primary) 60%, var(--tpi-border));
-      --guide-level-2: color-mix(in srgb, var(--tpi-secondary) 60%, var(--tpi-border));
-      --guide-level-3: color-mix(in srgb, var(--tpi-success) 55%, var(--tpi-border));
-      --guide-level-4: color-mix(in srgb, var(--tpi-warning) 60%, var(--tpi-border));
+      --guide-level-1: color-mix(in srgb, var(--tpi-primary) 75%, var(--tpi-text-secondary));
+      --guide-level-2: color-mix(in srgb, var(--tpi-secondary) 75%, var(--tpi-text-secondary));
+      --guide-level-3: color-mix(in srgb, var(--tpi-primary) 60%, var(--tpi-text-secondary));
+      --guide-level-4: color-mix(in srgb, var(--tpi-secondary) 60%, var(--tpi-text-secondary));
     }
     .tree {
       display: grid;
@@ -305,7 +305,13 @@ export interface PrerequisiteRow {
     /* One line of the tree, indented by its nesting: a node or a subsection hangs from its unit. */
     .row {
       --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
-      --row-bg: var(--tpi-surface);
+      --depth-hue: var(--tpi-primary);
+      --depth-strength: 4%;
+      --row-bg: color-mix(
+        in srgb,
+        var(--depth-hue) calc(var(--depth-strength) + var(--row-depth, 0) * 2%),
+        var(--tpi-surface)
+      );
       position: relative;
       display: flex;
       align-items: flex-start;
@@ -316,7 +322,7 @@ export interface PrerequisiteRow {
       padding-inline-start: var(--row-indent);
       border: 0;
       border-block-end: 2px solid transparent;
-      border-radius: var(--radius-card);
+      border-radius: 0;
       background: var(--row-bg);
       text-align: start;
       white-space: normal;
@@ -324,6 +330,10 @@ export interface PrerequisiteRow {
         background-color var(--duration-fast) ease,
         border-color var(--duration-fast) ease,
         box-shadow var(--duration-fast) ease;
+    }
+    .row[data-depth='1'],
+    .row[data-depth='3'] {
+      --depth-hue: var(--tpi-secondary);
     }
     /* Continuous guides for every ancestor level (1..depth): each level has its own column and
        colour matching the parent depth, spanning across the row gap without dangling below the
@@ -350,32 +360,10 @@ export interface PrerequisiteRow {
       background-size: 2px 100%;
       pointer-events: none;
     }
-    /* Depth background tints: each nesting level shifts its tint so levels are easy to tell apart
-       in both light and dark themes, matching that level's guide line. */
-    .tree:not(.cards) .row.nested {
-      --row-bg: color-mix(in srgb, var(--tpi-warning) 7%, var(--tpi-surface-subtle));
-    }
-    .tree:not(.cards) .subsection-row.nested {
-      --row-bg: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface-subtle));
-    }
-    .tree:not(.cards) .row[data-depth='0'] {
-      --row-bg: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-    }
-    .tree:not(.cards) .row[data-depth='1'] {
-      --row-bg: color-mix(in srgb, var(--tpi-secondary) 5%, var(--tpi-surface));
-    }
-    .tree:not(.cards) .subsection-row[data-depth='1'] {
-      --row-bg: color-mix(in srgb, var(--tpi-secondary) 11%, var(--tpi-surface));
-    }
-    .tree:not(.cards) .row[data-depth='2'] {
-      --row-bg: color-mix(in srgb, var(--tpi-success) 6%, var(--tpi-surface-subtle));
-    }
-    .tree:not(.cards) .subsection-row[data-depth='2'] {
-      --row-bg: color-mix(in srgb, var(--tpi-success) 11%, var(--tpi-surface-subtle));
-    }
-    /* A unit or a subsection reads as a header: heavier text, its own surface and the line that
-       closes it, so it never looks like one more node. */
+    /* A unit or a subsection reads as a header: heavier text, a slightly stronger depth tint and
+       the line that closes it, so it never looks like one more node. */
     .section-row {
+      --depth-strength: 9%;
       border-block-end-color: var(--tpi-border);
       font-weight: 700;
     }
@@ -397,7 +385,7 @@ export interface PrerequisiteRow {
     .fold:hover {
       border-color: transparent;
       background: transparent;
-      color: var(--tpi-primary);
+      color: var(--border-highlight);
     }
     /* The text of a row: all of it is one control, either the pick or the fold, and its ring is
        drawn with the border so the kit keeps the outline it uses for focus. */
@@ -411,7 +399,7 @@ export interface PrerequisiteRow {
       min-height: var(--picker-row-height);
       padding: var(--space-2);
       border: 0;
-      border-radius: var(--radius-card);
+      border-radius: 0;
       background: transparent;
       font-weight: inherit;
       font-size: inherit;
@@ -447,12 +435,12 @@ export interface PrerequisiteRow {
       height: auto;
     }
     /* Full-row hover in tree mode: covers the entire row width (including fold arrow and indent)
-       with a 2px primary bottom border, an inline-start accent bar and a subtle background tint. */
+       with a 2px accent bottom border, an inline-start accent bar and a subtle background tint. */
     .tree:not(.cards) .row:not(.blocked):not(.static):hover,
     .tree:not(.cards) .row:not(.blocked):has(.row-body:not(:disabled):hover) {
-      border-block-end-color: var(--tpi-primary);
-      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--row-bg));
-      box-shadow: inset 3px 0 0 var(--tpi-primary);
+      border-block-end-color: var(--border-highlight);
+      background: color-mix(in srgb, var(--border-highlight) 8%, var(--row-bg));
+      box-shadow: inset 3px 0 0 var(--border-highlight);
     }
     .tree:not(.cards) .row-body:focus-visible,
     .tree:not(.cards) .node-row:focus-visible,
@@ -485,14 +473,14 @@ export interface PrerequisiteRow {
     }
     .tree:not(.cards) .row.picked:not(.blocked):not(.static):hover,
     .tree:not(.cards) .row.picked:not(.blocked):has(.row-body:not(:disabled):hover) {
-      border-block-end-color: var(--tpi-primary);
+      border-block-end-color: var(--border-highlight);
       background: color-mix(
         in srgb,
-        var(--tpi-primary) 8%,
+        var(--border-highlight) 8%,
         color-mix(in srgb, var(--tpi-warning) 14%, var(--row-bg))
       );
       box-shadow:
-        inset 3px 0 0 var(--tpi-primary),
+        inset 3px 0 0 var(--border-highlight),
         inset 0 0 0 1px var(--tpi-warning);
     }
     .order {
