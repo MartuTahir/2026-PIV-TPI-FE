@@ -41,6 +41,7 @@ import {
   metricLabel,
   reportSourceLabel,
   NOT_PROVIDED_REASONS,
+  RETIRED_METRICS,
   TemplateSaveRequest,
   sortTemplates,
 } from '../../data-access/report-builder.models';
@@ -236,9 +237,9 @@ export class ReportConfigFormComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
-  readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
-    ...(this.preset()?.metrics ?? []),
-  ]);
+  readonly selectedMetrics = linkedSignal<ReportMetric[]>(() =>
+    (this.preset()?.metrics ?? []).filter(metric => !RETIRED_METRICS.includes(metric)),
+  );
   readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
   readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
   /** Settings may arrive later; refresh only an untouched default and preserve user/template dates. */
@@ -301,13 +302,15 @@ export class ReportConfigFormComponent {
 
   readonly metricChoices = computed<Choice<ReportMetric>[]>(() => {
     this.i18n.lang();
-    return this.metrics().map(info => ({
-      value: info.metric,
-      label: metricLabel(info.metric, this.i18n),
-      disabled: info.availability !== 'AVAILABLE',
-      description: metricUnavailableReason(info, this.i18n),
-      availability: info.availability,
-    }));
+    return this.metrics()
+      .filter(info => !RETIRED_METRICS.includes(info.metric))
+      .map(info => ({
+        value: info.metric,
+        label: metricLabel(info.metric, this.i18n),
+        disabled: info.availability !== 'AVAILABLE',
+        description: metricUnavailableReason(info, this.i18n),
+        availability: info.availability,
+      }));
   });
 
   /** Metrics currently supported and selectable in the builder. */
