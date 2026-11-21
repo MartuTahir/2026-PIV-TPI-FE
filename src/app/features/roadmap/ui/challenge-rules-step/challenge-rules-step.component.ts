@@ -22,6 +22,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { ChallengeDifficulty } from '../../../challenges/types/challenge-response';
 import {
+  CHALLENGE_CORRECTION_RELEASE_OPTIONS,
   CHALLENGE_ITEM_EFFECTS,
   type ChallengeSettings,
   type ChallengeTimeLimitAction,
@@ -129,6 +130,12 @@ export class ChallengeRulesStepComponent {
   readonly roundingOptions = computed(() =>
     this.optionsFor(ROUNDING_MODES, 'challengeCreate.rules.roundingOption'),
   );
+  readonly correctionReleaseOptions = computed(() =>
+    this.optionsFor(
+      CHALLENGE_CORRECTION_RELEASE_OPTIONS,
+      'challengeCreate.rules.correctionRelease',
+    ),
+  );
   readonly gradingOptions = computed(() =>
     this.optionsFor(GRADING_MODES, 'challengeCreate.rules.grading'),
   );
@@ -211,6 +218,12 @@ export class ChallengeRulesStepComponent {
 
   setRounding(value: string): void {
     if (isOneOf(value, ROUNDING_MODES)) this.patch({ scoreRounding: value });
+  }
+
+  setCorrectionRelease(value: string): void {
+    if (this.type() === 'THEORETICAL' && isOneOf(value, CHALLENGE_CORRECTION_RELEASE_OPTIONS)) {
+      this.patch({ correctionRelease: value });
+    }
   }
 
   setGrading(value: string): void {

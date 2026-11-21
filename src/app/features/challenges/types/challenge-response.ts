@@ -237,7 +237,8 @@ export type ChallengeFieldChange =
   | 'LLM_ALLOWED'
   | 'LLM_COMPLEXITY'
   | 'VISIBLE_BEFORE_OPEN'
-  | 'RESULTS_VISIBILITY';
+  | 'RESULTS_VISIBILITY'
+  | 'CORRECTION_RELEASE';
 
 /**
  * Historical version entry of a challenge returned by GET /challenges/{id}/versiones.

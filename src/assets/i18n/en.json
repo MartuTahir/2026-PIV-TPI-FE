@@ -5374,7 +5374,8 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nTutor type: the one the challenge uses and its nodes inherit. While no student has started an attempt on a node, you can change that node's type, turn its AI off or go back to inheriting the challenge's.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
-    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
+    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save.",
+    "correctionRelease": "What it does: decides when the student sees, on each quiz question, the correct answer and whether they got it right.\nOnly on the attempts they pass: a failed attempt never shows it, even if they pass another one later.\nOn all, when the node closes: once the node's close date on the roadmap has passed, they see it on all their attempts, passed or not. If the node has no close date, they never see it.\nNever: they only see the grade.\nWhile it is hidden, the student can review the options they picked, without knowing which were correct."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -40716,7 +40717,13 @@
       "timeLimitZero": "The time cannot be 0: choose at least 1 minute.",
       "thresholdAtLeast": "Approves with {{ value }} or more.",
       "thresholdOver": "Approves with more than {{ value }}.",
-      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out."
+      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out.",
+      "correctionReleaseLabel": "When they see the correct answers",
+      "correctionRelease": {
+        "ON_PASS": "Only on the attempts they pass",
+        "AFTER_NODE_CLOSE": "On all, when the node closes",
+        "NEVER": "Never, they only see the grade"
+      }
     },
     "ui": {
       "difficultyCarousel": {

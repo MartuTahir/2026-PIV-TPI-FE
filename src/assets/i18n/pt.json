@@ -5374,7 +5374,8 @@
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nTipo de tutor: o que o desafio usa e seus nós herdam. Enquanto nenhum aluno tiver começado uma tentativa em um nó, você pode mudar o tipo desse nó, desligar a IA dele ou voltar a herdar o do desafio.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
-    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento."
+    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento.",
+    "correctionRelease": "O que faz: decide quando o aluno vê, em cada pergunta do questionário, a resposta correta e se acertou.\nSó nas tentativas que aprova: uma tentativa reprovada nunca a mostra, mesmo que depois aprove outra.\nEm todas, quando o nó fecha: passada a data de fechamento do nó no roadmap, vê em todas as suas tentativas, aprovadas ou não. Se o nó não tem data de fechamento, nunca a vê.\nNunca: só vê a nota.\nEnquanto não a vê, o aluno pode revisar as opções que escolheu, sem saber quais eram corretas."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -40846,6 +40847,12 @@
       "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
+      "correctionReleaseLabel": "Quando vê as respostas corretas",
+      "correctionRelease": {
+        "ON_PASS": "Só nas tentativas que aprova",
+        "AFTER_NODE_CLOSE": "Em todas, quando o nó fecha",
+        "NEVER": "Nunca, só vê a nota"
+      },
       "tutorLabel": "Tipo de tutor",
       "tutorInherit": "Herdar do desafio",
       "tutorInheritNamed": "Herdar do desafio: {{ tutor }}",
