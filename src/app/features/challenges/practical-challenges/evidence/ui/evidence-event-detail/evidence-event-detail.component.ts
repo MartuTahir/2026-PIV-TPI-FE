@@ -350,16 +350,14 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
                 @case ('terminal-output') {
                   @if (d.commandEventId; as commandId) {
-                    @if (hasItem(commandId)) {
-                      <generic-button
-                        variant="secondary"
-                        size="sm"
-                        data-testid="view-command"
-                        (click)="eventSelected.emit(commandId)"
-                      >
-                        {{ 'evidencePanel.detail.families.terminalOutput.viewCommand' | t }}
-                      </generic-button>
-                    }
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      data-testid="view-command"
+                      (click)="eventSelected.emit(commandId)"
+                    >
+                      {{ 'evidencePanel.detail.families.terminalOutput.viewCommand' | t }}
+                    </generic-button>
                   }
                   @if (d.chunk; as chunk) {
                     <generic-code-block [code]="terminalText(chunk)" />
@@ -1257,11 +1255,6 @@ export class EvidenceEventDetailComponent {
   protected readonly outputCandidates = computed(() =>
     commandOutputCandidates(this.timelineItems(), this.item().eventId),
   );
-
-  /** Whether an event is in the loaded timeline, so a link to it can open it. */
-  protected hasItem(eventId: string): boolean {
-    return this.timelineItems().some(entry => entry.eventId === eventId);
-  }
 
   readonly inDrawer = input(false);
   readonly embedded = input(false);

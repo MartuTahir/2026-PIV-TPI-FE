@@ -510,7 +510,29 @@ describe('EvidencePanelService', () => {
     expect(output.request.params.get('from_ts')).toBe('2026-11-19T20:43:00.000Z');
     expect(output.request.params.get('to_ts')).toBe('2026-11-20T20:43:00.000Z');
     output.flush({ items: [{ event_id: 'e-out', type: 'PTY_OUTPUT' }], next_cursor: null });
+    http
+      .expectOne(request => request.url.endsWith('/attempts/a1/evidence/events/e-out/payload'))
+      .flush({ commandEventId: 'e-cmd', chunk: 'ok' });
 
     expect(events).toEqual(['e-cmd', 'e-out']);
+  });
+
+  it('does not take the output of the next command for a command that printed nothing', () => {
+    const results: (string | undefined)[] = [];
+    service
+      .readCommandOutput('a1', {
+        eventId: 'e-quiet',
+        type: 'PTY_COMMAND',
+        serverTs: '2026-11-19T20:43:00Z',
+      } as TimelineItem)
+      .subscribe(item => results.push(item?.eventId));
+    http
+      .expectOne(request => request.url.endsWith('/attempts/a1/evidence/timeline'))
+      .flush({ items: [{ event_id: 'e-next-out', type: 'PTY_OUTPUT' }], next_cursor: null });
+    http
+      .expectOne(request => request.url.endsWith('/attempts/a1/evidence/events/e-next-out/payload'))
+      .flush({ commandEventId: 'e-next-cmd', chunk: 'not mine' });
+
+    expect(results).toEqual([undefined]);
   });
 });

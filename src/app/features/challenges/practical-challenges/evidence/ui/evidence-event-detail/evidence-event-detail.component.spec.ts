@@ -180,12 +180,17 @@ describe('EvidenceEventDetailComponent', () => {
     expect(selected).toEqual(['cmd-1']);
   });
 
-  it('offers no link to a command that is not in the loaded timeline', () => {
+  it('links to the command even when it is not in the loaded timeline: the page reads it', () => {
+    const selected: string[] = [];
+    component.eventSelected.subscribe(id => selected.push(id));
     render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
 
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="view-command"]'),
-    ).toBeNull();
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="view-command"]',
+    );
+    expect(link).not.toBeNull();
+    (link?.querySelector('button') ?? (link as HTMLElement)).click();
+    expect(selected).toEqual(['cmd-1']);
   });
 
   it('does not claim truncation when the output is not truncated', () => {

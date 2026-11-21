@@ -1,13 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { Observable, map, of } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
 import { EvidenceDrilldown, EvidenceTutorPage } from './data-access/evidence-drilldown';
-import { isErasedPayloadMarker } from './evidence-event-detail.state';
+import { isErasedPayloadMarker, toEventDetail } from './evidence-event-detail.state';
 import {
   ConfidenceLabel,
   ErasureAuditPayload,
@@ -341,10 +341,10 @@ export class EvidencePanelService {
   }
 
   /**
-   * Reads the first output chunk recorded from a command on, where "Ver la salida" lands. Commands run
-   * one after the other, so the first chunk after one is its output; the detail of the chunk names its
-   * command, and the command shows its whole output. The backend only takes `from_ts` with a `to_ts`, a
-   * UTC range of at most a day, so the read looks one day ahead of the command.
+   * Reads the first output chunk recorded from a command on, where "Ver la salida" lands. The chunk is
+   * kept only when its payload names that command: a command that printed nothing must not show the
+   * output of the next one. The backend only takes `from_ts` with a `to_ts`, a UTC range of at most a
+   * day, so the read looks one day ahead of the command.
    * @param attemptId the attempt of the command
    * @param command the `PTY_COMMAND` event
    * @returns the chunk, or undefined when the command printed nothing that was recorded
@@ -365,8 +365,30 @@ export class EvidencePanelService {
         }),
         context: skipErrorToast(),
       })
-      .pipe(map(page => page.items.find(item => item.type === 'PTY_OUTPUT')));
+      .pipe(
+        map(page => page.items.find(item => item.type === 'PTY_OUTPUT')),
+        switchMap(chunk =>
+          chunk
+            ? this.http
+                .get<unknown>(evidencePayloadEndpoint(attemptId, chunk.eventId), {
+                  context: skipErrorToast(),
+                })
+                .pipe(map(payload => (ownsChunk(payload, command.eventId) ? chunk : undefined)))
+            : of(undefined),
+        ),
+      );
   }
+}
+
+/**
+ * Whether an output chunk belongs to a command, by the command its payload names.
+ * @param payload the stored payload of the chunk
+ * @param commandEventId the command
+ * @returns true when the chunk is part of that command's output
+ */
+function ownsChunk(payload: unknown, commandEventId: string): boolean {
+  const detail = toEventDetail('PTY_OUTPUT', payload);
+  return detail.kind === 'terminal-output' && detail.commandEventId === commandEventId;
 }
 
 /**
