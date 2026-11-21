@@ -97,8 +97,15 @@ export class BackofficeShellComponent {
   readonly isHome = computed(
     () => this.featurePath() === '/admin' || this.featurePath() === '/admin/',
   );
+  /**
+   * "Volver al inicio" on every backoffice screen but home. An LLM function screen
+   * (`llm/models/:function`) is a detail of Modelos LLM with its own back link, so it hides it.
+   */
   readonly showBackToHome = computed(
-    () => !this.isHome() && this.permissions.can('openBackoffice'),
+    () =>
+      !this.isHome() &&
+      this.permissions.can('openBackoffice') &&
+      !(this.onDetail() && this.activeId() === 'models'),
   );
   readonly homeLink = computed(() => this.scopeRoute('/admin'));
 

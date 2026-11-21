@@ -560,4 +560,26 @@ describe('BackofficeShellComponent', () => {
       expect(router.url).toBe('/admin/llm/providers');
     });
   });
+
+  describe('back to home', () => {
+    const backToHome = (host: HTMLElement): Element | null => host.querySelector('.back-to-home');
+
+    it('hides it on an LLM function screen, which has its own back link', async () => {
+      const { host } = await renderAt('/admin/llm/models/tutor', [allowing('all')]);
+
+      expect(backToHome(host)).toBeNull();
+    });
+
+    it('keeps it on the LLM models section itself', async () => {
+      const { host } = await renderAt('/admin/llm/models', [allowing('all')]);
+
+      expect(backToHome(host)).not.toBeNull();
+    });
+
+    it('keeps it on a detail screen of another section', async () => {
+      const { host } = await renderAt('/admin/llm/golden-set/launch', [allowing('all')]);
+
+      expect(backToHome(host)).not.toBeNull();
+    });
+  });
 });
