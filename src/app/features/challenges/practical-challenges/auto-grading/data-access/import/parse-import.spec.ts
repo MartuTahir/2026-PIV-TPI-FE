@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TestCard } from '../cards/test-card.model';
 import { generateSampleCsv, generateSampleJson, parseImportText } from './parse-import';
@@ -41,7 +41,29 @@ describe('parseImportText', () => {
   it('rejects invalid JSON syntax', () => {
     const result = parseImportText('{ pruebas: [ }', MOCK_CLASSES, []);
     expect(result.parseError?.key).toBe('autoGrading.listTools.importErrors.jsonInvalid');
-    expect(result.parseError?.params?.['detail']).toBeTruthy();
+    expect(result.parseError?.params?.['detail']).toBeUndefined();
+  });
+
+  it('tells the line and column where an invalid JSON breaks', () => {
+    const result = parseImportText('{\n  "pruebas": [\n    {oops', MOCK_CLASSES, []);
+
+    expect(result.parseError).toEqual({
+      key: 'autoGrading.listTools.importErrors.jsonInvalid',
+      params: { line: 3, column: 6 },
+    });
+  });
+
+  it('never passes the message of the browser to the person when the position is unknown', () => {
+    const parse = vi.spyOn(JSON, 'parse').mockImplementation(() => {
+      throw new Error('Unexpected token in the browser language');
+    });
+
+    const result = parseImportText('{ "pruebas": [] }', MOCK_CLASSES, []);
+    parse.mockRestore();
+
+    expect(result.parseError).toEqual({
+      key: 'autoGrading.listTools.importErrors.jsonInvalidNoPosition',
+    });
   });
 
   it('rejects JSON without array or pruebas key', () => {
@@ -243,6 +265,44 @@ describe('parseImportText', () => {
       key: 'autoGrading.listTools.importErrors.overlaps',
       params: { owner: 'Existente', methods: 'testSumaPositivos' },
     });
+  });
+
+  it('refuses methods of a class that an existing whole-class test already selects', () => {
+    const wholeClass = createExistingCard({
+      name: 'Toda la suma',
+      className: 'ar.edu.utn.SumaTest',
+      methods: [],
+      ref: undefined,
+    });
+    const json = JSON.stringify([
+      { nombre: 'Un metodo', clase: 'ar.edu.utn.SumaTest', metodos: ['testSumaCero'], puntos: 10 },
+    ]);
+
+    const result = parseImportText(json, MOCK_CLASSES, [wholeClass]);
+
+    expect(result.rows[0].errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.overlaps',
+      params: { owner: 'Toda la suma', methods: 'testSumaCero' },
+    });
+    expect(result.validCount).toBe(0);
+  });
+
+  it('lets a row update the whole-class test it points to with its own methods', () => {
+    const wholeClass = createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [] });
+    const json = JSON.stringify([
+      {
+        ref: 'ref-suma',
+        nombre: 'Ahora por metodos',
+        clase: 'ar.edu.utn.SumaTest',
+        metodos: ['testSumaCero'],
+        puntos: 10,
+      },
+    ]);
+
+    const result = parseImportText(json, MOCK_CLASSES, [wholeClass]);
+
+    expect(result.rows[0].errors).toEqual([]);
+    expect(result.updateCount).toBe(1);
   });
 
   it('detects method overlaps between two rows in the same file', () => {

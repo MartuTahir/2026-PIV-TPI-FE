@@ -36920,7 +36920,10 @@
       "importErrors": {
         "fileEmpty": "O arquivo está vazio.",
         "notText": "O arquivo não é texto. Use um .json ou .csv.",
-        "jsonInvalid": "O JSON é inválido: {{ detail }}",
+        "jsonInvalid": "O JSON é inválido na linha {{ line }}, coluna {{ column }}.",
+        "jsonInvalidNoPosition": "O JSON é inválido.",
+        "badExtension": "Só são aceitos arquivos .json ou .csv.",
+        "multipleFiles": "Você soltou vários arquivos: solte apenas um.",
         "wrongShape": "Esperava uma lista de testes ou um objeto com a chave \"pruebas\".",
         "noTests": "O arquivo não tem testes.",
         "csvNoNameColumn": "O CSV não contém a coluna \"nome\" na primeira linha.",

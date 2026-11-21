@@ -88,6 +88,8 @@ export class ImportDrawerComponent {
   protected readonly fileError = signal<ImportMessage | null>(null);
   protected readonly dragging = signal(false);
   private submitted = false;
+  /** Counts the reads: one that finishes after a newer one, or after the dialog reopened, is dropped. */
+  private readSeq = 0;
 
   protected readonly acceptedTypes = '.json,.csv,application/json,text/csv';
 
@@ -205,6 +207,7 @@ export class ImportDrawerComponent {
           this.fileError.set(null);
           this.dragging.set(false);
           this.submitted = false;
+          this.readSeq++;
         });
       }
     });
@@ -215,6 +218,7 @@ export class ImportDrawerComponent {
    * @param file picked or dropped file
    */
   async readFile(file: File): Promise<void> {
+    const seq = ++this.readSeq;
     this.result.set(null);
     this.fileError.set(null);
     if (file.size > MAX_IMPORT_SIZE_BYTES) {
@@ -223,6 +227,9 @@ export class ImportDrawerComponent {
     }
     try {
       const content = await this.readText(file);
+      if (seq !== this.readSeq) {
+        return;
+      }
       if (content.includes('\u0000')) {
         this.fileError.set(this.message('notText'));
         return;
@@ -231,7 +238,9 @@ export class ImportDrawerComponent {
         parseImportText(content, this.availableClasses(), this.existingCards(), this.classLabel()),
       );
     } catch {
-      this.fileError.set(this.message('unreadable'));
+      if (seq === this.readSeq) {
+        this.fileError.set(this.message('unreadable'));
+      }
     }
   }
 
@@ -258,8 +267,15 @@ export class ImportDrawerComponent {
   protected onDrop(event: Event): void {
     event.preventDefault();
     this.dragging.set(false);
-    const files = (event as DragEvent).dataTransfer?.files;
-    if (files && files.length > 0) {
+    const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
+    if (files.length === 0) {
+      return;
+    }
+    if (files.length > 1) {
+      this.refuseDrop('multipleFiles');
+    } else if (!/\.(json|csv)$/i.test(files[0].name)) {
+      this.refuseDrop('badExtension');
+    } else {
       void this.readFile(files[0]);
     }
   }
@@ -291,6 +307,13 @@ export class ImportDrawerComponent {
 
   protected onCancel(): void {
     this.open.set(false);
+  }
+
+  /** Shows why a dropped file was not read, and drops what an earlier read was about to show. */
+  private refuseDrop(name: string): void {
+    this.readSeq++;
+    this.result.set(null);
+    this.fileError.set(this.message(name));
   }
 
   private readText(file: File): Promise<string> {

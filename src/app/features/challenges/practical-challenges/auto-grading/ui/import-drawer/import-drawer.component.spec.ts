@@ -290,6 +290,81 @@ describe('ImportDrawerComponent', () => {
     });
   });
 
+  function drop(...files: File[]): void {
+    const dataTransfer = { files, types: ['Files'] } as unknown as DataTransfer;
+    const event = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+    host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
+  }
+
+  it('refuses a dropped file that is not a .json or a .csv without reading it', () => {
+    setup();
+
+    drop(new File([json([row()])], 'pruebas.txt'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('refuses a dropped file whose name only ends in the letters of the extension', () => {
+    setup();
+
+    drop(new File([json([row()])], 'pruebasjson'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+  });
+
+  it('refuses several dropped files instead of reading only the first one', () => {
+    setup();
+
+    drop(new File([json([row()])], 'uno.json'), new File([json([row()])], 'dos.json'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Soltaste varios archivos');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('accepts a dropped .CSV whatever the case of its extension', async () => {
+    setup();
+
+    drop(new File(['nombre,clase,metodos,puntos\nResta,ej4.RestaTest,resta,10'], 'PRUEBAS.CSV'));
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('1 prueba');
+    });
+  });
+
+  it('keeps the last file picked when an older read finishes after it', async () => {
+    setup();
+    const readers: { onload: () => void; result: string }[] = [];
+    class FakeReader {
+      result = '';
+      onload: () => void = () => undefined;
+      onerror: () => void = () => undefined;
+      readAsText(file: File & { fake: string }): void {
+        this.result = file.fake;
+        readers.push(this);
+      }
+    }
+    vi.stubGlobal('FileReader', FakeReader);
+    const fake = (name: string, content: string): File =>
+      Object.assign(new File([''], name), { fake: content });
+
+    const first = component.readFile(fake('a.json', json([row({ nombre: 'Primera' })])));
+    const second = component.readFile(fake('b.json', json([row({ nombre: 'Segunda' })])));
+    readers[1].onload();
+    readers[0].onload();
+    await Promise.all([first, second]);
+    fixture.detectChanges();
+    vi.unstubAllGlobals();
+
+    expect(text()).toContain('Segunda');
+    expect(text()).not.toContain('Primera');
+  });
+
   it('highlights the drop zone while a file is dragged over it', () => {
     setup();
     const zone = host().querySelector('[data-testid="import-dropzone"]')!;

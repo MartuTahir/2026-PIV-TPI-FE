@@ -36783,7 +36783,10 @@
       "importErrors": {
         "fileEmpty": "The file is empty.",
         "notText": "The file is not text. Use a .json or a .csv file.",
-        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "jsonInvalid": "The JSON is not valid at line {{ line }}, column {{ column }}.",
+        "jsonInvalidNoPosition": "The JSON is not valid.",
+        "badExtension": "Only .json or .csv files are accepted.",
+        "multipleFiles": "You dropped several files: drop just one.",
         "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
         "noTests": "The file has no tests.",
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",

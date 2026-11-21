@@ -36783,7 +36783,10 @@
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
         "notText": "El archivo no es de texto. Usá un .json o un .csv.",
-        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "jsonInvalid": "El JSON no es válido en la línea {{ line }}, columna {{ column }}.",
+        "jsonInvalidNoPosition": "El JSON no es válido.",
+        "badExtension": "Solo se aceptan archivos .json o .csv.",
+        "multipleFiles": "Soltaste varios archivos: soltá uno solo.",
         "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
         "noTests": "El archivo no tiene pruebas.",
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",

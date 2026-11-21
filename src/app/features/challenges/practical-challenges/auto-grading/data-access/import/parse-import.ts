@@ -102,6 +102,37 @@ export function parseCsvLine(line: string): string[] {
 
 type RawImportRow = Record<string, unknown>;
 
+/**
+ * Says where a JSON text breaks. Engines word their errors differently (and in English), so only
+ * the position is taken from them and the text is the dictionary's.
+ *
+ * @param err what `JSON.parse` threw
+ * @param text the text that was parsed, as it was read
+ * @returns the message with line and column, or without them when the engine gave no position
+ */
+function jsonError(err: unknown, text: string): ImportMessage {
+  const detail = err instanceof Error ? err.message : '';
+  const source = text.replace(/^\uFEFF/, '');
+  const skipped = source.length - source.trimStart().length;
+  const offset = /position (\d+)/.exec(detail);
+  if (offset) {
+    const lines = source.slice(0, skipped + Number(offset[1])).split(/\r?\n/);
+    return message('jsonInvalid', {
+      line: lines.length,
+      column: lines[lines.length - 1].length + 1,
+    });
+  }
+  const place = /line (\d+) column (\d+)/.exec(detail);
+  if (place) {
+    const skippedLines = source.slice(0, skipped).split(/\r?\n/).length - 1;
+    return message('jsonInvalid', {
+      line: Number(place[1]) + skippedLines,
+      column: Number(place[2]),
+    });
+  }
+  return message('jsonInvalidNoPosition');
+}
+
 function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessage | null } {
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
@@ -118,7 +149,7 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessag
     } catch (err) {
       return {
         rows: [],
-        error: message('jsonInvalid', { detail: err instanceof Error ? err.message : String(err) }),
+        error: jsonError(err, text),
       };
     }
 
@@ -174,6 +205,23 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessag
     return { rows: [], error: message('noTests') };
   }
   return { rows, error: null };
+}
+
+/**
+ * Methods a test grades. A whole-class test lists none: it grades every method its class has.
+ *
+ * @param card existing test
+ * @param availableClasses map of class names to their declared method names
+ * @returns the methods the card claims
+ */
+function methodsOf(
+  card: TestCard,
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+): readonly string[] {
+  if (card.methods.length > 0 || !Object.hasOwn(availableClasses, card.className)) {
+    return card.methods;
+  }
+  return availableClasses[card.className];
 }
 
 /**
@@ -300,7 +348,7 @@ export function parseImportText(
   // Overlap pass: A method can belong to only one test
   const claimed = new Map<string, string>();
   for (const card of existingCards) {
-    for (const method of card.methods) {
+    for (const method of methodsOf(card, availableClasses)) {
       claimed.set(`${card.className}|${method}`, card.name);
     }
   }
@@ -312,7 +360,7 @@ export function parseImportText(
     if (row.existingCardUid) {
       const existing = existingCards.find(c => c.uid === row.existingCardUid);
       if (existing) {
-        for (const method of existing.methods) {
+        for (const method of methodsOf(existing, availableClasses)) {
           claimed.delete(`${existing.className}|${method}`);
         }
       }
