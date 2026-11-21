@@ -44854,6 +44854,8 @@
     "results": "Resultados da busca",
     "clearFilters": "Mostrar todos os guias",
     "back": "Voltar à central de ajuda",
+    "readGuide": "Ler guia",
+    "readGuideNamed": "Ler guia: {{ title }}",
     "goal": "O que você vai conseguir:",
     "tip": "Lembre-se",
     "noResultsTitle": "Nenhum guia corresponde a esses filtros",
