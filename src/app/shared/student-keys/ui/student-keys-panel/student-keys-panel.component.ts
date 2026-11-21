@@ -30,6 +30,7 @@ import {
   GenericSearchField,
   GenericSectionCard,
   GenericSegmented,
+  GenericSelect,
   GenericStatusLabel,
   GenericSwitch,
   GenericTable,
@@ -38,6 +39,7 @@ import {
   GenericTitle,
   GenericTooltip,
   GenericViewToggle,
+  type GenericSelectOption,
   type GenericDataItem,
   type GenericRadioOption,
   type GenericSegmentedOption,
@@ -54,24 +56,34 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import type {
   StudentKeysAcceptance,
+  StudentKeysCatalogProvider,
   StudentKeysFallback,
+  StudentKeysModelDraft,
   StudentKeysModelMove,
   StudentKeysModelToggle,
   StudentKeysModelView,
   StudentKeysPanelView,
   StudentKeysProbeChange,
+  StudentKeysProviderDraft,
   StudentKeysProviderToggle,
   StudentKeysProviderView,
   StudentKeysRetentionClass,
 } from './student-keys-panel.types';
 
 const ADD_ID = /^[A-Za-z0-9._:-]{1,160}$/;
+const HTTPS_URL = /^https:\/\/\S+$/;
+const MAX_LABEL = 80;
+const OTHER_PROVIDER = '__other__';
+const CODEX_PROVIDER = 'chatgpt-codex';
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 type ProviderFilter = 'enabled' | 'all';
 type DrawerState =
-  { readonly kind: 'model'; readonly deploymentId: string } | { readonly kind: 'add' };
+  | { readonly kind: 'model'; readonly deploymentId: string }
+  | { readonly kind: 'add' }
+  | { readonly kind: 'catalogProvider' }
+  | { readonly kind: 'catalogModel' };
 
 /** A table row is a flat record; the view model is recovered from the deployment id. */
 type ModelRow = GenericTableRow & {
@@ -124,6 +136,7 @@ const RETENTION_BADGE: Readonly<
     GenericSearchField,
     GenericSectionCard,
     GenericSegmented,
+    GenericSelect,
     GenericStatusLabel,
     GenericSwitch,
     GenericTable,
@@ -154,6 +167,11 @@ export class StudentKeysPanelComponent {
   readonly probeChanged = output<StudentKeysProbeChange>();
   readonly catalogAdd = output<string>();
   readonly catalogRemove = output<string>();
+  readonly catalogProviderAdded = output<StudentKeysProviderDraft>();
+  /** Id of the catalog provider (not its `provider` key). */
+  readonly catalogProviderRemoved = output<string>();
+  readonly catalogModelAdded = output<StudentKeysModelDraft>();
+  readonly teachersCanAddChanged = output<boolean>();
   readonly providerOffConfirmed = output<void>();
   readonly providerOffCancelled = output<void>();
   readonly retry = output<void>();
@@ -179,6 +197,16 @@ export class StudentKeysPanelComponent {
   protected readonly addText = signal('');
   protected readonly localAddError = signal<string | null>(null);
   private readonly pendingAdd = signal<string | null>(null);
+  protected readonly confirmProviderRemove = signal<StudentKeysCatalogProvider | null>(null);
+  protected readonly providerChoice = signal('');
+  protected readonly providerLabel = signal('');
+  protected readonly providerUrl = signal('');
+  protected readonly modelProvider = signal('');
+  protected readonly modelId = signal('');
+  protected readonly acceptRetention = signal(false);
+  /** Set by a catalog submit; the drawer closes when the save ends without an error. */
+  private readonly pendingCatalog = signal(false);
+  protected readonly submitted = signal(false);
   /** A removed model leaves no Details button to return to, so the models heading takes the focus. */
   private returnFocusToModels = false;
 
@@ -336,6 +364,59 @@ export class StudentKeysPanelComponent {
     }));
   });
 
+  protected readonly catalog = computed(() => this.view().catalog);
+  protected readonly otherChosen = computed(() => this.providerChoice() === OTHER_PROVIDER);
+  protected readonly providerOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return [
+      ...(this.catalog()?.known ?? []).map(known => ({
+        value: known.knownId,
+        label: known.label,
+        description: known.baseUrl,
+      })),
+      { value: OTHER_PROVIDER, label: this.i18n.t('studentKeys.catalog.otherProvider') },
+    ];
+  });
+  protected readonly modelProviderOptions = computed<GenericSelectOption[]>(() => [
+    ...(this.isAdmin() ? [{ value: CODEX_PROVIDER, label: 'ChatGPT Codex' }] : []),
+    ...(this.catalog()?.providers ?? []).map(provider => ({
+      value: provider.provider,
+      label: provider.label,
+    })),
+  ]);
+  /** Codex never asks for the retention; for the rest the panel does not know it, so it asks. */
+  protected readonly showRetention = computed(() => this.modelProvider() !== CODEX_PROVIDER);
+  protected readonly canAddModel = computed(
+    () =>
+      (this.catalog()?.canAdd ?? false) &&
+      (this.isAdmin() || this.modelProviderOptions().length > 0),
+  );
+  /** Models of a catalog provider can be taken out of the catalog, like Codex's. */
+  protected readonly selectedIsCatalog = computed(() =>
+    (this.catalog()?.providers ?? []).some(p => p.provider === this.view().selectedProvider),
+  );
+  protected readonly providerError = computed(() =>
+    this.submitted() && this.providerChoice() === ''
+      ? this.i18n.t('studentKeys.catalog.providerRequired')
+      : '',
+  );
+  protected readonly labelError = computed(() => {
+    const label = this.providerLabel().trim();
+    return this.submitted() && this.otherChosen() && (!label || label.length > MAX_LABEL)
+      ? this.i18n.t('studentKeys.catalog.labelInvalid')
+      : '';
+  });
+  protected readonly urlError = computed(() =>
+    this.submitted() && this.otherChosen() && !HTTPS_URL.test(this.providerUrl().trim())
+      ? this.i18n.t('studentKeys.catalog.urlInvalid')
+      : '',
+  );
+  protected readonly modelIdError = computed(() =>
+    this.submitted() && !ADD_ID.test(this.modelId().trim())
+      ? this.i18n.t('studentKeys.catalog.idInvalid')
+      : '',
+  );
+
   protected readonly addError = computed(() => this.view().addError ?? this.localAddError());
   protected readonly modelsHintKey = computed(() =>
     this.isAdmin() && this.isCodex()
@@ -370,6 +451,12 @@ export class StudentKeysPanelComponent {
         this.localAddError.set(null);
         this.drawer.set(null);
       }
+    });
+    // A catalog drawer closes once the save ended; a server error keeps it open.
+    effect(() => {
+      if (!this.pendingCatalog() || this.view().busy) return;
+      if (!this.view().addError) this.drawer.set(null);
+      this.pendingCatalog.set(false);
     });
     // A removed model closes its detail drawer; the row is gone and there is nothing to show.
     effect(() => {
@@ -507,6 +594,67 @@ export class StudentKeysPanelComponent {
     this.addText.set('');
     this.localAddError.set(null);
     this.drawer.set({ kind: 'add' });
+  }
+
+  protected openProviderDrawer(): void {
+    if (this.view().busy) return;
+    this.providerChoice.set('');
+    this.providerLabel.set('');
+    this.providerUrl.set('');
+    this.submitted.set(false);
+    this.drawer.set({ kind: 'catalogProvider' });
+  }
+
+  protected openModelDrawer(): void {
+    if (this.view().busy) return;
+    this.modelProvider.set(this.modelProviderOptions()[0]?.value ?? '');
+    this.modelId.set('');
+    this.acceptRetention.set(false);
+    this.submitted.set(false);
+    this.drawer.set({ kind: 'catalogModel' });
+  }
+
+  protected submitProvider(): void {
+    this.submitted.set(true);
+    const choice = this.providerChoice();
+    if (!choice) return;
+    let draft: StudentKeysProviderDraft;
+    if (choice === OTHER_PROVIDER) {
+      const label = this.providerLabel().trim();
+      const baseUrl = this.providerUrl().trim();
+      if (!label || label.length > MAX_LABEL || !HTTPS_URL.test(baseUrl)) return;
+      draft = { label, baseUrl };
+    } else {
+      draft = { knownId: choice };
+    }
+    this.pendingCatalog.set(true);
+    this.catalogProviderAdded.emit(draft);
+  }
+
+  protected submitModel(): void {
+    this.submitted.set(true);
+    const modelId = this.modelId().trim();
+    const provider = this.modelProvider();
+    if (!provider || !ADD_ID.test(modelId)) return;
+    if (provider === CODEX_PROVIDER) {
+      // Codex keeps its own add: the retention is forced and there is no provider row.
+      this.pendingAdd.set(modelId);
+      this.catalogAdd.emit(modelId);
+      return;
+    }
+    this.pendingCatalog.set(true);
+    this.catalogModelAdded.emit({
+      provider,
+      modelId,
+      acceptRetention: this.showRetention() && this.acceptRetention(),
+    });
+  }
+
+  protected confirmProviderRemoval(): void {
+    if (this.view().busy) return;
+    const provider = this.confirmProviderRemove();
+    this.confirmProviderRemove.set(null);
+    if (provider) this.catalogProviderRemoved.emit(provider.id);
   }
 
   protected requestRetry(): void {

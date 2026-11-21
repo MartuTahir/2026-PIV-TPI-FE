@@ -19,6 +19,7 @@ import { StudentKeysAdminService } from './student-keys-admin.service';
 const SETTINGS = '/api/llm/admin/student-keys/settings';
 const PROVIDERS = '/api/llm/admin/student-keys/providers';
 const MODELS = '/api/llm/admin/byok-models';
+const BYOK = '/api/llm/admin/byok-providers';
 const CATALOG = '/api/llm/admin/byok-models/catalog';
 
 const settings = {
@@ -28,6 +29,7 @@ const settings = {
   disabled_reason: null,
   updated_at: '2026-11-19T10:00:00Z',
   updated_by: 'Ana Admin',
+  teachers_can_add: false,
 };
 
 const model = {
@@ -85,6 +87,7 @@ describe('StudentKeysAdminService', () => {
       disabledReason: null,
       updatedAt: '2026-11-19T10:00:00Z',
       updatedBy: 'Ana Admin',
+      teachersCanAdd: false,
     });
   });
 
@@ -243,5 +246,80 @@ describe('StudentKeysAdminService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(completed).toBe(true);
+  });
+
+  it('saves the teachers switch next to the main one', () => {
+    service.saveSettings(true, true).subscribe();
+
+    const request = http.expectOne(SETTINGS);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ enabled: true, teachers_can_add: true });
+    request.flush({ ...settings, teachers_can_add: true });
+  });
+
+  it('keeps the settings body as it was when the teachers switch is not sent', () => {
+    service.saveSettings(false).subscribe();
+
+    expect(http.expectOne(SETTINGS).request.body).toEqual({ enabled: false });
+  });
+
+  it('reads the catalog providers quietly', () => {
+    let result: unknown;
+    service.byokProviders().subscribe(value => (result = value));
+
+    const request = http.expectOne(BYOK);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      known: [{ known_id: 'groq', label: 'Groq', base_url: 'https://api.groq.com/openai/v1' }],
+      providers: [],
+    });
+
+    expect(result).toEqual({
+      known: [{ knownId: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' }],
+      providers: [],
+    });
+  });
+
+  it('adds a known provider with only its id', () => {
+    service.addByokProvider({ knownId: 'groq' }).subscribe();
+
+    const request = http.expectOne(BYOK);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({ known_id: 'groq' });
+    request.flush({});
+  });
+
+  it('adds an own-URL provider with its name and base url', () => {
+    service.addByokProvider({ label: 'Acme', baseUrl: 'https://llm.acme.test/v1' }).subscribe();
+
+    const request = http.expectOne(BYOK);
+    expect(request.request.body).toEqual({ label: 'Acme', base_url: 'https://llm.acme.test/v1' });
+    request.flush({});
+  });
+
+  it('removes a catalog provider with a quiet DELETE of its encoded id', () => {
+    service.removeByokProvider('p 1').subscribe();
+
+    const request = http.expectOne(`${BYOK}/p%201`);
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('adds a model of a catalog provider with the retention flag', () => {
+    service
+      .addProviderModel({ provider: 'acme-1', modelId: 'm-1', acceptRetention: true })
+      .subscribe();
+
+    const request = http.expectOne(CATALOG);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      provider: 'acme-1',
+      model_id: 'm-1',
+      accept_retention: true,
+    });
+    request.flush({ ...model, provider: 'acme-1', model_id: 'm-1' });
   });
 });

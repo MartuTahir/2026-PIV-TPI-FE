@@ -47461,6 +47461,29 @@
       "idInvalid": "El id no es válido: usá letras, números y . _ : - (hasta 160).",
       "duplicate": "{{ model }} ya está en el catálogo de la organización.",
       "addSubmit": "Agregar al catálogo",
+      "addProvider": "Agregar proveedor",
+      "otherProvider": "Otro proveedor (compatible con OpenAI)",
+      "openAiOnly": "Solo se aceptan endpoints compatibles con OpenAI, por https.",
+      "label": "Nombre",
+      "baseUrl": "URL base",
+      "addModel": "Agregar modelo",
+      "modelId": "Id del modelo",
+      "acceptRetention": "Acepto la retención y habilito el modelo",
+      "teachersCanAdd": "Los profesores pueden agregar proveedores y modelos",
+      "teachersOff": "La organización no permite que los profesores agreguen proveedores ni modelos.",
+      "title": "Proveedores y modelos del catálogo",
+      "providerPick": "Proveedor",
+      "providerRequired": "Elegí un proveedor.",
+      "labelInvalid": "Escribí un nombre de hasta 80 caracteres.",
+      "urlInvalid": "La URL debe empezar con https://.",
+      "hint": {
+        "admin": "Proveedores compatibles con OpenAI que no necesitan una credencial de la organización.",
+        "teacher": "Proveedores y modelos del catálogo de la organización y de tu curso."
+      },
+      "removeProviderConfirm": {
+        "title": "¿Quitar {{ provider }} del catálogo?",
+        "message": "Sus modelos también se quitan. Los cursos que los usan los van a ver como no válidos. Las keys de los alumnos no se borran."
+      },
       "remove": "Quitar del catálogo",
       "removeConfirm": {
         "title": "¿Quitar {{ model }} del catálogo?",
@@ -47473,7 +47496,10 @@
       "mainOff": "Keys de alumnos apagadas.",
       "saved": "Cambios guardados.",
       "added": "{{ model }} agregado al catálogo. Aceptá la retención en Detalles para habilitarlo.",
-      "removed": "{{ model }} quitado del catálogo."
+      "removed": "{{ model }} quitado del catálogo.",
+      "providerAdded": "Proveedor agregado",
+      "providerRemoved": "Proveedor quitado",
+      "modelAdded": "Modelo agregado"
     },
     "introMore": {
       "admin": "Cada profesor decide después qué proveedores y modelos usa su curso.",

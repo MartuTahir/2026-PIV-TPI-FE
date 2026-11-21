@@ -3,6 +3,11 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
+  StudentKeyCatalog,
+  StudentKeyCatalogModel,
+  StudentKeyCatalogModelRequest,
+  StudentKeyCatalogProvider,
+  StudentKeyCatalogProviderRequest,
   StudentKeyPolicy,
   StudentKeyPolicyRequest,
   StudentKeyProviderImpact,
@@ -11,6 +16,9 @@ import {
 
 const policyUrl = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}/student-key-policy`;
+
+const catalogUrl = (courseId: string): string =>
+  `/llm/courses/${encodeURIComponent(courseId)}/student-key-catalog`;
 
 /**
  * llm-service API of the course policy for the students' own keys. `courseId` is the cohort id.
@@ -47,6 +55,42 @@ export class StudentKeyPolicyService {
   studentKeys(courseId: string): Observable<StudentKeysReport> {
     return this.http.get<StudentKeysReport>(
       `/llm/courses/${encodeURIComponent(courseId)}/student-keys`,
+      { context: skipErrorToast() },
+    );
+  }
+
+  catalog(courseId: string): Observable<StudentKeyCatalog> {
+    return this.http.get<StudentKeyCatalog>(catalogUrl(courseId), { context: skipErrorToast() });
+  }
+
+  addCatalogProvider(
+    courseId: string,
+    request: StudentKeyCatalogProviderRequest,
+  ): Observable<StudentKeyCatalogProvider> {
+    return this.http.post<StudentKeyCatalogProvider>(`${catalogUrl(courseId)}/providers`, request, {
+      context: skipErrorToast(),
+    });
+  }
+
+  removeCatalogProvider(courseId: string, providerId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${catalogUrl(courseId)}/providers/${encodeURIComponent(providerId)}`,
+      { context: skipErrorToast() },
+    );
+  }
+
+  addCatalogModel(
+    courseId: string,
+    request: StudentKeyCatalogModelRequest,
+  ): Observable<StudentKeyCatalogModel> {
+    return this.http.post<StudentKeyCatalogModel>(`${catalogUrl(courseId)}/models`, request, {
+      context: skipErrorToast(),
+    });
+  }
+
+  removeCatalogModel(courseId: string, deploymentId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${catalogUrl(courseId)}/models/${encodeURIComponent(deploymentId)}`,
       { context: skipErrorToast() },
     );
   }

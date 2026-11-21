@@ -47461,6 +47461,29 @@
       "idInvalid": "The id is not valid: use letters, numbers and . _ : - (up to 160).",
       "duplicate": "{{ model }} is already in the organization's catalog.",
       "addSubmit": "Add to catalog",
+      "addProvider": "Add provider",
+      "otherProvider": "Other provider (OpenAI-compatible)",
+      "openAiOnly": "Only OpenAI-compatible endpoints over https are accepted.",
+      "label": "Name",
+      "baseUrl": "Base URL",
+      "addModel": "Add model",
+      "modelId": "Model id",
+      "acceptRetention": "I accept the retention and enable the model",
+      "teachersCanAdd": "Teachers can add providers and models",
+      "teachersOff": "The organization does not allow teachers to add providers or models.",
+      "title": "Catalog providers and models",
+      "providerPick": "Provider",
+      "providerRequired": "Choose a provider.",
+      "labelInvalid": "Enter a name of up to 80 characters.",
+      "urlInvalid": "The URL must start with https://.",
+      "hint": {
+        "admin": "OpenAI-compatible providers that need no organization credential.",
+        "teacher": "Providers and models from the organization catalog and your course."
+      },
+      "removeProviderConfirm": {
+        "title": "Remove {{ provider }} from the catalog?",
+        "message": "Its models are removed too. Courses that use them will see them as invalid. Students' keys are not deleted."
+      },
       "remove": "Remove from catalog",
       "removeConfirm": {
         "title": "Remove {{ model }} from the catalog?",
@@ -47473,7 +47496,10 @@
       "mainOff": "Student keys turned off.",
       "saved": "Changes saved.",
       "added": "{{ model }} added to the catalog. Accept the retention in Details to enable it.",
-      "removed": "{{ model }} removed from the catalog."
+      "removed": "{{ model }} removed from the catalog.",
+      "providerAdded": "Provider added",
+      "providerRemoved": "Provider removed",
+      "modelAdded": "Model added"
     },
     "introMore": {
       "admin": "Each teacher then decides which providers and models their course uses.",

@@ -1,17 +1,20 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, catchError, forkJoin, of, takeUntil } from 'rxjs';
 
-import { userErrorMessage } from '../../../core/http';
+import { errorCode, userErrorMessage } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
 import { retentionClassOf } from '../../../core/models/llm-retention.model';
 import { ToastService } from '../../../core/services/toast.service';
 import type {
+  StudentKeysCatalogView,
   StudentKeysFallback,
+  StudentKeysModelDraft,
   StudentKeysModelMove,
   StudentKeysModelToggle,
   StudentKeysModelView,
   StudentKeysPanelView,
+  StudentKeysProviderDraft,
   StudentKeysProviderOffConfirm,
   StudentKeysProviderToggle,
   StudentKeysProviderView,
@@ -19,10 +22,13 @@ import type {
 } from '../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
 import {
   StudentKeyAvailableModel,
+  StudentKeyCatalog,
   StudentKeyPolicy,
   StudentKeyPolicyRequest,
 } from './student-key-policy.models';
 import { StudentKeyPolicyService } from './student-key-policy.service';
+
+const TEACHERS_OFF = 'BYOK_CATALOG_TEACHERS_OFF';
 
 export type StudentKeyPolicyStatus = 'loading' | 'ready' | 'error';
 
@@ -59,6 +65,8 @@ export class StudentKeyPolicyFacade {
 
   readonly status = signal<StudentKeyPolicyStatus>('loading');
   readonly policy = signal<StudentKeyPolicy | null>(null);
+  private readonly catalog = signal<StudentKeyCatalog | null>(null);
+  private readonly addError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly selectedProvider = signal<string | null>(null);
@@ -102,7 +110,8 @@ export class StudentKeyPolicyFacade {
       models,
       busy: this.busy(),
       error: this.error(),
-      addError: null,
+      addError: this.addError(),
+      catalog: this.catalogView(),
       providerOffConfirm: this.pendingOff(),
       staleModels: this.staleModelsOf(policy),
     };
@@ -113,16 +122,91 @@ export class StudentKeyPolicyFacade {
     this.reads$.next();
     this.status.set('loading');
     this.error.set(null);
-    this.service
-      .policy(courseId)
+    this.addError.set(null);
+    this.read(courseId)
       .pipe(takeUntil(this.reads$), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: policy => this.apply(policy),
+        next: ({ policy, catalog }) => this.apply(policy, catalog),
         error: (error: unknown) => {
           this.error.set(userErrorMessage(error, this.i18n));
           this.status.set('error');
         },
       });
+  }
+
+  /** The policy and the catalog travel together; a catalog that fails only hides its section. */
+  private read(
+    courseId: string,
+  ): Observable<{ policy: StudentKeyPolicy; catalog: StudentKeyCatalog | null }> {
+    return forkJoin({
+      policy: this.service.policy(courseId),
+      catalog: this.service.catalog(courseId).pipe(catchError(() => of(null))),
+    });
+  }
+
+  catalogProviderAdded(draft: StudentKeysProviderDraft): void {
+    this.catalogAction(courseId => this.service.addCatalogProvider(courseId, draft));
+  }
+
+  catalogProviderRemoved(providerId: string): void {
+    this.catalogAction(courseId => this.service.removeCatalogProvider(courseId, providerId));
+  }
+
+  catalogModelAdded(draft: StudentKeysModelDraft): void {
+    this.catalogAction(courseId => this.service.addCatalogModel(courseId, draft));
+  }
+
+  catalogModelRemoved(deploymentId: string): void {
+    this.catalogAction(courseId => this.service.removeCatalogModel(courseId, deploymentId));
+  }
+
+  /** Runs a catalog change and reloads policy and catalog, since both list its providers and models. */
+  private catalogAction(call: (courseId: string) => Observable<unknown>): void {
+    const courseId = this.courseId;
+    if (!courseId || this.busy()) return;
+    this.reads$.next();
+    this.busy.set(true);
+    this.error.set(null);
+    this.addError.set(null);
+    call(courseId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reloadAfterCatalog(courseId),
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.addError.set(
+            errorCode(error) === TEACHERS_OFF
+              ? this.i18n.t('studentKeys.catalog.teachersOff')
+              : userErrorMessage(error, this.i18n),
+          );
+        },
+      });
+  }
+
+  private reloadAfterCatalog(courseId: string): void {
+    this.read(courseId)
+      .pipe(takeUntil(this.reads$), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ policy, catalog }) => {
+          this.busy.set(false);
+          this.apply(policy, catalog);
+          this.toast.success(this.i18n.t('studentKeys.toast.saved'));
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.error.set(userErrorMessage(error, this.i18n));
+        },
+      });
+  }
+
+  private catalogView(): StudentKeysCatalogView | undefined {
+    const catalog = this.catalog();
+    if (!catalog) return undefined;
+    return {
+      canAdd: catalog.teachersCanAdd,
+      known: catalog.known,
+      providers: catalog.providers,
+    };
   }
 
   retry(): void {
@@ -284,8 +368,12 @@ export class StudentKeyPolicyFacade {
       }));
   }
 
-  private apply(policy: StudentKeyPolicy): void {
+  private apply(
+    policy: StudentKeyPolicy,
+    catalog: StudentKeyCatalog | null = this.catalog(),
+  ): void {
     this.policy.set(policy);
+    this.catalog.set(catalog);
     this.status.set('ready');
     this.error.set(null);
     const providers = this.providersOf(policy);

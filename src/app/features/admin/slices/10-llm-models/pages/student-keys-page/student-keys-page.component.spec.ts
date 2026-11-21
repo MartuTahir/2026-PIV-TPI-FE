@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { StudentKeysPanelComponent } from '../../../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.component';
 import type {
+  StudentKeysModelDraft,
+  StudentKeysProviderDraft,
   StudentKeysAcceptance,
   StudentKeysFallback,
   StudentKeysModelMove,
@@ -43,6 +45,10 @@ class PanelStub {
   readonly probeChanged = output<StudentKeysProbeChange>();
   readonly catalogAdd = output<string>();
   readonly catalogRemove = output<string>();
+  readonly catalogProviderAdded = output<StudentKeysProviderDraft>();
+  readonly catalogProviderRemoved = output<string>();
+  readonly catalogModelAdded = output<StudentKeysModelDraft>();
+  readonly teachersCanAddChanged = output<boolean>();
   readonly retry = output<void>();
 }
 
@@ -62,6 +68,10 @@ class FakeFacade {
   readonly probeChanged = vi.fn();
   readonly catalogAdd = vi.fn();
   readonly catalogRemove = vi.fn();
+  readonly providerAdded = vi.fn();
+  readonly providerRemoved = vi.fn();
+  readonly modelAdded = vi.fn();
+  readonly teachersCanAddChanged = vi.fn();
 }
 
 describe('StudentKeysPageComponent', () => {
@@ -115,6 +125,10 @@ describe('StudentKeysPageComponent', () => {
     stub.probeChanged.emit({ deploymentId: 'dep-1', probeMode: 'CHAT_1_TOKEN' });
     stub.catalogAdd.emit('gpt-5.6-luna');
     stub.catalogRemove.emit('dep-1');
+    stub.catalogProviderAdded.emit({ knownId: 'groq' });
+    stub.catalogProviderRemoved.emit('p-1');
+    stub.catalogModelAdded.emit({ provider: 'acme-1', modelId: 'm-1', acceptRetention: true });
+    stub.teachersCanAddChanged.emit(true);
     stub.retry.emit();
 
     expect(facade.mainToggled).toHaveBeenCalledWith(true);
@@ -133,6 +147,14 @@ describe('StudentKeysPageComponent', () => {
     });
     expect(facade.catalogAdd).toHaveBeenCalledWith('gpt-5.6-luna');
     expect(facade.catalogRemove).toHaveBeenCalledWith('dep-1');
+    expect(facade.providerAdded).toHaveBeenCalledWith({ knownId: 'groq' });
+    expect(facade.providerRemoved).toHaveBeenCalledWith('p-1');
+    expect(facade.modelAdded).toHaveBeenCalledWith({
+      provider: 'acme-1',
+      modelId: 'm-1',
+      acceptRetention: true,
+    });
+    expect(facade.teachersCanAddChanged).toHaveBeenCalledWith(true);
     expect(facade.retry).toHaveBeenCalledOnce();
   });
 
