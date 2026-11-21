@@ -53,9 +53,10 @@ export class RecalculationConflictsService {
    * @returns the resource with the conflicts
    */
   totalGradesFor(cohortId: () => string): HttpResourceRef<TotalGradeConflict[] | undefined> {
-    return this.httpService.resource<TotalGradeConflict[]>(() =>
-      inCourse(TOTAL_GRADE_CONFLICTS_PATH, cohortId()),
-    );
+    return this.httpService.resource<TotalGradeConflict[]>(() => ({
+      url: inCourse(TOTAL_GRADE_CONFLICTS_PATH, cohortId()),
+      context: skipErrorToast(),
+    }));
   }
 
   /**
@@ -64,9 +65,10 @@ export class RecalculationConflictsService {
    * @returns the resource with the conflicts
    */
   pointsConflictsFor(cohortId: () => string): HttpResourceRef<RecalculationConflict[] | undefined> {
-    return this.httpService.resource<RecalculationConflict[]>(() =>
-      inCourse(RECALCULATION_CONFLICTS_PATH, cohortId()),
-    );
+    return this.httpService.resource<RecalculationConflict[]>(() => ({
+      url: inCourse(RECALCULATION_CONFLICTS_PATH, cohortId()),
+      context: skipErrorToast(),
+    }));
   }
 
   /**
