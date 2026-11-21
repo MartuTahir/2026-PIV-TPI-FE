@@ -15,6 +15,12 @@ characters. Street lights use a separate roadside placement pass: roughly one pe
 at least nine hexes apart, facing the path and scaled below the original full-size props. They
 never enter the vegetation pool (the substring `tree` in `street-light` previously caused that).
 
+Cyberpunk uses the same roadside separation instead of scattering streetlights as vegetation.
+Playable high-rises have height limits without widening their footprints, with a taller final
+landmark. Brighter night fill and pavement retain the dark city atmosphere. Ground-following cyan
+strips trace the roads, and six reused, shadow-free point lights illuminate nearby streetlights as
+the player moves. FX OFF removes those light/glow effects while retaining a subdued route guide.
+
 Buildings use measured, rotated footprints for movement, route planning and interaction distances.
 Decorative houses are solid too; torii gates and open arches remain passages. Roofs no longer rely
 on a small fixed collision circle. The original circular obstacles remain supported for other props.

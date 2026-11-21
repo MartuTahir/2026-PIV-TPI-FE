@@ -105,6 +105,27 @@ function createWorld(): World3dService {
 describe('World3dService cyberpunk effects', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('caps playable tower heights while preserving their door and footprint', () => {
+    const world = createWorld() as unknown as FitInternals;
+    world.biome = 'cyberpunk';
+    for (const [model, maximum] of [
+      [CYBER.towers.blue, 5.2],
+      [CYBER.castle, 6.6],
+      [CYBER.homes[0], 3.6],
+    ] as const) {
+      const root = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1, 12, 1));
+      body.position.y = 6;
+      root.add(body);
+      root.scale.setScalar(1.7);
+      world.fitCyber(root, model);
+      const bounds = new THREE.Box3().setFromObject(root);
+      expect(bounds.getSize(new THREE.Vector3()).y).toBeLessThanOrEqual(maximum + 0.001);
+      expect(bounds.getSize(new THREE.Vector3()).x).toBeCloseTo(1.7 * cyberFitOf(model).s);
+      expect(bounds.min.y).toBeCloseTo(0);
+    }
+  });
+
   it('raises city buildings without widening their footprints or lifting their doors', () => {
     const world = createWorld() as unknown as FitInternals;
     world.biome = 'cyberpunk';
@@ -326,7 +347,7 @@ describe('World3dService cyberpunk effects', () => {
 
     expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
     expect(renderer.toneMappingExposure).toBeLessThanOrEqual(1.25);
-    expect(world.hemiLight.intensity).toBeGreaterThanOrEqual(1);
+    expect(world.hemiLight.intensity).toBeGreaterThanOrEqual(1.6);
     expect(world.dirLight.intensity).toBeGreaterThanOrEqual(1.3);
     const fog = world.scene.fog;
     expect(fog).toBeInstanceOf(THREE.Fog);

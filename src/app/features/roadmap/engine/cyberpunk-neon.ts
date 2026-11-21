@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { NB } from '../domain/world-gen/hex-math';
 import { CYBER_NEON } from '../domain/world-gen/cyberpunk-kit';
 import type { WorldLayout } from '../domain/world-gen/world-gen';
+import { buildCyberpunkRoadLighting, type CyberpunkRoadLighting } from './cyberpunk-road-lighting';
 
 /** What the neon trim needs from the world service (kept as a plain bag to avoid a circular import). */
 export interface NeonContext {
@@ -18,6 +19,7 @@ export interface NeonContext {
 }
 
 export interface NeonResult {
+  roadLighting?: CyberpunkRoadLighting;
   /** Halo materials: the engine pulses their opacity every frame. */
   glow: THREE.MeshBasicMaterial[];
   /** Everything added to the scene, to dispose on destroy. */
@@ -98,6 +100,10 @@ export function buildNeonOutlines(c: NeonContext): NeonResult {
     );
     c.scene.add(grid);
     out.objs.push(grid);
+  }
+  if (c.layout.roads.length) {
+    out.roadLighting = buildCyberpunkRoadLighting(c);
+    c.scene.add(out.roadLighting.group);
   }
   return out;
 }

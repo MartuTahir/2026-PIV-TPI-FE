@@ -19,7 +19,7 @@ export const HEX_TERRAIN_PALETTES: Record<
   space: { land: 0x868b99, rock: 0x414958, path: 0xb5becb, garden: 0x606878 },
   zombie: { land: 0x5d634f, rock: 0x42483e, path: 0x959380, garden: 0x72805a },
   cemetery: { land: 0x5b6152, rock: 0x383d3c, path: 0x867e70, garden: 0x454d44 },
-  cyberpunk: { land: 0x293445, rock: 0x192431, path: 0x58647a, garden: 0x3b3d57 },
+  cyberpunk: { land: 0x3a4a60, rock: 0x273647, path: 0x8ba4bd, garden: 0x46556d },
   pirate: { land: 0xcabf83, rock: 0x7a8064, path: 0x9c7950, garden: 0x8caa6a },
 };
 

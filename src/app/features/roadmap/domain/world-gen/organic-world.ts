@@ -2,6 +2,7 @@ import { genSectionWorld, type WorldLayout, type Placed } from './world-gen';
 import { NB, dd, dist, faceDoor, hash, key, rng, type TileRef } from './hex-math';
 import { getRoadModelAndRot, G } from './auto-tiler';
 import { JAPAN_KIT } from './japan-kit';
+import { CYBER } from './cyberpunk-kit';
 import {
   ZOMBIE_MODELS,
   ZOMBIE_DEAD_TREE,
@@ -637,13 +638,11 @@ export function genOrganicSectionWorld(
     [...rewardChestArea.tiles, ...rewardChestArea.connection].map(p => key(p.q, p.r)),
   );
   const zombie = biome === 'zombie';
+  const cyber = biome === 'cyberpunk';
+  const lampModel = zombie ? ZOMBIE_MODELS.streetLight : cyber ? CYBER.streetlight : null;
   // Street lights are roadside accents, never part of the vegetation/junk scatter pool.
   const templates = [
-    ...new Map(
-      source.decor
-        .filter(d => !zombie || d.model !== ZOMBIE_MODELS.streetLight)
-        .map(d => [d.model, d]),
-    ).values(),
+    ...new Map(source.decor.filter(d => d.model !== lampModel).map(d => [d.model, d])).values(),
   ].sort((a, b) => a.model.localeCompare(b.model));
   if (biome === 'snow' && !templates.some(d => d.model.endsWith('/pine_snow.glb')))
     templates.push({
@@ -679,11 +678,11 @@ export function genOrganicSectionWorld(
         0.28 * Math.sin(cell.q * 0.28 + phase) * Math.cos(cell.r * 0.23 - phase) +
         0.22 * Math.sin((cell.q + cell.r) * 0.19 + phase);
     if (
-      chance > (zombie ? (grove > 0.5 ? 0.16 : 0.055) : grove > 0.5 ? 0.62 : 0.16) ||
-      decor.some(d => dd(d, cell) < (zombie || hash(`${seed}:${k}:spacing`) % 2 ? 2 : 1))
+      chance > (zombie || cyber ? (grove > 0.5 ? 0.16 : 0.055) : grove > 0.5 ? 0.62 : 0.16) ||
+      decor.some(d => dd(d, cell) < (zombie || cyber || hash(`${seed}:${k}:spacing`) % 2 ? 2 : 1))
     )
       continue;
-    const pool = !zombie && forest.length && grove > 0.35 ? forest : templates,
+    const pool = !zombie && !cyber && forest.length && grove > 0.35 ? forest : templates,
       template = pool[hash(`${seed}:${k}:model`) % pool.length];
     if (zombie && template) {
       const character = isZombieCharacter(template.model);
@@ -710,9 +709,11 @@ export function genOrganicSectionWorld(
         ...(zombie && template.model === ZOMBIE_DEAD_TREE ? { s: 0.8 } : {}),
       });
   }
-  if (zombie) {
+  if (lampModel) {
     const lamps: Placed[] = [];
-    const budget = Math.max(1, Math.ceil(section.modules.length / 10));
+    const budget = zombie
+      ? Math.max(1, Math.ceil(section.modules.length / 10))
+      : Math.min(48, Math.max(2, Math.ceil(roads.length / 8)));
     const adjacentRoads = (p: TileRef): TileRef[] =>
       NB.map(([q, r]) => ({ q: p.q + q, r: p.r + r })).filter(n => graph.has(key(n.q, n.r)));
     const junction = (p: TileRef): number =>
@@ -736,15 +737,15 @@ export function genOrganicSectionWorld(
       );
     for (const p of candidates) {
       if (lamps.length >= budget) break;
-      if (lamps.some(lamp => dd(lamp, p) < 9)) continue;
+      if (lamps.some(lamp => dd(lamp, p) < (zombie ? 9 : 6))) continue;
       const road = adjacentRoads(p)[0];
       lamps.push({
         q: p.q,
         r: p.r,
-        model: ZOMBIE_MODELS.streetLight,
+        model: lampModel,
         ox: 0,
         oz: 0,
-        s: 0.72,
+        s: zombie ? 0.72 : 0.78,
         rotY: faceDoor(p.q, p.r, road.q, road.r),
       });
     }

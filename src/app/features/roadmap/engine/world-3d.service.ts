@@ -22,6 +22,7 @@ import {
   type BuiltHexTerrain,
 } from './hex-terrain';
 import { buildingCollider, isBuildingModel } from './building-collider';
+import type { CyberpunkRoadLighting } from './cyberpunk-road-lighting';
 import { hexTerrainCanStep } from '../domain/world-gen/hex-terrain-data';
 import { cityCanStep } from '../domain/world-gen/city-world';
 import { batchCityDecor } from './city-decor';
@@ -827,6 +828,7 @@ export class World3dService {
   private lastCharXZ: { x: number; z: number } | null = null;
   private neonGlow: THREE.MeshBasicMaterial[] = [];
   private neonObjs: THREE.Object3D[] = [];
+  private cyberpunkRoadLighting: CyberpunkRoadLighting | null = null;
   private skylineClouds: THREE.Sprite[] = [];
   private cyberpunkArchitectureFx: CyberpunkArchitectureFx | null = null;
   private cyberpunkArchitecturePlacements: readonly CyberpunkArchitecturePlacement[] = [];
@@ -1139,6 +1141,10 @@ export class World3dService {
     const f = cyberFitOf(model);
     g.scale.multiplyScalar(f.s);
     g.scale.y *= f.height ?? 1;
+    if (f.maxHeight) {
+      const height = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y;
+      if (height > f.maxHeight) g.scale.y *= f.maxHeight / height;
+    }
     g.position.y += f.lift;
   }
 
@@ -2557,6 +2563,8 @@ export class World3dService {
     this.disposeCyberpunkTraffic();
     this.disposeCyberpunkArchitectureFx();
     this.resetJapanState();
+    this.cyberpunkRoadLighting?.dispose();
+    this.cyberpunkRoadLighting = null;
     this.stopJapanClouds();
     this.stopOcean();
     this.stopMeadowClouds();
@@ -2879,6 +2887,8 @@ export class World3dService {
       });
       this.neonGlow = neon.glow;
       this.neonObjs = neon.objs;
+      this.cyberpunkRoadLighting = neon.roadLighting ?? null;
+      this.cyberpunkRoadLighting?.setEnabled(this.effectsOn);
       const sky = buildSkyline({
         scene: this.scene,
         layout,
@@ -4747,6 +4757,7 @@ export class World3dService {
         driftClouds(this.skylineClouds, t);
       }
       this.advanceCyberpunkTraffic(dt);
+      this.cyberpunkRoadLighting?.update(char.position.x, char.position.z);
       if (this.effectsOn) {
         for (const p of this.volcanoSmoke) {
           const nearV = this.volcanoes.find(v => Math.hypot(v.x - p.bx, v.z - p.bz) < 1.2);
@@ -6488,6 +6499,7 @@ export class World3dService {
    */
   private applyCyberpunkEffectsState(on: boolean): void {
     if (this.biome !== 'cyberpunk') return;
+    this.cyberpunkRoadLighting?.setEnabled(on);
     const style = BIOME_STYLE.cyberpunk;
     if (this.environmentGroup) this.environmentGroup.visible = !on;
     if (this.cyberpunkSkylineShell) this.cyberpunkSkylineShell.visible = on;
@@ -6509,12 +6521,12 @@ export class World3dService {
         this.renderer.toneMappingExposure = 1.15;
       }
       if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xa594fd);
-        this.hemiLight.intensity = 1.1;
+        this.hemiLight.color.setHex(0xb6c9ee);
+        this.hemiLight.intensity = 1.65;
       }
       if (this.dirLight) {
         this.dirLight.color.setHex(0xd5dcff);
-        this.dirLight.intensity = 1.4;
+        this.dirLight.intensity = 1.8;
       }
       this.scene.background = new THREE.Color(style.sky);
 
@@ -7555,6 +7567,8 @@ export class World3dService {
     this.disposeCyberpunkArchitectureFx();
 
     // Dispose of all the Three.js scene resources
+    this.cyberpunkRoadLighting?.dispose();
+    this.cyberpunkRoadLighting = null;
     this.scene.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
