@@ -5691,7 +5691,7 @@
       "ZONE_P90": "Earned on entering the top {{ value }} % of the course ranking (by XP).",
       "SPECIFIC_MANDATORY_NODE": "Earned on completing the mandatory node «{{ node }}».",
       "OPTIONAL_NODE_COMPLETED": "Earned on completing an optional node.",
-      "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
+      "SECTION_IN_ONE_DAY": "Earned on completing all the challenges of a section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
       "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
@@ -5745,7 +5745,7 @@
       },
       "badge_marathon": {
         "name": "Marathon",
-        "description": "You completed a whole section in a single day."
+        "description": "You completed all the challenges of a section in a single day."
       },
       "badge_pioneer": {
         "name": "Pioneer",

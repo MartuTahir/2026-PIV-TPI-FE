@@ -5691,7 +5691,7 @@
       "ZONE_P90": "Ganha-se ao entrar nos {{ value }} % melhores do ranking do curso (por XP).",
       "SPECIFIC_MANDATORY_NODE": "Ganha-se ao concluir o nó obrigatório «{{ node }}».",
       "OPTIONAL_NODE_COMPLETED": "Ganha-se ao concluir um nó opcional.",
-      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
+      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir todos os desafios de uma seção no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
@@ -5745,7 +5745,7 @@
       },
       "badge_marathon": {
         "name": "Maratona",
-        "description": "Você concluiu uma seção inteira em um único dia."
+        "description": "Você concluiu todos os desafios de uma seção em um único dia."
       },
       "badge_pioneer": {
         "name": "Pioneiro",
