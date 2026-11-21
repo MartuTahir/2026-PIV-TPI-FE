@@ -13,13 +13,36 @@ describe('volumetric movement click marker', () => {
     expect(innerRadius()).toBeGreaterThan(0.35);
     marker.update(0.8, true);
     expect(marker.mesh.visible).toBe(true);
-    expect(innerRadius()).toBeGreaterThan(0.25);
+    expect(marker.mesh.material[0].opacity).toBe(0);
+    const destination = marker.mesh.getObjectByName('world-click-destination') as THREE.Mesh<
+      THREE.BufferGeometry,
+      THREE.MeshBasicMaterial[]
+    >;
+    expect(destination).toBeDefined();
+    expect(destination.visible).toBe(true);
     marker.update(1.1, true);
-    expect(marker.mesh.material[0].opacity).toBeGreaterThan(0.7);
+    expect(destination.material[1].opacity).toBeGreaterThan(0.7);
     marker.update(1.49, true);
     expect(marker.mesh.visible).toBe(true);
     marker.update(1.5, true);
     expect(marker.mesh.visible).toBe(false);
+    marker.dispose();
+  });
+
+  it('finishes the original fast bend before the longer destination indication ends', () => {
+    const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
+    marker.show(0, 0, 0);
+    marker.update(0.35, true);
+    const position = marker.mesh.geometry.getAttribute('position');
+    const count = marker.mesh.geometry.groups[0].count / 4;
+    const tip = Math.min(...Array.from({ length: count }, (_, i) => position.getZ(i)));
+    expect(tip).toBeLessThan(0.12);
+    marker.update(0.71, true);
+    expect(marker.mesh.material.every(m => m.opacity === 0)).toBe(true);
+    expect(marker.mesh.visible).toBe(true);
+    const finalPose = position.array.slice();
+    marker.update(1.2, true);
+    expect(position.array).toEqual(finalPose);
     marker.dispose();
   });
 

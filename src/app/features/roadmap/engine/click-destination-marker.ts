@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const LIFETIME = 1.5;
+const ANIMATION_DURATION = 0.7;
 
 /** Cross-sections keep the arrowhead sharp while giving the long face enough segments to bend. */
 function arrowRibbon(): THREE.BufferGeometry {
@@ -68,6 +70,7 @@ function arrowRibbon(): THREE.BufferGeometry {
 /** Curved ribbons curl down into a movement click; one reusable mesh and two draw calls. */
 export class ClickDestinationMarker {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
+  private readonly destination: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial[]>;
   private readonly positions: THREE.Float32BufferAttribute;
   private readonly base: Float32Array;
   private readonly directions: Float32Array;
@@ -75,6 +78,7 @@ export class ClickDestinationMarker {
   private readonly baseNormals: Float32Array;
   private started = 0;
   private active = false;
+  private arrowsSettled = false;
   private disposed = false;
 
   constructor(
@@ -140,35 +144,73 @@ export class ClickDestinationMarker {
     this.mesh.name = 'world-click-marker';
     this.mesh.renderOrder = 45;
     this.mesh.visible = false;
+    const outline = new THREE.RingGeometry(0.29, 0.4, 32).rotateX(-Math.PI / 2);
+    const fill = new THREE.RingGeometry(0.315, 0.375, 32).rotateX(-Math.PI / 2);
+    const ring = mergeGeometries([outline, fill], true);
+    outline.dispose();
+    fill.dispose();
+    this.destination = new THREE.Mesh(
+      ring,
+      [0x431114, 0xff4545].map(
+        color =>
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+          }),
+      ),
+    );
+    this.destination.name = 'world-click-destination';
+    this.destination.renderOrder = 44;
+    this.mesh.add(this.destination);
     scene.add(this.mesh);
   }
 
   show(x: number, z: number, t: number): void {
     this.started = t;
     this.active = true;
+    this.arrowsSettled = false;
     this.mesh.position.set(x, 0, z);
     this.mesh.visible = true;
     this.mesh.material.forEach(m => {
       m.opacity = 1;
     });
+    this.destination.visible = true;
+    this.destination.material.forEach(m => {
+      m.opacity = 1;
+    });
+    const ring = this.destination.geometry.getAttribute('position');
+    for (let i = 0; i < ring.count; i++)
+      ring.setY(i, this.ground(x + ring.getX(i), z + ring.getZ(i)) + 0.055);
+    ring.needsUpdate = true;
+    this.destination.geometry.computeBoundingSphere();
     this.paint(0);
   }
 
   update(t: number, animate: boolean): void {
     if (!this.active) return;
-    const progress = Math.max(0, (t - this.started) / LIFETIME);
-    if (progress >= 1) {
+    const elapsed = Math.max(0, t - this.started);
+    if (elapsed >= LIFETIME) {
       this.active = false;
       this.mesh.visible = false;
+      this.destination.visible = false;
       return;
     }
-    if (animate) {
-      const inward = progress * progress;
-      this.paint(inward);
-      this.mesh.material.forEach(m => {
-        m.opacity = 1 - Math.max(0, progress - 0.7) / 0.3;
-      });
-    }
+    // The fast outside-in sweep and the longer destination indication have separate clocks.
+    const progress = Math.min(1, elapsed / ANIMATION_DURATION);
+    if (animate && !this.arrowsSettled) this.paint(1 - Math.pow(1 - progress, 3));
+    if (progress >= 1) this.arrowsSettled = true;
+    this.mesh.material.forEach(m => {
+      m.opacity = progress >= 1 ? 0 : animate ? 1 - Math.max(0, progress - 0.5) * 2 : 1;
+    });
+    const opacity = Math.min(1, (LIFETIME - elapsed) / 0.25);
+    this.destination.material.forEach(m => {
+      m.opacity = opacity;
+    });
   }
 
   private paint(inward: number): void {
@@ -221,5 +263,7 @@ export class ClickDestinationMarker {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.forEach(m => m.dispose());
+    this.destination.geometry.dispose();
+    this.destination.material.forEach(m => m.dispose());
   }
 }
