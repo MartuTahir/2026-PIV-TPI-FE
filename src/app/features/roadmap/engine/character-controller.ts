@@ -5,7 +5,8 @@ import { AvatarDancePlayback } from '../../harbor/data-access/avatar-dance-playb
 import type { AvatarBuild } from './avatar-modular.service';
 import type { View } from './camera-controller';
 import type { Avatar } from '../domain/world-gen/world-gen';
-import { pushOutside, type GroundCircle } from '../domain/world-gen/stand-spot';
+import { insideAny, pushOutside, type GroundCircle } from '../domain/world-gen/stand-spot';
+import { GroundPetFollower } from './ground-pet-follower';
 
 export type Collider = GroundCircle;
 
@@ -45,6 +46,9 @@ export class CharacterController {
   /** Modular avatar effects (RGB + pets): advanced by the world loop. */
   private fxTick: ((t: number, dt: number) => void) | null = null;
   private groundPet: THREE.Object3D | null = null;
+  private readonly groundPetFollower: GroundPetFollower;
+  private petWalkable: Set<string> | null = null;
+  private petColliders: readonly Collider[] = [];
   private avatarBuild: AvatarBuild | null = null;
   private stepElapsed = 0;
   private inputBlocked = false;
@@ -56,7 +60,16 @@ export class CharacterController {
     private sx: number,
     private sz: number,
     private readonly onFootstep?: (running: boolean) => void,
-  ) {}
+  ) {
+    this.groundPetFollower = new GroundPetFollower(
+      sx * 0.3,
+      sx * SPEED_BASE,
+      (x, z) => this.terrainHeight(x, z),
+      (x, z) =>
+        (this.petWalkable?.has(this.hexAt(x, z)) ?? true) &&
+        !insideAny({ x, z }, this.petColliders, this.sx * 0.12),
+    );
+  }
 
   bindInput(canvas?: HTMLCanvasElement): void {
     const kd = (e: KeyboardEvent): void => {
@@ -170,6 +183,7 @@ export class CharacterController {
   }
 
   async setAvatar(avatar: Avatar | AvatarBuild, scene: THREE.Scene): Promise<void> {
+    this.groundPetFollower.reset();
     const prevPos = this.char?.position ? this.char.position.clone() : null;
     const prevRot = this.char?.rotation.y ?? 0;
 
@@ -210,7 +224,9 @@ export class CharacterController {
         this.groundPet = avatar.groundPet;
         scene.add(avatar.groundPet);
       }
-      this.fxTick = (t, dt): void => avatar.tick(t, dt);
+      const motion = (pet: THREE.Group, _time: number, dt: number): boolean =>
+        this.groundPetFollower.update(pet, g, dt);
+      this.fxTick = (t, dt): void => avatar.tick(t, dt, motion);
     }
     const scale = (this.sx / h) * 0.5625;
     g.scale.setScalar(scale);
@@ -297,6 +313,8 @@ export class CharacterController {
   ): void {
     const char = this.char;
     if (!char) return;
+    this.petWalkable = walkableHexes;
+    this.petColliders = colliders;
     isLocked ||= this.inputBlocked;
 
     const f = new THREE.Vector2(-Math.sin(camYaw), -Math.cos(camYaw));
@@ -450,6 +468,9 @@ export class CharacterController {
   }
 
   dispose(): void {
+    this.groundPetFollower.reset();
+    this.petWalkable = null;
+    this.petColliders = [];
     this.stopMovement();
     this.disposers.forEach(d => d());
     this.disposers = [];
