@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericIcon, GenericStat } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericStat, type GenericIconName } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   changeParts,
   intentParts,
-  METRIC_TONES,
   type MetricState,
   profileMetrics,
 } from '../../data-access/evidence-ai-profile-view';
@@ -18,9 +17,21 @@ import {
 } from '../../data-access/evidence-ai-usage-profile';
 import { EvidenceAiBreakdownComponent } from '../evidence-ai-breakdown/evidence-ai-breakdown.component';
 
+/** Icon and tint of each key metric, framed as the figures of the AI use beside it. */
+const TILE_LOOK: Readonly<
+  Record<string, { readonly icon: GenericIconName; readonly tint: string }>
+> = {
+  ownCode: { icon: 'user', tint: 'sky' },
+  verified: { icon: 'check', tint: 'lime' },
+  solution: { icon: 'key', tint: 'pink' },
+  tried: { icon: 'clock', tint: 'orange' },
+};
+
 /** A key metric ready to paint: the figure, what it measures and how it reads. */
 interface MetricTile {
   readonly key: string;
+  readonly icon: GenericIconName;
+  readonly tint: string;
   readonly label: string;
   readonly value: string;
   readonly hint: string;
@@ -101,10 +112,11 @@ const DECIMALS = 10;
             <generic-stat
               [attr.data-metric]="tile.key"
               [attr.data-state]="tile.state"
+              [class]="'stat stat--' + tile.tint"
+              [icon]="tile.icon"
               [label]="tile.label"
               [value]="tile.value"
               [hint]="tile.hint"
-              [tone]="tone(tile.state)"
             />
           }
         </div>
@@ -139,6 +151,23 @@ const DECIMALS = 10;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
       gap: var(--space-3);
+    }
+    /* Each figure framed and tinted as the figures of the AI use in the panel beside it. */
+    .stat--sky {
+      --stat-color: var(--evidence-sky);
+    }
+    .stat--pink {
+      --stat-color: var(--evidence-pink);
+    }
+    .stat--lime {
+      --stat-color: var(--evidence-lime);
+    }
+    .stat--orange {
+      --stat-color: var(--evidence-orange);
+    }
+    .stat[class*='stat--'] {
+      --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
+      --bg-surface: color-mix(in srgb, var(--stat-color) 9%, var(--tpi-surface));
     }
     .feedback {
       display: grid;
@@ -190,6 +219,8 @@ export class EvidenceAiProfileComponent {
       this.i18n.t(`evidencePanel.aiProfile.metrics.${key}`, params);
     const tile = (key: string, value: string, hint: string, state: MetricState): MetricTile => ({
       key,
+      icon: TILE_LOOK[key].icon,
+      tint: TILE_LOOK[key].tint,
       label: text(`${key}.label`),
       value,
       hint: `${text(`states.${state}`)} · ${hint}`,
@@ -231,10 +262,6 @@ export class EvidenceAiProfileComponent {
       ),
     ];
   });
-
-  tone(state: MetricState): (typeof METRIC_TONES)[MetricState] {
-    return METRIC_TONES[state];
-  }
 
   /** The feedback in the professor's wording, with its params; an unknown code reads verbatim. */
   feedbackText(item: AiProfileFeedback): string {

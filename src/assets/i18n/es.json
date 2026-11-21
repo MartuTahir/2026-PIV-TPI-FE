@@ -4761,21 +4761,21 @@
         },
         "ownCode": {
           "label": "Código propio",
-          "hint": "de las líneas con origen conocido"
+          "hint": "del origen conocido"
         },
         "verified": {
           "label": "Cambios de la IA verificados",
-          "hint": "seguidos de una ejecución propia"
+          "hint": "con ejecución propia"
         },
         "solution": {
           "label": "Pedidos de la solución",
           "value": "{{ count }} de {{ total }}",
-          "hint": "pedidos buscaban la solución completa"
+          "hint": "pedían la solución"
         },
         "tried": {
           "label": "Probó antes de preguntar",
           "value": "{{ minutes }} min",
-          "hint": "{{ edits }} ediciones y {{ runs }} ejecuciones propias"
+          "hint": "{{ edits }} cambios · {{ runs }} ejecuciones"
         }
       },
       "breakdown": {

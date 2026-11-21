@@ -5,14 +5,6 @@ import { AiProfileIndicators } from './evidence-ai-usage-profile';
 /** How a key metric reads at a glance: good, worth a look, critical, or not measurable. */
 export type MetricState = 'good' | 'warning' | 'critical' | 'neutral';
 
-/** The semantic tone of the kit that paints each state (never the accent). */
-export const METRIC_TONES: Readonly<Record<MetricState, Tone>> = {
-  good: 'success',
-  warning: 'gold',
-  critical: 'danger',
-  neutral: 'neutral',
-};
-
 /** Thresholds, as whole percents of the share that reads as good or as worth a look. */
 const GOOD_PERCENT = 60;
 const WARNING_PERCENT = 30;
