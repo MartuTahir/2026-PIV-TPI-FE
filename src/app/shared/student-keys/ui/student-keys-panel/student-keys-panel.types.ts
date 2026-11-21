@@ -38,6 +38,14 @@ export interface StudentKeysProviderOffConfirm {
   readonly backup: number;
 }
 
+/** A model the course pinned and the organization no longer enables. */
+export interface StudentKeysStaleModelView {
+  readonly deploymentId: string;
+  readonly modelId: string;
+  readonly provider: string;
+  readonly providerLabel: string; // label known for the provider, else the provider id
+}
+
 export interface StudentKeysPanelView {
   readonly role: StudentKeysRole;
   readonly main: StudentKeysMainState;
@@ -50,6 +58,7 @@ export interface StudentKeysPanelView {
   readonly error: string | null; // texto ya traducido de la última falla; null sin falla
   readonly addError: string | null; // falla del alta en el catálogo (409/422), ya traducida
   readonly providerOffConfirm?: StudentKeysProviderOffConfirm | null; // profesor: confirmación pendiente
+  readonly staleModels?: readonly StudentKeysStaleModelView[]; // teacher only; absent or empty = none
 }
 
 export interface StudentKeysModelToggle {

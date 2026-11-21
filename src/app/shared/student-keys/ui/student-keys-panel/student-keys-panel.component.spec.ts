@@ -172,6 +172,78 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.textContent).toContain('En este modo, si la key del alumno falla, no hay IA.');
   });
 
+  it('P6b: the live-mode notice shows under the fallback for the teacher only', () => {
+    render(panelView({ role: 'teacher', fallback: 'STUDENT_THEN_SYSTEM' }));
+    expect(host.textContent).toContain('rige desde el próximo mensaje');
+
+    render(panelView({ fallback: null }));
+    expect(host.textContent).not.toContain('rige desde el próximo mensaje');
+  });
+
+  it('P6c: stale models show for the teacher and emit their deployment id', () => {
+    const removed: string[] = [];
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(panelView({ role: 'teacher', fallback: 'STUDENT_THEN_SYSTEM', staleModels }));
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
+
+    expect(host.textContent).toContain('Modelos deshabilitados por la organización');
+    expect(host.textContent).toContain('llama-3');
+    expect(host.textContent).toContain('Groq');
+    button('Quitar del curso').click();
+    expect(removed).toEqual(['d-groq-1']);
+
+    update(
+      panelView({ role: 'teacher', fallback: 'STUDENT_THEN_SYSTEM', staleModels, busy: true }),
+    );
+    expect(button('Quitar del curso').disabled).toBe(true);
+
+    update(panelView({ role: 'teacher', fallback: 'STUDENT_THEN_SYSTEM', staleModels: [] }));
+    expect(host.textContent).not.toContain('Modelos deshabilitados por la organización');
+  });
+
+  it('P6e: stale models stay removable for the teacher when the student keys are off', () => {
+    const removed: string[] = [];
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(panelView({ role: 'teacher', main: 'off', fallback: null, staleModels }));
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
+
+    button('Quitar del curso').click();
+    expect(removed).toEqual(['d-groq-1']);
+  });
+
+  it('P6f: stale models are hidden when the organization locked the keys', () => {
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(
+      panelView({
+        role: 'teacher',
+        main: 'lockedByOrg',
+        notice: 'orgOff',
+        fallback: null,
+        staleModels,
+      }),
+    );
+    expect(host.textContent).not.toContain('Modelos deshabilitados por la organización');
+  });
+
+  it('P6d: the probe mode is disabled for a model that is off', () => {
+    render(panelView({ models: [model({ enabled: false, probeMode: 'MODELS' })] }));
+    button('Detalles').click();
+    fixture.detectChanges();
+
+    const inputs = host.querySelectorAll<HTMLInputElement>(
+      'generic-drawer generic-radio-group input',
+    );
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(Array.from(inputs).every(input => input.disabled)).toBe(true);
+    expect(host.textContent).toContain('Habilitá el modelo para elegir cómo se prueba.');
+  });
+
   it('P7: the "enabled only" filter hides disabled providers', () => {
     render(
       panelView({

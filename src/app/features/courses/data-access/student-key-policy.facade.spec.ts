@@ -441,4 +441,93 @@ describe('StudentKeyPolicyFacade', () => {
 
     expect(facade.view().main).toBe('on');
   });
+
+  describe('stale models', () => {
+    const stale = { ...courseModel('old', 'groq'), valid: false };
+    const withStale = (): StudentKeyPolicy =>
+      policy({
+        models: [courseModel('d1'), courseModel('d2'), stale],
+        availableModels: [available('d1'), available('d2'), available('d3')],
+      });
+
+    it('lists the pinned models that lost the organization mark, with the provider label', () => {
+      setup(withStale());
+
+      expect(facade.view().staleModels).toEqual([
+        { deploymentId: 'old', modelId: 'old', provider: 'groq', providerLabel: 'groq' },
+      ]);
+    });
+
+    it('uses the label of the provider when an available model knows it', () => {
+      setup(
+        policy({
+          models: [courseModel('d1'), { ...courseModel('old'), valid: false }],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      expect(facade.view().staleModels?.[0].providerLabel).toBe('OpenAI');
+    });
+
+    it('has no stale models when every pinned one is valid', () => {
+      setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+
+      expect(facade.view().staleModels).toEqual([]);
+    });
+
+    it('removing one saves the course without it and keeps the others', () => {
+      setup(withStale());
+
+      facade.staleModelRemoved('old');
+
+      expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'd2']);
+      expect(savedRequest().practiceMode).toBe('STUDENT_THEN_SYSTEM');
+    });
+
+    it('removing the only model of a student mode says one is needed and does not save', () => {
+      setup(policy({ models: [stale], availableModels: [available('d1')] }));
+
+      facade.staleModelRemoved('old');
+
+      expect(service.save).not.toHaveBeenCalled();
+      expect(facade.view().error).toContain('al menos un modelo');
+    });
+
+    it('removing the last model is allowed in SYSTEM_ONLY', () => {
+      setup(
+        policy({
+          practiceMode: 'SYSTEM_ONLY',
+          models: [stale],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      facade.staleModelRemoved('old');
+
+      expect(savedRequest().models).toEqual([]);
+    });
+
+    it('every other save keeps resending the stale pinned model', () => {
+      const saves = [
+        (): void => facade.providerToggled({ provider: 'openai', enabled: true }),
+        (): void => facade.modelToggled({ deploymentId: 'd3', enabled: true }),
+        (): void => facade.modelMoved({ deploymentId: 'd1', direction: 1 }),
+        (): void => facade.fallbackChanged('STUDENT_ONLY'),
+        (): void => facade.mainToggled(false),
+      ];
+      for (const save of saves) {
+        setup(withStale());
+        save();
+        expect(savedRequest().models.map(model => model.deploymentId)).toContain('old');
+      }
+    });
+
+    it('turning the provider of the stale model off removes it, as before', () => {
+      setup(withStale());
+
+      facade.providerToggled({ provider: 'groq', enabled: false });
+
+      expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'd2']);
+    });
+  });
 });
