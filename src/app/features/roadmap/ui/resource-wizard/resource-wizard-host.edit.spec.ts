@@ -166,6 +166,29 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     expect(grid?.classList).toContain('single');
     expect((fixture.nativeElement as HTMLElement).querySelector('.resource-list')).toBeNull();
   });
+  describe('material the AI tutor could not use', () => {
+    const noticeOf = (fixture: ComponentFixture<ResourceWizardHostComponent>): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-content-indexing-notice');
+
+    it('says why above the fields, so the replacement fixes it', () => {
+      const fixture = create({
+        ...target(),
+        indexingNotice: {
+          reasonKey: 'roadmapNodes.indexing.reason.invalidFile',
+          action: 'reupload',
+        },
+      });
+      fixture.detectChanges();
+      expect(noticeOf(fixture)).not.toBeNull();
+    });
+
+    it('says nothing when the material has no notice', () => {
+      const fixture = create(target());
+      fixture.detectChanges();
+      expect(noticeOf(fixture)).toBeNull();
+    });
+  });
+
   it('sends only the title that changed, with the revision it read, and renames the node too', () => {
     const fixture = create(target());
     const finished = vi.fn();

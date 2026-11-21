@@ -1633,6 +1633,7 @@ export class RoadmapSectionNodesComponent {
       requirement: node
         ? requirementOfIds(this.savedPrerequisitesOf(node.id), previous?.id)
         : emptyRequirement(),
+      indexingNotice: teacherNoticeOf(resource.indexing, resource),
     });
     this.resourceWizardOpen.set(true);
   }

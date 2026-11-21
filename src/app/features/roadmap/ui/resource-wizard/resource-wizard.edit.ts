@@ -1,3 +1,4 @@
+import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
 
 import {
@@ -30,6 +31,8 @@ export interface ResourceEditTarget {
   readonly node: Activity | null;
   readonly availability: AvailabilityDraft;
   readonly requirement: RequirementDraft;
+  /** Why the AI tutor could not use the material; the edit shows it so the replacement fixes it. */
+  readonly indexingNotice?: TeacherIndexingNotice | null;
 }
 
 /** The draft the wizard shows in edit mode, once the text of a text resource is read. */

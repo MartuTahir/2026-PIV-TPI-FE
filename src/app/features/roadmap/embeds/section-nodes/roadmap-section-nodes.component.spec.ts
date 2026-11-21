@@ -2749,5 +2749,32 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       ]);
       expect(noticesOf(fixture)[0]?.querySelector('a')).toBeNull();
     });
+
+    it('hands the reason to the edit wizard, so the replacement fixes it', () => {
+      const failed: SectionResource = {
+        ...FILE,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      const component = mountWith([failed]).componentInstance;
+      const row = component.rows().find(item => item.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the file');
+      component.edit(row);
+
+      expect(component.resourceEdit()?.indexingNotice).toEqual(
+        component.indexingNotices().get(FILE.id)?.notice,
+      );
+      expect(component.resourceEdit()?.indexingNotice).toBeTruthy();
+    });
+
+    it('opens the edit wizard without a notice while the material is being prepared', () => {
+      const component = mountWith([
+        { ...FILE, indexing: { status: 'pending', reason: null } },
+      ]).componentInstance;
+      const row = component.rows().find(item => item.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the file');
+      component.edit(row);
+
+      expect(component.resourceEdit()?.indexingNotice).toBeNull();
+    });
   });
 });
