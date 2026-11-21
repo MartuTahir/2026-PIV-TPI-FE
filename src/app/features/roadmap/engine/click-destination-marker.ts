@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const LIFETIME = 1.5;
-const ANIMATION_DURATION = 0.7;
+const LIFETIME = 0.7;
 
 /** Cross-sections keep the arrowhead sharp while giving the long face enough segments to bend. */
 function arrowRibbon(): THREE.BufferGeometry {
@@ -78,7 +77,6 @@ export class ClickDestinationMarker {
   private readonly baseNormals: Float32Array;
   private started = 0;
   private active = false;
-  private arrowsSettled = false;
   private disposed = false;
 
   constructor(
@@ -173,7 +171,6 @@ export class ClickDestinationMarker {
   show(x: number, z: number, t: number): void {
     this.started = t;
     this.active = true;
-    this.arrowsSettled = false;
     this.mesh.position.set(x, 0, z);
     this.mesh.visible = true;
     this.mesh.material.forEach(m => {
@@ -200,14 +197,12 @@ export class ClickDestinationMarker {
       this.destination.visible = false;
       return;
     }
-    // The fast outside-in sweep and the longer destination indication have separate clocks.
-    const progress = Math.min(1, elapsed / ANIMATION_DURATION);
-    if (animate && !this.arrowsSettled) this.paint(1 - Math.pow(1 - progress, 3));
-    if (progress >= 1) this.arrowsSettled = true;
+    const progress = elapsed / LIFETIME;
+    if (animate) this.paint(1 - Math.pow(1 - progress, 3));
+    const opacity = animate ? 1 - Math.max(0, progress - 0.5) * 2 : 1;
     this.mesh.material.forEach(m => {
-      m.opacity = progress >= 1 ? 0 : animate ? 1 - Math.max(0, progress - 0.5) * 2 : 1;
+      m.opacity = opacity;
     });
-    const opacity = Math.min(1, (LIFETIME - elapsed) / 0.25);
     this.destination.material.forEach(m => {
       m.opacity = opacity;
     });

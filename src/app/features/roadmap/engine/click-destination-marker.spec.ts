@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ClickDestinationMarker } from './click-destination-marker';
 
 describe('volumetric movement click marker', () => {
-  it('leaves room between the arrows and keeps the effect visible for one and a half seconds', () => {
+  it('leaves room between the arrows and fades the circle with the same duration', () => {
     const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
     marker.show(0, 0, 0);
     const position = marker.mesh.geometry.getAttribute('position');
@@ -11,25 +11,23 @@ describe('volumetric movement click marker', () => {
     const innerRadius = (): number =>
       Math.min(...Array.from({ length: count }, (_, i) => position.getZ(i)));
     expect(innerRadius()).toBeGreaterThan(0.35);
-    marker.update(0.8, true);
+    marker.update(0.35, true);
     expect(marker.mesh.visible).toBe(true);
-    expect(marker.mesh.material[0].opacity).toBe(0);
     const destination = marker.mesh.getObjectByName('world-click-destination') as THREE.Mesh<
       THREE.BufferGeometry,
       THREE.MeshBasicMaterial[]
     >;
     expect(destination).toBeDefined();
     expect(destination.visible).toBe(true);
-    marker.update(1.1, true);
-    expect(destination.material[1].opacity).toBeGreaterThan(0.7);
-    marker.update(1.49, true);
-    expect(marker.mesh.visible).toBe(true);
-    marker.update(1.5, true);
+    marker.update(0.6, true);
+    expect(destination.material[1].opacity).toBeCloseTo(marker.mesh.material[0].opacity);
+    marker.update(0.7, true);
     expect(marker.mesh.visible).toBe(false);
+    expect(destination.visible).toBe(false);
     marker.dispose();
   });
 
-  it('finishes the original fast bend before the longer destination indication ends', () => {
+  it('finishes the fast outside-in bend and removes both indicators together', () => {
     const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
     marker.show(0, 0, 0);
     marker.update(0.35, true);
@@ -38,8 +36,7 @@ describe('volumetric movement click marker', () => {
     const tip = Math.min(...Array.from({ length: count }, (_, i) => position.getZ(i)));
     expect(tip).toBeLessThan(0.12);
     marker.update(0.71, true);
-    expect(marker.mesh.material.every(m => m.opacity === 0)).toBe(true);
-    expect(marker.mesh.visible).toBe(true);
+    expect(marker.mesh.visible).toBe(false);
     const finalPose = position.array.slice();
     marker.update(1.2, true);
     expect(position.array).toEqual(finalPose);
@@ -55,7 +52,7 @@ describe('volumetric movement click marker', () => {
     const slopes = new Set(Array.from({ length: count }, (_, i) => normal.getY(i).toFixed(2)));
     expect(slopes.size).toBeGreaterThan(6);
     const before = normal.array.slice();
-    marker.update(0.8, true);
+    marker.update(0.3, true);
     expect(Array.from(normal.array).some((n, i) => Math.abs(n - before[i]) > 0.03)).toBe(true);
     marker.dispose();
   });
@@ -113,7 +110,7 @@ describe('volumetric movement click marker', () => {
       };
     };
     const before = extent();
-    marker.update(0.8, true);
+    marker.update(0.35, true);
     const after = extent();
     expect(after.distance).toBeLessThan(before.distance - 0.1);
     expect(after.width).toBeCloseTo(before.width);
