@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +24,7 @@ import {
   GenericConfirmModal,
   GenericDataList,
   GenericDataValue,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
   GenericIconButton,
@@ -64,6 +66,11 @@ import { breakdownColor } from './breakdown-colors';
 
 /** Lines of evidence a row shows before "show more"; the rest stays one click away. */
 const VISIBLE_LINES = 4;
+
+/** Approximate characters that fit on one line of the feedback textarea (its column width). */
+const CHARS_PER_ROW = 90;
+const FEEDBACK_MIN_ROWS = 2;
+const FEEDBACK_MAX_ROWS = 16;
 
 /** Keeps a preview number to two decimals, the precision a criterion score is stored with. */
 const roundTwo = (value: number): number => Math.round(value * 100) / 100;
@@ -286,10 +293,12 @@ interface RowView {
     GenericConfirmModal,
     GenericDataList,
     GenericDataValue,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    NgTemplateOutlet,
     GenericTextarea,
     CodeCommentCardComponent,
     RectificationPublishModalComponent,
@@ -591,6 +600,17 @@ export class ResultBreakdownComponent {
 
   effectiveFeedback(id: string): string {
     return this.effectiveFeedbackMap().get(id) ?? '';
+  }
+
+  /**
+   * Rows the feedback textarea needs to show its whole text, clamped so a long text scrolls
+   * instead of growing the editor without limit. The kit textarea has no auto-size option.
+   */
+  feedbackRows(text: string): number {
+    const needed = text
+      .split('\n')
+      .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / CHARS_PER_ROW)), 0);
+    return Math.min(FEEDBACK_MAX_ROWS, Math.max(FEEDBACK_MIN_ROWS, needed));
   }
 
   private parseAutoFeedback(text: string): { readonly evidenceSuffix: string } | null {
@@ -1222,6 +1242,17 @@ export class ResultBreakdownComponent {
     const hint = this.t('editor.scoreHint');
     const mark = this.passingMark(item);
     return mark ? `${hint} ${mark.hint}` : hint;
+  }
+
+  /** One closed-state line for the context disclosure: the names of the sections it holds. */
+  contextSummary(item: RowView): string {
+    const parts: string[] = [];
+    if (item.description) parts.push(this.t('whatIsEvaluated'));
+    if (item.strengths.length > 0) parts.push(this.i18n.t('practicalReview.criterion.strengths'));
+    if (item.improvements.length > 0) {
+      parts.push(this.i18n.t('practicalReview.criterion.improvements'));
+    }
+    return parts.join(' · ');
   }
 
   previewNumbers(item: RowView): { score: string } | null {

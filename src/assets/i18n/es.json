@@ -1816,6 +1816,7 @@
           "forbidden": "No tenés permiso para revisar esta entrega.",
           "notFound": "No encontramos la entrega o el comentario. Recargá la página.",
           "conflictSave": "La entrega no está disponible para comentar.",
+          "conflictPublished": "El comentario cambió o ya no se puede editar. Recargá e intentá de nuevo.",
           "conflictPublish": "La revisión ya no se puede publicar. Recargá la página.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
           "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
@@ -1838,6 +1839,12 @@
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
         "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "retractTitle": "Retirar comentario",
+        "retractConfirm": "El alumno dejará de ver este comentario. Esta acción no se puede deshacer.",
+        "edited": "Editado",
+        "retracted": "Retirado",
+        "editPublishedLabel": "Editar el comentario de la línea {{ line }}",
+        "retractLabel": "Retirar el comentario de la línea {{ line }}",
         "grade": {
           "current": "Nota vigente",
           "minimums": {
@@ -1920,7 +1927,6 @@
         "cardHint": "Abrir comentario de evaluación"
       },
       "commentCode": "Comentar en el código",
-      "addCodeComment": "Agregar comentario en el código",
       "selectedCriterion": "Seleccionado",
       "editor": {
         "save": "Guardar cambios",
@@ -1937,9 +1943,8 @@
         "passHint": "Con los demás criterios como están, el intento aprueba con un logro de al menos {{ value }} en este criterio.",
         "passHintAbove": "Con los demás criterios como están, el intento aprueba con un logro de más de {{ value }} en este criterio.",
         "contributionOf": "de",
-        "meetsMinimum": "Llega al mínimo",
-        "status": "Estado",
-        "belowMinimumShort": "No llega al mínimo",
+        "exactShort": "Exacto",
+        "contributionShort": "Aporta",
         "context": "Contexto",
         "showStudentView": "Ver como lo ve el alumno",
         "hideStudentView": "Ocultar la vista del alumno",
@@ -32667,6 +32672,7 @@
         "leftCount": "Te quedan {{ count }}",
         "unitMinutes": "min",
         "unitHours": "h",
+        "seconds": "{{ seconds }} s",
         "clock": "{{ time }} h"
       },
       "earned": {

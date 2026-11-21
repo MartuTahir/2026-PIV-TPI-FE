@@ -294,187 +294,97 @@
                         class="criterion-preview"
                         [attr.aria-label]="'practicalReview.resultBreakdown.editor.title' | t"
                       >
-                        @if (hasScoreControl(item.row)) {
-                          <div class="preview-strip">
-                            <div class="preview-strip-cell">
-                              <h4 class="preview-strip-label">
-                                {{ 'practicalReview.resultBreakdown.editor.score' | t }}
-                              </h4>
-                              <div class="preview-strip-track">
-                                <app-rubric-weight-slider
-                                  class="preview-bar"
-                                  layout="track"
-                                  size="sm"
-                                  [label]="'practicalReview.resultBreakdown.editor.score' | t"
-                                  [description]="scoreDescription(item)"
-                                  [value]="previewScore(item)"
-                                  [disabled]="anyEditorBusy()"
-                                  [marker]="passingMark(item)?.value ?? null"
-                                  [markerLabel]="passingMark(item)?.label ?? ''"
-                                  [style.--weight-color]="
-                                    previewBelowMinimum(item) ? 'var(--tpi-danger)' : item.color
-                                  "
-                                  (valueChange)="changeScore(item, $event)"
-                                />
-                              </div>
-                            </div>
-                            <div class="preview-strip-cell">
-                              <span class="preview-strip-label" aria-hidden="true">
-                                {{ 'practicalReview.resultBreakdown.editor.scoreExact' | t }}
-                              </span>
-                              <generic-input
-                                class="preview-exact"
-                                type="number"
-                                inputmode="decimal"
-                                step="any"
-                                unit="/ 100"
-                                labelHidden
-                                [attr.data-invalid-score-id]="item.id"
-                                [stepper]="false"
-                                [label]="'practicalReview.resultBreakdown.editor.scoreExact' | t"
-                                [value]="rowEdit.scoreText"
-                                [error]="scoreError(item)"
-                                [disabled]="anyEditorBusy()"
-                                [min]="0"
-                                [max]="100"
-                                (valueChange)="changeScoreText(item, $event)"
-                              />
-                            </div>
-                            <div class="preview-strip-cell preview-strip-arrow-cell">
-                              <span></span>
-                              <span class="preview-strip-arrow" aria-hidden="true">→</span>
-                            </div>
-                            <div class="preview-strip-cell">
-                              <span class="preview-strip-label">
-                                {{ 'practicalReview.resultBreakdown.editor.contribution' | t }}
-                              </span>
-                              <div class="preview-contribution">
-                                <generic-input
-                                  class="preview-contribution-input"
-                                  type="number"
-                                  inputmode="decimal"
-                                  step="any"
-                                  labelHidden
-                                  [attr.data-invalid-contribution-id]="item.id"
-                                  [stepper]="false"
-                                  [label]="
-                                    'practicalReview.resultBreakdown.editor.contribution' | t
-                                  "
-                                  [value]="rowEdit.contributionText"
-                                  [error]="contributionError(item)"
-                                  [disabled]="anyEditorBusy() || isRowCapped(item.row, true)"
-                                  [min]="0"
-                                  [max]="item.row.weight ?? undefined"
-                                  (valueChange)="changeContributionText(item, $event)"
-                                />
-
-                                <span class="preview-of">
-                                  {{ 'practicalReview.resultBreakdown.editor.contributionOf' | t }}
-                                  <span class="num">{{ item.weightText }}</span>
-                                </span>
-                              </div>
-                            </div>
-                            @if (passingMark(item) !== null) {
-                              <div class="preview-strip-cell">
-                                <span class="preview-strip-label">
-                                  {{ 'practicalReview.resultBreakdown.editor.status' | t }}
-                                </span>
-                                <span class="preview-strip-status" aria-live="polite">
-                                  @if (previewNumbers(item) !== null) {
-                                    @if (previewBelowMinimum(item)) {
-                                      <generic-badge tone="danger" size="sm">
-                                        {{
-                                          'practicalReview.resultBreakdown.editor.belowMinimumShort'
-                                            | t
-                                        }}
-                                      </generic-badge>
-                                    } @else {
-                                      <generic-badge tone="success" size="sm">
-                                        {{
-                                          'practicalReview.resultBreakdown.editor.meetsMinimum' | t
-                                        }}
-                                      </generic-badge>
-                                    }
-                                  }
-                                </span>
-                              </div>
-                            }
-                          </div>
-                          @if (previewNumbers(item) !== null && previewBelowMinimum(item)) {
-                            <generic-callout tone="danger" density="compact" [live]="false">
-                              {{
-                                (item.row.dimension === 'CORRECTNESS' && item.row.minimum !== null
-                                  ? 'practicalReview.resultBreakdown.editor.correctnessBelowCapHint'
-                                  : 'practicalReview.resultBreakdown.editor.belowMinimum'
-                                ) | t
-                              }}
-                            </generic-callout>
-                          }
-                          @if (previewNumbers(item) === null) {
-                            <generic-callout tone="warning" density="compact">
-                              {{
-                                'practicalReview.resultBreakdown.editor.range'
-                                  | t: { max: item.weightText ?? '' }
-                              }}
-                            </generic-callout>
-                          }
-                          @if (isRowCapped(item.row, true)) {
-                            <generic-callout tone="warning" density="compact" [live]="false">
-                              {{ 'practicalReview.resultBreakdown.editor.cappedDimensionHint' | t }}
-                            </generic-callout>
-                          }
-                        }
                         @let hasContext =
                           !!item.description ||
                           item.strengths.length > 0 ||
                           item.improvements.length > 0;
-                        <div class="preview-body" [class.preview-body-solo]="!hasContext">
-                          <div class="preview-field">
-                            <div class="preview-heading-row">
-                              <h4 class="preview-heading">
-                                {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
-                              </h4>
-                              @if (canEditFeedback(item.row)) {
-                                <generic-dropdown
-                                  variant="quiet"
-                                  size="sm"
-                                  align="right"
-                                  [label]="'practicalReview.resultBreakdown.codeLinks.add' | t"
-                                  [menuLabel]="
-                                    'practicalReview.resultBreakdown.codeLinks.menuLabel' | t
-                                  "
-                                  [items]="codeCommentItems()"
-                                  [disabled]="anyEditorBusy() || codeCommentItems().length === 0"
-                                  [ariaDescribedBy]="
-                                    codeCommentItems().length === 0
-                                      ? 'code-links-empty-' + item.id
-                                      : ''
-                                  "
-                                  (itemSelect)="addCodeCommentLink(item.id, $event)"
-                                />
-                                @if (codeCommentItems().length === 0) {
-                                  <span class="tpi-sr-only" [id]="'code-links-empty-' + item.id">
-                                    {{ 'practicalReview.resultBreakdown.codeLinks.empty' | t }}
-                                  </span>
-                                }
-                              }
-                            </div>
-
+                        <div class="preview-text">
+                          <div class="preview-heading-row">
+                            <h4 class="preview-heading">
+                              {{ 'practicalReview.resultBreakdown.editor.feedback' | t }}
+                            </h4>
                             @if (canEditFeedback(item.row)) {
-                              <generic-textarea
-                                [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
-                                [value]="effectiveFeedback(item.id)"
-                                [rows]="10"
-                                [disabled]="anyEditorBusy()"
-                                (valueChange)="changePreview(item.id, { feedback: $event })"
+                              <generic-dropdown
+                                variant="quiet"
+                                size="sm"
+                                align="right"
+                                [label]="'practicalReview.resultBreakdown.codeLinks.add' | t"
+                                [menuLabel]="
+                                  'practicalReview.resultBreakdown.codeLinks.menuLabel' | t
+                                "
+                                [items]="codeCommentItems()"
+                                [disabled]="anyEditorBusy() || codeCommentItems().length === 0"
+                                [ariaDescribedBy]="
+                                  codeCommentItems().length === 0
+                                    ? 'code-links-empty-' + item.id
+                                    : ''
+                                "
+                                (itemSelect)="addCodeCommentLink(item.id, $event)"
                               />
-                            } @else {
-                              <p class="preview-note preview-note-muted">
-                                {{
-                                  'practicalReview.resultBreakdown.editor.feedbackUnavailable' | t
-                                }}
-                              </p>
+                              @if (codeCommentItems().length === 0) {
+                                <span class="tpi-sr-only" [id]="'code-links-empty-' + item.id">
+                                  {{ 'practicalReview.resultBreakdown.codeLinks.empty' | t }}
+                                </span>
+                              }
                             }
+                          </div>
+
+                          @if (canEditFeedback(item.row)) {
+                            <generic-textarea
+                              [label]="'practicalReview.resultBreakdown.editor.feedbackText' | t"
+                              [value]="effectiveFeedback(item.id)"
+                              [rows]="feedbackRows(effectiveFeedback(item.id))"
+                              [disabled]="anyEditorBusy()"
+                              (valueChange)="changePreview(item.id, { feedback: $event })"
+                            />
+                          } @else {
+                            <p class="preview-note preview-note-muted">
+                              {{ 'practicalReview.resultBreakdown.editor.feedbackUnavailable' | t }}
+                            </p>
+                          }
+                          @if (hasContext) {
+                            <generic-disclosure
+                              density="compact"
+                              [title]="'practicalReview.resultBreakdown.editor.context' | t"
+                              [summary]="contextSummary(item)"
+                            >
+                              <div class="preview-context">
+                                @if (item.description; as description) {
+                                  <div class="preview-context-block">
+                                    <h5 class="evidence-title">
+                                      {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
+                                    </h5>
+                                    <p class="guidance-text">{{ description }}</p>
+                                  </div>
+                                }
+                                @if (item.strengths.length > 0) {
+                                  <div class="preview-context-block">
+                                    <h5 class="evidence-title">
+                                      {{ 'practicalReview.criterion.strengths' | t }}
+                                    </h5>
+                                    <ul class="points">
+                                      @for (point of item.strengths; track $index) {
+                                        <li class="guidance-text">{{ point }}</li>
+                                      }
+                                    </ul>
+                                  </div>
+                                }
+                                @if (item.improvements.length > 0) {
+                                  <div class="preview-context-block">
+                                    <h5 class="evidence-title">
+                                      {{ 'practicalReview.criterion.improvements' | t }}
+                                    </h5>
+                                    <ul class="points">
+                                      @for (point of item.improvements; track $index) {
+                                        <li class="guidance-text">{{ point }}</li>
+                                      }
+                                    </ul>
+                                  </div>
+                                }
+                              </div>
+                            </generic-disclosure>
+                          }
+                          <ng-template #studentToggle>
                             <div class="preview-student-toggle">
                               <span class="preview-student-toggle-text">
                                 {{ 'practicalReview.resultBreakdown.editor.studentTitle' | t }}
@@ -498,52 +408,114 @@
                                 <generic-icon name="eye" aria-hidden="true" />
                               </button>
                             </div>
-                          </div>
-                          @if (hasContext) {
-                            <aside
-                              class="preview-context"
-                              [attr.aria-label]="
-                                'practicalReview.resultBreakdown.editor.context' | t
-                              "
-                            >
-                              <span class="preview-context-title">
-                                {{ 'practicalReview.resultBreakdown.editor.context' | t }}
-                              </span>
-                              @if (item.description; as description) {
-                                <div class="preview-context-block">
-                                  <h5 class="evidence-title">
-                                    {{ 'practicalReview.resultBreakdown.whatIsEvaluated' | t }}
-                                  </h5>
-                                  <p class="guidance-text">{{ description }}</p>
-                                </div>
-                              }
-                              @if (item.strengths.length > 0) {
-                                <div class="preview-context-block">
-                                  <h5 class="evidence-title">
-                                    {{ 'practicalReview.criterion.strengths' | t }}
-                                  </h5>
-                                  <ul class="points">
-                                    @for (point of item.strengths; track $index) {
-                                      <li class="guidance-text">{{ point }}</li>
-                                    }
-                                  </ul>
-                                </div>
-                              }
-                              @if (item.improvements.length > 0) {
-                                <div class="preview-context-block">
-                                  <h5 class="evidence-title">
-                                    {{ 'practicalReview.criterion.improvements' | t }}
-                                  </h5>
-                                  <ul class="points">
-                                    @for (point of item.improvements; track $index) {
-                                      <li class="guidance-text">{{ point }}</li>
-                                    }
-                                  </ul>
-                                </div>
-                              }
-                            </aside>
+                          </ng-template>
+                          @if (!hasScoreControl(item.row)) {
+                            <ng-container [ngTemplateOutlet]="studentToggle" />
                           }
                         </div>
+                        @if (hasScoreControl(item.row)) {
+                          <div class="preview-aside">
+                            <div class="preview-figures">
+                              <div class="preview-figure-slider">
+                                <h4 class="preview-strip-label">
+                                  {{ 'practicalReview.resultBreakdown.editor.score' | t }}
+                                </h4>
+                                <app-rubric-weight-slider
+                                  class="preview-bar"
+                                  layout="track"
+                                  size="sm"
+                                  [label]="'practicalReview.resultBreakdown.editor.score' | t"
+                                  [description]="scoreDescription(item)"
+                                  [value]="previewScore(item)"
+                                  [disabled]="anyEditorBusy()"
+                                  [marker]="passingMark(item)?.value ?? null"
+                                  [markerLabel]="passingMark(item)?.label ?? ''"
+                                  [style.--weight-color]="
+                                    previewBelowMinimum(item) ? 'var(--tpi-danger)' : item.color
+                                  "
+                                  (valueChange)="changeScore(item, $event)"
+                                />
+                              </div>
+                              <div class="preview-figure-rows">
+                                <span class="preview-strip-label" aria-hidden="true">
+                                  {{ 'practicalReview.resultBreakdown.editor.exactShort' | t }}
+                                </span>
+                                <generic-input
+                                  class="preview-figure-input"
+                                  type="number"
+                                  inputmode="decimal"
+                                  step="any"
+                                  unit="/ 100"
+                                  labelHidden
+                                  [attr.data-invalid-score-id]="item.id"
+                                  [stepper]="false"
+                                  [label]="'practicalReview.resultBreakdown.editor.scoreExact' | t"
+                                  [value]="rowEdit.scoreText"
+                                  [error]="scoreError(item)"
+                                  [disabled]="anyEditorBusy()"
+                                  [min]="0"
+                                  [max]="100"
+                                  (valueChange)="changeScoreText(item, $event)"
+                                />
+                                <span class="preview-strip-label" aria-hidden="true">
+                                  {{
+                                    'practicalReview.resultBreakdown.editor.contributionShort' | t
+                                  }}
+                                </span>
+                                <generic-input
+                                  class="preview-figure-input"
+                                  type="number"
+                                  inputmode="decimal"
+                                  step="any"
+                                  labelHidden
+                                  [attr.data-invalid-contribution-id]="item.id"
+                                  [stepper]="false"
+                                  [label]="
+                                    'practicalReview.resultBreakdown.editor.contribution' | t
+                                  "
+                                  [unit]="
+                                    ('practicalReview.resultBreakdown.editor.contributionOf' | t) +
+                                    ' ' +
+                                    item.weightText
+                                  "
+                                  [value]="rowEdit.contributionText"
+                                  [error]="contributionError(item)"
+                                  [disabled]="anyEditorBusy() || isRowCapped(item.row, true)"
+                                  [min]="0"
+                                  [max]="item.row.weight ?? undefined"
+                                  (valueChange)="changeContributionText(item, $event)"
+                                />
+                              </div>
+                              @if (previewNumbers(item) !== null && previewBelowMinimum(item)) {
+                                <generic-callout tone="danger" density="compact" [live]="false">
+                                  {{
+                                    (item.row.dimension === 'CORRECTNESS' &&
+                                    item.row.minimum !== null
+                                      ? 'practicalReview.resultBreakdown.editor.correctnessBelowCapHint'
+                                      : 'practicalReview.resultBreakdown.editor.belowMinimum'
+                                    ) | t
+                                  }}
+                                </generic-callout>
+                              }
+                              @if (previewNumbers(item) === null) {
+                                <generic-callout tone="warning" density="compact">
+                                  {{
+                                    'practicalReview.resultBreakdown.editor.range'
+                                      | t: { max: item.weightText ?? '' }
+                                  }}
+                                </generic-callout>
+                              }
+                              @if (isRowCapped(item.row, true)) {
+                                <generic-callout tone="warning" density="compact" [live]="false">
+                                  {{
+                                    'practicalReview.resultBreakdown.editor.cappedDimensionHint' | t
+                                  }}
+                                </generic-callout>
+                              }
+                            </div>
+                            <ng-container [ngTemplateOutlet]="studentToggle" />
+                          </div>
+                        }
                       </section>
                     }
                   }
@@ -736,15 +708,6 @@
                               }}
                             </generic-button>
                           }
-                        }
-                        @if (canCommentCode()) {
-                          <generic-button
-                            variant="link"
-                            size="sm"
-                            (click)="codeCommentRequest.emit(null)"
-                          >
-                            {{ 'practicalReview.resultBreakdown.addCodeComment' | t }}
-                          </generic-button>
                         }
                       </section>
                       @if (shown.strengths.length > 0) {

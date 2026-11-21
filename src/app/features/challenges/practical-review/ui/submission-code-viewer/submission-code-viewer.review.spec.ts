@@ -11,6 +11,8 @@ import {
   CodeReview,
   CodeReviewList,
   CodeReviewView,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   ReviewError,
   StudentCodeReviews,
 } from '../../data-access/code-review.models';
@@ -186,6 +188,80 @@ describe('SubmissionCodeViewerComponent review', () => {
     fixture.componentRef.setInput('changesState', 'ready');
     fixture.componentRef.setInput('filesState', 'ready');
     fixture.componentRef.setInput('languageCode', 'JAVA');
+  });
+
+  describe('published comments of the author', () => {
+    const published = (overrides: Partial<CodeComment> = {}): CodeReviewList => ({
+      draft: null,
+      published: [
+        review('PUBLISHED', [comment('p1', { revision: 3, ...overrides })], '2026-10-19T12:00:00Z'),
+      ],
+    });
+    const actions = (): HTMLElement[] => $$('.thread-actions generic-button');
+
+    it('offers edit and delete only on a standing published comment of the signed-in author', () => {
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      setup(true, published(), 'files');
+      expect(actions()).toHaveLength(2);
+
+      fixture.componentRef.setInput('currentUserId', 'teacher-2');
+      flush();
+      expect(actions()).toHaveLength(0);
+
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      fixture.componentRef.setInput('review', published({ retractedAt: STAMP }));
+      flush();
+      expect(actions()).toHaveLength(0);
+    });
+
+    it('edits through the composer and emits the revision it saw', () => {
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      setup(true, published({ editedAt: STAMP }), 'files');
+      expect(text()).toContain('practicalReview.code.review.edited');
+      const saved: PublishedCommentSave[] = [];
+      component().publishedCommentSave.subscribe(value => saved.push(value));
+
+      actions()[0]?.click();
+      flush();
+      component().setBody('Texto nuevo');
+      component().submitComposer();
+
+      expect(saved).toEqual([
+        {
+          commentId: 'p1',
+          expectedRevision: 3,
+          values: { startLine: 10, endLine: 10, body: 'Texto nuevo', suggestion: 'return total;' },
+        },
+      ]);
+    });
+
+    it('asks before retracting and emits the revision on confirm', () => {
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      setup(true, published(), 'files');
+      const retracted: PublishedCommentRetract[] = [];
+      component().publishedCommentRetract.subscribe(value => retracted.push(value));
+
+      actions()[1]?.click();
+      flush();
+      expect(retracted).toEqual([]);
+      expect(component().pendingRetract()?.commentId).toBe('p1');
+
+      component().cancelRetract();
+      expect(component().pendingRetract()).toBeNull();
+
+      actions()[1]?.click();
+      component().confirmRetract();
+      expect(retracted).toEqual([{ commentId: 'p1', expectedRevision: 3 }]);
+    });
+
+    it('shows a retracted comment muted with a badge and no buttons', () => {
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      setup(true, published({ retractedAt: STAMP }), 'files');
+
+      expect($('.thread.thread-retracted')).not.toBeNull();
+      expect(text()).toContain('practicalReview.code.review.retracted');
+      expect(actions()).toHaveLength(0);
+    });
   });
 
   describe('student mode', () => {

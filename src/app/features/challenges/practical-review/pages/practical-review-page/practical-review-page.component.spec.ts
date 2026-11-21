@@ -2234,6 +2234,48 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
+    it('keeps a 409 on a published comment as an inline conflict and reads the list again', async () => {
+      await openTeacherCode([round(null)]);
+      http
+        .match(REVIEWER_CARD)
+        .forEach(req => req.flush(null, { status: 500, statusText: 'Server Error' }));
+
+      fixture.componentInstance.savePublishedComment({
+        commentId: 'c1',
+        expectedRevision: 2,
+        values: { startLine: 1, endLine: 1, body: 'Otro texto', suggestion: null },
+      });
+      http
+        .expectOne(req => req.method === 'PATCH' && req.url === `${REVIEWS}/published/comments/c1`)
+        .flush({}, { status: 409, statusText: 'Conflict' });
+      await tick();
+
+      expect(fixture.componentInstance.reviewError()).toEqual({
+        action: 'editPublished',
+        kind: 'conflict',
+        fields: [],
+      });
+      expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('retracts a published comment and reads the review again', async () => {
+      await openTeacherCode([round(null)]);
+      http
+        .match(REVIEWER_CARD)
+        .forEach(req => req.flush(null, { status: 500, statusText: 'Server Error' }));
+
+      fixture.componentInstance.retractPublishedComment({ commentId: 'c1', expectedRevision: 0 });
+      http
+        .expectOne(`${REVIEWS}/published/comments/c1?expected_revision=0`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await tick();
+
+      http.expectOne(REVIEWS).flush({ published: [round(null)], draft: null });
+      http.match(GRADES).forEach(req => req.flush(gradesBody()));
+      await tick();
+      expect(fixture.componentInstance.reviewError()).toBeNull();
+    });
+
     it('reads the code review for the teacher once the code is open', async () => {
       await openTeacher();
       await answerDelivery();
@@ -3743,6 +3785,25 @@ describe('PracticalReviewPageComponent', () => {
       expect(host.querySelector('app-counted-attempt-card')).toBeNull();
       await drain();
     });
+
+    it.each([
+      [27162, '7:32', 'attemptResult.attempt.kpi.unitHours'],
+      [1932, '32', 'attemptResult.attempt.kpi.unitMinutes'],
+    ])(
+      'shows a %i s duration as h:mm, or as minutes under an hour, with the seconds under it',
+      async (seconds, value, unit) => {
+        await open();
+        http.expectOne(REVIEW('a1')).flush(review({ resolution_duration_seconds: seconds }));
+        await tick();
+        const time = fixture.componentInstance.summaryKpis().find(kpi => kpi.key === 'time');
+        expect(time).toMatchObject({
+          value,
+          of: unit,
+          hint: 'attemptResult.attempt.kpi.seconds',
+        });
+        await drain();
+      },
+    );
 
     it('takes the attempts left from the node rather than from the course progress', async () => {
       await open();

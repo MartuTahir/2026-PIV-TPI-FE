@@ -334,27 +334,48 @@
 
 .criterion-preview {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 17.5rem);
+  align-items: start;
+  gap: var(--space-4);
 }
 
-/* Two shared rows (label, control) so every figure lines up whatever the height of its control. */
-.preview-strip {
+.criterion-preview:not(:has(.preview-figures)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.preview-text {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) 7.5rem auto auto auto;
-  grid-template-rows: auto auto;
-  align-items: start;
-  gap: var(--space-1) var(--space-4);
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.preview-figures {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
 }
 
-.preview-strip-cell {
+.preview-figure-slider {
   display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.preview-figure-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.preview-figure-input {
+  justify-self: end;
+  width: 9rem;
+  max-width: 100%;
 }
 
 .preview-strip-label {
@@ -364,47 +385,10 @@
   font-weight: 600;
 }
 
-/* Centres what is not an input (bar, arrow, weight, badge) against the height of the inputs. */
-.preview-strip-track,
-.preview-strip-arrow,
-.preview-strip-status {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-
-.preview-strip-track > * {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.preview-strip-arrow {
-  color: var(--tpi-text-secondary);
-}
-
-@media (width <= 640px) {
-  .preview-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .preview-strip-cell:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .preview-strip-arrow-cell {
-    display: none;
-  }
-}
-
-.preview-body {
+.preview-aside {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-  align-items: stretch;
-  gap: var(--space-3) var(--space-5);
-}
-
-.preview-body-solo {
-  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .preview-student-toggle {
@@ -427,18 +411,6 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.preview-context-title {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .preview-context-block {
@@ -451,7 +423,7 @@
 }
 
 @media (width <= 768px) {
-  .preview-body {
+  .criterion-preview {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -465,19 +437,6 @@
 
 .criterion-preview p {
   margin: 0;
-}
-
-/* One block per value: heading on top, control at full width, so every block starts on the same edge. */
-.preview-field {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.preview-field > generic-textarea {
-  display: block;
-  min-height: 0;
 }
 
 .preview-heading {
@@ -531,18 +490,6 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 600;
-}
-
-/* The box and the weight it is out of, written like the Peso column. */
-.preview-contribution {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  gap: var(--space-2);
-}
-
-.preview-contribution-input {
-  width: 9rem;
 }
 
 .preview-of {
