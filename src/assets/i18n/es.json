@@ -40114,7 +40114,7 @@
     },
     "period": {
       "title": "Período de actividad",
-      "description": "Sin fechas: todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "description": "Las fechas incluyen ambos días y se aplican en UTC.",
       "granularity": "Agrupar evolución por",
       "day": "Día",
       "week": "Semana",
@@ -40158,6 +40158,7 @@
       "available": "Disponibles",
       "noRecords": "Sin cuenta de créditos",
       "noRecordsValue": "—",
+      "inactive": "Inactivo",
       "noStudents": "Cuando haya alumnos activos en el curso, vas a ver acá sus créditos.",
       "status": {
         "overspent": "Gastó más de lo asignado"
@@ -40189,6 +40190,7 @@
       "movementsTab": "Movimientos"
     },
     "activity": {
+      "emptyPeriod": "No hay movimientos en este período",
       "show": "Ver",
       "movements": "Movimientos de créditos",
       "reservations": "Reservas de créditos",
@@ -40257,7 +40259,10 @@
       "moreSelected": "y {{ count }} más",
       "remove": "Quitar a {{ name }}",
       "incrementHint": "Se suma la misma cantidad a lo que ya tiene cada alumno elegido. Elegir a todos incluye a todo el curso, sin importar la búsqueda o la página.",
-      "confirmIncrement": "{{ count }} alumno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
+      "searchAllSelected": "Ya elegiste a todos los alumnos activos. Quitá la selección para buscar.",
+      "confirmAll": "Todos los alumnos activos ({{ count }})",
+      "confirmMore": "{{ names }} y {{ count }} más",
+      "confirmIncrement": "{{ recipients }}. {{ count }} × {{ credits }} créditos = {{ total }} créditos. Se registrará el motivo «{{ reason }}».",
       "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
       "retryOperation": "Revisar y reintentar la misma recarga",
       "unit": "créditos",
@@ -40271,7 +40276,7 @@
     },
     "refresh": "Actualizar datos",
     "pool": {
-      "title": "Créditos del curso",
+      "title": "Distribución de créditos",
       "total": "Total",
       "distributable": "Disponible",
       "unconfigured": "Pedile a un administrador que le asigne créditos al curso para poder repartirlos.",
@@ -40295,7 +40300,7 @@
   },
   "myAiCredits": {
     "title": "Mis créditos de IA",
-    "description": "Los créditos que tenés para usar el Tutor y el Agente de código en este curso.",
+    "description": "Los créditos del curso se usan en el Tutor, el Agente de código y Mi cuaderno. El asistente flotante del curso no usa créditos.",
     "balanceTitle": "Tus créditos",
     "available": "Tenés",
     "allocated": "Recibiste",

@@ -86,8 +86,11 @@ describe('CourseCreditAdministrationComponent', () => {
     page.toggleAll(true);
     expect(page.recipients()).toEqual(['a', 'b']);
     expect(page.allSelected()).toBe(true);
-    // Everyone chosen: the search and its matches are gone.
     expect(page.query()).toBe('');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Quitá la selección para buscar.',
+    );
     page.clearSelection();
     page.review();
     expect(page.recipientError()).toContain('al menos un alumno');
@@ -273,6 +276,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = draft();
     page.toggleAll(true);
     page.review();
+    expect(page.confirmation()).toContain('Todos los alumnos activos (2)');
     expect(page.confirmation()).toContain('100.000');
     expect(page.confirmation()).toContain('Authorized top-up');
     page.save();
@@ -299,7 +303,8 @@ describe('CourseCreditAdministrationComponent', () => {
     });
     await create();
     const page = fixture.componentInstance;
-    expect(page.confirmation()).toContain('Motivo: Ajuste');
+    expect(page.confirmation()).toContain('Ana');
+    expect(page.confirmation()).toContain('Ajuste');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Revisar y reintentar la misma recarga',
     );

@@ -40114,7 +40114,7 @@
     },
     "period": {
       "title": "Activity period",
-      "description": "Without dates: the whole history. Dates include both days and use UTC.",
+      "description": "Both dates are inclusive and use UTC.",
       "granularity": "Group evolution by",
       "day": "Day",
       "week": "Week",
@@ -40158,6 +40158,7 @@
       "available": "Available",
       "noRecords": "No credit account",
       "noRecordsValue": "—",
+      "inactive": "Inactive",
       "noStudents": "Once the course has active students, you will see their credits here.",
       "status": {
         "overspent": "Spent more than allocated"
@@ -40189,6 +40190,7 @@
       "movementsTab": "Movements"
     },
     "activity": {
+      "emptyPeriod": "No movements in this period",
       "show": "Show",
       "movements": "Credit movements",
       "reservations": "Credit reservations",
@@ -40257,7 +40259,10 @@
       "moreSelected": "and {{ count }} more",
       "remove": "Remove {{ name }}",
       "incrementHint": "The same amount is added to what each chosen student already has. Choosing everyone includes the whole course, regardless of the search or the page.",
-      "confirmIncrement": "{{ count }} student(s) × {{ credits }} credits = {{ total }} credits. Reason: {{ reason }}",
+      "searchAllSelected": "All active students are selected. Clear the selection to search.",
+      "confirmAll": "All active students ({{ count }})",
+      "confirmMore": "{{ names }} and {{ count }} more",
+      "confirmIncrement": "{{ recipients }}. {{ count }} × {{ credits }} credits = {{ total }} credits. The reason will be recorded as ‘{{ reason }}’.",
       "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
       "retryOperation": "Review and retry the same top-up",
       "unit": "credits",
@@ -40271,7 +40276,7 @@
     },
     "refresh": "Refresh data",
     "pool": {
-      "title": "Course credits",
+      "title": "Credit distribution",
       "total": "Total",
       "distributable": "Available",
       "unconfigured": "Ask an administrator to assign credits to the course so you can give them out.",
@@ -40295,7 +40300,7 @@
   },
   "myAiCredits": {
     "title": "My AI credits",
-    "description": "The credits you have to use the Tutor and the Code agent in this course.",
+    "description": "Course credits apply to the Tutor, the Code agent, and My notebook. The floating course assistant does not use credits.",
     "balanceTitle": "Your credits",
     "available": "You have",
     "allocated": "You received",

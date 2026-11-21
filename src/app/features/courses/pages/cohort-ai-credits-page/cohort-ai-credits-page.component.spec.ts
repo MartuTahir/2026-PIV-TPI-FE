@@ -222,7 +222,7 @@ describe('CohortAiCreditsPageComponent', () => {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(6);
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
     expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);
@@ -662,6 +662,40 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(roster.reload).not.toHaveBeenCalled();
     expect(page.allLoaded()).toBe(true);
   });
+  it('retries an unavailable student table on the next poll even with an unchanged summary', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    const page = fixture.componentInstance;
+    expect(page.allLoaded()).toBe(false);
+
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush(students);
+    await settle();
+
+    expect(page.allLoaded()).toBe(true);
+    expect(text()).toContain('Ana Pérez');
+  });
+
+  it('labels an inactive roster member whose credit figures are unavailable', async () => {
+    const current = roster.value();
+    if (!current) throw new Error('Missing test roster');
+    roster.value.set({
+      ...current,
+      students: current.students.map(member =>
+        member.userId === 'student-without-records' ? { ...member, status: 'WITHDRAWN' } : member,
+      ),
+    });
+    await load();
+    const labels = (fixture.nativeElement as HTMLElement).querySelectorAll('.student-status');
+    expect(labels).toHaveLength(1);
+    expect(labels[0].textContent?.trim()).toBe('Inactivo');
+    expect(labels[0].closest('td')?.textContent).toContain('Bruno Díaz');
+  });
+
   it('reads the student pages again only when the course balance changed', async () => {
     await load();
     const page = fixture.componentInstance;
@@ -735,7 +769,13 @@ describe('CohortAiCreditsPageComponent', () => {
       ];
       await load();
       const figures = header();
-      for (const label of ['Créditos del curso', 'Total', 'Repartido', 'En Mercado', 'Disponible'])
+      for (const label of [
+        'Distribución de créditos',
+        'Total',
+        'Repartido',
+        'En Mercado',
+        'Disponible',
+      ])
         expect(figures).toContain(label);
       // En Mercado = 14 × 50 000 + 9 000 over every page; Disponible is distributable_credits as sent.
       expect(figures).toContain('709.000');

@@ -54,7 +54,6 @@ import {
   isValidCreditReason,
 } from '../../data-access/course-credit-commands.service';
 
-/** Matches listed at once while searching a recipient; typing more narrows them. */
 /** Chosen students shown by name; the rest are counted. */
 const MAX_CHIPS = 12;
 
@@ -293,9 +292,20 @@ export class CourseCreditAdministrationComponent {
   readonly confirmation = computed(() => {
     const command = this.pending() ?? this.reviewed() ?? this.currentCommand();
     if (!command || !isValidCreditAllocation(command.credits)) return '';
+    const count = command.studentIds.length;
+    const names = command.studentIds
+      .map(id => this.names().get(id))
+      .filter(name => name !== undefined)
+      .slice(0, MAX_CHIPS);
+    const listed = new Intl.ListFormat(this.i18n.locale()).format(names);
+    const recipients =
+      count === this.studentIds().length && command.studentIds.every(id => this.names().has(id))
+        ? this.t('confirmAll', { count })
+        : this.confirmNames(listed, count, names.length);
     return this.t('confirmIncrement', {
+      recipients,
       credits: formatCreditDecimal(command.credits, this.i18n.locale()),
-      count: command.studentIds.length,
+      count,
       total: formatCreditDecimal(
         (BigInt(command.credits) * BigInt(command.studentIds.length)).toString(),
         this.i18n.locale(),
@@ -303,6 +313,13 @@ export class CourseCreditAdministrationComponent {
       reason: command.reason,
     });
   });
+  private confirmNames(listed: string, total: number, named: number): string {
+    if (named === 0) return this.t('selectedCount', { count: total });
+    return named === total
+      ? listed
+      : this.t('confirmMore', { names: listed, count: total - named });
+  }
+
   retry(): void {
     const command = this.pending();
     if (!command || !this.ready()) return;
