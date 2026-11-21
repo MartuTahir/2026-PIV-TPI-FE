@@ -7518,12 +7518,12 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Leer",
+          "label": "Lectura",
           "description": "Consultar tus cursos, cuestionarios y rúbricas."
         },
         "agent.draft": {
-          "label": "Preparar borradores",
-          "description": "Crear y editar borradores. Nada se publica sin que lo revises."
+          "label": "Escritura",
+          "description": "Crear borradores ocultos. Nada se publica ni se edita sin que lo revises."
         }
       },
       "dialog": {

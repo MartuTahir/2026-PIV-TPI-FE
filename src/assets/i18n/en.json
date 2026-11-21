@@ -7518,12 +7518,12 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Read",
+          "label": "Read access",
           "description": "Look up your courses, quizzes and rubrics."
         },
         "agent.draft": {
-          "label": "Prepare drafts",
-          "description": "Create and edit drafts. Nothing is published without your review."
+          "label": "Write access",
+          "description": "Create hidden drafts. Nothing is published or edited without your review."
         }
       },
       "dialog": {

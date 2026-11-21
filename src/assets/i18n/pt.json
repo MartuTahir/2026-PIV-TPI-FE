@@ -7518,12 +7518,12 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Ler",
+          "label": "Leitura",
           "description": "Consultar seus cursos, questionários e rubricas."
         },
         "agent.draft": {
-          "label": "Preparar rascunhos",
-          "description": "Criar e editar rascunhos. Nada é publicado sem a sua revisão."
+          "label": "Escrita",
+          "description": "Criar rascunhos ocultos. Nada é publicado nem editado sem a sua revisão."
         }
       },
       "dialog": {
