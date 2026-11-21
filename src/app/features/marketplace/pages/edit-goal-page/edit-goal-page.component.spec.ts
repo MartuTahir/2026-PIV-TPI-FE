@@ -98,7 +98,8 @@ describe('EditGoalPageComponent', () => {
     minContribution: 10,
     maxPerStudent: 100,
     onFailure: 'REFUND',
-    closesAt: '2026-11-20T12:00:00Z',
+    // Relative to now: the form refuses a closing time in the past, so a fixed date expires.
+    closesAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     hasContributions: true,
   };
 

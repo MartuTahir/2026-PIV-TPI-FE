@@ -207,6 +207,10 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     const fieldset = (): Element => host().querySelector('fieldset[aria-describedby~="type-sum"]')!;
 
     expect(fieldset().getAttribute('aria-describedby')).toBe('type-hint type-sum');
+    // The hint it points to lives in the same header row as «Agregar tipo» and «Repartir».
+    const hint = fieldset().querySelector('#type-hint');
+    expect(hint).not.toBeNull();
+    expect(hint!.closest('.head')?.querySelector('.actions')).not.toBeNull();
 
     fixture.componentRef.setInput('errors', { totalQuestions: 'Pedí entre 1 y 30 preguntas.' });
     fixture.detectChanges();

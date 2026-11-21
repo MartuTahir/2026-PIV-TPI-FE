@@ -624,6 +624,7 @@ describe('StudentProgressPageComponent', () => {
     );
     expect(timeline).not.toBeNull();
     expect(timeline?.textContent).toContain('Tu XP por semana');
-    expect(timeline?.querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    // With the filters on, the timeline draws its own bar chart (and a table), not the generic chart.
+    expect(timeline?.querySelector('.xp-figma-chart')).not.toBeNull();
   });
 });

@@ -267,7 +267,7 @@ describe('cohort-xp-filter', () => {
       expect(points[0].label.toLowerCase()).toContain('ene');
     });
 
-    it('filters out ghost months with zero XP from cross-month ISO weeks', () => {
+    it('keeps a month with zero XP that comes from a cross-month ISO week', () => {
       // GIVEN: 2026-W44 (starts in October, ends Nov 1). Roadmap returns W44 with 0 XP for Nov query.
       const timeline: RoadmapXpTimeline = {
         courseId: 'c1',
@@ -285,13 +285,15 @@ describe('cohort-xp-filter', () => {
       // WHEN
       const points = transformTimelineForPeriod(timeline, 'month', 'es-AR');
 
-      // THEN: October with 0 XP is excluded, only November (W45) is returned
-      expect(points.length).toBe(1);
-      expect(points[0].xp).toBe(1200);
-      expect(points[0].label.toLowerCase()).toContain('nov');
+      // THEN: zero XP is data, so October is kept (32fb1649b2) next to November (W45)
+      expect(points.length).toBe(2);
+      expect(points[0].xp).toBe(0);
+      expect(points[0].label.toLowerCase()).toContain('oct');
+      expect(points[1].xp).toBe(1200);
+      expect(points[1].label.toLowerCase()).toContain('nov');
     });
 
-    it('aggregates points into monthly progression when year is selected', () => {
+    it('aggregates points by year when year is selected', () => {
       // GIVEN
       const timeline: RoadmapXpTimeline = {
         courseId: 'c1',
@@ -310,12 +312,8 @@ describe('cohort-xp-filter', () => {
       // WHEN
       const points = transformTimelineForPeriod(timeline, 'year', 'es-AR');
 
-      // THEN: aggregated by month (Jan and Feb)
-      expect(points.length).toBe(2);
-      expect(points[0].xp).toBe(1500);
-      expect(points[0].label.toLowerCase()).toContain('ene');
-      expect(points[1].xp).toBe(2500);
-      expect(points[1].label.toLowerCase()).toContain('feb');
+      // THEN: one point for the whole year (e4d6415e59 aggregates by year, not by month)
+      expect(points).toEqual([{ label: '2026', xp: 4000 }]);
     });
   });
 });

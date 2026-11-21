@@ -98,6 +98,7 @@ export class ChallengeBasicsCardComponent {
     if (this.typeError()) {
       const items = this.typeItems();
       const target = items.find(item => item.selected()) ?? items[0];
+      // TODO ui-kit#575: GenericListItem should expose focus(); this reads its inner markup.
       target?.element.nativeElement.querySelector<HTMLElement>('[role="radio"], button')?.focus();
     }
   }

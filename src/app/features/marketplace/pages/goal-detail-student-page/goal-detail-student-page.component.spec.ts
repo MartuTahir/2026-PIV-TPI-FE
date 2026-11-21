@@ -167,7 +167,8 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('400 / 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(native().querySelector('app-countdown')).not.toBeNull();
+    // The time left lives in the clock card, drawn by the auction time component.
+    expect(native().querySelector('.clock-card app-auction-time')).not.toBeNull();
   });
 
   it('lists the contribution rules of a free goal', () => {

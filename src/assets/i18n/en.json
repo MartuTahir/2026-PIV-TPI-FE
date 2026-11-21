@@ -8015,7 +8015,7 @@
       "panel": {
         "title": "Add questions",
         "subtitle": "Pick as many as you want and add them to the challenge together.",
-        "close": "Close the questions panel",
+        "back": "Back to questions",
         "tabsLabel": "How to add questions",
         "picked": "Picked ({{ count }})",
         "pickedNone": "None yet",
@@ -8034,7 +8034,7 @@
         "type": "Question type",
         "typesHint": "{{ count }} types: {{ some }} and more.",
         "writeHint": "It joins the list and the form is cleared.",
-        "written": "Added to the picked ones. The form is clear for the next one.",
+        "written": "Added to the challenge. The form is clear for the next one.",
         "addQuestion": "Add this question",
         "selectAll": "Select all",
         "bankTotal": "{{ count }} questions in the bank",
@@ -12642,8 +12642,6 @@
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
-      "historyLink": "See your requests in the generator",
-      "historyLinkNewTab": "(opens in a new tab)",
       "errors": {
         "nothing": "The generator could not write any question from that material. Try other material or review the request in the generator.",
         "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
@@ -12865,6 +12863,7 @@
         "edit": "Edit",
         "RANDOM": "Random",
         "EASY": "Easy",
+        "MEDIUM": "Medium",
         "HARD": "Hard",
         "CUSTOM": "Custom"
       },
@@ -28473,29 +28472,21 @@
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
-        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "The student picks one option. If it is right, they earn the question's score."
       },
       "WEIGHTED": {
-        "label": "Weights per option",
+        "label": "Several correct",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest; «Split» shares them evenly again.",
-        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Each option is worth a percentage. The correct ones must add up to 100 %; the wrong ones can subtract."
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Scores only if the student ticks exactly all the correct ones. A wrong one cancels the question."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract points if answered wrong",
         "rule": "Each correct option ticked earns its share. A wrong one cancels the question."
       }
     },
@@ -28585,8 +28576,8 @@
     "markCorrectShort": "Mark correct",
     "kind": {
       "SINGLE": "One correct answer",
-      "MULTIPLE": "Several correct",
-      "WEIGHTED": "Score per option"
+      "MULTIPLE": "Several correct (previous mode)",
+      "WEIGHTED": "Several correct"
     },
     "partialLabel": "Give a partial score for each right answer",
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
@@ -32260,6 +32251,51 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "countFilteredOne": "{{ n }} question with these filters",
     "countFilteredMany": "{{ n }} questions with these filters",
+    "bulk": {
+      "region": "Actions on the selected questions",
+      "countOne": "1 selected",
+      "countMany": "{{ n }} selected",
+      "clear": "Clear selection",
+      "selectMatching": "Select the {{ n }} that match the filter",
+      "selectWhole": "Select the {{ n }} in the bank",
+      "capNotice": "The first {{ max }} of {{ total }} were selected. Do the rest in another batch.",
+      "actions": "Actions",
+      "addToCategory": "Add to category",
+      "removeFromCategory": "Remove from category",
+      "delete": "Delete",
+      "progress": "{{ done }} of {{ total }}",
+      "selectAllRows": "Select all the questions of this page",
+      "selectRow": "Select: {{ statement }}",
+      "drawer": {
+        "label": "Category",
+        "search": "Search for a category",
+        "listLabel": "Categories",
+        "empty": "No category matches",
+        "have": "{{ n }} have it",
+        "add": "Add",
+        "remove": "Remove",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "deleteTitle": "Delete the selected questions",
+      "deleteMessage": "The selected questions ({{ n }}) will be deleted from the bank.",
+      "deleteUsedNote": "{{ used }} of them are in use: the quizzes that already use them keep their copy.",
+      "deleteConfirm": "Delete",
+      "doneAdd": "Added to \"{{ category }}\": {{ ok }}.",
+      "doneRemove": "Removed from \"{{ category }}\": {{ ok }}.",
+      "doneDelete": "Deleted: {{ ok }}.",
+      "failedTitle": "{{ ok }} done, {{ failed }} failed",
+      "failedHint": "They stay selected so you can try again.",
+      "failedReason": "{{ n }} · {{ reason }}",
+      "dismiss": "Dismiss notice",
+      "matchingFailed": "The full list could not be loaded. Try again.",
+      "reason": {
+        "gone": "no longer exist or are not yours",
+        "copy": "are copies of a quiz",
+        "limit": "exceed the limit of {{ max }} categories per question",
+        "generic": "an unexpected error happened"
+      }
+    },
     "createdNotice": {
       "message": "The question was created in {{ where }}, but the current filters hide it.",
       "show": "Show",

@@ -1,24 +1,27 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
   input,
   model,
   output,
+  viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericDisclosure,
-  GenericDrawer,
   GenericIcon,
   GenericIconButton,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** The three ways to add questions in the panel. */
@@ -42,27 +45,34 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
   selector: 'app-quiz-add-panel',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericDisclosure,
-    GenericDrawer,
     GenericIcon,
     GenericIconButton,
     GenericTabs,
-    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './quiz-add-panel.component.css',
   template: `
-    <generic-drawer
-      side="right"
-      size="lg"
-      [open]="open()"
-      [dismissable]="!adding()"
-      [title]="'myQuiz.wizard.panel.title' | t"
-      [subtitle]="'myQuiz.wizard.panel.subtitle' | t"
-      [closeLabel]="'myQuiz.wizard.panel.close' | t"
-      (closed)="closed.emit()"
-    >
+    <section class="add-screen" aria-labelledby="add-screen-title">
+      <header class="add-head">
+        <button
+          #back
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="add-back"
+          [disabled]="adding()"
+          (click)="closed.emit()"
+        >
+          <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+          {{ 'myQuiz.wizard.panel.back' | t }}
+        </button>
+        <h2 id="add-screen-title">{{ 'myQuiz.wizard.panel.title' | t }}</h2>
+        <p class="add-subtitle">{{ 'myQuiz.wizard.panel.subtitle' | t }}</p>
+      </header>
       <div class="add-panel">
         <generic-tabs
           #strip
@@ -72,39 +82,42 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
           [activeId]="tab()"
           (tabChange)="selectTab($event.id)"
         />
-        <generic-disclosure
-          class="picked"
-          density="compact"
-          [title]="'myQuiz.wizard.panel.picked' | t: { count: picked().length }"
-          [summary]="'myQuiz.wizard.panel.view' | t"
-        >
-          @if (picked().length === 0) {
-            <p class="none">{{ 'myQuiz.wizard.panel.pickedNone' | t }}</p>
-          } @else {
-            <ul class="picked-list">
-              @for (line of picked(); track line.key) {
-                <li class="picked-row">
-                  <span class="picked-statement">{{ line.statement }}</span>
-                  <span class="picked-origin">
-                    {{ 'myQuiz.wizard.panel.origin.' + line.origin | t }}
-                  </span>
-                  <button
-                    genericIconButton
-                    type="button"
-                    size="sm"
-                    [disabled]="adding()"
-                    [attr.aria-label]="
-                      'myQuiz.wizard.panel.removePicked' | t: { statement: line.statement }
-                    "
-                    (click)="remove.emit(line.key)"
-                  >
-                    <generic-icon name="close" [size]="14" />
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </generic-disclosure>
+        <!-- The list of picked questions belongs to the bank: it is what the ticks there add up to. -->
+        @if (tab() === 'bank') {
+          <generic-disclosure
+            class="picked"
+            density="compact"
+            [title]="'myQuiz.wizard.panel.picked' | t: { count: picked().length }"
+            [summary]="'myQuiz.wizard.panel.view' | t"
+          >
+            @if (picked().length === 0) {
+              <p class="none">{{ 'myQuiz.wizard.panel.pickedNone' | t }}</p>
+            } @else {
+              <ul class="picked-list">
+                @for (line of picked(); track line.key) {
+                  <li class="picked-row">
+                    <span class="picked-statement">{{ line.statement }}</span>
+                    <span class="picked-origin">
+                      {{ 'myQuiz.wizard.panel.origin.' + line.origin | t }}
+                    </span>
+                    <button
+                      genericIconButton
+                      type="button"
+                      size="sm"
+                      [disabled]="adding()"
+                      [attr.aria-label]="
+                        'myQuiz.wizard.panel.removePicked' | t: { statement: line.statement }
+                      "
+                      (click)="remove.emit(line.key)"
+                    >
+                      <generic-icon name="close" [size]="14" />
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </generic-disclosure>
+        }
         <!-- Hidden, not removed: what is written or ticked in a tab stays while another one is open. -->
         <div
           role="tabpanel"
@@ -133,33 +146,44 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
           </div>
         }
       </div>
-      <div footer class="add-foot">
+      <footer class="add-foot">
         <generic-button variant="quiet" [disabled]="adding()" (click)="closed.emit()">
           {{ 'myQuiz.wizard.panel.cancel' | t }}
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="picked().length === 0 || adding()"
+          [disabled]="count() === 0 || adding()"
           (click)="confirm.emit()"
         >
-          {{ 'myQuiz.wizard.panel.confirm' | t: { count: picked().length } }}
+          {{ 'myQuiz.wizard.panel.confirm' | t: { count: count() } }}
         </generic-button>
-      </div>
-    </generic-drawer>
+      </footer>
+    </section>
   `,
 })
 export class QuizAddPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly back = viewChild.required<ElementRef<HTMLElement>>('back');
+  /** What had the focus when the subscreen opened (the «Agregar preguntas» button): it gets it back. */
+  private readonly trigger = document.activeElement as HTMLElement | null;
 
-  readonly open = input(false);
+  constructor() {
+    afterNextRender(() => this.back().nativeElement.focus());
+    inject(DestroyRef).onDestroy(() => queueMicrotask(() => this.trigger?.focus()));
+  }
+
   readonly tab = model<AddPanelTab>('write');
   /** Whether the course lets this challenge ask the AI for questions: without it, no IA tab. */
   readonly aiAvailable = input(false);
   readonly picked = input<readonly PickedLine[]>([]);
+  /** The written questions of this opening, already added or still in the form: all of them count. */
+  readonly written = input(0);
   /** The picked questions are being added: nothing else can be done meanwhile. */
   readonly adding = input(false);
+  /** What «Añadir al desafío» counts: the picks plus the written questions. */
+  protected readonly count = computed(() => this.picked().length + this.written());
 
-  /** The X, Esc, the backdrop or «Cancelar». */
+  /** The way back at the top left, or «Cancelar». */
   readonly closed = output<void>();
   /** «Añadir al desafío». */
   readonly confirm = output<void>();
