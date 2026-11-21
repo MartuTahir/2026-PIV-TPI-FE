@@ -1028,6 +1028,21 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'ai-consumption/notebook',
+        title: titleOf('courses.routes.notebookSettings.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-notebook-page/cohort-ai-notebook-page.component').then(
+            m => m.CohortAiNotebookPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.notebookSettings.title',
+          description: 'courses.routes.notebookSettings.description',
+          section: 'notebook',
+        },
+      },
+      {
         path: 'ai-consumption/calibration',
         title: titleOf('courses.nav.aiConsumption'),
         canActivate: [cohortProfessorGuard],

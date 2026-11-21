@@ -15145,7 +15145,7 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Agente do curso",
+        "agent": "Assistente do caderno",
         "personalizedChallenge": "Desafios personalizados",
         "evaluator": "Avaliador",
         "rag": "RAG",
@@ -17810,9 +17810,9 @@
           "description": "Gera rascunhos de perguntas teóricas com o material do curso. É configurado apenas para toda a organização."
         },
         "AGENT": {
-          "name": "Agente do curso",
-          "description": "Chat do aluno com o material do curso.",
-          "unassigned": "Sem modelo atribuído: o agente do curso está desligado"
+          "name": "Assistente do caderno",
+          "description": "Responde no caderno e no chat do aluno, com o material do curso.",
+          "unassigned": "Sem modelo atribuído: o assistente do caderno está desligado"
         },
         "CODE_AGENT": {
           "name": "Agente de código",
@@ -17841,7 +17841,7 @@
         "configure": "Configurar",
         "removeAgent": "Remover modelo",
         "removeAgentTitle": "Remover modelo do agente",
-        "removeAgentBody": "O agente do curso ficará desligado até receber um modelo.",
+        "removeAgentBody": "O assistente do caderno ficará desligado até receber um modelo.",
         "noModelAssigned": "Nenhum modelo atribuído",
         "noBackupAssigned": "Sem backup",
         "principal": "Principal",
@@ -18047,7 +18047,7 @@
           "candidateSaved": "Candidato salvo",
           "candidateBody": "Calibre-o para que comece a avaliar.",
           "coursePendingBody": "Fica pendente da calibração do curso.",
-          "agentRemoved": "O agente do curso ficou sem modelo e desligado.",
+          "agentRemoved": "O assistente do caderno ficou sem modelo e desligado.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} retorna às configurações da organização",
           "courseConfigurationFailed": "Não foi possível configurar o modelo neste curso. Verifique se as credenciais ainda são válidas.",
@@ -18318,7 +18318,8 @@
         "tabs": {
           "label": "Seções da função",
           "settings": "Configuração",
-          "history": "Histórico"
+          "history": "Histórico",
+          "notebook": "Caderno"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",
@@ -18430,6 +18431,106 @@
           "clear": "Limpar seleção"
         },
         "customizeOne": "Personalizar"
+      },
+      "notebookSettings": {
+        "loadError": "Não foi possível carregar a configuração do caderno.",
+        "saveError": "Não foi possível salvar a configuração do caderno.",
+        "saved": "Configuração do caderno salva.",
+        "discard": "Descartar",
+        "unknownCourse": "Curso sem nome",
+        "scope": "Estes valores valem em todos os cursos. Cursos com valores próprios: {{ count }}.",
+        "customizedTitle": "Cursos com valores próprios",
+        "lastDay": "Último dia",
+        "monthDay": "Dia {{ day }}",
+        "weekDays": {
+          "1": "Segunda-feira",
+          "2": "Terça-feira",
+          "3": "Quarta-feira",
+          "4": "Quinta-feira",
+          "5": "Sexta-feira",
+          "6": "Sábado",
+          "7": "Domingo"
+        },
+        "period": {
+          "daily": "Todo dia",
+          "weekly": "Toda semana",
+          "monthly": "Todo mês"
+        },
+        "perPeriod": {
+          "daily": "por dia",
+          "weekly": "por semana",
+          "monthly": "por mês"
+        },
+        "resetText": {
+          "daily": "Todos os dias às {{ time }}",
+          "weekly": "Toda {{ day }} às {{ time }}",
+          "monthly": "O dia {{ day }} de cada mês às {{ time }}",
+          "monthlyLast": "O último dia de cada mês às {{ time }}"
+        },
+        "general": {
+          "title": "Geral",
+          "enabled": "Caderno disponível",
+          "enabledHint": "Os alunos veem \"Meu caderno\" nos seus cursos.",
+          "studentKey": "Chave própria do aluno",
+          "studentKeyHint": "Pode usar a sua própria chave em vez da do curso."
+        },
+        "questions": {
+          "title": "Perguntas",
+          "period": "Reinicia",
+          "when": "Dia e hora",
+          "zone": "Horário de Córdoba (UTC−3).",
+          "weekDay": "Dia da semana",
+          "monthDay": "Dia do mês",
+          "hour": "Hora",
+          "minute": "Minutos",
+          "time": "Hora do reinício",
+          "limit": "Perguntas por aluno",
+          "at": "às",
+          "hs": "h"
+        },
+        "files": {
+          "title": "Arquivos",
+          "count": "Arquivos por aluno",
+          "size": "Tamanho máximo de cada arquivo",
+          "unit": "arquivos"
+        },
+        "credits": {
+          "title": "Créditos",
+          "price": "Preço por pergunta",
+          "priceHint": "É descontado do saldo do aluno quando ele recebe a resposta. Se a resposta falhar, não é cobrado. Só vale nos cursos que usam créditos. 0 é grátis.",
+          "unit": "créditos"
+        },
+        "teacher": {
+          "title": "Limites para os professores",
+          "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB",
+          "help": "Cada professor pode mudar os valores acima no seu curso, mas não aumentá-los além destes.",
+          "questions": {
+            "daily": "Perguntas por dia",
+            "weekly": "Perguntas por semana",
+            "monthly": "Perguntas por mês"
+          },
+          "files": "Arquivos por aluno, no máximo",
+          "size": "Tamanho de cada arquivo, no máximo",
+          "technical": "Até {{ mb }} MB: o servidor não aceita arquivos maiores."
+        },
+        "preview": {
+          "title": "Assim o aluno vê",
+          "questions": {
+            "daily": "Perguntas de hoje",
+            "weekly": "Perguntas da semana",
+            "monthly": "Perguntas do mês"
+          },
+          "of": "{{ used }} de {{ total }}",
+          "size": "Tamanho máximo",
+          "renews": "Renova",
+          "price": "Cada pergunta",
+          "credits": "{{ credits }} créditos",
+          "free": "Grátis"
+        },
+        "errors": {
+          "min": "Digite um número inteiro válido.",
+          "max": "Não pode passar de {{ max }}."
+        }
       }
     },
     "calibration": {
@@ -22962,6 +23063,10 @@
       "studentKeys": {
         "title": "Chaves de alunos",
         "description": "Quais provedores e modelos seus alunos podem usar com a própria chave."
+      },
+      "notebookSettings": {
+        "title": "Caderno do curso",
+        "description": "Como funciona o caderno dos seus alunos neste curso."
       }
     },
     "archiveErrors": {
@@ -25177,7 +25282,7 @@
         "hint": "Desativado: o chat privado com o agente não aparece no material do curso.",
         "turnedOn": "O agente ficou ativado no curso",
         "turnedOff": "O agente ficou desativado no curso",
-        "saveError": "Não foi possível alterar o agente do curso. Tente novamente.",
+        "saveError": "Não foi possível alterar o assistente do caderno. Tente novamente.",
         "loadError": "Não foi possível ler se o agente está ativado.",
         "retry": "Tentar novamente"
       },
@@ -25236,7 +25341,7 @@
             "body": "Corrige as respostas abertas dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a IA da organização; se demorar demais, essa correção fica sem IA."
           },
           "agent": {
-            "title": "Agente do curso",
+            "title": "Assistente do caderno",
             "body": "Permite ao aluno conversar com o material do curso. É independente da key do tutor e há uma só por curso. Se a sua key falhar sem chegar a responder, responde a IA da organização."
           },
           "code_agent": {
@@ -26806,7 +26911,8 @@
       "label": "Seções de IA do curso",
       "consumption": "Consumo",
       "credits": "Créditos",
-      "studentKeys": "Chaves de alunos"
+      "studentKeys": "Chaves de alunos",
+      "notebook": "Caderno"
     },
     "repository": {
       "routeTitle": "Repositório",
@@ -45748,7 +45854,7 @@
           },
           "1": {
             "title": "Atribua o modelo",
-            "body": "Escolha um modelo dos provedores cadastrados. O agente do curso fica desligado quando não há modelo atribuído."
+            "body": "Escolha um modelo dos provedores cadastrados. O assistente do caderno fica desligado quando não há modelo atribuído."
           },
           "2": {
             "title": "Proponha um avaliador",
@@ -47618,6 +47724,128 @@
       "needOneModel": "O curso precisa de pelo menos um modelo habilitado. Deixe outro ligado ou desligue as chaves de alunos.",
       "noModels": "A organização não tem modelos habilitados para este curso.",
       "modelGone": "Esse modelo não está mais disponível. Atualize a tela."
+    }
+  },
+  "courseNotebookSettings": {
+    "loading": "Carregando o caderno do curso...",
+    "loadError": "Não conseguimos carregar o caderno do curso",
+    "retry": "Tentar de novo",
+    "saved": "Salvamos o caderno do curso.",
+    "ownValue": "Próprio do curso",
+    "hintInstitution": "Instituição: {{ value }} · máximo {{ max }}",
+    "hintReference": "Referência da instituição: {{ value }} · máximo {{ max }}",
+    "key": {
+      "label": "Key com que responde",
+      "institution": "Da instituição",
+      "own": "Minha key",
+      "institutionDesc": "A instituição paga: vale o que o administrador define.",
+      "ownDesc": "Você paga os modelos: configure o caderno como quiser. Os valores da instituição ficam como referência.",
+      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Assistente do caderno em Modelos.",
+      "goToModels": "Ir para Modelos",
+      "confirmTitle": "Voltar para a key da instituição?",
+      "confirmMessage": "O assistente do caderno deixa de usar a sua key. Volta a valer tudo o que o administrador define.",
+      "confirm": "Usar a da instituição",
+      "readOnly": "Este curso responde com a key da instituição: vale o que o administrador define e não pode ser alterado. Para configurá-lo do seu jeito, use a sua própria key."
+    },
+    "general": {
+      "title": "Geral",
+      "enabled": "Caderno disponível neste curso",
+      "enabledDesc": "Os alunos veem \"Meu caderno\" no curso.",
+      "studentKey": "Key própria do aluno",
+      "studentKeyAllowed": "A instituição permite. Você pode desligar para este curso.",
+      "studentKeyNotAllowed": "A instituição não permite."
+    },
+    "period": {
+      "DAILY": "Todo dia",
+      "WEEKLY": "Toda semana",
+      "MONTHLY": "Todo mês"
+    },
+    "questions": {
+      "title": "Perguntas",
+      "resets": "Reinicia",
+      "summary": {
+        "DAILY": "As perguntas voltam a zero todos os dias.",
+        "WEEKLY": "As perguntas voltam a zero uma vez por semana.",
+        "MONTHLY": "As perguntas voltam a zero uma vez por mês."
+      },
+      "dayAndTime": "Dia e hora",
+      "timezone": "Horário de Córdoba (UTC−3).",
+      "weekDay": "Dia da semana",
+      "monthDay": "Dia do mês",
+      "at": "às",
+      "hour": "Hora (0 a 23)",
+      "minute": "Minutos (0 a 59)",
+      "hs": "h",
+      "perStudent": "Perguntas por aluno",
+      "unit": {
+        "DAILY": "por dia",
+        "WEEKLY": "por semana",
+        "MONTHLY": "por mês"
+      }
+    },
+    "weekDay": {
+      "1": "Segunda-feira",
+      "2": "Terça-feira",
+      "3": "Quarta-feira",
+      "4": "Quinta-feira",
+      "5": "Sexta-feira",
+      "6": "Sábado",
+      "7": "Domingo"
+    },
+    "monthDay": "Dia {{ day }}",
+    "lastDay": "Último dia",
+    "files": {
+      "title": "Arquivos",
+      "count": "Arquivos por aluno",
+      "unit": "arquivos",
+      "size": "Tamanho máximo de cada arquivo",
+      "uploadLimit": "limite de envio: {{ max }} MB"
+    },
+    "credits": {
+      "title": "Créditos",
+      "price": "Preço por pergunta",
+      "unit": "créditos",
+      "institutionDesc": "Definido pela instituição. É cobrado quando o aluno recebe a resposta; se falhar, não se cobra.",
+      "ownDesc": "Você escolhe. Com 0 o caderno não cobra créditos. Se a resposta falhar, não se cobra."
+    },
+    "actions": {
+      "reset": "Voltar aos valores da instituição",
+      "resetTitle": "Voltar aos valores da instituição?",
+      "resetMessage": "O que você definiu para este curso é apagado. As conversas e os arquivos dos alunos não mudam.",
+      "discard": "Descartar",
+      "save": "Salvar",
+      "saving": "Salvando...",
+      "cancel": "Cancelar"
+    },
+    "leave": {
+      "title": "Sair sem salvar?",
+      "message": "As mudanças do caderno que você não salvou se perdem.",
+      "confirm": "Sair sem salvar"
+    },
+    "errors": {
+      "day": "Escolha um dia.",
+      "hour": "Uma hora entre 0 e 23.",
+      "minute": "Minutos entre 0 e 59.",
+      "limit": "Um número maior que 0.",
+      "files": "Um número maior que 0.",
+      "mb": "Um número maior que 0.",
+      "price": "Um número a partir de 0.",
+      "range": "Entre 1 e {{ max }}."
+    },
+    "preview": {
+      "title": "Assim o aluno vê",
+      "questions": {
+        "DAILY": "Perguntas de hoje",
+        "WEEKLY": "Perguntas da semana",
+        "MONTHLY": "Perguntas do mês"
+      },
+      "files": "Arquivos",
+      "size": "Tamanho máximo",
+      "renews": "Renovam",
+      "price": "Cada pergunta",
+      "daily": "todos os dias às {{ time }}",
+      "onDay": "{{ day }} às {{ time }}",
+      "foot": "O que você não mudar segue os valores da instituição."
     }
   }
 }
