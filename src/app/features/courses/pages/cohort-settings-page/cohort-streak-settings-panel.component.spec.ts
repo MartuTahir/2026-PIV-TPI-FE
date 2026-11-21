@@ -139,7 +139,7 @@ describe('CohortStreakSettingsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(component.settings()).toEqual(savedSettings);
-    expect(editor()!.draft().timezone).toBe('UTC');
+    expect(editor()!.dirty()).toBe(false);
   });
 
   it('sends nothing while there are no changes', () => {

@@ -1,8 +1,20 @@
 @if (studentView()) {
-  <div class="student-section" [attr.data-section-title]="section().title" tabindex="-1">
+  <!-- The student sees the design and the color the professor picked for the unit. -->
+  <div
+    class="student-section"
+    [attr.data-section-title]="section().title"
+    tabindex="-1"
+    [class.compact]="displayStyle() === 'COMPACT'"
+    [class.banner]="displayStyle() === 'BANNER'"
+    [class.painted]="displayStyle() === 'PAINTED'"
+    [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
+  >
     <generic-disclosure
       class="student-section-disclosure"
       flush
+      [accent]="accentColor() ? (accentColor() | visionColor) : null"
+      [accentHeader]="displayStyle() === 'BANNER'"
+      [density]="displayStyle() === 'COMPACT' ? 'compact' : 'comfortable'"
       [title]="section().title"
       [order]="section().isCompleted || isLocked(section()) ? undefined : position() + 1"
       [open]="sectionExpanded()"
@@ -63,20 +75,20 @@
     class="section-card"
     [attr.data-section-title]="section().title"
     tabindex="-1"
-    [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
-    [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
-    [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
+    [class.compact]="displayStyle() === 'COMPACT'"
+    [class.banner]="displayStyle() === 'BANNER'"
+    [class.painted]="displayStyle() === 'PAINTED'"
     [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
     <!-- ui-kit#397: Forward the Alt+Arrow reorder shortcut metadata to the focusable toggle. -->
     <generic-disclosure
       class="section-disclosure"
       flush
+      [accent]="accentColor() ? (accentColor() | visionColor) : null"
+      [accentHeader]="displayStyle() === 'BANNER'"
+      [density]="displayStyle() === 'COMPACT' ? 'compact' : 'comfortable'"
       [title]="section().title"
       [order]="position() + 1"
-      [previewLines]="section().settings.presentation.showDescription ? 3 : 0"
-      [previewMoreLabel]="'courses.sectionCard.showMore' | t"
-      [previewLessLabel]="'courses.sectionCard.showLess' | t"
       [open]="sectionExpanded()"
       (openChange)="setSectionExpanded($event)"
     >
@@ -177,18 +189,21 @@
           <ng-container [ngTemplateOutlet]="sectionBody" />
         </div>
       }
-      @if (section().settings.presentation.showDescription) {
-        <app-rich-content
-          class="section-description"
-          [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-        />
-      }
     </generic-disclosure>
   </article>
 }
 
 <ng-template #sectionBody>
   <div class="section-body" (dragstart)="$event.stopPropagation()">
+    <!-- The description opens the unit, in both views. Only the professor is told it is empty. -->
+    @if (
+      section().settings.presentation.showDescription && (section().description || !studentView())
+    ) {
+      <app-rich-content
+        class="section-description"
+        [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+      />
+    }
     @if (sectionContent()) {
       @if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
         <app-section-markdown
