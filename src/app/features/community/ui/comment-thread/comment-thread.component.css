@@ -33,8 +33,9 @@
 /* The comment a link points at (from the moderation tray), highlighted for a moment. The shadow
    widens the tint past the text without moving it. */
 .comment.is-revealed {
-  background: var(--accent-primary-fill);
-  box-shadow: 0 0 0 var(--space-1) var(--accent-primary-fill);
+  /* A surface tint, not the solid accent: the comment's text must keep its 4.5:1 contrast. */
+  background: var(--bg-surface-alt);
+  box-shadow: 0 0 0 var(--space-1) var(--bg-surface-alt);
 
   /* The tint appears at once and only fades when the class goes away. */
   transition: none;

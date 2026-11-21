@@ -232,7 +232,8 @@
 
 /* The answer a link points at (from the moderation tray), highlighted for a moment */
 .answer-card.is-revealed {
-  background: var(--accent-primary-fill);
+  /* A surface tint, not the solid accent: the answer's text must keep its 4.5:1 contrast. */
+  background: var(--bg-surface-alt);
   border-color: var(--border-highlight);
 
   /* The tint appears at once and only fades when the class goes away. */
