@@ -17,6 +17,8 @@ const INPUT_WINDOW_MS = 2000;
 export class IntegrityCaptureDirective implements OnDestroy {
   readonly integrityItemVersionId = input.required<number>();
   readonly integritySnapshot = input<unknown>();
+  /** Off for a read-only question (the review of a submitted attempt): copying its statement is not an answer. */
+  readonly integrityEnabled = input(true);
   private readonly telemetry = inject(IntegrityTelemetryService);
   private readonly injector = inject(Injector);
   private readonly fields = new WeakMap<Element, FieldStats>();
@@ -25,6 +27,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
 
   @HostListener('copy')
   onCopy(): void {
+    if (!this.integrityEnabled()) return;
     const selected = window.getSelection();
     const selection = selected?.toString() ?? '';
     if (!selection) return;

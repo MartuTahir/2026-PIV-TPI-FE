@@ -179,6 +179,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   },
 };
 
+/** The types the answer component marks with the key once the review reveals it. */
+const KEY_MARKED_TYPES: ReadonlySet<string> = new Set([
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+  'CALCULATED_MULTIPLE_CHOICE',
+]);
+
 /**
  * "Ver mis respuestas" (HU74): after submitting, what the student answered in each question,
  * how it went and how many points it gave. Classic look in both presentation modes. The backend
@@ -334,7 +341,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                             'theoretical.attempt.review.question' | t: { number: question.position }
                           }}
                         </h2>
-                        @if (!showsKeyView(question)) {
+                        @if (!showsAnswerView(question)) {
                           <app-statement-view class="statement" [statement]="question.statement" />
                         }
 
@@ -381,8 +388,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         </ul>
                       }
 
-                      @if (showsKeyView(question)) {
-                        <!-- The whole question with its options, the key marked, as the arcade shows it. -->
+                      @if (showsAnswerView(question)) {
+                        <!-- The student's own answer, read-only, drawn as the question is; the key is marked once revealed. -->
+                        @if (!question.answered) {
+                          <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                        }
                         <app-theory-question-answer
                           [itemVersionId]="question.itemVersionId"
                           [index]="question.position"
@@ -393,7 +403,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                           [gradeScale]="current.scale === 10 ? 10 : 100"
                           [disabled]="true"
                           [toggleSelected]="true"
-                          [reveal]="question.answerKey"
+                          [reveal]="revealOf(question)"
                           [response]="question.response"
                         />
                       } @else {
@@ -631,16 +641,26 @@ export class AttemptReviewPageComponent {
   }
 
   /**
-   * Whether a question is shown as the whole question with its options and the key marked. Only
-   * for the types the answer component reveals, and only once the key is known.
+   * Whether the answer is drawn with the answer component instead of as text: every answerable type
+   * but an open answer (its payload is null), once the student answered it. An unanswered question is
+   * drawn only when its key is marked, so the key stays visible under "Sin responder".
    * @param question the question of the review
-   * @returns true when the key view replaces the "Tu respuesta" block
+   * @returns true when the drawn answer replaces the "Tu respuesta" block
    */
-  showsKeyView(question: ReviewQuestion): boolean {
+  showsAnswerView(question: ReviewQuestion): boolean {
     return (
-      question.answerKey !== undefined &&
-      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE')
+      question.payload !== null && (question.answered || this.revealOf(question) !== undefined)
     );
+  }
+
+  /**
+   * The key the answer component marks: only for the types it marks, and only once the review
+   * reveals it. Any other question gets no key, so nothing else is marked.
+   * @param question the question of the review
+   * @returns the key, or undefined
+   */
+  revealOf(question: ReviewQuestion): unknown {
+    return KEY_MARKED_TYPES.has(question.type) ? question.answerKey : undefined;
   }
 
   /**

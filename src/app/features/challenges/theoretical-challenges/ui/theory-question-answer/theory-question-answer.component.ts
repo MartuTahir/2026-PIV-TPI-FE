@@ -96,6 +96,7 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
       appIntegrityCapture
       [integrityItemVersionId]="itemVersionId()"
       [integritySnapshot]="response()"
+      [integrityEnabled]="!disabled()"
     >
       <header class="question-header">
         <app-statement-view
@@ -641,7 +642,7 @@ export class TheoryQuestionAnswerComponent {
     const next = isChecked
       ? [...current.filter(i => i !== index), index].sort((a, b) => a - b)
       : current.filter(i => i !== index);
-    this.response.set(next.length === 0 ? undefined : { selectedIndexes: next });
+    this.setResponse(next.length === 0 ? undefined : { selectedIndexes: next });
   }
 
   /** The chosen `TRUE_FALSE` value as the choice needs it. */
@@ -729,7 +730,7 @@ export class TheoryQuestionAnswerComponent {
    */
   protected setClozeBlank(index: number, blankResponse: unknown): void {
     if (!this.disabled()) {
-      this.response.set(withClozeBlank(this.response(), index, blankResponse));
+      this.setResponse(withClozeBlank(this.response(), index, blankResponse));
     }
   }
 
@@ -779,7 +780,18 @@ export class TheoryQuestionAnswerComponent {
    * @param text what the student typed
    */
   protected setOpenAnswer(text: string): void {
-    this.response.set(text.trim() === '' ? undefined : { answer: text });
+    this.setResponse(text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /**
+   * Stores the answer the student gave. A disabled question takes none, whatever the event (the
+   * keyboard, the pointer or a value set from outside), so the review never changes what was answered.
+   * @param value the answer in the shape the backend corrector reads, or undefined to clear it
+   */
+  private setResponse(value: unknown): void {
+    if (!this.disabled()) {
+      this.response.set(value);
+    }
   }
 
   /** The radio that was already picked when the student pressed on it, to tell a repeat press. */
@@ -808,7 +820,7 @@ export class TheoryQuestionAnswerComponent {
     this.pressedPicked = null;
     // Stops the label from clicking the radio again, which would pick it back.
     event.preventDefault();
-    this.response.set(undefined);
+    this.setResponse(undefined);
   }
 
   /** Clears the selected radio with Space, without affecting arrow-key navigation. */
@@ -817,7 +829,7 @@ export class TheoryQuestionAnswerComponent {
     const radio = this.radioOf(event);
     if (!radio?.checked) return;
     event.preventDefault();
-    this.response.set(undefined);
+    this.setResponse(undefined);
   }
 
   /** Whether a single choice or a true/false has an answer the student can still take back. */
@@ -831,7 +843,7 @@ export class TheoryQuestionAnswerComponent {
 
   /** Takes the answer back with the keyboard too: the repeated click only exists for the pointer. */
   protected clearChoice(): void {
-    this.response.set(undefined);
+    this.setResponse(undefined);
   }
 
   private radioOf(event: Event): HTMLInputElement | null {
@@ -853,7 +865,7 @@ export class TheoryQuestionAnswerComponent {
    * @param id the option id, its index as text
    */
   protected chooseOption(id: string | null): void {
-    this.response.set(id === null ? undefined : { selectedIndex: Number(id) });
+    this.setResponse(id === null ? undefined : { selectedIndex: Number(id) });
   }
 
   /**
@@ -862,7 +874,7 @@ export class TheoryQuestionAnswerComponent {
    */
   protected chooseTrueFalse(value: string | undefined): void {
     if (!this.disabled() && value !== undefined) {
-      this.response.set({ value: value === 'true' });
+      this.setResponse({ value: value === 'true' });
     }
   }
 
@@ -874,7 +886,7 @@ export class TheoryQuestionAnswerComponent {
     const parsed = Number(raw.replace(',', '.'));
     const invalid = raw.trim() !== '' && !Number.isFinite(parsed);
     this.numberInvalid.set(invalid);
-    this.response.set(raw.trim() === '' || invalid ? undefined : { value: parsed });
+    this.setResponse(raw.trim() === '' || invalid ? undefined : { value: parsed });
   }
 
   /** True while the numeric field holds text that is not a number, so the answer stays empty. */
@@ -887,7 +899,7 @@ export class TheoryQuestionAnswerComponent {
 
   /** Confirms the order shown as the answer, for a student who leaves it as it is. */
   protected confirmOrder(): void {
-    this.response.set({ order: this.order() });
+    this.setResponse({ order: this.order() });
   }
 
   /**
@@ -896,7 +908,7 @@ export class TheoryQuestionAnswerComponent {
    * @param toIndex   where it goes
    */
   protected reorder(fromIndex: number, toIndex: number): void {
-    this.response.set({ order: move(this.order(), fromIndex, toIndex) });
+    this.setResponse({ order: move(this.order(), fromIndex, toIndex) });
   }
 
   /**
@@ -914,7 +926,7 @@ export class TheoryQuestionAnswerComponent {
    * @param right the chosen right element
    */
   protected pair(left: string, right: string): void {
-    this.response.set(withPair(this.response(), left, right));
+    this.setResponse(withPair(this.response(), left, right));
   }
 
   /**
@@ -975,7 +987,7 @@ export class TheoryQuestionAnswerComponent {
    */
   protected chooseGap(gapIndex: number, value: string): void {
     const gapCount = (this.payload() as MissingWordPayload).gaps?.length ?? 0;
-    this.response.set(
+    this.setResponse(
       withGap(this.response(), gapCount, gapIndex, value === '' ? -1 : Number(value)),
     );
   }
