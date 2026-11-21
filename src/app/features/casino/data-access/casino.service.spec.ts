@@ -50,6 +50,58 @@ describe('CasinoService', () => {
     http.expectNone(() => true);
   });
 
+  it('sends the search and the filters only to the staff route', () => {
+    const staff = { value: true };
+    inContext(() =>
+      service.rooms(
+        () => 'COURSE_1',
+        () => staff.value,
+        () => 0,
+        () => 12,
+        () => ({ search: 'ruleta lenta', game: 'ROULETTE', status: 'PAUSED' }),
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(
+        `${BASE}/manage/rooms?page=0&size=12&search=ruleta+lenta&game=ROULETTE&status=PAUSED`,
+      )
+      .flush({ content: [], page: { size: 12, number: 0, total_elements: 0, total_pages: 0 } });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CasinoService);
+    http = TestBed.inject(HttpTestingController);
+    inContext(() =>
+      service.rooms(
+        () => 'COURSE_1',
+        () => false,
+        () => 0,
+        () => 12,
+        () => ({ search: 'ruleta', game: 'ROULETTE' }),
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(`${BASE}/rooms?page=0&size=12`)
+      .flush({ content: [], page: { size: 12, number: 0, total_elements: 0, total_pages: 0 } });
+  });
+
+  it('reads who is playing in the course from /manage/live, quietly, as camelCase', async () => {
+    const live = inContext(() => service.live(() => 'COURSE_1'));
+    TestBed.tick();
+    const req = http.expectOne(`${BASE}/manage/live`);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({ players_now: 9, rooms_with_players: 4, open_tables: 3 });
+    await settle();
+    expect(live.value()).toEqual({ playersNow: 9, roomsWithPlayers: 4, openTables: 3 });
+  });
+
   it('reads the staff rooms page from /manage, quietly, as camelCase', async () => {
     const rooms = inContext(() =>
       service.rooms(

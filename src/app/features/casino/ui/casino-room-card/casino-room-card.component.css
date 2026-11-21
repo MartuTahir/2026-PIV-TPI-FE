@@ -1,5 +1,62 @@
 :host {
   display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+/* The containing block of the stretched name link, so a click anywhere opens the detail. */
+:host(.is-link) generic-card {
+  position: relative;
+  display: grid;
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--duration-fast) ease,
+    filter var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+/* Paused: in grey, as a switched-off chest or a cancelled goal. */
+:host(.is-link) generic-card[data-status='PAUSED'] {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.9;
+}
+
+/* Keyboard focus: the kit's listing-card ring, as the chest card. */
+:host(.is-link:focus-within) generic-card {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+/* With a real pointer the card rises, rounds its corners and lights its edge. */
+@media (hover: hover) and (pointer: fine) {
+  :host(.is-link:hover) generic-card {
+    z-index: 1;
+    overflow: hidden;
+    border-radius: var(--tpi-radius-lg);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+
+  :host(.is-link:hover) generic-card[data-status='PAUSED'] {
+    filter: grayscale(1) brightness(0.75);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.is-link) generic-card {
+    transition: none;
+  }
+
+  :host(.is-link:hover) generic-card {
+    transform: none;
+  }
 }
 
 .room {
@@ -7,12 +64,14 @@
   flex-direction: column;
   gap: var(--space-4);
   height: 100%;
+  min-width: 0;
 }
 
 .head {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .identity {
@@ -25,6 +84,66 @@
 
 .room-name {
   overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.room-link {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
+.room-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.room-link:focus-visible {
+  outline: none;
+}
+
+.room-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Always two lines tall, as the chest name: every card starts its facts at one height. */
+.room-title {
+  display: -webkit-box;
+  min-block-size: 2.6em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.room-link:hover .room-title {
+  color: var(--color-brand);
+}
+
+/* The ⋮ menu in the top right corner, over the stretched link so it keeps its own click. */
+.card-menu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-block: calc(var(--space-1) * -1);
+  margin-inline-end: calc(var(--space-2) * -1);
 }
 
 .facts {
@@ -58,6 +177,40 @@
   overflow-wrap: anywhere;
 }
 
+.meta {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.meta-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* The dot only lights up when someone is playing; the text says it in words. */
+.live-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--border-subtle);
+}
+
+.meta-line.is-live {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.meta-line.is-live .live-dot {
+  background: var(--tpi-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-success) 25%, transparent);
+}
+
 /* Actions sit at the bottom so cards in the same grid row align. */
 .actions {
   display: flex;
@@ -65,4 +218,13 @@
   align-items: center;
   gap: var(--space-2);
   margin-top: auto;
+}
+
+/* The staff button stays above the stretched link, behind a divider like the chest card. */
+.staff-actions {
+  position: relative;
+  z-index: 1;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--tpi-border);
 }

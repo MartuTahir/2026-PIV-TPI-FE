@@ -46371,7 +46371,68 @@
       "rules": "Rules",
       "rulesAria": "View rules for {{ name }}",
       "playAria": "Play in {{ name }}",
-      "editAria": "Edit {{ name }}"
+      "editAria": "Edit {{ name }}",
+      "moreActions": "More actions for {{ name }}",
+      "republish": "Publish again",
+      "actionAria": "{{ action }}: {{ name }}",
+      "schedule": "From {{ opens }} to {{ closes }}",
+      "allDay": "All day",
+      "sessionsPerDayOne": "1 session per day",
+      "sessionsPerDayMany": "{{ count }} sessions per day",
+      "bankBadge": {
+        "missing": "No bank yet",
+        "over": "The bank cannot cover it",
+        "short": "Bank running short"
+      },
+      "live": {
+        "nobody": "Nobody playing",
+        "nobodyNow": "Nobody is playing right now",
+        "playerOne": "1 student playing",
+        "playerMany": "{{ count }} students playing",
+        "tableOne": "1 table",
+        "tableMany": "{{ count }} tables",
+        "inTables": "{{ who }} at {{ where }}",
+        "roomOne": "1 room",
+        "roomMany": "{{ count }} rooms",
+        "total": "{{ who }} right now in {{ rooms }}"
+      },
+      "tabs": {
+        "label": "Casino sections",
+        "rooms": "Rooms",
+        "bank": "Bank and summary"
+      },
+      "bankLine": {
+        "available": "Bank: {{ available }} available of {{ budget }}",
+        "meterLabel": "Bank: {{ available }} available and {{ reserved }} reserved in play, out of a {{ budget }} budget",
+        "short": "Running short",
+        "open": "See bank and summary",
+        "missing": "No bank set up",
+        "missingText": "Roulette and blackjack rooms cannot be published."
+      },
+      "shortWarning": {
+        "title": "The bank is running short",
+        "one": "{{ available }} are left and the room {{ rooms }} needs more to pay its maximum bet: students may be unable to bet. Top up the bank or lower the maximum bet.",
+        "many": "{{ available }} are left and the rooms {{ rooms }} need more to pay their maximum bet: students may be unable to bet. Top up the bank or lower the maximum bet."
+      },
+      "search": {
+        "label": "Search rooms by name",
+        "placeholder": "Search rooms by name",
+        "clear": "Clear the search",
+        "truncated": "Only the first {{ max }} characters are searched."
+      },
+      "filters": {
+        "label": "Room filters",
+        "game": "Game",
+        "status": "Status",
+        "all": "All"
+      },
+      "countOne": "1 room",
+      "countMany": "{{ count }} rooms",
+      "newRoom": "New room",
+      "createFirst": "Create the first room",
+      "searchEmptyTitle": "No room matches “{{ term }}”",
+      "filteredEmptyTitle": "No room matches the filters",
+      "filteredEmptyDescription": "Try another name or clear the filters."
     },
     "detail": {
       "back": "Rooms of the course",

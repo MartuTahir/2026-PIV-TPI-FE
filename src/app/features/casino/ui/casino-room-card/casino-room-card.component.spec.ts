@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { RoomBankState } from '../../data-access/casino-room-list';
 import { CasinoRoom } from '../../data-access/casino.models';
 import { CasinoRoomCardComponent } from './casino-room-card.component';
 
@@ -78,7 +79,6 @@ describe('CasinoRoomCardComponent', () => {
     room: CasinoRoom;
     link?: string;
     playLink?: string | null;
-    editLink?: string | null;
     staff?: boolean;
   }): ComponentFixture<CasinoRoomCardComponent> {
     TestBed.configureTestingModule({
@@ -88,7 +88,6 @@ describe('CasinoRoomCardComponent', () => {
     fixture.componentRef.setInput('room', inputs.room);
     fixture.componentRef.setInput('link', inputs.link ?? '/game-rooms/c1/rooms/7');
     if (inputs.playLink !== undefined) fixture.componentRef.setInput('playLink', inputs.playLink);
-    if (inputs.editLink !== undefined) fixture.componentRef.setInput('editLink', inputs.editLink);
     if (inputs.staff !== undefined) fixture.componentRef.setInput('staff', inputs.staff);
     fixture.detectChanges();
     return fixture;
@@ -156,25 +155,141 @@ describe('CasinoRoomCardComponent', () => {
     expect(host.querySelector('a[href="/game-rooms/c1/rooms/8"]')?.textContent).toContain('Reglas');
   });
 
-  it('keeps status badge and staff actions (Ver detalle and Editar) for staff cards', () => {
-    const host = mount({
-      room: STAFF_TRUCO,
-      link: '/game-rooms/c1/rooms/9',
-      editLink: '/game-rooms/c1/rooms/9/edit',
-      staff: true,
+  describe('staff card', () => {
+    const PUBLISHED_ROULETTE: CasinoRoom = {
+      ...OPEN_ROULETTE,
+      openNow: undefined,
+      status: 'PUBLISHED',
+      playersNow: 3,
+      openTables: 0,
+    };
+    const PAUSED_BLACKJACK: CasinoRoom = {
+      ...CLOSED_BLACKJACK,
+      openNow: undefined,
+      status: 'PAUSED',
+      playersNow: 0,
+      openTables: 0,
+    };
+
+    function mountStaff(
+      room: CasinoRoom,
+      extra: { bankState?: RoomBankState | null; busy?: boolean } = {},
+    ): ComponentFixture<CasinoRoomCardComponent> {
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), provideSpanishI18n()],
+      });
+      const fixture = TestBed.createComponent(CasinoRoomCardComponent);
+      fixture.componentRef.setInput('room', room);
+      fixture.componentRef.setInput('link', `/game-rooms/c1/rooms/${room.roomId}`);
+      fixture.componentRef.setInput('staff', true);
+      if (extra.bankState !== undefined)
+        fixture.componentRef.setInput('bankState', extra.bankState);
+      if (extra.busy !== undefined) fixture.componentRef.setInput('busy', extra.busy);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    const host = (fixture: ComponentFixture<CasinoRoomCardComponent>): HTMLElement =>
+      fixture.nativeElement as HTMLElement;
+
+    it('opens the detail from the name, a link stretched over the whole card', () => {
+      const fixture = mountStaff(STAFF_TRUCO);
+      const link = host(fixture).querySelector<HTMLAnchorElement>('a.room-link');
+      expect(link?.getAttribute('href')).toBe('/game-rooms/c1/rooms/9');
+      expect(link?.querySelector('h3')?.textContent).toContain('Truco de a cuatro');
+      expect(host(fixture).textContent).toContain('Borrador');
+      expect(host(fixture).textContent).toContain('2 contra 2 · A 30 puntos');
+      expect(host(fixture).textContent).not.toContain('Jugar');
     });
 
-    expect(host.querySelector('.emblem')?.getAttribute('data-game')).toBe('TRUCO');
-    expect(host.textContent).toContain('Borrador');
-    expect(host.textContent).toContain('25 monedas');
-    expect(host.textContent).toContain('2 contra 2 · A 30 puntos');
-    expect(host.textContent).not.toContain('Jugar');
+    it('puts the detail, editing and, in red, deleting a draft in the menu; Publicar stays in view', () => {
+      const fixture = mountStaff(STAFF_TRUCO);
+      expect(fixture.componentInstance.menuItems()).toEqual([
+        { id: 'viewDetail', label: 'Ver detalle' },
+        { id: 'edit', label: 'Editar' },
+        { id: 'delete', label: 'Eliminar', danger: true },
+      ]);
+      const button = host(fixture).querySelector('.staff-actions generic-button');
+      expect(button?.textContent).toContain('Publicar');
+    });
 
-    expect(host.querySelector('a[href="/game-rooms/c1/rooms/9"]')?.textContent).toContain(
-      'Ver detalle',
-    );
-    expect(host.querySelector('a[href="/game-rooms/c1/rooms/9/edit"]')?.textContent).toContain(
-      'Editar',
-    );
+    it('offers pausing a published room in the menu and no button below', () => {
+      const fixture = mountStaff(PUBLISHED_ROULETTE);
+      expect(fixture.componentInstance.menuItems().map(item => item.id)).toEqual([
+        'viewDetail',
+        'edit',
+        'pause',
+      ]);
+      expect(host(fixture).querySelector('.staff-actions')).toBeNull();
+      expect(host(fixture).querySelector('generic-card')?.getAttribute('data-status')).toBe(
+        'PUBLISHED',
+      );
+    });
+
+    it('offers publishing a paused room again, and deleting it from the menu', () => {
+      const fixture = mountStaff(PAUSED_BLACKJACK);
+      expect(host(fixture).querySelector('.staff-actions')?.textContent).toContain(
+        'Volver a publicar',
+      );
+      expect(fixture.componentInstance.menuItems()[2]).toEqual({
+        id: 'delete',
+        label: 'Eliminar',
+        danger: true,
+      });
+    });
+
+    it('emits the room of each pick and command', () => {
+      const fixture = mountStaff(STAFF_TRUCO);
+      const card = fixture.componentInstance;
+      const seen: string[] = [];
+      card.viewDetail.subscribe(room => seen.push(`detail:${room.roomId}`));
+      card.edit.subscribe(room => seen.push(`edit:${room.roomId}`));
+      card.commandRequest.subscribe(({ room, command }) => seen.push(`${command}:${room.roomId}`));
+
+      for (const item of card.menuItems()) card.pick(item);
+      host(fixture).querySelector<HTMLButtonElement>('.staff-actions button')?.click();
+
+      expect(seen).toEqual(['detail:9', 'edit:9', 'delete:9', 'publish:9']);
+    });
+
+    it('asks nothing while another change of the list is running', () => {
+      const fixture = mountStaff(STAFF_TRUCO, { busy: true });
+      const seen: string[] = [];
+      fixture.componentInstance.commandRequest.subscribe(({ command }) => seen.push(command));
+      fixture.componentInstance.pick({ id: 'delete', label: 'Eliminar' });
+      expect(seen).toEqual([]);
+    });
+
+    it('reads the schedule, the sessions per day and who is playing', () => {
+      const fixture = mountStaff({ ...PUBLISHED_ROULETTE, playersNow: 3 });
+      const text = host(fixture).textContent ?? '';
+      expect(text).toContain('De 18:00 a 23:00 · 3 sesiones por día');
+      expect(text).toContain('3 alumnos jugando');
+      expect(host(fixture).querySelector('.meta-line.is-live')).not.toBeNull();
+    });
+
+    it('says how many tables are open and when nobody is playing; a draft says nothing', () => {
+      const tables = mountStaff({ ...PAUSED_BLACKJACK, playersNow: 1, openTables: 2 });
+      expect(host(tables).textContent).toContain('1 alumno jugando en 2 mesas');
+      TestBed.resetTestingModule();
+      const nobody = mountStaff({ ...PAUSED_BLACKJACK, opensAt: null, closesAt: null });
+      expect(host(nobody).textContent).toContain('Nadie jugando');
+      expect(host(nobody).textContent).toContain('Todo el día');
+      TestBed.resetTestingModule();
+      const draft = mountStaff({ ...STAFF_TRUCO, playersNow: 0 });
+      expect(host(draft).textContent).not.toContain('jugando');
+    });
+
+    it('tells the bank in a badge and paints a draft the bank keeps from publishing in amber', () => {
+      const over = mountStaff({ ...PAUSED_BLACKJACK, status: 'DRAFT' }, { bankState: 'over' });
+      expect(host(over).textContent).toContain('La banca no alcanza');
+      expect(host(over).querySelector('generic-card')?.getAttribute('data-status')).toBe('DRAFT');
+      TestBed.resetTestingModule();
+      const short = mountStaff(PUBLISHED_ROULETTE, { bankState: 'short' });
+      expect(host(short).textContent).toContain('Banca corta');
+      TestBed.resetTestingModule();
+      const missing = mountStaff(STAFF_TRUCO, { bankState: 'missing' });
+      expect(host(missing).textContent).toContain('Falta la banca');
+    });
   });
 });

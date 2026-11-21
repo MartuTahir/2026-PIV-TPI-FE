@@ -46371,7 +46371,68 @@
       "rules": "Reglas",
       "rulesAria": "Ver reglas de {{ name }}",
       "playAria": "Jugar en {{ name }}",
-      "editAria": "Editar {{ name }}"
+      "editAria": "Editar {{ name }}",
+      "moreActions": "Más acciones de {{ name }}",
+      "republish": "Volver a publicar",
+      "actionAria": "{{ action }}: {{ name }}",
+      "schedule": "De {{ opens }} a {{ closes }}",
+      "allDay": "Todo el día",
+      "sessionsPerDayOne": "1 sesión por día",
+      "sessionsPerDayMany": "{{ count }} sesiones por día",
+      "bankBadge": {
+        "missing": "Falta la banca",
+        "over": "La banca no alcanza",
+        "short": "Banca corta"
+      },
+      "live": {
+        "nobody": "Nadie jugando",
+        "nobodyNow": "Nadie está jugando ahora",
+        "playerOne": "1 alumno jugando",
+        "playerMany": "{{ count }} alumnos jugando",
+        "tableOne": "1 mesa",
+        "tableMany": "{{ count }} mesas",
+        "inTables": "{{ who }} en {{ where }}",
+        "roomOne": "1 sala",
+        "roomMany": "{{ count }} salas",
+        "total": "{{ who }} ahora en {{ rooms }}"
+      },
+      "tabs": {
+        "label": "Secciones del casino",
+        "rooms": "Salas",
+        "bank": "Banca y resumen"
+      },
+      "bankLine": {
+        "available": "Banca: {{ available }} disponibles de {{ budget }}",
+        "meterLabel": "Banca: {{ available }} disponibles y {{ reserved }} reservadas en juego, sobre un presupuesto de {{ budget }}",
+        "short": "Se está quedando corta",
+        "open": "Ver banca y resumen",
+        "missing": "Banca sin configurar",
+        "missingText": "No se pueden publicar salas de ruleta ni de blackjack."
+      },
+      "shortWarning": {
+        "title": "La banca se está quedando corta",
+        "one": "Quedan {{ available }} disponibles y la sala {{ rooms }} necesita más para pagar su apuesta máxima: los alumnos pueden quedarse sin poder apostar. Recargá la banca o bajá la apuesta máxima.",
+        "many": "Quedan {{ available }} disponibles y las salas {{ rooms }} necesitan más para pagar su apuesta máxima: los alumnos pueden quedarse sin poder apostar. Recargá la banca o bajá la apuesta máxima."
+      },
+      "search": {
+        "label": "Buscar salas por nombre",
+        "placeholder": "Buscar salas por nombre",
+        "clear": "Borrar la búsqueda",
+        "truncated": "Se buscan los primeros {{ max }} caracteres."
+      },
+      "filters": {
+        "label": "Filtros de salas",
+        "game": "Juego",
+        "status": "Estado",
+        "all": "Todos"
+      },
+      "countOne": "1 sala",
+      "countMany": "{{ count }} salas",
+      "newRoom": "Nueva sala",
+      "createFirst": "Crear la primera sala",
+      "searchEmptyTitle": "Ninguna sala coincide con «{{ term }}»",
+      "filteredEmptyTitle": "Ninguna sala coincide con los filtros",
+      "filteredEmptyDescription": "Probá con otro nombre o sacá los filtros."
     },
     "detail": {
       "back": "Salas del curso",

@@ -69,6 +69,26 @@ interface CasinoRoomBase {
   readonly version?: number;
   /** Student view only (`/casino/rooms`): whether the schedule lets it be played now. */
   readonly openNow?: boolean;
+  /** Staff view only: distinct students with an active session in the room right now. */
+  readonly playersNow?: number;
+  /** Staff view only: tables of the room not closed yet (always 0 on the roulette). */
+  readonly openTables?: number;
+}
+
+/** Who is playing in the whole course right now (`/casino/manage/live`). */
+export interface CasinoLive {
+  /** Distinct students: one playing in two rooms counts once. */
+  readonly playersNow: number;
+  readonly roomsWithPlayers: number;
+  readonly openTables: number;
+}
+
+/** Search and filters of the staff room list; an absent field does not filter. */
+export interface CasinoRoomFilter {
+  /** Part of the name, without telling case or accents apart (up to 100 characters). */
+  readonly search?: string;
+  readonly game?: CasinoGame;
+  readonly status?: CasinoRoomStatus;
 }
 
 /** A room as either view returns it; `game` tells which parameters `config` carries. */

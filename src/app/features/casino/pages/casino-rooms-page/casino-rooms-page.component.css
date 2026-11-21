@@ -1,0 +1,89 @@
+/* Who is playing in the course, under the title. */
+.live-total {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.live-total.is-live {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+/* The dot only lights up when someone is playing; the text says it in words. */
+.live-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--border-subtle);
+}
+
+.live-total.is-live .live-dot {
+  background: var(--tpi-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-success) 25%, transparent);
+}
+
+/* One line with the state of the bank, above the rooms; it wraps on a phone. */
+.bank-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}
+
+.bank-line-text {
+  min-width: 0;
+}
+
+.bank-meter {
+  flex: 0 1 10rem;
+  min-width: 6rem;
+}
+
+.bank-line-loading {
+  flex: 1;
+}
+
+.push {
+  margin-inline-start: auto;
+}
+
+.search-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.search-hint:not(:empty) {
+  margin-top: var(--space-1);
+}
+
+.count {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rooms-results {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The empty state quotes the search: a long word without spaces must wrap, not widen the card. */
+.rooms-results generic-empty-state {
+  overflow-wrap: anywhere;
+}

@@ -13,8 +13,10 @@ import {
   CasinoBank,
   CasinoBankConfig,
   CasinoGame,
+  CasinoLive,
   CasinoRoom,
   CasinoRoomCreate,
+  CasinoRoomFilter,
   CasinoRoomTemplate,
   CasinoRoomUpdate,
   CasinoSummary,
@@ -55,10 +57,29 @@ export class CasinoService {
     staff: () => boolean,
     page: () => number,
     size: () => number,
+    filter: () => CasinoRoomFilter = () => ({}),
   ): HttpResourceRef<SpringPagedModel<CasinoRoom> | undefined> {
     return this.read(() => {
       const id = courseId();
-      return id && `${roomsUrl(id, staff())}?page=${page()}&size=${size()}`;
+      if (!id) return undefined;
+      const staffView = staff();
+      const query = new URLSearchParams({ page: `${page()}`, size: `${size()}` });
+      // Only the staff route filters; the student one would ignore the parameters anyway.
+      if (staffView) {
+        const { search, game, status } = filter();
+        if (search) query.set('search', search);
+        if (game) query.set('game', game);
+        if (status) query.set('status', status);
+      }
+      return `${roomsUrl(id, staffView)}?${query.toString()}`;
+    });
+  }
+
+  /** Students playing in the whole course right now, for the staff. */
+  live(courseId: () => string | undefined): HttpResourceRef<CasinoLive | undefined> {
+    return this.read(() => {
+      const id = courseId();
+      return id && `${API.marketCasino(id)}/manage/live`;
     });
   }
 
