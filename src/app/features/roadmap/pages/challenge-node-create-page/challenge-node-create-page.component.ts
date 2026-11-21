@@ -539,12 +539,16 @@ const NOTHING_SAVED: Progress = {
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
   // `.create-page`): the same look on both screens without a copy. This page's own sheet goes last.
+  // Order matters: the node wizard sheets are consecutive source slices and must stay in sequence.
   styleUrls: [
     '../../../challenges/pages/challenge-create-page/challenge-create-page.component.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.layout.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.cards.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.overrides.css',
     './challenge-node-create-page.component.css',
+    './challenge-node-create-page.component.practical.css',
+    './challenge-node-create-page.component.review.css',
+    './challenge-node-create-page.component.review-detail.css',
   ],
   encapsulation: ViewEncapsulation.None,
   // One task in the whole window: the course header and tabs step aside and the page fits the
