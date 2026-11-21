@@ -560,6 +560,56 @@ describe('CourseListPageComponent', () => {
     });
   });
 
+  describe('Go to Backoffice action', () => {
+    /** Builds a new page for the role and capabilities given, as the permissions are read on render. */
+    const renderAs = (role: string, capabilities: readonly string[]): HTMLElement => {
+      authService.currentUser.set({
+        id: 'user-1',
+        email: 'person@utn.edu.ar',
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        role: role as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capabilities.includes(capability));
+      fixture = TestBed.createComponent(CourseListPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const backofficeLink = (root: HTMLElement): HTMLAnchorElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('.page-header a[genericButton]')).find(
+        link => link.textContent?.trim() === 'Volver al inicio',
+      );
+
+    it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
+      const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/admin');
+      expect(link?.closest('.header-actions')).not.toBeNull();
+    });
+
+    it('keeps the organization of the current URL in the destination', () => {
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses');
+
+      const link = backofficeLink(renderAs('admin', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/o/tup/admin');
+    });
+
+    it('hides it from an admin without Backoffice access, whose /admin would be a 404', () => {
+      expect(backofficeLink(renderAs('admin', []))).toBeUndefined();
+    });
+
+    it('hides it from a professor even when the capability is granted', () => {
+      expect(backofficeLink(renderAs('teacher', ['openBackoffice']))).toBeUndefined();
+    });
+
+    it('draws no back link of its own: no arrow icon', () => {
+      const root = renderAs('admin', ['openBackoffice']);
+
+      expect(root.querySelector('generic-icon[name="arrow-left"]')).toBeNull();
+    });
+  });
+
   describe('Student Mis Cursos', () => {
     let studentFixture: ComponentFixture<CourseListPageComponent>;
     let studentEl: HTMLElement;
