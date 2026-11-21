@@ -18204,7 +18204,8 @@
         "tabs": {
           "label": "Seções da função",
           "settings": "Configuração",
-          "history": "Histórico"
+          "history": "Histórico",
+          "notebook": "Caderno"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",
@@ -18316,6 +18317,104 @@
           "clear": "Limpar seleção"
         },
         "customizeOne": "Personalizar"
+      },
+      "notebookSettings": {
+        "loadError": "Não foi possível carregar a configuração do caderno.",
+        "saveError": "Não foi possível salvar a configuração do caderno.",
+        "saved": "Configuração do caderno salva.",
+        "discard": "Descartar",
+        "unknownCourse": "Curso sem nome",
+        "scope": "Estes valores valem em todos os cursos. Cursos com valores próprios: {{ count }}.",
+        "customizedTitle": "Cursos com valores próprios",
+        "lastDay": "Último dia",
+        "monthDay": "Dia {{ day }}",
+        "weekDays": {
+          "1": "Segunda-feira",
+          "2": "Terça-feira",
+          "3": "Quarta-feira",
+          "4": "Quinta-feira",
+          "5": "Sexta-feira",
+          "6": "Sábado",
+          "7": "Domingo"
+        },
+        "period": {
+          "daily": "Todo dia",
+          "weekly": "Toda semana",
+          "monthly": "Todo mês"
+        },
+        "perPeriod": {
+          "daily": "por dia",
+          "weekly": "por semana",
+          "monthly": "por mês"
+        },
+        "resetText": {
+          "daily": "Todos os dias às {{ time }}",
+          "weekly": "Toda {{ day }} às {{ time }}",
+          "monthly": "O dia {{ day }} de cada mês às {{ time }}",
+          "monthlyLast": "O último dia de cada mês às {{ time }}"
+        },
+        "general": {
+          "title": "Geral",
+          "enabled": "Caderno disponível",
+          "enabledHint": "Os alunos veem \"Meu caderno\" nos seus cursos.",
+          "studentKey": "Chave própria do aluno",
+          "studentKeyHint": "Pode usar a sua própria chave em vez da do curso."
+        },
+        "questions": {
+          "title": "Perguntas",
+          "period": "Reinicia",
+          "when": "Dia e hora",
+          "zone": "Horário de Córdoba (UTC−3).",
+          "weekDay": "Dia da semana",
+          "monthDay": "Dia do mês",
+          "hour": "Hora",
+          "minute": "Minutos",
+          "time": "Hora do reinício",
+          "limit": "Perguntas por aluno"
+        },
+        "files": {
+          "title": "Arquivos",
+          "count": "Arquivos por aluno",
+          "size": "Tamanho máximo de cada arquivo",
+          "unit": "arquivos"
+        },
+        "credits": {
+          "title": "Créditos",
+          "price": "Preço por pergunta",
+          "priceHint": "É descontado do saldo do aluno quando ele recebe a resposta. Se a resposta falhar, não é cobrado. Só vale nos cursos que usam créditos. 0 é grátis.",
+          "unit": "créditos"
+        },
+        "teacher": {
+          "title": "Limites para os professores",
+          "summary": "Até {{ questions }} {{ unit }} · {{ files }} arquivos · {{ mb }} MB",
+          "help": "Cada professor pode mudar os valores acima no seu curso, mas não aumentá-los além destes.",
+          "questions": {
+            "daily": "Perguntas por dia",
+            "weekly": "Perguntas por semana",
+            "monthly": "Perguntas por mês"
+          },
+          "files": "Arquivos por aluno, no máximo",
+          "size": "Tamanho de cada arquivo, no máximo",
+          "technical": "Até {{ mb }} MB: o servidor não aceita arquivos maiores."
+        },
+        "preview": {
+          "title": "Assim o aluno vê",
+          "questions": {
+            "daily": "Perguntas de hoje",
+            "weekly": "Perguntas da semana",
+            "monthly": "Perguntas do mês"
+          },
+          "of": "{{ used }} de {{ total }}",
+          "size": "Tamanho máximo",
+          "renews": "Renova",
+          "price": "Cada pergunta",
+          "credits": "{{ credits }} créditos",
+          "free": "Grátis"
+        },
+        "errors": {
+          "min": "Digite um número inteiro válido.",
+          "max": "Não pode passar de {{ max }}."
+        }
       }
     },
     "calibration": {

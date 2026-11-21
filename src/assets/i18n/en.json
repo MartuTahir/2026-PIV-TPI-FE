@@ -18204,7 +18204,8 @@
         "tabs": {
           "label": "Function sections",
           "settings": "Settings",
-          "history": "History"
+          "history": "History",
+          "notebook": "Notebook"
         },
         "course": "Course",
         "effectiveMode": "API credential",
@@ -18316,6 +18317,104 @@
           "clear": "Clear selection"
         },
         "customizeOne": "Customize"
+      },
+      "notebookSettings": {
+        "loadError": "We could not load the notebook settings.",
+        "saveError": "We could not save the notebook settings.",
+        "saved": "Notebook settings saved.",
+        "discard": "Discard",
+        "unknownCourse": "Unnamed course",
+        "scope": "These values apply to every course. Courses with their own values: {{ count }}.",
+        "customizedTitle": "Courses with their own values",
+        "lastDay": "Last day",
+        "monthDay": "Day {{ day }}",
+        "weekDays": {
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday",
+          "7": "Sunday"
+        },
+        "period": {
+          "daily": "Every day",
+          "weekly": "Every week",
+          "monthly": "Every month"
+        },
+        "perPeriod": {
+          "daily": "per day",
+          "weekly": "per week",
+          "monthly": "per month"
+        },
+        "resetText": {
+          "daily": "Every day at {{ time }}",
+          "weekly": "Every {{ day }} at {{ time }}",
+          "monthly": "Day {{ day }} of every month at {{ time }}",
+          "monthlyLast": "The last day of every month at {{ time }}"
+        },
+        "general": {
+          "title": "General",
+          "enabled": "Notebook available",
+          "enabledHint": "Students see \"My notebook\" in their courses.",
+          "studentKey": "Student's own key",
+          "studentKeyHint": "They may use their own key instead of the course one."
+        },
+        "questions": {
+          "title": "Questions",
+          "period": "Resets",
+          "when": "Day and time",
+          "zone": "Córdoba time (UTC−3).",
+          "weekDay": "Day of the week",
+          "monthDay": "Day of the month",
+          "hour": "Hour",
+          "minute": "Minutes",
+          "time": "Reset time",
+          "limit": "Questions per student"
+        },
+        "files": {
+          "title": "Files",
+          "count": "Files per student",
+          "size": "Maximum size of each file",
+          "unit": "files"
+        },
+        "credits": {
+          "title": "Credits",
+          "price": "Price per question",
+          "priceHint": "It is taken from the student's balance when the answer arrives. A failed answer is not charged. It only applies in courses that use credits. 0 is free.",
+          "unit": "credits"
+        },
+        "teacher": {
+          "title": "Limits for teachers",
+          "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
+          "help": "Each teacher may change the values above in their course, but not raise them beyond these.",
+          "questions": {
+            "daily": "Questions per day",
+            "weekly": "Questions per week",
+            "monthly": "Questions per month"
+          },
+          "files": "Files per student, at most",
+          "size": "Size of each file, at most",
+          "technical": "Up to {{ mb }} MB: the server does not accept larger files."
+        },
+        "preview": {
+          "title": "What the student sees",
+          "questions": {
+            "daily": "Today's questions",
+            "weekly": "This week's questions",
+            "monthly": "This month's questions"
+          },
+          "of": "{{ used }} of {{ total }}",
+          "size": "Maximum size",
+          "renews": "Renews",
+          "price": "Each question",
+          "credits": "{{ credits }} credits",
+          "free": "Free"
+        },
+        "errors": {
+          "min": "Enter a valid whole number.",
+          "max": "It cannot go over {{ max }}."
+        }
       }
     },
     "calibration": {

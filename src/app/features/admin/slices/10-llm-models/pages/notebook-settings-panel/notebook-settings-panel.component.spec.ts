@@ -1,0 +1,229 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import type {
+  NotebookSettings,
+  NotebookSettingsValues,
+} from '../../data-access/notebook-settings.models';
+import { NotebookSettingsService } from '../../data-access/notebook-settings.service';
+import { NotebookSettingsPanelComponent } from './notebook-settings-panel.component';
+
+const values: NotebookSettingsValues = {
+  notebookEnabled: true,
+  studentKeyEnabled: false,
+  questions: { period: 'WEEKLY', limit: 200, resetDay: 1, resetHour: 8, resetMinute: 30 },
+  files: { maxFiles: 10, maxFileMb: 20 },
+  priceCredits: 50,
+  teacherLimits: {
+    questions: { daily: 200, weekly: 1000, monthly: 3000 },
+    maxFiles: 50,
+    maxFileMb: 24,
+  },
+};
+
+const stored: NotebookSettings = {
+  ...values,
+  serviceDefaults: values,
+  technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxPriceCredits: 1000000 },
+  customizedCourses: ['course-1', 'course-2'],
+  updatedAt: null,
+  updatedBy: null,
+};
+
+/** Reaches the protected members the template uses, as a person would through the controls. */
+type Panel = NotebookSettingsPanelComponent & {
+  draft: () => NotebookSettingsValues | null;
+  errorOf: (field: string) => string;
+  invalid: () => boolean;
+  resetText: () => string;
+  customizedNames: () => string[];
+  dayOptions: () => { value: string; label: string }[];
+  saveError: () => string;
+  saved: () => boolean;
+  setSwitch: (field: 'notebookEnabled' | 'studentKeyEnabled', checked: boolean) => void;
+  setPeriod: (value: string) => void;
+  setDay: (value: string) => void;
+  setTime: (value: string) => void;
+  timeOf: (questions: NotebookSettingsValues['questions']) => string;
+  setQuestion: (field: 'limit' | 'resetHour' | 'resetMinute', value: string) => void;
+  setFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
+  setPrice: (value: string) => void;
+  setTeacherQuestions: (period: 'DAILY' | 'WEEKLY' | 'MONTHLY', value: string) => void;
+  setTeacherFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
+  discard: () => void;
+  save: () => void;
+};
+
+describe('NotebookSettingsPanelComponent', () => {
+  let service: { settings: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
+
+  async function render(): Promise<{ panel: Panel; element: HTMLElement }> {
+    TestBed.configureTestingModule({
+      imports: [NotebookSettingsPanelComponent],
+      providers: [provideFakeI18n(), { provide: NotebookSettingsService, useValue: service }],
+    });
+    const fixture = TestBed.createComponent(NotebookSettingsPanelComponent);
+    fixture.componentRef.setInput('courses', [{ id: 'course-1', label: 'Programación IV' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return {
+      panel: fixture.componentInstance as Panel,
+      element: fixture.nativeElement as HTMLElement,
+    };
+  }
+
+  beforeEach(() => {
+    service = { settings: vi.fn(() => of(stored)), save: vi.fn() };
+  });
+
+  it('shows the stored values and names the courses with their own values', async () => {
+    const { panel, element } = await render();
+
+    expect(panel.draft()).toEqual(values);
+    expect(panel.dirty()).toBe(false);
+    expect(panel.customizedNames()).toEqual([
+      'Programación IV',
+      'admin.llm.notebookSettings.unknownCourse',
+    ]);
+    expect(element.textContent).toContain('admin.llm.notebookSettings.general.title');
+    expect(element.textContent).toContain('admin.llm.notebookSettings.teacher.title');
+  });
+
+  it('offers the week days, or the month days plus the last day', async () => {
+    const { panel } = await render();
+    expect(panel.dayOptions().map(option => option.value)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+    ]);
+
+    panel.setPeriod('MONTHLY');
+
+    const days = panel.dayOptions().map(option => option.value);
+    expect(days.length).toBe(29);
+    expect(days.at(-1)).toBe('0');
+    expect(panel.draft()?.questions.resetDay).toBe(1);
+    expect(panel.resetText()).toBe('admin.llm.notebookSettings.resetText.monthly');
+    panel.setDay('0');
+    expect(panel.resetText()).toBe('admin.llm.notebookSettings.resetText.monthlyLast');
+  });
+
+  it('switching to a daily reset drops the day and keeps the limit under the new ceiling', async () => {
+    const { panel } = await render();
+
+    panel.setPeriod('DAILY');
+
+    expect(panel.draft()?.questions).toEqual({
+      period: 'DAILY',
+      limit: 200,
+      resetDay: null,
+      resetHour: 8,
+      resetMinute: 30,
+    });
+    expect(panel.resetText()).toBe('admin.llm.notebookSettings.resetText.daily');
+    panel.setPeriod('DAILY');
+    expect(panel.draft()?.questions.period).toBe('DAILY');
+  });
+
+  it('flags the values above the ceilings and does not save them', async () => {
+    const { panel } = await render();
+
+    panel.setQuestion('limit', '1001');
+    panel.setFiles('maxFileMb', '25');
+    panel.setQuestion('resetHour', '');
+    panel.setPrice('2000000');
+    panel.setTeacherQuestions('MONTHLY', '0');
+    panel.setTeacherFiles('maxFiles', '501');
+
+    expect(panel.invalid()).toBe(true);
+    expect(panel.errorOf('questions.limit')).toBe('admin.llm.notebookSettings.errors.max');
+    expect(panel.errorOf('files.maxFileMb')).toBe('admin.llm.notebookSettings.errors.max');
+    expect(panel.errorOf('questions.resetHour')).toBe('admin.llm.notebookSettings.errors.min');
+    expect(panel.errorOf('priceCredits')).toBe('admin.llm.notebookSettings.errors.max');
+    expect(panel.errorOf('teacherLimits.questions')).toBe('admin.llm.notebookSettings.errors.max');
+    expect(panel.errorOf('teacherLimits.maxFiles')).toBe('admin.llm.notebookSettings.errors.max');
+    expect(panel.errorOf('files.maxFiles')).toBe('');
+    panel.save();
+    expect(service.save).not.toHaveBeenCalled();
+  });
+
+  it('saves the edits, then starts over from what the server stored', async () => {
+    const savedSettings = { ...stored, priceCredits: 0, studentKeyEnabled: true };
+    service.save.mockReturnValue(of(savedSettings));
+    const { panel } = await render();
+
+    panel.setPrice('0');
+    panel.setSwitch('studentKeyEnabled', true);
+    expect(panel.dirty()).toBe(true);
+    panel.save();
+
+    expect(service.save).toHaveBeenCalledWith({
+      ...values,
+      priceCredits: 0,
+      studentKeyEnabled: true,
+    });
+    expect(panel.saved()).toBe(true);
+    expect(panel.dirty()).toBe(false);
+    expect(panel.draft()?.priceCredits).toBe(0);
+  });
+
+  it('tells a failed save and keeps the edits', async () => {
+    service.save.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const { panel } = await render();
+
+    panel.setPrice('10');
+    panel.save();
+
+    expect(panel.saveError()).not.toBe('');
+    expect(panel.saved()).toBe(false);
+    expect(panel.draft()?.priceCredits).toBe(10);
+  });
+
+  it('discards the edits', async () => {
+    const { panel } = await render();
+
+    panel.setPrice('10');
+    panel.discard();
+
+    expect(panel.dirty()).toBe(false);
+    expect(panel.draft()?.priceCredits).toBe(50);
+  });
+
+  it('reads and writes the reset time as HH:mm', async () => {
+    const { panel } = await render();
+    expect(panel.timeOf(values.questions)).toBe('08:30');
+
+    panel.setTime('23:05');
+    expect(panel.draft()?.questions.resetHour).toBe(23);
+    expect(panel.draft()?.questions.resetMinute).toBe(5);
+
+    panel.setTime('');
+    expect(panel.timeOf(panel.draft()!.questions)).toBe('');
+    expect(panel.invalid()).toBe(true);
+  });
+
+  it('does nothing without changes', async () => {
+    const { panel } = await render();
+
+    panel.save();
+
+    expect(service.save).not.toHaveBeenCalled();
+  });
+
+  it('shows the load error with a retry', async () => {
+    service.settings.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const { panel, element } = await render();
+
+    expect(panel.draft()).toBeNull();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'admin.llm.notebookSettings.loadError',
+    );
+  });
+});
