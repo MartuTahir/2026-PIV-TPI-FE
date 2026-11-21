@@ -1354,10 +1354,10 @@ describe('EvidenceTimelineComponent', () => {
     component.onCategory(['ai']);
     fixture.componentRef.setInput('typeSelections', ['AI_REQUEST']);
     fixture.detectChanges();
+    // The tool calls are not offered on their own: the conversation of each turn already shows them.
     expect(component.subfilterOptions().map(option => option.label)).toEqual([
       'Pedidos',
       'Respuestas',
-      'Herramientas',
     ]);
 
     component.onSubfilter(['aiResponses']);
