@@ -87,7 +87,7 @@ button.hud-rail-tab:focus-visible {
 }
 
 .hud-rail.inline .hud-rail-tab {
-  flex: 1 0 auto;
+  flex: 1 0 0;
   min-width: max-content;
   min-height: calc(var(--space-3) * 2);
   width: auto;

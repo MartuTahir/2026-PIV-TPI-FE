@@ -79,7 +79,7 @@ generic-modal.character-modal app-hud-category-rail {
 }
 
 .character-modal .hud-rail.inline .hud-rail-tab {
-  flex: 1 0 auto;
+  flex: 1 0 0;
   min-height: 2.75rem;
   padding: 0 var(--space-2);
   font-size: var(--fs-small);
@@ -231,7 +231,7 @@ generic-modal.character-modal app-hud-option-carousel {
   padding: var(--space-1);
 }
 
-/* Wrap complete choices onto new rows, never the text inside a choice. */
+/* The shared grid keeps every choice the same size and its label on one line. */
 generic-modal.character-modal .compact .hud-cards {
   gap: var(--hud-card-gap);
   padding: var(--space-1);
@@ -239,9 +239,9 @@ generic-modal.character-modal .compact .hud-cards {
 }
 
 generic-modal.character-modal .compact button.hud-item-card {
-  height: auto;
+  height: 100%;
   min-height: var(--hud-card-height);
-  width: auto;
+  width: 100%;
   padding: var(--hud-card-padding);
   border-radius: var(--radius-control);
   background: var(--bg-surface);
