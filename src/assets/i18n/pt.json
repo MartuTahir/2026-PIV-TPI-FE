@@ -5572,6 +5572,8 @@
       "valueTopPercent": "Percentual superior do ranking, de 1 a 50 (por exemplo, 10).",
       "hide": "Ocultar",
       "hideAria": "Ocultar a insígnia {{ name }} neste curso",
+      "hideConfirmTitle": "Ocultar a insígnia «{{ name }}»?",
+      "hideConfirmMessage": "Ela é desativada neste curso: deixa de ser concedida e os alunos deixam de vê-la. Quem já a conquistou a mantém. Você pode voltar a mostrá-la quando quiser.",
       "show": "Mostrar novamente",
       "showAria": "Mostrar novamente a insígnia {{ name }} neste curso",
       "hiddenTag": "Oculta",
@@ -5600,6 +5602,15 @@
         "teacherBadge": {
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
+        },
+        "suggested": {
+          "title": "Insígnias sugeridas",
+          "step1": "São insígnias já prontas que você pode adicionar ao curso de uma vez.",
+          "step2": "Escolha quais criar e ajuste seus valores; depois você pode editá-las ou removê-las."
+        },
+        "stats": {
+          "title": "Estatísticas das insígnias",
+          "step1": "Mostra quantos alunos conquistaram cada insígnia, quais ninguém conquistou ainda e qual é a mais conquistada."
         },
         "purpose": {
           "title": "Para que servem as insígnias",
@@ -5691,7 +5702,6 @@
     },
     "stats": {
       "title": "Estatísticas das insígnias",
-      "summary": "Quantos alunos ganharam cada uma, quais ninguém ganhou ainda e qual é a mais ganha.",
       "loading": "Carregando as estatísticas…",
       "errorTitle": "Não foi possível carregar as estatísticas",
       "errorDescription": "Tente novamente em alguns minutos.",
@@ -5767,7 +5777,6 @@
     "suggested": {
       "creating": "Criando…",
       "panelTitle": "Insígnias sugeridas",
-      "panelHelp": "Escolha quais criar neste curso. Depois você pode editá-las ou removê-las.",
       "allCreated": "Todas as insígnias sugeridas já estão no curso.",
       "selectAll": "Escolher todas",
       "selectNone": "Nenhuma",

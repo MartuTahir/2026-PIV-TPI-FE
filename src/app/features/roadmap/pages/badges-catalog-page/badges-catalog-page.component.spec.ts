@@ -53,6 +53,9 @@ interface BadgesCatalogInternals {
   showHidden: WritableSignal<boolean>;
   hiddenCount: Signal<number>;
   changeVisibility: (badge: BadgeCatalog, hidden: boolean) => void;
+  requestVisibility: (badge: BadgeCatalog) => void;
+  confirmHide: () => void;
+  hideTarget: WritableSignal<BadgeCatalog | null>;
   changingVisibility: Signal<boolean>;
   visibilityErrorKey: Signal<string | null>;
   valueInvalid: Signal<boolean>;
@@ -229,6 +232,24 @@ describe('BadgesCatalogPageComponent', () => {
       expect(hint?.querySelector('button')?.getAttribute('aria-label')).toContain(
         'Para qué sirven las insignias',
       );
+    });
+
+    it('explains the suggested badges in their dialog and the statistics in their section', async () => {
+      await setup([SAMPLE_BADGE], 'TEACHER');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      const suggestedButton = [
+        ...root.querySelectorAll<HTMLButtonElement>('.badge-actions button'),
+      ].find(button => button.textContent?.includes('Insignias sugeridas'));
+      suggestedButton?.click();
+      harness.detectChanges();
+
+      const label = (selector: string): string | null | undefined =>
+        root.querySelector(`${selector} app-help-hint button`)?.getAttribute('aria-label');
+      expect(label('.suggested-tools')).toBe('Ayuda: Insignias sugeridas');
+      expect(label('.catalog-stats')).toBe('Ayuda: Estadísticas de las insignias');
     });
 
     it('has a link back to the course, which the teacher does not need', async () => {
@@ -1429,6 +1450,38 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.visibilityErrorKey()).toBeNull();
       await harness.fixture.whenStable();
       expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks before hiding a badge and hides it only once confirmed', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+
+      comp.requestVisibility(PLATFORM_BADGE);
+      expect(comp.hideTarget()).toBe(PLATFORM_BADGE);
+      expect(badgesDataMock.setHidden).not.toHaveBeenCalled();
+
+      comp.confirmHide();
+      expect(comp.hideTarget()).toBeNull();
+      expect(badgesDataMock.setHidden).toHaveBeenCalledWith(COURSE_ID, 'sys-1', true);
+    });
+
+    it('does not hide anything when the question is cancelled', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+
+      comp.requestVisibility(PLATFORM_BADGE);
+      comp.hideTarget.set(null);
+      comp.confirmHide();
+
+      expect(badgesDataMock.setHidden).not.toHaveBeenCalled();
+    });
+
+    it('shows a hidden badge again without asking', async () => {
+      const off: BadgeCatalog = { ...PLATFORM_BADGE, hidden: true };
+      const comp = await open([off]);
+
+      comp.requestVisibility(off);
+
+      expect(comp.hideTarget()).toBeNull();
+      expect(badgesDataMock.setHidden).toHaveBeenCalledWith(COURSE_ID, 'sys-1', false);
     });
 
     it('says why turning a badge off failed', async () => {

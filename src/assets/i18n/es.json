@@ -5572,6 +5572,8 @@
       "valueTopPercent": "Porcentaje superior del ranking, de 1 a 50 (por ejemplo, 10).",
       "hide": "Ocultar",
       "hideAria": "Ocultar la insignia {{ name }} en este curso",
+      "hideConfirmTitle": "¿Ocultar la insignia «{{ name }}»?",
+      "hideConfirmMessage": "Se apaga en este curso: deja de otorgarse y los alumnos dejan de verla. Quienes ya la ganaron la conservan. Podés volver a mostrarla cuando quieras.",
       "show": "Volver a mostrar",
       "showAria": "Volver a mostrar la insignia {{ name }} en este curso",
       "hiddenTag": "Oculta",
@@ -5600,6 +5602,15 @@
         "teacherBadge": {
           "title": "Insignia editable",
           "step1": "Insignia creada por un profesor; puede editarse."
+        },
+        "suggested": {
+          "title": "Insignias sugeridas",
+          "step1": "Son insignias ya armadas que podés sumar al curso de una vez.",
+          "step2": "Elegí cuáles crear y ajustá sus valores; después las podés editar o quitar."
+        },
+        "stats": {
+          "title": "Estadísticas de las insignias",
+          "step1": "Muestra cuántos alumnos ganaron cada insignia, cuáles nadie ganó todavía y cuál se gana más."
         },
         "purpose": {
           "title": "Para qué sirven las insignias",
@@ -5691,7 +5702,6 @@
     },
     "stats": {
       "title": "Estadísticas de las insignias",
-      "summary": "Cuántos alumnos ganaron cada una, cuáles nadie ganó todavía y cuál se gana más.",
       "loading": "Cargando las estadísticas…",
       "errorTitle": "No se pudieron cargar las estadísticas",
       "errorDescription": "Probá de nuevo en unos minutos.",
@@ -5767,7 +5777,6 @@
     "suggested": {
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",
-      "panelHelp": "Elegí cuáles crear y, si querés, cambiá sus valores. También podés editarlas o quitarlas después.",
       "allCreated": "Todas las insignias sugeridas ya están en el curso.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",

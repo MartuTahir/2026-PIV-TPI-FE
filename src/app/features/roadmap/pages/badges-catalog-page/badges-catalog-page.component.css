@@ -31,7 +31,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+
+  /* «Ocultar» lines up with «Eliminar»: both end on the right edge of the actions cell. */
+  justify-content: flex-end;
   gap: var(--space-2);
+}
+
+/* Editar, Ocultar and Eliminar share one width, so the buttons line up from row to row. */
+.catalog-row-actions generic-button {
+  min-width: 6.5rem;
 }
 
 .catalog-loading {
@@ -211,6 +219,7 @@
 
 .suggested-tools {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
@@ -398,4 +407,10 @@
 .detail-text {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* The kit stretches the title over the row, which sends the help to the far end: let the title
+   take only its own width so the help sits right beside it (the chevron keeps its own corner). */
+.catalog-stats ::ng-deep .title {
+  flex: 0 1 auto;
 }

@@ -470,6 +470,7 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
+                    block
                     [disabled]="saving() || deleting()"
                     [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
                     (click)="startEdit(i)"
@@ -482,6 +483,7 @@
                 <generic-button
                   variant="danger"
                   size="sm"
+                  block
                   [disabled]="saving() || deleting()"
                   [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
                   (click)="askRemove(i)"
@@ -494,12 +496,13 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  block
                   [disabled]="saving() || deleting() || changingVisibility()"
                   [ariaLabel]="
                     (i.hidden ? 'badges.catalog.showAria' : 'badges.catalog.hideAria')
                       | t: { name: i.name }
                   "
-                  (click)="changeVisibility(i, !i.hidden)"
+                  (click)="requestVisibility(i)"
                 >
                   {{ (i.hidden ? 'badges.catalog.show' : 'badges.catalog.hide') | t }}
                 </generic-button>
@@ -523,7 +526,7 @@
               (open)="openDetail($event)"
               (edit)="startEdit($event)"
               (remove)="askRemove($event)"
-              (toggleHidden)="changeVisibility($event, !$event.hidden)"
+              (toggleHidden)="requestVisibility($event)"
             />
           </li>
         }
@@ -535,10 +538,10 @@
     <generic-disclosure
       class="catalog-stats"
       [title]="'badges.stats.title' | t"
-      [summary]="'badges.stats.summary' | t"
       [open]="statsOpen()"
       (openChange)="statsOpen.set($event)"
     >
+      <app-help-hint disclosureBadges [topic]="help.badgeStats" />
       @if (stats.isLoading()) {
         <div class="catalog-loading" aria-busy="true">
           <generic-spinner size="md" [label]="'badges.stats.loading' | t" />
@@ -618,11 +621,20 @@
     }
   </generic-modal>
 
+  <generic-confirm-modal
+    [open]="hideTarget() !== null"
+    [title]="'badges.catalog.hideConfirmTitle' | t: { name: hideTarget()?.name ?? '' }"
+    [message]="'badges.catalog.hideConfirmMessage' | t"
+    [confirmLabel]="'badges.catalog.hide' | t"
+    [cancelLabel]="'badges.catalog.cancel' | t"
+    (confirmed)="confirmHide()"
+    (cancelled)="hideTarget.set(null)"
+  />
+
   <generic-modal
     [(open)]="suggestedPanelOpen"
     size="lg"
     [title]="'badges.suggested.panelTitle' | t"
-    [subtitle]="'badges.suggested.panelHelp' | t"
     [dismissable]="!suggestedRunning()"
     [closeLabel]="'badges.catalog.cancel' | t"
   >
@@ -648,6 +660,7 @@
       >
         {{ 'badges.suggested.selectNone' | t }}
       </generic-button>
+      <app-help-hint [topic]="help.suggestedBadges" />
     </div>
     <div class="suggested-list">
       @for (item of suggestedItems(); track item.key) {

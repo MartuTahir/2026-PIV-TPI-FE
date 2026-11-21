@@ -485,10 +485,28 @@ export class BadgesCatalogPageComponent {
   /** i18n key of the last failure of turning a badge off or on, shown in a danger callout. */
   protected readonly visibilityErrorKey = signal<string | null>(null);
 
+  /** Badge the professor asked to hide and has not confirmed yet; null when no question is open. */
+  protected readonly hideTarget = signal<BadgeCatalog | null>(null);
+
+  /** Showing a badge again is immediate; hiding it first asks, because students stop seeing it. */
+  protected requestVisibility(badge: BadgeCatalog): void {
+    if (badge.hidden) {
+      this.changeVisibility(badge, false);
+      return;
+    }
+    this.hideTarget.set(badge);
+  }
+
+  protected confirmHide(): void {
+    const badge = this.hideTarget();
+    this.hideTarget.set(null);
+    if (badge) this.changeVisibility(badge, true);
+  }
+
   /**
    * Turns a system badge off in the course or back on, then reloads the catalog. Off, it is not
-   * awarded nor shown to the students; what they already earned stays. It is reversible, so it
-   * asks for no confirmation.
+   * awarded nor shown to the students; what they already earned stays. Hiding is confirmed in
+   * `requestVisibility`; this does the change.
    */
   protected changeVisibility(badge: BadgeCatalog, hidden: boolean): void {
     if (this.changingVisibility()) return;
