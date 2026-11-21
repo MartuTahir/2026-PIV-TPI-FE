@@ -21,7 +21,6 @@ import {
   GenericConfirmModal,
   GenericCourseCard,
   GenericEmptyState,
-  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
@@ -141,7 +140,6 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericIcon,
     GenericPagination,
     GenericSearchField,
     GenericSpinner,
@@ -243,8 +241,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       <section class="course-page">
         @if (showBackToHome()) {
           <div class="back-to-home">
-            <a class="back-to-home-link" [routerLink]="backofficeHomeLink()">
-              <generic-icon name="arrow-left" [size]="16" />
+            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
               {{ 'admin.backoffice.nav.backToHome' | t }}
             </a>
           </div>

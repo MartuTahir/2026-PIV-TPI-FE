@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericIcon, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -45,7 +45,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   selector: 'app-backoffice-shell',
   standalone: true,
   imports: [
-    GenericIcon,
+    GenericButtonStyle,
     GenericNavTabs,
     RouterLink,
     RouterOutlet,
@@ -56,8 +56,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   template: `
     @if (showBackToHome()) {
       <div class="back-to-home">
-        <a class="back-to-home-link" [routerLink]="homeLink()">
-          <generic-icon name="arrow-left" [size]="16" />
+        <a genericButton variant="secondary" size="sm" [routerLink]="homeLink()">
           {{ 'admin.backoffice.nav.backToHome' | t }}
         </a>
       </div>

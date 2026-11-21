@@ -6,26 +6,6 @@
   margin-bottom: var(--space-2);
 }
 
-.back-to-home-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  margin-left: -4px;
-  padding: 0 8px 0 4px;
-  gap: 4px;
-  border-radius: var(--radius-control);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-
-.back-to-home-link:hover {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
 /* The section tabs stay under the top bar while the screen scrolls: the strip is opaque and runs
    to the edges of the shell padding, so the content passes under it and is hidden at its line. */
 .section-header {
