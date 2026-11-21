@@ -89,10 +89,6 @@
   width: 10rem;
 }
 
-.fixed {
-  margin: 0;
-}
-
 .bar {
   display: flex;
   flex-wrap: wrap;

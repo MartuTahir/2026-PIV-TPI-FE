@@ -17,7 +17,6 @@ const values: NotebookSettingsValues = {
   studentKeyEnabled: false,
   questions: { period: 'WEEKLY', limit: 200, resetDay: 1, resetHour: 8, resetMinute: 30 },
   files: { maxFiles: 10, maxFileMb: 20 },
-  priceCredits: 50,
   teacherLimits: {
     questions: { daily: 200, weekly: 1000, monthly: 3000 },
     maxFiles: 50,
@@ -28,7 +27,7 @@ const values: NotebookSettingsValues = {
 const stored: NotebookSettings = {
   ...values,
   serviceDefaults: values,
-  technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxPriceCredits: 1000000 },
+  technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000 },
   customizedCourses: ['course-1', 'course-2'],
   updatedAt: null,
   updatedBy: null,
@@ -49,7 +48,6 @@ type Panel = NotebookSettingsPanelComponent & {
   setDay: (value: string) => void;
   setQuestion: (field: 'limit' | 'resetHour' | 'resetMinute', value: string) => void;
   setFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
-  setPrice: (value: string) => void;
   setTeacherQuestions: (period: 'DAILY' | 'WEEKLY' | 'MONTHLY', value: string) => void;
   setTeacherFiles: (field: 'maxFiles' | 'maxFileMb', value: string) => void;
   discard: () => void;
@@ -142,7 +140,6 @@ describe('NotebookSettingsPanelComponent', () => {
     panel.setQuestion('limit', '1001');
     panel.setFiles('maxFileMb', '25');
     panel.setQuestion('resetHour', '');
-    panel.setPrice('2000000');
     panel.setTeacherQuestions('MONTHLY', '0');
     panel.setTeacherFiles('maxFiles', '501');
 
@@ -150,7 +147,6 @@ describe('NotebookSettingsPanelComponent', () => {
     expect(panel.errorOf('questions.limit')).toBe('admin.llm.notebookSettings.errors.max');
     expect(panel.errorOf('files.maxFileMb')).toBe('admin.llm.notebookSettings.errors.max');
     expect(panel.errorOf('questions.resetHour')).toBe('admin.llm.notebookSettings.errors.min');
-    expect(panel.errorOf('priceCredits')).toBe('admin.llm.notebookSettings.errors.max');
     expect(panel.errorOf('teacherLimits.questions')).toBe('admin.llm.notebookSettings.errors.max');
     expect(panel.errorOf('teacherLimits.maxFiles')).toBe('admin.llm.notebookSettings.errors.max');
     expect(panel.errorOf('files.maxFiles')).toBe('');
@@ -159,35 +155,39 @@ describe('NotebookSettingsPanelComponent', () => {
   });
 
   it('saves the edits, then starts over from what the server stored', async () => {
-    const savedSettings = { ...stored, priceCredits: 0, studentKeyEnabled: true };
+    const savedSettings = {
+      ...stored,
+      files: { maxFiles: 12, maxFileMb: 20 },
+      studentKeyEnabled: true,
+    };
     service.save.mockReturnValue(of(savedSettings));
     const { panel } = await render();
 
-    panel.setPrice('0');
+    panel.setFiles('maxFiles', '12');
     panel.setSwitch('studentKeyEnabled', true);
     expect(panel.dirty()).toBe(true);
     panel.save();
 
     expect(service.save).toHaveBeenCalledWith({
       ...values,
-      priceCredits: 0,
+      files: { maxFiles: 12, maxFileMb: 20 },
       studentKeyEnabled: true,
     });
     expect(panel.saved()).toBe(true);
     expect(panel.dirty()).toBe(false);
-    expect(panel.draft()?.priceCredits).toBe(0);
+    expect(panel.draft()?.files.maxFiles).toBe(12);
   });
 
   it('tells a failed save and keeps the edits', async () => {
     service.save.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     const { panel } = await render();
 
-    panel.setPrice('10');
+    panel.setFiles('maxFiles', '12');
     panel.save();
 
     expect(panel.saveError()).not.toBe('');
     expect(panel.saved()).toBe(false);
-    expect(panel.draft()?.priceCredits).toBe(10);
+    expect(panel.draft()?.files.maxFiles).toBe(12);
   });
 
   describe('a rejected save', () => {
@@ -208,14 +208,14 @@ describe('NotebookSettingsPanelComponent', () => {
           'errors.validation.retry': 'Corregilo e intentá de nuevo.',
         });
 
-        panel.setPrice('10');
+        panel.setFiles('maxFiles', '12');
         panel.save();
 
         expect(panel.saveError()).toBe(
           'El límite semanal está fuera de rango. Corregilo e intentá de nuevo.',
         );
         expect(panel.saveError()).not.toBe('admin.llm.notebookSettings.saveError');
-        expect(panel.draft()?.priceCredits).toBe(10);
+        expect(panel.draft()?.files.maxFiles).toBe(12);
       });
     }
   });
@@ -223,11 +223,11 @@ describe('NotebookSettingsPanelComponent', () => {
   it('discards the edits', async () => {
     const { panel } = await render();
 
-    panel.setPrice('10');
+    panel.setFiles('maxFiles', '12');
     panel.discard();
 
     expect(panel.dirty()).toBe(false);
-    expect(panel.draft()?.priceCredits).toBe(50);
+    expect(panel.draft()?.files.maxFiles).toBe(10);
   });
 
   it('writes the hour and the minutes of the reset in two fields', async () => {

@@ -21,7 +21,6 @@ export interface NotebookCourseValues {
   readonly resetMinute: number | null;
   readonly notebookEnabled: boolean | null;
   readonly studentKeyEnabled: boolean | null;
-  readonly priceCredits: number | null;
 }
 
 /** What the ADMIN caps: a reference for the teacher, who only edits with their own key. */

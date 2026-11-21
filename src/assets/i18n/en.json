@@ -18507,12 +18507,6 @@
           "size": "Maximum size of each file",
           "unit": "files"
         },
-        "credits": {
-          "title": "Credits",
-          "price": "Price per question",
-          "priceHint": "It is taken from the student's balance when the answer arrives. A failed answer is not charged. It only applies in courses that use credits. 0 is free.",
-          "unit": "credits"
-        },
         "teacher": {
           "title": "Limits for teachers",
           "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
@@ -18535,10 +18529,7 @@
           },
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
-          "renews": "Renews",
-          "price": "Each question",
-          "credits": "{{ credits }} credits",
-          "free": "Free"
+          "renews": "Renews"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -47818,13 +47809,6 @@
       "size": "Maximum size of each file",
       "uploadLimit": "upload limit: {{ max }} MB"
     },
-    "credits": {
-      "title": "Credits",
-      "price": "Price per question",
-      "unit": "credits",
-      "institutionDesc": "Set by the institution. It is charged when the student gets the answer; if it fails, nothing is charged.",
-      "ownDesc": "You choose it. With 0 the notebook charges no credits. If the answer fails, nothing is charged."
-    },
     "actions": {
       "reset": "Go back to the institution values",
       "resetTitle": "Go back to the institution values?",
@@ -47846,7 +47830,6 @@
       "limit": "A number above 0.",
       "files": "A number above 0.",
       "mb": "A number above 0.",
-      "price": "A number from 0.",
       "range": "Between 1 and {{ max }}."
     },
     "preview": {
@@ -47859,7 +47842,6 @@
       "files": "Files",
       "size": "Maximum size",
       "renews": "Renew",
-      "price": "Each question",
       "daily": "every day at {{ time }}",
       "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values."
