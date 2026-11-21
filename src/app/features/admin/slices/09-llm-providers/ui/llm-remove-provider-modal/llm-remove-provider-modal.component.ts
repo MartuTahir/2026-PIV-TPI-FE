@@ -7,7 +7,7 @@ import { TPipe } from '../../../../../../core/i18n';
 
 /**
  * "Quitar proveedor": the only destructive confirmation of the screen, so it is a modal. While a
- * function uses the provider it offers "Ir a Modelos LLM" instead of removing.
+ * function uses the provider it offers "Ir a Funciones" instead of removing.
  */
 @Component({
   selector: 'app-llm-remove-provider-modal',

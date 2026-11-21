@@ -24,8 +24,8 @@ describe('CourseAiSectionNavComponent', () => {
     fixture.detectChanges();
     const links = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
     const labels = [
-      'Proveedores LLM',
-      'Modelos LLM',
+      'Proveedores',
+      'Funciones',
       'Calibraci\u00f3n',
       'R\u00fabrica',
       'Golden Set',

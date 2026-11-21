@@ -281,8 +281,8 @@ describe('CohortAiCreditsPageComponent', () => {
     ]);
     const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual([
-      'Proveedores LLM',
-      'Modelos LLM',
+      'Proveedores',
+      'Funciones',
       'Calibración',
       'Rúbrica',
       'Golden Set',

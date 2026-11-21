@@ -11962,8 +11962,8 @@
         "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
         "iaGovernance": "Alertas de IA",
-        "providers": "Proveedores LLM",
-        "models": "Modelos LLM",
+        "providers": "Proveedores",
+        "models": "Funciones",
         "calibration": "Calibración",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
@@ -12911,8 +12911,8 @@
         "unexpected": "Ocurrió un error inesperado. Probá de nuevo."
       },
       "providers": {
-        "title": "Proveedores LLM",
-        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
+        "title": "Proveedores",
+        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Funciones.",
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
@@ -13046,8 +13046,8 @@
           "title": "Quitar {{ name }}",
           "body": "Ninguna función lo usa. Se borra la clave del vault y el proveedor deja de aparecer en las listas de modelos.",
           "inUseTitle": "Todavía lo usa: {{ usages }}",
-          "inUseBody": "Elegí otro modelo para esas funciones en Modelos LLM y después volvé a quitarlo.",
-          "goToModels": "Ir a Modelos LLM",
+          "inUseBody": "Elegí otro modelo para esas funciones en Funciones y después volvé a quitarlo.",
+          "goToModels": "Ir a Funciones",
           "removing": "Quitando…"
         },
         "errors": {
@@ -13072,7 +13072,7 @@
         },
         "toast": {
           "added": "{{ name }} agregado",
-          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Modelos LLM.",
+          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Funciones.",
           "edited": "Cambios guardados",
           "editedBody": "{{ name }} actualizado.",
           "rotated": "Clave de {{ name }} rotada",
@@ -20144,8 +20144,8 @@
       }
     },
     "aiSections": {
-      "providers": "Proveedores LLM",
-      "models": "Modelos LLM",
+      "providers": "Proveedores",
+      "models": "Funciones",
       "calibration": "Calibración",
       "rubric": "Rúbrica",
       "goldenSet": "Golden Set",

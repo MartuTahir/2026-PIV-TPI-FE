@@ -318,7 +318,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(cards.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith(
       'Groq agregado',
-      'Modelos encontrados: 1. Asignalos en Modelos LLM.',
+      'Modelos encontrados: 1. Asignalos en Funciones.',
     );
   });
 

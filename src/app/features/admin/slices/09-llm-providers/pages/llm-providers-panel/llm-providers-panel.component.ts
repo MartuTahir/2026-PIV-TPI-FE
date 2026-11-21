@@ -174,7 +174,7 @@ export class LlmProvidersPanelComponent {
   private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
-  /** "Ir a Modelos LLM" from the remove confirmation. */
+  /** "Ir a Funciones" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
   readonly changed = output<void>();

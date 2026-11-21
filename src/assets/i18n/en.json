@@ -11962,8 +11962,8 @@
         "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "iaGovernance": "AI alerts",
-        "providers": "LLM providers",
-        "models": "LLM models",
+        "providers": "Providers",
+        "models": "Functions",
         "calibration": "Calibration",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
@@ -12911,8 +12911,8 @@
         "unexpected": "Something went wrong. Try again."
       },
       "providers": {
-        "title": "LLM providers",
-        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
+        "title": "Providers",
+        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in Functions.",
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
@@ -13046,8 +13046,8 @@
           "title": "Remove {{ name }}",
           "body": "No function uses it. Its key is deleted from the vault and the provider no longer shows in the model lists.",
           "inUseTitle": "Still used by: {{ usages }}",
-          "inUseBody": "Pick another model for those functions in LLM models, then remove it again.",
-          "goToModels": "Go to LLM models",
+          "inUseBody": "Pick another model for those functions in Functions, then remove it again.",
+          "goToModels": "Go to Functions",
           "removing": "Removing…"
         },
         "errors": {
@@ -13072,7 +13072,7 @@
         },
         "toast": {
           "added": "{{ name }} added",
-          "addedBody": "Models found: {{ count }}. Assign them in LLM models.",
+          "addedBody": "Models found: {{ count }}. Assign them in Functions.",
           "edited": "Changes saved",
           "editedBody": "{{ name }} updated.",
           "rotated": "{{ name }} key rotated",
@@ -20144,8 +20144,8 @@
       }
     },
     "aiSections": {
-      "providers": "LLM providers",
-      "models": "LLM models",
+      "providers": "Providers",
+      "models": "Functions",
       "calibration": "Calibration",
       "rubric": "Rubric",
       "goldenSet": "Golden Set",

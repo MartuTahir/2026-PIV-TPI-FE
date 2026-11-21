@@ -11962,8 +11962,8 @@
         "parameters": "Parâmetros do curso",
         "legalTerms": "Termos e Condições",
         "iaGovernance": "Alertas de IA",
-        "providers": "Fornecedores LLM",
-        "models": "Modelos LLM",
+        "providers": "Fornecedores",
+        "models": "Funções",
         "calibration": "Calibração",
         "aiSummary": "Resumo",
         "aiProviders": "Saldo por fornecedor",
@@ -12911,8 +12911,8 @@
         "unexpected": "Ocorreu um erro inesperado. Tente novamente."
       },
       "providers": {
-        "title": "Fornecedores LLM",
-        "lede": "As conexões com provedores de modelos. Cada uma tem sua chave de API; qual modelo cada função usa é escolhido em Modelos LLM.",
+        "title": "Fornecedores",
+        "lede": "As conexões com provedores de modelos. Cada uma tem sua chave de API; qual modelo cada função usa é escolhido em Funções.",
         "courseTitle": "Chaves do curso",
         "courseLede": "Chaves de API próprias do curso. Com uma chave própria, o provedor cobra da conta do curso.",
         "courseBudget": "O consumo com essas chaves também é deduzido do orçamento de IA do curso.",
@@ -13046,8 +13046,8 @@
           "title": "Remover {{ name }}",
           "body": "Nenhuma função o usa. A key é apagada do vault e o provedor deixa de aparecer nas listas de modelos.",
           "inUseTitle": "Ainda o usa: {{ usages }}",
-          "inUseBody": "Escolha outro modelo para essas funções em Modelos LLM e depois remova-o novamente.",
-          "goToModels": "Ir para Modelos LLM",
+          "inUseBody": "Escolha outro modelo para essas funções em Funções e depois remova-o novamente.",
+          "goToModels": "Ir para Funções",
           "removing": "Removendo…"
         },
         "errors": {
@@ -13072,7 +13072,7 @@
         },
         "toast": {
           "added": "{{ name }} adicionado",
-          "addedBody": "Modelos encontrados: {{ count }}. Atribua-os em Modelos LLM.",
+          "addedBody": "Modelos encontrados: {{ count }}. Atribua-os em Funções.",
           "edited": "Alterações salvas",
           "editedBody": "{{ name }} atualizado.",
           "rotated": "Chave de {{ name }} rotacionada",
@@ -20144,8 +20144,8 @@
       }
     },
     "aiSections": {
-      "providers": "Provedores LLM",
-      "models": "Modelos LLM",
+      "providers": "Provedores",
+      "models": "Funções",
       "calibration": "Calibração",
       "rubric": "Rubrica",
       "goldenSet": "Golden Set",
