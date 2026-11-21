@@ -17,6 +17,7 @@ import {
   ReviewOutcome,
   ReviewQuestion,
 } from './attempt-review.models';
+import { CHALLENGE_CORRECTION_RELEASE_OPTIONS } from '../../types/challenge-settings';
 import { formatInScale, gradeScaleOf } from './grade-scale';
 import {
   AttemptResult,
@@ -370,6 +371,14 @@ export const buildAttemptReview = (
 ): AttemptReview => {
   const t: ReviewTranslate = (key, params) => i18n.t(key, params);
   const scale = gradeScaleOf(result.gradeScale ?? view.gradeScale);
+  // Without the review call the back's decision is unknown: a withheld correction still reaches
+  // the result as no items, so the questions then show neutral instead of as pending.
+  const correctionVisible = feedback
+    ? feedback.correctionVisible !== false
+    : result.items.length > 0 || view.questions.length === 0;
+  const submittedAnswersVisible = feedback
+    ? (feedback.submittedAnswersVisible ?? correctionVisible)
+    : true;
   const items = new Map(result.items.map(item => [item.itemVersionId, item]));
   const answers = new Map(
     (view.draft?.answers ?? []).map(answer => [answer.itemVersionId, answer.response]),
@@ -378,8 +387,8 @@ export const buildAttemptReview = (
     (feedback?.questions ?? []).map(question => [question.itemVersionId, question]),
   );
   const questions = view.questions.map((question, index): ReviewQuestion => {
-    const item = items.get(question.itemVersionId);
-    const written = feedbacks.get(question.itemVersionId);
+    const item = correctionVisible ? items.get(question.itemVersionId) : undefined;
+    const written = correctionVisible ? feedbacks.get(question.itemVersionId) : undefined;
     const teacherFeedback = written?.teacherFeedback?.trim() ?? '';
     const lines = describeResponse(
       question.type,
@@ -410,7 +419,10 @@ export const buildAttemptReview = (
       payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,
       response: answers.get(question.itemVersionId),
       // The key only once the review reveals it; a null key counts as none.
-      answerKey: feedback?.answersRevealed ? (written?.correctAnswer ?? undefined) : undefined,
+      answerKey:
+        correctionVisible && feedback?.answersRevealed
+          ? (written?.correctAnswer ?? undefined)
+          : undefined,
     };
   });
   return {
@@ -422,7 +434,12 @@ export const buildAttemptReview = (
     manuallyAdjusted: result.manuallyAdjusted,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
-    correctionVisible: feedback?.correctionVisible !== false,
+    correctionVisible,
+    submittedAnswersVisible,
+    correctionRelease:
+      CHALLENGE_CORRECTION_RELEASE_OPTIONS.find(
+        release => release === feedback?.correctionRelease,
+      ) ?? 'ON_PASS',
     annulled: feedback?.annulled === true,
     questions,
   };

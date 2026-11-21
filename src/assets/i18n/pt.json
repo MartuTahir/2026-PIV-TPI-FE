@@ -12356,7 +12356,9 @@
         "blank": "Espaço {{ number }}",
         "pendingNote": "Esta pergunta é corrigida por um professor; você verá a pontuação quando ele corrigir.",
         "noKeyNote": "Por enquanto a resposta correta não é mostrada.",
-        "correctionHidden": "O professor não habilitou a correção deste desafio.",
+        "correctionHidden": "Este desafio só mostra a nota.",
+        "correctionWithheld": "Estas são suas respostas. A correção só aparece nas tentativas aprovadas.",
+        "correctionWithheldUntilClose": "Estas são suas respostas. A correção aparece quando o desafio fechar.",
         "aiAssisted": "Corrigida com ajuda de IA e confirmada pelo seu docente",
         "feedback": "Justificativa da sua nota",
         "outcome": {

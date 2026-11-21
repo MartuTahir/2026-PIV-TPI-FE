@@ -391,6 +391,18 @@ describe('AttemptSummaryComponent', () => {
       expect(text(host)).not.toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
     });
 
+    it('offers "Ver mis respuestas" for a graded attempt whose correction is withheld', () => {
+      fixture = TestBed.createComponent(AttemptSummaryComponent);
+      fixture.componentRef.setInput('result', { ...GRADED, items: [] });
+      fixture.componentRef.setInput('reward', PASSED);
+      fixture.componentRef.setInput('questionCount', 2);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(text(host)).toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
+      expect(text(host)).not.toContain('correctas');
+    });
+
     it('projects what the page adds next to the actions', () => {
       @Component({
         imports: [AttemptSummaryComponent],

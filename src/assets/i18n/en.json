@@ -12356,7 +12356,9 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
-        "correctionHidden": "Your professor did not enable the correction of this challenge.",
+        "correctionHidden": "This challenge only shows the grade.",
+        "correctionWithheld": "These are your answers. The correction only shows on passed attempts.",
+        "correctionWithheldUntilClose": "These are your answers. The correction shows when the challenge closes.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
         "feedback": "Why you got this grade",
         "outcome": {

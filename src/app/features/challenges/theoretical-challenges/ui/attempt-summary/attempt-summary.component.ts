@@ -112,7 +112,8 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
       </generic-card>
     }
     <div class="actions">
-      @if (canViewAnswers() && result().items.length > 0) {
+      <!-- A graded attempt whose correction is withheld comes without items, and its answers still show. -->
+      @if (canViewAnswers() && (result().items.length > 0 || questionCount() > 0)) {
         <generic-button variant="primary" (click)="viewAnswers.emit()">
           {{ 'theoretical.attempt.result.viewAnswers' | t }}
         </generic-button>
@@ -259,6 +260,12 @@ export class AttemptSummaryComponent {
 
   /** Whether "Ver mis respuestas" is offered: a practice quiz has no review to show. */
   readonly canViewAnswers = input(true);
+
+  /**
+   * How many questions the attempt had. The result of an attempt whose correction is withheld
+   * lists no items, so this tells it apart from an attempt without questions.
+   */
+  readonly questionCount = input(0);
 
   /** "Ver mis respuestas". */
   readonly viewAnswers = output<void>();

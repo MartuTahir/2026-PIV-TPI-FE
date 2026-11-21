@@ -154,4 +154,53 @@ describe('buildAttemptReview with the key view (answers and key per question)', 
       }).correctionVisible,
     ).toBe(false);
   });
+
+  it('keeps the submitted answers apart from a withheld correction', () => {
+    const review = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      answersRevealed: true,
+      correctionVisible: false,
+      submittedAnswersVisible: true,
+      questions: [
+        { itemVersionId: 10, correctAnswer: { correctIndex: 0 }, teacherFeedback: 'Mal' },
+      ],
+    });
+
+    expect(review.correctionVisible).toBe(false);
+    expect(review.submittedAnswersVisible).toBe(true);
+    expect(review.correctCount).toBe(0);
+    expect(review.questions[0].response).toEqual({ selectedIndex: 1 });
+    expect(review.questions[0].payload).toEqual({ options: ['A', 'B'] });
+    // Nothing of the correction leaks, even when a back sends it by mistake.
+    expect(review.questions.map(q => q.answerKey)).toEqual([undefined, undefined]);
+    expect(review.questions.map(q => q.pointsObtained)).toEqual([null, null]);
+    expect(review.questions[0].teacherFeedback).toBeNull();
+  });
+
+  it('hides the answers only when the professor chose the grade alone', () => {
+    const gradeOnly = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      questions: [],
+      correctionVisible: false,
+      submittedAnswersVisible: false,
+    });
+    const olderBack = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      questions: [],
+      correctionVisible: false,
+    });
+
+    expect(gradeOnly.submittedAnswersVisible).toBe(false);
+    expect(olderBack.submittedAnswersVisible).toBe(false);
+  });
+
+  it('treats a result without items as a withheld correction when the review could not be read', () => {
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      null,
+    );
+
+    expect(review.correctionVisible).toBe(false);
+    expect(review.submittedAnswersVisible).toBe(true);
+    expect(review.questions.every(q => q.answerKey === undefined)).toBe(true);
+  });
 });

@@ -3958,6 +3958,71 @@ describe('AttemptPageComponent', () => {
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
       });
 
+      it('lets the walkway show the answers of a failed attempt without its correction', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 20, items: [] }),
+        );
+        service.review.mockReturnValue(
+          of({
+            answersRevealed: false,
+            correctionVisible: false,
+            submittedAnswersVisible: true,
+            questions: [],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.correctionVisible()).toBe(false);
+        expect(page.submittedAnswersVisible()).toBe(true);
+        expect(page.answerKeys()).toBeNull();
+        const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))
+          .componentInstance as { submittedAnswersVisible: () => boolean };
+        expect(walkway.submittedAnswersVisible()).toBe(true);
+      });
+
+      it('reads the result again when the review sends the correction after a withheld first read', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 100, items: [] }),
+        );
+        const full = {
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+        };
+        service.review.mockReturnValue(
+          of({
+            answersRevealed: true,
+            correctionVisible: true,
+            questions: [{ itemVersionId: 7, correctAnswer: { correctValue: true } }],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+        service.result.mockReturnValue(of(full));
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.answerKeys()).toEqual({ 7: { correctValue: true } });
+        expect(page.result()?.items).toEqual(full.items);
+      });
+
       it('reads whether the professor shows the correction while the attempt is under review', async () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
