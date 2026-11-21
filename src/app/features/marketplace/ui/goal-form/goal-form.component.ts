@@ -21,7 +21,8 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
-  GenericDateTimeField,
+  GenericConfirmModal,
+  GenericDateField,
   GenericDisclosure,
   GenericFilterChips,
   GenericInput,
@@ -41,11 +42,12 @@ import {
   GenericDataList,
   GenericItemIcon,
   GenericTextarea,
+  GenericTimeField,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -82,7 +84,9 @@ import {
   GoalUpdateRequest,
 } from '../../data-access/course-goals-manage.models';
 import {
+  checkGoalReachability,
   CLOSES_AT_DURATION_EXCEEDED_KEY,
+  defaultGoalClosesAtValue,
   GoalFormErrors,
   goalMaxClosesAt,
   isRewardItemAllowed,
@@ -133,7 +137,8 @@ function parseAmount(raw: string): number | undefined {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericDateTimeField,
+    GenericConfirmModal,
+    GenericDateField,
     GenericDisclosure,
     GenericFilterChips,
     GenericInput,
@@ -145,6 +150,7 @@ function parseAmount(raw: string): number | undefined {
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
+    GenericTimeField,
     GenericStepper,
     GenericDataList,
     GenericItemIcon,
@@ -543,22 +549,61 @@ function parseAmount(raw: string): number | undefined {
             </div>
 
             <div class="divider"></div>
-            <!-- The closing date sits under the policy: both columns end at about one height. -->
-            <generic-date-time-field
-              [label]="'marketplace.goals.manage.form.closesAt' | t"
-              [required]="true"
-              [error]="fieldError('closesAt')"
-              [hint]="
-                hasContributions()
-                  ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                  : ('marketplace.goals.manage.form.closesAtHelp' | t)
-              "
-              [disabled]="submitting() || hasContributions()"
-              [max]="maxClosesAtValue()"
-              [attr.max]="maxClosesAtValue()"
-              [(value)]="closesAt"
-            />
+            <!-- The closing date uses DD/MM/YYYY and 24 h time regardless of browser locale. -->
+            <fieldset class="closes-fields">
+              <legend class="closes-legend tpi-req">
+                {{ 'marketplace.goals.manage.form.closesAt' | t }}
+              </legend>
+              <div class="closes-row">
+                <generic-date-field
+                  [label]="'marketplace.goals.manage.form.closesDate' | t"
+                  [required]="true"
+                  [disabled]="submitting() || hasContributions()"
+                  [max]="maxClosesAtValue().slice(0, 10)"
+                  [error]="closesDateError()"
+                  [placeholder]="'common.dateField.placeholder' | t"
+                  [pickerLabel]="'common.dateField.picker' | t"
+                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                  [invalidLabel]="'common.dateField.invalid' | t"
+                  [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                  [locale]="i18n.locale()"
+                  [value]="closesDate()"
+                  (input)="onClosesDateInput($event)"
+                  (focusout)="closesDateTouched.set(true)"
+                  (valueChange)="setCloses($event, closesTime())"
+                />
+                <generic-time-field
+                  [label]="'marketplace.goals.manage.form.closesTime' | t"
+                  [required]="true"
+                  [disabled]="submitting() || hasContributions()"
+                  [error]="closesTimeError()"
+                  [hourLabel]="'marketplace.professor.auctions.form.hourLabel' | t"
+                  [minuteLabel]="'marketplace.professor.auctions.form.minuteLabel' | t"
+                  [value]="closesTime()"
+                  (valueChange)="setCloses(closesDate(), $event)"
+                />
+              </div>
+              <p class="help-text">
+                {{
+                  (hasContributions()
+                    ? 'marketplace.goals.manage.form.restrictedLockedHelp'
+                    : 'marketplace.goals.manage.form.closesAtHelp'
+                  ) | t
+                }}
+              </p>
+            </fieldset>
           </div>
+
+          @if (reachabilityWarning(); as warning) {
+            <generic-callout
+              class="reachability-warning"
+              [tone]="warning.forfeit ? 'danger' : 'warning'"
+              [title]="'marketplace.goals.manage.form.unreachableTitle' | t"
+            >
+              <p>{{ reachabilityMessage() }}</p>
+            </generic-callout>
+          }
           @if (single()) {
             <generic-disclosure
               flush
@@ -596,6 +641,14 @@ function parseAmount(raw: string): number | undefined {
           <legend class="pane-title">
             {{ 'marketplace.goals.manage.form.steps.review' | t }}
           </legend>
+          @if (reachabilityWarning(); as warning) {
+            <generic-callout
+              [tone]="warning.forfeit ? 'danger' : 'warning'"
+              [title]="'marketplace.goals.manage.form.unreachableTitle' | t"
+            >
+              <p>{{ reachabilityMessage() }}</p>
+            </generic-callout>
+          }
           <generic-data-list [items]="reviewItems()" [columns]="3" />
         </fieldset>
       </div>
@@ -716,6 +769,19 @@ function parseAmount(raw: string): number | undefined {
         }
       </div>
     </form>
+
+    @if (unreachableConfirmOpen()) {
+      <generic-confirm-modal
+        [destructive]="reachabilityWarning()?.forfeit ?? false"
+        [(open)]="unreachableConfirmOpen"
+        [title]="'marketplace.goals.manage.form.unreachableConfirmTitle' | t"
+        [message]="reachabilityMessage()"
+        [confirmLabel]="'marketplace.goals.manage.form.unreachableConfirmAction' | t"
+        [cancelLabel]="'marketplace.goals.manage.form.unreachableConfirmCancel' | t"
+        (confirmed)="confirmUnreachablePublish()"
+        (cancelled)="cancelUnreachablePublish()"
+      />
+    }
 
     <ng-template #rewardCard>
       <div class="reward-card-col">
@@ -1097,7 +1163,7 @@ export class GoalFormComponent {
   }
 
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
@@ -1108,6 +1174,8 @@ export class GoalFormComponent {
    * (`purpose=GOAL_REWARD`, tpi-market#353). The page owns the request.
    */
   readonly rewardPicker = input<OfferPicker | null>(null);
+  /** Enrolled students count in the cohort, used to warn when the target is unreachable. */
+  readonly enrolledStudents = input<number | null>(null);
   /** The live offer the stored reward came from, read by id; `null` when there is none. */
   readonly storedOffer = input<CourseCatalogManageOffer | null>(null);
   /** The stored reward's offer no longer exists (the read by id answered 404). */
@@ -1201,7 +1269,6 @@ export class GoalFormComponent {
   protected readonly offerCards = computed((): GenericOptionCard[] => {
     this.i18n.lang();
     const states = this.offerStates();
-    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
     const disabled = this.submitting() || this.hasContributions();
     const cards: GenericOptionCard[] = this.listedOffers().map(offer => {
       const state = states.get(offer.id);
@@ -1212,7 +1279,7 @@ export class GoalFormComponent {
       return {
         value: String(offer.id),
         title: offer.customName,
-        description: `${describeItemType(this.i18n, offer.itemType)} · ${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins}${status}`,
+        description: `${describeItemType(this.i18n, offer.itemType)} · ${this.formatCoinsWithUnit(offer.coinPrice)}${status}`,
         item: TYPE_KINDS[offer.itemType],
         itemTier: offer.icon.shape,
         disabled,
@@ -1269,9 +1336,7 @@ export class GoalFormComponent {
     const label = (key: string): string => this.i18n.t(`marketplace.goals.manage.form.${key}`);
     const coins = (text: string): string => {
       const amount = parseAmount(text);
-      return amount === undefined
-        ? label('reviewNoLimit')
-        : `${formatCoinAmount(this.i18n, amount)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
+      return amount === undefined ? label('reviewNoLimit') : this.formatCoinsWithUnit(amount);
     };
     const free = this.contributionMode() === 'FREE';
     const reward =
@@ -1635,11 +1700,105 @@ export class GoalFormComponent {
   readonly fixedAmountStr = signal('');
   readonly onFailure = signal<string>('REFUND');
   /**
-   * Closing time as the `datetime-local` input holds it: the browser's local time. It is required,
-   * so a new goal starts closing at the end of today (well inside the two-month limit); the loaded
-   * goal replaces it when editing.
+   * Closing time in local `yyyy-MM-ddTHH:mm` format. A new goal defaults to 7 days from today at
+   * 23:59 (well inside the two-month limit); the loaded goal replaces it when editing.
    */
-  readonly closesAt = signal(endOfTodayDateTimeValue());
+  readonly closesAt = signal(defaultGoalClosesAtValue());
+  protected readonly closesDate = linkedSignal<string, string>({
+    source: () => this.closesAt(),
+    computation: (closesAt, previous) =>
+      closesAt ? closesAt.slice(0, 10) : (previous?.value ?? ''),
+  });
+  protected readonly closesTime = linkedSignal<string, string>({
+    source: () => this.closesAt(),
+    computation: (closesAt, previous) =>
+      closesAt ? closesAt.slice(11, 16) : (previous?.value ?? ''),
+  });
+  private readonly closesDateRaw = signal('');
+  protected readonly closesDateTouched = signal(false);
+
+  protected onClosesDateInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target) this.closesDateRaw.set(target.value);
+  }
+
+  protected setCloses(date: string, time: string): void {
+    if (date) this.closesDateRaw.set('');
+    this.closesDate.set(date);
+    this.closesTime.set(time);
+    this.closesAt.set(date && time ? `${date}T${time}` : '');
+  }
+
+  protected readonly closesDateError = computed(() => {
+    this.i18n.lang();
+    const invalidTyped = this.closesDateRaw().trim() !== '' && !this.closesDate();
+    if (invalidTyped && (this.closesDateTouched() || this.touched())) {
+      return this.i18n.t('common.dateField.invalid');
+    }
+    const err = this.fieldError('closesAt');
+    return err && (this.closesTime() || !this.closesDate()) ? err : '';
+  });
+
+  protected readonly closesTimeError = computed(() => {
+    const err = this.fieldError('closesAt');
+    return err && !this.closesTime() && !!this.closesDate() ? err : '';
+  });
+
+  /** Warning when the goal target cannot be reached by the enrolled students under the set cap/quota. */
+  readonly reachabilityWarning = computed(() =>
+    checkGoalReachability({
+      enrolledStudents: this.enrolledStudents(),
+      targetAmount: parseAmount(this.targetAmountStr()),
+      contributionMode: this.contributionMode() as GoalContributionMode,
+      maxPerStudent: parseAmount(this.maxPerStudentStr()),
+      fixedAmount: parseAmount(this.fixedAmountStr()),
+      onFailure: this.onFailure() as GoalFailurePolicy,
+    }),
+  );
+
+  readonly reachabilityMessage = computed(() => {
+    this.i18n.lang();
+    const warning = this.reachabilityWarning();
+    if (!warning) return '';
+    const students = this.i18n.t(
+      warning.enrolledStudents === 1
+        ? 'marketplace.goals.manage.units.studentOne'
+        : 'marketplace.goals.manage.units.studentMany',
+      { count: warning.enrolledStudents },
+    );
+    const maxCoins = this.formatCoinsWithUnit(warning.maxCollectible);
+    const base = this.i18n.t('marketplace.goals.manage.form.unreachableMessage', {
+      students,
+      maxCoins,
+    });
+    return warning.forfeit
+      ? `${base} ${this.i18n.t('marketplace.goals.manage.form.unreachableForfeitExtra')}`
+      : base;
+  });
+
+  readonly unreachableConfirmOpen = signal(false);
+  private pendingUnreachableAction: (() => void) | null = null;
+
+  protected confirmUnreachablePublish(): void {
+    const action = this.pendingUnreachableAction;
+    this.pendingUnreachableAction = null;
+    this.unreachableConfirmOpen.set(false);
+    action?.();
+  }
+
+  protected cancelUnreachablePublish(): void {
+    this.pendingUnreachableAction = null;
+    this.unreachableConfirmOpen.set(false);
+  }
+
+  private formatCoinsWithUnit(amount: number): string {
+    const unit = this.i18n.t(
+      amount === 1
+        ? 'marketplace.goals.manage.units.coinOne'
+        : 'marketplace.goals.manage.units.coins',
+    );
+    return `${formatCoinAmount(this.i18n, amount)} ${unit}`;
+  }
 
   // Initial bounds for restricted edit (D12)
   readonly initialMinContribution = computed(
@@ -1960,14 +2119,13 @@ export class GoalFormComponent {
   readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     const states = this.offerStates();
-    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
     const label = (offer: CourseCatalogManageOffer): string => {
       const state = states.get(offer.id);
       const suffix =
         state && state !== 'ACTIVE'
           ? ` (${this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`)})`
           : '';
-      return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
+      return `${offer.customName} (${this.formatCoinsWithUnit(offer.coinPrice)})${suffix}`;
     };
     // The server lists active offers first; the selected one leads when the search left it out.
     const options: GenericSelectOption[] = this.listedOffers().map(offer => ({
@@ -2408,6 +2566,11 @@ export class GoalFormComponent {
     };
 
     if (publish) {
+      if (this.reachabilityWarning()) {
+        this.pendingUnreachableAction = (): void => this.publishGoal.emit(req);
+        this.unreachableConfirmOpen.set(true);
+        return;
+      }
       this.publishGoal.emit(req);
     } else {
       this.saveDraft.emit(req);
@@ -2417,14 +2580,26 @@ export class GoalFormComponent {
   submitUpdate(): void {
     this.submitKind.set('update');
     const patch = this.validUpdatePatch();
-    if (patch) this.saveChanges.emit(patch);
+    if (!patch) return;
+    if (!this.isDraft() && this.reachabilityWarning()) {
+      this.pendingUnreachableAction = (): void => this.saveChanges.emit(patch);
+      this.unreachableConfirmOpen.set(true);
+      return;
+    }
+    this.saveChanges.emit(patch);
   }
 
   submitSaveAndPublish(): void {
     if (!this.isDraft()) return;
     this.submitKind.set('update');
     const patch = this.validUpdatePatch();
-    if (patch) this.saveAndPublish.emit(patch);
+    if (!patch) return;
+    if (this.reachabilityWarning()) {
+      this.pendingUnreachableAction = (): void => this.saveAndPublish.emit(patch);
+      this.unreachableConfirmOpen.set(true);
+      return;
+    }
+    this.saveAndPublish.emit(patch);
   }
 
   /** The PATCH for the edit form, or undefined (focusing the first invalid field) when it fails validation. */

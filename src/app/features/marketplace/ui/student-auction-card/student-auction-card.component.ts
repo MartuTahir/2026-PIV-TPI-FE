@@ -111,10 +111,14 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
               <dt>{{ 'marketplace.studentAuctions.leadOffer' | t }}</dt>
               <dd>
                 @if (view() === 'VISIBLE') {
-                  <span class="amount tpi-num">
-                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                    {{ auction().bestBid ?? auction().baseAmount ?? 0 }}
-                  </span>
+                  @if (auction().bestBid !== null && auction().bestBid !== undefined) {
+                    <span class="amount tpi-num">
+                      <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                      {{ auction().bestBid }}
+                    </span>
+                  } @else {
+                    <span class="hidden">{{ 'marketplace.studentAuctions.noBidsYet' | t }}</span>
+                  }
                 } @else {
                   <span class="hidden">{{ 'marketplace.studentAuctions.hiddenShort' | t }}</span>
                 }

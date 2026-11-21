@@ -9006,7 +9006,11 @@
         "unavailable": "Queda menos de un minuto de curso. Ya no se puede configurar una publicación.",
         "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin del curso.",
         "enable": "Ponerle vencimiento",
-        "enableHint": "Sin vencimiento, está a la venta hasta que termina el curso. Al activarlo arranca en una semana y lo podés mover."
+        "enableHint": "Sin vencimiento, está a la venta hasta que termina el curso. Al activarlo arranca en una semana y lo podés mover.",
+        "untilDate": "Fecha",
+        "untilTime": "Hora",
+        "untilRequired": "Elegí la fecha y la hora del vencimiento, o desactivá el vencimiento.",
+        "untilPast": "Elegí una hora al menos un minuto posterior a la actual."
       },
       "icon": {
         "label": "Ícono",
@@ -9256,9 +9260,9 @@
     },
     "misc": {
       "list": {
-        "defaultHeading": "Vitrinas",
+        "defaultHeading": "Tienda",
         "defaultSubtitle": "Lo que cada curso puede comprar con sus monedas. Elegí uno para publicar o editar ofertas.",
-        "studentHeading": "Economía",
+        "studentHeading": "Tienda",
         "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
         "market": "Tienda",
         "scopeActive": "Activos",
@@ -9537,7 +9541,7 @@
       "loadFailedTitle": "No pudimos cargar las subastas",
       "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
       "loadBidsFailedTitle": "No pudimos cargar tus pujas",
-      "loadBidsFailedDescription": "Revisá tu conexión y actualizá la página.",
+      "loadBidsFailedDescription": "Intentá recargar la página.",
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
@@ -9613,7 +9617,8 @@
         "withdrawalFinal": "No podés volver a ofertar",
         "closes": "Cierre",
         "coins": "{{ amount }} monedas",
-        "coinsOne": "{{ amount }} moneda"
+        "coinsOne": "{{ amount }} moneda",
+        "noBase": "Sin base"
       },
       "detail": {
         "back": "Volver a subastas",
@@ -9671,7 +9676,9 @@
         "sending": "Puja enviada",
         "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
         "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta",
-        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo."
+        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo.",
+        "submitGeneric": "Pujar",
+        "raiseGeneric": "Mejorar mi puja"
       },
       "withdrawConfirm": {
         "title": "¿Retirar tu oferta?",
@@ -9681,7 +9688,8 @@
       },
       "withdrawSuccessRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso y puede demorar unos instantes.",
       "withdrawSuccessRebidDetail": "Tu oferta fue retirada y tus monedas ya se liberaron. Ya podés volver a ofertar.",
-      "withdrawSuccessRebidRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso; cuando se libere, vas a poder volver a ofertar."
+      "withdrawSuccessRebidRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso; cuando se libere, vas a poder volver a ofertar.",
+      "noBidsYet": "Sin pujas todavía"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -9754,7 +9762,10 @@
           "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
-          "closingAt": "Cierra el {{ date }}"
+          "closingAt": "Cierra el {{ date }}",
+          "coinOne": "moneda",
+          "studentOne": "{{ count }} alumno",
+          "studentMany": "{{ count }} alumnos"
         },
         "facts": {
           "contributors": "Aportantes",
@@ -10029,7 +10040,15 @@
           "useItem": "Listo, usar este ítem",
           "imageAuto": "Se elige sola según el ítem. Los alumnos la ven en la meta.",
           "onFailureRefundShort": "Reembolso total",
-          "onFailureForfeitShort": "Retener monedas"
+          "onFailureForfeitShort": "Retener monedas",
+          "closesDate": "Fecha",
+          "closesTime": "Hora",
+          "unreachableTitle": "El objetivo no se puede alcanzar con los alumnos actuales",
+          "unreachableMessage": "Con {{ students }} se pueden juntar como máximo {{ maxCoins }}.",
+          "unreachableForfeitExtra": "Con «Retener monedas», los alumnos perderán lo que aporten si la meta no se alcanza.",
+          "unreachableConfirmTitle": "¿Publicar esta meta aunque no se pueda alcanzar?",
+          "unreachableConfirmAction": "Publicar igual",
+          "unreachableConfirmCancel": "Volver a editar"
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
@@ -10332,7 +10351,8 @@
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
         "results": "Resultados",
-        "chests": "Cofres"
+        "chests": "Cofres",
+        "gameRooms": "Sala de juegos"
       },
       "store": {
         "typeLabel": "Tipo",
@@ -10698,7 +10718,9 @@
           "tips": {
             "base": "La oferta más baja que se acepta: nadie puede ofertar menos que esto. Vacío: la subasta arranca desde 1 moneda. Es independiente del precio del ítem en la tienda.",
             "increment": "Cuánto tiene que superar cada oferta a la mejor del momento. Por ejemplo, con 10, si la mejor es 100 la siguiente tiene que ser de 110 o más. Vacío: alcanza con superarla por 1 moneda. Solo existe en la puja visible."
-          }
+          },
+          "previewEmptyName": "Elegí un ítem para la subasta",
+          "previewEmptyMeta": "El tipo y la mecánica aparecen al elegir la plantilla."
         },
         "viewLabel": "Vista de las subastas",
         "bids": {
@@ -10725,7 +10747,8 @@
           "warning": "Cierre próximo",
           "urgent": "Último tramo",
           "ended": "Finalizada"
-        }
+        },
+        "closedEarly": "Cerrada antes de tiempo"
       },
       "time": {
         "dayUnit": "d",
@@ -10938,7 +10961,11 @@
             "discardTitle": "¿Descartar el borrador?",
             "discardBody": "«{{ name }}» y sus premios se borran y no se pueden recuperar.",
             "discardConfirm": "Descartar borrador",
-            "keepDraft": "Conservar borrador"
+            "keepDraft": "Conservar borrador",
+            "deactivateTitle": "¿Desactivar cofre?",
+            "deactivateBody": "«{{ name }}» dejará de estar disponible para que los alumnos lo compren. Podés reactivarlo más adelante.",
+            "deactivateConfirm": "Desactivar",
+            "keepPublished": "Mantener publicado"
           },
           "toasts": {
             "published": "Publicaste «{{ name }}».",
@@ -11021,7 +11048,7 @@
         "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
         "openFailedTitle": "No se pudo abrir el cofre",
         "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
-        "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
+        "announcementWon": "¡Felicitaciones! ¡Obtuviste {{ name }}, de rareza {{ rarity }}!",
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",
@@ -11106,7 +11133,8 @@
             "title": "XP",
             "description": "Suma experiencia al progreso del alumno, sin oferta del catálogo. No desbloquea nodos ni cuenta para la racha.",
             "add": "Agregar XP"
-          }
+          },
+          "pausedReason": "Oferta pausada: activala para agregarla como premio."
         },
         "rarities": {
           "intro": "Asigná rarezas y pesos",
@@ -20603,6 +20631,8 @@
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
+      "goToMarket": "Ir a la tienda",
+      "nothingToEquip": "Todavía no tenés ítems para equipar: conseguilos en la tienda del curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "inUseBadge": "En uso",
       "inUseNotice": "Este ítem está en uso en un desafío: vuelve a su fila cuando termine.",
@@ -20763,6 +20793,7 @@
         "nowHint": "hoy"
       },
       "balanceAfter": "Saldo total {{ balance }}",
+      "unchanged": "Sin cambios",
       "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
@@ -20815,7 +20846,10 @@
           "CHEST_REWARD_CREDIT": "Recompensa del cofre en el mapa",
           "CHEST_COIN_PRIZE_CREDIT": "Premio en monedas de un cofre",
           "MANUAL_GRANT_CREDIT": "Acreditación manual",
-          "MANUAL_GRANT_DEBIT": "Descuento manual"
+          "MANUAL_GRANT_DEBIT": "Descuento manual",
+          "CASINO_BUY_IN_DEBIT": "Sala de juegos · Entrada",
+          "CASINO_PAYOUT_CREDIT": "Sala de juegos · Retiro",
+          "CASINO_SESSION": "Sala de juegos · Entrada y retiro"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -20912,8 +20946,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Coins y movimientos",
-      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
+      "title": "Monedas y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de monedas, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -20994,7 +21028,8 @@
         "life": "Vida",
         "item": "Ítem",
         "coins": "Monedas",
-        "manual": "Ajuste manual"
+        "manual": "Ajuste manual",
+        "casino": "Sala de juegos"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recibido",
@@ -21136,7 +21171,8 @@
         "required": "Revisá los alumnos elegidos: tienen que ser alumnos del curso.",
         "singleNotAllowed": "Elegir un solo alumno no está habilitado: elegí al menos dos.",
         "selectedNotAllowed": "Elegir varios alumnos no está habilitado: elegí uno solo.",
-        "tooMany": "Podés elegir hasta {{ max }} alumnos por movimiento."
+        "tooMany": "Podés elegir hasta {{ max }} alumnos por movimiento.",
+        "tooManyOne": "Podés elegir hasta {{ max }} alumno por movimiento."
       },
       "reason": {
         "label": "Motivo",
@@ -21145,7 +21181,8 @@
         "conceptInvalid": "Ese motivo ya no está disponible para esta operación: elegí otro.",
         "description": "Descripción",
         "descriptionHint": "El alumno la ve en su historial: no incluyas datos personales.",
-        "descriptionRequired": "Escribí una descripción de hasta 100 caracteres."
+        "descriptionRequired": "Escribí una descripción de hasta 100 caracteres.",
+        "descriptionTooLong": "La descripción puede tener hasta {{ max }} caracteres."
       },
       "amount": {
         "label": "Monto por alumno",
@@ -21163,11 +21200,13 @@
         "concept": "Elegir un motivo.",
         "description": "Escribir la descripción del motivo.",
         "amount": "Escribir un monto válido.",
-        "students": "Elegir al menos un alumno."
+        "students": "Elegir al menos un alumno.",
+        "descriptionTooLong": "Acortar la descripción a 100 caracteres como máximo."
       },
       "summary": {
         "selected": "{{ count }} alumnos seleccionados",
-        "total": "Total {{ total }}"
+        "total": "Total {{ total }}",
+        "selectedOne": "{{ count }} alumno seleccionado"
       },
       "submit": {
         "credit": "Acreditar",
@@ -21180,14 +21219,16 @@
           "debit": "¿Descontar las monedas?"
         },
         "message": {
-          "credit": "Vas a acreditar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
-          "debit": "Vas a descontar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá."
+          "credit": "Vas a acreditar {{ coins }} a {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
+          "debit": "Vas a descontar {{ coins }} a {{ students }} (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá."
         },
         "back": "Volver"
       },
       "success": {
-        "credit": "Se acreditaron {{ amount }} monedas a {{ count }} alumnos.",
-        "debit": "Se descontaron {{ amount }} monedas a {{ count }} alumnos."
+        "credit": "Se acreditaron {{ coins }} a {{ students }}.",
+        "debit": "Se descontaron {{ coins }} a {{ students }}.",
+        "creditOne": "Se acreditó {{ coins }} a {{ students }}.",
+        "debitOne": "Se descontó {{ coins }} a {{ students }}."
       },
       "skipped": {
         "title": "{{ count }} alumnos no recibieron el movimiento",
@@ -21198,7 +21239,8 @@
           "ACCOUNT_NOT_FOUND": "No tiene cuenta en este curso",
           "INSUFFICIENT_AVAILABLE_BALANCE": "No tiene monedas disponibles suficientes",
           "unknown": "No se le pudo aplicar"
-        }
+        },
+        "titleOne": "{{ count }} alumno no recibió el movimiento"
       },
       "errors": {
         "validation": "Revisá los datos marcados y volvé a intentar.",
@@ -21214,6 +21256,12 @@
         "session": "Tu sesión venció. Volvé a iniciar sesión e intentá de nuevo.",
         "disabled": "El ajuste manual de monedas todavía no está habilitado en este curso.",
         "retry": "No pudimos completar la operación. Probá de nuevo."
+      },
+      "units": {
+        "coinOne": "{{ count }} moneda",
+        "coinMany": "{{ count }} monedas",
+        "studentOne": "{{ count }} alumno",
+        "studentMany": "{{ count }} alumnos"
       }
     }
   },
@@ -46143,7 +46191,7 @@
   "casino": {
     "title": "Sala de Juegos",
     "picker": {
-      "subtitle": "Elegí un curso para ver sus salas de juego.",
+      "subtitle": "Elegí un curso para ver sus salas de juego. Solo aparecen los cursos con la Sala de Juegos habilitada en su configuración.",
       "loading": "Cargando tus cursos",
       "region": "Tus cursos",
       "emptyTitle": "No tenés cursos activos",
@@ -46152,12 +46200,19 @@
       "noneEnabledDescription": "El equipo docente puede habilitarla en la configuración del curso.",
       "toCourses": "Ir a mis cursos",
       "enter": "Ver salas",
-      "enterAria": "Ver las salas de {{ name }}"
+      "enterAria": "Ver las salas de {{ name }}",
+      "roomsNone": "Sin salas",
+      "roomsNonePublished": "Sin salas publicadas",
+      "roomCountOne": "{{ n }} sala",
+      "roomCountOther": "{{ n }} salas",
+      "openCountOne": "{{ n }} abierta ahora",
+      "openCountOther": "{{ n }} abiertas ahora",
+      "openCountNone": "Ninguna abierta ahora"
     },
     "rooms": {
       "subtitleStaff": "Las salas que creaste en este curso, su banca y el resumen del casino.",
       "subtitleStudent": "Las salas publicadas de este curso y lo que necesitás para entrar.",
-      "back": "Elegir otro curso",
+      "back": "Todos los cursos",
       "listTitle": "Salas",
       "region": "Salas del curso",
       "loading": "Cargando las salas",
@@ -46170,7 +46225,15 @@
       "openNow": "Abierta ahora",
       "closedNow": "Cerrada ahora",
       "noun": "salas",
-      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)"
+      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)",
+      "backPrefix": "Volver a",
+      "open": "Abierta",
+      "closedOpensAt": "Cerrada · abre a las {{ time }}",
+      "opensAt": "Abre a las {{ time }}",
+      "rules": "Reglas",
+      "rulesAria": "Ver reglas de {{ name }}",
+      "playAria": "Jugar en {{ name }}",
+      "editAria": "Editar {{ name }}"
     },
     "detail": {
       "back": "Salas del curso",
@@ -46221,7 +46284,19 @@
       "openSessions": "Las sesiones que ya están abiertas siguen con la configuración con la que entraron: lo que cambies vale para las próximas.",
       "pausedNotice": "La sala está pausada: no acepta sesiones nuevas ni apuestas. Quien ya estaba jugando solo puede retirarse con sus fichas.",
       "beforePublish": "Antes de publicar",
-      "bankShort": "La banca no cubre el pago máximo por {{ per }}: hacen falta {{ need }} monedas y el presupuesto es de {{ budget }}. Subí el presupuesto de la banca o bajá la apuesta máxima."
+      "bankShort": "La banca no cubre el pago máximo por {{ per }}: hacen falta {{ need }} monedas y el presupuesto es de {{ budget }}. Subí el presupuesto de la banca o bajá la apuesta máxima.",
+      "coinRange": "{{ min }} a {{ max }} monedas",
+      "sessionsStaffOne": "1 por alumno",
+      "sessionsStaffOther": "Hasta {{ n }} por alumno",
+      "sessionsStudentOne": "1 sesión",
+      "sessionsStudentOther": "Hasta {{ n }} sesiones",
+      "playOpensAt": "Jugar · abre a las {{ time }}",
+      "playClosed": "Jugar · cerrada ahora",
+      "seatsOne": "{{ n }} asiento",
+      "seatsOther": "{{ n }} asientos",
+      "decksOne": "{{ n }} mazo",
+      "decksOther": "{{ n }} mazos",
+      "trucoSummary": "{{ mode }} · {{ points }}"
     },
     "status": {
       "draft": "Borrador",
@@ -46607,6 +46682,11 @@
         "noTypes": "Habilitá al menos un tipo de apuesta.",
         "typeCap": "Tiene que estar entre la apuesta mínima y la máxima por giro.",
         "server": "El servidor no aceptó este valor: revisalo."
+      },
+      "readingStudent": {
+        "banked": "Entrás con {{ buyIn }} y apostás {{ bet }} por {{ per }}.",
+        "cashOut": "Si juntás {{ chips }} ya no podés apostar y te retirás con todas.",
+        "truco": "Ponés {{ stake }}. Si tu equipo gana, recuperás lo tuyo y sumás {{ each }}; si perdés, te quedás sin nada."
       }
     },
     "help": {
@@ -46653,7 +46733,7 @@
         "chipsExplain": "1 ficha vale 1 moneda. Cuando te retires, las fichas que te queden vuelven a tu billetera.",
         "sessionsWarning": "No pudimos comprobar si tenías una sesión abierta. Podés abrir una nueva o recargar la página.",
         "closedTitle": "La sala está cerrada ahora",
-        "closedSchedule": "Esta sala abre de {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
+        "closedSchedule": "Horario de apertura: {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
         "closedGeneric": "Esta sala no acepta entradas en este momento. Volvé más tarde.",
         "fixedStakeLabel": "Entrada fija de la partida",
         "fixedStakeHint": "En el truco cada jugador entra con la apuesta fija de la mesa.",
@@ -46661,7 +46741,14 @@
         "buyInExactLabel": "Cantidad exacta",
         "buyInRangeHint": "Permitido: {{ range }} monedas.",
         "buyButton": "Comprar fichas",
-        "buying": "Comprando fichas…"
+        "buying": "Comprando fichas…",
+        "walletBalance": "Tenés {{ coins }} en este curso.",
+        "insufficientBalance": "No te alcanza: necesitás al menos {{ min }} para entrar a esta sala.",
+        "clamped": {
+          "min": "Ajustamos a {{ amount }}, el mínimo de la sala.",
+          "max": "Ajustamos a {{ amount }}, el máximo de la sala.",
+          "balance": "Ajustamos a {{ amount }}, lo que tenés en tu billetera."
+        }
       },
       "waiting": {
         "title": "Preparando tus fichas…",
@@ -46726,6 +46813,8 @@
         "description": "Tu sesión está activa y tus fichas están listas. La mesa de juego se habilita muy pronto."
       },
       "savedPlays": {
+        "soonTitle": "Disponible pronto",
+        "soonDescription": "Muy pronto vas a poder guardar tus jugadas para repetirlas en un toque.",
         "title": "Mis jugadas",
         "nameLabel": "Guardar jugada actual",
         "namePlaceholder": "Ej.: Docenas seguras",
@@ -46824,6 +46913,10 @@
         "payoutWithCapTooltip": "Paga {{ payout }} a 1 · Tope {{ cap }}",
         "disabledTooltip": "Este tipo de apuesta no está habilitado en la sala.",
         "removeHint": "Clic izquierdo agrega una ficha; clic derecho o modo «Quitar» saca una ficha."
+      },
+      "layout": {
+        "hideBoard": "Ocultar paño",
+        "showBoard": "Mostrar paño"
       },
       "controls": {
         "chipRack": "Selector de valor de ficha",

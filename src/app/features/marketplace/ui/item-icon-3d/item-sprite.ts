@@ -106,8 +106,9 @@ export function tintRamp(tint: ItemTint): readonly string[] {
 export function itemSpriteMarkup(
   kind: ItemKind,
   tier: number,
-  color: ItemIconColor,
+  picked: ItemIconColor,
 ): string | undefined {
+  const color = isItemTint(picked) ? readableTint(picked) : picked;
   const max = MAX_TIER[kind];
   const shape = max ? Math.min(max, Math.max(1, Math.round(tier) || 1)) : undefined;
   const sprite = ITEM_SPRITES[shape ? `${kind}${shape}` : kind];
@@ -174,6 +175,18 @@ function tintedChest(sprite: string, kind: ItemKind, tint: ItemTint): string {
     );
   });
   return sprite.replace(hexes, hex => recolour.get(hex.toLowerCase()) ?? hex);
+}
+
+/** Lowest HSV value (percent) a free tint is drawn with: darker tints turned the art into a black blot. */
+export const MIN_TINT_VALUE = 40;
+
+/**
+ * The tint lifted to {@link MIN_TINT_VALUE} when it is darker, keeping its hue and saturation, so
+ * a near-black pick still shows the drawing instead of a black silhouette.
+ */
+export function readableTint(tint: ItemTint): ItemTint {
+  const { h, s, v } = hsvOf(tint);
+  return v >= MIN_TINT_VALUE ? tint : (hsvToHex(h, s, MIN_TINT_VALUE).toLowerCase() as ItemTint);
 }
 
 function hsvOf(hex: string): { h: number; s: number; v: number } {

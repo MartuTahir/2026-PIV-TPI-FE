@@ -50,15 +50,18 @@
       }
     </ul>
   }
-  <a
-    genericButton
-    variant="ghost"
-    size="sm"
-    class="see-more"
-    routerLink="/accounting/movements"
-    [queryParams]="moreParams()"
-    [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
-  >
-    {{ 'accounting.recent.seeMore' | t }}
-  </a>
+  <!-- An empty ledger has no more to see. -->
+  @if (entries().length > 0) {
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      class="see-more"
+      routerLink="/accounting/movements"
+      [queryParams]="moreParams()"
+      [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
+    >
+      {{ 'accounting.recent.seeMore' | t }}
+    </a>
+  }
 </generic-section-card>

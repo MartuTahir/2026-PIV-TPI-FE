@@ -35,9 +35,11 @@ import {
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { extractMarketSlug } from '../../../marketplace/data-access/market-api-error';
+import { recordCourseAccess } from '../../../courses/data-access/course-access.util';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
   CasinoSession,
@@ -60,6 +62,9 @@ import { CasinoLoadErrorComponent } from '../../ui/casino-load-error/casino-load
 import { CasinoPlayHudComponent } from '../../ui/casino-play-hud/casino-play-hud.component';
 
 type PlayViewState = 'lobby' | 'pendingHold' | 'rejected' | 'active' | 'summary';
+
+/** Why the exact buy-in field was adjusted: room minimum, room maximum or wallet balance. */
+type BuyInClamp = 'min' | 'max' | 'balance';
 
 /**
  * Student casino play container (`/game-rooms/:courseId/rooms/:roomId/play`).
@@ -97,6 +102,8 @@ type PlayViewState = 'lobby' | 'pendingHold' | 'rejected' | 'active' | 'summary'
   templateUrl: './casino-play-page.component.html',
   styleUrl: './casino-play-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Game mode takes the shell's whole content area (fixed height, no page scroll).
+  host: { '[attr.data-shell-fullbleed]': "gameMode() ? '' : null" },
 })
 export class CasinoPlayPageComponent {
   private readonly i18n = inject(I18nPort);
@@ -116,6 +123,8 @@ export class CasinoPlayPageComponent {
   );
   private readonly sessionsResource = this.sessions.mine(() => this.courseId());
   private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
+  private readonly accountingService = inject(AccountingService);
+  private readonly accounting = this.accountingService.userAccounting;
 
   protected readonly room = computed(() => valueOr(this.roomResource, undefined));
   protected readonly roomError = computed(() => this.roomResource.error());
@@ -141,10 +150,14 @@ export class CasinoPlayPageComponent {
   protected readonly cashingOut = signal(false);
   protected readonly actionError = signal('');
   protected readonly pollError = signal('');
+  /** A HUD dialog (rules or cash-out) covers the table: the roulette holds its window and result. */
+  protected readonly tableInterrupted = signal(false);
 
   /** Prevents re-adopting a session after the student starts a fresh buy-in flow. */
   private readonly resumedForRoom = signal<string | null>(null);
   private pollSub: Subscription | null = null;
+
+  private readonly sessionStatus = computed(() => this.currentSession()?.status);
 
   protected readonly isTruco = computed(() => this.room()?.game === 'TRUCO');
   protected readonly gameKey = computed(() => enumKey(this.room()?.game ?? 'ROULETTE'));
@@ -155,20 +168,80 @@ export class CasinoPlayPageComponent {
     return room.game === 'TRUCO' ? room.config.stake : room.config.minBuyIn;
   });
 
-  protected readonly maxBuyIn = computed(() => {
+  /** Room ceiling for the buy-in, before looking at the wallet. */
+  private readonly roomMaxBuyIn = computed(() => {
     const room = this.room();
     if (!room) return 100;
     return room.game === 'TRUCO' ? room.config.stake : room.config.maxBuyIn;
+  });
+
+  /** Coins of this course's wallet (same source as the topbar pill), or null while unknown. */
+  protected readonly walletCoins = computed<number | null>(() => {
+    if (!this.accounting.hasValue()) return null;
+    const course = this.accounting.value().courses.find(item => item.courseId === this.courseId());
+    // A balance that is not a number is unknown: never cap the buy-in with NaN.
+    return course && Number.isFinite(course.coins) ? course.coins : null;
+  });
+
+  /** The wallet cannot cover the room's minimum entry. */
+  protected readonly insufficientBalance = computed(() => {
+    const coins = this.walletCoins();
+    return coins !== null && coins < this.minBuyIn();
+  });
+
+  /** Effective ceiling: the room maximum capped at the wallet balance (never below the minimum). */
+  protected readonly maxBuyIn = computed(() => {
+    const coins = this.walletCoins();
+    const roomMax = this.roomMaxBuyIn();
+    if (coins === null || coins >= roomMax) return roomMax;
+    return Math.max(this.minBuyIn(), coins);
+  });
+
+  /** Set when the exact field was adjusted on blur; cleared when the student types again. */
+  protected readonly buyInClamp = signal<BuyInClamp | null>(null);
+
+  protected readonly walletText = computed(() => {
+    this.i18n.lang();
+    const coins = this.walletCoins();
+    if (coins === null) return '';
+    return this.i18n.t('casino.play.lobby.walletBalance', {
+      coins: unitAmount(this.i18n, 'coin', coins),
+    });
+  });
+
+  protected readonly insufficientText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('casino.play.lobby.insufficientBalance', {
+      min: unitAmount(this.i18n, 'coin', this.minBuyIn()),
+    });
+  });
+
+  protected readonly buyInHint = computed(() => {
+    this.i18n.lang();
+    const clamp = this.buyInClamp();
+    if (clamp) {
+      return this.i18n.t(`casino.play.lobby.clamped.${clamp}`, {
+        amount: plainNumber(this.i18n, this.buyIn()),
+      });
+    }
+    return this.i18n.t('casino.play.lobby.buyInRangeHint', { range: this.buyInRangeLabel() });
   });
 
   /** Selected buy-in amount; resets cleanly when switching rooms. */
   protected readonly buyIn = linkedSignal(() => this.minBuyIn());
   /** Text shown in the exact buy-in field; snaps back to the clamped amount on blur. */
   protected readonly buyInInput = linkedSignal(() => String(this.buyIn()));
+  /** Last number typed in the exact field (buyInInput re-links to the clamped amount meanwhile). */
+  private typedBuyIn: number | null = null;
 
   protected readonly buyInRangeValid = computed(() => {
     const value = this.buyIn();
-    return Number.isInteger(value) && value >= this.minBuyIn() && value <= this.maxBuyIn();
+    return (
+      !this.insufficientBalance() &&
+      Number.isInteger(value) &&
+      value >= this.minBuyIn() &&
+      value <= this.maxBuyIn()
+    );
   });
 
   protected readonly roomClosed = computed(() => {
@@ -204,6 +277,9 @@ export class CasinoPlayPageComponent {
         return 'summary';
     }
   });
+
+  /** The table is live: the page switches to the full-height game layout. */
+  protected readonly gameMode = computed(() => this.viewState() === 'active');
 
   protected readonly summaryCashedOut = computed(() => {
     const session = this.currentSession();
@@ -256,9 +332,10 @@ export class CasinoPlayPageComponent {
       : 'casino.play.summary.statusNoPayout';
   });
 
-  protected readonly buyInChipsLabel = computed(() => {
+  /** The lobby buys with coins: one unit until the student sits at the table (A8). */
+  protected readonly buyInCoinsLabel = computed(() => {
     this.i18n.lang();
-    return unitAmount(this.i18n, 'chip', this.buyIn());
+    return unitAmount(this.i18n, 'coin', this.buyIn());
   });
 
   protected readonly buyInRangeLabel = computed(() => {
@@ -274,6 +351,17 @@ export class CasinoPlayPageComponent {
       this.stopPolling();
       clearCardTextureCache();
       clearChipTextureCache();
+    });
+
+    // Playing counts as opening the course: Billetera and the sidebar shortcuts open it next time.
+    effect(() => recordCourseAccess(this.courseId()));
+
+    // The wallet moves when a buy-in settles (debit) and when the chips are cashed out (credit):
+    // read it again so the topbar, `maxBuyIn` and `insufficientBalance` use the fresh balance.
+    effect(() => {
+      const status = this.sessionStatus();
+      if (status === 'ACTIVE' || status === 'CLOSED')
+        untracked(() => this.accountingService.refresh());
     });
 
     // Resumes the latest open session of this room once room + sessions have loaded.
@@ -307,17 +395,29 @@ export class CasinoPlayPageComponent {
   protected onBuyInInputChange(raw: string): void {
     const parsed = Number.parseInt(raw.trim(), 10);
     if (!Number.isFinite(parsed)) return;
+    this.typedBuyIn = parsed;
+    this.buyInClamp.set(null);
     const clamped = Math.min(this.maxBuyIn(), Math.max(this.minBuyIn(), parsed));
     this.buyIn.set(clamped);
   }
 
+  /** On blur: show the amount actually used and say why it changed (A7). */
   protected syncBuyInInput(): void {
-    this.buyInInput.set(String(this.buyIn()));
+    const typed = this.typedBuyIn;
+    const amount = this.buyIn();
+    this.typedBuyIn = null;
+    this.buyInInput.set(String(amount));
+    if (typed === null || typed === amount) return;
+    const clamp: BuyInClamp =
+      typed < amount ? 'min' : amount < this.roomMaxBuyIn() ? 'balance' : 'max';
+    this.buyInClamp.set(clamp);
+    this.announcer.announce(this.buyInHint());
   }
 
   protected buyChips(): void {
     const room = this.room();
     if (!room || this.opening() || this.roomClosed() || !this.buyInRangeValid()) return;
+    this.buyInClamp.set(null);
 
     this.opening.set(true);
     this.actionError.set('');
@@ -358,6 +458,7 @@ export class CasinoPlayPageComponent {
     this.lastDelta.set(null);
     this.actionError.set('');
     this.pollError.set('');
+    this.accountingService.refresh();
   }
 
   protected onChipsChange(nextChips: number): void {

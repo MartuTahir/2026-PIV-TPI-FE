@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { CohortParticipantsService } from '../../../courses/data-access/cohort-participants.service';
 import { FormLeave } from '../../data-access/form-leave';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -163,6 +164,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [initialGoal]="goal()"
             [templates]="templateList()"
             [rewardPicker]="rewardPicker"
+            [enrolledStudents]="enrolledStudents()"
             [storedOffer]="storedOffer()"
             [storedOfferMissing]="storedOfferMissing()"
             [serverFieldErrors]="fieldErrors()"
@@ -199,6 +201,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly participants = inject(CohortParticipantsService);
 
   protected readonly link = injectManageMarketLink();
 
@@ -232,6 +235,19 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     () => (this.canEdit() ? this.courseId() : undefined),
     () => Number(this.goalId()),
   );
+  // error-toast-exempt: enrolled student count is advisory for reachability warnings; failures degrade silently.
+  readonly participantsResource = this.participants.getCohortParticipantsResource(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => '',
+    () => 'STUDENT',
+    () => 0,
+    () => 1,
+    { quiet: true },
+  );
+  readonly enrolledStudents = computed<number | null>(() => {
+    if (this.participantsResource.error()) return null;
+    return this.participantsResource.value()?.totalElements ?? null;
+  });
 
   readonly goal = computed<GoalProfessorView | undefined>(() => {
     if (this.goalResource.error()) return undefined;

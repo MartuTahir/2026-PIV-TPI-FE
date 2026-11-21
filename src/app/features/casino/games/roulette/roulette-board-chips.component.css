@@ -1,0 +1,140 @@
+/* Clay chip styles of the board, split from roulette-board.component.css to keep each
+   stylesheet under the 8 kB component budget. */
+
+/* Clay chips: the stack badge on a cell and the rack buttons share one tier palette. */
+.placed-chip,
+.clay-chip-btn {
+  display: inline-grid;
+  place-items: center;
+  border: 2px dashed var(--chip-edge, var(--code-terminal-fg));
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg, var(--code-terminal-fg));
+  color: var(--chip-fg, var(--code-terminal-fg));
+  font-family: var(--font-display);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+[data-tier='white'] {
+  --chip-bg: var(--code-terminal-fg);
+  --chip-fg: var(--tpi-ink-on-light);
+  --chip-edge: var(--tpi-primary);
+}
+
+[data-tier='red'] {
+  --chip-bg: var(--arcade-palette-danger);
+}
+
+[data-tier='green'] {
+  --chip-bg: var(--tpi-success);
+  --chip-edge: var(--arcade-palette-amber);
+}
+
+[data-tier='black'] {
+  --chip-bg: var(--code-terminal-bg);
+  --chip-edge: var(--arcade-palette-amber);
+}
+
+[data-tier='purple'] {
+  --chip-bg: var(--category-8);
+}
+
+[data-tier='orange'] {
+  --chip-bg: var(--category-4);
+  --chip-fg: var(--tpi-ink-on-light);
+  --chip-edge: var(--category-6);
+}
+
+.placed-chip {
+  position: absolute;
+  right: 0.15rem;
+  bottom: 0.15rem;
+  z-index: 3;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.22rem;
+  box-shadow: 0 2px 0 var(--code-terminal-bg);
+  animation: drop 180ms var(--ease-out) both;
+}
+
+.placed-chip.is-won {
+  animation: chip-win-fly 680ms var(--ease-out) forwards;
+}
+
+.placed-chip.is-lost {
+  animation: chip-lose-sweep 520ms var(--ease-out) forwards;
+}
+
+.clay-chip-btn {
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-width: 4px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--code-terminal-bg) 75%, transparent);
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
+}
+
+.clay-chip-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.clay-chip-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.clay-chip-btn.is-selected {
+  transform: translateY(-4px) scale(1.06);
+  box-shadow:
+    0 0 0 3px var(--focus-ring-color),
+    0 5px 0 color-mix(in srgb, var(--code-terminal-bg) 75%, transparent);
+}
+
+.clay-chip-inlay {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--code-terminal-fg);
+  color: var(--tpi-ink-on-light);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6rem) scale(1.15);
+  }
+}
+
+@keyframes chip-win-fly {
+  35% {
+    transform: translateY(-0.35rem) scale(1.18);
+  }
+
+  100% {
+    opacity: 0.15;
+    transform: translateY(1.6rem) scale(0.9);
+  }
+}
+
+@keyframes chip-lose-sweep {
+  to {
+    opacity: 0;
+    transform: translate(-1.4rem, -1rem) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clay-chip-btn {
+    transition: none;
+  }
+
+  .placed-chip,
+  .placed-chip.is-won,
+  .placed-chip.is-lost {
+    animation: none;
+  }
+}

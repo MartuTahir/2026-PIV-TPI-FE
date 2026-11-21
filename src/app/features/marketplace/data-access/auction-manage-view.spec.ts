@@ -351,6 +351,27 @@ describe('auction-manage-view', () => {
       expect(open.bidHidden).toBe(true);
     });
 
+    it('says an auction closed before its time instead of a closing date still ahead', () => {
+      const plannedEnd = '2026-11-22T03:59:00';
+      const before = Date.parse('2026-11-20T12:00:00Z');
+      const early = toAuctionCardView(
+        i18n,
+        format,
+        auction({ status: 'CLOSED', endsAt: plannedEnd }),
+        before,
+      );
+      expect(early.timeText).toBe('Cerrada antes de tiempo');
+
+      const after = Date.parse('2026-11-23T12:00:00Z');
+      const onTime = toAuctionCardView(
+        i18n,
+        format,
+        auction({ status: 'CLOSED', endsAt: plannedEnd }),
+        after,
+      );
+      expect(onTime.timeText).toContain('Cerró el');
+    });
+
     it('labels the winning bid of a closed auction and an auction nobody bid on', () => {
       const closed = toAuctionCardView(
         i18n,

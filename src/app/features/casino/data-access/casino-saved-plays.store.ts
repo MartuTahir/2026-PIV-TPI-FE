@@ -146,13 +146,22 @@ export class CasinoSavedPlaysStore {
   /** True while a create, rename or delete request is in flight. */
   readonly busy = computed(() => this.mutating());
 
+  /**
+   * The saved-plays endpoint is not deployed yet (404 or 501 on the list): the panel shows
+   * "Disponible pronto" instead of a generic error.
+   */
+  readonly unavailable = computed(() => {
+    const status = (this.playsResource.error() as { status?: unknown } | undefined)?.status;
+    return status === 404 || status === 501;
+  });
+
   /** Translated validation, load or command error, empty when clean. */
   readonly error = computed(() => {
     this.i18n.lang();
     const local = this.actionError();
     if (local) return local;
     const loadFailure = this.playsResource.error();
-    return loadFailure ? casinoErrorText(this.i18n, loadFailure) : '';
+    return loadFailure && !this.unavailable() ? casinoErrorText(this.i18n, loadFailure) : '';
   });
 
   /** Binds the store to a course and game, loading its saved plays. */

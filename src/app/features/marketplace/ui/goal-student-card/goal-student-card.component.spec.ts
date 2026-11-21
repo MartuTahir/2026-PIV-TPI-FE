@@ -236,4 +236,15 @@ describe('GoalStudentCardComponent', () => {
       expect(text).not.toContain('Cerró el');
     });
   });
+
+  it('shows "<1%" and a visible minimum bar when confirmed > 0 rounds to 0% (A18)', () => {
+    show({ confirmedAmount: 134, targetAmount: 676767, progressPercent: 0 });
+    const progress = host().querySelector('.progress')?.textContent ?? '';
+    expect(progress).toContain('<1%');
+    expect(progress).not.toContain('(0%)');
+
+    const bar = fixture.debugElement.query(By.directive(GenericProgress))
+      .componentInstance as GenericProgress;
+    expect(bar.value()).toBeGreaterThan(0);
+  });
 });
