@@ -78,6 +78,8 @@ describe('GeneralSectionCardComponent', () => {
   });
 
   it('shows the title, description and a two-digit position', () => {
+    // The description opens the unit body, so it is only there once the unit is open.
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('generic-disclosure .title-text')).toBe('Unidad 1');
