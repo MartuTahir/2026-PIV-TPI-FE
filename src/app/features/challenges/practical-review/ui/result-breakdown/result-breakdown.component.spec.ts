@@ -772,7 +772,7 @@ describe('ResultBreakdownComponent', () => {
     expect(markers[0].style.left).toBe('60%');
   });
 
-  it('scrolls to and focuses the table for an explicit criterion navigation', () => {
+  it('scrolls to and focuses the criterion row for an explicit criterion navigation', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];
     HTMLElement.prototype.scrollIntoView = function (
@@ -802,10 +802,64 @@ describe('ResultBreakdownComponent', () => {
 
       expect(scrollCalls.length).toBe(1);
       expect((scrollCalls[0] as ScrollIntoViewOptions).block).toBe('start');
-      expect(document.activeElement).toBe(host.querySelector('table'));
+      expect(document.activeElement).toBe(host.querySelector('tr[data-row-id="c2"] .row-toggle'));
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
+  });
+
+  it('opens a collapsed row and focuses its toggle when a focus request arrives', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({ id: 'c1', dimension: null, label: 'C1' }),
+        row({ id: 'c2', dimension: null, label: 'C2' }),
+      ],
+    });
+    fixture.detectChanges();
+    const expanded = (id: string): string | null =>
+      host
+        .querySelector<HTMLElement>(`tr[data-row-id="${id}"] .row-toggle`)!
+        .getAttribute('aria-expanded');
+    expect(expanded('c2')).toBe('false');
+
+    fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
+    fixture.detectChanges();
+
+    expect(expanded('c2')).toBe('true');
+    expect(document.activeElement).toBe(host.querySelector('tr[data-row-id="c2"] .row-toggle'));
+  });
+
+  it('opens the requested row inside an editing session without closing others', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({ id: 'c1', dimension: null, label: 'C1' }),
+        row({ id: 'c2', dimension: null, label: 'C2' }),
+      ],
+    });
+    fixture.detectChanges();
+    const expanded = (id: string): string | null =>
+      host
+        .querySelector<HTMLElement>(`tr[data-row-id="${id}"] .row-toggle`)!
+        .getAttribute('aria-expanded');
+    component.startEditingAll();
+    fixture.detectChanges();
+    const before = expanded('c1');
+
+    fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
+    fixture.detectChanges();
+
+    expect(expanded('c2')).toBe('true');
+    expect(expanded('c1')).toBe(before);
   });
 
   it('shows Qué se evalúa and Cómo sumar más puntaje for automatic and LLM criteria and hides missing ones', () => {

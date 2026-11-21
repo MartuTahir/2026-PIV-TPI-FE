@@ -1449,25 +1449,50 @@ export class ResultBreakdownComponent {
 
   private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
   private readonly breakdownTable = viewChild<ElementRef<HTMLTableElement>>('breakdownTable');
+  private lastOpenedFocusSeq = 0;
+
+  /** Opens the requested criterion, keeping it open when it already is. Handles each request once. */
+  private readonly openRequestedRow = effect(() => {
+    const request = this.focusRowRequest();
+    if (!request || request.seq === this.lastOpenedFocusSeq) return;
+    this.lastOpenedFocusSeq = request.seq;
+    untracked(() => {
+      if (!this.views().some(view => view.id === request.id)) return;
+      if (this.isEditingSession()) {
+        this.sessionOpenIds.update(ids => new Set([...ids, request.id]));
+      } else if (this.selectionControlled()) {
+        if (this.selectedRowId() !== request.id) this.rowToggled.emit(request.id);
+      } else {
+        this.defaultOpenId.set(request.id);
+      }
+    });
+  });
+
   private readonly scrollToSelectedRow = afterRenderEffect(() => {
     const request = this.focusRowRequest();
     if (!request) return;
+    const row = this.criterionRows().find(
+      item => item.nativeElement.dataset['rowId'] === request.id,
+    )?.nativeElement;
+    if (!row) return;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === request.id)) {
-      this.breakdownTable()?.nativeElement.scrollIntoView?.({
-        behavior: reduced ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }
+    // Scroll the whole table so its header stays visible instead of pushing the row to the top.
+    this.breakdownTable()?.nativeElement.scrollIntoView?.({
+      behavior: reduced ? 'auto' : 'smooth',
+      block: 'start',
+    });
   });
   private readonly focusSelectedRow = afterRenderEffect(() => {
     const req = this.focusRowRequest();
     if (!req) return;
-    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === req.id)) {
-      this.breakdownTable()?.nativeElement.focus({ preventScroll: true });
-    }
+    const row = this.criterionRows().find(
+      item => item.nativeElement.dataset['rowId'] === req.id,
+    )?.nativeElement;
+    if (!row) return;
+    const toggle = row.querySelector<HTMLElement>('.row-toggle');
+    (toggle ?? this.breakdownTable()?.nativeElement)?.focus({ preventScroll: true });
   });
 
   /** Rows whose whole evidence list is open. */
