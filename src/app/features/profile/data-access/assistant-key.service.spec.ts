@@ -58,6 +58,32 @@ describe('AssistantKeyService', () => {
     request.flush({});
   });
 
+  it('adds course_ids to the overview, save and test only when there are courses', () => {
+    service.load(['c1', 'c2']).subscribe();
+    const overview = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key'));
+    expect(overview.request.params.get('course_ids')).toBe('c1,c2');
+    overview.flush({});
+
+    service.save('groq', 'sk-secret', 'byok-v1', ['c1']).subscribe();
+    const save = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key/groq'));
+    expect(save.request.params.get('course_ids')).toBe('c1');
+    expect(save.request.urlWithParams).not.toContain('sk-secret');
+    save.flush({});
+
+    service.test('groq', undefined, ['c1', 'c2']).subscribe();
+    const test = http.expectOne(req => req.url.endsWith('/groq/connection-test'));
+    expect(test.request.params.get('course_ids')).toBe('c1,c2');
+    test.flush({ ok: true });
+
+    service.load([]).subscribe();
+    service.save('groq', 'sk-secret', 'byok-v1').subscribe();
+    service.test('groq', 'sk-typed', []).subscribe();
+    for (const request of http.match(() => true)) {
+      expect(request.request.params.has('course_ids')).toBe(false);
+      request.flush({});
+    }
+  });
+
   it('deletes by provider', () => {
     service.remove('gemini').subscribe();
 

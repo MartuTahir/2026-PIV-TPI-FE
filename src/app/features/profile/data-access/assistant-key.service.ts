@@ -20,6 +20,11 @@ export const CHATGPT_CODEX_DEVICE_PATH = `${ASSISTANT_KEY_BASE}/chatgpt-codex/de
 /** The server answers the per-course view for up to this many course ids at a time. */
 export const ASSISTANT_KEY_COURSES_CHUNK = 30;
 
+/** Query of the routes that admit catalog providers by course; no courses, no param (the caller caps it at 30). */
+function courseScope(courseIds: readonly string[]): { params?: { course_ids: string } } {
+  return courseIds.length > 0 ? { params: { course_ids: courseIds.join(',') } } : {};
+}
+
 /**
  * llm-service API of the student's own AI key. The key is write-only: it only travels in the body
  * of a PUT or a connection test, and this service never keeps it. The screen tells every failure,
@@ -30,9 +35,15 @@ export const ASSISTANT_KEY_COURSES_CHUNK = 30;
 export class AssistantKeyService {
   private readonly http = inject(HttpGenericService);
 
-  /** @returns the admitted providers, the consent version and the stored keys (masked). */
-  load(): Observable<AssistantKeyOverview> {
-    return this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, { context: skipErrorToast() });
+  /**
+   * @param courseIds the student's active courses, so the providers their catalogs add are admitted
+   * @returns the admitted providers, the consent version and the stored keys (masked)
+   */
+  load(courseIds: readonly string[] = []): Observable<AssistantKeyOverview> {
+    return this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, {
+      ...courseScope(courseIds),
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -42,13 +53,19 @@ export class AssistantKeyService {
    * @param provider provider id
    * @param apiKey the key typed by the student
    * @param consentVersion version of the consent shown by the GET
+   * @param courseIds the student's active courses, so a provider of their catalogs is accepted
    * @returns the stored key, masked
    */
-  save(provider: string, apiKey: string, consentVersion: string): Observable<AssistantKeyItem> {
+  save(
+    provider: string,
+    apiKey: string,
+    consentVersion: string,
+    courseIds: readonly string[] = [],
+  ): Observable<AssistantKeyItem> {
     return this.http.put<AssistantKeyItem>(
       `${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}`,
       { apiKey, consentVersion, consentAccepted: true },
-      { context: skipErrorToast() },
+      { ...courseScope(courseIds), context: skipErrorToast() },
     );
   }
 
@@ -62,13 +79,18 @@ export class AssistantKeyService {
   /**
    * @param provider provider to test
    * @param apiKey the typed key, or `undefined` to test the stored one
+   * @param courseIds the student's active courses, so a provider of their catalogs is accepted
    * @returns latency when the provider accepts the key
    */
-  test(provider: string, apiKey?: string): Observable<AssistantKeyConnectionTest> {
+  test(
+    provider: string,
+    apiKey?: string,
+    courseIds: readonly string[] = [],
+  ): Observable<AssistantKeyConnectionTest> {
     return this.http.post<AssistantKeyConnectionTest>(
       `${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}/connection-test`,
       apiKey ? { apiKey } : {},
-      { context: skipErrorToast() },
+      { ...courseScope(courseIds), context: skipErrorToast() },
     );
   }
 
