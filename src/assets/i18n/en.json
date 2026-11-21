@@ -16106,6 +16106,7 @@
       "title": "Backoffice",
       "nav": {
         "home": "Home",
+        "backToHome": "Back to home",
         "location": "Location in the Backoffice",
         "sections": "Sections of the group",
         "courses": "Courses"
@@ -22163,6 +22164,7 @@
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
       },
       "loadingAria": "Loading courses",
+      "goToBackoffice": "Go to Backoffice",
       "manageSubjects": "Subjects",
       "courseCreatedBody": "It is now {{ status }}. You can start building its content."
     },

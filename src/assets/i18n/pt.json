@@ -16106,6 +16106,7 @@
       "title": "Backoffice",
       "nav": {
         "home": "Início",
+        "backToHome": "Voltar ao início",
         "location": "Localização no Backoffice",
         "sections": "Seções de grupo",
         "courses": "Cursos"
@@ -22163,6 +22164,7 @@
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
       },
       "loadingAria": "Carregando cursos",
+      "goToBackoffice": "Ir para o Backoffice",
       "manageSubjects": "Disciplinas",
       "courseCreatedBody": "Ficou no estado {{ status }}. Você já pode montar o conteúdo."
     },
