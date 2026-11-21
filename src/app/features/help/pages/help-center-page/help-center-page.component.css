@@ -73,11 +73,6 @@ generic-filter.categories {
   border-radius: var(--radius-card);
 }
 
-.muted {
-  color: var(--tpi-text-secondary);
-  margin-block: var(--space-2) var(--space-4);
-}
-
 /* Title of the list with its count, then the search and the layout toggle at the end. */
 .list-head {
   display: flex;
@@ -110,44 +105,9 @@ generic-filter.categories {
   justify-content: center;
 }
 
-.tasks,
-.steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .results {
   display: grid;
   gap: var(--space-6);
-}
-
-.task-group {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.tasks {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.tasks li {
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.tasks a {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 3.5rem;
-  gap: var(--space-4);
-  text-align: start;
-  white-space: normal;
-}
-
-.tasks a span {
-  flex: 1;
 }
 
 .guide {
@@ -176,6 +136,9 @@ generic-filter.categories {
 /* Steps of the mock: a numbered circle and the text, each step split by a hairline. */
 .steps {
   display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .steps > li {
