@@ -72,6 +72,11 @@ describe('TestTotalsComponent', () => {
     expect(summary()).toBe('Peso total: 0 %');
   });
 
+  it('shows the total of an equal split of 99.99999 as 100 %', () => {
+    render([card(1, 33.33333), card(2, 33.33333), card(3, 33.33333)]);
+    expect(summary()).toBe('Peso total: 100 %');
+  });
+
   const sumError = (): string =>
     host.querySelector('[data-testid="weights-sum-error"]')?.textContent?.trim() ?? '';
 
@@ -89,6 +94,8 @@ describe('TestTotalsComponent', () => {
     render([card(1, 51), card(2, 49)]);
     expect(sumError()).toBe('');
     render([card(1, 33.33), card(2, 33.33), card(3, 33.33)]);
+    expect(sumError()).toBe('');
+    render([card(1, 33.33333), card(2, 33.33333), card(3, 33.33333)]);
     expect(sumError()).toBe('');
     render([]);
     expect(sumError()).toBe('');
@@ -252,7 +259,7 @@ describe('TestTotalsComponent', () => {
     splitButton()?.click();
 
     expect(splitButton()?.disabled).toBe(false);
-    expect(emitted).toEqual([[33.34, 33.33, 33.33]]);
+    expect(emitted).toEqual([[33.33333, 33.33333, 33.33333]]);
   });
 
   it('shows a text error when the methods exceed the Sandbox cap', () => {

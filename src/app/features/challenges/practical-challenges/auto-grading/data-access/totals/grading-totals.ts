@@ -18,7 +18,10 @@ export const WEIGHT_TOTAL = 100;
 /** Largest weight one test can have: all of the grade. */
 export const MAX_WEIGHT = WEIGHT_TOTAL;
 
-/** Rounding gap tolerated around {@link WEIGHT_TOTAL}, so 33.33 x 3 = 99.99 is valid. */
+/** Most decimals a weight can have: the even split keeps 5 so every test weighs exactly the same. */
+export const WEIGHT_DECIMALS = 5;
+
+/** Rounding gap tolerated around {@link WEIGHT_TOTAL}, so 33.33333 x 3 = 99.99999 is valid. */
 const WEIGHT_TOLERANCE = 0.01;
 
 /** Counters shown in the header of the tests section. */
@@ -34,9 +37,10 @@ export interface GradingTotals {
 export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses' | 'tooManyTests';
 
 /**
- * Gives every card the same weight so they add up to exactly 100 with 2 decimals: the cents that do
- * not divide evenly go one by one to the first cards (3 cards: 33.34, 33.33, 33.33). The smallest
- * weight is 1, at {@link MAX_TESTS} cards.
+ * Gives every card exactly the same weight, `100 / n` rounded to {@link WEIGHT_DECIMALS} decimals
+ * (3 cards: 33.33333 each). The remainder is not handed out, so the sum can fall a hair short of
+ * 100 (at most 0.0005 with {@link MAX_TESTS} cards), which {@link weightsSumError} tolerates. The
+ * smallest weight is 1, at {@link MAX_TESTS} cards.
  * @param n number of cards
  * @returns the weight of each card in order, or `null` when `n` is 0 or above {@link MAX_TESTS}
  */
@@ -45,15 +49,14 @@ export function splitEvenly(n: number): number[] | null {
     return null;
   }
 
-  const totalCents = WEIGHT_TOTAL * 100;
-  const base = Math.floor(totalCents / n);
-  const extra = totalCents - base * n;
-  return Array.from({ length: n }, (_, index) => (base + (index < extra ? 1 : 0)) / 100);
+  const factor = 10 ** WEIGHT_DECIMALS;
+  const weight = Math.round((WEIGHT_TOTAL / n) * factor) / factor;
+  return Array.from({ length: n }, () => weight);
 }
 
 /**
  * Scales every weight by `100 / sum` so they keep their proportions and add up to exactly 100 with
- * 2 decimals. Works in hundredths like {@link splitEvenly}: each weight is rounded down and the
+ * 2 decimals. Works in hundredths: each weight is rounded down and the
  * cents left over go one by one to the weights that lost the largest fraction (ties to the first
  * card). A weight that ends below 1 is kept as computed; the per-card minimum error reports it.
  * @param weights current weight of each card, in order

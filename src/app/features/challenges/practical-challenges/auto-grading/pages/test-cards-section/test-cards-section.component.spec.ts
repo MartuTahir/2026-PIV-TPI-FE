@@ -186,7 +186,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('splits evenly so the weights add up to exactly 100: 33,34 / 33,33 / 33,33', async () => {
+  it('splits evenly so every test weighs the same: 33.33333 x 3', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -197,12 +197,12 @@ describe('TestCardsSectionComponent', () => {
 
     fixture.detectChanges();
 
-    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
+    expect(store.cards().map(card => card.points)).toEqual([33.33333, 33.33333, 33.33333]);
     const weights = Array.from(
       host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
       input => input.value,
     );
-    expect(weights).toEqual(['33.34', '33.33', '33.33']);
+    expect(weights).toEqual(['33.33333', '33.33333', '33.33333']);
     expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
     expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
   });
