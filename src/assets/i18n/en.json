@@ -43554,7 +43554,6 @@
         "editLabel": "Reference score of {{name}}",
         "invalidScore": "A whole number from 0 to 100",
         "edit": "Fix scores",
-        "save": "Save score",
         "acceptModel": "Accept the model’s",
         "retry": "Retry this case",
         "problem": {
@@ -43566,7 +43565,12 @@
           "invalid": "The scores are not valid. Check them: whole numbers from 0 to 100.",
           "levelsMissing": "With this change the cases no longer cover two low, two medium and two high scores per criterion. Your score is still typed in: adjust it or fix another case to compensate, then try again.",
           "failed": "We could not apply the change. Nothing was created twice: try again."
-        }
+        },
+        "applyEdits": "Apply changes",
+        "discardEdits": "Discard changes",
+        "discardCase": "Discard this case’s changes",
+        "pendingCount": "Unapplied changes: {{count}}",
+        "pendingInvalid": "Some scores are not valid: fix them (whole numbers from 0 to 100) before applying."
       }
     },
     "effect": {

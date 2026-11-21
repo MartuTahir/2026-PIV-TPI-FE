@@ -24,6 +24,12 @@ export interface ScoreCorrectionRun {
   sin_referencia_humana_independiente: boolean;
 }
 
+/** One case of a batch correction: every criterion of the rubric, as the teacher leaves it. */
+export interface CaseScoreCorrection {
+  caseId: string;
+  referenceScores: Record<string, number>;
+}
+
 /** One reference score that would change more than the threshold (the 409 asks to confirm it). */
 export interface ScoreDifference {
   caseOrder: number | null;
@@ -206,7 +212,36 @@ export class CalibrationCorrectionsService {
     return { ...QUIET_WIRE, headers: new HttpHeaders({ 'Idempotency-Key': key }) };
   }
 
-  /** Sets the reference score of the dimensions of a case; instant, no model call. */
+  /**
+   * Fixes the reference scores of several cases in one go: all or nothing, one derived run. The
+   * whole batch needs the teacher's yes (`confirm`) when some score moves more than 20 points.
+   * A retry with the same key and the same body answers the same run; the same key with another
+   * body is refused (422).
+   */
+  correctReferenceScoresBatch(
+    courseId: string,
+    runId: string,
+    cases: readonly CaseScoreCorrection[],
+    confirm: boolean,
+    key: string,
+  ): Observable<ScoreCorrectionRun> {
+    return this.http.post<ScoreCorrectionRun>(
+      `${this.runPath(courseId, runId)}:correct-reference-scores`,
+      {
+        cases: cases.map(item => ({
+          case_id: item.caseId,
+          reference_scores: item.referenceScores,
+        })),
+        confirm,
+      },
+      this.options(key),
+    );
+  }
+
+  /**
+   * Sets the reference score of the dimensions of a case; instant, no model call. The screen no
+   * longer uses it (it sends a batch); kept for clients that still fix one case at a time.
+   */
   correctReferenceScores(
     courseId: string,
     runId: string,

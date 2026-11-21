@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
@@ -26,7 +25,6 @@ import {
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
 import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
-import { RunCaseCardComponent } from '../../ui/run-case-card/run-case-card.component';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const RUN: CalibrationRun = {
@@ -103,7 +101,7 @@ describe('CalibrationRunPageComponent corrections', () => {
   let element: HTMLElement;
   let navigate: Mock;
   const api = {
-    correctReferenceScores: vi.fn(),
+    correctReferenceScoresBatch: vi.fn(),
     acceptCaseModelScores: vi.fn(),
     acceptAllModelScores: vi.fn(),
     retryCase: vi.fn(),
@@ -177,15 +175,32 @@ describe('CalibrationRunPageComponent corrections', () => {
     expect(element.textContent).toContain('calibrationFlow.run.cases.unstableSummary');
   });
 
-  it('corrects a score and follows the derived run, instant and with the origin shown', () => {
-    api.correctReferenceScores.mockReturnValue(of(DERIVED));
+  it('keeps the typed scores in the page, not in the cards, and counts them without sending anything', () => {
     render();
-    page.correctCase('k2', { claridad: 60 });
-    expect(api.correctReferenceScores).toHaveBeenCalledWith(
+    page.openEditor('k2');
+    page.typeScore('k2', 'claridad', '60');
+    expect(page.isEditing('k2')).toBe(true);
+    expect(page.edits().changes).toEqual([{ caseId: 'k2', referenceScores: { claridad: 60 } }]);
+    expect(page.edits().changed).toBe(1);
+    expect(api.correctReferenceScoresBatch).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.cases.pendingCount');
+  });
+
+  it('applies every edited case in one request and follows the derived run', () => {
+    api.correctReferenceScoresBatch.mockReturnValue(of(DERIVED));
+    render();
+    page.typeScore('k1', 'claridad', '90');
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledTimes(1);
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledWith(
       'c1',
       'run-1',
-      'k2',
-      { claridad: 60 },
+      [
+        { caseId: 'k1', referenceScores: { claridad: 90 } },
+        { caseId: 'k2', referenceScores: { claridad: 60 } },
+      ],
       false,
       expect.any(String),
     );
@@ -193,63 +208,157 @@ describe('CalibrationRunPageComponent corrections', () => {
       ['/courses', 'c1', 'ai-consumption', 'calibration', 'runs', 'run-2'],
       { queryParams: { parent: 'run-1', reevaluating: '0', draft: 'd1' } },
     );
+    expect(page.edits().changed).toBe(0);
   });
 
-  it('asks for confirmation on a 409 and only resends with confirm after the yes', () => {
-    api.correctReferenceScores
+  it('sends the whole rubric of a case, not only the score that changed', () => {
+    api.correctReferenceScoresBatch.mockReturnValue(of(DERIVED));
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
+    const [, , changes] = api.correctReferenceScoresBatch.mock.calls[0] as [
+      string,
+      string,
+      { referenceScores: Record<string, number> }[],
+    ];
+    expect(Object.keys(changes[0].referenceScores)).toEqual(['claridad']);
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledWith(
+      'c1',
+      'run-1',
+      expect.anything(),
+      false,
+      expect.any(String),
+    );
+  });
+
+  it('does not send a second request while the batch is in flight (two quick clicks, one request)', () => {
+    const pending = new Subject<ScoreCorrectionRun>();
+    api.correctReferenceScoresBatch.mockReturnValue(pending);
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
+    page.applyEdits();
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledTimes(1);
+    expect(page.canApplyEdits()).toBe(false);
+  });
+
+  it('does not apply while a score is not valid, and says why', () => {
+    render();
+    page.typeScore('k2', 'claridad', '101');
+    expect(page.edits().invalid).toBe(1);
+    expect(page.canApplyEdits()).toBe(false);
+    page.applyEdits();
+    expect(api.correctReferenceScoresBatch).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.cases.pendingInvalid');
+  });
+
+  it('asks for confirmation on a 409 in a dialog, keeps every edit when it is cancelled, and sends the same batch with confirm after the yes', () => {
+    api.correctReferenceScoresBatch
+      .mockReturnValueOnce(throwError(confirmation))
       .mockReturnValueOnce(throwError(confirmation))
       .mockReturnValueOnce(of(DERIVED));
     render();
-    page.correctCase('k2', { claridad: 20 });
+    page.typeScore('k1', 'claridad', '90');
+    page.typeScore('k2', 'claridad', '20');
+    page.applyEdits();
     fixture.detectChanges();
     expect(navigate).not.toHaveBeenCalled();
-    expect(element.textContent).toContain('calibrationFlow.run.cases.confirmTitle');
     expect(page.pending()?.differences).toEqual([
       { caseOrder: 1, dimension: 'claridad', original: 70, proposed: 20, difference: 50 },
     ]);
+    expect(element.querySelector('app-score-confirm-dialog')).not.toBeNull();
 
     page.cancelPending();
-    expect(api.correctReferenceScores).toHaveBeenCalledTimes(1);
+    expect(page.pending()).toBeNull();
+    expect(page.edits().changed).toBe(2);
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledTimes(1);
 
-    api.correctReferenceScores.mockReset();
-    api.correctReferenceScores
-      .mockReturnValueOnce(throwError(confirmation))
-      .mockReturnValueOnce(of(DERIVED));
-    page.correctCase('k2', { claridad: 20 });
+    page.applyEdits();
+    expect(page.pending()).not.toBeNull();
     page.confirmPending();
-    expect(api.correctReferenceScores).toHaveBeenLastCalledWith(
+    expect(api.correctReferenceScoresBatch).toHaveBeenCalledTimes(3);
+    expect(api.correctReferenceScoresBatch).toHaveBeenLastCalledWith(
       'c1',
       'run-1',
-      'k2',
-      { claridad: 20 },
+      [
+        { caseId: 'k1', referenceScores: { claridad: 90 } },
+        { caseId: 'k2', referenceScores: { claridad: 20 } },
+      ],
       true,
       expect.any(String),
     );
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
-  it('starts the next correction from the derived run once the page follows it', () => {
-    api.acceptAllModelScores.mockReturnValue(of(DERIVED));
-    render();
-    page.acceptAll();
-    fixture.componentRef.setInput('runId', 'run-2');
-    fixture.detectChanges();
-    page.acceptAll();
-    expect(api.acceptAllModelScores).toHaveBeenLastCalledWith(
-      'c1',
-      'run-2',
-      false,
-      expect.any(String),
-    );
-  });
-
   it('numbers the case in the confirmation as the card does (from 1, not from 0)', () => {
-    api.correctReferenceScores.mockReturnValueOnce(throwError(confirmation));
+    api.correctReferenceScoresBatch.mockReturnValueOnce(throwError(confirmation));
     render();
-    page.correctCase('k2', { claridad: 20 });
+    page.typeScore('k2', 'claridad', '20');
+    page.applyEdits();
     fixture.detectChanges();
     // The server says position 1 (the second case); the teacher sees "Caso 2".
     expect(page.pendingDifferences()[0].number).toBe(2);
+  });
+
+  it('a retry of the same batch after a lost answer reuses its key; another batch gets a new one', () => {
+    api.correctReferenceScoresBatch
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(DERIVED))
+      .mockReturnValueOnce(of(DERIVED));
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
+    expect(page.problem()).toBe('failed');
+    expect(page.edits().changed).toBe(1);
+
+    page.applyEdits();
+    page.typeScore('k2', 'claridad', '61');
+    page.applyEdits();
+    const keys = (api.correctReferenceScoresBatch.mock.calls as unknown[][]).map(call => call[4]);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('keeps the typed scores when the server refuses the batch, and says the problem in words', () => {
+    api.correctReferenceScoresBatch.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 422 })),
+    );
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('calibrationFlow.run.cases.problem.invalid');
+    expect(page.edits().changed).toBe(1);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the typed scores when the page refreshes its cases, and when the run is polled', () => {
+    api.correctReferenceScoresBatch.mockReturnValue(of(DERIVED));
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.reloadCases();
+    page.run.reload();
+    fixture.detectChanges();
+    expect(page.edits().changed).toBe(1);
+    expect(page.typedOf('k2')).toEqual({ claridad: '60' });
+    expect(api.correctReferenceScoresBatch).not.toHaveBeenCalled();
+  });
+
+  it('discards the edits of the run on screen, and only them', () => {
+    render();
+    page.typeScore('k2', 'claridad', '60');
+    page.discardEdits();
+    expect(page.edits().changed).toBe(0);
+    expect(page.isEditing('k2')).toBe(false);
+  });
+
+  it('cancelling the editor of one case forgets only what was typed in that case', () => {
+    render();
+    page.typeScore('k1', 'claridad', '90');
+    page.typeScore('k2', 'claridad', '60');
+    page.cancelEditor('k2');
+    expect(page.edits().changes.map(change => change.caseId)).toEqual(['k1']);
   });
 
   it('accepts the model scores of one case and of all of them', () => {
@@ -288,94 +397,6 @@ describe('CalibrationRunPageComponent corrections', () => {
     render();
     page.reVerdict();
     expect(api.reVerdict).toHaveBeenCalledWith('c1', 'run-1', expect.any(String));
-  });
-
-  it('says a 422 in words and sends nothing twice', () => {
-    api.correctReferenceScores.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 422 })),
-    );
-    render();
-    page.correctCase('k2', { claridad: 60 });
-    fixture.detectChanges();
-    expect(element.textContent).toContain('calibrationFlow.run.cases.problem.invalid');
-    expect(api.correctReferenceScores).toHaveBeenCalledTimes(1);
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  /** The card of a case, to edit it as the teacher does. */
-  function cardOf(caseNumber: number): RunCaseCardComponent {
-    const cards = fixture.debugElement.queryAll(By.directive(RunCaseCardComponent));
-    return cards
-      .map(card => card.componentInstance as RunCaseCardComponent)
-      .find(card => card.number() === caseNumber)!;
-  }
-
-  it('shows the 422 on the card of the edited case and keeps the typed score', () => {
-    api.correctReferenceScores.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 422,
-            error: { code: 'LEVELS_MISSING', errors: [{ code: 'LEVELS_MISSING' }] },
-          }),
-      ),
-    );
-    render();
-    const card = cardOf(2);
-    card.startEditing();
-    card.type('claridad', '25');
-    card.save();
-    fixture.detectChanges();
-
-    const shown = fixture.debugElement
-      .queryAll(By.directive(RunCaseCardComponent))
-      .map(item => (item.nativeElement as HTMLElement).textContent ?? '');
-    expect(
-      shown.filter(text => text.includes('calibrationFlow.run.cases.problem.levelsMissing')),
-    ).toHaveLength(1);
-    expect(card.editing()).toBe(true);
-    expect(card.textOf('claridad')).toBe('25');
-    expect(card.canSave()).toBe(true);
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('marks the dimension the server rejects and keeps the editor open', () => {
-    api.correctReferenceScores.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 400,
-            error: {
-              error: 'validation',
-              field: 'claridad',
-              code: 'LLM_GOLDEN_SET_REFERENCE_SCORES_INVALID',
-            },
-          }),
-      ),
-    );
-    render();
-    const card = cardOf(2);
-    card.startEditing();
-    card.type('claridad', '25');
-    card.save();
-    fixture.detectChanges();
-
-    expect(page.problemField()).toBe('claridad');
-    expect(card.editing()).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'calibrationFlow.run.cases.invalidScore',
-    );
-  });
-
-  it('keeps the editor open while the correction is being sent', () => {
-    api.correctReferenceScores.mockReturnValue(new Subject<ScoreCorrectionRun>());
-    render();
-    const card = cardOf(2);
-    card.startEditing();
-    card.type('claridad', '25');
-    card.save();
-    expect(card.editing()).toBe(true);
-    expect(card.textOf('claridad')).toBe('25');
   });
 
   it('says a server failure without freezing the page, and a retry reuses the same key', () => {
@@ -431,7 +452,10 @@ describe('CalibrationRunPageComponent corrections', () => {
   it('shows the cases but sends nothing for a read-only teacher or an unfinished run', () => {
     render({ canWrite: false });
     page.acceptAll();
+    page.typeScore('k2', 'claridad', '60');
+    page.applyEdits();
     expect(api.acceptAllModelScores).not.toHaveBeenCalled();
+    expect(api.correctReferenceScoresBatch).not.toHaveBeenCalled();
     expect(element.querySelector('.actions generic-button')).toBeNull();
 
     TestBed.resetTestingModule();

@@ -69,6 +69,34 @@ describe('calibration corrections', () => {
     http.verify();
   });
 
+  it('sends the whole batch to one operation with its Idempotency-Key and the confirm always', () => {
+    const { api, http } = service();
+    const url = '/api/llm/courses/c1/calibrations/r1:correct-reference-scores';
+    const cases = [
+      { caseId: 'k1', referenceScores: { claridad: 50, autonomia: 60 } },
+      { caseId: 'k2', referenceScores: { claridad: 10, autonomia: 0 } },
+    ];
+
+    api.correctReferenceScoresBatch('c1', 'r1', cases, false, 'batch-1').subscribe();
+    let request = http.expectOne(url);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Idempotency-Key')).toBe('batch-1');
+    expect(request.request.body).toEqual({
+      cases: [
+        { case_id: 'k1', reference_scores: { claridad: 50, autonomia: 60 } },
+        { case_id: 'k2', reference_scores: { claridad: 10, autonomia: 0 } },
+      ],
+      confirm: false,
+    });
+    request.flush(RUN);
+
+    api.correctReferenceScoresBatch('c1', 'r1', cases, true, 'batch-2').subscribe();
+    request = http.expectOne(url);
+    expect((request.request.body as { confirm: boolean }).confirm).toBe(true);
+    request.flush(RUN);
+    http.verify();
+  });
+
   it('reads the differences of a 409 that asks to confirm, and nothing from other failures', () => {
     const asked = new HttpErrorResponse({
       status: 409,

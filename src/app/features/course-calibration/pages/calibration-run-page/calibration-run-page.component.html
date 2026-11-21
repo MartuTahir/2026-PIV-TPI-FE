@@ -155,6 +155,34 @@
           }
 
           @if (canWrite()) {
+            @if (edits().changed > 0 || edits().invalid > 0) {
+              <div class="pending" role="status" aria-live="polite">
+                <generic-badge tone="gold">
+                  {{ 'calibrationFlow.run.cases.pendingCount' | t: { count: edits().changed } }}
+                </generic-badge>
+                @if (edits().invalid > 0) {
+                  <p class="warning">{{ 'calibrationFlow.run.cases.pendingInvalid' | t }}</p>
+                }
+              </div>
+              <div class="actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!canApplyEdits()"
+                  (click)="applyEdits()"
+                >
+                  {{ 'calibrationFlow.run.cases.applyEdits' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="discardEdits()"
+                >
+                  {{ 'calibrationFlow.run.cases.discardEdits' | t }}
+                </generic-button>
+              </div>
+            }
             <div class="actions">
               <generic-button
                 variant="secondary"
@@ -178,47 +206,10 @@
             </p>
           }
 
-          @if (pending()) {
-            <generic-callout
-              tone="warning"
-              [live]="true"
-              [title]="'calibrationFlow.run.cases.confirmTitle' | t"
-            >
-              <p>{{ 'calibrationFlow.run.cases.confirmBody' | t }}</p>
-              <ul class="differences">
-                @for (difference of pendingDifferences(); track $index) {
-                  <li>
-                    {{
-                      'calibrationFlow.run.cases.difference'
-                        | t
-                          : {
-                              n: difference.number ?? '—',
-                              dimension: difference.dimension,
-                              original: difference.original,
-                              proposed: difference.proposed,
-                              difference: difference.difference,
-                            }
-                    }}
-                  </li>
-                }
-              </ul>
-              <div class="actions">
-                <generic-button variant="primary" size="sm" (click)="confirmPending()">
-                  {{ 'calibrationFlow.run.cases.confirm' | t }}
-                </generic-button>
-                <generic-button variant="ghost" size="sm" (click)="cancelPending()">
-                  {{ 'calibrationFlow.run.cases.cancel' | t }}
-                </generic-button>
-              </div>
-            </generic-callout>
-          }
-
           @if (problem(); as failure) {
-            @if (problemCaseId() === null) {
-              <generic-callout tone="danger" [live]="true">
-                {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
-              </generic-callout>
-            }
+            <generic-callout tone="danger" [live]="true">
+              {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
+            </generic-callout>
           }
 
           @for (row of cases(); track row.item.id) {
@@ -231,9 +222,11 @@
               [unstable]="row.unstable"
               [canWrite]="canWrite()"
               [busy]="busy()"
-              [problem]="problemCaseId() === row.item.id ? problem() : null"
-              [problemField]="problemCaseId() === row.item.id ? problemField() : null"
-              (correct)="correctCase(row.item.id, $event)"
+              [editing]="isEditing(row.item.id)"
+              [typed]="typedOf(row.item.id)"
+              (startEdit)="openEditor(row.item.id)"
+              (cancelEdit)="cancelEditor(row.item.id)"
+              (typeScore)="typeScore(row.item.id, $event.key, $event.value)"
               (acceptModel)="acceptCase(row.item.id)"
               (retry)="retryCase(row.item.id)"
             />
@@ -242,4 +235,11 @@
       </section>
     }
   }
+  <app-score-confirm-dialog
+    [open]="pending() !== null"
+    [differences]="pendingDifferences()"
+    [busy]="busy()"
+    (confirm)="confirmPending()"
+    (cancelled)="cancelPending()"
+  />
 </section>

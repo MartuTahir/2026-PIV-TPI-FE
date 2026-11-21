@@ -57,12 +57,8 @@
                     [step]="1"
                     [disabled]="busy()"
                     [value]="textOf(row.key)"
-                    [error]="
-                      invalid(row.key) || problemField() === row.key
-                        ? ('calibrationFlow.run.cases.invalidScore' | t)
-                        : ''
-                    "
-                    (valueChange)="type(row.key, $event)"
+                    [error]="invalid(row.key) ? ('calibrationFlow.run.cases.invalidScore' | t) : ''"
+                    (valueChange)="typeScore.emit({ key: row.key, value: $event })"
                   />
                 } @else {
                   {{ row.reference ?? '—' }}
@@ -84,27 +80,18 @@
       }
     </ul>
 
-    @if (problem(); as failure) {
-      <generic-callout tone="danger" [live]="true">
-        {{ 'calibrationFlow.run.cases.problem.' + failure | t }}
-      </generic-callout>
-    }
-
     @if (canWrite()) {
       <div class="actions">
         @if (editing()) {
-          <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
-            {{ 'calibrationFlow.run.cases.save' | t }}
-          </generic-button>
-          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelEditing()">
-            {{ 'calibrationFlow.run.cases.cancel' | t }}
+          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelEdit.emit()">
+            {{ 'calibrationFlow.run.cases.discardCase' | t }}
           </generic-button>
         } @else {
           <generic-button
             variant="secondary"
             size="sm"
             [disabled]="busy()"
-            (click)="startEditing()"
+            (click)="startEdit.emit()"
           >
             {{ 'calibrationFlow.run.cases.edit' | t }}
           </generic-button>

@@ -43554,7 +43554,6 @@
         "editLabel": "Nota de referencia de {{name}}",
         "invalidScore": "Un entero de 0 a 100",
         "edit": "Corregir notas",
-        "save": "Guardar nota",
         "acceptModel": "Aceptar las del modelo",
         "retry": "Reintentar este caso",
         "problem": {
@@ -43566,7 +43565,12 @@
           "invalid": "Las notas no son válidas. Revisalas: son enteros de 0 a 100.",
           "levelsMissing": "Con este cambio los casos dejan de cubrir dos notas bajas, dos medias y dos altas por criterio. Tu nota sigue escrita: ajustala o corregí otro caso para compensar, y probá de nuevo.",
           "failed": "No pudimos aplicar el cambio. No se creó nada repetido: probá de nuevo."
-        }
+        },
+        "applyEdits": "Aplicar cambios",
+        "discardEdits": "Descartar cambios",
+        "discardCase": "Descartar cambios de este caso",
+        "pendingCount": "Cambios sin aplicar: {{count}}",
+        "pendingInvalid": "Hay notas que no son válidas: corregilas (enteros de 0 a 100) antes de aplicar."
       }
     },
     "effect": {

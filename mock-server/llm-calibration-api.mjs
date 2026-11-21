@@ -165,19 +165,26 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     handler(req, res, req.params.courseId ? course(req.params.courseId) : null, user);
   };
 
-  /** Same Idempotency-Key, same answer (the real service keeps the first one). */
+  /**
+   * Same Idempotency-Key, same answer (the real service keeps the first one); the same key with
+   * another body is refused with 422 (`IDEMPOTENCY_KEY_REUSED`), never answered as if it matched.
+   */
   const replay = (req, res) => {
     const supplied = req.get('Idempotency-Key');
     const key = supplied && JSON.stringify([req.calibrationActor, req.params.courseId, supplied]);
     if (!key || !replies.has(key)) return false;
-    const [status, body] = replies.get(key);
+    const [status, body, fingerprint] = replies.get(key);
+    if (fingerprint !== undefined && fingerprint !== JSON.stringify(req.body ?? null)) {
+      problem(res, 422, 'IDEMPOTENCY_KEY_REUSED', 'Esa clave ya se usó para otro pedido.');
+      return true;
+    }
     send(res, status, body);
     return true;
   };
   const remember = (req, status, body) => {
     const supplied = req.get('Idempotency-Key');
     const key = supplied && JSON.stringify([req.calibrationActor, req.params.courseId, supplied]);
-    if (key) replies.set(key, [status, body]);
+    if (key) replies.set(key, [status, body, JSON.stringify(req.body ?? null)]);
   };
 
   // ---- Runs: state derived from the clock ------------------------------------------------
@@ -1577,6 +1584,42 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     remember(req, 201, body);
     return send(res, 201, body);
   };
+  // The batch the teacher applies at once: every case with every criterion, all or nothing.
+  correctionRoute(
+    'post',
+    /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+):correct-reference-scores$/,
+    (req, res, state, parent) => {
+      const cases = req.body?.cases;
+      if (!Array.isArray(cases) || cases.length === 0)
+        return problem(res, 422, 'validation_error', 'Hace falta al menos un caso.');
+      const ids = cases.map(item => item?.case_id);
+      if (new Set(ids).size !== ids.length)
+        return problem(res, 422, 'validation_error', 'Hay casos repetidos.');
+      const set = findSet(state, parent.goldenSetId);
+      const keys = set.prepared_dimension_keys ?? DIMENSIONS;
+      for (const item of cases) {
+        if (!set.cases.some(known => known.id === item?.case_id))
+          return problem(res, 404, 'not_found', 'El caso no existe.');
+        const scores = item.reference_scores ?? {};
+        const complete = keys.every(
+          key => Number.isInteger(scores[key]) && scores[key] >= 0 && scores[key] <= 100,
+        );
+        if (!complete) return problem(res, 422, 'validation_error', 'Notas inválidas.');
+      }
+      const byId = new Map(cases.map(item => [item.case_id, item.reference_scores]));
+      return applyScores(
+        req,
+        res,
+        state,
+        parent,
+        item =>
+          byId.has(item.id)
+            ? { ...item.reference_scores, ...byId.get(item.id) }
+            : item.reference_scores,
+        false,
+      );
+    },
+  );
   correctionRoute(
     'patch',
     /^\/api\/llm\/courses\/([^/]+)\/calibrations\/([^/]+)\/cases\/([^/]+)\/reference-scores$/,

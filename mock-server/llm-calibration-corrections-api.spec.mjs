@@ -154,3 +154,69 @@ test('a run that has not ended, a missing run and a missing case are refused', a
     server.close();
   }
 });
+
+test('the batch fixes every case in one derived run, asks once for the whole batch and replays its key', async () => {
+  const { server, call } = await start();
+  const base = `http://127.0.0.1:${server.address().port}${COURSE}`;
+  const batch = (runId, key, body) =>
+    fetch(`${base}/calibrations/${runId}:correct-reference-scores`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'Idempotency-Key': key },
+      body: JSON.stringify(body),
+    }).then(async response => ({
+      status: response.status,
+      body: response.status === 204 ? null : await response.json(),
+    }));
+  try {
+    const finished = await finishedRun(call);
+    const { run, cases } = finished;
+    const small = cases.slice(0, 2).map(item => ({
+      case_id: item.id,
+      reference_scores: { ...item.reference_scores, AUTONOMY: item.reference_scores.AUTONOMY + 5 },
+    }));
+
+    const created = await batch(run.id, 'batch-a', { cases: small, confirm: false });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.parent_run_id, run.id);
+    const derivedSet = await call('GET', `/golden-sets/${created.body.golden_set_version_id}`);
+    assert.equal(
+      derivedSet.body.cases[0].reference_scores.AUTONOMY,
+      small[0].reference_scores.AUTONOMY,
+    );
+    assert.equal(
+      derivedSet.body.cases[1].reference_scores.AUTONOMY,
+      small[1].reference_scores.AUTONOMY,
+    );
+
+    const replayed = await batch(run.id, 'batch-a', { cases: small, confirm: false });
+    assert.equal(replayed.status, 201);
+    assert.equal(replayed.body.run_id, created.body.run_id, 'the same key answers the same run');
+
+    const otherBody = await batch(run.id, 'batch-a', { cases: small.slice(0, 1), confirm: false });
+    assert.equal(otherBody.status, 422, 'the same key with another body is refused');
+    assert.equal(otherBody.body.code, 'IDEMPOTENCY_KEY_REUSED');
+
+    const big = cases.slice(0, 1).map(item => ({
+      case_id: item.id,
+      // Always more than 20 points away from the saved score, whatever it is.
+      reference_scores: {
+        ...item.reference_scores,
+        AUTONOMY: item.reference_scores.AUTONOMY > 50 ? 0 : 100,
+      },
+    }));
+    const asked = await batch(run.id, 'batch-b', { cases: big, confirm: false });
+    assert.equal(asked.status, 409);
+    assert.equal(asked.body.error, 'confirmation_required');
+    const confirmed = await batch(run.id, 'batch-c', { cases: big, confirm: true });
+    assert.equal(confirmed.status, 201);
+
+    const duplicated = [small[0], small[0]];
+    assert.equal(
+      (await batch(run.id, 'batch-d', { cases: duplicated, confirm: false })).status,
+      422,
+    );
+    assert.equal((await batch(run.id, 'batch-e', { cases: [], confirm: false })).status, 422);
+  } finally {
+    server.close();
+  }
+});

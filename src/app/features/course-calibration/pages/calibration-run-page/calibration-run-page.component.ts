@@ -18,7 +18,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericEmptyState,
   GenericProgress,
   GenericSkeleton,
@@ -36,13 +35,14 @@ import {
   isFinalRun,
   isNotFound,
   nextPollDelay,
+  parseReferenceScore,
   runTone,
 } from '../../data-access/calibration.models';
 import {
   CalibrationCorrectionsService,
+  CaseScoreCorrection,
   confirmationDifferences,
   CorrectionProblem,
-  correctionInvalidField,
   correctionProblem,
   derivedRunInfo,
   derivedRunQuery,
@@ -61,8 +61,23 @@ import {
   mayRetry,
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
+import {
+  ScoreChangeToConfirm,
+  ScoreConfirmDialogComponent,
+} from '../../ui/score-confirm-dialog/score-confirm-dialog.component';
 import { ReviewDimension } from '../../ui/review-case-card/review-case-card.component';
 import { RunCaseCardComponent } from '../../ui/run-case-card/run-case-card.component';
+
+/** What the page keeps of one case the teacher is editing: whether its editor is open, and the text typed. */
+interface CaseDraft {
+  open: boolean;
+  typed: Readonly<Record<string, string>>;
+}
+
+/** The notes of a run the teacher has not applied yet, per case. */
+type RunDrafts = Readonly<Record<string, CaseDraft>>;
+
+const NO_TYPED: Readonly<Record<string, string>> = {};
 
 /** What is known of an approved run: whether it rules the course, a challenge, or nothing yet. */
 type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' | 'checking';
@@ -74,9 +89,12 @@ type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' 
  * of the draft it came from.
  *
  * Once a course run is finished it lists its cases, the unstable ones first, and fixes a score:
- * edit a reference score, accept the model's (one case or all) or evaluate a case again. Each
- * action creates a derived run and the page goes to follow it. A change of more than 20 points
- * waits for the teacher's explicit confirmation before it is sent again.
+ * the teacher edits reference scores as many as needed, and "Aplicar cambios" sends them all in one
+ * request (one derived run, all or nothing). Until then the edits live in this page, so a refresh
+ * never replaces them. Accepting the model's scores (one case or all) and evaluating a case again
+ * are one action each. Every action sends an Idempotency-Key for its intention: a double click
+ * sends one request. A change of more than 20 points waits for the teacher's explicit confirmation
+ * in a dialog before the batch is sent again.
  *
  * It follows the run until it finishes (every 3 s for a minute, then every 10 s).
  */
@@ -88,12 +106,12 @@ type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' 
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericEmptyState,
     GenericProgress,
     GenericSkeleton,
     RouterLink,
     RunCaseCardComponent,
+    ScoreConfirmDialogComponent,
     TPipe,
   ],
   templateUrl: './calibration-run-page.component.html',
@@ -303,18 +321,68 @@ export class CalibrationRunPageComponent {
 
   readonly busy = signal(false);
   readonly problem = signal<CorrectionProblem | null>(null);
-  /** The case whose edit failed: its problem shows on its own card, where the teacher is looking. */
-  readonly problemCaseId = signal<string | null>(null);
-  /** The dimension the server says holds the invalid score, if it names one. */
-  readonly problemField = signal<string | null>(null);
-  /** A change above 20 points waits here for the teacher's explicit yes. */
+  /** A change above 20 points waits here for the teacher's explicit yes (the dialog asks). */
   readonly pending = signal<{ differences: ScoreDifference[]; resend: () => void } | null>(null);
+
+  /**
+   * The notes the teacher has not applied yet, per run and per case. The page keeps them, not the
+   * cards: a refresh or a derived run never replaces what was typed.
+   */
+  private readonly drafts = signal<Readonly<Record<string, RunDrafts>>>({});
+  /** The drafts of the run on screen. */
+  readonly draftsOfRun = computed<RunDrafts>(() => this.drafts()[this.runId()] ?? {});
+
+  /**
+   * What would be applied: every case with a changed reference score (all its criteria, as the
+   * server reads them), the number of changed scores, and how many typed scores are not valid.
+   */
+  readonly edits = computed(() => {
+    const drafts = this.draftsOfRun();
+    const changes: CaseScoreCorrection[] = [];
+    let changed = 0;
+    let invalid = 0;
+    // The golden set's order, not the order on screen: the same edits always make the same body.
+    const rows = [...this.cases()].sort((a, b) => a.item.order - b.item.order);
+    for (const row of rows) {
+      const draft = drafts[row.item.id];
+      if (!draft) continue;
+      const referenceScores: Record<string, number> = {};
+      let caseChanged = 0;
+      let caseInvalid = 0;
+      for (const { key } of this.dimensions()) {
+        const reference = row.item.reference_scores[key];
+        const text = draft.typed[key];
+        const value = text === undefined ? (reference ?? null) : parseReferenceScore(text);
+        if (value === null) {
+          caseInvalid++;
+          continue;
+        }
+        referenceScores[key] = value;
+        if (value !== reference) caseChanged++;
+      }
+      invalid += caseInvalid;
+      if (caseInvalid === 0 && caseChanged > 0) {
+        changes.push({ caseId: row.item.id, referenceScores });
+        changed += caseChanged;
+      }
+    }
+    return { changes, changed, invalid };
+  });
+  /** "Aplicar cambios" is enabled only for a valid, non-empty set of changes that can be sent now. */
+  readonly canApplyEdits = computed(
+    () =>
+      this.edits().changes.length > 0 &&
+      this.edits().invalid === 0 &&
+      !this.busy() &&
+      this.canWrite() &&
+      this.canCorrect(),
+  );
 
   /**
    * The differences to confirm, numbered as the teacher sees the cases on the cards (from 1). The
    * server sends the case's position in the golden set, which starts at 0.
    */
-  readonly pendingDifferences = computed(() => {
+  readonly pendingDifferences = computed<ScoreChangeToConfirm[]>(() => {
     const numbers = new Map(this.cases().map(row => [row.item.order, row.number]));
     return (this.pending()?.differences ?? []).map(difference => ({
       ...difference,
@@ -331,21 +399,51 @@ export class CalibrationRunPageComponent {
     this.rubric.reload();
   }
 
-  /** @param scores every dimension of the case, as edited */
-  correctCase(caseId: string, scores: Record<string, number>): void {
+  /** Whether the teacher has typed anything for the case (its editor, or notes not applied yet). */
+  isEditing(caseId: string): boolean {
+    return this.draftsOfRun()[caseId]?.open === true;
+  }
+
+  /** @returns the text typed for a case, as the fields show it (stable while nothing is typed) */
+  typedOf(caseId: string): Readonly<Record<string, string>> {
+    return this.draftsOfRun()[caseId]?.typed ?? NO_TYPED;
+  }
+
+  openEditor(caseId: string): void {
+    this.updateDrafts(caseId, draft => ({ open: true, typed: draft?.typed ?? NO_TYPED }));
+  }
+
+  /** Closes the editor of a case and forgets what was typed in it. */
+  cancelEditor(caseId: string): void {
+    this.updateDrafts(caseId, () => null);
+  }
+
+  typeScore(caseId: string, key: string, value: string): void {
+    this.updateDrafts(caseId, draft => ({
+      open: true,
+      typed: { ...(draft?.typed ?? NO_TYPED), [key]: value },
+    }));
+  }
+
+  /** Forgets every note of the run on screen that was not applied. */
+  discardEdits(): void {
+    const runId = this.runId();
+    this.drafts.update(all => {
+      const { [runId]: _gone, ...rest } = all;
+      return rest;
+    });
+  }
+
+  /** Sends every changed note in one request: all or nothing, one derived run. */
+  applyEdits(): void {
+    const { changes } = this.edits();
+    if (!this.canApplyEdits() || changes.length === 0) return;
+    const runId = this.runId();
     this.apply(
-      `correct|${caseId}|${JSON.stringify(scores)}`,
+      `batch|${JSON.stringify(changes)}`,
       (courseId, confirm, key) =>
-        this.corrections.correctReferenceScores(
-          courseId,
-          this.runId(),
-          caseId,
-          scores,
-          confirm,
-          key,
-        ),
-      false,
-      caseId,
+        this.corrections.correctReferenceScoresBatch(courseId, runId, changes, confirm, key),
+      { onApplied: () => this.dropDrafts(runId) },
     );
   }
 
@@ -373,54 +471,56 @@ export class CalibrationRunPageComponent {
     );
   }
 
-  /** The teacher saw the differences and confirmed them: the same request goes out with confirm. */
+  /** The teacher saw the differences and confirmed them: the same batch goes out with confirm. */
   confirmPending(): void {
     const pending = this.pending();
     this.pending.set(null);
     pending?.resend();
   }
 
+  /** Closing the dialog keeps every edit: only the confirmation is dropped. */
   cancelPending(): void {
     this.pending.set(null);
   }
 
   /**
-   * Sends a correction (one at a time) and follows the derived run it creates. A 409 that asks to
-   * confirm keeps what was asked; any other failure is said in words and nothing is repeated.
+   * Sends one correction and follows the derived run it creates. A 409 that asks to confirm keeps
+   * the same request for the yes (the edits stay in the page); any other failure is said in words
+   * and nothing is repeated on its own. The key is the one of the intention (see `IdempotencyKeys`).
    */
   private apply(
     intent: string,
     send: (courseId: string, confirm: boolean, key: string) => Observable<ScoreCorrectionRun>,
-    confirm = false,
-    caseId: string | null = null,
+    options: { confirm?: boolean; onApplied?: () => void } = {},
   ): void {
     const courseId = this.courseId();
     if (!courseId || this.busy() || !this.canWrite() || !this.canCorrect()) return;
+    const confirm = options.confirm ?? false;
+    const runId = this.runId();
     this.busy.set(true);
     this.problem.set(null);
-    this.problemCaseId.set(null);
-    this.problemField.set(null);
     this.pending.set(null);
     this.keys
-      .send(`${this.runId()}|${intent}|${confirm}`, key => send(courseId, confirm, key))
+      .send(`${runId}|${intent}|${confirm}`, key => send(courseId, confirm, key))
       .pipe(
         finalize(() => this.busy.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: derived => this.followDerived(courseId, derived),
+        next: derived => {
+          options.onApplied?.();
+          this.followDerived(courseId, derived);
+        },
         error: (failure: unknown) => {
           const differences = confirmationDifferences(failure);
           if (differences) {
             this.pending.set({
               differences,
-              resend: () => this.apply(intent, send, true, caseId),
+              resend: () => this.apply(intent, send, { ...options, confirm: true }),
             });
             return;
           }
           this.problem.set(correctionProblem(failure));
-          this.problemCaseId.set(caseId);
-          this.problemField.set(correctionInvalidField(failure));
         },
       });
   }
@@ -430,6 +530,27 @@ export class CalibrationRunPageComponent {
       ['/courses', courseId, 'ai-consumption', 'calibration', 'runs', derived.run_id],
       { queryParams: derivedRunQuery(derived, this.draft()) },
     );
+  }
+
+  private updateDrafts(
+    caseId: string,
+    change: (draft: CaseDraft | undefined) => CaseDraft | null,
+  ): void {
+    const runId = this.runId();
+    this.drafts.update(all => {
+      const run = { ...(all[runId] ?? {}) };
+      const next = change(run[caseId]);
+      if (next) run[caseId] = next;
+      else delete run[caseId];
+      return { ...all, [runId]: run };
+    });
+  }
+
+  private dropDrafts(runId: string): void {
+    this.drafts.update(all => {
+      const { [runId]: _applied, ...rest } = all;
+      return rest;
+    });
   }
 
   /** When the page started following the run, to slow the polling down. */
@@ -447,8 +568,6 @@ export class CalibrationRunPageComponent {
       untracked(() => {
         this.busy.set(false);
         this.problem.set(null);
-        this.problemCaseId.set(null);
-        this.problemField.set(null);
         this.pending.set(null);
       });
     });

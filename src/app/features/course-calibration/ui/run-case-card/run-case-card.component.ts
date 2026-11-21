@@ -1,12 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericCard,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -28,12 +22,15 @@ interface ScoreRow {
 /**
  * A test case of a finished run: what the teacher scored beside what the model scored, so a wrong
  * reference score can be fixed here. A case the model gave very different scores on is
- * highlighted ("revisalo"). It fixes nothing by itself: it says what the teacher asked for and the
- * page sends it (an edited score, "Aceptar las del modelo", "Reintentar este caso").
+ * highlighted ("revisalo").
+ *
+ * The card holds no edits of its own: the page keeps what the teacher typed (`typed`) until the
+ * teacher applies them all at once. The card only shows that text, and says what the teacher
+ * asked for (open or close the editor, type a score, "Aceptar las del modelo", "Reintentar").
  */
 @Component({
   selector: 'app-run-case-card',
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericInput, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCard, GenericInput, TPipe],
   templateUrl: './run-case-card.component.html',
   styleUrl: './run-case-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,19 +49,16 @@ export class RunCaseCardComponent {
   readonly canWrite = input(false);
   /** An action of the page is running: nothing else is sent meanwhile. */
   readonly busy = input(false);
+  /** The editor of this case is open. */
+  readonly editing = input(false);
+  /** What the teacher typed, per dimension, as the field shows it (the page keeps it). */
+  readonly typed = input<Readonly<Record<string, string>>>({});
 
-  /** Why the last attempt to save this case failed (a key of `calibrationFlow.run.cases.problem`). */
-  readonly problem = input<string | null>(null);
-  /** The dimension whose score the server rejected, when it says which. */
-  readonly problemField = input<string | null>(null);
-
-  /** The edited reference scores of the case, every dimension (the server reads the changed ones). */
-  readonly correct = output<Record<string, number>>();
+  readonly startEdit = output<void>();
+  readonly cancelEdit = output<void>();
+  readonly typeScore = output<{ key: string; value: string }>();
   readonly acceptModel = output<void>();
   readonly retry = output<void>();
-
-  readonly editing = signal(false);
-  private readonly typed = signal<Record<string, string>>({});
 
   readonly hasModel = computed(() => Object.keys(this.model()).length > 0);
   /** Only a case that failed or came out unstable can be evaluated again (the server says 409). */
@@ -84,7 +78,7 @@ export class RunCaseCardComponent {
     }),
   );
 
-  /** @returns the text in the field of a dimension while editing */
+  /** @returns the text in the field of a dimension: what was typed, or the saved score */
   textOf(key: string): string {
     return this.typed()[key] ?? String(this.reference()[key] ?? '');
   }
@@ -92,44 +86,5 @@ export class RunCaseCardComponent {
   /** @returns whether what is typed for the dimension is not a whole score from 0 to 100 */
   invalid(key: string): boolean {
     return parseReferenceScore(this.textOf(key)) === null;
-  }
-
-  /** The scores as edited, or null while some field is not a valid score. */
-  private readonly edited = computed<Record<string, number> | null>(() => {
-    const scores: Record<string, number> = {};
-    for (const { key } of this.dimensions()) {
-      const value = parseReferenceScore(this.textOf(key));
-      if (value === null) return null;
-      scores[key] = value;
-    }
-    return scores;
-  });
-
-  readonly changed = computed(() => {
-    const edited = this.edited();
-    return !!edited && this.dimensions().some(({ key }) => edited[key] !== this.reference()[key]);
-  });
-  readonly canSave = computed(() => this.changed() && !this.busy());
-
-  startEditing(): void {
-    this.typed.set({});
-    this.editing.set(true);
-  }
-
-  cancelEditing(): void {
-    this.editing.set(false);
-    this.typed.set({});
-  }
-
-  type(key: string, value: string): void {
-    this.typed.update(current => ({ ...current, [key]: value }));
-  }
-
-  save(): void {
-    const edited = this.edited();
-    if (!edited || !this.canSave()) return;
-    // The editor stays open with what was typed: if the server refuses it the note is not lost, and
-    // on success the page moves to the derived run, whose cards start closed.
-    this.correct.emit(edited);
   }
 }
