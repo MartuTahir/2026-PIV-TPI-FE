@@ -9,7 +9,8 @@
 }
 
 .hint,
-.muted {
+.muted,
+.preview-note-muted {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -25,14 +26,20 @@
 }
 
 /* ui-kit#270: the table of the mock, drawn here until GenericTable covers it. */
+.breakdown,
+.preview-figures,
+.component,
+.facts {
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
 .breakdown {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .panel-head {
@@ -48,11 +55,6 @@
   border-collapse: collapse;
   font-size: var(--fs-body);
   scroll-margin-top: 5.5rem;
-}
-
-.table:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: -2px;
 }
 
 .w-weight {
@@ -120,13 +122,8 @@
   text-align: right;
 }
 
-.sort-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: auto;
-  min-height: 0;
-  padding: 0;
+.sort-button,
+.row-toggle {
   border: 0;
   background: none;
   color: inherit;
@@ -134,9 +131,13 @@
   cursor: pointer;
 }
 
-.sort-button:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 2px;
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
 }
 
 /* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
@@ -205,17 +206,7 @@
   min-height: 1.875rem;
   margin: -5px -6px;
   padding: 5px 6px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
-}
-
-.row-toggle:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 2px;
 }
 
 /* No animation: the detail opens in place, as everywhere else in the app. */
@@ -354,9 +345,6 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .preview-figure-slider {
@@ -378,7 +366,8 @@
   max-width: 100%;
 }
 
-.preview-strip-label {
+.preview-strip-label,
+.evidence-title {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -512,13 +501,6 @@
   min-width: 0;
 }
 
-.evidence-title {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .lines {
   display: grid;
   gap: var(--space-3);
@@ -548,9 +530,6 @@
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .component-head {
@@ -619,9 +598,6 @@
 .facts {
   width: 100%;
   padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .table .foot-total {
@@ -683,12 +659,6 @@
   background: var(--tpi-bg);
 }
 
-.preview-note-muted {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .rectification-publish {
   display: flex;
   flex-wrap: wrap;
@@ -713,11 +683,6 @@
   content: '';
   position: absolute;
   inset: -8px 0;
-}
-
-.mini.is-editable:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 4px;
 }
 
 .mini-thumb {
@@ -750,4 +715,20 @@
 
 .mini.is-editable.is-disabled .mini-thumb {
   display: none;
+}
+
+.table:focus-visible,
+.sort-button:focus-visible,
+.row-toggle:focus-visible,
+.mini.is-editable:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+.table:focus-visible {
+  outline-offset: -2px;
+}
+
+.mini.is-editable:focus-visible {
+  outline-offset: 4px;
 }
