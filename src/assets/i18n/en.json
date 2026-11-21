@@ -44841,8 +44841,11 @@
   "helpCenter": {
     "title": "Help center",
     "question": "How can we help you?",
+    "subtitle": "Step-by-step guides, organized by what you need to do.",
+    "guidesTitle": "Guides",
+    "guidesNoun": "guides",
     "searchLabel": "Search the help center",
-    "searchPlaceholder": "Search for a task, such as inviting students",
+    "searchPlaceholder": "Search for a guide, such as asking a question",
     "clearSearch": "Clear search",
     "personalized": "These guides cover the features enabled for your account.",
     "filters": {

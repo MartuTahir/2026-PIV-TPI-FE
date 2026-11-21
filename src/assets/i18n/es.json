@@ -44841,8 +44841,11 @@
   "helpCenter": {
     "title": "Centro de ayuda",
     "question": "¿En qué te podemos ayudar?",
+    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
+    "guidesTitle": "Guías",
+    "guidesNoun": "guías",
     "searchLabel": "Buscar en el centro de ayuda",
-    "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
+    "searchPlaceholder": "Buscá una guía, por ejemplo: hacer una pregunta",
     "clearSearch": "Borrar búsqueda",
     "personalized": "Estas guías corresponden a las funciones habilitadas para tu cuenta.",
     "filters": {

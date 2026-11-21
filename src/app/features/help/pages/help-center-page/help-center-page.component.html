@@ -236,11 +236,74 @@
         {{ 'helpCenter.back' | t }}
       </a>
     </generic-empty-state>
+  } @else if (!manualMode) {
+    <app-help-hero [mark]="true">
+      <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
+      <p>{{ 'helpCenter.subtitle' | t }}</p>
+    </app-help-hero>
+    @if (guides().length) {
+      <div class="list-head">
+        <h2 class="list-title">
+          {{ 'helpCenter.guidesTitle' | t }}
+          <span class="count" aria-live="polite">{{ results().length }}</span>
+        </h2>
+        <generic-search-field
+          class="search"
+          [label]="'helpCenter.searchLabel' | t"
+          [placeholder]="'helpCenter.searchPlaceholder' | t"
+          [clearLabel]="'helpCenter.clearSearch' | t"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+        />
+        <generic-view-toggle
+          size="control"
+          [(mode)]="layout"
+          [groupLabel]="'helpCenter.view.group' | t"
+          [cardsLabel]="'helpCenter.view.cards' | t"
+          [cardsTitle]="'helpCenter.view.cardsTitle' | t"
+          [listLabel]="'helpCenter.view.list' | t"
+          [listTitle]="'helpCenter.view.listTitle' | t"
+        />
+      </div>
+      @if (results().length) {
+        <app-help-guide-list [guides]="pagedGuides()" [layout]="layout()" />
+        <div class="pager">
+          <generic-pagination
+            [(page)]="page"
+            [(pageSize)]="pageSize"
+            [pageSizeOptions]="pageSizeOptions()"
+            [total]="results().length"
+            [noun]="'helpCenter.guidesNoun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        </div>
+      } @else {
+        <generic-empty-state
+          [title]="'helpCenter.noResultsTitle' | t"
+          [description]="'helpCenter.noResultsBody' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'helpCenter.clearFilters' | t }}
+          </generic-button>
+        </generic-empty-state>
+      }
+    } @else {
+      <generic-empty-state
+        [title]="'helpCenter.noGuidesTitle' | t"
+        [description]="'helpCenter.noGuidesBody' | t"
+      />
+    }
   } @else {
     <header class="intro">
       <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
     </header>
-    @if (manualMode && manualState() !== 'ready') {
+    @if (manualState() !== 'ready') {
       @switch (manualState()) {
         @case ('loading') {
           <generic-skeleton variant="text" [lines]="6" />
@@ -266,14 +329,11 @@
           />
         }
       }
-    } @else if (hasContent()) {
+    } @else {
       @if (spanishOnly()) {
         <generic-callout tone="info">
           {{ 'helpCenter.manual.spanishOnly' | t }}
         </generic-callout>
-      }
-      @if (!manualInfo()) {
-        <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
       }
       <app-list-filter-bar
         [label]="'helpCenter.filters.label' | t"
@@ -341,11 +401,6 @@
           </generic-empty-state>
         }
       </section>
-    } @else {
-      <generic-empty-state
-        [title]="'helpCenter.noGuidesTitle' | t"
-        [description]="'helpCenter.noGuidesBody' | t"
-      />
     }
   }
 </section>

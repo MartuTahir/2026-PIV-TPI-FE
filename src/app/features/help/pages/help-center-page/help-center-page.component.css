@@ -66,6 +66,38 @@ generic-filter.categories {
   margin-block: var(--space-2) var(--space-4);
 }
 
+/* Title of the list with its count, then the search and the layout toggle at the end. */
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.list-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: max-content;
+}
+
+.count {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-title-3);
+  font-weight: 400;
+}
+
+.search {
+  flex: 0 1 24rem;
+  min-width: min(100%, 14rem);
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+}
+
 .tasks,
 .steps {
   list-style: none;

@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -22,6 +23,7 @@ import {
   GenericFilterGroup,
   GenericFilterSelection,
   GenericIcon,
+  GenericPagination,
   GenericSearchField,
   GenericSegmented,
   GenericSkeleton,
@@ -36,6 +38,7 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -44,7 +47,9 @@ import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/li
 import {
   availableHelpGuides,
   guideAreas,
+  guideIcon,
   guideSteps,
+  guideTone,
   HelpGuide,
   normalizeHelpSearch,
 } from '../../data-access/help-guides';
@@ -56,8 +61,10 @@ import { HelpArticleComponent } from '../../ui/help-article/help-article.compone
 import {
   HelpChapterToggle,
   HelpChapterView,
+  HelpGuideItemView,
   HelpGuideListComponent,
 } from '../../ui/help-guide-list/help-guide-list.component';
+import { HelpHeroComponent } from '../../ui/help-hero/help-hero.component';
 import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.component';
 
 /** Key of the category group in the filter of the bar. */
@@ -74,12 +81,14 @@ const CATEGORY_FILTER = 'category';
     GenericEmptyState,
     GenericFilter,
     GenericIcon,
+    GenericPagination,
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
     GenericViewToggle,
     TPipe,
     HelpGuideListComponent,
+    HelpHeroComponent,
     HelpArticleComponent,
     ErrorStateComponent,
     HelpPreviewComponent,
@@ -148,23 +157,17 @@ export class HelpCenterPageComponent {
         }))
       : [];
   });
-  readonly categories = computed(() => [...new Set(this.guides().map(guide => guide.category))]);
-  /** Categories the filter keeps; none means every category. */
+  /** Chapters the manual filter keeps; none means every chapter. Only the manual has chapters. */
   readonly selectedCategories = computed(() => this.filters()[CATEGORY_FILTER] ?? []);
-  /** The filter offers the categories of the guides the account can read, in catalog order. */
+  /** The manual's filter offers its chapters. */
   readonly filterGroups = computed<GenericFilterGroup[]>(() => [
     {
       key: CATEGORY_FILTER,
       label: this.i18n.t('helpCenter.filters.category'),
-      options: this.manualMode
-        ? (this.manualIndex.value()?.groups ?? []).map(group => ({
-            value: String(group.number),
-            label: group.title,
-          }))
-        : this.categories().map(category => ({
-            value: category,
-            label: this.i18n.t(`helpCenter.categories.${category}.title`),
-          })),
+      options: (this.manualIndex.value()?.groups ?? []).map(group => ({
+        value: String(group.number),
+        label: group.title,
+      })),
     },
   ]);
   /** Search and each selected category count as one active filter of the bar. */
@@ -217,25 +220,42 @@ export class HelpCenterPageComponent {
         .map(key => this.i18n.t(`helpCenter.guides.${guide.id}.${key}`))
         .concat(this.i18n.t(`helpCenter.categories.${guide.category}.title`))
         .join(' ');
-      const categories = this.selectedCategories();
-      return (
-        (!categories.length || categories.includes(guide.category)) &&
-        normalizeHelpSearch(text).includes(query)
-      );
+      return normalizeHelpSearch(text).includes(query);
     });
   });
-  /** The results under the title of their category, in catalog order; empty categories go away. */
-  readonly resultGroups = computed(() =>
-    this.categories()
-      .map(category => ({
-        category,
-        guides: this.results().filter(guide => guide.category === category),
-      }))
-      .filter(group => group.guides.length > 0),
-  );
 
-  /** How the guides are shown; the list reads better for a long manual. */
-  readonly layout = signal<ViewMode>('list');
+  /**
+   * How the guides are shown: cards for the short catalog of hand-written guides, the list for a
+   * long manual.
+   */
+  readonly layout = signal<ViewMode>(inject(HELP_FROM_MANUAL) ? 'list' : 'cards');
+  /** Guides per page; each layout remembers its own size (12 cards, 10 rows by default). */
+  readonly pageSize = persistedViewPageSize(() => this.layout(), 'help.center');
+  readonly pageSizeOptions = computed(
+    () => PAGE_SIZE_OPTIONS[this.layout() === 'cards' ? 'cards' : 'list'],
+  );
+  /** Zero-based page; a new search or page size (which includes switching layout) goes back to 0. */
+  readonly page = linkedSignal<{ query: string; size: number }, number>({
+    source: () => ({ query: this.query(), size: this.pageSize() }),
+    computation: () => 0,
+  });
+  /** The results as the list draws them: title and purpose, with the tint and art of each guide. */
+  private readonly guideItems = computed<readonly HelpGuideItemView[]>(() =>
+    this.results().map(guide => ({
+      id: guide.id,
+      number: null,
+      title: this.i18n.t(`helpCenter.guides.${guide.id}.title`),
+      purpose: this.i18n.t(`helpCenter.guides.${guide.id}.goal`),
+      tone: guideTone(guide),
+      icon: guideIcon(guide),
+      scheme: guide.scheme ?? null,
+    })),
+  );
+  /** The guides of the current page. */
+  readonly pagedGuides = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.guideItems().slice(start, start + this.pageSize());
+  });
   /**
    * Chapters the person opened: the list starts closed, so a long manual reads as an index.
    * Searching never writes here, so clearing the search restores it.
@@ -246,19 +266,6 @@ export class HelpCenterPageComponent {
     readonly query: string;
     readonly keys: ReadonlySet<string>;
   }>({ query: '', keys: new Set() });
-  /** The chapters as the list draws them: title, and each guide with its purpose. */
-  private readonly localChapters = computed<readonly HelpChapterView[]>(() =>
-    this.resultGroups().map(group => ({
-      key: group.category,
-      title: this.i18n.t(`helpCenter.categories.${group.category}.title`),
-      guides: group.guides.map(guide => ({
-        id: guide.id,
-        number: null,
-        title: this.i18n.t(`helpCenter.guides.${guide.id}.title`),
-        purpose: this.i18n.t(`helpCenter.guides.${guide.id}.goal`),
-      })),
-    })),
-  );
   /** True when the guides come from the manual of the audience instead of the hand-written ones. */
   readonly manualMode = inject(HELP_FROM_MANUAL);
   private readonly manualIndex = this.manual.index();
@@ -316,8 +323,9 @@ export class HelpCenterPageComponent {
       }))
       .filter(chapter => chapter.guides.length > 0);
   });
+  /** The chapters of the manual; the hand-written guides are a flat list, with no chapters. */
   readonly chapters = computed<readonly HelpChapterView[]>(() =>
-    this.manualMode ? this.manualChapters() : this.localChapters(),
+    this.manualMode ? this.manualChapters() : [],
   );
   /** Guides the list shows after search and filters. */
   readonly visibleCount = computed(() =>

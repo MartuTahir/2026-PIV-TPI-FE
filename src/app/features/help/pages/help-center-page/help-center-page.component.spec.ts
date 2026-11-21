@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
@@ -30,6 +30,10 @@ describe('HelpCenterPageComponent', () => {
     if (!result) throw new Error(`Missing button: ${text}`);
     return result;
   };
+  const cards = (): NodeListOf<Element> => host().querySelectorAll('ul.cards > li');
+
+  // The page remembers the size of each layout, so one test must not leak its size into the next.
+  afterEach(() => localStorage.clear());
 
   beforeEach(() => {
     userRoles.set(['PROFESSOR']);
@@ -60,17 +64,22 @@ describe('HelpCenterPageComponent', () => {
 
   it('hides guides until their capabilities are granted and reacts to changes', () => {
     render();
-    expect(host().querySelector('.tasks')).toBeNull();
+    expect(host().querySelector('app-help-guide-list')).toBeNull();
+    expect(host().textContent).toContain('Todavía no hay guías para tus funciones');
     grants.set(new Set(['authorChallenges']));
     render();
-    expect(host().querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
-    expect(host().querySelector('.tasks')?.textContent).not.toContain('Cómo invitar un usuario');
+    expect(host().querySelector('app-help-guide-list')?.textContent).toContain(
+      'Cómo crear un desafío',
+    );
+    expect(host().querySelector('app-help-guide-list')?.textContent).not.toContain(
+      'Cómo invitar un usuario',
+    );
     grants.set(new Set());
     render();
-    expect(host().querySelector('.tasks')).toBeNull();
+    expect(host().querySelector('app-help-guide-list')).toBeNull();
   });
 
-  it('combines search and category filters and clears both', () => {
+  it('searches the guides and clears the search from the empty state', () => {
     grants.set(
       new Set([
         'authorChallenges',
@@ -84,18 +93,18 @@ describe('HelpCenterPageComponent', () => {
     search.value = 'REFACToRIZACION';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
-    expect(host().querySelectorAll('.tasks li')).toHaveLength(1);
-    fixture.componentInstance.filters.set({ category: ['courses'] });
+    expect(cards()).toHaveLength(1);
+    expect(host().querySelector('.count')?.textContent).toBe('1');
+    search.value = 'zzzz';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
-    expect(host().querySelectorAll('.tasks li')).toHaveLength(0);
+    expect(cards()).toHaveLength(0);
     expect(host().textContent).toContain('No encontramos una guía');
-    // The bar counts the search and the category as two active filters
-    button('Limpiar filtros (2)').click();
+    button('Mostrar todas las guías').click();
     render();
     expect(search.value).toBe('');
-    expect(fixture.componentInstance.filters()).toEqual({});
     // A course, a student and a challenge guide, plus the four community ones of `readCourseContent`
-    expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
+    expect(cards()).toHaveLength(7);
   });
 
   it('hides teacher guides from students even if holding configureCohortParameters capability', () => {
@@ -105,10 +114,10 @@ describe('HelpCenterPageComponent', () => {
     expect(host().textContent).not.toContain('Cómo conocer tu curso');
     expect(host().textContent).not.toContain('Cómo invitar estudiantes');
     // Student community guides are still displayed
-    expect(host().querySelectorAll('.tasks li')).toHaveLength(4);
+    expect(cards()).toHaveLength(4);
   });
 
-  it('lists the tasks under the title of their category, in catalog order', () => {
+  it('shows the hero, the count and the pager, with no chapters, filter or expand button', () => {
     // GIVEN: an account with guides of four categories
     grants.set(
       new Set([
@@ -122,30 +131,55 @@ describe('HelpCenterPageComponent', () => {
     // WHEN
     render();
 
-    // THEN: each title is followed by its own list
-    const groups = Array.from(host().querySelectorAll('.task-group'));
-    expect(groups.map(group => group.querySelector('.title-text')?.textContent?.trim())).toEqual([
-      'Cursos y contenido',
-      'Alumnos',
-      'Desafíos',
-      'Comunidad',
-    ]);
-    expect(groups[2].querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
+    // THEN: one flat list, in catalog order, under the hero
+    expect(host().querySelector('app-help-hero h1')?.textContent).toContain(
+      '¿En qué te podemos ayudar?',
+    );
+    expect(host().querySelector('.count')?.textContent).toBe('7');
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    expect(host().querySelector('generic-disclosure')).toBeNull();
+    expect(host().querySelector('generic-filter')).toBeNull();
+    expect(host().querySelector('app-list-filter-bar')).toBeNull();
+    expect(cards()[0].textContent).toContain('Cómo recorrer un curso');
   });
 
-  it('offers the categories of the guides in the filter of the search bar, with no cards', () => {
-    // GIVEN
-    grants.set(new Set(['authorChallenges', 'openBackoffice', 'manageAlertThresholds']));
-
-    // WHEN
+  it('starts with cards of 12 and switches to rows of 10 with the layout toggle', () => {
+    grants.set(new Set(['readCourseContent']));
     render();
+    const page = fixture.componentInstance;
+    expect(page.layout()).toBe('cards');
+    expect(page.pageSize()).toBe(12);
+    page.layout.set('list');
+    render();
+    expect(page.pageSize()).toBe(10);
+    expect(host().querySelectorAll('ul.rows > li')).toHaveLength(4);
+  });
 
-    // THEN
-    expect(host().querySelector('generic-card')).toBeNull();
-    expect(host().querySelector('app-list-filter-bar generic-filter')).not.toBeNull();
-    expect(fixture.componentInstance.filterGroups()[0].options.map(option => option.label)).toEqual(
-      ['Desafíos', 'Resumen y monitoreo'],
-    );
+  it('pages the guides and goes back to the first page on a new search or page size', () => {
+    // GIVEN: the four community guides, two per page
+    grants.set(new Set(['readCourseContent']));
+    render();
+    const page = fixture.componentInstance;
+    page.pageSize.set(2);
+    render();
+    expect(page.pagedGuides().map(guide => guide.id)).toEqual([
+      'community-search-feed',
+      'community-ask-question',
+    ]);
+
+    // WHEN: the person goes to the second page
+    page.page.set(1);
+    expect(page.pagedGuides().map(guide => guide.id)).toEqual([
+      'community-interact-thread',
+      'community-report-content',
+    ]);
+
+    // THEN: a new search and a new page size both go back to the first page
+    page.query.set('pregunta');
+    expect(page.page()).toBe(0);
+    page.page.set(1);
+    page.pageSize.set(1);
+    expect(page.page()).toBe(0);
   });
 
   it('shows an unavailable state for an unknown or unauthorized article', () => {
@@ -208,10 +242,8 @@ describe('HelpCenterPageComponent', () => {
     render();
 
     // THEN
-    const results = Array.from(host().querySelectorAll('.tasks li')).map(li =>
-      li.textContent?.trim(),
-    );
-    expect(results).toEqual(['Parámetros']);
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0].querySelector('h3')?.textContent?.trim()).toBe('Parámetros');
   });
 
   it('switches theoretical and practical instructions using the segmented control', () => {
@@ -224,50 +256,5 @@ describe('HelpCenterPageComponent', () => {
     render();
     expect(host().textContent).toContain('Prepará el código inicial y los archivos');
     expect(host().textContent).not.toContain('Abrí el editor del cuestionario');
-  });
-
-  it('keeps a chapter closed during a search until the search changes', () => {
-    // GIVEN: an account with challenge guides, searching for one of them
-    grants.set(new Set(['authorChallenges']));
-    render();
-    const page = fixture.componentInstance;
-    page.query.set('desafío');
-    const key = page.chapters()[0].key;
-
-    // WHEN: the person closes the chapter while searching
-    page.toggleChapter({ key, open: false });
-
-    // THEN: it stays closed for that search and opens again for a new one
-    expect(page.openChapterKeys().has(key)).toBe(false);
-    page.query.set('crear');
-    expect(page.openChapterKeys().has(key)).toBe(true);
-    // AND: clearing the search goes back to the list as the person left it, which starts closed
-    page.query.set('');
-    expect(page.openChapterKeys().has(key)).toBe(false);
-  });
-
-  it('starts with every chapter closed, and the single button opens and closes them all', () => {
-    // GIVEN: an account with challenge guides, without a search
-    grants.set(new Set(['authorChallenges']));
-    render();
-    const page = fixture.componentInstance;
-    const keys = page.chapters().map(chapter => chapter.key);
-
-    // THEN: the list reads as an index, with no chapter open
-    expect(keys.length).toBeGreaterThan(0);
-    expect(page.openChapterKeys().size).toBe(0);
-    expect(page.allOpen()).toBe(false);
-
-    // WHEN: the person opens one, it stays open, and closing it leaves the list as it started
-    page.toggleChapter({ key: keys[0], open: true });
-    expect(page.openChapterKeys().has(keys[0])).toBe(true);
-    page.toggleChapter({ key: keys[0], open: false });
-    expect(page.openChapterKeys().size).toBe(0);
-
-    // AND: the single button opens them all, then closes them all
-    page.toggleAll();
-    expect(page.openChapterKeys().size).toBe(keys.length);
-    page.toggleAll();
-    expect(page.openChapterKeys().size).toBe(0);
   });
 });
