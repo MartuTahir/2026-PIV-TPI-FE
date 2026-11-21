@@ -301,10 +301,11 @@
 }
 
 /* TODO(ui-kit): the plain empty state draws its title in bold and with little room under the icon;
-   the design has a semibold 16px message 8px under a 28px icon. The kit already puts those 8px under
-   the icon, so the stack adds no gap of its own. */
+   the design has a semibold 16px message 8px under a 28px icon. The icon is projected as a bare
+   generic-icon, which the kit margin of .tpi-empty .tpi-icon does not reach, so this gap is the
+   only space between the two. */
 .inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty {
-  gap: 0;
+  gap: var(--space-2);
 }
 
 .inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty b {
