@@ -13,14 +13,18 @@ import {
   MAX_REVIEW_DIFF_CHARS,
   MAX_REVIEW_FILES,
   isAttemptReviewMode,
+  isReviewLaunchUri,
   parseAttemptReviewPackage,
   parseAttemptReviewSession,
+  parseAttemptReviewSessionStatus,
 } from './attempt-review-package.models';
 import {
   AttemptReviewPackageService,
   AttemptReviewSessionError,
   attemptReviewPackageEndpoint,
   attemptReviewSessionEndpoint,
+  attemptReviewSessionExtendEndpoint,
+  attemptReviewSessionStatusEndpoint,
 } from './attempt-review-package.service';
 
 /** Wire body of the endpoint, snake_case as the backend sends it. */
@@ -47,10 +51,11 @@ function wireSession(overrides: Record<string, unknown> = {}): Record<string, un
   return {
     code: '7KQX-M2XP',
     expires_at: '2026-10-10T11:00:00Z',
-    launch_uri: 'tpi-assessment://review?code=7KQX-M2XP',
+    launch_uri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+    review_ticket: 'ticket.payload',
     download_url: 'https://preview.invalid/desktop-app',
-    windows_launch_command: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-    unix_launch_command: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+    windows_launch_command: "irm 'https://preview.invalid/review.ps1' | iex",
+    unix_launch_command: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     ...overrides,
   };
 }
@@ -281,10 +286,11 @@ describe('attempt review session model', () => {
     expect(parseAttemptReviewSession(wireSession())).toEqual({
       code: '7KQX-M2XP',
       expiresAt: '2026-10-10T11:00:00Z',
-      launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+      launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+      ticket: 'ticket.payload',
       downloadUrl: 'https://preview.invalid/desktop-app',
-      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1' | iex",
+      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     });
   });
 
@@ -301,6 +307,14 @@ describe('attempt review session model', () => {
     ).toBeNull();
   });
 
+  it('accepts the signed ticket after the code and rejects extra parameters', () => {
+    expect(isReviewLaunchUri('tpi-assessment://review?code=7KQ2-M9XP&ticket=abc.def')).toBe(true);
+    expect(isReviewLaunchUri('tpi-assessment://review?code=7KQ2-M9XP&ticket=abc.def&x=1')).toBe(
+      false,
+    );
+    expect(parseAttemptReviewSession(wireSession())?.launchUri).toContain('&ticket=');
+  });
+
   it('refuses a session that cannot open anything', () => {
     expect(parseAttemptReviewSession(null)).toBeNull();
     expect(parseAttemptReviewSession({})).toBeNull();
@@ -315,6 +329,51 @@ describe('attempt review session model', () => {
       ),
     ).toBeNull();
     expect(parseAttemptReviewSession(wireSession({ expires_at: undefined }))).toBeNull();
+  });
+});
+
+describe('attempt review session status model', () => {
+  it('parses the live snake_case status', () => {
+    expect(
+      parseAttemptReviewSessionStatus({
+        active: true,
+        expires_at: '2026-10-10T12:00:00Z',
+        extendable_at: '2026-10-10T11:45:00Z',
+        can_extend: true,
+        max_expires_at: '2026-10-10T14:00:00Z',
+      }),
+    ).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T12:00:00Z',
+      extendableAt: '2026-10-10T11:45:00Z',
+      canExtend: true,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
+  });
+
+  it('accepts the camelCase shape and treats an inactive answer as no session', () => {
+    expect(
+      parseAttemptReviewSessionStatus({
+        active: true,
+        expiresAt: '2026-10-10T12:00:00Z',
+        canExtend: false,
+      }),
+    ).toMatchObject({ active: true, expiresAt: '2026-10-10T12:00:00Z', canExtend: false });
+    expect(parseAttemptReviewSessionStatus({ active: false })).toEqual({
+      active: false,
+      expiresAt: null,
+      extendableAt: null,
+      canExtend: false,
+      maxExpiresAt: null,
+    });
+  });
+
+  it('refuses an active status without a usable expiry', () => {
+    expect(parseAttemptReviewSessionStatus(null)).toBeNull();
+    expect(parseAttemptReviewSessionStatus({ active: true })).toBeNull();
+    expect(
+      parseAttemptReviewSessionStatus({ active: true, expires_at: 'not-an-instant' }),
+    ).toBeNull();
   });
 });
 
@@ -357,6 +416,70 @@ describe('AttemptReviewPackageService', () => {
     expect(attemptReviewSessionEndpoint('att 1')).toBe(
       '/practical-challenge/attempts/att%201/review-sessions',
     );
+    expect(attemptReviewSessionStatusEndpoint('att 1')).toBe(
+      '/practical-challenge/attempts/att%201/review-sessions/current',
+    );
+    expect(attemptReviewSessionExtendEndpoint('att 1')).toBe(
+      '/practical-challenge/attempts/att%201/review-sessions/extend',
+    );
+  });
+
+  it('reads the live session quietly and delivers its lifecycle', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.getReviewSessionStatusResource(() => 'att-1'),
+    );
+    await settleResourceReads();
+
+    const request = http.expectOne(
+      '/api/practical-challenge/attempts/att-1/review-sessions/current',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    request.flush({
+      active: true,
+      expires_at: '2026-10-10T12:00:00Z',
+      extendable_at: '2026-10-10T11:45:00Z',
+      can_extend: true,
+      max_expires_at: '2026-10-10T14:00:00Z',
+    });
+    await settleResourceReads();
+
+    expect(resource.value()).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T12:00:00Z',
+      extendableAt: '2026-10-10T11:45:00Z',
+      canExtend: true,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
+  });
+
+  it('extends the live session quietly and delivers the new lifecycle', () => {
+    let status: unknown;
+    service.extendReviewSession('att 1').subscribe(value => {
+      status = value;
+    });
+
+    const request = http.expectOne(
+      '/api/practical-challenge/attempts/att%201/review-sessions/extend',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      active: true,
+      expires_at: '2026-10-10T13:00:00Z',
+      extendable_at: '2026-10-10T12:45:00Z',
+      can_extend: false,
+      max_expires_at: '2026-10-10T14:00:00Z',
+    });
+
+    expect(status).toEqual({
+      active: true,
+      expiresAt: '2026-10-10T13:00:00Z',
+      extendableAt: '2026-10-10T12:45:00Z',
+      canExtend: false,
+      maxExpiresAt: '2026-10-10T14:00:00Z',
+    });
   });
 
   it('reads the package quietly and delivers it as camelCase', async () => {
@@ -438,10 +561,11 @@ describe('AttemptReviewPackageService', () => {
     expect(session).toEqual({
       code: '7KQX-M2XP',
       expiresAt: '2026-10-10T11:00:00Z',
-      launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+      launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+      ticket: 'ticket.payload',
       downloadUrl: 'https://preview.invalid/desktop-app',
-      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
-      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1' | iex",
+      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh' | sh",
     });
   });
 

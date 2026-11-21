@@ -16,7 +16,6 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -26,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import {
   AuctionFormValue,
   formFromAuction,
@@ -67,7 +67,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
-    GenericPageLoading,
+    FormSkeletonComponent,
     ManageForbiddenStateComponent,
     OfferEditorHeadComponent,
     RouterLink,
@@ -77,8 +77,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="page">
+      <section class="page" [class.is-embedded]="embedded()">
         <app-offer-editor-head
+          [embedded]="embedded()"
           [title]="
             (editing()
               ? 'marketplace.professor.auctions.form.editTitle'
@@ -95,11 +96,13 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           <app-course-closed-notice audience="professor" />
         }
 
-        <generic-page-loading
-          [level]="2"
-          [loading]="loading()"
-          [title]="'marketplace.professor.auctions.form.templatesLoading' | t"
-        />
+        @if (loading()) {
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="'marketplace.professor.auctions.form.templatesLoading' | t"
+          />
+        }
 
         @if (loadError(); as message) {
           <app-error-state
@@ -138,6 +141,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </generic-callout>
         } @else if (ready()) {
           <app-auction-form
+            [layout]="embedded() ? 'single' : 'steps'"
             [templates]="templateOptions()"
             [initial]="initial()"
             [editing]="editing()"
@@ -167,6 +171,11 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
       min-width: 0;
     }
 
+    .page.is-embedded {
+      gap: var(--space-3);
+      margin-block: calc(-1 * var(--space-4));
+    }
+
     .page {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -189,6 +198,8 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
   /** Set on the edit route only. */
   readonly auctionId = input<string | undefined>(undefined);
 
@@ -312,7 +323,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   /** Cancel: goes back to the list, through the guard when there are changes. */
   backToSection(): void {
-    void this.router.navigate(this.sectionLink());
+    void this.router.navigate(this.embedded() ? this.link(this.courseId()) : this.sectionLink());
   }
 
   save(value: AuctionFormValue): void {
@@ -322,7 +333,9 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       next: () => {
         this.saving.set(false);
         this.toast.success(this.successMessage(value));
-        this.leave.leaveAfterSave(this.sectionLink());
+        this.leave.leaveAfterSave(
+          this.embedded() ? this.link(this.courseId()) : this.sectionLink(),
+        );
       },
       error: (error: unknown) => {
         this.saving.set(false);
